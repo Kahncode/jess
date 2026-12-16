@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jess: logo and accent mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Fraunces:wght@500;600&display=swap">
+<style>
+/* Base tokens are fact's. Only --accent-* changes between candidates. */
+.mock{--paper:#f0ece1;--raised:#f8f6ef;--sunken:#e6e1d3;--ink:#2f2e2b;--muted-ink:#66625b;--line:#d5cebf;
+ --amber:oklch(.72 .14 70);--brick:oklch(.42 .14 28);
+ background:var(--paper);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;padding:24px;border-radius:12px;max-width:1100px;margin:auto}
+.mock[data-theme=dark]{--paper:#1d1c19;--raised:#272622;--sunken:#161512;--ink:#ece7da;--muted-ink:#a49e91;--line:#3c3a34;
+ --amber:oklch(.86 .14 80);--brick:oklch(.68 .15 28)}
+.mock[data-accent=terracotta]{--accent-c:#9c5a3c}
+.mock[data-accent=spec]{--accent-c:#b5704f}
+.mock[data-accent=plum]{--accent-c:#7d5566}
+.mock[data-theme=dark][data-accent=terracotta],.mock[data-theme=dark][data-accent=spec]{--accent-c:#d39a7c}
+.mock[data-theme=dark][data-accent=plum]{--accent-c:#c39aab}
+.mock *{box-sizing:border-box}
+.mock h1,.mock h2,.mock h3,.word{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0;letter-spacing:0}
+.mock h1{font-size:26px;line-height:1.2}.mock h2{font-size:19px;margin:36px 0 4px}
+.mock p{margin:0}.note{color:var(--muted-ink);font-size:14px;max-width:68ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;margin-top:18px;align-items:end}
+.bar fieldset{border:0;padding:0;margin:0;min-width:0}.bar legend{font-size:13px;color:var(--muted-ink);padding:0 0 4px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.mock button{font:500 14px/1.2 "DM Sans",system-ui,sans-serif;border:1px solid var(--line);background:var(--raised);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer}
+.mock button:focus-visible,.file:focus-within{outline:2px solid var(--accent-c);outline-offset:2px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.mock button.primary{background:var(--accent-c);color:var(--raised);border-color:transparent}
+.file{display:inline-block;border:1px dashed var(--muted-ink);border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer;position:relative}
+.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.mock .label{font-size:14px;font-weight:600;margin:16px 0 6px}
+.hdr{display:flex;min-height:96px;background:var(--raised);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.logo{width:96px;flex:none;padding:10px}.logo canvas,.logo svg{width:100%;height:100%;display:block;object-fit:contain}
+.rows{flex:1;min-width:0;padding:0 16px;display:flex;flex-direction:column;justify-content:space-between}
+.r1{display:flex;gap:14px;align-items:center;padding-top:12px}
+.word{font-size:25px;line-height:1}
+.ask{flex:1;min-width:0;max-width:340px;margin-left:auto;background:var(--sunken);color:var(--muted-ink);border-radius:8px;padding:7px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:flex;gap:18px;font-size:14px;color:var(--muted-ink)}
+.tabs span{padding:6px 0 8px;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs .on{color:var(--ink);font-weight:600;border-color:var(--accent-c)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}
+.card{background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:16px}
+.sizes{display:flex;align-items:end;gap:18px;flex-wrap:wrap}
+.sizes div{text-align:center;font-size:13px;color:var(--muted-ink)}
+.sizes canvas,.sizes svg{display:block;margin:0 auto 6px}
+.st{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.card p+p,.card .acts{margin-top:8px}.acts{display:flex;gap:8px;flex-wrap:wrap}
+.sw{display:flex;height:56px;border-radius:8px;overflow:hidden;margin-top:12px}.sw i{flex:1}
+.empty{text-align:center;padding:28px 16px}.empty .big{width:150px;height:150px;margin:0 auto 10px}
+.empty .big canvas,.empty .big svg{width:100%;height:100%;object-fit:contain}
+.line{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.skin{fill:var(--raised)}.disc{fill:var(--accent-c)}.thin{stroke-width:1.5}
+@media(max-width:600px){.mock{padding:16px}.pair{grid-template-columns:1fr}.logo{width:76px}.rows{padding:0 12px}.ask{max-width:none}.tabs{gap:12px}.tabs span:nth-child(4){display:none}}
+</style>
+</head>
+<body>
+<main class="mock" data-theme="light" data-accent="terracotta">
+  <h1>Logo and accent</h1>
+  <p class="note" id="status">The androids below are rough stand-ins to judge pose, placement and size. Load the generated images to judge the drawing.</p>
+  <div class="bar">
+    <fieldset><legend>Accent</legend><div class="seg" data-set="accent">
+      <button value="terracotta" aria-pressed="true">Deep terracotta</button><button value="spec" aria-pressed="false">Terracotta from the spec</button><button value="plum" aria-pressed="false">Plum</button></div></fieldset>
+    <fieldset><legend>Theme</legend><div class="seg" data-set="theme">
+      <button value="light" aria-pressed="true">Light</button><button value="dark" aria-pressed="false">Dark</button></div></fieldset>
+    <label class="file">Load android A<input type="file" accept="image/*" data-slot="a"></label>
+    <label class="file">Load android B<input type="file" accept="image/*" data-slot="b"></label>
+  </div>
+
+  <h2>In the header</h2>
+  <p class="note">On the left, B looks off the page. On the right, it looks at the content.</p>
+  <div id="headers"></div>
+
+  <h2>Small sizes</h2>
+  <div class="pair" id="sizes"></div>
+
+  <h2>Accent beside the status colors</h2>
+  <p class="note">Amber means "needs you", brick means failed. The accent must not be read as either.</p>
+  <div class="sw" aria-hidden="true"><i style="background:var(--amber)"></i><i style="background:var(--accent-c)"></i><i style="background:var(--brick)"></i></div>
+  <div class="pair">
+    <div class="card"><p class="st"><span class="dot" style="background:var(--amber)"></span>Needs you</p>
+      <p>The dentist offers Tuesday 09:00 or Thursday 16:30. Thursday needs no travel.</p>
+      <div class="acts"><button class="primary">Take Thursday</button><button>Take Tuesday</button></div></div>
+    <div class="card"><p class="st"><span class="dot" style="background:var(--brick)"></span>Failed</p>
+      <p>I can't read your work calendar, so I haven't planned tomorrow.</p>
+      <div class="acts"><button class="primary">Reconnect</button></div></div>
+  </div>
+
+  <h2>Empty screen</h2>
+  <div class="pair" id="empties"></div>
+</main>
+<script>
+const SVG={
+a:`<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="disc" cx="108" cy="90" r="74"/><g transform="rotate(-6 100 100)"><path class="line skin" d="M82 138 C82 156 78 168 64 180 M118 138 C118 156 122 168 136 180"/><path class="skin" d="M82 130 C82 156 78 170 64 180 L136 180 C122 170 118 156 118 130Z"/><path class="line" d="M82 142 C82 158 78 170 64 180 M118 142 C118 158 122 170 136 180"/><path class="line skin" d="M100 26 C66 26 54 56 57 90 C59 124 80 150 100 150 C120 150 141 124 143 90 C146 56 134 26 100 26Z"/><circle class="line skin" cx="55" cy="94" r="9"/><circle class="line skin" cx="145" cy="94" r="9"/><path class="line thin" d="M116 28 C130 46 132 66 126 84 C124 96 132 108 137 112"/><path class="line" d="M72 88 Q81 81 91 88 M109 88 Q118 81 127 88"/><path class="line thin" d="M76 90 Q82 94 88 90 M113 90 Q119 94 124 90 M101 90 C99 102 95 108 98 111 L104 111"/><path class="line" d="M88 127 Q101 133 113 125"/></g></svg>`,
+b:`<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="disc" cx="108" cy="90" r="74"/><g transform="rotate(-5 100 100)"><path class="skin" d="M84 136 C88 154 86 168 78 182 L150 182 C138 164 136 146 140 118Z"/><path class="line" d="M86 142 C89 156 86 170 78 182 M139 126 C136 148 140 168 152 182"/><path class="line skin" d="M100 28 C70 28 56 48 55 76 C55 84 53 88 49 95 C46 101 42 105 43 108 C44 111 49 111 51 112 C50 116 48 119 49 121 C52 123 52 124 50 127 C50 130 52 131 52 134 C52 143 60 147 72 145 C82 143 88 142 95 136 C118 138 138 130 146 110 C158 74 138 28 100 28Z"/><path class="line thin" d="M98 29 C84 48 88 70 98 84 C104 96 98 118 90 138"/><circle class="line skin" cx="114" cy="96" r="11"/><circle class="line thin" cx="114" cy="96" r="5"/><path class="line" d="M62 86 Q69 81 77 87 M50 122 Q57 123 62 120"/><path class="line thin" d="M65 89 Q70 92 75 89 M121 104 C130 118 124 134 138 148"/></g></svg>`};
+const mock=document.querySelector('.mock'),masks={};
+const slot=(id,px)=>`<span data-slot-view="${id}" ${px?`data-px="${px}"`:''}></span>`;
+const header=(id,side)=>{const logo=`<div class="logo">${slot(id)}</div>`;
+ return `<p class="label">${id==='a'?'A, facing you':'B, looking left'}: on the ${side}</p><div class="hdr">${side==='left'?logo:''}<div class="rows"><div class="r1"><span class="word">jess</span><span class="ask">Ask or add anything</span></div><div class="tabs"><span class="on">Today</span><span>Inbox</span><span>Week</span><span>Projects</span></div></div>${side==='right'?logo:''}</div>`};
+headers.innerHTML=header('a','left')+header('a','right')+header('b','left')+header('b','right');
+sizes.innerHTML=['a','b'].map(id=>`<div class="card sizes">${[96,48,32,16].map(p=>`<div>${slot(id,p)}${p} px</div>`).join('')}</div>`).join('');
+empties.innerHTML=['a','b'].map(id=>`<div class="card empty"><div class="big">${slot(id)}</div><h3>Nothing needs you.</h3></div>`).join('');
+
+function color(name){const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.fillStyle=getComputedStyle(mock).getPropertyValue(name).trim();x.fillRect(0,0,1,1);return x.getImageData(0,0,1,1).data}
+function paint(){const ink=color('--ink'),acc=color('--accent-c');
+ document.querySelectorAll('[data-slot-view]').forEach(el=>{const id=el.dataset.slotView,px=+el.dataset.px||0,m=masks[id];
+  el.style.display='block';if(!px)el.style.height='100%';
+  if(!m){el.innerHTML=SVG[id];if(px){const s=el.firstChild;s.setAttribute('width',px);s.setAttribute('height',px)}return}
+  const c=document.createElement('canvas');c.width=m.w;c.height=m.h;const x=c.getContext('2d'),d=x.createImageData(m.w,m.h);
+  for(let i=0;i<m.line.length;i++){const l=m.line[i],a=m.acc[i],o=l+a*(1-l),j=i*4;if(!o)continue;
+   for(let k=0;k<3;k++)d.data[j+k]=(ink[k]*l+acc[k]*a*(1-l))/o;d.data[j+3]=o*255}
+  x.putImageData(d,0,0);if(px){const s=px/Math.max(m.w,m.h);c.style.width=m.w*s+'px';c.style.height=m.h*s+'px'}
+  el.replaceChildren(c)})}
+// Splits a pencil image into line and accent strength: a stroke darkens the paper but keeps its green-to-red ratio.
+function split(img){const S=600,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,S,S);
+ const p=x.getImageData(0,0,S,S).data,n=S*S,line=new Float32Array(n),acc=new Float32Array(n),lum=j=>.3*p[j]+.59*p[j+1]+.11*p[j+2],ratio=j=>(p[j+1]+8)/(p[j]+8);
+ let bl=0,br=0,k=0;for(let i=0;i<S;i++)for(const q of[i,(S-1)*S+i,i*S,i*S+S-1]){bl+=lum(q*4);br+=ratio(q*4);k++}bl/=k;br/=k;
+ const r=[];for(let i=0;i<n;i+=7)if(lum(i*4)>bl*.4)r.push([ratio(i*4),lum(i*4)]);r.sort((a,b)=>b[0]-a[0]);const top=r.slice(0,Math.max(20,r.length*.04|0)),ar=top[top.length>>1][0],al=top.map(v=>v[1]).sort((a,b)=>a-b)[top.length*.6|0];
+ const cl=v=>Math.max(0,Math.min(1,v));let x0=S,y0=S,x1=0,y1=0;
+ for(let i=0;i<n;i++){const a=cl(((ratio(i*4)-br)/(ar-br)-.15)/.7),base=bl+(al-bl)*a,l=cl((1-lum(i*4)/base-.06)/.7);acc[i]=a;line[i]=l;
+  if(l>.3||a>.5){const X=i%S,Y=i/S|0;x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y)}}
+ if(x1<=x0)return null;const w=x1-x0+1,h=y1-y0+1,o={w,h,line:new Float32Array(w*h),acc:new Float32Array(w*h)};
+ for(let Y=0;Y<h;Y++)for(let X=0;X<w;X++){const s=(Y+y0)*S+X+x0;o.line[Y*w+X]=line[s];o.acc[Y*w+X]=acc[s]}return o}
+function load(id,img){const m=split(img);if(!m){document.getElementById('status').textContent='No drawing found in that image.';return}masks[id]=m;paint();
+ document.getElementById('status').textContent=`Generated image loaded for ${Object.keys(masks).map(k=>k.toUpperCase()).join(' and ')}. Images are read in this page only and are gone on reload.`}
+document.querySelectorAll('input[type=file]').forEach(f=>f.onchange=()=>{const file=f.files[0];if(!file)return;const i=new Image,u=URL.createObjectURL(file);i.onload=()=>{load(f.dataset.slot,i);URL.revokeObjectURL(u)};i.onerror=()=>{document.getElementById('status').textContent='That file could not be read as an image.'};i.src=u});
+document.querySelectorAll('[data-set]').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;mock.dataset[g.dataset.set]=b.value;g.querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',o===b));paint()});
+paint();
+</script>
+</body>
+</html>
