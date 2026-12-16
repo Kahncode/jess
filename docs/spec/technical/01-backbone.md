@@ -1,0 +1,233 @@
+# Jess — Technical spec §1: Backbone (agreed)
+
+Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+
+## 1. Backbone (agreed)
+
+### 1.1 Instances, users and spaces
+- **One instance per user.** Each person runs their own stack (database, vault, brain, sandbox) from the same image. Self-hosted almost always.
+- **Groundwork for multi-user later:** a `users` table (one row today); every row belongs to a user; Postgres row-level security by user. Multi-user later means more rows plus proper login, not a schema rewrite.
+- **Spaces are a tag** (`space_id`) on items, connections, windows, trust rules and allowances: they decide which accounts and rules apply (usually Work and Personal). They are not walls: briefings, planning, search and the brain see everything [features §4].
+- **Confidentiality is enforced on what goes out**, not on what Jess can see (§1.5).
+
+### 1.2 Containers
+Six containers, all started by Docker Compose. Nothing is spawned at runtime. **Containers hold no data of their own:** everything that matters lives in folders on the VPS disk that containers mount (§1.13).
+
+| Container | Holds | Can reach |
+|---|---|---|
+| `jess` | API and worker (two processes, one image). Chat turns, agent loops, time engine, solver, checker, readers | `postgres`, `secrets`, `sandbox`, `brain`, the host's Syncthing API |
+| `postgres` | The database engine | Only `jess` |
+| `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the heartbeat service |
+| `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (internal policy and placeholder resolution) or the open web (external policy) |
+| `sandbox` | All tool execution: bash, git, downloads, Jess-written scripts, Playwright | Only `egress` |
+| `brain` | GBrain: search index and links over the brain folder (§6.2) | Nothing outside; reached only by `jess` |
+
+**On the host, outside Docker:**
+- the **host updater** (Python script on a systemd timer, §1.10), which also runs restores (§2.8), permission checks (§1.14) and the security self-check (§1.18);
+- **Syncthing**, as a systemd service running as the `jess` user, sharing only `data/brain/` with your laptop over the tailnet (§6.2).
+
+Optional: `home-exit`, a Tailscale container that sends home-route browser traffic out through your home computer, reached only by `egress` (§5.5). Optional later: `claude-bridge` / `codex-bridge` containers (§4.3).
+
+- Postgres is separate for operations (independent upgrades, health check, clean dumps), not as a security boundary.
+- Containers talk over plain HTTP on separate Docker networks. `jess` authenticates to `secrets` with a service credential. Sandbox runs get a short-lived per-run credential.
+
+**Why these boundaries (compared with Hermes, which runs agent, tools and tokens in one container [hermes §9]):**
+1. Tokens never sit where tool code runs.
+2. Each run gets only its own files and its own network policy.
+3. **`secrets` stays separate from `jess`** (nod keeps its vault inside its main server; the code review considered merging): `jess` parses outside content (MIME, PDFs, HTML), so a parser bug there is a realistic way in; the passkey check that stops a compromised `jess` from granting itself more trust (§1.5) only means something in a separate process; and placeholder swapping (§1.4) needs a credential holder outside the sandbox anyway.
+
+### 1.3 The run model
+**Rule: every run gets at most two of private data, untrusted content, and a way to send data out** (the "lethal trifecta").
+
+| Run | Private data | Untrusted content | Way out | Where |
+|---|---|---|---|---|
+| Reader (email, document) | yes | yes | no: no tools, no network; code fetched the content through `secrets` | model call from the `jess` worker |
+| Import analysis and rewrites (§4.8) | yes (the export) | yes | no: read-only file tools over the export, network policy `none`, no effects | `sandbox` |
+| Web researcher | no: gets only a question written by core | yes | yes, through `egress` (external) | `sandbox` |
+| Code doer | yes | no: approved arguments only | one action | `jess`, one call through `secrets` |
+| LLM doer (e.g. browser checkout) | yes | no: approved arguments only | one tool | `sandbox` |
+| Chat | yes | no, unless you bring outside content in | through Jess's tools under trust rules | loop in `jess` API |
+
+- **Readers return typed schemas.** Enums, dates, amounts, validated addresses and IDs can be acted on by code. Free-text fields are tainted and shown to you or stored as "claimed by source X" [features §16].
+- **Taint spreads and only tightens.** Items from reader output keep origin = external. Any run that reads tainted text becomes tainted and can only propose. Every effect touching such items needs approval. Learning from a tainted run (skill, script or fact changes) only produces drafts (§4.6).
+- **Chat and the web:** chat doesn't read web pages itself. It delegates to a researcher sub-run and gets back a typed report, plus text shown to you. If you explicitly paste or open outside content in a chat, that chat becomes tainted.
+- **Untrusted sources, listed.** Every one of these is untrusted content, and reading it taints the run:
+  - email bodies, subjects and attachments (except mail you wrote yourself);
+  - calendar event titles, descriptions and invite text written by other people;
+  - Drive and other files shared with you by others;
+  - results from MCP connectors marked *mixed / outside content* (§5.2);
+  - Slack and chat messages from other people;
+  - web pages and search results;
+  - ingested sources and their segments (§2.9);
+  - imports from other assistants and tools (§4.8);
+  - sandbox output of anything that fetched outside content;
+  - brain pages or facts recorded as "claimed by" an outside source;
+  - **any new tool or connector, until it is explicitly declared trusted** in code (default untrusted).
+- **Untrusted text shown to a model** (readers, the injection classifier, a tainted chat) is wrapped in markers with a random id per run; forged markers, look-alike characters and models' special tokens inside the content are neutralised. This is a hint to the model, not the boundary: the boundary is taint, grants and approvals.
+
+### 1.4 Tool grants
+Granted per run, checked three times:
+1. **Offered:** code builds the run's tool list from its job type; that list is all the model sees.
+2. **Executed:** every tool call goes through `jess`'s executor, which rejects anything outside the grant.
+3. **Network:** `egress` applies the run's policy: `none` (no network at all), `internal` (only `secrets`, with a narrow per-run grant), or `external` (open web, no tokens). An `external` run also has a **route**: `direct` (from the VPS) or `home` (forwarded to `home-exit` after the policy and SSRF checks, §5.5).
+
+- **Sub-runs have a fixed denylist on top of their grant:** a sub-run can never start further sub-runs, message you or post anywhere, sign in, pay, or create or change routines and schedules (nod, Hermes). Only the parent run can.
+- **Credentials for sandbox code: placeholders, not keys.** A script that calls an authenticated API gets a sealed placeholder in its environment, never the real value. `egress` swaps the placeholder for the real secret (resolved through `secrets`) in headers and URLs **only when the destination is one of that secret's allowed hosts** (recorded in the secret inventory, §6.1); otherwise the request is refused. Unknown placeholders fail closed; placeholders stop working when the run ends. Every swap is logged as a secret use. (OpenClaw's job egress does this; Hermes's iron-proxy is a ready-made implementation to evaluate before building our own.)
+- **SSRF guard in `egress`:** private, loopback, link-local and cloud-metadata addresses are always refused; the sandbox can't change its proxy or CA settings.
+
+### 1.5 Effects, credentials, confidentiality and the checker
+- **`secrets` holds every credential, not the logic.** The MCP client lives in `jess`. Its HTTP requests go through `secrets`, which injects the token, refreshes it, and checks the tool name against the connection's allowlist. Google, OpenRouter, search and Composio go the same way. Remote (HTTP) MCP servers are preferred; stdio servers run in the sandbox only as an exception.
+- **Composio is an ordinary connector option** for services without a good official MCP. Its connect card says plainly that traffic and tokens go through Composio's servers; you decide.
+- **Token scopes follow your choice, not a product rule.** When connecting mail, you choose in plain words: drafts only (the default), or drafts and sending. Jess requests the narrowest scopes available for that choice (§5.1).
+- **Send probe:** at connect time, Jess tests whether the token can send. If you chose drafts only and it can, Jess says so; the broker blocks sending either way.
+- **The broker enforces the trust ladder on effects.** A send (or any effect) needs either a single-use **approval grant** (minted when you tap Approve, bound to the exact action, e.g. the message hash) or a standing policy you set (e.g. "Jess: manage" threads send silently). So with sending enabled, a tricked run still can't send without a grant or a matching policy.
+- **One ladder for everything** [features §9]: chat requests, routines and background work all go through the same trust rules. There is no "covered by your words" auto-approval (nod's model) and no separate background mode; explicit requests at an "ask" rung still produce a card.
+- **Raising trust on risky actions** (send, money, deletion) needs your passkey confirmation, which `secrets` verifies. A compromised `jess` can't grant itself new powers.
+- **Approval grants are checked against the current target.** A grant for an action on something that already exists (a calendar event, a Gmail draft, a connected account) records the target's version (etag or content hash) at approval time. Just before executing, the doer re-reads the target; if it changed, nothing runs and a new card is shown. Sends are covered by the grant's message hash.
+- **Declines are final in code.** A plain "no" on a card records a decline for that action and its target (thread, event, recipient). Until you've written something after the decline, no new card for the same target can be created; the run continues without the action or ends as "stopped because you declined…". A decline answered with a reason or correction is a new instruction, and the revised action gets a new card [features §9].
+- **Confidentiality check on everything going out** [features §18]. Private data is confidential by default; nothing is marked.
+  - **Provenance:** every run records which items, brain pages, mail threads and files were loaded into its context (`run_sources`). A draft or outgoing payload carries the sources of the run that produced it.
+  - **Allowed for a recipient:** what you wrote for this message; the thread it answers; items, notes and files belonging to the same project, the same person or organisation (via the brain's links); public information.
+  - **Anything else** (another client's project, personal notes in a work email, a different person's thread) is **flagged on the approval card** ("Uses notes from Project A, a different client") and the effect **requires your yes, whatever its trust level**.
+  - Applies to every outbound channel: email, Slack, shared documents, forms filled by the browser, and web search queries (a researcher's question is written by core and checked the same way).
+  - The **checker model** adds a second look on the text itself ("does this mention someone else's confidential matter?"), but the provenance rule is the one that holds.
+  - The sending account follows the item's space (personal items from personal Gmail).
+- **Checker pipeline:** code rules (trust ladder, confidentiality, declines) → a cheap decision model (Jev) that can block but never approve → escalate to a stronger model or to you [features §18]. Details in §4.4.
+- **Side-effect journal:** every effect is logged with an idempotency key before it runs. An interrupted effect is never re-run automatically: an effect still marked running at startup becomes `uncertain`, and Jess tells you to check rather than trying again.
+- **Turn fencing:** every run holds a lease with a monotonic **fence token**; every write and effect carries it, and `jess` and `secrets` refuse any whose token is no longer current. Stop, freeze or an expired lease invalidates the token, so writes already on their way are refused (nod).
+
+### 1.6 Sandbox
+- One container. Dependencies (Playwright, git, common Python packages) are baked into the image; a run can `pip install` into its own space (when its network policy allows), and frequent installs move into the image.
+- **Container hardening** (Compose): read-only root filesystem, all capabilities dropped, `no-new-privileges`, a seccomp profile (never `unconfined`), pids, memory and CPU limits, size-bounded tmpfs. A validate step at startup refuses to run the sandbox with weaker settings (OpenClaw's defaults when its sandbox is on).
+- **Per-run isolation inside the container:** each run is started in its own namespaces with **bubblewrap** (or nsjail): its own process, mount and network namespaces, a read-only view of the base system, its own per-run folders on a tmpfs (deleted at run end), resource limits, its own Unix user, and its own proxy credential carrying its network policy. Runs can't see each other's processes or files. Spawning a container per run is not used, because it would give `jess` the Docker socket.
+- **Empty environment:** every run starts with an allowlisted environment (PATH, locale, its proxy settings, its placeholders), never inherited variables. Hermes's blocklist approach lets secrets with unknown names through.
+- The container restarts nightly to clear leftovers.
+
+### 1.7 Workspaces
+- Owned by `jess`, on a `workspaces` folder only `jess` mounts. One folder per task that needs one.
+- Streamed into the sandbox at run start; changes streamed back at the end. A run never sees another task's workspace.
+- Quotas: per workspace (e.g. 1 GB; repos shallow-cloned by default) and total. Above the total, Jess asks before creating new ones.
+- Cleanup: deleted when the task closes or after N days idle (e.g. 14), by a nightly script. Anything worth keeping goes to the project's files area or the brain first.
+
+### 1.8 Concurrency
+- **Chat never waits.** Chat turns run directly in the API process as async tasks, not through the job queue. Any number of threads at once; limits are only the budget cap and provider rate limits.
+- **Background work** goes through the job queue with a worker concurrency cap (e.g. 4 agent loops at once; scripts and the solver are cheap and don't count).
+- **Sandbox** is the heavy resource: background work gets a capped share (e.g. 2 runs); chat-initiated runs come first and can always start.
+- **Long work from chat** becomes a background job linked to the thread, which stays responsive and posts the result.
+- **Waiting for you never holds a worker.** A background run that needs an approval or an answer stores its state, parks the decision card and ends; a new run resumes from the stored state when you answer (§4.1).
+- Queue priority: chat → scheduled routines → background (Jess's backlog, slow-burn prep).
+- Per-container CPU and memory limits in Compose.
+
+### 1.9 Access and login
+- **Tailnet only** for now (Tailscale on each device); HTTPS from Tailscale.
+- **Passkeys** (WebAuthn) for the app, required even on the tailnet. On first run the container prints a one-time setup code to register the first passkey (short-lived, single use, locked after a few wrong tries); you get recovery codes. Sessions are httpOnly cookies (SameSite=Strict, plus a CSRF header on writes).
+- **Slack** is linked once by your Slack user ID; Socket Mode (outbound connection).
+- **No inbound webhooks needed:** Gmail and Calendar by polling with history and sync tokens; Web Push is outbound. OAuth redirects go to the tailnet HTTPS address (`ts.net`); to be tested early. Real webhooks later (e.g. a payment provider): Tailscale Funnel for that one path.
+
+### 1.10 Updates and rollback
+- The factory builds a versioned image to GHCR. Setting: **auto** (default) or **ask**.
+- The host updater, in the update window (nightly by default):
+  1. `POST /admin/drain` on `jess` (host-only, updater token): no new background jobs; chat stays up.
+  2. Poll `/admin/drain-status` until no jobs run, or a timeout (e.g. 10 min). Jobs still running are cancelled cleanly and marked interrupted.
+  3. Snapshot: `pg_dump` and the current image tag (the data repo is already in git).
+  4. Pull, `docker compose up`, health check (API up, worker tick, `secrets` reachable, one read-only Google call if Google is connected, security self-check §1.18).
+  5. On failure: previous image, plus the snapshot restore if needed.
+  6. `jess` clears the drain flag on a healthy start. One line in Activity either way.
+- In ask mode, the updater waits for your approval in the app.
+- **Migrations are expand/contract** (add first, remove one release later), so the previous image runs on the migrated database and most rollbacks need no restore.
+- Chat is down only for the restart; the app shows "updating, back shortly".
+
+### 1.11 Stack
+- **Backend:** Python, FastAPI, Postgres, procrastinate (Postgres job queue), SQLAlchemy 2 + Alembic, Pydantic v2, uv, ruff, pytest. Built from the owner's updated FastAPI template (see Bootstrap). Conventions section to be written.
+- **Front end:** React + Vite PWA, desktop first, installable on the phone, Web Push. No Expo, no app stores. Known limit: iOS push only once added to the home screen. Details in §1.16.
+- **AI:** Pydantic AI (v2) as the agent library under Jess's own harness; OpenRouter for models by default, through `secrets` (§4).
+- **Solver:** Google OR-Tools CP-SAT (§3.6).
+- **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2). **File sync to your laptop:** Syncthing (§6.2).
+- **Sandbox isolation:** bubblewrap (or nsjail) inside the `sandbox` container (§1.6).
+- **Scripts:** all host and tooling scripts (updater, restore, install, permission checks) are Python, not bash; no Make.
+- **Not used:** Temporal, Redis, Kubernetes, Supabase, a separate vault product (OpenBao, Infisical), WebSockets.
+
+### 1.12 Compared with nod
+Based on `research/nod.md` (including its source code review).
+- Same shape: core process, workspace sandbox, provider keys outside the sandbox, password forms the model can't read, memory only from the user's own messages, a separate permission check, never re-running an interrupted action, re-checking an action's target before running it, fenced writes.
+- Same vault approach: nod keeps an encrypted vault inside its server, which holds the keys and decrypts values; the model, workspace and browser never see them, and there's no separate key service. Jess does the same inside `secrets`, which additionally is its own container, separate from the agent (§1.2).
+- Different on approvals: nod's checker can approve an action when your own words cover it; Jess keeps one trust ladder and a checker that only blocks (§1.5).
+- Jess adds: tokens in your own vault (nod connects apps through Composio), code rules before the model check, per-run network policy (nod's sandbox reaches the whole public internet), tool-less readers with taint tracking, a provenance-based confidentiality check on outbound content, scopes chosen by the user and approval grants checked by the broker.
+- nod has a separate browser container; Jess runs Playwright inside the single sandbox under the same per-run isolation.
+
+### 1.13 What lives on the VPS disk
+Containers can be replaced at any time; these folders are the instance. All under one root (e.g. `/srv/jess/`).
+
+| Folder | What | Version history | Backed up off-site |
+|---|---|---|---|
+| `db/` | Postgres data: items, plans, decisions, Activity, ledger, purchases, trust rules, settings, and the **secret inventory** (§6.1) | Point-in-time via WAL (§2.8) | Yes |
+| `vault/` | The vault's encrypted store: tokens, keys, website logins | Nightly snapshots | Yes, still encrypted with the vault master key |
+| `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6) and `files/` (project files areas [features §15]) | Git | Yes |
+| `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain, not synced to the laptop | None needed: files never change, new ones are added | Yes |
+| `workspaces/` | Temporary per-task working folders | None | No (temporary) |
+| `index/` | GBrain's search index | None | No (rebuilt from `brain/`) |
+| `backups/` | Local backup tier (§2.8) | n/a | Is the source of the off-site copy |
+| `config/` | Compose file, `.env`, settings; the vault master key (root-only file) | n/a | **Never.** The master key is only on the VPS and in your recovery kit |
+
+- **Adding a space needs no setup:** it's a row in the database. Its skills or rules, if any are limited to it, are tagged; everything else is shared.
+- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`) so each history can be filtered.
+- If data ever has to be erased completely (e.g. after a contract), Jess deletes it and rewrites the repo history on request; rare, not a design driver.
+
+### 1.14 File ownership on the host
+Problem seen with Hermes: files written by a container appear owned by the container's internal user ID, so the person who owns the folder can't read or edit them.
+
+- **One host user, `jess`, owns `/srv/jess/`.** The install script creates it and writes its UID and GID to `config/.env`.
+- **Everything that writes shared folders runs as that UID:GID:** the `jess`, `secrets` and `brain` containers (`user:` in Compose, from `.env`), and Syncthing on the host (§1.2). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
+- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
+- **Sandbox per-run users never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders.
+- **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`.
+- **On your laptop** the issue doesn't arise: Syncthing writes the synced brain as your own user.
+- **Checks:** the host updater verifies owner, group and mode of the shared folders at every start and repairs them, logging a warning in Activity when it had to. CI has a test that writes a file from each container and asserts it comes out owned by `jess` and group-readable (§1.17).
+
+### 1.15 Outside heartbeat
+Jess can't tell you it's down if it's down.
+- An outside monitoring service (healthchecks.io by default; free tier is enough) holds two checks:
+  - **Jess alive:** the worker pings every 5 minutes, **only if** its own checks pass (worker ticking, Postgres answering, `secrets` answering).
+  - **Backups:** the off-site copy job pings after each successful copy.
+- A missed ping makes the service alert you directly (email, or Telegram / Slack if you set it up there), without going through Jess.
+- The ping URLs are stored in the vault; pings go out through `secrets`. Setup is part of onboarding's backups step (optional, recommended).
+
+### 1.16 API and front end
+- **REST plus Server-Sent Events, no WebSockets.**
+  - All writes are plain POSTs/PATCHes, each with an idempotency key.
+  - **Chat turns stream over SSE.** Each turn is a run on the server; the stream replays its event log (`run_events`), so reconnecting (with `Last-Event-ID`) loses nothing. Closing the tab doesn't stop a turn; reopening the chat shows where it got to.
+  - **One events stream per open app** carries live updates: new decision cards, item and plan changes, run status, notifications shown in the app.
+- **Typed client:** the FastAPI OpenAPI schema generates the TypeScript client; TanStack Query handles caching and refetching.
+- **Decision cards are typed JSON:** one schema per template (choose, approve, confirm, fill in), rendered by fixed React components. Slack renders the same schemas as Block Kit messages.
+- **Batched answers [features §9b]:** pending answers are kept in the browser (IndexedDB) and committed as one batch POST with an idempotency key. Leaving the screen (or hiding or closing the tab) commits them automatically, with undo.
+- **Offline (service worker):** the app shell and the last-seen Today and Inbox are cached read-only. Captures (text and voice) and decision answers are queued and sent when back online. Nothing else works offline.
+- **Voice:** recorded in the browser and uploaded as a file; transcription happens on the server (§6.3). No live audio stream.
+
+### 1.17 CI and testing
+Runs in fact. Strawman, to be adapted to what fact already provides.
+- **Every PR:**
+  - ruff, a type checker (pyright or mypy), pytest.
+  - **Solver property tests** with Hypothesis: no collisions, never in the past, hard rules respected, priority beats stability; plus regression weeks from Hermes, summer-time, trip and time-off cases (§3.6).
+  - **Migrations** applied and rolled back on a real Postgres service container; expand/contract checked (the previous release's tests run against the new schema).
+  - **Security tests:** each kind of run gets exactly the grants and network policy of the trifecta table (§1.3); the broker refuses sends without a grant; egress policies hold; placeholders are swapped only for allowed hosts and fail closed otherwise; the confidentiality check flags a cross-client draft; a fake MCP server that changes a tool description gets that tool withheld (§5.2); sub-runs can't use denied tools (§1.4); the sandbox validate step refuses weaker settings (§1.6).
+  - **Invariant tests**, one per rule no run may break, whatever its prompt or grants: a run can't create or settle an approval grant; can't raise its own budget or resume a run stopped by the budget; can't change its own routine's model, schedule or grants; can't write the working agreement or trust rules; can't write after its fence token is invalidated; can't re-propose a declined action to the same target without a new message from you.
+  - **Prompt cache test:** the stable part of each job kind's context is byte-identical across turns (§4.5).
+  - **File ownership test** (§1.14).
+  - Front end: TypeScript check, Vitest.
+  - Image build.
+- **Nightly:**
+  - **Model evals** per role on recorded cases, with a small budget (§4.3), including the **checker eval set** (§4.4).
+  - **End-to-end:** the whole Compose stack against a fake Google (recorded responses) and a fake MCP server, with Playwright driving the PWA through capture → plan → decision → draft.
+- **Release:** a versioned image to GHCR; the updater picks it up (§1.10).
+
+### 1.18 Security self-check
+- **`jess doctor --security`**, run by the host updater at every start and after every update, and in CI against the Compose file. It checks, among others:
+  - each run kind's egress policy, and that no token or key sits in the environment of `jess`, `sandbox` or `brain`;
+  - the sandbox hardening and per-run isolation settings (§1.6);
+  - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);
+  - the backup bucket's lock rule and the absence of an expiry rule (§2.8);
+  - the send probe: a drafts-only Gmail token can't send (§1.5);
+  - that Syncthing shares only `brain/` (§6.2), and that the tailnet is the only listener (§1.9);
+  - when the home route is on: `home-exit` reachable only from `egress`, no other tailnet address reachable through it, and its public IP different from the VPS's (§5.5).
+- Failures go to Activity and notify as "a failure of something you depend on" [features §22].
+- **No insecure defaults** [features §2]: every security setting ships in its safe position; a setting that weakens protection must be turned on explicitly, and the self-check reports it while it's on.

@@ -1,0 +1,73 @@
+# Jess — Technical spec §5: Connectors
+
+Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+
+## 5. Connectors (agreed, first pass)
+
+### 5.1 Google: the built-in core connector
+Built in, not MCP, because the product depends on it [features §18b]. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
+
+| Service | Access |
+|---|---|
+| Gmail | Read all mail; labels; drafts. Sending only through the broker's grant check |
+| Calendar | Read every calendar; write only the Jess calendar and travel blocks on your main calendar |
+| Drive | Only files Jess creates, plus folders you share with it |
+| Contacts | Read only |
+| Maps | Routes and places (§3.7) |
+
+**Mail scopes:**
+- Drafts only (default): the narrowest scopes Google offers for reading and creating drafts. A Google Cloud console checked while writing this spec lists a `gmail.drafts.create` scope; Google's public API reference for `drafts.create` lists only `gmail.compose`, `gmail.modify` and full access, and describes `gmail.compose` as also able to send. To verify during the setup spike: request `gmail.drafts.create` (+ read) where available and confirm with the send probe (§1.5).
+- Either way the broker blocks `messages.send` and `drafts.send` without a grant, so drafts-only holds whatever the token allows.
+
+**OAuth clients (guided setup, no app registration with Google):**
+- **Personal Gmail accounts:** an External OAuth app, as Hermes uses today. To check in the setup spike: whether one app can serve several personal accounts, and how to avoid refresh tokens expiring (apps left in "Testing" status reportedly get 7-day refresh tokens).
+- **Workspace accounts:** an Internal app in that Workspace's own Cloud project.
+- Setup walks you through it once per account type, with screenshots and a test call at the end.
+
+**Email:**
+- **Jess reads all your mail** without tagging: triage, suggested actions, drafted replies in your voice [features §14].
+- **Labels are for delegation only:** "Jess: manage" (Jess owns the thread and drafts replies; sending follows the trust ladder) and "Jess: follow" (watch for replies, chase when due). An optional "Jess" label turns a thread into a task.
+- New mail found by polling the Gmail history (§1.9).
+- Mail ingested as a source (§2.9) is linked, not copied, attachments included.
+
+### 5.2 MCP connectors
+- Pydantic AI's MCP client over streamable HTTP. OAuth handled by the Connections screen; tokens in the vault; the broker injects them.
+- Tool picker with safe defaults: reads on, actions set to ask [features §18b].
+- **Tool descriptions are pinned at connect time.** If a server later changes a tool's description or adds tools, Jess asks before using them (tested in CI, §1.17; Hermes accepts changes silently).
+- **Trust level per connector:** *your own data* (results don't taint the run) or *mixed / outside content*, e.g. a shared workspace holding other people's text (results are untrusted and taint the run). Default untrusted; you choose when connecting.
+- **Stdio MCP servers** (the exception, §1.5) run in the sandbox with an allowlisted environment, never the full one.
+- **Composio** is available for services without a good official MCP; its card says traffic and tokens go through Composio.
+- **Source storage per connector** (§2.9): link or copy, chosen on the connect card. Meeting-note tools such as Granola default to copy.
+
+### 5.3 Slack
+- **One Slack app per workspace, created by you from a manifest Jess provides** (paste manifest, install, paste two tokens into a secure field; about 2 minutes). Unavoidable for self-hosting; as far as we know Hermes works the same way.
+- Self-created apps count as internal customer-built apps, so Slack's reduced rate limits for apps distributed outside its Marketplace don't apply.
+- Socket Mode; each workspace attached to a space; DMs and threads map to chats; decision cards as Slack messages (same schemas as the app, §1.16); Jess only posts where you asked [features §22].
+- Messages from other people are untrusted content (§1.3).
+- Workspaces you don't administer need an admin to approve the app.
+
+### 5.4 Web search and fetch
+- **Provider interface; you choose at onboarding with your own key.** Suggested default: a provider that does search and clean page fetching in one API (Firecrawl or Tavily), since fetching pages ourselves from a datacenter IP is often blocked. Alternatives: Brave (own index), Exa (meaning-based search).
+- Calls go out from the sandbox through `egress`, under the researcher's external policy, with the provider key as a placeholder (§1.4); queries pass the confidentiality check (§1.5).
+- **Fetching through the home route (option):** the researcher can fetch pages itself through the home route (§5.5), so you can use a search-only provider (or a cheaper plan) and skip a paid fetch provider. Search itself still needs a search API. Set in Settings → Tools.
+
+### 5.5 Browser (website actions only)
+- **Provider interface:**
+  1. **Local Playwright in the sandbox:** default, free. Its traffic leaves through one of two routes (below).
+  2. **Cloud browser:** Browserbase, Browser Use, or through Composio if you already use it (simplest setup). Logins typed there pass through the provider's browser.
+- **Network routes for the local browser** (chosen in Settings → Tools, with per-site rules):
+  - **Direct (default):** out through `egress` from the VPS. Free, but sites see a datacenter IP and some block or challenge it.
+  - **Home, through a Tailscale exit node (fully supported, opt in):** the browser still runs in the VPS sandbox, with the same isolation and the same live view; only its traffic leaves from your home connection, so sites see your residential IP. Free, and no third party sees the session. Replaces the earlier \"machine at home, later\" option.
+- **How the home route works:**
+  - A **`home-exit` container** (official Tailscale image, userspace networking, its own tailnet node tagged `tag:jess-exit`) uses your home computer as its exit node and offers a local HTTP/SOCKS5 proxy (`--outbound-http-proxy-listen` / `--socks5-server`). Only `egress` can reach it.
+  - **Only runs on the home route use it.** `egress` forwards such a run's requests to `home-exit`; everything else (models, Google, MCP, backups, heartbeat) stays direct, so Jess never depends on your computer being on. The VPS itself never uses the exit node.
+  - **No path into your home network:** `egress` applies the run's policy and SSRF guard before forwarding, so private, tailnet and link-local addresses are refused; the Tailscale ACL gives `tag:jess-exit` only `autogroup:internet` and no other tailnet device; LAN access through the exit node stays off.
+  - **One route per browser session:** a session never switches route mid-way (an IP change mid-login can lock an account); a fallback starts a fresh session.
+  - **When the home computer is off** (setting): *wait* (default: the run parks with a \"home computer offline\" card and resumes when it's back), *fall back to direct*, or *fall back to the cloud browser*.
+  - **Per-site rules:** host pattern → route (e.g. your bank and shops always home, everything else direct). Stored as rows; editable in Settings → Tools.
+  - **Health:** a connection row showing exit node online, the public IP seen through the route (must differ from the VPS's; the last known home IP is shown), last used. A failed check follows the one-alert-per-incident rule (§3.1).
+  - **Setup (one card):** turn on \"Run as exit node\" on your computer (Windows: Tailscale tray menu) and approve it in the Tailscale admin console; paste a single-use, tagged, pre-approved auth key for `home-exit` into a secure field; pick the exit node from a list; a test call shows the public IP. After joining, `home-exit` keeps only its node state in its own folder (`state/home-exit/`); the auth key is not kept.
+  - **Self-check** (§1.18): `home-exit` reachable only from `egress`; from it, another tailnet address is unreachable; the route's public IP isn't the VPS's.
+- **No CAPTCHA solving** [features §18b]: providers' automatic solving is turned off. A CAPTCHA means a human must do the step; solving services break most sites' terms, and Jess logs in as you, so flagged bot behaviour could restrict your real accounts.
+- **Handoff to you:** Jess pauses and sends a "Needs you" notification ("Site X wants a human check, 1 step"). Tapping opens the **live view** of the paused session in the Jess app, streamed over the tailnet (or the provider's live-view link). You do the step and tap Done; Jess continues. **Fallback:** Jess prepares everything (link, filled details, what to click), you do the step on your own device and tap Done.
+- Website logins are filled by `secrets`, matched to the exact page origin, never seen by the model; the model only gets the page after entry, with the values masked [features §18].

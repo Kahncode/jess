@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jarvis system audit</title>
+<meta name="claude:search" content="Audit of a personal AI assistant and second brain: T3 Code, Claude Code, Codex, shared skills, memory layers, scheduled jobs, integrations, cost, security, backups, fragility. Verdict 7 out of 10 on the house of cards scale, with keep, merge and drop lists and the 3 things to fix first.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#101b3a);--ink:light-dark(#14203d,#e6ebf7);--mute:light-dark(#4c5873,#a9b4cf);--line:light-dark(#cdd5e5,#2a3860);--blue:light-dark(#0b1f4b,#9db8f5);--hot:light-dark(#c40d50,#ff6b9d);--mid:light-dark(#6f86b8,#6f86b8);--soft:light-dark(#e3e9f5,#1a2850)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-wrap:break-word}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:700;line-height:1.18;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,50px);margin:0 0 14px;max-width:22ch}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 14px;color:var(--blue)}
+h3{font-size:19px;margin:26px 0 8px}
+p,ul,ol{max-width:72ch}
+p{margin:0 0 14px}
+li{margin:0 0 8px}
+ul,ol{padding-left:22px;margin:0 0 14px}
+a{color:var(--blue)}
+code{font-size:.9em;background:var(--soft);padding:1px 5px;border-radius:4px}
+.band{background:#0b1f4b;color:#fff;padding:clamp(32px,5vw,68px) max(5vw,16px)}
+.band p{font-size:18px;color:#d9e2f7;max-width:66ch;margin-bottom:0}
+main{padding:0 max(5vw,16px) 64px;max-width:1280px;margin:auto}
+nav{display:flex;gap:20px;overflow-x:auto;white-space:nowrap;padding:14px 0;margin-bottom:12px;font-size:15px;font-weight:600}
+nav a{text-decoration:none;flex:none;padding:6px 0}
+nav a:hover{text-decoration:underline}
+a:focus-visible,summary:focus-visible,.scroll:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+section{margin:0 0 20px;background:var(--panel);padding:clamp(18px,3vw,36px);border-radius:8px;scroll-margin-top:12px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(20px,4vw,56px);align-items:start}
+.score{font:700 clamp(84px,14vw,150px)/.9 "Red Hat Display",system-ui,sans-serif;color:var(--hot);margin:0 0 8px}
+.score small{font-size:.28em;color:var(--mute)}
+.bar{display:grid;grid-template-columns:10.5em 1fr 2em;gap:12px;align-items:center;margin:0 0 9px;font-size:15.5px}
+.bar i{display:block;height:15px;background:var(--soft);border-radius:2px}
+.bar i b{display:block;height:100%;background:var(--mid);border-radius:2px}
+.bar.hi i b{background:var(--hot)}
+.bar span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+.sq{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 14px}
+.sq i{width:17px;height:17px;border-radius:3px}
+.k{background:var(--blue)}.m{background:var(--mid)}.d{border:2px solid var(--hot)}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px}
+.three h3{margin-top:8px}
+.scroll,pre{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45;margin:8px 0 18px}
+th{text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line);padding:8px 14px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:10px 14px 10px 0;vertical-align:top}
+.v,.i{font-size:13.5px;font-weight:600;white-space:nowrap;border-radius:4px;padding:1px 6px}
+.v{background:var(--soft);color:var(--blue)}
+.i{border:1px dashed var(--mute);color:var(--mute)}
+.note{color:var(--mute);font-size:15px}
+#dia{min-height:200px}
+#dia svg{max-width:none!important;height:auto;min-width:980px;width:100%}
+pre{background:var(--soft);padding:16px;border-radius:6px;font-size:13.5px;line-height:1.5}
+summary{cursor:pointer;font-weight:600;padding:8px 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}
+.stack thead{display:none}.stack,.stack tbody,.stack tr,.stack td{display:block;width:100%}
+.stack tr{border-bottom:1px solid var(--line);padding:12px 0}.stack td{border:0;padding:3px 0}
+.stack td[data-l]:not(:first-child)::before{content:attr(data-l) ": ";font-weight:600;color:var(--mute)}
+.stack td:first-child{font-weight:600}
+.bar{grid-template-columns:8.6em 1fr 1.6em}}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>User B's AI assistant setup: useful every day, far too many parts</h1>
+<p>An inspection of the live system on 14 December 2026. The verdict comes first, in plain language. The technical detail follows.</p>
+</header>
+<main>
+<nav aria-label="Sections"><a href="#verdict">Verdict</a><a href="#fix">Fix first</a><a href="#overview">1 Overview</a><a href="#inventory">2 Inventory</a><a href="#harness">3 Harnesses</a><a href="#skills">4 Skills</a><a href="#memory">5 Memory</a><a href="#interfaces">6 Interfaces</a><a href="#jobs">7 Jobs</a><a href="#integrations">8 Integrations</a><a href="#cost">9 Cost</a><a href="#flow">10 Data flow</a><a href="#security">11 Security</a><a href="#fragility">12 Fragility</a><a href="#unseen">Not seen</a></nav>
+
+<section id="verdict">
+<h2>The verdict</h2>
+<div class="grid">
+<div>
+<p class="score">7<small> / 10</small></p>
+<p><strong>House-of-cards score.</strong> 1 is solid and boring. 10 falls at the first tug.</p>
+<p>It would survive a reboot, and most of the data could be recovered. It would not survive a month of neglect: several parts have already stopped working for weeks while a status page said all was well.</p>
+</div>
+<div>
+<h3 style="margin-top:0">Sub-scores (higher is worse)</h3>
+<div class="bar hi"><span>Complexity</span><i><b style="width:90%"></b></i><span>9</span></div>
+<div class="bar hi"><span>Maintenance burden</span><i><b style="width:90%"></b></i><span>9</span></div>
+<div class="bar"><span>Duplication</span><i><b style="width:80%"></b></i><span>8</span></div>
+<div class="bar"><span>Fragility</span><i><b style="width:60%"></b></i><span>6</span></div>
+<div class="bar"><span>Recoverability risk</span><i><b style="width:50%"></b></i><span>5</span></div>
+<p class="note">The scores are my judgement. The facts behind them are verified below.</p>
+</div>
+</div>
+
+<h3>Why 7</h3>
+<ol>
+<li><strong>Things break silently.</strong> The job that tidies the memory has failed every hour since 3 November, 41 days. One leftover program has restarted about 732,800 times. The status page still reads "complete, nothing missing", from a snapshot taken on 22 June.</li>
+<li><strong>The alarm cries wolf.</strong> The watchdog has almost never been at 0 open alerts: 1 check out of 3,461. It emails nearly every day, so a real alarm looks like all the others.</li>
+<li><strong>It remembers everything 4 or 5 times, and looks in 1 place.</strong> The same conversation can land in up to 5 stores. In practice the assistant reads the notes folder. The conversation memory can no longer be read from the server at all.</li>
+<li><strong>Much of the effort goes into the machine itself.</strong> Of the 140 changes merged by 19 November that month, 73 % were control machinery and about 5 brought something User B could see, by the system's own review.</li>
+<li><strong>1 server, and no rehearsal of losing it.</strong> Backups exist and single files have been restored. I found no sign that the whole system has ever been rebuilt from them.</li>
+</ol>
+
+<div class="three">
+<div><h3>Earning its keep</h3><ul>
+<li>Claude Code inside T3 Code: the real workplace</li>
+<li>The notes folder, synced between Mac and server</li>
+<li>1 shared rulebook and skill library</li>
+<li>The morning and evening briefs, delivered daily</li>
+<li>Reading and answering WhatsApp and LinkedIn, with a "yes" before anything is sent</li>
+<li>Trello as the only to-do list</li>
+<li>Backups, and the approval screen for risky actions</li></ul></div>
+<div><h3>Dead weight</h3><ul>
+<li>What remains of Hermes, the agent platform stopped in October</li>
+<li>An agent woken every 30 minutes that answers "nothing to report" 95 % of the time</li>
+<li>The broken memory curator</li>
+<li>3 overlapping memory search systems: 1 is enough</li>
+<li>The software factory trial, the Orca trial and the shared calendar page</li>
+<li>About 135 of 159 skills not used on the server in 30 days</li>
+<li>About 64 working copies of the same code</li></ul></div>
+<div><h3>The surprise</h3>
+<p>The good part is small. Almost all the daily value comes from 4 things: 1 assistant, 1 folder of notes, 1 rulebook and 2 daily briefs. Most of the rest watches, copies or protects other parts.</p></div>
+</div>
+
+<h3>If it were rebuilt today: 60 moving parts → 12</h3>
+<p>I counted 24 always-on programs and 36 scheduled jobs. Here is where each would go.</p>
+<p style="margin-bottom:2px"><strong>Today:</strong> 14 keep, 30 merge, 16 drop</p>
+<div class="sq" role="img" aria-label="60 parts today: 14 to keep, 30 to merge, 16 to drop"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div>
+<p style="margin-bottom:2px"><strong>Rebuilt:</strong> 12</p>
+<div class="sq" role="img" aria-label="12 parts after the rebuild"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i></div>
+<div class="three">
+<div><h3>Keep (12 after the rebuild)</h3><p>T3 Code with Claude Code. File sync. Private network. Approval screen. Messaging relay with voice transcription. 1 search index. Daily briefs. Backups. Watchdog with an outside heartbeat. Index refresh. Rules and skills sync. Automatic update of the approval screen.</p></div>
+<div><h3>Merge (30)</h3><p>The approval vault and the 2 outbound-send gates go into the approval screen. The 3 memory searches and their feeding jobs become 1 index. The small monitors become 1 watchdog. The task runner, the queue and the monthly review join the briefs.</p></div>
+<div><h3>Drop (16)</h3><p>Hermes leftovers, the factory trial, the Orca trial, the calendar page, the curator, the 30-minute agent, and the small jobs that only serve them.</p></div>
+</div>
+<p class="note">One dependency to respect: the daily briefs still pass through the old Hermes task board. Move that board before removing Hermes.</p>
+</section>
+
+<section id="fix">
+<h2>The 3 things to fix first</h2>
+<ol>
+<li><strong>Make silence mean health.</strong> Switch off the program that keeps crashing and the dead curator, clear the standing alerts, and have the watchdog check results ("were notes produced today?") instead of "did the job run?". 2 repairs have been ready since 12 December and are waiting to be submitted.</li>
+<li><strong>Prove the system can be rebuilt.</strong> Add the missing folders to the nightly backup: T3 Code's history, the assistant account and the custom programs. Keep the backup password somewhere other than this server. Then restore everything once onto an empty machine and write down the steps.</li>
+<li><strong>Choose 1 memory, and stop the 30-minute agent.</strong> Keep the notes folder plus 1 search index. Repair or remove the broken conversation memory. Run the free check first and wake an agent only when it finds something. That agent used about 28 % of the measured AI usage over 30 days.</li>
+</ol>
+</section>
+
+<section>
+<h2>How to read the rest</h2>
+<p><span class="v">Verified</span> means I read the live configuration, code, log or running state during this inspection. <span class="i">Inferred</span> means deduced, estimated, or taken from the system's own notes without rechecking. The label applies to the whole row or paragraph unless it says otherwise.</p>
+<p>The inspection was read-only, from the everyday account, which has no administrator rights. It changed nothing. Usage figures cover 14 November to 14 December and the server only, because the Mac was out of reach. Secrets, addresses, account names and personal content are left out on purpose.</p>
+</section>
+
+<section id="overview">
+<h2>1. Overview</h2>
+<p>Jarvis is a personal chief of staff made of AI agents. It reads User B's messages, meetings, files and notes, prepares answers and documents, follows up on what is pending, and sends 2 briefs a day. It runs mostly on 1 rented server, and he talks to it from a Mac, a browser or a phone. It asks before sending anything or doing something hard to undo, and tries to remember what was decided so that the next session can continue.</p>
+<p>2 names recur. <strong>Jarvis</strong> is the general assistant. <strong>Sam</strong> is the persona that designs and maintains the system itself.</p>
+</section>
+
+<section id="inventory">
+<h2>2. Inventory</h2>
+<p>1 virtual server: 4 processors, 15 GB of memory, 193 GB of disk (84 % full), Ubuntu 24.04, up 58 days. A second server was used from 10 to 23 November, then switched off. <span class="v">Verified</span>, except the second server: <span class="i">Inferred</span> from notes.</p>
+<p>"Last changed" is the date of the service file or the last release, where I could read it.</p>
+<h3>Always-on programs (24)</h3>
+<table class="stack"><thead><tr><th>Component</th><th>What it does</th><th>How it runs</th><th>Last changed</th><th>Actually used?</th><th>Fate</th></tr></thead><tbody>
+<tr><td>T3 Code</td><td>Web, desktop and phone workspace that runs the coding agents</td><td>User service, Node, with a Cloudflare tunnel</td><td>23 Nov</td><td>Yes: 827 Claude runs so far in December, mostly the 30-minute job</td><td>Keep</td></tr>
+<tr><td>JarvisDesk</td><td>Own dashboard: approvals, briefs, system state</td><td>System service, Node 22, Hono, React 19</td><td>7 Dec release</td><td>Yes: approvals and briefs pass through it</td><td>Keep</td></tr>
+<tr><td>Messaging relay</td><td>Gives agents narrow access to WhatsApp and LinkedIn, hides the key</td><td>System service, Python</td><td>9 Oct</td><td>Yes: 327 message reads and 55 searches since 23 Nov</td><td>Keep</td></tr>
+<tr><td>Voice transcriber</td><td>Turns voice notes into text, on the server</td><td>Root process, Python, faster-whisper</td><td>Not readable</td><td>A little: 7 requests since 23 Nov. Holds 0.5 GB of memory</td><td>Keep, inside the relay</td></tr>
+<tr><td>Syncthing</td><td>2-way sync of the notes folder with the Mac</td><td>Root process, Go</td><td>Not readable</td><td>Yes, constantly</td><td>Keep</td></tr>
+<tr><td>Tailscale</td><td>Private network between devices</td><td>System service, Go</td><td>Package</td><td>Yes</td><td>Keep</td></tr>
+<tr><td>Approval vault</td><td>Holds approval cards and runs approved administrator actions</td><td>System service, TypeScript</td><td>17 Nov</td><td>Yes</td><td>Merge</td></tr>
+<tr><td>Outbound-send broker and gate (2)</td><td>Check approval before a message leaves</td><td>System services, Python</td><td>21 Nov</td><td>Yes, rarely: 2 messages and 2 emails sent</td><td>Merge</td></tr>
+<tr><td>Atlas hub (2)</td><td>Central memory search, as a web page and an MCP server</td><td>System services, Python. The hub is 1 file of 462 KB</td><td>12 Oct</td><td>Barely: about 7 agent calls in 30 days</td><td>Merge</td></tr>
+<tr><td>MemPalace</td><td>Search over past conversations, word for word</td><td>System service, Python</td><td>19 Aug</td><td>Written every 30 minutes, unread since 22 Nov. Holds 1.4 GB of memory</td><td>Merge</td></tr>
+<tr><td>Postgres for GBrain</td><td>Knowledge index, text plus vectors</td><td>System service, Postgres 16</td><td>Package</td><td>Refilled hourly; no reads seen from server sessions</td><td>Merge</td></tr>
+<tr><td>Slack bridge, CRM bridge (2)</td><td>Read Slack; reach the Attio CRM</td><td>Root processes</td><td>Not readable</td><td>CRM: about 18 calls. Slack bridge: unknown</td><td>Merge</td></tr>
+<tr><td>Caddy</td><td>Front door for the internal web pages</td><td>System service, Go</td><td>Package</td><td>Yes</td><td>Merge</td></tr>
+<tr><td>Outbound web filter</td><td>List of allowed sites for unattended agents</td><td>System service, Python</td><td>22 Nov</td><td>Running, but it mainly covers the stopped Hermes agents</td><td>Drop with Hermes</td></tr>
+<tr><td>Hermes dashboard, container broker, relay (3)</td><td>Remains of the former agent platform</td><td>System services, Python</td><td>10 to 11 Oct</td><td>The dashboard hosts the task board. The relay crashes in a loop</td><td>Drop</td></tr>
+<tr><td>Docker</td><td>Containers for old agents</td><td>System service</td><td>Package</td><td>Unknown: access denied</td><td>Drop if empty</td></tr>
+<tr><td>Factory filter</td><td>Network filter for the software factory trial</td><td>System service</td><td>19 Oct</td><td>No use noted since November</td><td>Drop</td></tr>
+<tr><td>Shared calendar page</td><td>Web view of calendars</td><td>System service, Python</td><td>9 Sep</td><td>Doubtful: its own reviews ask whether to remove it</td><td>Drop</td></tr>
+<tr><td>Orca</td><td>Trial of an alternative to T3 Code</td><td>User service</td><td>4 Dec</td><td>Last notes on 6 Dec</td><td>Drop or decide</td></tr>
+</tbody></table>
+<p><span class="v">Verified</span> for existence, state and dates. "Fate" is my recommendation. The scheduled jobs are in <a href="#jobs">section 7</a>.</p>
+<h3>Repositories and files</h3>
+<ul>
+<li>1 private main repository: 1,125 commits, 165 pull requests merged since 14 November, 7 open, last merge on 7 December. It holds about 87 numbered decision records. <span class="v">Verified</span></li>
+<li>1 company repository (last push 16 November) and 1 small test repository for the factory (20 October). <span class="v">Verified</span></li>
+<li>About 64 working copies of the main repository, 6.8 GB in all. <span class="v">Verified</span></li>
+<li>About 170 scripts in the old scripts folder, many of them hand-made backup copies or leftovers from earlier generations. <span class="v">Verified</span></li>
+<li>The written map of the system dates from 21 October and contradicts later decisions. <span class="v">Verified</span></li>
+</ul>
+</section>
+
+<section id="harness">
+<h2>3. Harnesses and agents</h2>
+<p>A harness is the program that lets an AI model read files, run commands and use tools.</p>
+<table class="stack"><thead><tr><th>Harness</th><th>Used for</th><th>Configuration</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Claude Code, in T3 Code</td><td>Almost everything: writing, messages, research, code, maintenance</td><td>1 rules file of 7,040 words loaded in every session; 111 linked skills; hooks (small scripts fired automatically) on 16 event types; automatic approval mode with a denied list</td><td>291 interactive sessions in 30 days, about 148 of them on 15 and 16 November; about 3 to 4 a day in December. <span class="v">Verified</span></td></tr>
+<tr><td>Claude Code, unattended</td><td>Daily briefs and queued tasks</td><td>Queue checked every 5 minutes. No question can be answered, nothing can be sent</td><td>71 runs in 30 days. <span class="v">Verified</span></td></tr>
+<tr><td>Codex</td><td>Independent reviewer before changes are merged</td><td>Own rules file, generated from the same source</td><td>134 T3 Code runs in November, 0 in December; review use recorded up to 7 December. <span class="v">Verified</span></td></tr>
+<tr><td>Claude Code and Codex on the Mac</td><td>Desk work</td><td>The Mac's Claude settings are copied to the server about every 30 minutes</td><td>Transcripts arrive, last on 13 December. Volume unknown. <span class="i">Inferred</span></td></tr>
+<tr><td>Grok Bot</td><td>Assistants on the phone: 12 or more named bots</td><td>Reaches the server through a narrow account</td><td>Conversations are imported every 30 minutes. Bot settings not seen. <span class="i">Inferred</span></td></tr>
+<tr><td>Orca</td><td>Trial of a second workspace</td><td>Local only. Adds its own hooks to every session</td><td>Installed 4 December. <span class="v">Verified</span></td></tr>
+<tr><td>Hermes</td><td>Former 24-hour agents on Telegram</td><td>10 gateways disabled</td><td>Stopped 13 to 15 October, pieces remain. <span class="v">Verified</span></td></tr>
+</tbody></table>
+<p>T3 Code can also drive Cursor, Grok and OpenCode; all 3 are switched off. <span class="v">Verified</span></p>
+</section>
+
+<section id="skills">
+<h2>4. Shared skills and tools</h2>
+<p><strong>The idea is right: 1 source of truth.</strong> A skill is a folder of instructions for 1 kind of task. They live in 1 canonical folder on the server. A script builds each agent's version of the rules and skills, and distributes them twice an hour. <span class="v">Verified</span></p>
+<ul>
+<li><strong>What works:</strong> the Claude rules on the server are identical to the canonical output, and all 111 skill links are valid. <span class="v">Verified</span></li>
+<li><strong>Codex has drifted.</strong> Its rules differ from the canonical output by 212 lines, and its 107 skill links point to a folder that does not exist on this server. Codex therefore has no shared skills here. <span class="v">Verified</span></li>
+<li><strong>A second copy lives in the main repository</strong>, and is out of step: several rules files differ and some skills are missing. <span class="v">Verified</span></li>
+<li><strong>Changes</strong> go through a pull request, a Codex review, a merge and then distribution. A skill that changes behaviour also needs User B's approval. <span class="v">Verified</span></li>
+<li><strong>Tools</strong> (MCP connectors) are copied from the Mac's configuration with items removed by rule. At least 1 breaks on arrival because it assumes it runs on the Mac. About 20 connectors are present but not signed in. <span class="v">Verified</span></li>
+<li><strong>Use:</strong> about 24 of 159 skills were called in 30 days on the server. The leaders: the system architect persona (143), test-driven development (90), email voice (52), structured questioning (41). <span class="v">Verified</span></li>
+</ul>
+</section>
+
+<section id="memory">
+<h2>5. Memory layers</h2>
+<table class="stack"><thead><tr><th>Layer</th><th>What goes in, and who writes</th><th>Who reads, and how</th><th>State</th></tr></thead><tbody>
+<tr><td>Notes folder (Obsidian)</td><td>Project notes, decisions, briefs. User B and the agents. 17,027 notes, 605 MB</td><td>Sessions open and search the files directly</td><td>The memory that really works. <span class="v">Verified</span></td></tr>
+<tr><td>Session conclusions (Atlas)</td><td>Short summaries written at the end of sessions, plus automatic captures. 9,819 captures</td><td>Keyword search through the hub</td><td>Written every minute, about 7 reads in 30 days. <span class="v">Verified</span></td></tr>
+<tr><td>Conversations (MemPalace)</td><td>Word-for-word conversations, imported every 30 minutes. 53,228 fragments on 5 November</td><td>Search by meaning</td><td>Unreachable from server sessions since the move of 23 November. <span class="v">Verified</span></td></tr>
+<tr><td>Knowledge index (GBrain)</td><td>Hourly re-import of notes, Atlas, Mac files and Claude memory. 19,820 pages</td><td>Text and vector search, through the Mac or an administrator tool</td><td>Refresh works, but removes about 2,171 duplicates every hour. No server reads seen. <span class="v">Verified</span></td></tr>
+<tr><td>Claude's own memory</td><td>Preferences and lessons, mainly written on the Mac</td><td>Its index is loaded at the start of sessions</td><td>Server gets a read-only copy and keeps a small memory of its own. <span class="v">Verified</span></td></tr>
+<tr><td>Tool histories</td><td>T3 Code database (684 MB), Codex memory, old Hermes databases</td><td>Each tool for itself</td><td>Grow on their own. <span class="v">Verified</span></td></tr>
+</tbody></table>
+<p><strong>Overlap.</strong> A server conversation can exist in T3 Code's database, in Claude's transcript, as an Atlas capture, in MemPalace, and as a note that GBrain then indexes. Duplicate removal only catches exact copies. <span class="v">Verified</span> for the flows, <span class="i">Inferred</span> for the full chain on a single conversation.</p>
+<p><strong>Wrong or stale memories.</strong> The fix is manual: edit the note. The automatic curator worked until 3 November and had made 2,790 notes. Since then its login has expired, and it still reports success. The daily memory check has been failing since about 30 November; I verified today's failure. Nothing reliably marks an old memory as out of date.</p>
+</section>
+
+<section id="interfaces">
+<h2>6. Interfaces</h2>
+<h3>How he talks to it</h3>
+<ul>
+<li>T3 Code, in a browser, on the desktop or on the phone. This is the main door. <span class="v">Verified</span></li>
+<li>Claude Code and Codex on the Mac. <span class="i">Inferred</span></li>
+<li>Grok Bot on the phone, including a bot that delivers briefs in text and voice. <span class="i">Inferred</span></li>
+<li>JarvisDesk, to approve or refuse actions. <span class="v">Verified</span></li>
+<li>An email address: he forwards a message with an instruction and gets an answer. Only his own addresses and 1 other authorised sender are accepted, and it can only reply to him. Recent runs show nothing to process. <span class="v">Verified</span></li>
+<li>Trello for tasks and Obsidian for notes, which agents also read and write. <span class="v">Verified</span></li>
+</ul>
+<h3>What reaches him without asking</h3>
+<ul>
+<li>A brief at 07:30 and another at 19:00, every day. Today's 2 arrived. <span class="v">Verified</span></li>
+<li>Watchdog emails, nearly daily: about 41 between 29 November and 14 December. <span class="v">Verified</span></li>
+<li>An outside heartbeat service that emails if the server goes quiet. <span class="v">Verified</span></li>
+<li>A monthly system review by email, last on 1 December. <span class="v">Verified</span></li>
+<li>Approval cards. In November, 145 of 248 were already stale, by the system's own review. <span class="i">Inferred</span></li>
+</ul>
+</section>
+
+<section id="jobs">
+<h2>7. Scheduled and background work</h2>
+<p>33 custom system jobs, 2 jobs on the everyday account and 1 scheduled T3 Code task make the 36 counted above. 16 standard Ubuntu timers are not counted. <span class="v">Verified</span></p>
+<table class="stack"><thead><tr><th>Job</th><th>How often</th><th>What it does</th><th>Still useful?</th></tr></thead><tbody>
+<tr><td>Morning and evening briefs (2)</td><td>07:30, 19:00</td><td>Collect sources, have Claude write the brief</td><td>Yes</td></tr>
+<tr><td>Task board runner, Claude queue (2)</td><td>2 min, 5 min</td><td>Start unattended Claude tasks</td><td>Merge: nearly all the traffic is the 2 briefs. 109 tasks done, 11 blocked since October</td></tr>
+<tr><td>T3 Code orchestration check</td><td>30 min, day and night</td><td>Starts a fresh agent to look for pending work</td><td>No: 1,279 of 1,341 runs found nothing, and its own instructions say daytime only</td></tr>
+<tr><td>Watchdog, outside heartbeat (2)</td><td>15 min, 5 min</td><td>Check jobs and services</td><td>Yes, once repaired</td></tr>
+<tr><td>Hourly backup and its clean-up (2)</td><td>Hourly, daily</td><td>Keep about 48 hours of file versions</td><td>Yes, merge into 1</td></tr>
+<tr><td>Knowledge index refresh</td><td>Hourly</td><td>Feeds GBrain, about 4 minutes per run</td><td>Yes, if that index is the one kept</td></tr>
+<tr><td>Conversation imports (3)</td><td>30 min</td><td>Feed MemPalace from the server, Grok and Hermes</td><td>Merge 2. Drop Hermes</td></tr>
+<tr><td>Session capture, idle capture fallback (2)</td><td>1 min, 15 min</td><td>File session conclusions into Atlas</td><td>Merge the first, drop the second</td></tr>
+<tr><td>Memory curator</td><td>Hourly</td><td>Should turn captures into notes</td><td>No: 982 of 1,526 logged runs failed, all of them since 3 November</td></tr>
+<tr><td>Daily memory check, daily notes maintenance (2)</td><td>Daily</td><td>Quality checks</td><td>Merge. The first is failing</td></tr>
+<tr><td>Contacts index, Drive index (2)</td><td>Daily, Monday</td><td>Make contacts and files searchable</td><td>Merge into the index refresh</td></tr>
+<tr><td>Assistant mailbox</td><td>5 min</td><td>Answers emails he forwards</td><td>Low: 350 of 30,118 log lines were not idle</td></tr>
+<tr><td>Mac settings to server</td><td>30 min</td><td>Copies Claude settings</td><td>Yes</td></tr>
+<tr><td>Dashboard auto-update, local code copy (2)</td><td>10 min, hourly</td><td>Deploy JarvisDesk; refresh a readable copy of the repository</td><td>Keep the first, merge the second</td></tr>
+<tr><td>File access repairs (2)</td><td>2 min, 5 min</td><td>Re-grant rights that file sync keeps resetting</td><td>Symptom: fix ownership once</td></tr>
+<tr><td>Small monitors (5)</td><td>5 min to daily</td><td>Sync, messaging, quota, T3 link, server versus repository</td><td>Merge into the watchdog</td></tr>
+<tr><td>Web filter report and requests (2), factory dispatcher, ticked ideas (4 in all)</td><td>1 min to hourly</td><td>Serve the outbound filter, the factory trial and the former ideas inbox</td><td>No</td></tr>
+<tr><td>Monthly review collection</td><td>The 1st, 08:00</td><td>Prepares the monthly review</td><td>Merge with the briefs</td></tr>
+</tbody></table>
+<p>More jobs run under the administrator account and are not in the count: 4 nightly backup steps, 2 rules and skills refreshes every 30 minutes, 1 index job, and a container clean-up. I saw them through logs, scripts and notes, not through their schedules. <span class="i">Inferred</span></p>
+</section>
+
+<section id="integrations">
+<h2>8. Integrations</h2>
+<table class="stack"><thead><tr><th>Service</th><th>Read or written</th><th>How it signs in</th></tr></thead><tbody>
+<tr><td>Anthropic Claude</td><td>Main model provider</td><td>Subscription login</td></tr>
+<tr><td>OpenAI</td><td>Codex reviews; mailbox answers; voice; text embeddings</td><td>Subscription login for Codex, API key for the rest</td></tr>
+<tr><td>Google Workspace: mail, calendar, files, contacts</td><td>Read and write, several accounts (work, side projects, administrative, personal)</td><td>Login per account, held in a keyring; plus claude.ai connectors</td></tr>
+<tr><td>Unipile, for WhatsApp and LinkedIn</td><td>Read; send after a ticket and a "yes"</td><td>API key held by the administrator account</td></tr>
+<tr><td>Trello</td><td>Read and write tasks: 356 calls in 30 days</td><td>Connector login; key on the server</td></tr>
+<tr><td>Granola, Claap</td><td>Read meeting notes and transcripts: 171 and 4 calls</td><td>Connector login</td></tr>
+<tr><td>GitHub</td><td>Read and write code and decisions</td><td>Robot app token</td></tr>
+<tr><td>Slack, Dropbox</td><td>Read and write: 12 and 9 calls</td><td>Connector login; separate read bridge for Slack</td></tr>
+<tr><td>Attio, HubSpot, Notion</td><td>CRM and documents. Attio about 18 calls</td><td>Broker for Attio, connector login for the others</td></tr>
+<tr><td>Qonto</td><td>Read bank transactions, attach receipts</td><td>Administrator-side script with a key</td></tr>
+<tr><td>1Password</td><td>Source of some secrets</td><td>Service account</td></tr>
+<tr><td>Cloudflare, Tailscale, Healthchecks, hosting provider</td><td>Access, network, outside monitoring, server</td><td>Own accounts</td></tr>
+<tr><td>Grok Bot (xAI)</td><td>Phone assistants</td><td>Not seen</td></tr>
+</tbody></table>
+<p><span class="v">Verified</span> that each is configured or was called, except the Grok Bot side. <span class="i">Inferred</span> for some sign-in types, read from documentation because the secret files were deliberately not opened.</p>
+</section>
+
+<section id="cost">
+<h2>9. Models and cost</h2>
+<table class="stack"><thead><tr><th>Job</th><th>Model</th></tr></thead><tbody>
+<tr><td>Interactive work and queued tasks</td><td>Claude Opus 5.5 mainly, Claude Fable 5.2 for some, Claude Sonnet 5.5 for lighter work</td></tr>
+<tr><td>Independent review</td><td>OpenAI models through Codex</td></tr>
+<tr><td>Assistant mailbox</td><td>OpenAI GPT-5.1</td></tr>
+<tr><td>Spoken briefs</td><td>OpenAI text to speech</td></tr>
+<tr><td>Search by meaning</td><td>OpenAI embeddings, possibly Voyage</td></tr>
+<tr><td>Voice notes to text</td><td>Local model, no usage fee</td></tr>
+</tbody></table>
+<p><span class="v">Verified</span> for Claude and the mailbox; <span class="i">Inferred</span> for embeddings.</p>
+<p><strong>Server usage over 30 days, at API list prices: about $2,849.</strong> This is not the bill. Claude runs on a subscription, so it measures how much of the allowance is used. <span class="v">Verified</span> from transcripts and T3 Code's price table.</p>
+<div style="max-width:640px"><div style="grid-template-columns:8.6em 1fr 3.6em" class="bar"><span>Interactive</span><i><b style="width:100%"></b></i><span>$1,380</span></div>
+<div style="grid-template-columns:8.6em 1fr 3.6em" class="bar hi"><span>30-minute agent</span><i><b style="width:57%"></b></i><span>$788</span></div>
+<div style="grid-template-columns:8.6em 1fr 3.6em" class="bar"><span>Helper agents</span><i><b style="width:45%"></b></i><span>$625</span></div>
+<div style="grid-template-columns:8.6em 1fr 3.6em" class="bar"><span>Queued tasks</span><i><b style="width:4%"></b></i><span>$57</span></div></div>
+<p>By model: Opus about $1,858, Fable about $774, Sonnet about $218.</p>
+<p><strong>Likely cash cost: €250 to €500 a month.</strong> Only the server price is documented, €35.99 a month. The rest is my estimate from typical prices for the Claude, ChatGPT, messaging, meeting and Grok subscriptions. I saw no invoices. <span class="i">Inferred</span></p>
+</section>
+
+<section id="flow">
+<h2>10. Data flow</h2>
+<div class="scroll" id="dia" tabindex="0" role="region" aria-label="System diagram, scrolls sideways"><p class="note">The diagram is loading. If it does not appear, its source is just below.</p></div>
+<details><summary>Show the Mermaid source</summary><pre id="src">flowchart TB
+  subgraph people[&quot;Where User B is&quot;]
+    phone[&quot;Phone and browser&quot;]
+    mac[&quot;Mac: Claude Code, Codex, Obsidian&quot;]
+    grok[&quot;Grok Bot assistants&quot;]
+  end
+  subgraph server[&quot;The server&quot;]
+    t3[&quot;T3 Code&quot;]
+    claude[&quot;Claude Code sessions&quot;]
+    desk[&quot;JarvisDesk: approvals and briefs&quot;]
+    vault[&quot;Approval vault and administrator actions&quot;]
+    relay[&quot;Messaging relay&quot;]
+    jobs[&quot;Scheduled jobs and task board&quot;]
+    rules[&quot;Shared rules and skills&quot;]
+    notes[(&quot;Notes folder&quot;)]
+    atlas[(&quot;Atlas: conclusions&quot;)]
+    palace[(&quot;MemPalace: conversations&quot;)]
+    brain[(&quot;GBrain: knowledge index&quot;)]
+    dog[&quot;Watchdog&quot;]
+  end
+  subgraph outside[&quot;Outside services&quot;]
+    models[&quot;Claude and OpenAI&quot;]
+    work[&quot;Google, Trello, Granola, Slack, CRM&quot;]
+    chat[&quot;WhatsApp and LinkedIn&quot;]
+    git[&quot;GitHub&quot;]
+    drive[&quot;Encrypted backup on Google Drive&quot;]
+  end
+  phone --&gt; t3 --&gt; claude
+  phone --&gt;|approve| desk --&gt; vault
+  grok --&gt; relay
+  grok --&gt; notes
+  mac &lt;--&gt;|file sync| notes
+  mac --&gt;|settings| rules
+  rules --&gt; claude
+  claude &lt;--&gt; models
+  claude &lt;--&gt; work
+  claude &lt;--&gt; notes
+  claude --&gt;|read, or send with a ticket| relay &lt;--&gt; chat
+  claude --&gt;|propose| vault
+  claude &lt;--&gt; git
+  claude --&gt;|conclusion| atlas
+  claude --&gt;|transcript| palace
+  palace -.-&gt;|broken| claude
+  notes --&gt; brain
+  atlas --&gt; brain
+  jobs --&gt;|2 briefs a day| claude
+  claude --&gt;|brief| desk
+  git --&gt;|auto-deploy| desk
+  dog --&gt;|email alerts| phone
+  notes --&gt; drive
+  atlas --&gt; drive
+  palace --&gt; drive</pre></details>
+<h3>1 typical request: "Did they reply? Draft an answer"</h3>
+<p class="note">Reconstructed from the tool logs and the written procedure, not from 1 recorded conversation. Each step exists and is in use. The sequence is <span class="i">Inferred</span>.</p>
+<ol>
+<li>User B types the request in T3 Code, on the phone or the Mac. The tunnel carries it to the server.</li>
+<li>T3 Code starts Claude Code under the everyday account, with the common rules, the memory index and the list of skills.</li>
+<li>Claude loads the message-drafting skill and searches the notes for context.</li>
+<li>It asks the messaging relay for the conversation. The relay holds the key and returns only the messages.</li>
+<li>It writes a draft and asks the relay for a ticket, valid for 30 minutes and usable once.</li>
+<li>User B sees the account, the recipient and the exact text, and answers "yes".</li>
+<li>The relay sends it. Claude adds a Trello card to follow up 2 working days later.</li>
+<li>At the end, a short conclusion goes to Atlas. The conversation is also copied to MemPalace within 30 minutes.</li>
+</ol>
+</section>
+
+<section id="security">
+<h2>11. Security and safety</h2>
+<h3>Where secrets live</h3>
+<p>Most service keys sit in files only the administrator account can read, with some supplied by 1Password. Login files for Claude, Codex and Google sit in home folders. The agents' deny list blocks the most sensitive files, and it blocked me twice during this inspection. <span class="v">Verified</span> for the locations by name; no value was opened.</p>
+<h3>What can act without asking</h3>
+<ul>
+<li><strong>Freely:</strong> read messages, mail, files and the web; edit notes; write tasks; change and deploy code that can be rolled back, after a Codex review. <span class="v">Verified</span></li>
+<li><strong>Only after a "yes":</strong> send a message or email, spend money, delete permanently, expose a secret. For WhatsApp and administrator actions the system itself enforces this. For mail, files and Slack through connectors, it rests on written rules and the harness's automatic check. <span class="v">Verified</span></li>
+<li>The technical control meant to cover all 4 serious dangers in 1 place is decided, but its proof is still pending. <span class="v">Verified</span></li>
+</ul>
+<h3>Prompt injection: the main exposure</h3>
+<p><strong>Yes, something reads email, messages and web pages, and can then act.</strong> A prompt injection is a text written to trick the assistant into following someone else's orders. The everyday account reads outside content, holds private notes, and can reach the whole web. That combination was accepted in writing on 22 November: a hijacked session could leak what it sees. <span class="v">Verified</span></p>
+<p>What reduces the risk: an automatic check on tool calls, the deny list, tickets for messages, approval cards, an everyday account without administrator rights, and a scanner for suspicious phrases. That scanner only warns, and it only looks at files opened with the Read tool, not at mail or messages. The unattended Hermes account and the containers are limited to a list of allowed sites, but the account that now does the work is not. <span class="v">Verified</span></p>
+<h3>Backups</h3>
+<ul>
+<li>Hourly copy on the same disk, about 48 hours of history. It ran tonight. <span class="v">Verified</span></li>
+<li>Nightly local copy, then an encrypted copy to Google Drive, kept for 7 days, 4 weeks and 6 months. I read the scripts but could not see recent runs. The last documented success is 19 November, 17.2 GB. <span class="i">Inferred</span></li>
+<li>Restores have been tested on samples: 6 of 6 durable files matched in August, 1 file from Drive in November, 1 from the hourly copy on 23 November. <span class="i">Inferred</span> from records</li>
+<li>T3 Code's database, the everyday account's folder and the custom program folder are missing from the nightly list I read. The notes, rules, skills, memories and databases are on it. The hourly list was not readable. <span class="v">Verified</span></li>
+</ul>
+<h3>If the server died tomorrow</h3>
+<p>Notes would survive on the Mac, and code and decisions on GitHub. Rules, skills, memory and databases should come back from Google Drive, provided the backup password is stored elsewhere; I only found it on the server. T3 Code history and recent settings could be lost. I found no step-by-step rebuild guide. The backup script mentions a recovery document, but I could not find it in the folders I can read. My estimate: useful again within 1 day, complete in several days. <span class="i">Inferred</span></p>
+</section>
+
+<section id="fragility">
+<h2>12. Fragility</h2>
+<h3>Broken today</h3>
+<table class="stack"><thead><tr><th>What</th><th>Since</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Hermes relay</td><td>About 26 November, when the service it depends on stopped</td><td>Restarts about every 2 seconds: 732,831 times so far</td></tr>
+<tr><td>Memory curator</td><td>3 November</td><td>Expired login, 0 notes produced, still reports success</td></tr>
+<tr><td>Conversation memory, from the server</td><td>23 November</td><td>The connector looks for the server under a name only the Mac knows</td></tr>
+<tr><td>Codex skills on the server</td><td>Probably 23 November</td><td>107 dead links</td></tr>
+<tr><td>Daily memory check</td><td>About 30 November</td><td>Fails every morning</td></tr>
+<tr><td>2 meeting reads</td><td>Isolated</td><td>Left in a failed state</td></tr>
+<tr><td>Atlas status page</td><td>22 June</td><td>Shows 55 checks passed and nothing missing</td></tr>
+</tbody></table>
+<p><span class="v">Verified</span> for each current state. The start dates marked "about" or "probably" and the cause of the relay crash are <span class="i">Inferred</span>.</p>
+<h3>What breaks most</h3>
+<ul>
+<li><strong>Expired logins.</strong> The curator, the mailbox and the meeting connector have all stopped for this reason. The meeting feed was silent from 14 October to 24 November.</li>
+<li><strong>Moves.</strong> The change of server on 23 November broke paths and names that nothing tests.</li>
+<li><strong>"It ran" mistaken for "it worked".</strong> This is why failures stay hidden for weeks.</li>
+</ul>
+<h3>Manual steps that keep it alive</h3>
+<ul>
+<li>Signing in again when a login expires.</li>
+<li>Approving cards for administrator actions.</li>
+<li>Opening sessions to repair the system: the architect persona is the most used skill.</li>
+<li>Keeping the Mac as the place where settings and some merges start.</li>
+</ul>
+<h3>Single points of failure</h3>
+<p>The server. The Claude subscription, which powers nearly all the work. The administrator account, which holds the keys. The tunnel, for access from the phone. The Mac, for parts of the configuration. <span class="i">Inferred</span> from the architecture</p>
+<h3>What only he understands</h3>
+<p>Why each layer exists. About 87 decision records explain it, but many still say "proposed" when they are in force, and the system map is out of date. Most documentation is not in English, and the vocabulary is home-made. A technical person could run it, after several days of reading. <span class="i">Inferred</span></p>
+</section>
+
+<section id="unseen">
+<h2>What I could not see</h2>
+<ul>
+<li>The Mac: its jobs, settings and usage. Every usage figure here may undercount for that reason.</li>
+<li>The administrator account: its schedule, folders, system journal and containers.</li>
+<li>The automatic checks on GitHub, refused to the robot account.</li>
+<li>The phone bots' own settings and machine.</li>
+<li>Some service files and logs with restricted rights, including those of the briefs and the messaging relay.</li>
+<li>Files on the deny list, left unopened.</li>
+<li>Invoices and subscription levels.</li>
+</ul>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.12.0/dist/mermaid.min.js"></script>
+<script>
+{
+const lab=()=>document.querySelectorAll('.stack').forEach(t=>{const h=[...t.querySelectorAll('th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>{c.dataset.l=h[i]}))});
+lab();
+const src=document.getElementById('src').textContent,box=document.getElementById('dia');
+let n=0;
+const draw=async()=>{
+ if(!window.mermaid)return;
+ const t=document.documentElement.dataset.theme,dark=t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+ mermaid.initialize({startOnLoad:false,theme:'base',flowchart:{useMaxWidth:false,curve:'basis'},themeVariables:dark?{darkMode:true,background:'#101b3a',primaryColor:'#1a2850',primaryTextColor:'#e6ebf7',primaryBorderColor:'#6f86b8',lineColor:'#a9b4cf',clusterBkg:'#0b1530',clusterBorder:'#2a3860',edgeLabelBackground:'#101b3a',titleColor:'#e6ebf7',fontSize:'15px'}:{background:'#ffffff',primaryColor:'#e3e9f5',primaryTextColor:'#14203d',primaryBorderColor:'#6f86b8',lineColor:'#4c5873',clusterBkg:'#f6f8fc',clusterBorder:'#cdd5e5',edgeLabelBackground:'#ffffff',titleColor:'#14203d',fontSize:'15px'}});
+ try{const r=await mermaid.render('g'+(++n),src);box.innerHTML=r.svg}catch(e){box.textContent='The diagram could not be drawn. Its source is just below.'}
+};
+draw();
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+}
+</script>
+</body>
+</html>

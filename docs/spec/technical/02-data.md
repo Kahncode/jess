@@ -1,0 +1,148 @@
+# Jess — Technical spec §2: Data (agreed)
+
+Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+
+## 2. Data (agreed)
+
+### 2.1 Principles
+- **Facets that code acts on are typed columns with constraints.** No JSONB for them and no generic key/value facet table. JSONB only for things code never decides on (UI hints, import leftovers).
+- **Every write goes through a command layer** that records before/after values in a change set. One mechanism gives undo, the Activity timeline and "why did this change". The command layer also checks the caller's fence token (§1.5).
+- IDs are UUIDv7. Times are `timestamptz` in UTC; date-only values are dates in the user's time zone. `user_id` on every row, protected by row-level security (groundwork for multi-user); `space_id` is a plain tag.
+
+### 2.2 Items
+**`items`**, one table for every preset:
+- **Identity:** `id`, `space_id`, `parent_id` (*contains*), `title`, `body` (markdown, rewritten over time), `preset`.
+- **Lifecycle:** `state` (candidate / active / archived), separate from `status` (not started, planned, in progress, waiting, done, paused, dropped).
+- **Facets as columns:** `priority`, `owner`, `done_kind` (finite / ongoing), `due`, `estimate_min`, `mode`, `place_id`, `splittable`, `fixed`, `time_box`, `review_rhythm`.
+- **Origin (immutable):** `origin_kind` (you, Jess breakdown, extracted, import), `origin_ref` (for extracted items, the source segment it came from, §2.9), `tainted`. Later links to sources (an item updated or supported by another source) go in `source_links`.
+
+**Hierarchy:** at most one parent per item, so *contains* forms a tree and progress rolls up simply. Anything cross-cutting uses *serves*. Links work across spaces.
+
+**Side tables:**
+
+| Table | Holds |
+|---|---|
+| `item_links` | `blocks` and `serves` between items (many-to-many) |
+| `waiting_on` | who, what, nudge date |
+| `measures`, `measure_readings` | KPI, target, method; history of values |
+| `labels`, `item_labels` | life areas |
+| `item_windows` | per-item window overrides (inheritance resolved in §3.6) |
+| `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google event id, solver run that placed it |
+| `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
+| `body_revisions` | previous bodies, for undo |
+
+An item can have **many blocks** (splittable and multi-session work), unlike Hermes's one row = one slot [hermes §3.7].
+
+### 2.3 Calendar mirror and combined busy time
+- `calendar_events`: a local copy of all your Google calendars, from every account, kept current with sync tokens (incremental, so cheap).
+- **One combined busy view.** A hairdresser appointment on your personal calendar blocks work planning, and so does its travel. The solver always plans against every calendar and every travel block.
+- **Always refreshed before solving.** You often move things around in Google and then ask Jess to replan, so every solver run first does an incremental sync of all read calendars, then solves. Changes found during that sync are shown with the result ("you moved 3 events; replanned around them").
+- Also refreshed by polling (every minute or two) so views and conflict checks stay current.
+- **Fails closed:** if any calendar can't be read, the solver doesn't run and says why [hermes §3.5].
+- Google stays the source of truth. Jess writes only its own blocks (Jess calendar) and travel blocks (main calendar).
+
+### 2.4 Runs, effects and decisions
+
+| Table | Holds |
+|---|---|
+| `runs` | Every model call or agent run: kind, grants, network policy, tainted, status, cost, parent run, linked item or chat, lease expiry and current fence token, stored state for parked runs (§1.8) |
+| `run_events` | Ordered event log per run (tokens, tool calls, status), replayed by the SSE streams (§1.16) |
+| `run_sources` | Provenance: which items, brain pages, threads and files each run loaded (confidentiality check, §1.5) |
+| `tool_calls` | Each tool call: arguments and result summary |
+| `effects` | Side-effect journal: idempotency key, action, recipients, grant used, fence token, outcome (`done`, `failed`, `uncertain`) |
+| `decisions` | Decision cards: template, payload, decide-by, expiry, answer, batch, the run to resume |
+| `approval_grants` | Single-use grants bound to an exact action and, for existing targets, the target's version at approval time (mirrored in `secrets`) |
+| `declines` | A plain "no": action kind, target, time; cleared by your next message (§1.5) |
+| `issues` | Matters Jess has raised: fingerprint (matter key), the material state it was raised with, status (open / dismissed / resolved); a dismissed issue reopens only on a material change [features §9] |
+| `chats`, `messages`, `chat_items` | Transient chats and the items they link to |
+| `change_sets`, `changes` | Undo and Activity |
+| `notifications` | What was pushed or held, its kind, why, devices and channels, and whether it counted against the daily cap (§3.12) |
+| `push_subscriptions` | Web Push endpoints per device |
+
+### 2.5 Money
+- `cost_entries`: **reserve then settle** (a worst-case cost reserved before each call, the real cost settled after). Tagged with space, project, item, routine, run and model. `allowances`: global cap plus optional allowances per space, project or routine.
+- `purchase_mandates`, `purchases`, `purchase_budgets`, `purchase_budget_links`: purchases as exact records with merchant, amount, receipt and the budgets they count against [features §21]. Payments are not fully specced yet [features §19]; notes in `spec/backlog/payments-notes.md`.
+
+### 2.6 Working agreement and spaces
+- `users`, `spaces` (name, default windows, accounts attached).
+- `trust_rules`: action × space → ask / tell / silent, with its ceiling.
+- `agreement_docs` with revisions ("how to work with me", method, optional soul file), each with a size cap, and `agreement_fields` (structured fields extracted from them, which code acts on).
+- `settings`: instance settings including update mode, notification cap, home place and home time zone.
+- Windows, scheduling rules, rule strengths, focus, trips, time off and time-engine tables: §3.
+
+### 2.7 Undo
+- One undo for anything recorded in a change set, including Jess's bulk adds ("added 8 tasks · undo") and plan changes.
+- Effects already done in the outside world (an email sent) can't be undone; Activity shows what happened.
+
+### 2.8 Backups and restore
+
+**Git is version history, not a backup**: it lives on the same disk. Everything marked "backed up" in §1.13 goes off-site: the database, the vault, the data repo and the source store. Not backed up: workspaces (temporary), the GBrain index (rebuilt from the brain), container images (pulled again), and the vault master key (§1.13).
+
+**Only secrets are encrypted by Jess.** The bucket is private and trusted; the database dump, WAL and data repo go there as they are (R2 encrypts stored data at rest on its side). The vault is the exception: it is already encrypted with the **vault master key**, which never goes to the bucket. It lives only as a root-only file on the VPS and in your **recovery kit**. So:
+- The bucket's access key gives read access to your data (not your secrets): it's stored in the vault, scoped to that one bucket, and kept in the recovery kit.
+- Someone who gets root on the VPS gets everything, backups or not; no design avoids that for a running server.
+- Losing the master key still lets you restore everything else (database, brain, skills, files), and the secret inventory (§6.1) then walks you through re-entering the secrets.
+- Losing the recovery kit isn't fatal for the data: you can create a new bucket key from your Cloudflare account; only the secrets would need re-entering.
+
+**Two tiers: local first, off-site as a copy.**
+
+| | Local (on the VPS disk) | Off-site (R2 bucket) |
+|---|---|---|
+| Purpose | Fast "roll back to an earlier time" | Survive losing the VPS |
+| Database | wal-g writes changes locally as they happen (cheap, no network) plus a nightly full backup | The local backup folder is copied up **hourly** (setting: 15 min to daily) |
+| Vault, data repo, source store | Nightly snapshot / git bundle; source files never change, so new ones are simply copied | Included in the copy |
+| Kept | Last 7 nightly full backups and the changes between them, pruned automatically (wal-g's built-in retention) | Everything; **never deleted automatically** |
+| Worst-case data loss | A few seconds | Up to the copy interval (default 1 hour) |
+
+**Off-site deletion rules (no code can wipe the backups):**
+- **Bucket lock:** an R2 lock rule on the backup prefix (e.g. 30 days) makes R2 itself refuse to delete recent backups, whatever any code or a stolen key asks.
+- **No automatic deletion.** R2 lifecycle rules only expire by age, which would delete everything after an idle period, so the bucket has no expiry rule (setup checks this). Jess never prunes off-site backups on its own.
+- **Size watch:** Jess tracks the size of its own backup prefix against a threshold you set (the R2 free quota may be shared with other uses). Near the threshold it shows a decision card ("Backups use 4.6 GB of your 5 GB limit. Delete backups older than 6 months?"). How cleanup works beyond that is decided later.
+- Local pruning is fine to automate: the off-site copy keeps everything.
+
+Other rules:
+- Nothing is uploaded when nothing changed.
+- **Off-site target:** Cloudflare R2 by default (free tier covers a personal instance), Backblaze B2 as the alternative; at a different provider from the VPS. The data repo goes there as a git bundle, not to a code host.
+- The updater's pre-update `pg_dump` (§1.10) is part of the local tier.
+
+**The recovery kit is part of onboarding** [features §4b]:
+- Generated on first run, together with the vault master key. Onboarding shows it as its own step: download or print it, store it in your password manager, then type a short check code from it to prove you saved it. Jess explains in one sentence why: without it, your saved connections and keys can't be restored after losing the server.
+- If you skip the step, Jess keeps a "Recovery kit not saved" card in your inbox and mentions it in the next weekly session until you do.
+- **Regenerated whenever its contents change** (bucket added or changed, master key rotated); Jess asks you to save the new one and check it again. The kit carries a version and date, so you can tell which one is current.
+
+**Backup setup (during onboarding or later, Settings → Backups):**
+1. Create the bucket and an access key limited to that bucket at R2 or B2, and add the lock rule on the backup prefix.
+2. Enter them in a secure vault field and set the size threshold. Jess writes and reads a test object and checks there is no expiry rule on the bucket.
+3. Optionally add the outside heartbeat checks (§1.15).
+4. Save the regenerated recovery kit, which now includes the bucket access.
+
+**Health:** a backup failure is "a failure of something you depend on", so it notifies you [features §22], and the outside heartbeat (§1.15) catches it even if Jess is down. Settings → Backups shows the last successful local backup and off-site copy, and the off-site size. A monthly script-only routine restores the off-site copy into a throwaway container and checks row counts; a failed test also notifies.
+
+**Restore, four levels:**
+1. **A mistake in Jess:** undo (§2.7). No restore needed.
+2. **Roll Jess back to an earlier time** (Settings → Backups → Restore): pick a time, confirm with your passkey. The host updater drains, restores the database to that moment into a new database, reverts the data repo to its commit at that time, and swaps. Points in the last 7 days come from the local tier (fast); older points from off-site (slower). The database you left stays on the VPS disk for 7 days, so the restore itself can be undone. Logged in Activity.
+3. **The VPS is gone:** on a new machine, install Docker and Tailscale, then run `jess-restore` (a Python script published with the image) with the recovery kit. It creates the `jess` host user and folder permissions (§1.14), installs Syncthing, pulls the same image version, restores the latest off-site copy of the database, vault, data repo and source store, rebuilds the brain index, and starts Jess. Expect to lose at most the copy interval (default 1 hour) and be back within an hour. Connections whose tokens can't be refreshed show "reconnect" on the Connections screen; the laptop sync is paired again once.
+4. **The vault can't be opened** (master key lost, vault file damaged): Jess starts anyway with everything else intact and opens the **reconnect checklist** built from the secret inventory (§6.1): one line per missing secret with what it was for and how to get it again. Nothing that needs a missing secret runs until it's back.
+
+### 2.9 Sources and ingestion
+One messy piece of outside material (a meeting transcript, an email thread, a document) can touch several items, projects and people. It is recorded as a source, split into segments, and its extracts are routed to items and the brain; the raw content stays out of every default context [features §5b].
+
+| Table | Holds |
+|---|---|
+| `sources` | One row per ingested source: kind (email thread, meeting transcript, document, photo, pasted text), provider and connection, external id, storage mode (`reference` / `snapshot`), content hash and path in `sources/` (snapshots only), occurred at, participants (linked to brain people where matched), space, ingestion status, `tainted` (always true) |
+| `source_segments` | One row per topic: source, span (character offsets, or start and end time for transcripts), short summary (tainted free text), classification, the project or person it belongs to |
+| `source_links` | Many-to-many between segments and items or brain pages, with a relation (`created`, `updated`, `evidence`) and the short excerpt the link relies on |
+
+- **Storage mode per connection**, chosen at connect time with a suggested default: `reference` for Gmail and Drive (attachments included); `snapshot` for meeting-note tools such as Granola, uploads, photos of paper documents, pasted text, and providers whose history expires (e.g. Slack on a free plan). Reference sources keep the external id, hash and the excerpts in `source_links`, so a linked item stays understandable if the original is deleted.
+- **Source store:** the `sources/` folder (§1.13). Files named by SHA-256: the original (PDF, image, transcript) and its extracted text. Written only by `jess`; no other container mounts it; never indexed by GBrain or synced to the laptop. **Kept forever for now:** Jess has no retention rule yet. The only data deleted by design is voice audio after transcription (§6.3) and temporary workspaces (§1.7).
+- **Pipeline**, each step on the lowest rung that works [features §2]:
+  1. Fetch, snapshot if the storage mode says so, extract text (script; vision role for photos and scans). The injection classifier runs over it (§4.4).
+  2. **Segment** (reader, structured): spans and a summary per topic.
+  3. **Classify** each segment (reader, structured), as an enum: nothing to do, brain fact, task for you, task for Jess, promise you made, promise made to you, work Jess offers, reference.
+  4. **Route:** code searches items, projects and brain people and organisations for each segment and builds a shortlist; a reader picks from it (update an existing item, new candidate under a project, new project) or says nothing fits. The source itself never becomes an item; only what was said in it does.
+  5. **One review card per source**, grouped by project, with defaults and batched answers [features §9b]. Answers apply through the command layer: updates become `item_events` and body changes with a source link; new items follow the candidate and trust-ladder rules per source kind [features §3].
+  - Every step follows the reader rules (§1.3): typed output, tainted free text, no tools, no network.
+- **Opening the original:** a `read_source(source, segment?)` tool reads the snapshot, or fetches a reference through `secrets`. It is untrusted content, so the calling run becomes tainted (§1.3). The context builder never loads sources by default; for an item it adds only the excerpts linked to it (§4.5).
+- **Search:** a `search_sources` tool over a Postgres full-text index (snapshot text, segment summaries, excerpts), plus the provider's own search for reference sources (e.g. Gmail search). Results are excerpts with links; reading them taints like `read_source`.
+- **Provenance per segment:** `run_sources` records segments, not whole sources, so the confidentiality check (§1.5) judges each topic by its own project or person.
+- **Triggers:** ingestion is a job that a routine or a chat can start. Schedules are routines you ask for (after every meeting = a condition on the calendar event ending and the provider's note being available; daily; on demand) (§3.1, §3.3). Re-ingesting the same source matches by external id and hash; no duplicates.

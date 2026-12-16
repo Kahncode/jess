@@ -1,0 +1,478 @@
+# Jess — Implementation plan (milestones)
+
+Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both specs after the source-code review of nod, Hermes and OpenClaw (reasons in `spec/decisions.md`); see decision 13. Breaks the full scope of `spec/01-features.md` [features §n] and the technical spec in `spec/technical/` [tech §n] into ordered milestones. A detailed planner turns each milestone into GitHub issues in separate sessions; this file settles **order and scope** so that the planner can unroll it to the end without reopening those questions.
+
+## How to use this plan
+- **The design gate (D) comes first** and is human work: voice, design system and mockups are settled before issues are created for any milestone.
+- Milestones are then built **in order**. Each one lists what it depends on; nothing depends on a later milestone.
+- Each milestone has: **Goal**, **Depends on**, **Spikes first** (if any), **Scope** (with spec references), **Onboarding and settings** (what it adds to the wizard and to Settings), **Done when** (exit criteria).
+- The spec is the source of truth for *what*; this plan is the source of truth for *when*; the design gate's outputs are the source of truth for *how it looks and sounds*. If the planner finds a spec point no milestone covers, it goes to the milestone whose dependencies it shares, and this file is updated.
+- Scope lists are complete for the milestone, not a menu: everything listed is in, everything under "Stretch" is out.
+
+## Decisions settled in this plan
+1. **Design before code.** Voice, design system and mockups of the core screens are done and signed off (gate D) before any implementation issue is created. Screens that D doesn't cover get a mockup as the first task of the milestone that introduces them.
+2. **Full scope, no shadow mode.** Jess is built as the complete product, not as a migration of an existing Hermes setup. Shadow mode is removed from both specs: Jess always plans onto its own Jess calendar and task system, and every effect goes through the trust ladder with conservative defaults (ask), so there's nothing to shadow.
+3. **Onboarding is built early, as a framework.** M1 delivers the wizard (a conversation of cards, each step skippable) and its first steps. **Every later milestone that adds something needing setup ships its own onboarding step and its Settings page** in the same milestone. The owner sets up their own instance through the wizard from M1 onward.
+4. **Containers arrive when first needed:** `jess` and `postgres` in M0, `secrets` in M3, `sandbox` and `egress` in M8, `brain` in M9, `home-exit` in M19 (optional), `claude-bridge` in M21. The Compose network layout of [tech §1.2] is designed in M0 so later containers slot in without rework.
+5. **Decision cards come first (M1)**, because onboarding, approvals and capture review all use them. Push notifications come later (M11); until then cards wait in the inbox.
+6. **No effect leaves Jess before M8.** Until the security core exists, Jess only writes its own database, its Jess calendar and travel blocks. Mail drafts start in M10.
+7. **Provenance from the first model call.** `run_sources` is recorded from M6; the confidentiality check is enforced from M8 (items, projects, threads); brain links ("same person or organisation") extend it in M9.
+8. **The solver ships without AI (M5).** Items entered by hand can be planned before any model is wired. AI-filled fields (mode, estimate…) arrive with capture in M7.
+9. **Capacity starts conservative.** From M5 the solver plans to a fixed conservative capacity with a buffer (the "learning month" default [features §4b]); learned capacity replaces it in M16.
+10. **Time-zone modes from the start, trips later.** Every series, window and reminder stores its zone mode (follows me / fixed) from M2, resolving "follows me" to the home zone; trips change the current zone in M17. Out-of-office events mean "fully off" from M5; described time-off rules come in M17.
+11. **In the main plan (not stretch):** Slack, browser actions with live-view handoff, Composio, the Claude subscription bridge.
+12. **Stretch, after the end of this plan:** listed at the bottom; not designed for beyond keeping the interfaces in the spec open.
+13. **Placing the 15/12/26 additions** (each in the milestone that already owns its area):
+    - **Security self-check** (`jess doctor --security`) starts in M0 with the checks that exist then, and every later milestone extends it with its own; **no insecure defaults** is part of the definition of done.
+    - **Vault hardening** (associated data, key-check row, key file checks, never a new key over existing data, allowed hosts in the inventory) in M3, when the vault is built.
+    - **Wake failure policy** (preflight, backoff, one alert per incident, sticky "needs you", `progress` result, gentle restart) and **conditions with saved state** in M2.
+    - **Leases and fence tokens, parked runs for background approvals, the stable/per-run context with its cache test, the capped human part of always-on context, flush before compaction** in M6, with the harness.
+    - **Declines, target re-checks, placeholders, per-run isolation and hardening, the untrusted-source list, the sub-run denylist, untrusted-text markers, the checker eval set and the invariant tests** in M8, the security core.
+    - **Fact confidence and the core facts page** in M9, with the brain; GBrain's comparison with a plain Postgres baseline in the M9 brain spike.
+    - **"Never raise the same issue twice"** in M11, with the notification gate.
+    - **Scripts first, the script library and the code curator** in M12, which is rewritten around them.
+    - **Payments** stay unspecced until they are specced; that spec is a prerequisite of M19. **Budget** ideas stay parked; M6 builds the compute budget as currently specced.
+
+## Definition of done (every milestone)
+- CI green: ruff, type check, pytest, migrations up and down (expand/contract), front-end type check and Vitest, image build [tech §1.17].
+- New behaviour has tests at the right level; anything the security model depends on has a security test, and any new rule no run may break gets an invariant test [tech §1.17].
+- **No insecure defaults:** every new security-relevant setting ships in its safe position, and the security self-check covers it [tech §1.18; features §2].
+- **UI built from the design system's components and tokens, matching the signed-off mockups; all copy follows the voice guide** (gate D).
+- The nightly end-to-end suite (fake Google, fake MCP, Playwright on the PWA) is extended to cover the milestone's main flow, once that suite exists (M4).
+- Every write goes through the command layer (change sets, undo, Activity) [tech §2.1].
+- Onboarding step and Settings page for anything that needs setup (decision 3).
+- A released image that the host updater installs and can roll back [tech §1.10].
+
+---
+
+## D — Design gate: voice, design system, mockups (human work)
+**Goal:** every screen and every sentence Jess shows comes out right the first time, because the look, the components and the voice are settled before code.
+**Depends on:** the specs.
+**Who:** the project owner and a co-designer, with Claude helping draft. Not issues for the factory; the factory consumes the outputs.
+**Scope:**
+- **Voice guide** (Jess speaking as itself; distinct from drafts written in the user's voice):
+  - Principles: terse, lead with the answer, numbers first, no personality or role-play by default, never shaming, "asks little" [features §1–2; `spec/decisions.md` §Visual direction].
+  - Patterns with examples for: replies and "stopped because…" (including "stopped because you declined…"), decision cards (each template), approval cards (including the confidentiality flag and "this changed since you approved, approve again?"), notifications (each of the five kinds), briefings and wraps, onboarding steps, empty states ("nothing needs you"), errors and failures (one alert per incident), undo lines, Activity entries, missed-while-offline cards.
+  - Locale: DD/MM/YY, 24-hour clock, European time zones; English UI; how plain-language rules and windows are phrased back.
+  - Word list: the user-facing terms from the glossary [tech, Glossary] and which internal terms never appear in the UI.
+- **Design system:**
+  - Tokens: fact's base (paper, ink, line, radius, shadows), terracotta accent, amber for "needs you", brick for failed; type scale (humanist sans), spacing, motion (slow, subtle); light and dark if wanted [`spec/decisions.md` §Visual direction].
+  - Components: decision card templates (choose, approve, confirm, fill in), commit bar, approval card, item row, item page parts, chat message with "show work", capture review card, inbox card, budget meter, space switcher, Jess bar with mic, week-view blocks (Google colours, outlined Jess blocks, hatched travel, window bands, trip and time-off bands, slack strip), timeline-graph nodes and edges, connection health row, secure secret field, notification, fact confidence marker (stated / inferred / claimed).
+  - Wordmark (lowercase "jess" with a nod mark) and app icon.
+  - Desktop and phone rules (day view on the phone, what collapses).
+  - Recorded so the front end can implement it as tokens and a component library in M0–M1.
+- **Mockups** of the core screens, desktop and phone: onboarding wizard (main steps), Today and Inbox, chat, item page, list view, week view, timeline graph, capture review, approval with confidentiality flag, Activity with "why", Connections and secrets, Settings (schedule rules editor, trust, tools), time-off confirmation with the typical-day preview, brain page and search, core facts page, notification.
+
+**Done when:** the voice guide, design system and mockups are signed off by the owner and the co-designer, and stored with the project (docs, or Claude artifacts linked from a project doc), so that every UI issue can point at them.
+**Can run in parallel with D:** the Google setup spike in M0 (research and console setup, not UI).
+
+## M0 — Bootstrap and platform
+**Goal:** a repo that builds, tests and ships an empty Jess to a VPS that updates itself safely.
+**Depends on:** D (signed off before issues are created).
+**Spikes first:**
+- **Google setup spike** (long lead; may start during D): `gmail.drafts.create` availability and the send probe; one External app for several personal accounts; refresh-token expiry and publishing status; OAuth redirect to the tailnet (`ts.net`) address [tech §5.1, Backlog]. Results feed M4 and M10.
+
+**Scope:**
+- Bootstrap tasks 1–3 [tech, Bootstrap]: diff fact's FastAPI backend against the owner's FastAPI template and backport; create the `jess` repo from it; onboard it into fact with the CI pipeline adapted from [tech §1.17] to what fact provides.
+- Backend conventions section written after the template update [tech, Backlog].
+- Stack baseline [tech §1.11]: FastAPI, SQLAlchemy 2 + Alembic, Pydantic v2, procrastinate, uv, ruff, pytest; API and worker as two processes of one image; health endpoints.
+- Front-end baseline: React + Vite PWA, installable; **design-system tokens and component library implemented from D**, with a component gallery page used in reviews.
+- Compose file with `jess` and `postgres`, the network layout for all future containers, per-container CPU and memory limits [tech §1.2, §1.8].
+- Host install script (Python) [tech §1.11, Bootstrap 4]: Tailscale, Docker Compose, the `jess` host user and group, `/srv/jess/` layout with setgid and umask rules, UID/GID into `config/.env` [tech §1.13–1.14].
+- File ownership: images run under any UID; CI test that files written from each container come out owned by `jess` and group-readable; the updater's ownership check and repair [tech §1.14].
+- Release to GHCR and the **host updater** on a systemd timer: drain, snapshot (`pg_dump` + image tag), pull, health check, rollback; auto mode (ask mode lands in M1 when the app exists) [tech §1.10].
+- Migrations policy: expand/contract checked in CI [tech §1.10, §1.17].
+- **Security self-check, first version** (`jess doctor --security`): run by the updater at every start and after every update, and in CI against the Compose file; checks shared-folder permissions and that the tailnet is the only listener. Later milestones add their checks [tech §1.18].
+
+**Onboarding and settings:** none yet (no app).
+**Done when:** a fresh VPS runs the install script, starts Jess, and a new image released from fact is picked up overnight; a deliberately broken image is rolled back automatically; the component gallery matches the design system; the security self-check flags a deliberately opened public port.
+
+## M1 — Core data, app shell, decision cards and onboarding frame
+**Goal:** the user can sign in, set up spaces through the wizard, and manage items by hand with undo and Activity.
+**Depends on:** M0.
+**Scope:**
+- Access: tailnet only, passkeys (WebAuthn) with a first-run setup code (short-lived, single use, locked after a few wrong tries) and recovery codes, httpOnly sessions, CSRF header [tech §1.9].
+- Data: `users` with row-level security, `spaces`, `items` with every facet as a typed column, `item_links`, `labels`/`item_labels`, `waiting_on`, `measures`/`measure_readings` (tables only), `item_windows` (table only), `blocks` (table only), `item_events`, `body_revisions`, `settings` [tech §2.1–2.2, §2.6].
+- Command layer with change sets, undo and the Activity timeline (basic) [tech §2.1, §2.7; features §9]. The fence-token check is added in M6, when runs exist.
+- API: REST with idempotency keys on every write; one SSE events stream per open app; OpenAPI → generated TypeScript client with TanStack Query [tech §1.16].
+- Presets as UI over facets (task, project, goal, objective, routine, follow-up); state vs status; origin immutable [features §3; tech §2.2].
+- App shell: list view (basic filters), item page (body, update log, comments), Activity, Settings, space switcher; desktop first, usable on the phone [features §19b].
+- **Decision cards:** typed templates (choose, approve, confirm, fill in) rendered by fixed React components; expiry defaulting to no; batched answers in IndexedDB with the commit bar, auto-commit on leaving the screen, undo; answers applied by code where possible [features §9b; tech §1.16, §2.4 `decisions`].
+- Inbox (cards waiting for you), shown in-app only.
+- Offline: app shell and last-seen Today and Inbox read-only; queued decision answers [tech §1.16] (capture queue in M7).
+- Updater **ask mode**: approval card in the app [tech §1.10].
+
+**Onboarding and settings:** the wizard framework (card-based steps, skippable, resumable, re-enterable from Settings); steps: sign in with passkey, "you" core (name, home place, home time zone), what to help with (work and/or personal, life areas as labels) [features §4b]. Settings: spaces, labels, update mode.
+**Done when:** a user completes the first wizard steps on a fresh instance, creates projects and tasks in both spaces, undoes a bulk change, and answers a batch of cards offline that commit when back online.
+
+## M2 — Time engine
+**Goal:** anything can have a next wake time, and routines run exactly once, on time or knowingly late.
+**Depends on:** M1.
+**Scope:**
+- `wakes` table; worker loop with `FOR UPDATE SKIP LOCKED`, sleeping to the next wake (≤60 s) and woken by `LISTEN/NOTIFY` [tech §3.1].
+- Typed results (`deliver`, `silent`, `progress`, `failed`, `needs_you`); a routine exists only once registered and test-fired; output kept per run [tech §3.1; features §8].
+- **Failure policy** [tech §3.1]: preflight before any model call (routine marked blocked with one alert); transient failures retried with backoff (30 s → 1 min → 5 min → 15 min → 60 min); failures grouped by a normalised error signature into **one alert per incident**, with a reminder if it lasts and silence once acknowledged; `needs_you` and blocked results stay flagged across later quiet runs until progress or success. Alerts go to the inbox until M11.
+- **Gentle restart:** agent wakes start about 2 minutes after the worker is up; only a few catch-ups run at once [tech §3.1].
+- Recurring series: RRULE with local time and **time-zone mode** (follows me / fixed), per-occurrence exceptions (skip, move, change), occurrences generated a few weeks ahead, flexible windows (earliest, ideal, latest) [tech §3.2, §3.10].
+- Conditions framework: registered code checks with polling interval, optional deadline and **a small saved state per condition** (returning `{fire, state}`), so changes are detected in code; first checks: item status changed, a time passed [tech §3.3] (mail and calendar checks arrive with their connectors).
+- **Skip when nothing changed:** the framework for skipping a routine whose sources' change markers are all unchanged and whose last run succeeded; markers are added by each connector (Calendar in M4, Gmail in M10) [tech §3.1].
+- Late wakes: late limit per kind, run-once-late, grouped "missed while I was offline" card expiring to skip [tech §3.4].
+- Reminders ("remind me at 5") as items with a wake; delivered to the inbox until M11.
+- Stop, first part: pause a routine (skip next, pause until…, pause a whole space) [features §9].
+- Script-only routines as the first rung of the ladder [features §2].
+
+**Onboarding and settings:** Settings → Routines (list, pause, skip next, test-fire).
+**Done when:** a weekly routine with a moved single occurrence fires correctly across a summer-time change; a routine due during a 3-hour outage runs late or produces one missed card, never twice; a routine failing 10 times in a row produces one alert, not ten.
+
+## M3 — Vault, recovery kit, backups and heartbeat
+**Goal:** secrets are safe and the instance survives losing the VPS.
+**Depends on:** M2.
+**Scope:**
+- `secrets` container: encrypted store in `vault/`, master key as root-only file mounted read-only, service credential for `jess`; the reason it is a separate container written into the code's docs [tech §6.1, §1.2].
+- **Vault encryption** [tech §6.1]: XChaCha20-Poly1305 with associated data (PyNaCl), a random nonce per value, each value bound to `(vault version, user, connection, secret id, kind)`; a key-check row to tell a wrong key from damaged data; key file checks at every start (owner, mode, regular file, `O_NOFOLLOW`); refusal to generate a master key when encrypted values exist (start in "vault can't be opened" mode instead).
+- Broker skeleton: credential injection proxy with per-connection allowlists (used by every connector from M4 on) [tech §1.5].
+- **Secret inventory** in Postgres (name, kind, connection, space, scopes, **allowed hosts**, created, last used, expiry, how to get it again); secure input fields rendered by the vault; values never shown [tech §6.1; features §18b].
+- Master key rotation script [tech §6.1].
+- **Recovery kit:** generated with the master key, versioned and dated, check-code confirmation, inbox reminder card while unsaved, regenerated when contents change [tech §2.8; features §4b].
+- Data repo `data/` (`brain/`, `skills/`, `files/`) created, commits tagged by area (`brain:`, `skill:`, `script:`, `files:`) [tech §1.13].
+- **Backups:** wal-g local tier with 7-day retention, nightly vault snapshot and data-repo git bundle, hourly off-site copy to R2 (B2 alternative), nothing uploaded when unchanged, lock-rule and no-expiry checks, size watch with the cleanup decision card [tech §2.8].
+- Restore levels 2–4: roll back to a time (passkey, swap, 7-day undo), `jess-restore` script for a new machine, start without the vault plus the **reconnect checklist** built from the inventory [tech §2.8].
+- Monthly restore-test routine (script only) [tech §2.8].
+- **Outside heartbeat:** "Jess alive" ping from the worker only when its checks pass, backup ping after each off-site copy, ping URLs in the vault [tech §1.15].
+- Settings → Backups status (last local and off-site backup, size).
+- Security self-check extended: vault and master-key file permissions, bucket lock and no expiry rule, no secret in any container's environment except `secrets` [tech §1.18].
+
+**Onboarding and settings:** recovery kit step; backups step (bucket and key in a secure field, size threshold, test object, optional heartbeat, save updated kit) [features §4b]. Settings → Backups, Settings → Secrets (inventory view).
+**Done when:** on a second VPS, `jess-restore` with the recovery kit brings back Jess within an hour; a restore with a wrong master key starts Jess and shows the reconnect checklist; R2 refuses deleting a recent backup; a vault value copied into another row fails to decrypt; deleting the key file never produces a new key over the old vault.
+
+## M4 — Google and the calendar mirror
+**Goal:** every calendar from every Google account in one busy view, and a Jess calendar Jess can write safely.
+**Depends on:** M3, Google setup spike.
+**Scope:**
+- Google OAuth: External app for personal accounts, Internal app per Workspace, guided setup with screenshots and a test call; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
+- Connections screen v1 (Google only): health (working, expiring, broken), one-tap reconnect, expiry warning cards [features §18b; tech §6.1].
+- `calendar_events` mirror from every account with sync tokens, polling every minute or two, all-day / multi-day / out-of-office expanded to ranges, **fail closed** [tech §2.3; hermes §3.4–3.5].
+- Jess calendar created per instance; writes atomic, read back and compared, with undo [tech §3.6; hermes §10.3].
+- Calendar conditions for the time engine: an event ended, an event changed; Calendar sync tokens as change markers for skipping unchanged routines [tech §3.3, §3.1].
+- Calendar event text written by other people marked untrusted from the start (enforced with taint in M8) [tech §1.3].
+- Contacts (read only) and Places lookups (for item places).
+- Week view (read): Google colours, Jess blocks outlined and clickable; day view by default on the phone [features §19b].
+- Nightly end-to-end suite started: Compose stack against recorded Google responses, Playwright on the PWA [tech §1.17].
+
+**Onboarding and settings:** connect calendar step (Jess calendar created) [features §4b]. Settings → Connections (Google).
+**Done when:** two personal accounts and one Workspace account feed one week view; pulling the network to one calendar makes planning refuse with a reason.
+
+## M5 — Scheduling: windows, rules, solver, travel
+**Goal:** "plan my week" produces a collision-free plan on the Jess calendar that respects the user's real rules, with undo.
+**Depends on:** M4.
+**Scope:**
+- Windows: named weekly ranges with exceptions; inheritance space → project → mode → item; per-project caps; reachability windows on places, contacts and modes; the "when it can happen" line on each item [features §7; tech §3.6].
+- Rule vocabulary (built-in types with parameters) and rule strength (hard, firm, soft; yours soft by default) [tech §3.6]. Custom rules come in M12.
+- **Solver** (OR-Tools CP-SAT): objective order (hard → priority and urgency from slack → firm/soft/focus → stability), rebalance before drop, drops only with your yes, firm-rule breaks as decision cards, 5-minute snap, ~5 s limit, reasons per block, unplaced items with reasons [tech §3.6; features §7].
+- Solver tests: Hypothesis properties, regression weeks taken from the Hermes analysis, summer-time cases [tech §1.17].
+- Many blocks per item; splittable work [tech §2.2].
+- **Weekly focus** table carried forward [tech §3.5]; planning horizon setting; feasibility check further out.
+- Replan flow: sync all calendars, then solve, then report ("you moved 3 events; replanned around them") [tech §2.3].
+- Daily conflict check that proposes moves (cards); blocks displaced by new appointments reported in one line [features §7].
+- **Travel blocks:** Routes API with cache, mode rules (bike in your city, transit, taxi), buffers, written to the main calendar as busy, moving with the event [tech §3.7].
+- Out-of-office events = fully off (no planning) until M17 [tech §3.11].
+- Conservative capacity with a buffer (decision 9).
+- Week view: drag Jess blocks (through the command layer), windows as background bands, travel hatched, slack strip per day [features §19b].
+
+**Onboarding and settings:** weekly windows step (draw and drag, all soft); first plan step (from items entered so far) [features §4b]. Settings → Schedule rules (windows editor).
+**Done when:** user C's real week (their windows, call blackout, lunch, business-hours personal tasks) plans without collisions; moving a meeting in Google and asking to replan reflows the rest; every plan change undoes.
+
+## M6 — AI layer, budget and chat
+**Goal:** Jess can talk, use its item and plan tools, and never overspend.
+**Depends on:** M5.
+**Scope:**
+- OpenRouter through the broker; **model roles** (`chat`, `classifier`, `drafting`, `planning`, `research`, `vision`, `speech_to_text`, `embeddings`) mapped to model chains; no defaults in code; version pinning [tech §4.3].
+- Harness on Pydantic AI: tool registry, grants offered and executed (network policy enforced from M8), `runs`, `run_events`, `tool_calls`, **`run_sources`** (provenance from day one), versioned prompt files, the three shapes with validation and one retry [tech §4.1–4.2, §4.5].
+- **Leases and fence tokens** on every run; the command layer and `secrets` refuse writes and effects whose token is no longer current; Stop, freeze and expired leases invalidate tokens [tech §1.5, §2.1, §2.4].
+- **Context assembly** per job kind with budgets [tech §4.5]: a stable part (system part, always-on context, skill index, tools), an explicit cache boundary, then the per-run part; the stable part frozen for the run; **CI test that the stable part is byte-identical across turns** [tech §1.17].
+- **Always-on context, your part:** the soul file and (from M7) the working agreement loaded in the stable part, each with a size cap enforced on save [tech §2.6, §4.5; features §16b]. The core facts page joins in M9.
+- Prompts written to the voice guide (D); the voice guide's examples become eval cases for the `chat` and `drafting` roles.
+- **Compute budget** as currently specced (budget ideas from the code review stay parked): `cost_entries` reserve then settle, price list refreshed daily, monthly cap enforced before calls, warnings at 80% and the cap, allowances per space/project/routine, always-visible meter, "where it went" in Activity [features §21; tech §2.5, §4.7].
+- **Chat:** turns as async tasks in the API, SSE streaming with replay (`Last-Event-ID`), any number of chats, chat ↔ items links, compaction with a **structured distill before compacting** (item updates; brain facts from M9), distill to items on end (brain added in M9), "show work", model switch mid-chat, long work handed to a background job linked to the thread [features §9b; tech §1.8, §1.16, §4.5].
+- Chat tools: items, plans and calendar (create, update, search, plan, solve, propose moves); **ask the user** tool: in chat the run waits; in routines and background jobs the run **stores its state, parks the card and ends**, and a new run resumes from that state on the answer [tech §4.1, §1.8].
+- Pasted secrets caught before reaching the model, offered to the vault [features §18b].
+- Stop, remaining levels: stop current work (fence tokens invalidated), freeze (all action permissions revoked) [features §9].
+- Concurrency: job-queue priorities (chat → routines → background), worker cap [tech §1.8].
+- Evals: per-role recorded cases, nightly with a small budget; eval-on-switch comparison before changing a role's model [tech §4.3, §1.17].
+- OpenTelemetry export hook [tech §4.7].
+- Optional soul file [features §1].
+
+**Onboarding and settings:** models step (live list with prices, role table, data-policy one-liner); default spending cap step [features §4b]. Settings → Models, Settings → Budget.
+**Done when:** the user plans their week by chat; closing the tab mid-turn and reopening shows the finished turn; hitting the cap stops background calls but chat can still raise it; pressing Stop during a run makes its next write fail; a routine that asks a question frees its worker until answered.
+
+## M7 — Capture, triage, voice input and the working agreement
+**Goal:** dump anything, by voice or text, and get it sorted into a plan with few questions.
+**Depends on:** M6.
+**Scope:**
+- Capture: text, voice, screenshot (vision role), quick capture from the phone with offline queue [features §5; tech §1.16]. Forwarded email comes in M10.
+- **Speech to text:** browser recording uploaded as a file, server transcription on the `speech_to_text` role, EN/FR/ES evals, audio deleted after, costs in Activity; mic in the Jess bar, review before send or hold to send [tech §6.3; features §9].
+- **Interpretation** (structured): GTD sort, what it is, mode, estimate, place, windows, confidence; ambiguous items asked, never guessed; one review card per dump with at most a few questions with defaults; duplicate check by the thing; no orphans [features §5; tech §3.8].
+- **Candidates and proposals:** candidate state, per-source/kind trust for creating items, accept/edit/reject statistics, proposals to raise trust; Jess breakdowns added directly with "added 8 tasks · undo" [features §3].
+- Estimates from history per mode and project [tech §3.8].
+- **Working agreement:** "how to work with me" document (global, optional per space) and the method document with a good default, each with a size cap; extraction into `agreement_fields` that code acts on; loaded in the always-on part of the context [features §6, §9, §16b; tech §2.6, §4.5].
+- Every item gets do / delegate / defer / drop; limit on work in progress (mechanics in code) [features §6].
+
+**Onboarding and settings:** brain dump step (voice or text; import option appears in M13) [features §4b]. Settings → Working agreement (both documents, extracted fields shown).
+**Done when:** a 3-minute voice dump becomes one review card, its answers produce items with estimates and windows, and they're planned in the next replan.
+
+## M8 — Sandbox and security core
+**Goal:** the run model, effects and approvals are enforced in code, so a tricked run is harmless.
+**Depends on:** M7.
+**Spikes first:**
+- **Egress spike:** evaluate Hermes's iron-proxy as the `egress` implementation (placeholder swapping, per-run policies, SSRF guard) before building our own [tech, Backlog].
+- **Sandbox isolation spike:** bubblewrap vs nsjail inside the hardened container; Playwright under per-run namespaces [tech, Backlog].
+- **Checker eval set:** write the scenarios before the checker ships [tech §4.4].
+
+**Scope:**
+- `sandbox` container, **hardened**: read-only root, all capabilities dropped, `no-new-privileges`, a seccomp profile (never `unconfined`), pids/memory/CPU limits, bounded tmpfs, and a **validate step that refuses weaker settings**; baked dependencies (Playwright, git, Python); per-run `pip install` when allowed; nightly restart [tech §1.6].
+- **Per-run isolation** with bubblewrap (or nsjail): own process, mount and network namespaces, read-only base, per-run tmpfs folders, resource limits, own Unix user; **empty allowlisted environment** per run [tech §1.6].
+- `egress` proxy with per-run policies `none` / `internal` / `external`, per-run credentials, SSRF guard (private, loopback, link-local and metadata addresses refused; proxy and CA settings locked) [tech §1.4].
+- **Placeholders for sandbox credentials:** scripts get sealed placeholders; `egress` swaps in the real secret (resolved through `secrets`) only for that secret's allowed hosts, fails closed otherwise, stops at run end; every swap logged as a secret use [tech §1.4, §6.1].
+- Workspaces: per-task folders owned by `jess`, streamed in and out, quotas, idle cleanup [tech §1.7].
+- Sandbox tool family for agent runs (Python/bash, files, git, downloads) [tech §4.1].
+- **Readers:** tool-less, network-less, typed outputs; free text tainted and stored as "claimed by source X" [tech §1.3].
+- **Taint** propagation (only tightens); tainted runs can only propose [tech §1.3].
+- **Untrusted sources:** the full list of [tech §1.3] enforced; every tool and connector declares whether its output is trusted, **default untrusted**; untrusted text shown to a model wrapped in random-id markers with forged markers, look-alike characters and special tokens neutralised [tech §1.3].
+- **Injection classifier** over untrusted content, showing suspicious text [tech §4.4].
+- **Sub-runs:** delegation tools, with the fixed denylist (no further sub-runs, no messaging you or posting, no sign-in, no paying, no routines or schedules) on top of grants [tech §1.4].
+- **Effects:** side-effect journal with idempotency keys and fence tokens, never re-run automatically; effects still running at startup become `uncertain` [tech §1.5].
+- **Approval grants** minted on Approve, single-use, bound to the exact action and, for existing targets, to the target's version; **target re-check** just before executing, asking again if it changed; verified by `secrets`; standing policies [tech §1.5].
+- **Declines:** `declines` table; a plain "no" blocks new cards for the same target until you write again; "no, because…" becomes a new instruction with a new card [tech §1.5, §2.4; features §9].
+- **Trust ladder:** `trust_rules` (action × space → ask / ask with default / tell / silent), one ladder for chat, routines and background work, ceilings for money and deletion, passkey confirmation verified by `secrets` for raising risky trust, "why was this allowed" in Activity [features §9; tech §2.6, §1.5].
+- **Checker pipeline:** code rules (trust ladder, confidentiality, declines) → classifier model (block or escalate, never approve; action serialised by code, small output budget, empty or failed answers escalate) → stronger model or you; the **checker eval set** (including FR and ES phrasing) runs nightly and on every model switch [tech §4.4].
+- **Confidentiality check:** spike first (provenance on real drafts, tuning "same project or person"), then enforcement on every outbound channel with the flag on the approval card [tech §1.5].
+- Security test suite: trifecta table per run kind, broker refuses unapproved effects, egress policies hold, placeholders only reach allowed hosts, sub-runs can't use denied tools, the sandbox validate step refuses weaker settings, cross-client draft flagged [tech §1.17].
+- **Invariant tests** [tech §1.17]: a run can't create or settle an approval grant; can't raise its own budget or resume a budget-stopped run; can't change its own routine's model, schedule or grants; can't write the working agreement or trust rules; can't write after its fence token is invalidated; can't re-propose a declined action to the same target without a new message.
+- Security self-check extended: egress policy per run kind, sandbox hardening and isolation settings, no tokens in `jess` or `sandbox` [tech §1.18].
+- `jess` itself never holds tokens; every connector call goes through `secrets` (already true from M4, now tested).
+
+**Onboarding and settings:** one-sentence trust explanation step [features §4b]. Settings → Trust (rules, ceilings, pending proposals).
+**Done when:** the security suite and the invariant tests pass; a run fed a malicious document can't make any effect or network call; an approval for one draft can't be replayed for another; an approved calendar move is refused and asked again after the event is edited in Google; a script can call its API through a placeholder but can't send the key to another host.
+
+## M9 — Brain
+**Goal:** one knowledge base Jess reads and writes, that the user browses and edits in Obsidian.
+**Depends on:** M8.
+**Spikes first:** brain spike: import the Hermes Obsidian vault; compare GBrain's answers with expectations **and with a plain Postgres baseline** (full-text plus pgvector); try GBrain on Jess's Postgres (own schema); Syncthing round trip with Obsidian. Keep GBrain unless the baseline is close [tech §6.2, Backlog].
+**Scope:**
+- `brain` container running GBrain over MCP, pinned to a version, on Jess's Postgres if the spike confirms it (else index in `index/`), only its index and links used (no GBrain skills or crons) [tech §6.2].
+- Brain interface: remember, recall, link, correct, forget; page types with fixed shape (summary, key facts, collapsed history); sources in frontmatter; outside claims kept as "claimed by source X"; correction means deletion; one owner per fact, link instead of copy [features §16].
+- **Fact confidence:** every fact written carries `stated` (with the message it came from), `inferred` (tentative until confirmed or repeated) or `claimed` (with its source and the writing run's taint); writes from tainted runs are proposals only; inferred facts never stated to others as fact [features §16; tech §4.1, §6.2].
+- **Core facts page:** an ordinary brain page with a size cap, loaded into the stable part of every run's context; writes over the cap fail and Jess consolidates in the same step; visible and editable in the app [features §16b; tech §4.5].
+- Outside edits safe: file watcher commits "outside edit" and re-indexes; write only if unchanged since read; conflict files merged or asked [tech §6.2].
+- **Syncthing** on the host as the `jess` user, sharing only `brain/`, configured through its API; pairing in Settings → Laptop sync (QR or device ID) over the tailnet [tech §6.2, §1.14].
+- App: brain search, page view, core facts page, confidence markers, "ask Jess to fix this" [features §16].
+- Brain tools in the harness; recall in context assembly with provenance; chat distillation (before compaction and at chat end) into the brain [tech §4.1, §4.5].
+- Confidentiality check extended with brain links (same person or organisation) [tech §1.5].
+- Security self-check extended: Syncthing shares only `brain/` [tech §1.18].
+
+**Onboarding and settings:** Settings → Laptop sync, Settings → Core facts. (No wizard step: optional.)
+**Done when:** an edit in Obsidian on the laptop is recalled by Jess in chat within a minute; Jess's write to the same page never overwrites it; a fact Jess inferred shows as tentative until confirmed; the core facts page stays under its cap.
+
+## M10 — Email, follow-ups and the send list
+**Goal:** Jess reads all mail, triages it, drafts replies in the user's voice, and chases what needs chasing.
+**Depends on:** M9, Google setup spike.
+**Scope:**
+- Gmail: history polling, scope choice in plain words (drafts only default, or drafts and sending), narrowest scopes, **send probe** at connect time (also run by the security self-check); broker blocks `messages.send` and `drafts.send` without a grant or policy [tech §5.1, §1.5, §1.18].
+- Gmail history ids as change markers for skipping unchanged routines [tech §3.1].
+- Mail readers: triage that learns importance, suggested actions, candidates from mail (never slotted until confirmed), injection signals [features §14; tech §1.3].
+- Drafted replies in the user's own voice (not Jess's voice guide) and the sender's language; sending account follows the item's space; sending through trust ladder and confidentiality check [features §14; tech §1.5].
+- Labels for delegation: "Jess: manage", "Jess: follow", and "Jess" (thread → task) [tech §5.1].
+- Forwarded email as capture [features §5].
+- **Follow-ups:** mail conditions (reply arrived on a thread, with deadline), `waiting_on` nudges, chase drafts [features §13; tech §3.3].
+- **Send list:** hand-offs Jess can't do itself (e.g. a WhatsApp message drafted with a deep link) batched and delivered at a chosen time [features §13].
+- Meeting times proposed; meeting prep [features §14].
+- Completion detected from signals (email sent, event finished) [features §12].
+- **Sources and ingestion** [tech §2.9; features §5b]: `sources`, `source_segments`, `source_links`; the `sources/` store, added to backups and restore; storage mode per connection (Gmail and Drive linked, attachments included); pipeline (segment, classify, route against existing items through a code-built shortlist; new candidates for what was said, never the source itself); one review card per source; `read_source` and `search_sources` tools that taint; segment-level provenance; ingestion on demand or as routines the user asks for.
+- Upload of documents and photos of paper documents, stored as snapshot sources [features §5].
+
+**Onboarding and settings:** connect mail step (scope choice, send probe result). Settings → Connections (Gmail scope and probe), Settings → Send list time.
+**Done when:** a week of real mail is triaged with drafts in the right language; a draft that quotes another client's notes is flagged on its card; a "Jess: follow" thread is chased on time; an email thread touching three projects becomes one review card that updates the existing items, and "what did they say about X?" finds the passage.
+
+## M11 — Notifications, inbox and rituals
+**Goal:** Jess reaches the user only when it should, and runs their briefings and reviews.
+**Depends on:** M10.
+**Scope:**
+- **Web Push** (VAPID), `push_subscriptions`, in-app display instead of push on the focused device [tech §3.12].
+- Notification gate in code: the five allowed kinds as an enum, quiet hours from windows and current zone, daily cap (default 5, explicit reminders excluded), decision deadlines pushed only when the next check-in is too late, grouping, **already-raised check**, time-off hook (filled in M17) [tech §3.12; features §22].
+- **Never raise the same issue twice:** `issues` table with fingerprints and the material state each issue was raised with; a dismissed issue reopens only on a material change; failures follow the one-alert-per-incident rule from M2 [tech §2.4, §3.12; features §9].
+- `notifications` table, "why did you ping me?", "less of this" feeding the weekly session [tech §3.12].
+- **Decide-by times** on every decision; check-in placement [features §9b].
+- Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].
+- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, send list, optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; "same focus as last week?"; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; hermes §11].
+- "Did this happen?" one-tap in the wrap [features §12].
+- Model watch routine (script only) [tech §4.3].
+
+**Onboarding and settings:** default routines step (morning brief, weekly review, weekly session with Jess on one card) [features §4b]; push permission on each device. Settings → Notifications.
+**Done when:** a week of use produces no more than the cap of pushes, each of an allowed kind with a reason; the weekly review runs from prep to a solved week; an issue dismissed on Monday doesn't come back on Tuesday unless its deadline moved.
+
+## M12 — Script library, skills and self-learning
+**Goal:** Jess turns repeatable work into tested scripts in one well-built codebase, keeps prose skills for judgment, and keeps both healthy.
+**Depends on:** M11.
+**Spikes first:** **script library architecture**: package layout, shared modules, conventions (same as Jess's backend), how the code curator proposes and applies refactors [tech, Backlog].
+**Scope:**
+- **Scripts first** [features §2, §17; tech §4.6]: anything scriptable becomes a script from the start; prose skills (SKILL.md) only for judgment or language.
+- **The script library:** one Python package in `data/skills/` with shared modules and reuse; uv, ruff, a type checker, pytest, a lockfile; runs in the sandbox. Never Jess's own internal code, which is maintained through fact and never modified by Jess [tech §4.6].
+- Skill and script index in context, load on demand; tools list / read / run / write [tech §4.6].
+- **When new work is used for real:** scripts only after tests, lint and type checks pass in the sandbox; prose skills usable at once, loaded as untrusted guidance, retired after failing twice; skills used by routines or leading to effects need a recorded example checked first [tech §4.6].
+- "Make this a script?" (or a skill) offer; trust ladder for creating them without asking [features §17].
+- **Post-task reflection** with the review rules (grounded only, rule plus reason, patch before create, read before write enforced by the tool, a "do not capture" list, at most one change per reflection); **reflection over a tainted run produces only a quarantined draft** [tech §4.6, §1.3].
+- **Code curator** routine on the script library: merges duplicates into shared modules, refactors toward the library's architecture, updates dependencies and standards, fixes failing tests; every change through the same checks; behaviour-changing refactors to the session backlog [tech §4.6].
+- **Skill curator** (same routine): merge duplicates, stale then archive unused, propose pushing stable skills into scripts; never archives what a routine uses; pin and lock [tech §4.6].
+- Lint limits: short descriptions, capped bodies, stacks of "never"/"IMPORTANT" flagged as rules that belong in code [tech §4.6].
+- Risky-skill and risky-script card; outside skills land in quarantine; installing outside skills is a conversation [features §17].
+- Git history: "revert what you changed" by asking [features §17].
+- Skills and scripts browser and editor in the app; limited to a space when needed [features §17].
+- **Custom scheduling rules:** plain-language rule → small tested Python function in the script library, run in the sandbox, returning ranges for the solver [tech §3.6].
+- Coaching skill shipped (factual, dated evidence, never shaming) [features §9c].
+
+**Onboarding and settings:** Settings → Skills and scripts (including curator frequency and autonomy).
+**Done when:** a task done twice by chat becomes a tested script in the shared library, reusing an existing module, on accepting the offer; "no calls on Friday afternoons" becomes a tested custom rule the solver respects; a reflection on a run that read an email produces a draft, not a live change; the code curator merges two near-duplicate helpers with tests passing.
+
+## M13 — Import from other assistants and tools
+**Goal:** a power user moves their existing assistant into Jess in one sitting.
+**Depends on:** M12.
+**Scope:**
+- Export prompt for other assistants (zip + README, any structure); Notion, Todoist and Obsidian exports [tech §4.8; features §4b].
+- Analysis as an agent run in the sandbox: read-only file tools over the export, network `none`, no effects, typed mapping; injection classifier over it; secrets found are listed, not imported [tech §4.8].
+- Scripts and skills re-evaluated, never copied: drop, rewrite into the script library as a tested script, or keep as a quarantined skill [features §4b; tech §4.8].
+- Mapping: scheduled jobs → proposed routines (inactive until test-fired); memory and notes → brain pages marked imported (confidence `claimed`); rules → draft working agreement and schedule rules; tasks → candidates [tech §4.8].
+- One review screen grouped by kind with defaults, batch approval; re-runnable with matching (no duplicates) [tech §4.8].
+
+**Onboarding and settings:** import option in the brain dump step [features §4b]. Settings → Import (re-run).
+**Done when:** a real Hermes export (user C's), Notion tasks and an Obsidian vault import into Jess; nothing imported runs before passing its tests.
+
+## M14 — Web research, MCP connectors and Composio
+**Goal:** Jess can research the web and use any of the user's apps through MCP.
+**Depends on:** M13.
+**Scope:**
+- **Search and fetch:** provider interface (Firecrawl or Tavily suggested; Brave, Exa) with your key as a placeholder; researcher runs in the sandbox under external policy with a core-written question; typed reports; queries pass the confidentiality check [tech §5.4, §1.3, §1.4].
+- Chat delegates web reading to researcher sub-runs [tech §1.3].
+- Pre-shot research on investigative tasks before their slot [hermes §3.7; features §11].
+- **MCP:** streamable HTTP client through the broker; OAuth from the Connections screen; tool picker with safe defaults; tool descriptions pinned at connect time, with a CI test that a changed description gets the tool withheld; trust level per connector (own data vs mixed/outside, default untrusted); stdio servers in the sandbox with an allowlisted environment [tech §5.2, §1.17].
+- **Composio** as an ordinary connector option with the plain-language card [tech §1.5, §5.2].
+- Connections screen full: curated catalogue, add by address, connect flow (card → sign-in → tool picker → test call), "connect my Linear" from chat, connectors requested when a task needs them [features §18b].
+- Google Drive: files Jess creates and folders you share (files shared by others untrusted) [tech §5.1, §1.3].
+- Meeting-note tools (e.g. Granola) as snapshot sources; storage mode chosen on the connect card; "after every meeting" ingestion routine [tech §2.9, §5.2].
+
+**Onboarding and settings:** search provider key (secure field). Settings → Connections (catalogue, MCP, Composio). **Settings → Tools, first version:** search and fetch provider, health, monthly cost, failure behaviour (speech to text shown with a link to its model role) [features §18b].
+**Done when:** Jess connects Notion and Linear by MCP with reads on and actions set to ask; a research task returns a sourced report without the researcher ever seeing private data; a lunch transcript from a meeting-note tool is copied, split into topics and routed to existing projects after the meeting.
+
+## M15 — Jess's own work: delegation, working sessions, slow burn
+**Goal:** Jess works its own queue between your slots and meets you in regular sessions, like a human assistant.
+**Depends on:** M14.
+**Scope:**
+- Work queue for Jess-owned items: background agent runs per item with isolated context, typed outcomes (progressed / needs you / waiting on third party / joint session), parent-owned writes; approvals parked as cards without holding a worker (from M6) [hermes §11; tech §4.1, §1.8].
+- Jess never marks your tasks done without telling you; anything it closes is listed for a check [features §9].
+- **Jess's backlog** (proposals, suggested tasks, candidate routines, trust promotions, skill and script changes, code-curator refactors) and **working sessions**: scheduled in your windows, prepped, run jointly, waking Jess at their slot; length and frequency adapt; accepted kinds move to autonomy over time [features §9a].
+- Joint sessions as items (owner "together") with wakes, no polling [features §8].
+- **Slow burn:** attention budget per week, WIP limit (1–2), fill by age, priority and hidden deadlines; untouched items proposed for dropping; leisure excluded; Jess does everything between slots [features §11].
+- Recovery-kit and other standing reminders in the weekly session [features §4b].
+
+**Onboarding and settings:** Settings → Sessions (frequency bounds), Settings → Slow burn (budget, WIP).
+**Done when:** a delegated research-and-draft item is worked by Jess overnight and appears in the next session with one decision; the session shrinks after kinds of proposals are accepted repeatedly.
+
+## M16 — Capacity, coaching, goals and progress
+**Goal:** plans match what the user actually gets done, and goals show real progress.
+**Depends on:** M15.
+**Scope:**
+- **Capacity statistics:** nightly script comparing planned vs done per weekday, mode and window; outside-event slips separated from overcommitment; trip and time-off days excluded [tech §3.9].
+- Estimate learning from signals (blocks moved, split, extended, edited in Google; time to done; wrap feedback), ratio per mode and project, bigger buffer for more uncertainty [tech §3.8].
+- Solver uses realistic capacity plus buffer, replacing the conservative default; learning month ends [features §9c].
+- Drift raised in the working session with the coaching skill [features §9c].
+- **Goals and objectives:** measures with targets and readings (script where possible, derived from tasks, or asked in review), serves-links, review rhythm, time boxes, key results as child items [features §3].
+- **Progress:** finite projects against their backlog with a growth indicator; ongoing projects as throughput; goals by measures [features §3].
+- Quarterly review prep upgraded with measures, at-risk items and stalled key results [features §10].
+
+**Onboarding and settings:** none new.
+**Done when:** after four weeks of data the plan's daily load matches the done rate within the buffer; an objective with two measured key results shows progress and appears in its review.
+
+## M17 — Trips and time off
+**Goal:** Jess plans correctly when the user travels or is off, by their own rules.
+**Depends on:** M16.
+**Scope:**
+- **Trips:** detection from flights and hotel events or a device zone change, one-card confirmation, current zone resolution, follows-me windows and routines, reduced capacity on travel days, home-tied items held, travel modes switched to trip defaults, base address for travel blocks, trip as a project [tech §3.10; features §7b].
+- **Time off:** description → typed rules (blocked time, allowed windows with limits, exception kinds, routines paused, notifications, spaces affected), confirmation card with a typical-day preview, fully off by default, saved profiles [tech §3.11].
+- Integration: solver (exceptions as approval cards), notification gate, routines paused without missed cards, decisions held, invitations never accepted, out-of-office detection with "describe it?" card [tech §3.11, §3.4, §3.12].
+- **Return briefing** [features §10].
+- Week view: trips and time off as bands across days [features §19b].
+
+**Onboarding and settings:** Settings → Time off profiles.
+**Done when:** a described ski week produces the right typical-day preview and holds; a Lisbon trip shifts the morning brief to 07:00 local without moving meetings.
+
+## M18 — Views and files
+**Goal:** the few versatile views from the spec, complete.
+**Depends on:** M17.
+**Scope:**
+- **Graph on a timeline:** dependencies laid out over time (Gantt-like), unscheduled items in a side lane [features §19b].
+- List view complete: filters by space, project, life area, owner, status, window, goal; saved filters; filters created by asking Jess [features §19b].
+- Week view complete against the spec (anything not yet covered) [features §19b].
+- Item page complete: body, update log, comments, children and progress, "when it can happen", files [features §3, §19b].
+- **Files area** per project (`data/files/`), documents Jess writes and maintains, readable and commentable; pointers to outside sources (shared Drive folders) [features §15].
+- Phone pass over every screen [features §19b].
+
+**Onboarding and settings:** none new.
+**Done when:** every screen works on the phone; a project's timeline shows its dependency chain against the week plan.
+
+## M19 — Browser actions and purchases
+**Goal:** Jess can complete website actions and purchases end to end, within approved mandates.
+**Depends on:** M18, **and the payments spec**: payments are not fully specced yet [features §19]; they are specced before this milestone, starting from the research notes in `spec/backlog/payments-notes.md`. The purchase scope below is re-checked against that spec before issues are created.
+**Spikes first:** **home route spike**: Tailscale container in userspace mode with an exit node and outbound proxy, Playwright through `egress` → `home-exit`, Windows exit node across sleep and reboot [tech §5.5, Backlog].
+**Scope:**
+- **Browser provider interface:** local Playwright in the sandbox (default), cloud browser (Browserbase, Browser Use, or through Composio); provider CAPTCHA solving off [tech §5.5].
+- **Network routes for the local browser:** direct (default) and **home through a Tailscale exit node**: `home-exit` container (tagged node, ACL to `autogroup:internet` only, reached only by `egress`), `egress` forwarding after policy and SSRF checks, one route per session, per-site rules, offline behaviour (wait / direct / cloud), health row, setup card with a test call showing the public IP; the researcher's page fetch can use the same route [tech §5.5, §5.4, §1.4].
+- Security self-check extended: `home-exit` reachable only from `egress`, no other tailnet address reachable through it, route IP differs from the VPS's [tech §1.18].
+- Website logins filled by `secrets`, matched to the exact page origin, never seen by the model (page returned with values masked); import of logins from Bitwarden [features §18; tech §6.1, §5.5].
+- **Handoff to you:** pause, "Needs you" notification, live view of the paused session streamed over the tailnet (or the provider's live-view link), Done to continue; fallback with prepared steps [tech §5.5].
+- LLM doer for website actions: approved arguments only, one tool, in the sandbox [tech §1.3].
+- **Wallet connector** with one flow: purchase mandate → code-built approval card → payment within the mandate [features §19], as detailed by the payments spec.
+- Providers in scope: (1) manual (Jess prepares the cart, you pay); (2) Jess buys with a card stored in the vault after approval, the doer typing it into checkout, local browser preferred [tech §6.4]. Configurable per working agreement.
+- **Purchase budgets:** attachable to anything with a period, strictest wins, spend tracked from receipts, purchases as exact records [features §21; tech §2.5].
+
+**Onboarding and settings:** home route step (optional). Settings → Purchases (mode, budgets, stored card in a secure field), Settings → Tools extended with the browser (provider, route, per-site rules, offline behaviour).
+**Done when:** a purchase within its mandate completes end to end after one approval; a CAPTCHA mid-flow hands over to the user and resumes; a site rule sends a login through the home route and the site sees the home IP; with the home computer off, the run parks and resumes when it's back; a run on the home route can't reach a home-LAN or tailnet address; plus the payment spec's own exit criteria.
+
+## M20 — Slack
+**Goal:** Slack as a door into Jess for work.
+**Depends on:** M19.
+**Scope:**
+- One Slack app per workspace from a provided manifest, tokens in the vault, Socket Mode, each workspace bound to a space; admin-approval case explained [tech §5.3].
+- DMs and threads map to chats; messages from other people are untrusted content; decision cards as Block Kit from the same schemas (Slack variants of the D components); Jess only posts where you asked [features §22; tech §1.16, §1.3, §5.3].
+- Slack DM as an optional extra notification channel per kind [tech §3.12].
+- Linked once by your Slack user ID [tech §1.9].
+
+**Onboarding and settings:** connect Slack (optional step). Settings → Connections (Slack).
+**Done when:** a decision card answered in Slack commits the same as in the app; two workspaces map to their spaces.
+
+## M21 — Claude subscription bridge
+**Goal:** the user's Claude subscription can serve model roles.
+**Depends on:** M20.
+**Spikes first:** Claude adapter spike: drafting role through `claude-bridge`, latency and reliability [tech §4.3].
+**Scope:**
+- `claude-bridge` container holding only the CLI and the login, reaching only its provider; `claude -p` as a Pydantic AI model with Claude Code's own tools off; every tool call through Jess's harness [tech §4.3].
+- Per-role choice of the bridge; calls recorded at zero cost but counted; fallback to OpenRouter with no code change [tech §4.3, §4.7].
+- Evals run on switching a role to the bridge, including the checker eval set if the classifier role moves [tech §4.3, §4.4].
+
+**Onboarding and settings:** models step offers the bridge when configured. Settings → Models.
+**Done when:** the drafting role runs through the bridge and passes its evals; stopping the bridge falls back to OpenRouter.
+
+---
+
+## Stretch (after M21; not built in this plan)
+- Codex bridge (same pattern as M21) [tech §4.3].
+- Discord channel [features §22].
+- Payment providers beyond a stored card: virtual-card issuers and card-network agent programs, after the payment spike for an individual in Spain [tech §6.4].
+
+- Self-hosted Whisper for speech to text [tech §6.3].
+- Family members as separate users (multi-user) [features §4].
+- Microsoft 365 and other core connectors behind the same interface [features §18b].
+- Richer generative UI beyond the card templates [features §9b].
+- Dedicated dashboards per life area [features §19b].
+- An own email address for Jess [features §22].
+- Off-site backup cleanup beyond the size-watch card [tech §2.8].
+- Compute-budget extras (cost estimates on routine creation, per-task spend check-ins, anomaly breaker, per-run ceilings): **pending the budget discussion** (`spec/backlog/budget-notes.md`), which may move some of them into M6 [features §21].
+- Real inbound webhooks through Tailscale Funnel [tech §1.9].

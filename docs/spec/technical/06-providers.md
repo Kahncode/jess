@@ -1,0 +1,57 @@
+# Jess — Technical spec §6: Pluggable providers
+
+Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+
+## 6. Pluggable providers (agreed, first pass)
+
+### 6.1 Vault: an encrypted store inside `secrets` (nod-style)
+- **No separate vault product.** The `secrets` container keeps a small encrypted table (its own SQLite file in `vault/`) holding tokens, API keys and website logins. Values are encrypted with a **standard library**, never home-made crypto [features §18]: **XChaCha20-Poly1305 with associated data** (PyNaCl's AEAD), a random nonce per value. Each secret is tagged with the connection it belongs to, and the broker only uses a secret for its own connection.
+- **Each value is bound to its row:** the associated data is `(vault version, user, connection, secret id, kind)`, so a value copied into another row or connection fails to decrypt (nod binds owner, origin and entry the same way).
+- **Same approach as nod**, whose server holds an encrypted vault and the keys, with no separate key service; Jess keeps it in its own container, apart from the agent (§1.2).
+- **Vault master key:** a root-only file on the host (`config/`), mounted read-only into `secrets` only. Generated on first run; its copy goes in the recovery kit; **never in the bucket** (§2.8). A restart needs nothing from you.
+  - **Key file checks** at every start: owned by the expected user, not readable by group or others, a regular file and not a symlink (opened with `O_NOFOLLOW`).
+  - **A key-check row** (a known value encrypted with the key) tells "wrong key" apart from "damaged data".
+  - **Never a new key over existing data:** `secrets` refuses to generate a master key when encrypted values already exist, so a missing key file can't silently orphan the vault; it starts in the "vault can't be opened" mode instead (§2.8, level 4).
+- **Secret inventory (unencrypted, in Postgres):** one row per secret, written whenever a secret is added, changed or removed. It holds everything except the value:
+  - name and kind (OAuth token, API key, website login, card, bot token, heartbeat URL);
+  - the connection and space it belongs to, and the scopes granted;
+  - **allowed hosts**: the destinations where `egress` may swap in this secret for sandbox code (§1.4);
+  - created, last used, expiry if known;
+  - **how to get it again**: re-run the sign-in for that connection, or a short instruction and link ("OpenRouter → Keys → Create key"; "Slack app 'Jess Work' → OAuth & Permissions").
+- **What the inventory is for:**
+  - the Connections screen (names, where used, last used, rotate, delete; values never shown) [features §18b, §22];
+  - **the reconnect checklist** after a restore where the vault can't be opened (§2.8, level 4), or after you rotate everything following a suspected leak: one card per secret with what it was for and a button that opens the right sign-in or a secure field; Jess ticks each one off with a test call, and anything needing a missing secret waits until it's back;
+  - expiry warnings (a token about to expire becomes a "reconnect" card before it breaks).
+- **Rotation:** a script re-encrypts all values with a new master key and asks you to save the new recovery kit.
+- **Audit:** every secret use is recorded (which connection, which run, which effect, which host for placeholder swaps) in Jess's Activity and `effects` journal; values are never shown.
+- **Not chosen:** OpenBao (a full Vault-style service with unsealing, policies and its own upgrades; more than one person needs), Infisical (needs PostgreSQL and Redis), Vaultwarden / Bitwarden as the machine vault (a password manager hands credentials to people, not processes). Bitwarden is an **import source** for website logins.
+- Trade-off accepted: root on the VPS can decrypt the vault, but root on the VPS can already read everything.
+
+### 6.2 Brain: our repo as the record, GBrain as the index
+- **One brain**: plain Markdown in the data repo's `brain/` folder (§1.13), with wikilinks and frontmatter. The repo is the record; GBrain is only the retrieval layer (hybrid keyword and vector search, typed links built from wikilinks and frontmatter). Pages carry a project/person in frontmatter, which the confidentiality check uses, and each fact carries its confidence (`stated`, `inferred`, `claimed`) and source in metadata [features §16].
+- **The core facts page** (§4.5) is an ordinary brain page with a size cap, loaded into every run.
+- **GBrain runs in its own `brain` container** (it's a TypeScript/Bun app), pinned to a version. It mounts `brain/` to index it and is reached only by `jess`, over MCP. GBrain is built on Postgres with pgvector: point it at Jess's Postgres (its own schema) if its setup allows, instead of a separate store; otherwise it keeps its index in `index/`.
+- **We use GBrain's index and links, not its skills or crons.** GBrain ships dozens of agent skills (ingest, enrichment, a daily task manager, a cron scheduler…) that overlap Jess's task model, time engine and trust rules. Jess writes through its own brain interface (remember, recall, link, correct, forget), with sources and confidence in frontmatter, then asks GBrain to re-index.
+- **Opening the brain on your laptop (Obsidian):**
+  - **One-time pairing:** install Syncthing on your laptop and pair it with your Jess server (a QR code or device ID in Settings → Laptop sync), over the tailnet. On the server, Syncthing runs on the host as the `jess` user (§1.2, §1.14) and shares only `brain/`; `jess` configures it through Syncthing's API.
+  - Open the synced folder in Obsidian; edits flow both ways within seconds. Also works with Obsidian on Android (iOS is harder).
+  - The Jess app itself offers search, a page view and "ask Jess to fix this" [features §16], so Obsidian is optional.
+- **Outside edits are safe:**
+  - A file watcher on the server notices any change that didn't come from Jess, commits it as "outside edit", and re-indexes. Git history keeps every version.
+  - Jess never blindly overwrites: before writing a page it checks the file hasn't changed since it read it; if it has, it re-reads and re-applies its change.
+  - If the same page was edited on both sides between syncs, Syncthing keeps both versions as a conflict file; Jess merges them or asks you with a card.
+  - Edits arriving through sync are treated as yours. The brain folder should not be shared with other people; if it ever is, its content is marked untrusted, so it taints the runs that read it.
+- **How you use the synced copy on your laptop otherwise is up to you.**
+- **Spike:** import the Hermes Obsidian vault and compare GBrain's answers with expectations **and with a plain Postgres baseline** (full-text plus pgvector, as OpenClaw's ~300-line hybrid search: vector 0.7 / keyword 0.3, diversity re-ranking, recency decay). Keep GBrain unless the baseline is close; dropping it would remove a container and a runtime.
+
+### 6.3 Speech to text: cloud model role, self-hosted Whisper as an option
+- **Default: a cloud model behind the `speech_to_text` role**, chosen at onboarding like the other roles (e.g. via OpenRouter). Best quality, costs cents per hour of audio. Multilingual dictation (EN/FR/ES) is part of the role's evals.
+- **Option: self-hosted Whisper on the VPS** (faster-whisper): audio never leaves your server, free; slower on long dumps without a GPU.
+- **On the phone itself: not planned.** In a web app it means a large model download, battery drain and smaller, less accurate models; native apps do this much better.
+- Audio is deleted after transcription unless you keep it; costs appear in Activity [features §9].
+
+### 6.4 Wallet: manual in v1
+- **Payments are not fully specced yet** [features §19]; research notes for that work are in `spec/backlog/payments-notes.md`.
+- **v1 provider: manual.** Jess prepares the cart and the purchase mandate; you pay. The wallet interface stays as specced [features §19].
+- **Payment spike, when purchases become a priority:** which virtual-card issuer or agent payment program an individual in Spain can actually use. Card-network agent programs (e.g. Mastercard Agent Pay, Visa Intelligent Commerce) are rolling out in Europe but go through certified agent platforms; virtual cards issued to agents exist (e.g. AgentCard on Mastercard) but availability for individuals is unconfirmed.
+- Card numbers live only in the vault and are typed into checkout forms by the doer, never seen by the model. Checkouts prefer the local browser, since with a cloud browser the card passes through the provider.

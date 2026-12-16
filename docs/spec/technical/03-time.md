@@ -1,0 +1,134 @@
+# Jess — Technical spec §3: Time engine and solver
+
+Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+
+## 3. Time engine and solver (agreed, first pass)
+
+### 3.1 Wakes
+- **One `wakes` table:** each row is the next time something needs attention: a routine occurrence, a condition check, a nudge, a decide-by, a joint session, a reminder.
+- A loop in the worker claims due wakes (`FOR UPDATE SKIP LOCKED`), then sleeps until the next one (at most 60 s). When a nearer wake is inserted, Postgres `LISTEN/NOTIFY` wakes the loop at once. No cron jobs, no LLM heartbeat [features §8].
+- **Each wake runs the lowest rung that works** [features §2]: a script, a script plus one narrow AI decision, or an agent run. It ends with a typed result: `deliver`, `silent`, `progress`, `failed`, `needs_you`.
+- **Registration:** a routine exists only once it's in the database and has been test-fired [hermes §4].
+- **Preflight before any model call:** keys, connections, the routine's scripts and skills present. A failed preflight marks the routine blocked and raises one alert, not one per tick.
+- **Skip when nothing changed:** an agent-rung routine whose sources all carry a change marker (Gmail history id, Calendar sync token, a condition's saved state) is skipped with no model call when every marker is unchanged and its last run succeeded (nod). Sources with no change marker can't use this skip.
+- **Failure policy:**
+  - Transient failures retry with backoff: 30 s → 1 min → 5 min → 15 min → 60 min (OpenClaw).
+  - **One alert per incident:** failures are grouped by a normalised error signature; one notification per incident, a reminder if it lasts (e.g. after 6 h), and silence once you acknowledge it (Hermes).
+  - `needs_you` and blocked results **stay flagged** in the inbox across later quiet runs until a run reports progress or success.
+- **After a restart:** late wakes follow §3.4; agent wakes start about 2 minutes after the worker is up, and only a few catch-ups run at once, so a nightly update doesn't trigger a burst of model calls.
+
+### 3.2 Recurring series
+- Standard calendar recurrence rules (RFC 5545 RRULE), stored with local time and a time-zone mode (§3.10) so summer time and travel are handled correctly.
+- **Per-occurrence exceptions** (moved, skipped, changed) in their own table: skip or move just this one.
+- Occurrences are created a few weeks ahead, as needed, not forever.
+- **Flexible windows:** an occurrence can have earliest, ideal and latest times. If it needs your time, the solver places it; if it's Jess-only work, it runs at the ideal time when budget allows.
+
+### 3.3 Conditions
+- Small checks registered in code: a reply arrived on a thread, an event ended, an item changed status, a page changed, a parcel status. Each has a polling interval and an optional deadline ("when Bob replies, or Friday, whichever comes first").
+- **Each condition keeps a small saved state** (a few KB: the last value it saw, a hash, a status), so "the page changed" or "the parcel status changed" is decided by comparing in code. A condition returns `{fire, state}` (OpenClaw's trigger scripts).
+- The AI is called only when a check comes back true [hermes §10.7].
+
+### 3.4 Late wakes
+If the server was down when something should have fired (during an update, a crash, a reboot):
+- Each kind of wake has a **late limit**: how long after its time it's still useful. Defaults: morning brief until noon, a reminder 1 hour, a weekly-review prep until the review starts, condition checks always.
+- Within the limit it runs once, late.
+- **Past the limit, nothing is skipped silently.** It becomes an inbox card: "Missed while I was offline: morning brief at 07:00. Run now / skip". Several missed wakes are grouped into one card. Unanswered, it expires to skip. You never have to remember that something was missed.
+- It never runs several catch-ups of the same thing.
+- Late limits are adjustable per routine, but the defaults should mean you never need to.
+- Routines paused by time off (§3.11) are skipped by design and don't produce missed cards.
+
+### 3.5 Planning horizon and weekly focus
+- **Week by week by default** (the horizon is a user setting). Detailed blocks only for the current week; the next week is placed at the weekly review. Planning tasks finely further ahead rarely holds.
+- Items further out get only a **feasibility check**: if a deadline is at risk given capacity (including upcoming trips and time off), it's flagged now.
+- **Weekly focus persists.** `focus` table: per week, the projects and goals you're working on, with a priority and a time target (e.g. "Fact: 10 h"). It **carries forward unchanged** to the next week unless you change it, and the weekly review opens with "Same focus as last week?". The solver uses the targets as goals. This fixes the assistant forgetting what you work on when it plans the next week.
+
+### 3.6 Solver
+- **Engine: OR-Tools CP-SAT**, part of Jess's core.
+- **Plans against the combined busy view of all calendars** (§2.3).
+- **Objective, in strict order of importance** (each level only breaks ties in the one above):
+  1. Hard rules: never broken.
+  2. **Priority and urgency:** urgent and due work is placed first and early. Urgency comes from slack (due − now − remaining effort − lead time for what depends on it) [features §7].
+  3. Firm rules (broken only with your OK), soft rule penalties, weekly focus targets.
+  4. **Stability:** as few moves as possible to blocks already planned. Only a tie-breaker; it never keeps an urgent task waiting.
+- **Rule strengths:** meetings and fixed events are always hard. Your windows and scheduling rules carry the strength you chose (soft by default, as set at onboarding [features §4b]). Time-off rules (§3.11) are hard outside what you allowed, and need your approval for exceptions.
+- Times in minutes, blocks snapped to 5 minutes. A time limit (~5 s) always returns the best plan found so far.
+- **Firm rules and exceptions:** the solver can break one only if you've allowed it; otherwise it returns "fits only if I break X" as a decision card.
+- **Windows:** named weekly ranges with exceptions, inherited space → project → mode → item. Reachability windows attach to places, contacts or modes (e.g. bank opening hours). Code intersects allowed and reachability windows before solving; the result is the "when it can happen" line on each item.
+- **Rule vocabulary:** common rules are built-in types with parameters (work hours, buffers, gaps, blackouts, daily and evening caps, preferred windows, per-project weekly caps, maximum task length, allowed modes). **Custom rules** described in plain words become small Python functions that Jess writes and tests in the script library (§4.6); they **run in the sandbox**, never inside the solver, and return data (allowed or penalised time ranges) that the solver consumes.
+- **Capacity:** plans to your realistic capacity plus a buffer (§3.9), not to all free calendar time.
+- **Output:** blocks with a reason each; items it couldn't place with the reason; rules it relaxed. Google writes are atomic, read back and compared, with undo [hermes §10.3].
+- **Tests:** properties checked on every run (no collisions, never in the past, hard rules respected); regression scenarios taken from real Hermes weeks; summer-time, trip and time-off cases (§1.17).
+
+### 3.7 Travel time
+- **Travel times from Google's Routes API** (bike, transit, driving, walking), cached per origin, destination, mode and time of day. Bike and walking routes are in beta there, and bike isn't available in route matrices, so each bike trip is one route call (fine at personal volumes).
+- **Mode per trip**, chosen by rules you set, with defaults such as: in your city → bike; other cities or beyond a distance → public transport; taxi when you say so or when nothing else works in time. Taxi = driving time plus a pickup buffer; bike adds a short parking buffer.
+- The travel block shows the mode; change it per trip and Jess recomputes.
+- Start and end points come from the previous and next events with a place, on any calendar; otherwise from where you are by default in that window (home, office, or the trip's base, §3.10).
+- Travel blocks go to your main calendar as busy and move or disappear with the event [features §7].
+
+### 3.8 Estimates and capture
+- **At capture, Jess interprets each item:** what it is, mode, estimate, place, windows, with a confidence level.
+- **Clear items** appear in the capture review card with Jess's reading ("Call Marc → 15 min call, business hours"); you correct with one tap.
+- **Ambiguous items are not guessed.** If Jess can't tell what something is ("Marc", "call"), it asks. The item stays a candidate without an estimate until answered. A "call" may be a 2-hour meeting or a WhatsApp message; Jess must not assume.
+- **Estimates start from history:** per mode and project, and from similar past items.
+- **Learning without your help**, from signals: blocks done as planned, moved, split or extended; time between start and done; you changing a block's length in Google; how often a kind of task slips.
+- **Optional quick feedback** in the evening wrap: "took longer / about right / quicker" for a few items, never all.
+- Corrections are computed by scripts (a ratio per mode and project); more uncertainty means a bigger buffer.
+
+### 3.9 Capacity statistics
+- A nightly script compares planned with done per weekday, mode and window over the last few weeks, and separates slips caused by outside events (a meeting added) from overcommitment [features §9c]. Trip and time-off days are excluded from the baseline.
+- The solver plans to the typical amount you actually complete, plus a buffer.
+- Drift (chronic slipping, estimates far off) goes to the weekly session with Jess, not to a notification.
+
+### 3.10 Time zones and trips
+- **Every window, routine and reminder has a time-zone mode:**
+  - **Follows me** (default for work hours, personal windows, morning brief, evening wrap, personal routines and reminders): "7:00" means 7:00 wherever you are.
+  - **Fixed zone** (meetings with others, reachability windows such as a bank's hours or a contact's working day, deadlines set by others): stays in its own zone.
+- **Your current zone** comes from, in order: an active trip; otherwise your home zone. The app reports the device's time zone; a change that doesn't match a trip prompts a card.
+- **Trips** (`trips` table: place, zone, start, end, base address):
+  - **Detected** from calendar events with places (flights, hotel stays) or a device zone change, and **confirmed with one card** ("You're in Lisbon Mon–Fri: plan in Lisbon time?"). Never applied silently.
+  - Travel days get reduced capacity (a default, adjustable).
+  - **Items tied to a home place** (errands, home tasks) are held until you're back and listed in the trip summary.
+  - **Travel modes switch** to the trip's defaults (bike off unless you say so; transit and walking instead).
+  - The trip's base address is the default start and end point for travel blocks.
+- Trips are projects with a place, so packing lists, bookings and prep tasks live under them like any other project.
+
+### 3.11 Time off (out of office)
+What's acceptable during time off differs for every person and every trip (a ski trip: nothing during the day, small tasks fine in the evening; a beach holiday: different again). So there are no fixed modes: **each time-off period carries its own rules, described in your words.**
+- **Creating a period:** you tell Jess ("off skiing 3–10 Feb; nothing during the day, I can do small things in the evening, client calls only if really urgent"), or Jess detects an out-of-office event on your calendar and asks you to describe it, offering your saved profiles.
+- **From description to rules** (principle "code enforces, prose advises" [features §2]): a structured-output call turns the description into typed rules, which are all code ever acts on:
+  - **blocked time** (e.g. 08:00–18:00 every day): hard;
+  - **allowed windows** with limits: maximum task length, allowed modes (e.g. quick, email), a daily cap in minutes;
+  - **exception kinds**: what may *ask* to break the blocked time (e.g. urgent client calls); each exception always needs your approval;
+  - **routines:** which pause, which keep running;
+  - **notifications:** what may reach you (default: failures and reminders you explicitly asked for);
+  - **spaces affected** (e.g. Work only).
+- **Confirmation card:** Jess shows the rules back in plain words with a preview of a typical day ("Daytime: nothing. Evenings 19:00–21:00: up to 3 small tasks, 30 min max. Urgent client calls: I'll ask you first."). You correct by talking; nothing applies until you confirm.
+- **If you say nothing:** fully off (everything blocked, routines of affected spaces paused, only failures and explicit reminders notify).
+- **Saved profiles:** a confirmed set of rules can be saved under a name ("ski trip", "beach") and reused or adapted next time.
+- **During time off:**
+  - The solver places only what your allowed windows permit; anything else that can't fit before or after produces an approval card ("This only fits during your time off: Wed 15:00. Allow?"), and only for the exception kinds you listed. Nothing lands outside what you allowed without your yes.
+  - Paused routines are skipped, not caught up.
+  - Decisions are held until you return, except those your rules let through.
+  - Meeting invitations are never accepted for you; they're flagged in the return briefing.
+  - The first day back starts with a **return briefing**: what happened, what was held, what needs you.
+- **Combined with trips:** a holiday abroad is a trip plus time off; both apply.
+- Out-of-office events are read from the calendar and fail closed: if the calendar can't be read, Jess doesn't plan [hermes §3.5].
+- Table: `time_off` (start, end, description, typed rules, profile used) and `time_off_profiles` (name, description, typed rules).
+
+### 3.12 Notifications
+- **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; a reminder you explicitly asked for; your check-in times; a working session with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
+- **Gate in code**, applied to every candidate notification:
+  1. **Time off** (§3.11): only what the period's rules let through.
+  2. **Quiet hours** (outside your personal and work windows, in your current zone, §3.10): held until they end, except explicit reminders and critical failures.
+  3. **Daily cap** (default 5): explicit reminders don't count. Above the cap, items go to the inbox and the next check-in.
+  4. **Decision deadlines:** pushed only if the next check-in comes after the decide-by; Jess picks a time outside quiet hours before the deadline.
+  5. **Grouping:** notifications due within a few minutes of each other become one.
+  6. **Already raised:** an issue whose fingerprint is dismissed or already open (`issues`, §2.4) isn't raised again unless its material state changed; failures follow the one-alert-per-incident rule (§3.1).
+- **Delivery:**
+  - **Web Push (VAPID)** to every registered device; iOS only once the app is added to the home screen.
+  - If the app is open and focused on a device, that device shows the notice in the app instead, and other devices aren't pushed.
+  - **Slack DM** as an optional extra channel per kind.
+  - Jess being down is covered by the outside heartbeat (§1.15), not by Jess.
+- Each notification opens its card directly. "Less of this" on a notification is recorded and feeds the weekly session (e.g. moving a kind of decision to the check-in instead).
+- Every notification, held or sent, is recorded in `notifications` with its reason, so Activity can answer "why did you ping me?".

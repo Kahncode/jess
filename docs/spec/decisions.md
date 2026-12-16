@@ -1,0 +1,127 @@
+# Jess — Decisions
+
+Why Jess is built the way it is. Each entry: the decision, the reason, what was rejected, and when. The specs say *what* and *how*; this file says *why*, so a choice isn't reversed without seeing what it was protecting.
+
+Rules for this file:
+- Add an entry when a decision closes off a real alternative. Keep it to a few lines.
+- Never edit an old entry to change its meaning. Supersede it with a new entry and mark the old one **Superseded by Dn**.
+- Build-order decisions live in `plan/00-implementation-plan.md` ("Decisions settled in this plan"), not here.
+
+Sources: the design discussion of 06–13/12/26, the spec discussions of 13–14/12/26, and the code-review brainstorm of 15/12/26 (nod, Hermes and OpenClaw source review, `research/code-critique.md`).
+
+---
+
+## Origin and scope
+
+**D1. Code-first, not agent-first.** (06–13/12/26)
+Code owns state, rules and time; the model is called for judgment. "If it's an if-statement it's code; if it needs taste or language it's a model call; if it needs exploration it's an agent run."
+*Why:* in Hermes and OpenClaw the model runs the show and crons and memory are bolted on. User C's Hermes setup shows the result: rules restated in capitals and broken repeatedly, until each one was moved into code ([hermes §10.1]).
+*Became:* principles 2 and 3 in [features §2].
+
+**D2. Build, don't fork Hermes.** (06–13/12/26)
+*Why:* Hermes is about 1,600 fast-moving Python files, and its core architecture is the part being replaced. Forking means owning all of it.
+*Instead:* Hermes (MIT) is reference code, read per component: prompt assembly, context compression, the skills loader, the MCP client, provider quirks, dangerous-command approvals.
+
+**D3. Built for one person, opinionated.** (06–13/12/26)
+Runs on a VPS. No need to support every chat platform, sandbox or customization axis. Must stay maintainable by one person [features §2.7].
+
+**D4. Name: Jess.** (06–13/12/26)
+"Just say Jess/yes": it asks very little. Known clashes: Jess (a Java rule engine) and "Jesse" (an open-source agent manager). Fine for a personal project; use qualified names for packages and domains if it's ever public.
+
+## Architecture
+
+**D5. A code time engine, not an LLM heartbeat.** (06–13/12/26)
+Everything has a next wake time; a query finds what's due; no model call when nothing qualifies. Commitments ("check back Thursday") are rows, not chat history.
+*Rejected:* OpenClaw's and Hermes's heartbeats, which are model turns on a timer reading a checklist.
+*Became:* [tech §3.1].
+
+**D6. Postgres job queue (procrastinate), not Temporal.** (06–13/12/26)
+*Why:* Jess's work is "wake, think, act once, sleep". Temporal fits long multi-step pipelines (as in fact), not this.
+*Also rejected:* Redis, Kubernetes [tech §1.11].
+
+**D7. Pydantic AI under Jess's own harness; no LangChain.** (06–13/12/26)
+*Why:* typed outputs that code applies, a minimal agent loop, MCP support. LangChain adds weight without solving Jess's problems. LangGraph stays possible inside one complex job later.
+*Became:* [tech §4.1].
+
+**D8. One agent identity, many isolated runs.** (06–13/12/26)
+Several *contexts* are useful (permissions, clean context, parallelism, independent review, cost). Named human-like personas and org-chart agents are mostly theatre and a role-play risk. Coaching is a skill with a tone, not a persona. An optional soul file exists for people who want a personality [features §1].
+
+**D9. Gate effects, not tasks.** (06–13/12/26)
+Reading, researching, drafting and creating notes are free. Sending as the user, spending, booking, deleting, sharing externally and running privileged code are gated.
+*Why:* the model can't be made injection-proof, so a tricked agent must be harmless.
+*Became:* the run model, trust ladder and broker [tech §1.3–1.5].
+
+**D10. Spaces are tags, not walls.** (13–14/12/26)
+Supersedes the earlier "work / personal / family profiles" idea and the multi-tenant profile design. A space separates accounts and rules (usually Work and Personal); Jess sees across all of them. Clients are projects; life areas are labels; family members are separate users later.
+*Became:* [features §4], [tech §1.1].
+
+**D11. No shadow mode.** (14/12/26)
+Jess always plans onto its own Jess calendar and task system, and every effect goes through the trust ladder with conservative defaults. There's nothing to shadow.
+
+**D12. Front end: a React PWA; channels are doors, not homes.** (13–14/12/26)
+Supersedes the early plan of Telegram for check-ins and a React/Expo app. Home is the installable Jess app with Web Push; Slack is a door in; Discord is a stretch goal; no unofficial WhatsApp clients.
+*Why:* one place for decision cards that code renders; no app stores; a PWA works on desktop and phone.
+*Became:* [features §22], [tech §1.16].
+
+**D13. Plain Postgres; no Supabase.** (13–14/12/26)
+Supersedes "Supabase optional". One instance per user, self-hosted; Supabase adds a platform without adding anything Jess needs.
+
+## Approvals and trust (code review, 15/12/26)
+
+**D14. One trust ladder for everything.** The same ladder decides for chat requests, routines and background work. Asking explicitly in chat doesn't skip it: while an action's rung is "ask", you still get a card.
+*Rejected:* nod's "covered by your words" approval, since chat origin alone doesn't show you asked for *that specific* action; and a separate "background can only draft" mode.
+*Became:* [features §9], [tech §1.5].
+
+**D15. The checker only blocks.** The decision model can block or escalate, never approve a risky action. Its eval set is smaller than nod's for that reason, but still built from nod's scenario shapes, including FR and ES phrasing [tech §4.4].
+
+**D16. "No" is final; "no, because…" is a new instruction.** Enforced in code: no new card for the same target until the user has written something since. Replaces Hermes's "stop after 3 denials" [tech §1.5].
+
+**D17. Approvals never hold work hostage.** A background run that needs approval parks the card and ends; a new run resumes from stored state [tech §1.8].
+
+**D18. Turn fencing and target re-checks.** Every write carries the run's fence token; Stop or an expired lease refuses writes still on their way. An approval on an existing target is re-checked against its version before running [tech §1.5].
+
+**D19. Never raise the same issue twice.** Each issue gets a fingerprint; a dismissed one returns only on a material change (from nod) [tech §2.4, §3.12].
+
+## Knowledge and learning (code review, 15/12/26)
+
+**D20. Facts carry how Jess knows them.** Stated / inferred / claimed, and code acts on it. Sources are stored quietly for the confidentiality check; nobody is expected to check them back [features §16].
+
+**D21. Always-on context in two capped parts.** Human part: working agreement and soul file. Machine part: a core facts page Jess keeps and tidies when full. Frozen per run so the prompt cache holds [features §16b], [tech §4.5].
+
+**D22. Scripts first, in one shared codebase; skills only for judgment.** Anything scriptable is a script from the start. Jess's scripts form one well-architected Python package kept healthy by a code curator.
+*Boundary:* the curator works only on code Jess writes for the user. Jess's own internal code is built through fact; Jess never modifies it [features §17], [tech §4.6].
+
+## Engineering defaults (code review, 15/12/26; none vetoed)
+
+**D23.** Learning from a run that read outside content lands as a draft, never live.
+**D24.** Before a long chat is compressed, Jess saves its outcomes.
+**D25.** Sandbox scripts get placeholders, never real keys; `egress` swaps in the real key only for that key's allowed hosts. Evaluate Hermes's iron-proxy before building our own.
+**D26.** Each run is isolated inside the sandbox (bubblewrap or nsjail), with an empty environment and hardened container flags checked at start.
+**D27.** The untrusted-source list is explicit; anything new is untrusted until declared otherwise.
+**D28.** Vault values are bound to their row with AEAD associated data; a key-check row; never a new master key over existing data.
+**D29.** `secrets` stays its own container: `jess` parses outside content, the passkey check only means something in a separate process, and placeholder swapping needs a holder outside the sandbox [tech §1.2].
+**D30.** `jess doctor --security`, invariant tests, and no insecure defaults.
+**D31.** Sub-runs can never delegate further, message the user, sign in, pay or schedule.
+**D32.** Wake failures: preflight, backoff, one alert per incident, sticky "needs you", a gentle restart.
+**D33.** Conditions keep a little saved state; unchanged sources skip the model call.
+**D34.** GBrain kept, pinned, on Jess's Postgres if possible; compared with a plain Postgres baseline in the brain spike.
+**D35.** An explicit prompt-cache boundary with a test; untrusted text wrapped in random-id markers.
+
+## Connectors (16/12/26)
+
+**D36. The browser can go out from your home connection, through a Tailscale exit node.** The browser stays in the VPS sandbox; a `home-exit` container sends only home-route traffic through your own computer. Direct from the VPS stays the default; the home route is fully supported and chosen per site.
+*Why:* datacenter IPs get blocked; a residential IP fixes that for free, with no third party in the session, and cuts dependence on cloud browser and fetch providers.
+*Rejected:* putting the whole VPS behind the exit node (Jess would stop when the computer is off); running the browser on the home machine (live view, isolation and logins would all need rebuilding there).
+*Became:* [tech §5.5], [features §18b].
+
+## Open, not yet decided
+- **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in `spec/backlog/payments-notes.md`; a prerequisite of M19.
+- **Budget:** compute budget as currently specced; further ideas parked in `spec/backlog/budget-notes.md`.
+
+---
+
+## Visual direction (06–13/12/26)
+
+Input to the design gate (plan, gate D).
+- Jess is a **sibling of fact**: reuse fact's base tokens (paper `#f0ece1`, ink, line, radius, shadows) and swap fact's sage primary (`#5a7560`, dark `#86a28b`) for a **terracotta** accent (~`#B5704F`). Amber stays the shared "needs you" signal; brick means failed.
+- Style: mostly empty screens ("nothing needs you"), one-tap approvals with a code-built summary, a humanist sans, a lowercase "jess" wordmark with a nod mark, slow and subtle motion, a terse voice ("Booked. Want the receipt?").
