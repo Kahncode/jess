@@ -149,6 +149,21 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* a front view (looked too human); plum as the accent (clearer of amber, but it loses the warmth); a mark built from a nod.
 *Became:* the [brandbook](../brand/modules/90_SYNTHESIS.md).
 
+**D43. Jess has its own paper and fonts: cool gray-blue "Ledger" paper, Besley for headings, Source Sans 3 for text, light by default.** The structure stays fact's. Text is 16 px, where fact's is 14.
+*Why:* cream, a soft serif and terracotta together is a very common look, and a recolored fact would have looked lazy. On cool paper the accent is the one warm thing. Besley's sturdy letters suit something organized; Source Sans 3 is a humanist sans with even digits, so times line up. Jess asks in sentences, often on a phone.
+*Rejected:* fact's cream with Fraunces and DM Sans; near-white and pink papers; Familjen Grotesk, Afacad, Ysabeau Office, Radio Canada, Figtree and Shantell Sans for text; a third font, for code or handwriting.
+*Became:* [DESIGN.md](../design/DESIGN.md).
+
+**D44. Approvals have a frame nothing else may use, and amber means "look now", not "needs you".** A filled delete button appears only in a final confirmation.
+*Why:* the approval is the security boundary, so text from a model or an email must not be able to look like one. Nearly everything in Jess's inbox needs the user, so amber on all of it would say nothing. Filled brick beside filled terracotta is hard to tell apart with color blindness.
+*Rejected:* fact's amber card for everything that needs a person.
+*Became:* [DESIGN.md](../design/DESIGN.md), [features §9b].
+
+**D45. Motion is playful, and all of it is pencil.** Finishing, choosing and dropping are drawn, struck and rubbed out; approvals, failures and dense text stay still. Replaces "slow and subtle motion" in "Visual direction" below.
+*Why:* Jess is a to-do app, and finishing something should feel good.
+*Rejected:* slow and subtle motion; a paper plane for submitting; a handwritten "Good job."; a hand-shaded progress bar (hard to read); a pencil line under the focused field (too much); the logo zooming or being sketched in (fits nothing else).
+*Became:* [DESIGN.md](../design/DESIGN.md), Motion.
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).
@@ -157,6 +172,6 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 
 ## Visual direction (06–13/12/26)
 
-Input to the design gate (plan, gate D). The accent's value and the nod mark are superseded by D37.
+Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.
 - Jess is a **sibling of fact**: reuse fact's base tokens (paper `#f0ece1`, ink, line, radius, shadows) and swap fact's sage primary (`#5a7560`, dark `#86a28b`) for a **terracotta** accent (~`#B5704F`). Amber stays the shared "needs you" signal; brick means failed.
 - Style: mostly empty screens ("nothing needs you"), one-tap approvals with a code-built summary, a humanist sans, a lowercase "jess" wordmark with a nod mark, slow and subtle motion, a terse voice ("Booked. Want the receipt?").

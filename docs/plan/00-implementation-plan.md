@@ -56,7 +56,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
   - Locale: DD/MM/YY, 24-hour clock, European time zones; English UI; how plain-language rules and windows are phrased back.
   - Word list: the user-facing terms from the glossary [tech, Glossary] and which internal terms never appear in the UI.
 - **Design system:**
-  - Tokens: fact's base (paper, ink, line, radius, shadows), deep terracotta accent (D37), amber for "needs you", brick for failed; type scale (humanist sans), spacing, motion (slow, subtle); light and dark if wanted [[decisions.md](../spec/decisions.md) §Visual direction].
+  - Tokens, type, spacing and motion: settled in [DESIGN.md](../design/DESIGN.md) (D37, D43 to D45).
   - Components: decision card templates (choose, approve, confirm, fill in), commit bar, approval card, item row, item page parts, chat message with "show work", capture review card, inbox card, budget meter, space switcher, Jess bar with mic, week-view blocks (Google colours, outlined Jess blocks, hatched travel, window bands, trip and time-off bands, slack strip), timeline-graph nodes and edges, connection health row, secure secret field, notification, fact confidence marker (stated / inferred / claimed).
   - Logo (the android, on the right of the header, D37), wordmark (lowercase "jess") and app icon, with a version that reads at 16 px.
   - Desktop and phone rules (day view on the phone, what collapses).

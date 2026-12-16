@@ -45,7 +45,7 @@ In the app: brief, specific, "I", no padding. A change, not a promise. In public
 
 | Facet | Jess |
 | --- | --- |
-| **Physique** | Graphite pencil on cream paper, one warm accent, mostly empty screens |
+| **Physique** | Graphite pencil on cool gray-blue paper, one warm accent, mostly empty screens |
 | **Personality** | Organized, direct, on your side |
 | **Culture** | Code keeps the promises; the model only judges |
 | **Relationship** | One to one: it keeps track, you decide |
@@ -64,7 +64,7 @@ In the app: brief, specific, "I", no padding. A change, not a promise. In public
 
 ### Visual brief, for the design system
 
-**Kept from fact:** paper, ink, line, radius, shadows, the pencil style.
+**Kept from fact:** radius, flat surfaces, status colors, the pencil style. The paper, the fonts and the motion are Jess's own (D43 and D45): see [DESIGN.md](../../design/DESIGN.md).
 
 **Accent: deep terracotta**, `#9c5a3c` in light and `#d39a7c` in dark (D37 in [decisions.md](../../spec/decisions.md)). Measured against fact's tokens, light theme:
 
@@ -99,4 +99,4 @@ Dropped: a front view. The profile is what the founder likes in fact's logo, and
 
 ### Next
 
-Run the `design-system` skill. Its inputs, and how fact's image processing carries over, are in [DESIGN.md](../../design/DESIGN.md).
+The design system is written: [DESIGN.md](../../design/DESIGN.md). Next for gate D are the mockups of the core screens and the rest of the voice guide.

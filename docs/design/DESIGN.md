@@ -1,15 +1,110 @@
 # Design system
 
-> **Not written yet.** These are notes for whoever runs the `design-system` skill, which replaces this file. Keep the pencil images section, or move it into the result.
+The rules for how Jess looks and moves. Read this before designing, planning or changing any UI. See it working, in both themes, in `web/design/index.html` (open it from disk).
 
-## Inputs
+| File | What it is |
+| --- | --- |
+| `DESIGN.md` | This file: the rules and their reasons |
+| [tokens.json](../../web/design/tokens.json) | Every value, light and dark: the one source |
+| [index.html](../../web/design/index.html) | The preview: every value, component and pencil moment. Generated |
+| [src/](../../web/design/src/) | What the preview is made of. `components.css`, `pencil.js` and `moments.js` are the reference for the front end |
+| `web/design/tokens.css` | The tokens as CSS variables, for the app to import. Generated |
+| [design_system.py](../../scripts/design_system.py) | Writes the two generated files. `--check` fails when one is stale or a contrast pair is too low |
 
-- The [brandbook](../brand/modules/90_SYNTHESIS.md) (visual brief) and the [voice guide](../brand/voice.md).
-- fact's design system, which Jess's is derived from: `docs/web/design/DESIGN.md` in the fact repository. Keep its tokens; the accent is deep terracotta, `#9c5a3c` in light and `#d39a7c` in dark.
-- What design gate D asks for: [the plan](../plan/00-implementation-plan.md).
-- The [logo and accent mockup](../brand/mockups/header.html).
+**To change something:** edit `tokens.json` or `src/`, run `uv run scripts/design_system.py`, and look at the preview in both themes. A new component or variant goes into the preview in the same change as the code.
 
-Settled (D37 in [decisions.md](../spec/decisions.md)): the accent, and the logo on the right of the header. Still to do: the favicon (Small sizes, below).
+**Where it comes from:** fact's design system (`docs/web/design/DESIGN.md` in the fact repository). Jess keeps its structure: one accent, flat bordered surfaces, one radius, the spacing scale, the status colors and the pencil. The paper, the fonts, the sizes and the motion are Jess's own (D43 to D45 in [decisions.md](../spec/decisions.md)). The voice is in [voice.md](../brand/voice.md).
+
+## Principles
+
+1. **One warm thing on cool paper.** Terracotta is the only accent. Every other color means a state.
+2. **One component per meaning.** Reuse before adding. A new variant goes into the component and the preview, never a one-off in a page.
+3. **Only the named values in code.** No raw colors, no spacing off the scale.
+4. **Finishing feels good.** The pencil marks what you did: ticked, struck, chosen, dropped.
+5. **Serious things stay still.** Approvals, failures and dense text have no pencil and no bounce.
+6. **Mostly empty screens.** Show what needs a decision and what is next; the rest is one tap away.
+
+## Color
+
+Values and roles are in `tokens.json`. Light is the default; dark is available, with the same roles.
+
+- **Terracotta** is a fill or a pencil mark (`terracotta`), text (`terracotta-ink`) or a chosen option (`terracotta-soft`). Never use `terracotta` for small text.
+- **Amber (`status-soon`) means "look now"**: a close decide-by time, the inbox count, a warning on an approval. A card that simply needs an answer is not amber: nearly everything in the inbox does, so amber would mean nothing.
+- **Brick (`status-failed`)** is failures and deleting. With red-green color blindness it is hard to tell from terracotta in dark, so a filled brick button never sits beside a filled terracotta one.
+- A status color always comes with its word. A dot is never alone.
+- Contrast: 4.5 for text, 3 for marks and outlines. The pairs are in `tokens.json` and the script checks them.
+
+## Type
+
+Two families, self-hosted: **Besley** for headings and the wordmark, **Source Sans 3** for everything else. No third font: code and tool output use the device's own monospace font, and only behind "show work".
+
+| Style | Size / line | Font | Use |
+| --- | --- | --- | --- |
+| Title | 30 / 36 (24 / 30 on a phone) | Besley 600 | The page's `h1`, once |
+| Section | 20 / 28 | Besley 600 | `h2` |
+| Question | 17 / 24 | Besley 600 | `h3`: the question on a card |
+| Body | 16 / 24 | Source Sans 3, 400 | Everything else. Never under 16 in a field: iOS zooms in |
+| Small | 14 / 20 | Source Sans 3, 400 | Notes, durations, labels (500) |
+
+The two exceptions at 13 px are the inbox count and the phone's navigation labels. Times, durations and money use `tabular-nums`, so columns line up. Prose stops at 72 characters.
+
+## Shape and space
+
+- **Radius:** 6 px, and 4 px for marks inside a control. No pills. Only a status dot and a radio are round.
+- **Surfaces** are flat with a border. A shadow means it floats: `shadow-popover` for the answer bar, undo and menus, `shadow-modal` for dialogs.
+- **Spacing:** 4, 8, 12, 16, 24, 32.
+- **Controls:** 40 px high, 32 px in a dense row, 44 px on a phone. Small marks such as a checkbox have a touch area of at least 44 px.
+
+## Layout
+
+- **Desktop:** the wordmark top left with the tabs under it, the android top right, looking at the content (D37). Today has decisions on the left and the day on the right.
+- **Phone:** the Jess bar and the navigation sit at the bottom, under the thumb. The answer bar floats above them. The day view replaces the week.
+
+## Components
+
+| Component | Rule |
+| --- | --- |
+| Button | `primary`: one per screen. Plain: the usual action. `delete`: outlined brick. `final`: filled brick, only in the confirmation of something that can't be undone. Labels are verbs |
+| Decision card | Question, one line of why, the options, the decide-by time. Options are choices, not buttons: tapping one records an answer. Templates: choose, approve, confirm, fill in |
+| Answer bar | Appears with the first answer and holds the screen's only primary button, "Submit 3 answers". Never "Send": an approval may offer to send an email on the same screen |
+| Approval card | The ink frame with an ink title bar, facts as a list, then the options. **The frame is reserved** for cards that code builds from a real action. Nothing that renders model text or outside content may use it, so that text can't pass for an approval |
+| Outside content | On sunken paper with its source. Never in Jess's voice or styling |
+| Item row | Checkbox, time, name and note, duration. The next open item's time is circled |
+| Fact confidence | Said by you: no mark. Worked out: dashed underline. Claimed by a source: dotted. Always with the words |
+| Week blocks | Google events: their own color as a 20% tint, with normal text. Jess's blocks: a terracotta outline. Travel: hatched. Windows: a faint band. Time off: the whole day sunken |
+| Secret field | Shows when it was saved, and Replace. The value never comes back |
+| Chat | Your message on sunken paper, Jess's as plain text. "Show work" is closed |
+| Others | In the preview: capture review, connections, budget meter, notification, undo, space switcher, chips, timeline graph, stop controls |
+
+## Motion
+
+Everything is pencil: strokes, rubbing out, graphite. No flying icons, no confetti, no handwriting font. The logo never animates: on an empty screen it is simply there. A focused field shows its border and fill, with no pencil.
+
+| Moment | What happens |
+| --- | --- |
+| Done | The tick is drawn, the name is struck, graphite falls |
+| Undo | The marks are rubbed out, with crumbs |
+| Choosing | The circle is colored in; the old choice is rubbed out |
+| Adding | The line is written in as the list makes room |
+| Jess is working | A doodle in place of a spinner |
+| Progress | Tally marks beside the count, faint for what is left |
+| Next up | A loop around the next open item's time |
+| Submitting | A big tick on each answered card, then it folds away |
+| Moving | The old time is struck and an arrow leads to the new one |
+| Dropping | The name is scribbled out, then the gap closes |
+| Listening | The pencil draws your voice |
+| Day finished | Two lines under "That's everything. Good job." and a burst over it |
+
+Rules:
+
+- **It answers at once and never blocks.** The state changes on the tap; the drawing catches up. The next tap doesn't wait.
+- **Small moments stay under a second.** Only the finished day is bigger, at most once a day.
+- **No two marks are the same.** Shapes wobble; the tick has three.
+- **The list doesn't move under the finger.** A ticked item stays where it is.
+- **Pencil never hides what you need to read.** It may cover only what is done, dropped or on its way out. This is why progress is tally marks and not a shaded bar.
+- **Never on** approvals, failures, warnings, briefings, tables or the week grid.
+- **Reduced motion:** every mark appears finished.
+- **Sound** (a pencil scratch) is off by default. Phones that can vibrate give a short tap.
 
 ## Pencil images: one drawing, colored by tokens
 
@@ -18,7 +113,7 @@ A generated image is a **source** and is never shipped. It has three colors: a f
 | Mask | Holds | Filled with |
 | --- | --- | --- |
 | `<name>-line.webp` | How strongly each pixel is pencil | `--ink` |
-| `<name>-accent.webp` | How much of it is the accent, whole under the lines | Jess's accent token |
+| `<name>-accent.webp` | How much of it is the accent, whole under the lines | `--terracotta` |
 
 So one image follows the theme, and a change of accent needs no new image.
 
@@ -33,10 +128,12 @@ So one image follows the theme, and a change of accent needs no new image.
 What changes for Jess:
 
 - The output folders: Jess has one app and no site.
-- `PencilImage` fills the accent with Jess's token in place of `--sage`.
-- Sources move out of `docs/` to `brand/pencil/`, starting with [logomark.jpg](../brand/mockups/logomark.jpg). The script already handles that image as it is.
+- `PencilImage` fills the accent with `--terracotta` in place of `--sage`.
+- Sources move out of `docs/` to `brand/pencil/`, starting with [logomark.jpg](../brand/mockups/logomark.jpg). The script already handles that image as it is; the preview's two masks in `web/design/assets/` were made with it.
 - `ACCENT_SPAN`: consider 0.5 in place of 0.7. At 0.7, a pale green left blotches in two of fact's masks; at 0.5 both came out solid.
 
 The prompts are in [image-prompts.md](../brand/image-prompts.md).
 
-**Small sizes:** the logo's face is lost at 16 px, so the favicon needs a tighter crop. fact also had a script for tighter cropping (from the founder's memory, not located yet): look for it in the fact repository before writing one.
+## Still open
+
+- **The app icon at 16 and 32 px.** The face is lost. Cropping to the head and dropping the pencil lines was tried and is still weak, so it probably needs its own simple drawing.

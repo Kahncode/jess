@@ -23,6 +23,8 @@ jess/
 ├── AGENTS.md              instructions for agents (CLAUDE.md is the @AGENTS.md shim)
 ├── README.md              for people: what Jess is
 ├── .claude/settings.json  shared Claude Code permissions
+├── scripts/               Python development scripts and their tests
+├── web/design/            design tokens, preview page and their sources
 └── docs/
     ├── README.md          index of all documentation
     ├── spec/              the target design
@@ -32,7 +34,7 @@ jess/
     │   ├── technical/     how it is built, one file per section
     │   └── backlog/       topics not specced yet
     ├── brand/             voice guide and brandbook
-    ├── design/            design system (notes only for now)
+    ├── design/            design system rules
     ├── plan/              milestone order and scope (gate D, M0 to M21)
     └── research/          evidence: competitors and user setups
 ```
@@ -62,7 +64,10 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 
 ## Development Commands
 
-None yet: the repository has no application code. M0 adds install, run, test, lint, type-check and migration commands here, each one run before it is written down.
+- `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the preview page; `--check` verifies them and the contrast.
+- `uv run --with pytest pytest scripts/tests`: test the scripts.
+
+Nothing else yet: the repository has no application code. M0 adds install, run, test, lint, type-check and migration commands here, each one run before it is written down.
 
 **Tooling already chosen:** `uv`, `ruff`, `pytest` with Hypothesis for the solver, Vitest for the front end. Scripts are Python, no bash. Development works on Windows, macOS and Linux; the host tools and Jess itself run on Linux only.
 
@@ -140,6 +145,7 @@ The spec's security rules are requirements, enforced in code and covered by test
 ### ALWAYS DO
 
 - Read the spec sections a task cites before changing code or docs.
+- Read [docs/design/DESIGN.md](docs/design/DESIGN.md) before designing or changing any UI.
 - Update this file when commands, structure or conventions change.
 - Once code exists, describe what is built in `docs/as-built/`, separate from the spec.
 
