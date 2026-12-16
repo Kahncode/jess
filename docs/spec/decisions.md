@@ -114,6 +114,34 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* putting the whole VPS behind the exit node (Jess would stop when the computer is off); running the browser on the home machine (live view, isolation and logins would all need rebuilding there).
 *Became:* [tech §5.5], [features §18b].
 
+**D38. Google is reached through Google's own MCP servers first.** Gmail, Calendar, Drive and contacts go through them wherever they have a tool for the job. They stay a built-in core connector, called by code through the broker like everything else. Supersedes "built in, not MCP" in [tech §5.1].
+*Why:* from 1 February 2027 Google's terms require AI tools to use its MCP servers where one is offered. The Gmail and Calendar servers became generally available on 24/11/26, and Jess has no Google code to migrate yet.
+*Rejected:* building on the REST APIs and moving later.
+*Open:* how to cover what the servers lack, see [tech §5.1]. Evidence: [google-setup.md](../research/google-setup.md), section 7.
+*Became:* [tech §5.1].
+
+**D39. Jess can invite people to calendar events, as an effect like a send.** Adding, changing or removing guests goes through the trust ladder and asks by default. Guest emails are never left to Google's default, which is to send them.
+*Why:* booking a meeting with someone is useful, but a guest list reaches other people even when mail is drafts only.
+*Rejected:* blocking guests entirely.
+*Became:* [tech §5.1], [features §14].
+
+## Updates (17/12/26)
+
+**D40. An update is held until it's proven healthy, and a failed one always restores the snapshot.** Jess starts no jobs and accepts no writes until the updater confirms the new release, so restoring loses nothing.
+*Why:* if jobs resumed at startup, a bad release could act and the rollback would erase the record of it. It also covers an instance that skipped several releases, where the old image can't run on the new database.
+*Rejected:* Jess lifting the pause itself at startup; restoring only when the old image can't run on the new database.
+*Became:* [tech §1.10].
+
+**D41. Instances install only images signed by this repository's release workflow.** The image also carries the host tools and the Compose file, and those run as root.
+*Why:* without the check, anyone able to push to the image registry would control every instance.
+*Rejected:* trusting the registry; releasing host tools separately (they could stop matching the image).
+*Became:* [tech §1.10].
+
+**D42. Expand/contract migrations start at 1.0.** Until then, going back to an older release means restoring a snapshot.
+*Why:* snapshots already cover automatic rollback (D40), so the rule only helps when going back by hand, and it spreads every removed column over two releases while releases are frequent.
+*Rejected:* enforcing it from the first release.
+*Became:* [tech §1.10], [tech §1.17].
+
 ## Brand (16/12/26)
 
 **D37. The logo is an android in profile facing left, on the right of the header; the accent is deep terracotta.** The android is drawn like fact's and faces the other way. The accent is `#9c5a3c` in light and `#d39a7c` in dark. Replaces the nod mark and the `#B5704F` of "Visual direction" below.

@@ -64,7 +64,7 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 
 None yet: the repository has no application code. M0 adds install, run, test, lint, type-check and migration commands here, each one run before it is written down.
 
-**Tooling already chosen:** `uv`, `ruff`, `pytest` with Hypothesis for the solver, Vitest for the front end. Host and development scripts are Python and run on Windows, macOS and Linux; no bash scripts.
+**Tooling already chosen:** `uv`, `ruff`, `pytest` with Hypothesis for the solver, Vitest for the front end. Scripts are Python, no bash. Development works on Windows, macOS and Linux; the host tools and Jess itself run on Linux only.
 
 ---
 
@@ -79,7 +79,7 @@ These shape almost every change. The cited sections of `docs/spec/technical/` ho
 - **Ids and times:** UUIDv7; `timestamptz` in UTC; date-only values are dates in the user's time zone. Every row has `user_id` (§2.1).
 - **Typed model output:** validated, one retry, then a typed failure. Code never parses free text from a model (§4.2).
 - **API:** every write carries an idempotency key; the TypeScript client is generated from the OpenAPI schema (§1.16).
-- **Migrations:** expand/contract, so the previous image still runs on the migrated database (§1.10).
+- **Migrations:** tested up and down. From 1.0, also expand/contract, so the previous image still runs on the migrated database (§1.10, D42).
 - **Fail closed:** when a calendar, policy or credential can't be read, stop and say why.
 
 ---

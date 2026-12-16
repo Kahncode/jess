@@ -5,7 +5,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ## 5. Connectors (agreed, first pass)
 
 ### 5.1 Google: the built-in core connector
-Built in, not MCP, because the product depends on it [features §18b]. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
+Built in, because the product depends on it [features §18b], and reached through **Google's own MCP servers wherever they have a tool for the job** (D38). Jess's code calls them through the broker; the user doesn't add them as a connector. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
 
 | Service | Access |
 |---|---|
@@ -29,6 +29,14 @@ Built in, not MCP, because the product depends on it [features §18b]. Several G
 - **Labels are for delegation only:** "Jess: manage" (Jess owns the thread and drafts replies; sending follows the trust ladder) and "Jess: follow" (watch for replies, chase when due). An optional "Jess" label turns a thread into a task.
 - New mail found by polling the Gmail history (§1.9).
 - Mail ingested as a source (§2.9) is linked, not copied, attachments included.
+
+**Calendar guests (D39):** adding, changing or removing guests is an effect like a send: it needs an approval grant or a standing policy (§1.5), and asks by default. The broker refuses a call that touches guests without one, and every event write states whether guests are emailed, because Google's default is to email them.
+
+**Still open, to settle before M4** (evidence in [google-setup.md](../../research/google-setup.md), section 7). Google's MCP servers lack:
+- **Incremental sync:** no Gmail history or Calendar sync tokens, which §1.9, §2.3 and §3.1 rely on. The choices are re-reading a time range within the limit of 5,000 requests a day per product, or REST for plain sync code.
+- **Creating the Jess calendar:** no tool does it. Either REST once at setup, or the user creates it.
+- **Attachments:** only REST has them.
+- **Keeping a local copy:** whether the terms allow the calendar mirror as designed.
 
 ### 5.2 MCP connectors
 - Pydantic AI's MCP client over streamable HTTP. OAuth handled by the Connections screen; tokens in the vault; the broker injects them.

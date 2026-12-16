@@ -34,7 +34,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
     - **Payments** stay unspecced until they are specced; that spec is a prerequisite of M19. **Budget** ideas stay parked; M6 builds the compute budget as currently specced.
 
 ## Definition of done (every milestone)
-- CI green: ruff, type check, pytest, migrations up and down (expand/contract), front-end type check and Vitest, image build [tech §1.17].
+- CI green: ruff, type check, pytest, migrations up and down (expand/contract from 1.0), front-end type check and Vitest, image build [tech §1.17].
 - New behaviour has tests at the right level; anything the security model depends on has a security test, and any new rule no run may break gets an invariant test [tech §1.17].
 - **No insecure defaults:** every new security-relevant setting ships in its safe position, and the security self-check covers it [tech §1.18; features §2].
 - **UI built from the design system's components and tokens, matching the signed-off mockups; all copy follows the voice guide** (gate D).
@@ -75,14 +75,14 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Stack baseline [tech §1.11]: FastAPI, SQLAlchemy 2 + Alembic, Pydantic v2, procrastinate, uv, ruff, pytest; API and worker as two processes of one image; health endpoints.
 - Front-end baseline: React + Vite PWA, installable; **design-system tokens and component library implemented from D**, with a component gallery page used in reviews.
 - Compose file with `jess` and `postgres`, the network layout for all future containers, per-container CPU and memory limits [tech §1.2, §1.8].
-- Host install script (Python) [tech §1.11, Bootstrap 4]: Tailscale, Docker Compose, the `jess` host user and group, `/srv/jess/` layout with setgid and umask rules, UID/GID into `config/.env` [tech §1.13–1.14].
+- Host install script (Python) [tech §1.11, Bootstrap 4]: Tailscale, Docker Compose, the `jess` host user and group, `/srv/jess/` layout with setgid and umask rules, UID/GID into `config/.env`; a review of the server with optional fixes [tech §1.9, §1.13–1.14].
 - File ownership: images run under any UID; CI test that files written from each container come out owned by `jess` and group-readable; the updater's ownership check and repair [tech §1.14].
-- Release to GHCR and the **host updater** on a systemd timer: drain, snapshot (`pg_dump` + image tag), pull, health check, rollback; auto mode (ask mode lands in M1 when the app exists) [tech §1.10].
-- Migrations policy: expand/contract checked in CI [tech §1.10, §1.17].
+- Release to GHCR and the **host updater** on a systemd timer: drain, snapshot (everything an update can change), pull, signature check, health check, rollback; auto mode (ask mode lands in M1 when the app exists) [tech §1.10].
+- Migrations policy: up and down on a real PostgreSQL in CI; expand/contract is checked from 1.0 (D42) [tech §1.10, §1.17].
 - **Security self-check, first version** (`jess doctor --security`): run by the updater at every start and after every update, and in CI against the Compose file; checks shared-folder permissions and that the tailnet is the only listener. Later milestones add their checks [tech §1.18].
 
 **Onboarding and settings:** none yet (no app).
-**Done when:** a fresh VPS runs the install script, starts Jess, and a new image released from fact is picked up overnight; a deliberately broken image is rolled back automatically; the component gallery matches the design system; the security self-check flags a deliberately opened public port.
+**Done when:** a fresh VPS runs the install script, starts Jess, and a new release is picked up overnight; a deliberately broken image is rolled back automatically; the component gallery matches the design system; the security self-check flags a deliberately opened public port.
 
 ## M1 — Core data, app shell, decision cards and onboarding frame
 **Goal:** the user can sign in, set up spaces through the wizard, and manage items by hand with undo and Activity.
@@ -130,6 +130,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Broker skeleton: credential injection proxy with per-connection allowlists (used by every connector from M4 on) [tech §1.5].
 - **Secret inventory** in Postgres (name, kind, connection, space, scopes, **allowed hosts**, created, last used, expiry, how to get it again); secure input fields rendered by the vault; values never shown [tech §6.1; features §18b].
 - Master key rotation script [tech §6.1].
+- The vault joins the updater's pre-update snapshot [tech §1.10].
 - **Recovery kit:** generated with the master key, versioned and dated, check-code confirmation, inbox reminder card while unsaved, regenerated when contents change [tech §2.8; features §4b].
 - Data repo `data/` (`brain/`, `skills/`, `files/`) created, commits tagged by area (`brain:`, `skill:`, `script:`, `files:`) [tech §1.13].
 - **Backups:** wal-g local tier with 7-day retention, nightly vault snapshot and data-repo git bundle, hourly off-site copy to R2 (B2 alternative), nothing uploaded when unchanged, lock-rule and no-expiry checks, size watch with the cleanup decision card [tech §2.8].
@@ -282,7 +283,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Forwarded email as capture [features §5].
 - **Follow-ups:** mail conditions (reply arrived on a thread, with deadline), `waiting_on` nudges, chase drafts [features §13; tech §3.3].
 - **Send list:** hand-offs Jess can't do itself (e.g. a WhatsApp message drafted with a deep link) batched and delivered at a chosen time [features §13].
-- Meeting times proposed; meeting prep [features §14].
+- Meeting times proposed; meeting prep; inviting guests to events through the trust ladder [features §14; tech §5.1].
 - Completion detected from signals (email sent, event finished) [features §12].
 - **Sources and ingestion** [tech §2.9; features §5b]: `sources`, `source_segments`, `source_links`; the `sources/` store, added to backups and restore; storage mode per connection (Gmail and Drive linked, attachments included); pipeline (segment, classify, route against existing items through a code-built shortlist; new candidates for what was said, never the source itself); one review card per source; `read_source` and `search_sources` tools that taint; segment-level provenance; ingestion on demand or as routines the user asks for.
 - Upload of documents and photos of paper documents, stored as snapshot sources [features §5].

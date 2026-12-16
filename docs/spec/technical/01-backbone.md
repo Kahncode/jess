@@ -120,21 +120,28 @@ Granted per run, checked three times:
 
 ### 1.9 Access and login
 - **Tailnet only** for now (Tailscale on each device); HTTPS from Tailscale.
+- **The installer reviews the server first.** It reuses the Docker and Tailscale it finds, then lists what may have been forgotten: public SSH, firewall, automatic security updates, clock sync, swap, low memory or disk. It offers to fix each one and changes nothing without your yes. SSH is closed to the internet only after you confirm that access over Tailscale works. Other software can share the server.
 - **Passkeys** (WebAuthn) for the app, required even on the tailnet. On first run the container prints a one-time setup code to register the first passkey (short-lived, single use, locked after a few wrong tries); you get recovery codes. Sessions are httpOnly cookies (SameSite=Strict, plus a CSRF header on writes).
 - **Slack** is linked once by your Slack user ID; Socket Mode (outbound connection).
 - **No inbound webhooks needed:** Gmail and Calendar by polling with history and sync tokens; Web Push is outbound. OAuth redirects go to the tailnet HTTPS address (`ts.net`); to be tested early. Real webhooks later (e.g. a payment provider): Tailscale Funnel for that one path.
 
 ### 1.10 Updates and rollback
-- The factory builds a versioned image to GHCR. Setting: **auto** (default) or **ask**.
+- A version tag builds one signed image to GHCR, for Intel/AMD and ARM. Only the owner releases; merging never does. Setting: **auto** (default) or **ask**.
 - The host updater, in the update window (nightly by default):
-  1. `POST /admin/drain` on `jess` (host-only, updater token): no new background jobs; chat stays up.
+  1. `POST /admin/drain` on `jess` (host-only, updater token): no new background jobs; chat stays up until step 3.
   2. Poll `/admin/drain-status` until no jobs run, or a timeout (e.g. 10 min). Jobs still running are cancelled cleanly and marked interrupted.
-  3. Snapshot: `pg_dump` and the current image tag (the data repo is already in git).
-  4. Pull, `docker compose up`, health check (API up, worker tick, `secrets` reachable, one read-only Google call if Google is connected, security self-check §1.18).
-  5. On failure: previous image, plus the snapshot restore if needed.
-  6. `jess` clears the drain flag on a healthy start. One line in Activity either way.
+  3. Stop accepting writes (the app stays readable), then snapshot everything an update can change: `pg_dump`, the vault (still encrypted), `config/` without the master key, the data repo's current commit, and the current image digest. The dump is checked to be readable. If any part fails, or there isn't enough free disk space, the update stops here and Jess resumes.
+  4. Pull, check the image's signature (only images built by this repository's release workflow are accepted), `docker compose up`, health check (API up, worker tick, `secrets` reachable, one read-only Google call if Google is connected, security self-check §1.18). The pause lasts until the updater confirms the release is healthy: no background jobs and no writes. A self-check failure counts only if that check passed before the update.
+  5. On failure: the previous image and always the snapshot (D40). A release that failed isn't tried again.
+  6. On success, the updater lifts the pause. One line in Activity either way.
+- **The Compose file and host tools ship inside the image** and are installed and rolled back with it, so the three always match. Each version of the host tools installs into its own folder; the previous one stays until the new release is healthy.
+- **If the rollback fails too**, Jess stays stopped and keeps the snapshot; `jess status` says what happened and how to recover.
+- **Cleanup** after each healthy update: the current and previous images and the last 3 snapshots stay; older ones and failed releases are deleted. Only Jess's own images are touched. Container logs have a size limit.
+- **When:** nightly by default; a setting checks more often, and `jess update` installs the latest release at once.
+- **Releasing:** a "Release" workflow picks the next version, writes the notes and waits for the owner's approval. Only that workflow can create version tags.
 - In ask mode, the updater waits for your approval in the app.
-- **Migrations are expand/contract** (add first, remove one release later), so the previous image runs on the migrated database and most rollbacks need no restore.
+- **Migrations are expand/contract** (add first, remove one release later), so the previous image runs on the migrated database and you can go back by hand later without losing data. **This starts at 1.0** (D42); before that, going back means restoring a snapshot. Migrations are tested up and down from the first one.
+- **PostgreSQL:** minor versions ship with Jess releases; a major upgrade is never automatic.
 - Chat is down only for the restart; the app shows "updating, back shortly".
 
 ### 1.11 Stack
@@ -144,6 +151,11 @@ Granted per run, checked three times:
 - **Solver:** Google OR-Tools CP-SAT (§3.6).
 - **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2). **File sync to your laptop:** Syncthing (§6.2).
 - **Sandbox isolation:** bubblewrap (or nsjail) inside the `sandbox` container (§1.6).
+- **Database access:** plain SQLAlchemy sessions with one transaction per request or job, and psycopg as the only driver. Two accounts: the owner, used only by migrations, and a restricted one for the app, so row-level security applies to it (§2.1). Migrations run as their own step before the app starts.
+- **Repository layout:** `jess/` (API and worker), `shared/` (settings and logging), `host/` (host tools), `web/` (the PWA), and one folder per later container. `secrets` never imports `jess`.
+- **Servers supported:** Ubuntu LTS and Debian stable, on Intel/AMD and ARM.
+- **Jobs and data commit together:** a job is queued in the same transaction as the change that needs it.
+- **Host tools** run on Linux only, with uv and locked dependencies, and install with one `uvx` command. Their decisions are separate from their Docker calls, so most of them is tested without Docker; tests that need it run in GitHub Actions.
 - **Scripts:** all host and tooling scripts (updater, restore, install, permission checks) are Python, not bash; no Make.
 - **Not used:** Temporal, Redis, Kubernetes, Supabase, a separate vault product (OpenBao, Infisical), WebSockets.
 
@@ -208,7 +220,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
 - **Every PR:**
   - ruff, a type checker (pyright or mypy), pytest.
   - **Solver property tests** with Hypothesis: no collisions, never in the past, hard rules respected, priority beats stability; plus regression weeks from Hermes, summer-time, trip and time-off cases (§3.6).
-  - **Migrations** applied and rolled back on a real Postgres service container; expand/contract checked (the previous release's tests run against the new schema).
+  - **Migrations** applied and rolled back on a real Postgres service container; from 1.0, expand/contract checked (the previous release's tests run against the new schema).
   - **Security tests:** each kind of run gets exactly the grants and network policy of the trifecta table (§1.3); the broker refuses sends without a grant; egress policies hold; placeholders are swapped only for allowed hosts and fail closed otherwise; the confidentiality check flags a cross-client draft; a fake MCP server that changes a tool description gets that tool withheld (§5.2); sub-runs can't use denied tools (§1.4); the sandbox validate step refuses weaker settings (§1.6).
   - **Invariant tests**, one per rule no run may break, whatever its prompt or grants: a run can't create or settle an approval grant; can't raise its own budget or resume a run stopped by the budget; can't change its own routine's model, schedule or grants; can't write the working agreement or trust rules; can't write after its fence token is invalidated; can't re-propose a declined action to the same target without a new message from you.
   - **Prompt cache test:** the stable part of each job kind's context is byte-identical across turns (§4.5).
@@ -227,7 +239,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);
   - the backup bucket's lock rule and the absence of an expiry rule (§2.8);
   - the send probe: a drafts-only Gmail token can't send (§1.5);
-  - that Syncthing shares only `brain/` (§6.2), and that the tailnet is the only listener (§1.9);
+  - that Syncthing shares only `brain/` (§6.2), and that the tailnet is the only listener (§1.9): Jess listening publicly is a failure, another program or SSH doing so is a warning;
   - when the home route is on: `home-exit` reachable only from `egress`, no other tailnet address reachable through it, and its public IP different from the VPS's (§5.5).
 - Failures go to Activity and notify as "a failure of something you depend on" [features §22].
 - **No insecure defaults** [features §2]: every security setting ships in its safe position; a setting that weakens protection must be turned on explicitly, and the self-check reports it while it's on.

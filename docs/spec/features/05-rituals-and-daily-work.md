@@ -39,6 +39,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - Mail is drafts-only by default, enforced in code by the credential broker and the narrowest scopes available, not by prompt [user-c §9: an unapproved send happened because the token could send]. You can allow sending; every send still goes through the trust ladder.
 - Proposes meeting times; preps you before meetings.
 - **Labels are for delegation:** "Jess: manage" (Jess handles the thread, drafting replies) and "Jess: follow" (watch for replies, chase when due). Sending still follows the trust ladder, default ask.
+- **Inviting people:** Jess can add guests to an event for you, such as booking a call with a client. Invitations reach other people, so they follow the trust ladder and ask by default, even when mail is drafts only.
 
 ## 15. Shared work and files
 
