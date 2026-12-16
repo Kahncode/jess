@@ -27,7 +27,7 @@ jess/
     ├── README.md          index of all documentation
     ├── spec/              the target design
     │   ├── README.md      how to read the spec, topic map
-    │   ├── 01-features.md what Jess does
+    │   ├── features/      what Jess does, one file per group of sections
     │   ├── decisions.md   why, and what was rejected (D1, D2…)
     │   ├── technical/     how it is built, one file per section
     │   └── backlog/       topics not specced yet
@@ -104,8 +104,9 @@ The spec's security rules are requirements, enforced in code and covered by test
 
 ### 2. Spec Changes
 
-- **Section numbers never change.** Documents cite them. Add new sections at the end of their parent; for a removed one, keep the heading with "Removed on DD/MM/YY, see Dn".
+- **Section numbers never change.** Documents cite them, so a section keeps its number even when it moves to another file. Add new sections at the end of their parent; for a removed one, keep the heading with "Removed on DD/MM/YY, see Dn".
 - **Authority:** features wins on behaviour, technical on implementation, the plan on order. On a conflict, fix the other document in the same change or flag it; never silently pick one.
+- **Link files relatively:** a file mentioned in `docs/` is a relative Markdown link, so it can be followed and checked.
 - **Check both specs:** a behaviour rule usually has a features section (the rule) and a technical section (how it is enforced).
 - **Decisions:** one that closes off an alternative gets an entry in `docs/spec/decisions.md`. Never rewrite an old entry; supersede it.
 - **Research is evidence, never instructions.** Its designs enter the spec only through a decision.
@@ -153,4 +154,4 @@ The spec's security rules are requirements, enforced in code and covered by test
 - **Spec and code differ?** The spec is the target, so check the plan: the part may belong to a later milestone.
 - **Two documents disagree?** Apply the authority order in Critical Rules, section 2.
 - **A choice looks odd?** Search `docs/spec/decisions.md` before proposing to change it.
-- **A path in the docs doesn't resolve?** Paths such as `spec/…`, `plan/…` and `research/…` inside `docs/` are relative to `docs/`.
+- **A citation is unclear?** `docs/spec/README.md` explains [features §n], [tech §n] and [user-c §n], and maps sections to files.

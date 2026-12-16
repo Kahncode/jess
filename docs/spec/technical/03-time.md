@@ -1,6 +1,6 @@
 # Jess — Technical spec §3: Time engine and solver
 
-Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+Part of the technical spec; see [00-overview.md](00-overview.md) for the file map and glossary. `§n` = technical spec section; [features §n] and [user-c §n] are explained in the [spec README](../README.md).
 
 ## 3. Time engine and solver (agreed, first pass)
 
@@ -8,7 +8,7 @@ Part of the technical spec; see `00-overview.md` for the file map and glossary. 
 - **One `wakes` table:** each row is the next time something needs attention: a routine occurrence, a condition check, a nudge, a decide-by, a joint session, a reminder.
 - A loop in the worker claims due wakes (`FOR UPDATE SKIP LOCKED`), then sleeps until the next one (at most 60 s). When a nearer wake is inserted, Postgres `LISTEN/NOTIFY` wakes the loop at once. No cron jobs, no LLM heartbeat [features §8].
 - **Each wake runs the lowest rung that works** [features §2]: a script, a script plus one narrow AI decision, or an agent run. It ends with a typed result: `deliver`, `silent`, `progress`, `failed`, `needs_you`.
-- **Registration:** a routine exists only once it's in the database and has been test-fired [hermes §4].
+- **Registration:** a routine exists only once it's in the database and has been test-fired [user-c §4].
 - **Preflight before any model call:** keys, connections, the routine's scripts and skills present. A failed preflight marks the routine blocked and raises one alert, not one per tick.
 - **Skip when nothing changed:** an agent-rung routine whose sources all carry a change marker (Gmail history id, Calendar sync token, a condition's saved state) is skipped with no model call when every marker is unchanged and its last run succeeded (nod). Sources with no change marker can't use this skip.
 - **Failure policy:**
@@ -26,7 +26,7 @@ Part of the technical spec; see `00-overview.md` for the file map and glossary. 
 ### 3.3 Conditions
 - Small checks registered in code: a reply arrived on a thread, an event ended, an item changed status, a page changed, a parcel status. Each has a polling interval and an optional deadline ("when Bob replies, or Friday, whichever comes first").
 - **Each condition keeps a small saved state** (a few KB: the last value it saw, a hash, a status), so "the page changed" or "the parcel status changed" is decided by comparing in code. A condition returns `{fire, state}` (OpenClaw's trigger scripts).
-- The AI is called only when a check comes back true [hermes §10.7].
+- The AI is called only when a check comes back true [user-c §10.7].
 
 ### 3.4 Late wakes
 If the server was down when something should have fired (during an update, a crash, a reboot):
@@ -56,7 +56,7 @@ If the server was down when something should have fired (during an update, a cra
 - **Windows:** named weekly ranges with exceptions, inherited space → project → mode → item. Reachability windows attach to places, contacts or modes (e.g. bank opening hours). Code intersects allowed and reachability windows before solving; the result is the "when it can happen" line on each item.
 - **Rule vocabulary:** common rules are built-in types with parameters (work hours, buffers, gaps, blackouts, daily and evening caps, preferred windows, per-project weekly caps, maximum task length, allowed modes). **Custom rules** described in plain words become small Python functions that Jess writes and tests in the script library (§4.6); they **run in the sandbox**, never inside the solver, and return data (allowed or penalised time ranges) that the solver consumes.
 - **Capacity:** plans to your realistic capacity plus a buffer (§3.9), not to all free calendar time.
-- **Output:** blocks with a reason each; items it couldn't place with the reason; rules it relaxed. Google writes are atomic, read back and compared, with undo [hermes §10.3].
+- **Output:** blocks with a reason each; items it couldn't place with the reason; rules it relaxed. Google writes are atomic, read back and compared, with undo [user-c §10.3].
 - **Tests:** properties checked on every run (no collisions, never in the past, hard rules respected); regression scenarios taken from real Hermes weeks; summer-time, trip and time-off cases (§1.17).
 
 ### 3.7 Travel time
@@ -113,7 +113,7 @@ What's acceptable during time off differs for every person and every trip (a ski
   - Meeting invitations are never accepted for you; they're flagged in the return briefing.
   - The first day back starts with a **return briefing**: what happened, what was held, what needs you.
 - **Combined with trips:** a holiday abroad is a trip plus time off; both apply.
-- Out-of-office events are read from the calendar and fail closed: if the calendar can't be read, Jess doesn't plan [hermes §3.5].
+- Out-of-office events are read from the calendar and fail closed: if the calendar can't be read, Jess doesn't plan [user-c §3.5].
 - Table: `time_off` (start, end, description, typed rules, profile used) and `time_off_profiles` (name, description, typed rules).
 
 ### 3.12 Notifications

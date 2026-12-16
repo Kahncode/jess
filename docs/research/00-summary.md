@@ -1,14 +1,14 @@
 # Jess competitor research: summary
 
-Researched 2026-12-13, from docs. **Updated 2026-12-14 with a source-code review of nod, Hermes and OpenClaw** (section 0). Where the code contradicts a docs-based claim, the code wins; corrected claims below are marked **[code: …]**. The per-product files (`research/nod.md`, `hermes.md`, `openclaw.md`) now include the code findings: corrections inline and a "Source code review" section with citations. This file holds facts and options only and makes **no spec decisions**. Each claim names its source file as `[file]`. URLs are kept where they matter, and the full URLs are in the source files. **Flags:** ⚠ uncertain or unverified, 🏷 vendor, competitor-written or sponsored source.
+Researched 2026-12-13, from docs. **Updated 2026-12-14 with a source-code review of nod, Hermes and OpenClaw** (section 0). Where the code contradicts a docs-based claim, the code wins; corrected claims below are marked **[code: …]**. The per-product files ([nod.md](nod.md), [hermes.md](hermes.md), [openclaw.md](openclaw.md)) now include the code findings: corrections inline and a "Source code review" section with citations. This file holds facts and options only and makes **no spec decisions**. Each claim names its source file as `[file]`. URLs are kept where they matter, and the full URLs are in the source files. **Flags:** ⚠ uncertain or unverified, 🏷 vendor, competitor-written or sponsored source.
 
 ---
 
 ## 0. Code-level update (14/12/26)
 
 Three agents read the source of nod (`main`, 14/12/26), Hermes (`776a61c`) and OpenClaw (`97c331a5`). Their reports have file and line citations, and the key ones were checked by hand.
-- The code findings, with file and line citations, are merged into `research/nod.md`, `research/hermes.md` and `research/openclaw.md` (inline **[code: …]** corrections and a "Source code review" section).
-- `research/code-critique.md`: the three critiques merged and ranked, with the disagreements and the call made on each. These are recommendations to discuss, not spec decisions; the spec was not edited.
+- The code findings, with file and line citations, are merged into [nod.md](nod.md), [hermes.md](hermes.md) and [openclaw.md](openclaw.md) (inline **[code: …]** corrections and a "Source code review" section).
+- [code-critique.md](code-critique.md): the three critiques merged and ranked, with the disagreements and the call made on each. These are recommendations to discuss, not spec decisions; the spec was not edited.
 
 ### What the code showed
 
@@ -215,20 +215,20 @@ Three agents read the source of nod (`main`, 14/12/26), Hermes (`776a61c`) and O
 15. v0 scope: which of tasks, heartbeat, brief, approvals, budget ledger, skills, profiles and MCP are in the first batch?
 16. Single inbox of open items across profiles, or one per profile?
 
-The questions raised by the code review (checker that approves, agent memory writes, tainted reflection, per-run spend ceiling, and the rest) are listed and ranked in `research/code-critique.md`.
+The questions raised by the code review (checker that approves, agent memory writes, tainted reflection, per-run spend ceiling, and the rest) are listed and ranked in [code-critique.md](code-critique.md).
 
 ---
 
 ## 7. Research file index
 
-- `research/code-critique.md`: **(14/12/26)** ranked critique of the Jess spec against the three codebases; disagreements and the call made on each.
-- `research/hermes.md` (code-reviewed 15/12/26): Hermes Agent (Nous, MIT). Cron, heartbeat2, the skills/curator lifecycle, profiles as homes, approvals, budget-leash.
-- `research/openclaw.md` (code-reviewed 15/12/26): OpenClaw (MIT). Workspace vs state dir, bindings, heartbeat retired for automations, standing orders, goal tool, exec approvals.
-- `research/nod.md` (code-reviewed 15/12/26): nod by n8n (Apache-2.0). Closest stack to Jess; quiet schedules; tiered approvals with a separate permission model; strongest budget controls.
-- `research/duet.md`: Claude Duet (closed) plus OpenDuet/OpenMuse (MIT). Brief and check-ins, cards with a recommendation, policy gateway, per-tenant package folder.
-- `research/dots.md`: OpenAI dots (closed). Always-on agents, read-only idle research, allow/block/ask rules; pricing conflicts.
-- `research/grokbot.md`: xAI Grok Bot (closed). Routines, offer-don't-do check-ins, six-part skills, shared computer that isn't a boundary.
-- `research/saner.md`: Saner.ai (closed). ADHD-focused UX language, suggest-then-apply, brief and Nightly Review, GTD-lite tasks.
-- `research/muse-town.md`: Meta Muse and Town (closed), brief. Goals/Feed UX, read/write split, credit metering.
-- `research/others.md`: short profiles: GTD AI, GAIA, Poke, CowAgent, Martin, Lindy, Carly, Motion, Lifestack, Open Personal Agent, Comma, Iris, Fambot.
-- `research/themes.md`: cross-cutting themes: harness/profile boundary, skills research, interrupt research (Horvitz, PRISM, Fitz), budget (Pydantic AI), low-noise UX, global concepts table.
+- [code-critique.md](code-critique.md): **(14/12/26)** ranked critique of the Jess spec against the three codebases; disagreements and the call made on each.
+- [hermes.md](hermes.md) (code-reviewed 15/12/26): Hermes Agent (Nous, MIT). Cron, heartbeat2, the skills/curator lifecycle, profiles as homes, approvals, budget-leash.
+- [openclaw.md](openclaw.md) (code-reviewed 15/12/26): OpenClaw (MIT). Workspace vs state dir, bindings, heartbeat retired for automations, standing orders, goal tool, exec approvals.
+- [nod.md](nod.md) (code-reviewed 15/12/26): nod by n8n (Apache-2.0). Closest stack to Jess; quiet schedules; tiered approvals with a separate permission model; strongest budget controls.
+- [duet.md](duet.md): Claude Duet (closed) plus OpenDuet/OpenMuse (MIT). Brief and check-ins, cards with a recommendation, policy gateway, per-tenant package folder.
+- [dots.md](dots.md): OpenAI dots (closed). Always-on agents, read-only idle research, allow/block/ask rules; pricing conflicts.
+- [grokbot.md](grokbot.md): xAI Grok Bot (closed). Routines, offer-don't-do check-ins, six-part skills, shared computer that isn't a boundary.
+- [saner.md](saner.md): Saner.ai (closed). ADHD-focused UX language, suggest-then-apply, brief and Nightly Review, GTD-lite tasks.
+- [muse-town.md](muse-town.md): Meta Muse and Town (closed), brief. Goals/Feed UX, read/write split, credit metering.
+- [others.md](others.md): short profiles: GTD AI, GAIA, Poke, CowAgent, Martin, Lindy, Carly, Motion, Lifestack, Open Personal Agent, Comma, Iris, Fambot.
+- [themes.md](themes.md): cross-cutting themes: harness/profile boundary, skills research, interrupt research (Horvitz, PRISM, Fitz), budget (Pydantic AI), low-noise UX, global concepts table.

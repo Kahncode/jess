@@ -1,6 +1,6 @@
 # Documentation
 
-Where everything is. Paths written as `spec/…`, `plan/…` or `research/…` inside these documents are relative to this folder.
+Where everything is.
 
 | Folder                                  | Holds                                                                      | Read it                                          |
 | --------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -33,4 +33,4 @@ Anonymized analyses of real setups:
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | [user-a-agent-second-brain.md](research/user-research/user-a-agent-second-brain.md)       | User A: agent and second brain                          |
 | [user-b-system-audit.html](research/user-research/user-b-system-audit.html)               | User B: audit of an AI assistant setup                  |
-| [user-c-hermes-setup-analysis.md](research/user-research/user-c-hermes-setup-analysis.md) | User C: Hermes setup, cited in the specs as [hermes §n] |
+| [user-c-hermes-setup-analysis.md](research/user-research/user-c-hermes-setup-analysis.md) | User C: Hermes setup, cited in the specs as [user-c §n] |

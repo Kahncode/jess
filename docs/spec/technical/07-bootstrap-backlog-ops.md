@@ -1,6 +1,6 @@
 # Jess — Technical spec: bootstrap, backlog and operating notes
 
-Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`.
+Part of the technical spec; see [00-overview.md](00-overview.md) for the file map and glossary. `§n` = technical spec section; [features §n] is explained in the [spec README](../README.md).
 
 ## Bootstrap tasks
 1. Diff fact's FastAPI backend against the owner's FastAPI template; backport the good parts into the template.
@@ -10,7 +10,7 @@ Part of the technical spec; see `00-overview.md` for the file map and glossary. 
 5. Create the backup bucket (R2) with its lock rule and the outside heartbeat checks, and save the recovery kit.
 
 ## Backlog and spikes
-- **Build order and milestones:** settled in `plan/00-implementation-plan.md` (design gate first, then M0–M21; stretch listed there). Each spike below is scheduled in the milestone that needs it. The plan was updated on 15/12/26 to place this revision's items (its decision 13).
+- **Build order and milestones:** settled in [00-implementation-plan.md](../../plan/00-implementation-plan.md) (design gate first, then M0–M21; stretch listed there). Each spike below is scheduled in the milestone that needs it. The plan was updated on 15/12/26 to place this revision's items (its decision 13).
 - **Google setup spike:** `gmail.drafts.create` availability and the send probe; one External app for several personal accounts; refresh-token expiry and publishing status; OAuth redirect to the tailnet address.
 - **Egress spike:** evaluate Hermes's iron-proxy (`ironsh/iron-proxy`) as the `egress` implementation (placeholder swapping, per-run policies, SSRF guard) before building our own.
 - **Sandbox isolation spike:** bubblewrap vs nsjail inside the hardened `sandbox` container; Playwright under per-run namespaces.
@@ -21,8 +21,8 @@ Part of the technical spec; see `00-overview.md` for the file map and glossary. 
 - **Checker eval set:** write the scenarios (§4.4) before the checker ships.
 - **Script library architecture:** package layout, shared modules, conventions; how the code curator proposes and applies refactors.
 - **CI:** adapt §1.17 to what fact already provides.
-- **Budget discussion:** parked ideas in `spec/backlog/budget-notes.md`.
-- **Payments spec and spike:** research notes in `spec/backlog/payments-notes.md`; virtual cards / agent payment programs usable by an individual in Spain (stretch).
+- **Budget discussion:** parked ideas in [budget-notes.md](../backlog/budget-notes.md).
+- **Payments spec and spike:** research notes in [payments-notes.md](../backlog/payments-notes.md); virtual cards / agent payment programs usable by an individual in Spain (stretch).
 - **Home route spike** (before M19): Tailscale container in userspace mode with an exit node and outbound proxy; Playwright through `egress` → `home-exit`; Windows exit node behaviour across sleep and reboot (§5.5).
 - **Backend conventions section** (after the template update).
 - **Off-site backup cleanup** beyond the size-watch card (stretch).

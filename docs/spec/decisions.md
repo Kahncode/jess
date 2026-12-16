@@ -5,9 +5,9 @@ Why Jess is built the way it is. Each entry: the decision, the reason, what was 
 Rules for this file:
 - Add an entry when a decision closes off a real alternative. Keep it to a few lines.
 - Never edit an old entry to change its meaning. Supersede it with a new entry and mark the old one **Superseded by Dn**.
-- Build-order decisions live in `plan/00-implementation-plan.md` ("Decisions settled in this plan"), not here.
+- Build-order decisions live in [00-implementation-plan.md](../plan/00-implementation-plan.md) ("Decisions settled in this plan"), not here.
 
-Sources: the design discussion of 06–13/12/26, the spec discussions of 13–14/12/26, and the code-review brainstorm of 15/12/26 (nod, Hermes and OpenClaw source review, `research/code-critique.md`).
+Sources: the design discussion of 06–13/12/26, the spec discussions of 13–14/12/26, and the code-review brainstorm of 15/12/26 (nod, Hermes and OpenClaw source review, [code-critique.md](../research/code-critique.md)).
 
 ---
 
@@ -15,7 +15,7 @@ Sources: the design discussion of 06–13/12/26, the spec discussions of 13–14
 
 **D1. Code-first, not agent-first.** (06–13/12/26)
 Code owns state, rules and time; the model is called for judgment. "If it's an if-statement it's code; if it needs taste or language it's a model call; if it needs exploration it's an agent run."
-*Why:* in Hermes and OpenClaw the model runs the show and crons and memory are bolted on. User C's Hermes setup shows the result: rules restated in capitals and broken repeatedly, until each one was moved into code ([hermes §10.1]).
+*Why:* in Hermes and OpenClaw the model runs the show and crons and memory are bolted on. User C's Hermes setup shows the result: rules restated in capitals and broken repeatedly, until each one was moved into code ([user-c §10.1]).
 *Became:* principles 2 and 3 in [features §2].
 
 **D2. Build, don't fork Hermes.** (06–13/12/26)
@@ -115,8 +115,8 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Became:* [tech §5.5], [features §18b].
 
 ## Open, not yet decided
-- **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in `spec/backlog/payments-notes.md`; a prerequisite of M19.
-- **Budget:** compute budget as currently specced; further ideas parked in `spec/backlog/budget-notes.md`.
+- **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
+- **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).
 
 ---
 

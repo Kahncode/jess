@@ -1,0 +1,30 @@
+# Jess — Features: Security and connectors (§18, §18b)
+
+Part of the features spec. `§n` = features section, whichever file it is in; the [spec README](../README.md) maps sections to files and explains the other citations.
+
+## 18. Security
+
+- **Readers** handle untrusted content (email, web, imports) and can't act; they return structured reports.
+- **Doers** get only the tools for one approved action and never see raw outside text.
+- **Checker**: code rules first; a cheap decision model (e.g. Jev) can block but never approve a risky action alone; uncertain cases go to a stronger model or to you. Inspired by nod's permission check, which sees only your words and the proposed action.
+- **Confidentiality, as a general rule:** your private data is confidential by default. Anything going out (an email, a message, a shared document, a form, a web search) may only carry material meant for that recipient: what you wrote for it, the thread it answers, and what belongs to the same project or person. Code tracks where every piece of a draft came from; if it uses anything else (another client's project, personal notes in a work email), the approval card says so and the effect needs your yes, whatever its trust level. Nothing needs marking.
+- **Secrets** only in the trusted core, in an encrypted vault built on a standard encryption library (no home-made crypto), like nod's. The vault's key never travels with the backups; you keep a copy in your recovery kit. Other data is backed up to your own trusted bucket without extra encryption. OAuth tokens held server-side; scripts never hold real keys (they get placeholders that are swapped for the real key only on the way to that key's approved websites); nothing secret inside sandboxes.
+- **Jess always knows what secrets it holds** (an unencrypted inventory of names, what each is for and how to get it again, never the values). If the vault is ever lost or must be reset, Jess walks you through a reconnect checklist instead of you having to remember everything that was connected.
+- Website logins filled by the server, never seen by the AI; where that fails, Jess hands over to you.
+- Anything that has read outside content can only propose; every effect asks. **Anything new is untrusted until declared otherwise:** every outside source Jess reads is listed in the technical spec, and a new tool or connector counts as outside content by default.
+- **Helper runs are limited by design:** a helper started by Jess can never message you, sign in, pay, schedule anything or start further helpers.
+- **Jess checks its own safety setup** at every start (a security self-check) and reports problems as a failure of something you depend on.
+- Which AI providers may see your data is your choice, set in your model provider's settings.
+- Jess works in its own environment, with its own accounts where free, and narrow delegated rights on yours where not.
+
+## 18b. Connectors
+
+- **Core, built in:** calendar and email, because the product depends on them. Google first; Microsoft 365 (and others) through the same interface later. Not married to any vendor.
+- **Any MCP connector:** users add official MCP servers by URL (Notion, Slack, Linear, Todoist…) with OAuth. Per space, the user chooses which of its tools Jess may use. Config in Jess's database, tokens in the vault.
+- **Gateways (Composio):** optional for services without a good official MCP; the connect card says plainly that a third party then holds your tokens and sees the traffic. Prefer official MCPs.
+- **Web:** research goes through a search API plus page fetching, no browser. A browser is only for website actions. Datacenter IPs get blocked or challenged; Jess never bypasses CAPTCHAs and hands the step to you (live view of the paused browser in the app).
+- Connectors are requested when a task needs them, with the exact rights shown in plain words.
+- **Connections screen:** a curated catalogue (logos, verified official endpoints) plus "add by address". Flow: pick → plain-language card (what it can read and do, which space) → official sign-in → tool picker with safe defaults (reads on, actions set to ask) → a test call → done. Each connection shows health (working, expiring, broken) with one-tap reconnect. Saying "connect my Linear" in chat opens the same card. It also manages the vault from its inventory: names of stored secrets, what each is for, where they're used, last used, expiry, rotate or delete. Values are never shown.
+- **Secrets UX:** never typed into chat. When an API key or login is needed, Jess opens a secure field rendered by the vault; the AI only learns "key saved for X". If you paste something that looks like a key into chat anyway, it is caught and removed before reaching the AI, and Jess offers to move it to the vault. Logins can also be imported from a password manager.
+- **Browser provider interface:** local browser in the sandbox, or a cloud browser service (Browserbase, Browser Use, or through Composio). The local browser goes out **direct from the server** (default) or **from your home connection** through a Tailscale exit node on your own computer: free, no third party, sites see your home IP. Per-site rules choose the route; if your computer is off, Jess waits for it by default (or falls back, as you set).
+- **Tools settings page:** one place for Jess's built-in tools (web search, page fetch, browser, speech to text): for each, the provider, the network route, what happens when it fails, health and monthly cost, with links to its key in the vault. What each tool may do without asking stays in Trust (one ladder); connected apps stay in Connections.

@@ -1,6 +1,6 @@
 # Jess — Technical spec §5: Connectors
 
-Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+Part of the technical spec; see [00-overview.md](00-overview.md) for the file map and glossary. `§n` = technical spec section; [features §n] and [user-c §n] are explained in the [spec README](../README.md).
 
 ## 5. Connectors (agreed, first pass)
 

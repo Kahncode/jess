@@ -209,7 +209,7 @@ Researched 2026-12-13 from docs; **source code reviewed 2026-12-15** (`github.co
 
 ## 9. Source code review (15/12/26)
 
-Read from the source on 14–15/12/26 by a research agent; key citations were checked by hand. Paths are relative to the repo root and line numbers are for the commit named at the top. The ranked critique of the Jess spec against this code is in `research/code-critique.md`.
+Read from the source on 14–15/12/26 by a research agent; key citations were checked by hand. Paths are relative to the repo root and line numbers are for the commit named at the top. The ranked critique of the Jess spec against this code is in [code-critique.md](code-critique.md).
 
 ### 9.1 Security
 
@@ -255,7 +255,7 @@ Read from the source on 14–15/12/26 by a research agent; key citations were ch
 #### 9.1.3 Email sending is a plain script call with full scopes
 - `optional-skills/productivity/google-workspace/scripts/setup.py` l.52–59 requests these scopes: `gmail.readonly`, **`gmail.send`**, `gmail.modify`, `calendar` (full), `drive` (full), `contacts.readonly`, `spreadsheets` and `documents`.
 - `scripts/google_api.py` l.11 documents `python google_api.py gmail send --to … --body …`.
-- Nothing in `approval/detection/patterns.py` matches gmail, email or send (grep is empty). So **an email send is an ordinary, unflagged terminal command**. This is the code-level root cause of the unapproved send in user C's setup (`research/user-research/user-c-hermes-setup-analysis.md` §9).
+- Nothing in `approval/detection/patterns.py` matches gmail, email or send (grep is empty). So **an email send is an ordinary, unflagged terminal command**. This is the code-level root cause of the unapproved send in user C's setup ([user-c-hermes-setup-analysis.md](user-research/user-c-hermes-setup-analysis.md) §9).
 
 #### 9.1.4 Gateway authorisation and pairing
 - `gateway/authz_mixin.py` l.880–960 (`_is_user_authorized` / `_principal_authorized`) checks, in order:

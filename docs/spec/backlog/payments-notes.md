@@ -1,6 +1,6 @@
 # Payments — research notes (not specced)
 
-Status: **not a spec.** Payments will be specced before milestone M19 (`plan/00-implementation-plan.md`), starting from these notes. Until then v1 stays manual: Jess prepares the cart and the purchase mandate, the user pays [features §19], [tech §6.4].
+Status: **not a spec.** Payments will be specced before milestone M19 ([00-implementation-plan.md](../../plan/00-implementation-plan.md)), starting from these notes. Until then v1 stays manual: Jess prepares the cart and the purchase mandate, the user pays [features §19], [tech §6.4].
 
 Collected during the code-review brainstorm of 15/12/26 from nod, Hermes and the earlier design discussion.
 

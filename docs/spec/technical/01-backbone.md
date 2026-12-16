@@ -1,6 +1,6 @@
 # Jess — Technical spec §1: Backbone (agreed)
 
-Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+Part of the technical spec; see [00-overview.md](00-overview.md) for the file map and glossary. `§n` = technical spec section; [features §n] and [user-c §n] are explained in the [spec README](../README.md).
 
 ## 1. Backbone (agreed)
 
@@ -31,7 +31,7 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 - Postgres is separate for operations (independent upgrades, health check, clean dumps), not as a security boundary.
 - Containers talk over plain HTTP on separate Docker networks. `jess` authenticates to `secrets` with a service credential. Sandbox runs get a short-lived per-run credential.
 
-**Why these boundaries (compared with Hermes, which runs agent, tools and tokens in one container [hermes §9]):**
+**Why these boundaries (compared with Hermes, which runs agent, tools and tokens in one container [user-c §9]):**
 1. Tokens never sit where tool code runs.
 2. Each run gets only its own files and its own network policy.
 3. **`secrets` stays separate from `jess`** (nod keeps its vault inside its main server; the code review considered merging): `jess` parses outside content (MIME, PDFs, HTML), so a parser bug there is a realistic way in; the passkey check that stops a compromised `jess` from granting itself more trust (§1.5) only means something in a separate process; and placeholder swapping (§1.4) needs a credential holder outside the sandbox anyway.
@@ -148,7 +148,7 @@ Granted per run, checked three times:
 - **Not used:** Temporal, Redis, Kubernetes, Supabase, a separate vault product (OpenBao, Infisical), WebSockets.
 
 ### 1.12 Compared with nod
-Based on `research/nod.md` (including its source code review).
+Based on [nod.md](../../research/nod.md) (including its source code review).
 - Same shape: core process, workspace sandbox, provider keys outside the sandbox, password forms the model can't read, memory only from the user's own messages, a separate permission check, never re-running an interrupted action, re-checking an action's target before running it, fenced writes.
 - Same vault approach: nod keeps an encrypted vault inside its server, which holds the keys and decrypts values; the model, workspace and browser never see them, and there's no separate key service. Jess does the same inside `secrets`, which additionally is its own container, separate from the agent (§1.2).
 - Different on approvals: nod's checker can approve an action when your own words cover it; Jess keeps one trust ladder and a checker that only blocks (§1.5).

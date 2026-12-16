@@ -1,0 +1,41 @@
+# Jess — Features: The brain, always-on context, skills and scripts (§16, §17)
+
+Part of the features spec. `§n` = features section, whichever file it is in; the [spec README](../README.md) maps sections to files and explains the other citations.
+
+## 16. The brain (knowledge)
+
+- Three separate stores: **work state** (items, Jess's database), **knowledge** (people, companies, projects, decisions, notes: the brain), **working agreement** (rules and preferences).
+- **One brain** for everything, behind an interface (remember, recall, link, correct, forget) so the engine can change. GBrain indexes it.
+- Browsable and editable: the brain is a folder of linked Markdown files (wikilinks, frontmatter). Deep browsing happens in Obsidian on your laptop through a live two-way sync (graph, backlinks for free); Jess's app only offers search, a page view, and "ask Jess to fix this". Your edits are picked up and never overwritten. Files written by Jess are always readable and editable by you (no file-ownership surprises).
+- Every page type has a fixed shape: a short summary Jess keeps rewritten, key facts, then collapsed history. People mostly ask Jess; browsing is for checking and correcting.
+- **Every fact says how Jess knows it**, and Jess acts on that: **you said it** (strong); **Jess inferred it** (weaker: stays tentative until you confirm it or it comes up again, and is never stated to others as fact); **someone else claims it** (an email, a document, a website: never treated as something you said). Nobody is expected to check sources back; the confidence is what gets used.
+- Sources are stored as metadata, not shown or loaded by default; used for conflicts, to keep outside claims separate from what you said, and for the confidentiality check (§18).
+- Each fact has one owner system; Jess links instead of copying (e.g. CRM owns contacts). Raw outside sources follow §5b: linked when the provider keeps them, copied into the source store otherwise, never into the brain.
+- Facts from outside content are stored as "claimed by source X", never as something you said.
+- Correction means deletion, not a "this is wrong" note [user-c §6].
+
+### 16b. Always-on context
+Search only finds what something asks for, so a few things are in Jess's mind in every conversation. Two parts, each with a size cap:
+- **Your part:** the working agreement ("how to work with me", the method) and the optional soul file. You write and edit them; Jess can propose changes.
+- **Jess's part: a core facts page.** A short page (about half a page) of the most important facts about you, kept by Jess, visible and editable by you. When it's full, Jess tidies it (merges, drops what's stale) instead of letting it grow.
+- **What goes where:**
+  - **Core facts:** who you are, true across all kinds of work, needed by most conversations (name, languages, close people, role and companies, home city and time zone, how you like to be addressed).
+  - **Structured rules:** anything the planner or another part of Jess acts on (windows, working hours, travel modes, trust rules). These live in code-readable settings, not in prose.
+  - **Working agreement:** how Jess should behave (tone, method, what to ask about).
+  - **Skills and scripts:** how to do one specific kind of job (§17).
+  - **Brain:** everything else, found by search when relevant.
+  - The test: would most conversations go wrong without it → core facts; does code act on it → structured rule; is it how to do a job → skill or script; otherwise → brain.
+
+## 17. Skills and scripts
+
+- **Scripts first.** Anything that can be scripted is a script from the start, never a prose skill first. Skills (SKILL.md, Hermes style, loaded on demand) are only for work that genuinely needs judgment or language.
+- **One shared, well-architected codebase.** Jess's scripts live in one Python codebase with shared modules and reuse, not a collection of isolated one-off scripts. Same standards as Jess's own code: linting, type checks, tests. Jess learns its own skills and scripts; this self-learning loop is core to Jess.
+- **A code curator** (a routine, part of Jess) keeps that codebase healthy: merges duplicates into shared modules, refactors, keeps dependencies and standards current, and fixes failing tests. It works only on the code Jess writes for you; Jess's own internal code is built and maintained outside Jess (in fact) and Jess never modifies it.
+- When something looks repeatable, Jess offers "Make this a script?" (or a skill, when judgment is needed); after non-trivial or corrected work it proposes improvements to the scripts and skills involved.
+- **When new work is used for real:** a new or changed script is used only once its tests and checks pass, like any code change; no pull-request reviews for the user. A prose skill can be used straight away but is treated with caution and retired after failing twice; skills that run in routines or act on the world first need a recorded example checked.
+- **Learning from outside content stays a draft.** When the work Jess learns from had read outside content (an email, a web page, an import), the resulting skill or script change lands as a draft for review, never live.
+- Jess asks only when a new script or skill would let it act on its own on something risky, as a plain-language card.
+- A curator also regularly merges duplicate skills, retires dead ones, and pushes stable skills down into scripts (frequency and autonomy adjustable).
+- Code Jess writes lives in git, with tests; git history allows "revert what you changed" by asking.
+- Installing outside skills is a conversation; they land in quarantine first. Imported skills and scripts are re-evaluated and refactored into the shared codebase, never taken as they are (§4b).
+- Skills and scripts are browsable and editable in the app.

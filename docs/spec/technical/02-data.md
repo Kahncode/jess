@@ -1,6 +1,6 @@
 # Jess — Technical spec §2: Data (agreed)
 
-Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+Part of the technical spec; see [00-overview.md](00-overview.md) for the file map and glossary. `§n` = technical spec section; [features §n] and [user-c §n] are explained in the [spec README](../README.md).
 
 ## 2. Data (agreed)
 
@@ -31,14 +31,14 @@ Part of the technical spec; see `00-overview.md` for the file map and glossary. 
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
 | `body_revisions` | previous bodies, for undo |
 
-An item can have **many blocks** (splittable and multi-session work), unlike Hermes's one row = one slot [hermes §3.7].
+An item can have **many blocks** (splittable and multi-session work), unlike Hermes's one row = one slot [user-c §3.7].
 
 ### 2.3 Calendar mirror and combined busy time
 - `calendar_events`: a local copy of all your Google calendars, from every account, kept current with sync tokens (incremental, so cheap).
 - **One combined busy view.** A hairdresser appointment on your personal calendar blocks work planning, and so does its travel. The solver always plans against every calendar and every travel block.
 - **Always refreshed before solving.** You often move things around in Google and then ask Jess to replan, so every solver run first does an incremental sync of all read calendars, then solves. Changes found during that sync are shown with the result ("you moved 3 events; replanned around them").
 - Also refreshed by polling (every minute or two) so views and conflict checks stay current.
-- **Fails closed:** if any calendar can't be read, the solver doesn't run and says why [hermes §3.5].
+- **Fails closed:** if any calendar can't be read, the solver doesn't run and says why [user-c §3.5].
 - Google stays the source of truth. Jess writes only its own blocks (Jess calendar) and travel blocks (main calendar).
 
 ### 2.4 Runs, effects and decisions
@@ -61,7 +61,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 
 ### 2.5 Money
 - `cost_entries`: **reserve then settle** (a worst-case cost reserved before each call, the real cost settled after). Tagged with space, project, item, routine, run and model. `allowances`: global cap plus optional allowances per space, project or routine.
-- `purchase_mandates`, `purchases`, `purchase_budgets`, `purchase_budget_links`: purchases as exact records with merchant, amount, receipt and the budgets they count against [features §21]. Payments are not fully specced yet [features §19]; notes in `spec/backlog/payments-notes.md`.
+- `purchase_mandates`, `purchases`, `purchase_budgets`, `purchase_budget_links`: purchases as exact records with merchant, amount, receipt and the budgets they count against [features §21]. Payments are not fully specced yet [features §19]; notes in [payments-notes.md](../backlog/payments-notes.md).
 
 ### 2.6 Working agreement and spaces
 - `users`, `spaces` (name, default windows, accounts attached).

@@ -169,7 +169,7 @@ Researched 2026-12-13 from docs (https://docs.openclaw.ai, latest release listed
 
 ## 9. Source code review (15/12/26)
 
-Read from the source on 14–15/12/26 by a research agent; key citations were checked by hand. Paths are relative to the repo root and line numbers are for the commit named at the top. The ranked critique of the Jess spec against this code is in `research/code-critique.md`.
+Read from the source on 14–15/12/26 by a research agent; key citations were checked by hand. Paths are relative to the repo root and line numbers are for the commit named at the top. The ranked critique of the Jess spec against this code is in [code-critique.md](code-critique.md).
 
 ### 9.1 Security in code
 

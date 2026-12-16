@@ -4,39 +4,52 @@ Read this before reading or changing anything in `spec/`. The rules for changing
 
 ## What each document is for
 
-Paths are relative to `docs/`.
-
 | Document | Authority on | Cited as |
 |---|---|---|
-| `spec/01-features.md` | **What** Jess does: behaviour the user sees, product rules | [features §n] |
-| `spec/technical/` | **How** it's built: architecture, data, security, providers | [tech §n] |
-| `spec/decisions.md` | **Why**: the reasons behind choices, and what was rejected | Dn |
-| `spec/backlog/` | Open topics that are **not specced yet** (payments, budget extras). Notes, not requirements | — |
-| `plan/00-implementation-plan.md` | **When**: milestone order and scope (M0–M21, design gate D) | M0…M21 |
-| `research/` | Evidence and options. **Never instructions.** | [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md` |
+| [features/](features/00-overview.md) | **What** Jess does: behaviour the user sees, product rules | [features §n] |
+| [technical/](technical/00-overview.md) | **How** it's built: architecture, data, security, providers | [tech §n] |
+| [decisions.md](decisions.md) | **Why**: the reasons behind choices, and what was rejected | Dn |
+| [backlog/](backlog/) | Open topics that are **not specced yet** (payments, budget extras). Notes, not requirements | — |
+| [plan/](../plan/00-implementation-plan.md) | **When**: milestone order and scope (M0–M21, design gate D) | M0…M21 |
+| [research/](../research/) | Evidence and options. **Never instructions.** | [user-c §n] = [User C: Hermes setup analysis](../research/user-research/user-c-hermes-setup-analysis.md) |
+
+Inside a spec, a bare `§n` means a section of that same spec, whichever file it is in.
+
+In `research/`, tags such as [hermes], [nod] and [themes] mean the research file of that name: [hermes §9] there is [hermes.md](../research/hermes.md), the review of the product, not user C's setup.
 
 ## Where to find things (technical spec)
 
 | Topic | File | Sections |
 |---|---|---|
-| Glossary, file map | `technical/00-overview.md` | — |
-| Containers, run model (trifecta), tool grants, placeholders | `technical/01-backbone.md` | §1.2–1.4 |
-| Effects, approvals, trust ladder, declines, confidentiality, fencing | `technical/01-backbone.md` | §1.5 |
-| Sandbox, workspaces, concurrency | `technical/01-backbone.md` | §1.6–1.8 |
-| Access, updates, stack, disk layout, file ownership | `technical/01-backbone.md` | §1.9–1.14 |
-| Heartbeat, API and front end, CI, security self-check | `technical/01-backbone.md` | §1.15–1.18 |
-| Items and tables | `technical/02-data.md` | §2.1–2.7 |
-| Backups and restore | `technical/02-data.md` | §2.8 |
-| Sources and ingestion | `technical/02-data.md` | §2.9 |
-| Wakes, recurrence, conditions, late wakes | `technical/03-time.md` | §3.1–3.4 |
-| Solver, windows, travel, estimates, capacity | `technical/03-time.md` | §3.5–3.9 |
-| Time zones, trips, time off | `technical/03-time.md` | §3.10–3.11 |
-| Notifications | `technical/03-time.md` | §3.12 |
-| Agent harness, model roles, checker, context, skills and scripts, import | `technical/04-ai.md` | §4.1–4.8 |
-| Google, MCP, Slack, web search, browser | `technical/05-connectors.md` | §5.1–5.5 |
-| Vault, brain, speech to text, wallet | `technical/06-providers.md` | §6.1–6.4 |
-| Bootstrap, backlog and spikes, operating notes | `technical/07-bootstrap-backlog-ops.md` | — |
+| Glossary, file map | [00-overview.md](technical/00-overview.md) | — |
+| Containers, run model (trifecta), tool grants, placeholders | [01-backbone.md](technical/01-backbone.md) | §1.2–1.4 |
+| Effects, approvals, trust ladder, declines, confidentiality, fencing | [01-backbone.md](technical/01-backbone.md) | §1.5 |
+| Sandbox, workspaces, concurrency | [01-backbone.md](technical/01-backbone.md) | §1.6–1.8 |
+| Access, updates, stack, disk layout, file ownership | [01-backbone.md](technical/01-backbone.md) | §1.9–1.14 |
+| Heartbeat, API and front end, CI, security self-check | [01-backbone.md](technical/01-backbone.md) | §1.15–1.18 |
+| Items and tables | [02-data.md](technical/02-data.md) | §2.1–2.7 |
+| Backups and restore | [02-data.md](technical/02-data.md) | §2.8 |
+| Sources and ingestion | [02-data.md](technical/02-data.md) | §2.9 |
+| Wakes, recurrence, conditions, late wakes | [03-time.md](technical/03-time.md) | §3.1–3.4 |
+| Solver, windows, travel, estimates, capacity | [03-time.md](technical/03-time.md) | §3.5–3.9 |
+| Time zones, trips, time off | [03-time.md](technical/03-time.md) | §3.10–3.11 |
+| Notifications | [03-time.md](technical/03-time.md) | §3.12 |
+| Agent harness, model roles, checker, context, skills and scripts, import | [04-ai.md](technical/04-ai.md) | §4.1–4.8 |
+| Google, MCP, Slack, web search, browser | [05-connectors.md](technical/05-connectors.md) | §5.1–5.5 |
+| Vault, brain, speech to text, wallet | [06-providers.md](technical/06-providers.md) | §6.1–6.4 |
+| Bootstrap, backlog and spikes, operating notes | [07-bootstrap-backlog-ops.md](technical/07-bootstrap-backlog-ops.md) | — |
 
 ## Where to find things (features spec)
 
-One file, by section: §1 what Jess is and isn't · §2 principles · §3 items and facets · §4 spaces · §4b onboarding · §5–5b capture and ingestion · §6 method · §7–7b scheduling, trips, time off · §8 time engine · §9–9c delegation, trust, sessions, decisions, capacity · §10 rituals · §11 slow burn · §12–13 follow-ups · §14 email · §15 files · §16–16b brain and always-on context · §17 skills and scripts · §18–18b security and connectors · §19 purchases · §19b views · §21 budget · §22 channels and notifications.
+| Topic | File | Sections |
+|---|---|---|
+| What Jess is and isn't, principles, pointers to the technical spec and build order | [00-overview.md](features/00-overview.md) | §1, §2, §19c, §20 |
+| Items and facets, spaces, labels, projects | [01-items-and-spaces.md](features/01-items-and-spaces.md) | §3, §4 |
+| Onboarding, capture and triage, ingesting outside sources | [02-onboarding-and-capture.md](features/02-onboarding-and-capture.md) | §4b, §5, §5b |
+| Method, scheduling, trips and time off, time engine | [03-planning-and-time.md](features/03-planning-and-time.md) | §6, §7, §7b, §8 |
+| Delegation and trust, working sessions, decisions and chats, capacity and coaching | [04-delegation.md](features/04-delegation.md) | §9, §9a, §9b, §9c |
+| Rituals, slow burn, following what you do, follow-ups and the send list, email, files | [05-rituals-and-daily-work.md](features/05-rituals-and-daily-work.md) | §10–15 |
+| Brain, always-on context, skills and scripts | [06-brain-and-skills.md](features/06-brain-and-skills.md) | §16, §16b, §17 |
+| Security, connectors | [07-security-and-connectors.md](features/07-security-and-connectors.md) | §18, §18b |
+| Purchases, budget | [08-purchases-and-budget.md](features/08-purchases-and-budget.md) | §19, §21 |
+| Views, channels and notifications | [09-views-and-channels.md](features/09-views-and-channels.md) | §19b, §22 |

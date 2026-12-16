@@ -10,7 +10,7 @@ Jess is being designed. There is nothing to install yet: this repository holds t
 
 ## Where to start
 
-- [What Jess does](docs/spec/01-features.md)
+- [What Jess does](docs/spec/features/00-overview.md)
 - [How it will be built](docs/spec/technical/00-overview.md), with a glossary
 - [Why it is designed this way](docs/spec/decisions.md)
 - [The milestones](docs/plan/00-implementation-plan.md)

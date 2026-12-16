@@ -1,6 +1,6 @@
 # Jess — Implementation plan (milestones)
 
-Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both specs after the source-code review of nod, Hermes and OpenClaw (reasons in `spec/decisions.md`); see decision 13. Breaks the full scope of `spec/01-features.md` [features §n] and the technical spec in `spec/technical/` [tech §n] into ordered milestones. A detailed planner turns each milestone into GitHub issues in separate sessions; this file settles **order and scope** so that the planner can unroll it to the end without reopening those questions.
+Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both specs after the source-code review of nod, Hermes and OpenClaw (reasons in [decisions.md](../spec/decisions.md)); see decision 13. Breaks the full scope of [features/](../spec/features/00-overview.md) [features §n] and the technical spec in [technical/](../spec/technical/00-overview.md) [tech §n] into ordered milestones. A detailed planner turns each milestone into GitHub issues in separate sessions; this file settles **order and scope** so that the planner can unroll it to the end without reopening those questions.
 
 ## How to use this plan
 - **The design gate (D) comes first** and is human work: voice, design system and mockups are settled before issues are created for any milestone.
@@ -51,12 +51,12 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Who:** the project owner and a co-designer, with Claude helping draft. Not issues for the factory; the factory consumes the outputs.
 **Scope:**
 - **Voice guide** (Jess speaking as itself; distinct from drafts written in the user's voice):
-  - Principles: terse, lead with the answer, numbers first, no personality or role-play by default, never shaming, "asks little" [features §1–2; `spec/decisions.md` §Visual direction].
+  - Principles: terse, lead with the answer, numbers first, no personality or role-play by default, never shaming, "asks little" [features §1–2; [decisions.md](../spec/decisions.md) §Visual direction].
   - Patterns with examples for: replies and "stopped because…" (including "stopped because you declined…"), decision cards (each template), approval cards (including the confidentiality flag and "this changed since you approved, approve again?"), notifications (each of the five kinds), briefings and wraps, onboarding steps, empty states ("nothing needs you"), errors and failures (one alert per incident), undo lines, Activity entries, missed-while-offline cards.
   - Locale: DD/MM/YY, 24-hour clock, European time zones; English UI; how plain-language rules and windows are phrased back.
   - Word list: the user-facing terms from the glossary [tech, Glossary] and which internal terms never appear in the UI.
 - **Design system:**
-  - Tokens: fact's base (paper, ink, line, radius, shadows), terracotta accent, amber for "needs you", brick for failed; type scale (humanist sans), spacing, motion (slow, subtle); light and dark if wanted [`spec/decisions.md` §Visual direction].
+  - Tokens: fact's base (paper, ink, line, radius, shadows), terracotta accent, amber for "needs you", brick for failed; type scale (humanist sans), spacing, motion (slow, subtle); light and dark if wanted [[decisions.md](../spec/decisions.md) §Visual direction].
   - Components: decision card templates (choose, approve, confirm, fill in), commit bar, approval card, item row, item page parts, chat message with "show work", capture review card, inbox card, budget meter, space switcher, Jess bar with mic, week-view blocks (Google colours, outlined Jess blocks, hatched travel, window bands, trip and time-off bands, slack strip), timeline-graph nodes and edges, connection health row, secure secret field, notification, fact confidence marker (stated / inferred / claimed).
   - Wordmark (lowercase "jess" with a nod mark) and app icon.
   - Desktop and phone rules (day view on the phone, what collapses).
@@ -151,8 +151,8 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Scope:**
 - Google OAuth: External app for personal accounts, Internal app per Workspace, guided setup with screenshots and a test call; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
 - Connections screen v1 (Google only): health (working, expiring, broken), one-tap reconnect, expiry warning cards [features §18b; tech §6.1].
-- `calendar_events` mirror from every account with sync tokens, polling every minute or two, all-day / multi-day / out-of-office expanded to ranges, **fail closed** [tech §2.3; hermes §3.4–3.5].
-- Jess calendar created per instance; writes atomic, read back and compared, with undo [tech §3.6; hermes §10.3].
+- `calendar_events` mirror from every account with sync tokens, polling every minute or two, all-day / multi-day / out-of-office expanded to ranges, **fail closed** [tech §2.3; user-c §3.4–3.5].
+- Jess calendar created per instance; writes atomic, read back and compared, with undo [tech §3.6; user-c §10.3].
 - Calendar conditions for the time engine: an event ended, an event changed; Calendar sync tokens as change markers for skipping unchanged routines [tech §3.3, §3.1].
 - Calendar event text written by other people marked untrusted from the start (enforced with taint in M8) [tech §1.3].
 - Contacts (read only) and Places lookups (for item places).
@@ -303,7 +303,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - `notifications` table, "why did you ping me?", "less of this" feeding the weekly session [tech §3.12].
 - **Decide-by times** on every decision; check-in placement [features §9b].
 - Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].
-- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, send list, optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; "same focus as last week?"; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; hermes §11].
+- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, send list, optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; "same focus as last week?"; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; user-c §11].
 - "Did this happen?" one-tap in the wrap [features §12].
 - Model watch routine (script only) [tech §4.3].
 
@@ -352,7 +352,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Scope:**
 - **Search and fetch:** provider interface (Firecrawl or Tavily suggested; Brave, Exa) with your key as a placeholder; researcher runs in the sandbox under external policy with a core-written question; typed reports; queries pass the confidentiality check [tech §5.4, §1.3, §1.4].
 - Chat delegates web reading to researcher sub-runs [tech §1.3].
-- Pre-shot research on investigative tasks before their slot [hermes §3.7; features §11].
+- Pre-shot research on investigative tasks before their slot [user-c §3.7; features §11].
 - **MCP:** streamable HTTP client through the broker; OAuth from the Connections screen; tool picker with safe defaults; tool descriptions pinned at connect time, with a CI test that a changed description gets the tool withheld; trust level per connector (own data vs mixed/outside, default untrusted); stdio servers in the sandbox with an allowlisted environment [tech §5.2, §1.17].
 - **Composio** as an ordinary connector option with the plain-language card [tech §1.5, §5.2].
 - Connections screen full: curated catalogue, add by address, connect flow (card → sign-in → tool picker → test call), "connect my Linear" from chat, connectors requested when a task needs them [features §18b].
@@ -366,7 +366,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Goal:** Jess works its own queue between your slots and meets you in regular sessions, like a human assistant.
 **Depends on:** M14.
 **Scope:**
-- Work queue for Jess-owned items: background agent runs per item with isolated context, typed outcomes (progressed / needs you / waiting on third party / joint session), parent-owned writes; approvals parked as cards without holding a worker (from M6) [hermes §11; tech §4.1, §1.8].
+- Work queue for Jess-owned items: background agent runs per item with isolated context, typed outcomes (progressed / needs you / waiting on third party / joint session), parent-owned writes; approvals parked as cards without holding a worker (from M6) [user-c §11; tech §4.1, §1.8].
 - Jess never marks your tasks done without telling you; anything it closes is listed for a check [features §9].
 - **Jess's backlog** (proposals, suggested tasks, candidate routines, trust promotions, skill and script changes, code-curator refactors) and **working sessions**: scheduled in your windows, prepped, run jointly, waking Jess at their slot; length and frequency adapt; accepted kinds move to autonomy over time [features §9a].
 - Joint sessions as items (owner "together") with wakes, no polling [features §8].
@@ -420,7 +420,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 
 ## M19 — Browser actions and purchases
 **Goal:** Jess can complete website actions and purchases end to end, within approved mandates.
-**Depends on:** M18, **and the payments spec**: payments are not fully specced yet [features §19]; they are specced before this milestone, starting from the research notes in `spec/backlog/payments-notes.md`. The purchase scope below is re-checked against that spec before issues are created.
+**Depends on:** M18, **and the payments spec**: payments are not fully specced yet [features §19]; they are specced before this milestone, starting from the research notes in [payments-notes.md](../spec/backlog/payments-notes.md). The purchase scope below is re-checked against that spec before issues are created.
 **Spikes first:** **home route spike**: Tailscale container in userspace mode with an exit node and outbound proxy, Playwright through `egress` → `home-exit`, Windows exit node across sleep and reboot [tech §5.5, Backlog].
 **Scope:**
 - **Browser provider interface:** local Playwright in the sandbox (default), cloud browser (Browserbase, Browser Use, or through Composio); provider CAPTCHA solving off [tech §5.5].
@@ -474,5 +474,5 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Dedicated dashboards per life area [features §19b].
 - An own email address for Jess [features §22].
 - Off-site backup cleanup beyond the size-watch card [tech §2.8].
-- Compute-budget extras (cost estimates on routine creation, per-task spend check-ins, anomaly breaker, per-run ceilings): **pending the budget discussion** (`spec/backlog/budget-notes.md`), which may move some of them into M6 [features §21].
+- Compute-budget extras (cost estimates on routine creation, per-task spend check-ins, anomaly breaker, per-run ceilings): **pending the budget discussion** ([budget-notes.md](../spec/backlog/budget-notes.md)), which may move some of them into M6 [features §21].
 - Real inbound webhooks through Tailscale Funnel [tech §1.9].

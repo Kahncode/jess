@@ -1,6 +1,6 @@
 # User C: Hermes setup analysis
 
-User C runs a personal assistant on Hermes Agent and is the primary user Jess is designed for. This is an anonymized analysis of that setup, done for the Jess spec. The specs cite it as [hermes §n], so **section numbers must not change**. It is evidence of problems found in practice, not a design Jess must copy.
+User C runs a personal assistant on Hermes Agent and is the primary user Jess is designed for. This is an anonymized analysis of that setup, done for the Jess spec. The specs and the plan cite it as [user-c §n], so **section numbers must not change**. It is evidence of problems found in practice, not a design Jess must copy.
 
 Source: an export of the user's Hermes setup (skills, scripts, vault, memory, cron jobs, SOUL.md), generated 13/12/26. No code from it was run. Files are cited as paths relative to the export root. Personal identifiers (names, database ids, account ids, side-project names) have been removed.
 

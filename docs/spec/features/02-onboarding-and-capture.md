@@ -1,0 +1,42 @@
+# Jess — Features: Onboarding, capture and ingestion (§4b, §5, §5b)
+
+Part of the features spec. `§n` = features section, whichever file it is in; the [spec README](../README.md) maps sections to files and explains the other citations.
+
+## 4b. Onboarding
+
+- A conversation with cards, about 10 minutes to a first useful plan. Every step can be skipped, except that a skipped recovery kit keeps reminding you.
+- Steps: sign in (passkey) and "you" core (including home place and time zone) → **save your recovery kit** → what to help with (work and/or personal, life areas) → connect calendar only (Jess calendar created) → weekly windows drawn and adjusted by dragging, all rules soft by default → brain dump by voice **or import** → first plan → default routines on one card (morning brief, weekly review, weekly session with Jess) → one-sentence trust explanation → default spending cap → models (picked from the provider's current list) → backups (create the bucket, optional outside heartbeat, save the updated recovery kit).
+- **Recovery kit:** one file with what's needed to restore Jess (the vault key, and later the backup bucket access). Jess explains in one sentence why it matters (without it, your saved connections and keys can't be restored after losing the server), asks you to store it in your password manager and to type a short check code from it. If skipped, an inbox card and the weekly session keep reminding you until it's saved. Whenever its contents change, Jess asks you to save the new version.
+- **Import from other assistants:** Jess gives you a prompt to paste into your current assistant (Hermes, OpenClaw…) so it exports everything it has as a zip, in whatever structure it likes, with a README; Jess's analysis figures out the rest. Also imports from Notion, Todoist, Obsidian.
+  - The import is treated as untrusted. **Scripts and skills are never copied as they are**: each one is re-evaluated, then dropped (obsolete or covered by Jess), rewritten as a tested script in Jess's shared codebase on the lowest rung that works, or kept as a skill in quarantine. Nothing imported runs until it passes its tests.
+  - Scheduled jobs → proposed routines; memory and notes → brain pages marked as imported; rules → draft working agreement; tasks → candidates. You review it all on one screen.
+- Works for someone with no system today (brain dump path) as well as for power users.
+- Learning month afterwards: conservative capacity, questions saved for weekly sessions.
+- No password typed into Jess's chat; nothing sent, booked or deleted during onboarding.
+
+## 5. Capture and triage
+
+- Dump anything: text, voice, forwarded email, screenshot, document (PDF, photo of a paper document), quick capture from phone (works offline, sent when back online). Documents and other outside material go through ingestion (§5b).
+- Jess sorts each item: next action, Jess's, together, waiting, scheduled, project, someday, reference, drop.
+- Jess shows how it understood each item (what it is, mode, estimate); ambiguous items are never guessed: Jess asks.
+- Ambiguous items go into one review card per dump, at most a few questions, each with a default.
+- Duplicate check by the thing, not the title.
+- No orphans: every captured item ends up slotted, parked, or explicitly deferred.
+
+## 5b. Ingesting outside sources
+
+Capture (§5) handles dumps made of separate items. A **source** is different: one messy piece of outside material (a meeting transcript, an email thread, a document) that can touch several items, projects and people at once. A lunch can cover five topics that affect five projects.
+
+- **Sources are kept, but out of the way.** Every source gets a record: where it came from, when, who was there, and which parts led to which items and notes. The raw content is never loaded into the brain or into an agent's context by default. Items and the brain hold only clean extracts with a link back to the passage. An agent opens the original only to dig deeper, and doing so marks its run as having read outside content (§18).
+- **Link or copy, per connector.** Providers trusted to keep the original (Gmail, Drive) are only linked, attachments included. Everything else is copied into Jess's source store when ingested: transcripts from Granola or similar tools, uploaded documents, photos of paper documents, pasted text, and any provider whose history expires. You choose when connecting; Jess suggests a default.
+- **Kept forever for now.** Jess has no retention rule yet.
+- **Searchable.** When you ask about or refer to a conversation ("what did the banker say about rates?"), Jess searches the sources and answers with a link to the passage.
+- **What Jess does with a source:**
+  1. Splits it into topics.
+  2. Sorts each topic: nothing to do; a fact for the brain (stored as claimed by that source); a task for you; a task for Jess; a promise you made; a promise someone made you (becomes waiting-on with a nudge date); work Jess offers to do (e.g. "research this paper and compare its numbers with your projections?"); reference only.
+  3. Matches each topic to what already exists. Updating an existing item, project or person comes first; a new candidate under a project next; a new project last. Most topics are discussions of existing items, and most conversations also surface new items, if only the follow-ups someone said out loud.
+- **The source is never the item.** A lunch is where things were said; what comes out of it are updates to existing items and new candidates, each linked back to the passage it came from.
+- **One review card per source**, grouped by project, with defaults and batched answers. Topics with nothing to do are shown collapsed so you can rescue one. Work Jess offers that isn't urgent goes to its session backlog (§9a).
+- **Trust follows the ladder per source kind:** e.g. once you always accept updates to existing items from meeting transcripts, Jess applies them directly with an undo.
+- **When it runs is up to you.** Ingestion runs as routines you ask for ("parse my Granola notes after every meeting", "read my email every evening") or on demand ("go through this transcript"). Ordinary email triage (§14) stays light; full ingestion applies to the sources and threads you choose.
+- **Confidentiality works per topic:** a reply to client A that uses topic 2 of a lunch carries only topic 2, not topic 4 about client B (§18).

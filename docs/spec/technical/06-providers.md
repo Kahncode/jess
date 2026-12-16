@@ -1,6 +1,6 @@
 # Jess — Technical spec §6: Pluggable providers
 
-Part of the technical spec; see `00-overview.md` for the file map and glossary. `§n` = technical spec section; [features §n] = `spec/01-features.md`; [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md`.
+Part of the technical spec; see [00-overview.md](00-overview.md) for the file map and glossary. `§n` = technical spec section; [features §n] and [user-c §n] are explained in the [spec README](../README.md).
 
 ## 6. Pluggable providers (agreed, first pass)
 
@@ -51,7 +51,7 @@ Part of the technical spec; see `00-overview.md` for the file map and glossary. 
 - Audio is deleted after transcription unless you keep it; costs appear in Activity [features §9].
 
 ### 6.4 Wallet: manual in v1
-- **Payments are not fully specced yet** [features §19]; research notes for that work are in `spec/backlog/payments-notes.md`.
+- **Payments are not fully specced yet** [features §19]; research notes for that work are in [payments-notes.md](../backlog/payments-notes.md).
 - **v1 provider: manual.** Jess prepares the cart and the purchase mandate; you pay. The wallet interface stays as specced [features §19].
 - **Payment spike, when purchases become a priority:** which virtual-card issuer or agent payment program an individual in Spain can actually use. Card-network agent programs (e.g. Mastercard Agent Pay, Visa Intelligent Commerce) are rolling out in Europe but go through certified agent platforms; virtual cards issued to agents exist (e.g. AgentCard on Mastercard) but availability for individuals is unconfirmed.
 - Card numbers live only in the vault and are typed into checkout forms by the doer, never seen by the model. Checkouts prefer the local browser, since with a cloud browser the card passes through the provider.

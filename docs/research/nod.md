@@ -102,7 +102,7 @@ There's no published design principle about brevity. The terseness comes from co
 9. **Lettered-choice question cards**, which map to Telegram inline buttons.
 10. Stack overlap: Postgres plus pg-boss as the job queue, a single process, a sandbox container and a browser container, with keys kept out of the sandboxes.
 
-Added from the code review (details in §12, ranked against the Jess spec in `research/code-critique.md`):
+Added from the code review (details in §12, ranked against the Jess spec in [code-critique.md](code-critique.md)):
 
 11. **Approval by cited owner words**, validated in code, with the quote stored as the audit basis.
 12. **Jev predicates plus a trained tree** (`trust-jev-policy.ts`, `trust-jev-model.json`), and the **445-scenario eval corpus** with held-out FR and ES phrasing.
@@ -140,7 +140,7 @@ The product was found and confirmed, so this is for completeness:
 
 ## 12. Source code review (15/12/26)
 
-Read from the source on 14–15/12/26 by a research agent; key citations were checked by hand. Paths are relative to the repo root and line numbers are for the commit named at the top. The ranked critique of the Jess spec against this code is in `research/code-critique.md`.
+Read from the source on 14–15/12/26 by a research agent; key citations were checked by hand. Paths are relative to the repo root and line numbers are for the commit named at the top. The ranked critique of the Jess spec against this code is in [code-critique.md](code-critique.md).
 
 ### 12.1 Architecture rules the repo enforces (AGENTS.md)
 - One composition root selects every provider (`src/server/composition.ts`); capabilities are ports in `src/ports`, vendor SDKs in `src/providers`, policy in `src/server` (AGENTS.md:21).

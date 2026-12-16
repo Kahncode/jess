@@ -1,8 +1,8 @@
 # Jess — Technical spec: overview and glossary
 
-Status: first full pass, from the technical discussion of 13–14/12/26, checked for consistency with `spec/01-features.md` (cited as [features §n]). Shadow mode was dropped on 14/12/26 (`spec/decisions.md`, D11): Jess always plans onto its own Jess calendar and task system, and every effect goes through the trust ladder. Revised on 15/12/26 after a source-code review of nod, Hermes and OpenClaw (`research/code-critique.md`; the reasons are recorded in `spec/decisions.md`, D14–D35): turn fencing and target re-checks, declines, parked approvals, always-on context, fact confidence, scripts in one shared codebase with a code curator, sandbox credentials and per-run isolation, the untrusted-source list, vault hardening, wake failure policy, security self-check. Split into one file per section on 16/12/26; section numbers are unchanged.
+How Jess is built. What it does is in the [features spec](../features/00-overview.md), and the reasons behind choices are in [decisions.md](../decisions.md). The [spec README](../README.md) explains citations such as [features §n] and [user-c §n].
 
-Build order is in `plan/00-implementation-plan.md`. Draws on `research/user-research/user-c-hermes-setup-analysis.md` (cited as [hermes §n]). Open points are collected under "Backlog and spikes". Notes for the person running Jess (not build requirements) are in the appendix "Operating notes".
+Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.md). Open points are collected under "Backlog and spikes" in [07-bootstrap-backlog-ops.md](07-bootstrap-backlog-ops.md). Notes for the person running Jess (not build requirements) are in its appendix "Operating notes".
 
 ## Files
 
@@ -10,14 +10,14 @@ Build order is in `plan/00-implementation-plan.md`. Draws on `research/user-rese
 
 | File | Sections |
 |---|---|
-| `00-overview.md` | This overview and the glossary |
-| `01-backbone.md` | §1: instances, containers, run model, tool grants, effects and the checker, sandbox, workspaces, concurrency, access, updates, stack, comparison with nod, disk layout, file ownership, outside heartbeat, API and front end, CI, security self-check |
-| `02-data.md` | §2: data principles, items, calendar mirror, runs/effects/decisions tables, money, working agreement, undo, backups and restore, sources and ingestion |
-| `03-time.md` | §3: wakes, recurring series, conditions, late wakes, horizon and focus, solver, travel, estimates, capacity, time zones and trips, time off, notifications |
-| `04-ai.md` | §4: the harness, call shapes, models and providers, checker and injection signals, context building, skills and scripts, observability, import |
-| `05-connectors.md` | §5: Google, MCP, Slack, web search, browser |
-| `06-providers.md` | §6: vault, brain, speech to text, wallet |
-| `07-bootstrap-backlog-ops.md` | Bootstrap tasks, backlog and spikes, operating notes |
+| [00-overview.md](00-overview.md) | This overview and the glossary |
+| [01-backbone.md](01-backbone.md) | §1: instances, containers, run model, tool grants, effects and the checker, sandbox, workspaces, concurrency, access, updates, stack, comparison with nod, disk layout, file ownership, outside heartbeat, API and front end, CI, security self-check |
+| [02-data.md](02-data.md) | §2: data principles, items, calendar mirror, runs/effects/decisions tables, money, working agreement, undo, backups and restore, sources and ingestion |
+| [03-time.md](03-time.md) | §3: wakes, recurring series, conditions, late wakes, horizon and focus, solver, travel, estimates, capacity, time zones and trips, time off, notifications |
+| [04-ai.md](04-ai.md) | §4: the harness, call shapes, models and providers, checker and injection signals, context building, skills and scripts, observability, import |
+| [05-connectors.md](05-connectors.md) | §5: Google, MCP, Slack, web search, browser |
+| [06-providers.md](06-providers.md) | §6: vault, brain, speech to text, wallet |
+| [07-bootstrap-backlog-ops.md](07-bootstrap-backlog-ops.md) | Bootstrap tasks, backlog and spikes, operating notes |
 
 ## Glossary
 
