@@ -164,6 +164,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* slow and subtle motion; a paper plane for submitting; a handwritten "Good job."; a hand-shaded progress bar (hard to read); a pencil line under the focused field (too much); the logo zooming or being sketched in (fits nothing else).
 *Became:* [DESIGN.md](../design/DESIGN.md), Motion.
 
+**D46. The app icon is the pencil logo itself, cropped to the head on full terracotta, at every size.** (17/12/26)
+*Why:* it is Jess's face, and it still reads as a head in profile at 16 px.
+*Rejected:* a simplified flat head, the ear with a tick, the letter j, a tick alone; the whole logo (the face is too small); the head on its disc (pale corners on dark backgrounds).
+*Became:* [DESIGN.md](../design/DESIGN.md), App icon.
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

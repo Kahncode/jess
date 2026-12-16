@@ -93,7 +93,6 @@ Dropped: a front view. The profile is what the founder likes in fact's logo, and
 
 ### Open
 
-- The favicon: the logo's face is lost at 16 px.
 - Use as a therapist: not in the spec beyond coaching. Needs its own discussion (private data, what to do in a crisis).
 - Does the spec cover Jess learning work/life trade-offs? Not checked in full.
 

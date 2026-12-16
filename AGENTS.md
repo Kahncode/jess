@@ -65,7 +65,8 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 ## Development Commands
 
 - `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the preview page; `--check` verifies them and the contrast.
-- `uv run --with pytest pytest scripts/tests`: test the scripts.
+- `uv run scripts/app_icons.py`: rebuild the app icons from the logo; `--check` verifies them.
+- `uv run --with pytest --with pillow --with numpy pytest scripts/tests`: test the scripts.
 
 Nothing else yet: the repository has no application code. M0 adds install, run, test, lint, type-check and migration commands here, each one run before it is written down.
 

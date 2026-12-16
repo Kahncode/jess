@@ -1,7 +1,7 @@
 """Build the design system's CSS and preview page from `web/design/tokens.json`.
 
 `uv run scripts/design_system.py` writes `web/design/tokens.css` (every token, light and dark) and
-`web/design/index.html` (the preview: one self-contained file made from `web/design/src/` and `web/design/assets/`).
+`web/design/index.html` (the preview: one self-contained file made from `src/`, `assets/` and `icons/`).
 `--check` writes nothing and exits 1 when either file is out of date. Both fail when a contrast pair is too low.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN = ROOT / "web" / "design"
 THEMES = ("light", "dark")
-MIME = {".woff2": "font/woff2", ".webp": "image/webp"}
+MIME = {".woff2": "font/woff2", ".webp": "image/webp", ".png": "image/png"}
 SCRIPTS = ("pencil.js", "moments.js", "screens.js", "page.js")
 
 
@@ -61,9 +61,10 @@ def build_page(tokens: dict, css: str) -> str:
     source = DESIGN / "src"
     read = lambda name: (source / name).read_text(encoding="utf-8")
     styles = css + read("components.css") + read("page.css")
-    for asset in sorted((DESIGN / "assets").iterdir()):
-        if asset.suffix in MIME:
-            styles = styles.replace(f"../assets/{asset.name}", data_uri(asset))
+    for asset in (*(DESIGN / "assets").iterdir(), *(DESIGN / "icons").iterdir()):
+        url = f"../{asset.parent.name}/{asset.name}"
+        if url in styles:
+            styles = styles.replace(url, data_uri(asset))
     parts = {
         "styles": styles,
         "tokens": json.dumps(tokens, ensure_ascii=False).replace("</", "<\\/"),

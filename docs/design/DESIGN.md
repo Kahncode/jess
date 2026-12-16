@@ -9,7 +9,8 @@ The rules for how Jess looks and moves. Read this before designing, planning or 
 | [index.html](../../web/design/index.html) | The preview: every value, component and pencil moment. Generated |
 | [src/](../../web/design/src/) | What the preview is made of. `components.css`, `pencil.js` and `moments.js` are the reference for the front end |
 | `web/design/tokens.css` | The tokens as CSS variables, for the app to import. Generated |
-| [design_system.py](../../scripts/design_system.py) | Writes the two generated files. `--check` fails when one is stale or a contrast pair is too low |
+| [icons/](../../web/design/icons/) | The app icons. Generated |
+| [design_system.py](../../scripts/design_system.py) | Writes `index.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low |
 
 **To change something:** edit `tokens.json` or `src/`, run `uv run scripts/design_system.py`, and look at the preview in both themes. A new component or variant goes into the preview in the same change as the code.
 
@@ -134,6 +135,11 @@ What changes for Jess:
 
 The prompts are in [image-prompts.md](../brand/image-prompts.md).
 
-## Still open
+## App icon
 
-- **The app icon at 16 and 32 px.** The face is lost. Cropping to the head and dropping the pencil lines was tried and is still weak, so it probably needs its own simple drawing.
+The icon is the logo itself, cropped to the head, with the disc's terracotta running to the edges. It is the same at every size: no separate simple drawing.
+
+- [app_icons.py](../../scripts/app_icons.py) makes every file in `web/design/icons/` from the logo's masks and the light colors. Run `uv run scripts/app_icons.py` after changing either, then `design_system.py`. `--check` fails when an icon is stale.
+- Up to 64 px, the pencil lines are darkened so they don't fade. Nothing else differs.
+- `icon-maskable-512.png` is a looser crop, for Android only: a phone may cut it to a circle, and the face has to stay whole.
+- Corners are square in the files. The device rounds them.
