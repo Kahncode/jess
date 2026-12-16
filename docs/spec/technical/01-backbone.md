@@ -127,11 +127,11 @@ Granted per run, checked three times:
 
 ### 1.10 Updates and rollback
 - A version tag builds one signed image to GHCR, for Intel/AMD and ARM. Only the owner releases; merging never does. Setting: **auto** (default) or **ask**.
-- The host updater, in the update window (nightly by default):
+- The host updater, in the update window (nightly by default), first pulls the new image and checks its signature (only images built by this repository's release workflow are accepted). Then:
   1. `POST /admin/drain` on `jess` (host-only, updater token): no new background jobs; chat stays up until step 3.
   2. Poll `/admin/drain-status` until no jobs run, or a timeout (e.g. 10 min). Jobs still running are cancelled cleanly and marked interrupted.
   3. Stop accepting writes (the app stays readable), then snapshot everything an update can change: `pg_dump`, the vault (still encrypted), `config/` without the master key, the data repo's current commit, and the current image digest. The dump is checked to be readable. If any part fails, or there isn't enough free disk space, the update stops here and Jess resumes.
-  4. Pull, check the image's signature (only images built by this repository's release workflow are accepted), `docker compose up`, health check (API up, worker tick, `secrets` reachable, one read-only Google call if Google is connected, security self-check §1.18). The pause lasts until the updater confirms the release is healthy: no background jobs and no writes. A self-check failure counts only if that check passed before the update.
+  4. `docker compose up`, health check (API up, worker tick, `secrets` reachable, one read-only Google call if Google is connected, security self-check §1.18). The pause lasts until the updater confirms the release is healthy: no background jobs and no writes. A self-check failure counts only if that check passed before the update.
   5. On failure: the previous image and always the snapshot (D40). A release that failed isn't tried again.
   6. On success, the updater lifts the pause. One line in Activity either way.
 - **The Compose file and host tools ship inside the image** and are installed and rolled back with it, so the three always match. Each version of the host tools installs into its own folder; the previous one stays until the new release is healthy.
@@ -142,7 +142,7 @@ Granted per run, checked three times:
 - In ask mode, the updater waits for your approval in the app.
 - **Migrations are expand/contract** (add first, remove one release later), so the previous image runs on the migrated database and you can go back by hand later without losing data. **This starts at 1.0** (D42); before that, going back means restoring a snapshot. Migrations are tested up and down from the first one.
 - **PostgreSQL:** minor versions ship with Jess releases; a major upgrade is never automatic.
-- Chat is down only for the restart; the app shows "updating, back shortly".
+- Chat is down from the snapshot until the pause is lifted; the app shows "updating, back shortly".
 
 ### 1.11 Stack
 - **Backend:** Python, FastAPI, Postgres, procrastinate (Postgres job queue), SQLAlchemy 2 + Alembic, Pydantic v2, uv, ruff, pytest. Built from the owner's updated FastAPI template (see Bootstrap). Conventions section to be written.
