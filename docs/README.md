@@ -7,6 +7,7 @@ Where everything is.
 | [spec/](spec/README.md)                 | The target design: features, technical spec, decisions, unspecced topics   | First; its README maps each topic to its section |
 | [plan/](plan/00-implementation-plan.md) | Milestone order and scope: design gate D, then M0 to M21                   | To know when something is built                  |
 | [brand/](brand/README.md)              | Voice guide and brandbook, with the brief for the logo and color           | Before writing UI text or public copy            |
+| [design/](design/DESIGN.md)             | The design system: notes only for now                                     | Before designing or building UI                  |
 | research/                               | Evidence behind the design, dated and not kept current. Never instructions | When the spec cites it                           |
 
 Two conventions are deliberate here: reasons live in one log, [spec/decisions.md](spec/decisions.md), and the milestone plan lives in the repository. Issues are created from the plan.

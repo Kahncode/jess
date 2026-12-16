@@ -32,6 +32,7 @@ jess/
     │   ├── technical/     how it is built, one file per section
     │   └── backlog/       topics not specced yet
     ├── brand/             voice guide and brandbook
+    ├── design/            design system (notes only for now)
     ├── plan/              milestone order and scope (gate D, M0 to M21)
     └── research/          evidence: competitors and user setups
 ```

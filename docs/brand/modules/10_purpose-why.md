@@ -56,6 +56,10 @@ Context: less than two months of use before looking for a replacement. nod (n8n)
 
 > "I don't want it to be too associated with feminine personal assistance. I don't want it to be a [macho] thing because it already has a feminine-sounding name."
 
+Revised after reading the first logo prompts:
+
+> "I'm not a fan of the androgynous look, i'd like it to lean more female. [...] I think we can say that both fact and jess are female-ish."
+
 ## Synthesis
 
 ### The Why
@@ -88,4 +92,4 @@ Tagline candidate: **"Just say Jess."**
 
 - **"Just say yes" vs real consent.** A yes is easy only when the question is good; it must never become rubber-stamping. For module 50.
 - **What would make the founder switch Jess off?** Asked in Q3, not answered. For module 40.
-- **Logo.** Two candidates: an android facing the viewer (risk: uncanny), or in profile looking left, facing fact's (at the top left of a page it looks off the edge, so it may have to sit on the right). Neither feminine nor macho. To settle with mockups.
+- **Logo.** Settled later as a profile facing left, the sibling of fact's android: see the [brandbook](90_SYNTHESIS.md).

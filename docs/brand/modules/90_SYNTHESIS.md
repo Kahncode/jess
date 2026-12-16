@@ -59,27 +59,24 @@ In the app: brief, specific, "I", no padding. A change, not a promise. In public
 | Relationship | An instrument you look into | A conversation with you |
 | Says "I" | Never | In the app, yes |
 | Attitude | Cocky about engineering | Cheeky about how little it needs from you |
-| Accent | Sage | Terracotta, proposed |
+| Accent | Sage | Deep terracotta |
 | Public link | None | None, beyond "Built by Kahncode" on each |
 
 ### Visual brief, for the design system
 
 **Kept from fact:** paper, ink, line, radius, shadows, the pencil style.
 
-**Accent:** not chosen. Measured against fact's tokens, light theme:
+**Accent: deep terracotta**, `#9c5a3c` in light and `#d39a7c` in dark (D37 in [decisions.md](../../spec/decisions.md)). Measured against fact's tokens, light theme:
 
 | Candidate | Light / dark | Button text contrast (needs 4.5) | Note |
 | --- | --- | --- | --- |
-| Terracotta from [decisions.md, Visual direction](../../spec/decisions.md) | `#b5704f` / `#d39a7c` | 3.60, fails | The closest to amber ("needs you") |
-| Deep terracotta | `#9c5a3c` / `#d39a7c` | 4.93 | Keeps the idea; closer to brick (failed), and browner |
-| Plum | `#7d5566` / `#c39aab` | 5.77 | Clear of amber; turns pink in dark, which may read as feminine |
+| **Deep terracotta (chosen)** | `#9c5a3c` / `#d39a7c` | 4.93 | Warm; keep it apart from brick (failed), its nearest status color |
+| First terracotta | `#b5704f` / `#d39a7c` | 3.60, fails | The closest to amber ("needs you") |
+| Plum | `#7d5566` / `#c39aab` | 5.77 | Clear of amber; turns pink in dark |
 
-**Logo:** an android, drawn in fact's style but clearly another one. Candidates to mock up:
+**Logo: chosen** ([logomark.jpg](../mockups/logomark.jpg), version 1). The sibling of fact's android: the same strict profile and pencil, facing left, with short cables where fact's are long. Female-leaning but clearly a machine: no real hair, clothes or headset. It must read at favicon size. It sits on the right of the header, looking at the content, with the wordmark on the left.
 
-- **A. Facing the viewer**, head slightly tilted, as if nodding. Risk: uncanny.
-- **B. In profile, looking left.** At the top left of a page it looks off the edge, so try it on the right, or use the wordmark there.
-
-For both: androgynous, with no makeup, hairstyle, heavy jaw or headset; neither a feminine assistant nor a macho robot; fewer cables than fact's. It must read at favicon size.
+Dropped: a front view. The profile is what the founder likes in fact's logo, and the first results from the new prompts looked too human.
 
 **Wordmark:** "jess" in lowercase. In sentences the name is "Jess".
 
@@ -92,17 +89,14 @@ For both: androgynous, with no makeup, hairstyle, heavy jaw or headset; neither 
 | No flattery vs acknowledging wins | Praise is short, earned and alone |
 | Playful vs serious | Playful in public headers; plain in the app |
 | One voice vs the soul file | The soul file can change chat and model-written UI text; fixed text, facts, approval cards and what needs a yes stay the same |
-| A human name vs not a person | "It", never "she"; an android, not a human face |
+| A human name vs not a person | "It", never "she"; a female-leaning android, not a human woman |
 
 ### Open
 
-- Logo and accent: see Next.
+- The favicon: the logo's face is lost at 16 px.
 - Use as a therapist: not in the spec beyond coaching. Needs its own discussion (private data, what to do in a crisis).
 - Does the spec cover Jess learning work/life trade-offs? Not checked in full.
 
 ### Next
 
-1. Generate android A and B with [image-prompts.md](../image-prompts.md).
-2. Load them into [the mockup](../mockups/header.html); choose the android, its side of the header and the accent.
-3. Save the chosen image in the repository and record the choices here. If the accent isn't the one in `decisions.md`, update it there.
-4. Run the `design-system` skill with this file, [voice.md](../voice.md) and fact's design system as input.
+Run the `design-system` skill. Its inputs, and how fact's image processing carries over, are in [DESIGN.md](../../design/DESIGN.md).
