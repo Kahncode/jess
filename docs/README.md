@@ -28,6 +28,7 @@ Two conventions are deliberate here: reasons live in one log, [spec/decisions.md
 | [muse-town.md](research/muse-town.md)         | Meta Muse and Town, in brief                                   |
 | [saner.md](research/saner.md)                 | Saner.ai                                                       |
 | [others.md](research/others.md)               | Short profiles of other products                               |
+| [google-setup.md](research/google-setup.md)   | Google scopes, OAuth apps, token expiry and terms              |
 
 Anonymized analyses of real setups:
 

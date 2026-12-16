@@ -116,7 +116,7 @@ The spec's security rules are requirements, enforced in code and covered by test
 
 ### 3. Plan Order
 
-- Milestones are built in order, and design gate D is signed off before M0 issues are created (`docs/plan/00-implementation-plan.md`).
+- Milestones are built in order, and design gate D is signed off before any UI issue is created (`docs/plan/00-implementation-plan.md`).
 - A milestone's scope is complete, not a menu. Everything under Stretch is out.
 - Every milestone meets the plan's definition of done.
 

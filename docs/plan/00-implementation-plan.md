@@ -3,14 +3,14 @@
 Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both specs after the source-code review of nod, Hermes and OpenClaw (reasons in [decisions.md](../spec/decisions.md)); see decision 13. Breaks the full scope of [features/](../spec/features/00-overview.md) [features §n] and the technical spec in [technical/](../spec/technical/00-overview.md) [tech §n] into ordered milestones. A detailed planner turns each milestone into GitHub issues in separate sessions; this file settles **order and scope** so that the planner can unroll it to the end without reopening those questions.
 
 ## How to use this plan
-- **The design gate (D) comes first** and is human work: voice, design system and mockups are settled before issues are created for any milestone.
+- **The design gate (D) comes first** and is human work: voice, design system and mockups are settled before any UI issue is created. Issues with no UI can be created and built earlier.
 - Milestones are then built **in order**. Each one lists what it depends on; nothing depends on a later milestone.
 - Each milestone has: **Goal**, **Depends on**, **Spikes first** (if any), **Scope** (with spec references), **Onboarding and settings** (what it adds to the wizard and to Settings), **Done when** (exit criteria).
 - The spec is the source of truth for *what*; this plan is the source of truth for *when*; the design gate's outputs are the source of truth for *how it looks and sounds*. If the planner finds a spec point no milestone covers, it goes to the milestone whose dependencies it shares, and this file is updated.
 - Scope lists are complete for the milestone, not a menu: everything listed is in, everything under "Stretch" is out.
 
 ## Decisions settled in this plan
-1. **Design before code.** Voice, design system and mockups of the core screens are done and signed off (gate D) before any implementation issue is created. Screens that D doesn't cover get a mockup as the first task of the milestone that introduces them.
+1. **Design before code.** Voice, design system and mockups of the core screens are done and signed off (gate D) before any UI issue is created; work with no UI doesn't wait for it. Screens that D doesn't cover get a mockup as the first task of the milestone that introduces them.
 2. **Full scope, no shadow mode.** Jess is built as the complete product, not as a migration of an existing Hermes setup. Shadow mode is removed from both specs: Jess always plans onto its own Jess calendar and task system, and every effect goes through the trust ladder with conservative defaults (ask), so there's nothing to shadow.
 3. **Onboarding is built early, as a framework.** M1 delivers the wizard (a conversation of cards, each step skippable) and its first steps. **Every later milestone that adds something needing setup ships its own onboarding step and its Settings page** in the same milestone. The owner sets up their own instance through the wizard from M1 onward.
 4. **Containers arrive when first needed:** `jess` and `postgres` in M0, `secrets` in M3, `sandbox` and `egress` in M8, `brain` in M9, `home-exit` in M19 (optional), `claude-bridge` in M21. The Compose network layout of [tech §1.2] is designed in M0 so later containers slot in without rework.
@@ -64,14 +64,11 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Mockups** of the core screens, desktop and phone: onboarding wizard (main steps), Today and Inbox, chat, item page, list view, week view, timeline graph, capture review, approval with confidentiality flag, Activity with "why", Connections and secrets, Settings (schedule rules editor, trust, tools), time-off confirmation with the typical-day preview, brain page and search, core facts page, notification.
 
 **Done when:** the voice guide, design system and mockups are signed off by the owner and the co-designer, and stored with the project (docs, or Claude artifacts linked from a project doc), so that every UI issue can point at them.
-**Can run in parallel with D:** the Google setup spike in M0 (research and console setup, not UI).
+**Can run in parallel with D:** everything in M0 that has no UI, and the Google account tests of M4.
 
 ## M0 — Bootstrap and platform
 **Goal:** a repo that builds, tests and ships an empty Jess to a VPS that updates itself safely.
-**Depends on:** D (signed off before issues are created).
-**Spikes first:**
-- **Google setup spike** (long lead; may start during D): `gmail.drafts.create` availability and the send probe; one External app for several personal accounts; refresh-token expiry and publishing status; OAuth redirect to the tailnet (`ts.net`) address [tech §5.1, Backlog]. Results feed M4 and M10.
-
+**Depends on:** D, for its front-end baseline only.
 **Scope:**
 - Bootstrap tasks 1–3 [tech, Bootstrap]: diff fact's FastAPI backend against the owner's FastAPI template and backport; create the `jess` repo from it; onboard it into fact with the CI pipeline adapted from [tech §1.17] to what fact provides.
 - Backend conventions section written after the template update [tech, Backlog].
@@ -147,7 +144,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 
 ## M4 — Google and the calendar mirror
 **Goal:** every calendar from every Google account in one busy view, and a Jess calendar Jess can write safely.
-**Depends on:** M3, Google setup spike.
+**Depends on:** M3, and the Google account tests: tests A to E in [google-setup.md](../research/google-setup.md), done by hand on real accounts. Start test D early, it takes 8 days.
 **Scope:**
 - Google OAuth: External app for personal accounts, Internal app per Workspace, guided setup with screenshots and a test call; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
 - Connections screen v1 (Google only): health (working, expiring, broken), one-tap reconnect, expiry warning cards [features §18b; tech §6.1].
@@ -275,7 +272,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 
 ## M10 — Email, follow-ups and the send list
 **Goal:** Jess reads all mail, triages it, drafts replies in the user's voice, and chases what needs chasing.
-**Depends on:** M9, Google setup spike.
+**Depends on:** M9, and the Google account tests (see M4).
 **Scope:**
 - Gmail: history polling, scope choice in plain words (drafts only default, or drafts and sending), narrowest scopes, **send probe** at connect time (also run by the security self-check); broker blocks `messages.send` and `drafts.send` without a grant or policy [tech §5.1, §1.5, §1.18].
 - Gmail history ids as change markers for skipping unchanged routines [tech §3.1].
