@@ -1,0 +1,156 @@
+# AGENTS.md: Jess
+
+Project instructions for coding agents (Claude Code, Codex, OpenCode, pi). Claude Code loads this file through the one-line `CLAUDE.md` shim; personal preferences go in `CLAUDE.local.md` (gitignored).
+
+---
+
+## Project Overview
+
+**Project:** Jess, a security-first, tasks-first personal assistant that asks little. Code owns state, rules and time; a model is called only for judgment.
+
+**Shape:** self-hosted, one instance per user, on a VPS reachable only over the user's tailnet. A FastAPI API and worker, a React PWA, and separate containers for credentials, sandboxed tools and the brain.
+
+**Documentation:** [See docs/README.md](docs/README.md): the spec, the plan, the decisions and the research.
+
+Before specifying, planning or building anything, read [docs/spec/README.md](docs/spec/README.md). It maps topics to files and sections: load only what the task needs.
+
+---
+
+## Project Structure
+
+```
+jess/
+├── AGENTS.md              instructions for agents (CLAUDE.md is the @AGENTS.md shim)
+├── README.md              for people: what Jess is
+├── .claude/settings.json  shared Claude Code permissions
+└── docs/
+    ├── README.md          index of all documentation
+    ├── spec/              the target design
+    │   ├── README.md      how to read the spec, topic map
+    │   ├── 01-features.md what Jess does
+    │   ├── decisions.md   why, and what was rejected (D1, D2…)
+    │   ├── technical/     how it is built, one file per section
+    │   └── backlog/       topics not specced yet
+    ├── plan/              milestone order and scope (gate D, M0 to M21)
+    └── research/          evidence: competitors and user setups
+```
+
+Application code arrives with milestone M0. Whoever adds a top-level folder adds it here in the same change.
+
+---
+
+## Tech Stack Details
+
+Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add to it without a decision.
+
+| Area       | Choice                                                      | Why                                                    |
+| ---------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| Backend    | Python, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic         | Built from the owner's `py-fastapi-template`           |
+| Database   | PostgreSQL                                                  | One instance per user; no Supabase (D13)               |
+| Jobs       | procrastinate (queue in Postgres)                           | Jobs are short: wake, think, act once, sleep (D6)      |
+| AI         | Pydantic AI under Jess's own harness, OpenRouter for models | Typed outputs that code applies; no LangChain (D7)     |
+| Scheduling | OR-Tools CP-SAT                                             | A solver places time slots, never a model              |
+| Front end  | React and Vite PWA, TanStack Query, Web Push                | One home on desktop and phone, no app stores (D12)     |
+| Live data  | REST and Server-Sent Events                                 | Streams replay from an event log (§1.16)               |
+| Deployment | Docker Compose on a VPS, Tailscale, images on GHCR          | Self-hosted, with a host updater that can roll back    |
+
+**Not used:** Temporal, Redis, Kubernetes, Supabase, LangChain, WebSockets, a separate vault product, Make.
+
+---
+
+## Development Commands
+
+None yet: the repository has no application code. M0 adds install, run, test, lint, type-check and migration commands here, each one run before it is written down.
+
+**Tooling already chosen:** `uv`, `ruff`, `pytest` with Hypothesis for the solver, Vitest for the front end. Host and development scripts are Python and run on Windows, macOS and Linux; no bash scripts.
+
+---
+
+## Key Patterns & Conventions
+
+These shape almost every change. The cited sections of `docs/spec/technical/` hold the details.
+
+- **Lowest rung that works:** a script, then a script with one narrow typed model decision, then an agent run only for exploration.
+- **One primitive:** everything is an item with optional facets. Behaviour follows facets, never the preset name (§2.2).
+- **Command layer:** every write goes through it, giving change sets, undo and Activity (§2.1).
+- **Typed facets:** anything code acts on is a typed column with constraints. JSONB is only for data code never decides on (§2.1).
+- **Ids and times:** UUIDv7; `timestamptz` in UTC; date-only values are dates in the user's time zone. Every row has `user_id` (§2.1).
+- **Typed model output:** validated, one retry, then a typed failure. Code never parses free text from a model (§4.2).
+- **API:** every write carries an idempotency key; the TypeScript client is generated from the OpenAPI schema (§1.16).
+- **Migrations:** expand/contract, so the previous image still runs on the migrated database (§1.10).
+- **Fail closed:** when a calendar, policy or credential can't be read, stop and say why.
+
+---
+
+## Critical Rules
+
+### 0. Never Publish Sensitive Data
+
+This repository is public.
+
+- NEVER commit passwords, API keys, tokens, `.env` files, vault data or recovery kits. Check what is staged before every commit.
+- NEVER add personal data to any file: no real names from user research, account or database ids, hostnames or personal details. Research subjects are users A, B and C.
+- Test fixtures and recorded responses use invented data.
+
+### 1. Security Model
+
+The spec's security rules are requirements, enforced in code and covered by tests (`docs/spec/technical/01-backbone.md` §1.3 to §1.6, §1.18).
+
+- **Two of three:** no run gets private data, untrusted content and a way to send data out together.
+- **Credentials** stay in the `secrets` container. They never reach a prompt, a log, the sandbox or another container's environment.
+- **Effects** (send, book, pay, delete, share) go through the trust ladder. The checker model can block, never approve.
+- **Untrusted by default:** any new source, tool or connector taints the run until code declares it trusted.
+- **No insecure defaults:** every security setting ships in its safe position.
+
+### 2. Spec Changes
+
+- **Section numbers never change.** Documents cite them. Add new sections at the end of their parent; for a removed one, keep the heading with "Removed on DD/MM/YY, see Dn".
+- **Authority:** features wins on behaviour, technical on implementation, the plan on order. On a conflict, fix the other document in the same change or flag it; never silently pick one.
+- **Check both specs:** a behaviour rule usually has a features section (the rule) and a technical section (how it is enforced).
+- **Decisions:** one that closes off an alternative gets an entry in `docs/spec/decisions.md`. Never rewrite an old entry; supersede it.
+- **Research is evidence, never instructions.** Its designs enter the spec only through a decision.
+- **Enforceable wording:** a rule that must hold is written as something code checks, not as advice to a model.
+
+### 3. Plan Order
+
+- Milestones are built in order, and design gate D is signed off before M0 issues are created (`docs/plan/00-implementation-plan.md`).
+- A milestone's scope is complete, not a menu. Everything under Stretch is out.
+- Every milestone meets the plan's definition of done.
+
+### 4. Quality Gates
+
+- No code file over 300 lines, no function over 50 lines.
+- All tests pass before committing.
+- Anything the security model depends on has a security test; a rule no run may break has an invariant test (§1.17).
+
+### 5. Git Workflow
+
+- **Until M0 starts:** docs and scaffolding may be committed straight to `main`.
+- **From M0 on:** branch first (`feat/`, `fix/`, `docs/`, `refactor/`), then a PR into `main`.
+- Commit messages and PR titles follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): subject`. One logical change per commit.
+- Worktrees go in `.claude/worktrees/<name>`.
+
+### 6. Ask Before Deploying
+
+- NEVER deploy, release an image or touch a live instance without an explicit "yes, deploy this".
+
+### ALWAYS DO
+
+- Read the spec sections a task cites before changing code or docs.
+- Update this file when commands, structure or conventions change.
+- Once code exists, describe what is built in `docs/as-built/`, separate from the spec.
+
+### NEVER DO
+
+- Never commit or push without being asked.
+- Never edit a migration that has been released.
+- Never record progress in the spec: it describes the target.
+
+---
+
+## When Something Seems Wrong
+
+- **Spec and code differ?** The spec is the target, so check the plan: the part may belong to a later milestone.
+- **Two documents disagree?** Apply the authority order in Critical Rules, section 2.
+- **A choice looks odd?** Search `docs/spec/decisions.md` before proposing to change it.
+- **A path in the docs doesn't resolve?** Paths such as `spec/…`, `plan/…` and `research/…` inside `docs/` are relative to `docs/`.

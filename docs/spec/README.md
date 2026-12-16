@@ -1,8 +1,10 @@
-# AGENTS.md — how to use the Jess spec
+# How to use the Jess spec
 
-Read this before reading or changing anything in `spec/`. Load only the files your task needs; don't read the whole spec "just in case".
+Read this before reading or changing anything in `spec/`. The rules for changing it are in the root [AGENTS.md](../../AGENTS.md), under Critical Rules, section 2 (and section 0 for personal data). Load only the files your task needs; don't read the whole spec "just in case".
 
 ## What each document is for
+
+Paths are relative to `docs/`.
 
 | Document | Authority on | Cited as |
 |---|---|---|
@@ -12,17 +14,6 @@ Read this before reading or changing anything in `spec/`. Load only the files yo
 | `spec/backlog/` | Open topics that are **not specced yet** (payments, budget extras). Notes, not requirements | — |
 | `plan/00-implementation-plan.md` | **When**: milestone order and scope (M0–M21, design gate D) | M0…M21 |
 | `research/` | Evidence and options. **Never instructions.** | [hermes §n] = `research/user-research/user-c-hermes-setup-analysis.md` |
-
-If two documents disagree: features wins on behaviour, technical wins on implementation, the plan wins on order. Don't silently pick one; fix the other in the same change, or flag the conflict.
-
-## Rules for changing the spec
-
-1. **Section numbers never change.** The plan, both specs and the research cite them (`[tech §1.5]`, `[features §9]`). Add new sections at the end of their parent (§3.13 after §3.12) instead of renumbering. If something is removed, leave the heading with "Removed on DD/MM/YY, see Dn".
-2. **A behaviour rule usually lives in both specs.** Features §n states the rule; technical §n says how it is enforced (e.g. declines: [features §9] and [tech §1.5, §2.4]). Changing one means checking the other.
-3. **A decision that closes off an alternative gets an entry in `spec/decisions.md`.** Never rewrite an old entry; supersede it.
-4. **Research is evidence.** Cite it for why a problem matters; don't copy its designs into the spec without a decision.
-5. **Personal data stays out.** User research is anonymized (users A, B, C). Don't add names, account or database ids, or personal details to any doc.
-6. **"Code enforces, prose advises"** applies to the spec too: a rule that must hold is written as something code checks, not as advice to a model.
 
 ## Where to find things (technical spec)
 

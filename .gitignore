@@ -1,0 +1,44 @@
+# Secrets and instance data (the repository is public)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Front end
+node_modules/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Local files
+.tmp/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Agents
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/

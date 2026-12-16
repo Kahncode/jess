@@ -1,0 +1,36 @@
+# Documentation
+
+Where everything is. Paths written as `spec/…`, `plan/…` or `research/…` inside these documents are relative to this folder.
+
+| Folder                                  | Holds                                                                      | Read it                                          |
+| --------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------ |
+| [spec/](spec/README.md)                 | The target design: features, technical spec, decisions, unspecced topics   | First; its README maps each topic to its section |
+| [plan/](plan/00-implementation-plan.md) | Milestone order and scope: design gate D, then M0 to M21                   | To know when something is built                  |
+| research/                               | Evidence behind the design, dated and not kept current. Never instructions | When the spec cites it                           |
+
+Two conventions are deliberate here: reasons live in one log, [spec/decisions.md](spec/decisions.md), and the milestone plan lives in the repository. Issues are created from the plan.
+
+## Research
+
+| File                                          | About                                                          |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| [00-summary.md](research/00-summary.md)       | Summary of the competitor research; start here                 |
+| [code-critique.md](research/code-critique.md) | Jess's spec compared with the code of nod, Hermes and OpenClaw |
+| [themes.md](research/themes.md)               | Patterns across products and published research                |
+| [nod.md](research/nod.md)                     | nod (n8n), including a source-code review                      |
+| [hermes.md](research/hermes.md)               | Hermes Agent (Nous Research), including a source-code review   |
+| [openclaw.md](research/openclaw.md)           | OpenClaw, including a source-code review                       |
+| [dots.md](research/dots.md)                   | Dots (OpenAI)                                                  |
+| [duet.md](research/duet.md)                   | Claude Duet (Anthropic), and OpenDuet / OpenMuse (CopilotKit)  |
+| [grokbot.md](research/grokbot.md)             | Grok Bot (xAI)                                                 |
+| [muse-town.md](research/muse-town.md)         | Meta Muse and Town, in brief                                   |
+| [saner.md](research/saner.md)                 | Saner.ai                                                       |
+| [others.md](research/others.md)               | Short profiles of other products                               |
+
+Anonymized analyses of real setups:
+
+| File                                                                                      | About                                                   |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| [user-a-agent-second-brain.md](research/user-research/user-a-agent-second-brain.md)       | User A: agent and second brain                          |
+| [user-b-system-audit.html](research/user-research/user-b-system-audit.html)               | User B: audit of an AI assistant setup                  |
+| [user-c-hermes-setup-analysis.md](research/user-research/user-c-hermes-setup-analysis.md) | User C: Hermes setup, cited in the specs as [hermes §n] |

@@ -1,0 +1,14 @@
+# Text files are LF in the repository and check out with the platform's line endings
+* text=auto
+# Read inside Linux containers or on the host: LF everywhere
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+# Images
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
+*.gif filter=lfs diff=lfs merge=lfs -text
+*.webp filter=lfs diff=lfs merge=lfs -text
