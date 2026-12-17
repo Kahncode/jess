@@ -53,11 +53,11 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Voice guide** (Jess speaking as itself; distinct from drafts written in the user's voice):
   - Principles: terse, lead with the answer, numbers first, no personality or role-play by default, never shaming, "asks little" [features §1–2; [decisions.md](../spec/decisions.md) §Visual direction].
   - Patterns with examples for: replies and "stopped because…" (including "stopped because you declined…"), decision cards (each template), approval cards (including the confidentiality flag and "this changed since you approved, approve again?"), notifications (each of the five kinds), briefings and wraps, onboarding steps, empty states ("nothing needs you"), errors and failures (one alert per incident), undo lines, Activity entries, missed-while-offline cards.
-  - Locale: DD/MM/YY, 24-hour clock, European time zones; English UI; how plain-language rules and windows are phrased back.
+  - Locale: English UI; dates, times, amounts and the first day of the week in the browser's locale (D49); how plain-language rules and windows are phrased back.
   - Word list: the user-facing terms from the glossary [tech, Glossary] and which internal terms never appear in the UI.
 - **Design system:**
   - Tokens, type, spacing and motion: settled in [DESIGN.md](../design/DESIGN.md) (D37, D43 to D45).
-  - Components: decision card templates (choose, approve, confirm, fill in), commit bar, approval card, item row, item page parts, chat message with "show work", capture review card, inbox card, budget meter, space switcher, Jess bar with mic, week-view blocks (Google colours, outlined Jess blocks, hatched travel, window bands, trip and time-off bands, slack strip), timeline-graph nodes and edges, connection health row, secure secret field, notification, fact confidence marker (stated / inferred / claimed).
+  - Components: decision card templates (choose, approve, confirm, fill in), approval card, item row, item page parts, chat message with "show work", capture review card, inbox card, budget meter, space switcher, Jess bar with mic, week-view blocks (Google colours, outlined Jess blocks, hatched travel, window bands, trip and time-off bands, slack strip), timeline-graph nodes and edges, connection health row, secure secret field, notification, fact confidence marker (stated / inferred / claimed).
   - Logo (the android, on the right of the header, D37), wordmark (lowercase "jess") and app icon, with a version that reads at 16 px.
   - Desktop and phone rules (day view on the phone, what collapses).
   - Recorded so the front end can implement it as tokens and a component library in M0–M1.
@@ -94,13 +94,13 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - API: REST with idempotency keys on every write; one SSE events stream per open app; OpenAPI → generated TypeScript client with TanStack Query [tech §1.16].
 - Presets as UI over facets (task, project, goal, objective, routine, follow-up); state vs status; origin immutable [features §3; tech §2.2].
 - App shell: list view (basic filters), item page (body, update log, comments), Activity, Settings, space switcher; desktop first, usable on the phone [features §19b].
-- **Decision cards:** typed templates (choose, approve, confirm, fill in) rendered by fixed React components; expiry defaulting to no; batched answers in IndexedDB with the commit bar, auto-commit on leaving the screen, undo; answers applied by code where possible [features §9b; tech §1.16, §2.4 `decisions`].
+- **Decision cards:** typed templates (choose, approve, confirm, fill in) rendered by fixed React components; expiry defaulting to no; one-tap answers with undo, queued in IndexedDB while offline; answers applied by code where possible [features §9b; tech §1.16, §2.4 `decisions`].
 - Inbox (cards waiting for you), shown in-app only.
 - Offline: app shell and last-seen Today and Inbox read-only; queued decision answers [tech §1.16] (capture queue in M7).
 - Updater **ask mode**: approval card in the app [tech §1.10].
 
 **Onboarding and settings:** the wizard framework (card-based steps, skippable, resumable, re-enterable from Settings); steps: sign in with passkey, "you" core (name, home place, home time zone), what to help with (work and/or personal, life areas as labels) [features §4b]. Settings: spaces, labels, update mode.
-**Done when:** a user completes the first wizard steps on a fresh instance, creates projects and tasks in both spaces, undoes a bulk change, and answers a batch of cards offline that commit when back online.
+**Done when:** a user completes the first wizard steps on a fresh instance, creates projects and tasks in both spaces, undoes a bulk change, and answers several cards offline that apply when back online.
 
 ## M2 — Time engine
 **Goal:** anything can have a next wake time, and routines run exactly once, on time or knowingly late.

@@ -117,7 +117,7 @@ What's acceptable during time off differs for every person and every trip (a ski
 - Table: `time_off` (start, end, description, typed rules, profile used) and `time_off_profiles` (name, description, typed rules).
 
 ### 3.12 Notifications
-- **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; a reminder you explicitly asked for; your check-in times; a working session with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
+- **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time or on a condition (§3.3); your check-in times; a working session with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
 - **Gate in code**, applied to every candidate notification:
   1. **Time off** (§3.11): only what the period's rules let through.
   2. **Quiet hours** (outside your personal and work windows, in your current zone, §3.10): held until they end, except explicit reminders and critical failures.

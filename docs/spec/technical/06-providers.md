@@ -35,7 +35,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Opening the brain on your laptop (Obsidian):**
   - **One-time pairing:** install Syncthing on your laptop and pair it with your Jess server (a QR code or device ID in Settings → Laptop sync), over the tailnet. On the server, Syncthing runs on the host as the `jess` user (§1.2, §1.14) and shares only `brain/`; `jess` configures it through Syncthing's API.
   - Open the synced folder in Obsidian; edits flow both ways within seconds. Also works with Obsidian on Android (iOS is harder).
-  - The Jess app itself offers search, a page view and "ask Jess to fix this" [features §16], so Obsidian is optional.
+  - The Jess app has its own file browser, with search, editing and history [features §16], so Obsidian is optional.
 - **Outside edits are safe:**
   - A file watcher on the server notices any change that didn't come from Jess, commits it as "outside edit", and re-indexes. Git history keeps every version.
   - Jess never blindly overwrites: before writing a page it checks the file hasn't changed since it read it; if it has, it re-reads and re-applies its change.

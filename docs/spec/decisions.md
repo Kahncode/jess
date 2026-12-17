@@ -169,6 +169,21 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* a simplified flat head, the ear with a tick, the letter j, a tick alone; the whole logo (the face is too small); the head on its disc (pale corners on dark backgrounds).
 *Became:* [DESIGN.md](../design/DESIGN.md), App icon.
 
+**D47. One tap answers, and leaving a screen never does anything.** (17/12/26) An option applies at once, with Undo. What leaves Jess waits 10 seconds after the yes, with Undo. Questions and approvals use different keys.
+*Why:* the spec collected taps and submitted them on a button or on leaving the screen. That cost an extra click every time, and leaving could have sent an approved email.
+*Rejected:* a bar with "Submit 3 answers"; submitting on leaving; one key for both questions and approvals.
+*Became:* [features §9b], [tech §1.16].
+
+**D48. No generated interface.** (17/12/26) Frames, card templates, notification reasons and built-in rule kinds are fixed in code. Rows come from data: tasks, connections, the actions each connection offers, what the user asked for. Jess writes only text, as Markdown.
+*Why:* the same task page works for a phone call and for a boiler comparison, and code can check what it renders. New kinds of things arrive as data, with no new screen.
+*Rejected:* pages a model lays out for each project; a hand-kept list of every action and alert.
+*Became:* [features §9b], [tech §2.6], [DESIGN.md](../design/DESIGN.md).
+
+**D49. Dates, times and amounts follow the browser's locale.** (17/12/26) A setting can override the region.
+*Why:* the browser already knows, and it doesn't change when the user travels; only the time zone does. The override is for a browser set to American English by someone who doesn't want American dates: a web page can't read the system's own date format, only the browser's language.
+*Rejected:* DD/MM/YY and a 24-hour clock written into the code; taking the region from the home address.
+*Became:* [features §19b], [tech §1.16], [voice.md](../brand/voice.md).
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

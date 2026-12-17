@@ -13,7 +13,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 **`items`**, one table for every preset:
 - **Identity:** `id`, `space_id`, `parent_id` (*contains*), `title`, `body` (markdown, rewritten over time), `preset`.
 - **Lifecycle:** `state` (candidate / active / archived), separate from `status` (not started, planned, in progress, waiting, done, paused, dropped).
-- **Facets as columns:** `priority`, `owner`, `done_kind` (finite / ongoing), `due`, `estimate_min`, `mode`, `place_id`, `splittable`, `fixed`, `time_box`, `review_rhythm`.
+- **Facets as columns:** `priority`, `owner`, `done_kind` (finite / ongoing), `due`, `estimate_min`, `mode`, `place_id`, `splittable`, `fixed`, `time_box`, `review_rhythm`, `jess_paused` (no work, chasing or reminders from Jess on this item).
 - **Origin (immutable):** `origin_kind` (you, Jess breakdown, extracted, import), `origin_ref` (for extracted items, the source segment it came from, §2.9), `tainted`. Later links to sources (an item updated or supported by another source) go in `source_links`.
 
 **Hierarchy:** at most one parent per item, so *contains* forms a tree and progress rolls up simply. Anything cross-cutting uses *serves*. Links work across spaces.
@@ -50,7 +50,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | `run_sources` | Provenance: which items, brain pages, threads and files each run loaded (confidentiality check, §1.5) |
 | `tool_calls` | Each tool call: arguments and result summary |
 | `effects` | Side-effect journal: idempotency key, action, recipients, grant used, fence token, outcome (`done`, `failed`, `uncertain`) |
-| `decisions` | Decision cards: template, payload, decide-by, expiry, answer, batch, the run to resume |
+| `decisions` | Decision cards: template, payload, decide-by, expiry, answer, the run to resume |
 | `approval_grants` | Single-use grants bound to an exact action and, for existing targets, the target's version at approval time (mirrored in `secrets`) |
 | `declines` | A plain "no": action kind, target, time; cleared by your next message (§1.5) |
 | `issues` | Matters Jess has raised: fingerprint (matter key), the material state it was raised with, status (open / dismissed / resolved); a dismissed issue reopens only on a material change [features §9] |
@@ -65,9 +65,9 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 
 ### 2.6 Working agreement and spaces
 - `users`, `spaces` (name, default windows, accounts attached).
-- `trust_rules`: action × space → ask / tell / silent, with its ceiling.
+- `trust_rules`: connection × action × space → ask / tell / silent, with its ceiling. The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later.
 - `agreement_docs` with revisions ("how to work with me", method, optional soul file), each with a size cap, and `agreement_fields` (structured fields extracted from them, which code acts on).
-- `settings`: instance settings including update mode, notification cap, home place and home time zone.
+- `settings`: instance settings including update mode, notification cap, home place, home time zone, locale last reported by the app, an optional region override for formats, and keyboard shortcuts.
 - Windows, scheduling rules, rule strengths, focus, trips, time off and time-engine tables: §3.
 
 ### 2.7 Undo

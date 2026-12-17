@@ -30,6 +30,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 ## 13. Follow-ups and the send list
 
 - Follow-ups are items with conditions ("chase if no reply by Friday").
+- **What you're waiting on stays quiet until it has waited too long:** past its nudge date, or past the time that person usually takes (a week if Jess doesn't know). Then it is one question, with the follow-up already written: send it, change it, or wait longer. Until then it is a view, not something on Today.
 - When Jess can't act itself, it prepares and hands off: e.g. a WhatsApp message drafted, one tap opens it ready to send.
 - Hand-offs are batched into a **send list** delivered at a time you choose.
 
