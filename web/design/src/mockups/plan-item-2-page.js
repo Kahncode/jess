@@ -29,8 +29,8 @@
     const path = points.map(([w, v], i) => `${i ? 'L' : 'M'}${x(w)} ${y(v)}`).join('');
     const rule = v => `<path d="M34 ${y(v)}H626" stroke="var(--line)"/><text x="26" y="${y(v) + 5}" text-anchor="end">${v}</text>`;
     const months = [['Oct', 0], ['Dec', 8.7], ['Feb', 17.4], ['Apr', 26], ['Jun', 34.8]].map(([m, w]) => `<text x="${x(w)}" y="198">${m}</text>`).join('');
-    const dots = points.map(([w, v]) => `<circle cx="${x(w)}" cy="${y(v)}" r="4" fill="var(--terracotta)"/>`).join('');
-    return `<svg class="p-chartline" viewBox="0 0 640 204" role="img" aria-label="${now}, ${goal}">${[0, 5, 10].map(rule).join('')}${months}<path d="M${x(lw)} ${y(lv)}L${x(39)} ${y(target)}" stroke="var(--ink-muted)" stroke-width="2" stroke-dasharray="5 6"/><path d="${path}" stroke="var(--terracotta)" stroke-width="2.5"/>${dots}<circle cx="${x(39)}" cy="${y(target)}" r="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><text class="strong" x="${x(lw) + 10}" y="${y(lv) + 18}">${now}</text><text class="strong" x="${x(39) - 12}" y="${y(target) - 10}" text-anchor="end">${goal}</text></svg>`;
+    const dots = points.map(([w, v]) => `<circle cx="${x(w)}" cy="${y(v)}" r="4" fill="var(--accent)"/>`).join('');
+    return `<svg class="p-chartline" viewBox="0 0 640 204" role="img" aria-label="${now}, ${goal}">${[0, 5, 10].map(rule).join('')}${months}<path d="M${x(lw)} ${y(lv)}L${x(39)} ${y(target)}" stroke="var(--ink-muted)" stroke-width="2" stroke-dasharray="5 6"/><path d="${path}" stroke="var(--accent)" stroke-width="2.5"/>${dots}<circle cx="${x(39)}" cy="${y(target)}" r="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><text class="strong" x="${x(lw) + 10}" y="${y(lv) + 18}">${now}</text><text class="strong" x="${x(39) - 12}" y="${y(target) - 10}" text-anchor="end">${goal}</text></svg>`;
   }
 
   const edit = '<button class="btn sm">Edit</button>';

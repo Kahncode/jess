@@ -20,7 +20,7 @@ def test_contrast_matches_wcag_extremes() -> None:
     assert contrast("#9c5a3c", "#9c5a3c") == 1
 
 
-def test_a_low_contrast_pair_is_reported_for_its_theme_only() -> None:
+def test_a_low_contrast_pair_is_reported_for_its_mode_only() -> None:
     tokens = {
         "color": {"a": {"light": "#000000", "dark": "#777777"}, "b": {"light": "#ffffff", "dark": "#888888"}},
         "contrast": [{"what": "Text", "front": "a", "back": "b", "min": 4.5}],

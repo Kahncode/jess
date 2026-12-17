@@ -4,7 +4,7 @@
 .mock-nav div { display: grid; gap: 2px; }
 .mock-nav a { color: var(--ink); text-decoration: none; font-size: 14px; line-height: 20px; padding: 6px 10px; border-radius: var(--radius); }
 .mock-nav a:hover { background: var(--paper-sunken); }
-.mock-nav a[aria-current="page"] { background: var(--terracotta-soft); font-weight: 600; }
+.mock-nav a[aria-current="page"] { background: var(--accent-soft); font-weight: 600; }
 .mock-nav .label { padding: 0 10px 4px; }
 .mock-main { padding: 24px 32px 96px; display: grid; gap: 24px; align-content: start; min-width: 0; border-left: 1px solid var(--line); }
 .mock-tools { gap: 12px; }
@@ -36,7 +36,7 @@
 .mock-page:has([data-origin]) #mock-legend { display: inline; }
 .o-fixed, [data-from="fixed"] { --origin: var(--ink-muted); }
 .o-setup, [data-from="setup"] { --origin: var(--status-done); }
-.o-jess, [data-from="jess"] { --origin: var(--terracotta); }
+.o-jess, [data-from="jess"] { --origin: var(--accent); }
 [data-origin] [data-from] { position: relative; outline: 2px dashed var(--origin); outline-offset: 3px; border-radius: 2px; }
 [data-origin] [data-from]::before { position: absolute; right: 0; top: -12px; z-index: 3; }
 [data-origin] [data-from="fixed"]::before { content: "Fixed"; }

@@ -86,19 +86,19 @@ function buildTokens() {
   $('#type').innerHTML = [['h1', 'Title', 'text-title', 'Besley 600'], ['h2', 'Section', 'text-section', 'Besley 600'], ['h3', 'Question', 'text-question', 'Besley 600'], ['p', 'Body', 'text-body', 'Source Sans 3'], ['p class="small"', 'Small', 'text-small', 'Source Sans 3']].map(([tag, name, size, font]) => `<div><span class="small muted">${name} · ${TOKENS.shared[size]} · ${font}</span><${tag}>Nothing needs you before 18:00.</${tag.split(' ')[0]}></div>`).join('');
 }
 
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  document.querySelectorAll('#theme button').forEach(b => b.setAttribute('aria-pressed', b.value === theme));
-  document.querySelectorAll('[data-light]').forEach(e => { e.textContent = e.dataset[theme]; });
+function setMode(mode) {
+  document.documentElement.dataset.mode = mode;
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.value === mode));
+  document.querySelectorAll('[data-light]').forEach(e => { e.textContent = e.dataset[mode]; });
   const light = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const rows = TOKENS.contrast.map(p => { const [a, b] = [p.front, p.back].map(n => light(TOKENS.color[n][theme])).sort((x, y) => y - x); return `<tr><td>${p.what}</td><td class="num">${((a + 0.05) / (b + 0.05)).toFixed(2)}</td><td class="num muted">${p.min}</td></tr>`; });
-  $('#contrast').innerHTML = `<tr><th>Contrast, this theme</th><th>Measured</th><th>Needs</th></tr>${rows.join('')}`;
+  const rows = TOKENS.contrast.map(p => { const [a, b] = [p.front, p.back].map(n => light(TOKENS.color[n][mode])).sort((x, y) => y - x); return `<tr><td>${p.what}</td><td class="num">${((a + 0.05) / (b + 0.05)).toFixed(2)}</td><td class="num muted">${p.min}</td></tr>`; });
+  $('#contrast').innerHTML = `<tr><th>Contrast, this mode</th><th>Measured</th><th>Needs</th></tr>${rows.join('')}`;
 }
 
 function onClick(event) {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.closest('#theme')) setTheme(button.value);
+  if (button.closest('#mode')) setMode(button.value);
   else if (button.id === 'reset') buildToday();
   else if (button.dataset.play) playMoment(Number(button.dataset.play));
   else if (button.closest('.seg')) button.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
@@ -113,7 +113,7 @@ function start() {
   $('#parts').innerHTML = PARTS.map(([name, html]) => `<div class="col" style="gap:8px"><span class="label">${name}</span>${html}</div>`).join('');
   $('#moments').innerHTML = MOMENTS.map(([name, text, stage], i) => `<div class="card"><div class="stage" data-stage="${i}">${stage()}</div><div><h3>${name}</h3><p class="muted">${text}</p></div><div class="row"><button class="btn sm" data-play="${i}">${icon('play')}Play</button></div></div>`).join('');
   buildTokens();
-  setTheme('light');
+  setMode('light');
   buildToday();
   const seen = new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach(e => { seen.unobserve(e.target); setTimeout(() => playMoment(Number(e.target.dataset.stage)), still ? 0 : 300); }), { threshold: 0.9 });
   document.querySelectorAll('[data-stage]').forEach(stage => seen.observe(stage));

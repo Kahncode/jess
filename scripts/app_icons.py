@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["pillow>=11", "numpy>=2"]
 # ///
-"""Make the app icons from the logo's two masks and the light theme's colors.
+"""Make the app icons from the logo's two masks and light mode's colors.
 
 `uv run scripts/app_icons.py` writes `web/design/icons/`. `--check` writes nothing and exits 1 when an icon is missing
 or no longer matches its source. The icon is the logo itself, cropped to the head, with the disc's color run to the edges.
@@ -66,13 +66,13 @@ def render(size: int, crop: tuple[float, float, float], colors: dict[str, np.nda
     outside &= ~np.asarray(body)
     fill = shrink(np.where(outside, 1, cut(accent, left, top, side)), size)
     pencil = np.clip(shrink(cut(line, left, top, side), size) * (SMALL_GAIN if size <= SMALL else 1), 0, 1)
-    pixels = (colors["paper-raised"] * (1 - fill) + colors["terracotta"] * fill) * (1 - pencil) + colors["ink"] * pencil
+    pixels = (colors["paper-raised"] * (1 - fill) + colors["accent"] * fill) * (1 - pencil) + colors["ink"] * pencil
     return Image.fromarray(pixels.round().astype(np.uint8))
 
 
 def build_icons() -> dict[str, Image.Image]:
     tokens = json.loads((DESIGN / "tokens.json").read_text(encoding="utf-8"))["color"]
-    colors = {name: np.array(list(bytes.fromhex(tokens[name]["light"][1:])), float) for name in ("paper-raised", "terracotta", "ink")}
+    colors = {name: np.array(list(bytes.fromhex(tokens[name]["light"][1:])), float) for name in ("paper-raised", "accent", "ink")}
     icons = {name: render(size, HEAD, colors) for name, size in SIZES.items()}
     return {**icons, "icon-maskable-512.png": render(512, MASKABLE, colors)}
 

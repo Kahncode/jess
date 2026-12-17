@@ -1,6 +1,6 @@
 /* Every day: Today, Inbox, chats, approvals, capture, notifications. */
 .d-head { display: flex; gap: 8px 24px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
-.d-link { white-space: nowrap; color: var(--terracotta-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+.d-link { white-space: nowrap; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
 .d-list { display: grid; }
 .d-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 0; border: 0 solid var(--line); border-top-width: 1px; min-height: var(--control); color: inherit; text-decoration: none; text-align: left; font: inherit; background: none; width: 100%; }
 .d-row:first-child, .label + .d-row { border-top-color: transparent; }
@@ -46,7 +46,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-side h1, .d-side .label, .d-side > p, .d-side > .row { padding-inline: 8px; }
 [data-list] .d-row { padding: 7px 8px; border-top: 0; border-radius: var(--radius); }
 [data-list] .d-row:hover { background: var(--paper-sunken); }
-[data-list] .d-row[aria-current="true"] { background: var(--terracotta-soft); }
+[data-list] .d-row[aria-current="true"] { background: var(--accent-soft); }
 [data-list] .d-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone [data-list] { display: grid; gap: 14px; }
 .d-keys kbd { margin-right: 3px; }
@@ -63,7 +63,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-fit { display: grid; align-content: start; }
 .d-fit-day { display: grid; gap: 4px; margin-top: 8px; }
 .d-fit-day > div { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px; padding: 5px 8px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper-raised); font-size: 14px; line-height: 20px; }
-.d-fit-day .on { border: 1.5px dashed var(--terracotta); }
+.d-fit-day .on { border: 1.5px dashed var(--accent); }
 .d-change { display: grid; gap: 6px; }
 .d-back { justify-self: start; display: inline-flex; gap: 6px; align-items: center; min-height: 32px; }
 .d-band { display: flex; gap: 10px; align-items: center; background: var(--paper-sunken); border-radius: var(--radius); padding: 10px 14px; }
@@ -79,7 +79,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-panel { border-left: 1px solid var(--line); padding: 24px; display: grid; gap: 28px; align-content: start; overflow-y: auto; background: var(--paper-raised); }
 .d-chat { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: start; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius); padding: 8px; cursor: pointer; }
 .d-chat:hover { background: var(--paper-sunken); }
-.d-chat[aria-current="true"] { background: var(--terracotta-soft); }
+.d-chat[aria-current="true"] { background: var(--accent-soft); }
 .d-chat .dot { margin-top: 7px; }
 .d-chat b { font-weight: 600; }
 .d-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

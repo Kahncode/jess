@@ -27,7 +27,7 @@ th { color: var(--ink-muted); }
 .phone h1 { font-size: 24px; line-height: 30px; }
 .phone nav { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--paper-raised); border-top: 1px solid var(--line); font-size: 13px; line-height: 16px; text-align: center; }
 .phone nav a { padding: 8px 0 10px; color: var(--ink-muted); display: grid; justify-items: center; gap: 4px; }
-.phone nav a.on { color: var(--terracotta-ink); font-weight: 600; }
+.phone nav a.on { color: var(--accent-ink); font-weight: 600; }
 .phone nav .icon { width: 20px; height: 20px; }
 .clear { text-align: center; display: grid; justify-items: center; gap: 8px; padding: 24px 0; }
 .add { display: flex; gap: 8px; }
@@ -35,7 +35,7 @@ th { color: var(--ink-muted); }
 .me { justify-self: end; max-width: 80%; background: var(--paper-sunken); border-radius: var(--radius); padding: 10px 14px; }
 summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
 .toggle { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; font-size: 14px; color: var(--ink-muted); }
-.toggle input { accent-color: var(--terracotta); width: 16px; height: 16px; margin: 0; }
+.toggle input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 .app-icon { display: block; border-radius: 22%; background: center / 100% no-repeat; }
 .app-icon.s180 { width: 180px; height: 180px; background-image: url(../icons/icon-180.png); }
 .app-icon.s48 { width: 48px; height: 48px; background-image: url(../icons/icon-48.png); }
