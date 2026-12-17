@@ -1,0 +1,108 @@
+/* Every day: Today, Inbox, chats, approvals, capture, notifications. */
+.d-head { display: flex; gap: 8px 24px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.d-link { white-space: nowrap; color: var(--terracotta-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+.d-list { display: grid; }
+.d-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 0; border: 0 solid var(--line); border-top-width: 1px; min-height: var(--control); color: inherit; text-decoration: none; text-align: left; font: inherit; background: none; width: 100%; }
+.d-row:first-child, .label + .d-row { border-top-color: transparent; }
+.d-row > .icon { color: var(--ink-muted); align-self: start; margin-top: 4px; }
+button.d-row, a.d-row { cursor: pointer; }
+.d-plain { grid-template-columns: minmax(0, 1fr) auto; }
+.d-event { display: grid; grid-template-columns: 24px 46px 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; min-height: var(--control); }
+.d-event .icon { margin-left: 4px; color: var(--ink-muted); }
+.d-sec { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.d-stack { display: grid; gap: 24px; align-content: start; min-width: 0; }
+.d-empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 32px 0; }
+.d-add { display: flex; gap: 8px; }
+.d-add .field { flex: 1; }
+.phone .d-dock { position: sticky; bottom: 0; z-index: 2; }
+.d-day h2 { width: max-content; max-width: 100%; }
+
+.phone .opts.across:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1fr); }
+
+/* Answers on one tap */
+.d-said { display: flex; gap: 10px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 8px 7px 14px; min-height: 48px; }
+kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--radius-mark); padding: 0 5px; background: var(--paper-raised); }
+.opt kbd { margin-left: auto; }
+.opt .small + kbd { margin-left: 0; }
+.btn.primary kbd { background: none; color: inherit; border-color: currentColor; opacity: 0.7; }
+.approval .opt, .approval .btn { transition: none; }
+.d-text { display: grid; min-width: 0; }
+.d-pre { white-space: pre-line; }
+.d-kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
+.d-kv dt { color: var(--ink-muted); }
+.d-kv dd { margin: 0; }
+.d-sec > h3 { font-size: 16px; }
+
+/* Today */
+.d-three { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.8fr); gap: 40px; align-items: start; }
+.d-ask { color: inherit; text-decoration: none; gap: 6px; }
+.d-ask:hover { border-color: var(--ink-muted); }
+
+/* Inbox: a list, and a pane with the question and what it is based on */
+.app > .body.full { gap: 0; }
+.d-inbox { display: grid; grid-template-columns: 380px minmax(0, 1fr); height: 710px; }
+.d-band + .d-inbox { height: 669px; }
+.d-side { border-right: 1px solid var(--line); padding: 20px 12px; display: grid; gap: 14px; align-content: start; overflow-y: auto; }
+.d-side h1, .d-side .label, .d-side > p, .d-side > .row { padding-inline: 8px; }
+[data-list] .d-row { padding: 7px 8px; border-top: 0; border-radius: var(--radius); }
+[data-list] .d-row:hover { background: var(--paper-sunken); }
+[data-list] .d-row[aria-current="true"] { background: var(--terracotta-soft); }
+[data-list] .d-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone [data-list] { display: grid; gap: 14px; }
+.d-keys kbd { margin-right: 3px; }
+.d-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.d-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.d-item { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; padding: 24px 32px; align-items: start; }
+.d-context { display: grid; gap: 24px; }
+.d-foot { display: flex; gap: 24px; align-items: center; min-height: 69px; padding: 10px 32px; border-top: 1px solid var(--line); }
+.d-keys { white-space: nowrap; }
+.phone .d-item { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 24px; }
+.phone [data-said]:empty, .phone [data-list][hidden], [data-pane][hidden], [data-view][hidden] { display: none; }
+.phone .d-said { box-shadow: var(--shadow-popover); }
+.d-fits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.d-fit { display: grid; align-content: start; }
+.d-fit-day { display: grid; gap: 4px; margin-top: 8px; }
+.d-fit-day > div { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px; padding: 5px 8px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper-raised); font-size: 14px; line-height: 20px; }
+.d-fit-day .on { border: 1.5px dashed var(--terracotta); }
+.d-change { display: grid; gap: 6px; }
+.d-back { justify-self: start; display: inline-flex; gap: 6px; align-items: center; min-height: 32px; }
+.d-band { display: flex; gap: 10px; align-items: center; background: var(--paper-sunken); border-radius: var(--radius); padding: 10px 14px; }
+.app .d-band { border-radius: 0; padding-inline: 24px; border-bottom: 1px solid var(--line); }
+
+/* Chats: list, conversation, what it makes */
+.d-chats { display: grid; grid-template-columns: 300px minmax(0, 1fr) 460px; height: 710px; }
+.d-chats.d-no-panel { grid-template-columns: 300px minmax(0, 1fr); }
+.d-talk { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.d-read { max-width: 720px; margin: auto; padding: 24px 32px; display: grid; gap: 20px; }
+.d-composer { padding: 12px 32px 20px; border-top: 1px solid var(--line); }
+.d-composer .field { max-width: 656px; margin: auto; }
+.d-panel { border-left: 1px solid var(--line); padding: 24px; display: grid; gap: 28px; align-content: start; overflow-y: auto; background: var(--paper-raised); }
+.d-chat { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: start; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius); padding: 8px; cursor: pointer; }
+.d-chat:hover { background: var(--paper-sunken); }
+.d-chat[aria-current="true"] { background: var(--terracotta-soft); }
+.d-chat .dot { margin-top: 7px; }
+.d-chat b { font-weight: 600; }
+.d-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-says { display: grid; gap: 8px; justify-items: start; }
+.d-doodle { position: static; flex: none; }
+
+/* Approval */
+.approval .d-mail { white-space: pre-line; background: var(--paper-sunken); border-radius: var(--radius-mark); padding: 10px 12px; }
+.approval .was { text-decoration: line-through; color: var(--ink-muted); }
+
+/* Capture */
+.popover.d-sheet { top: 52px; right: 96px; width: 460px; padding: 16px; gap: 12px; }
+.d-write { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; width: 100%; resize: vertical; min-height: 128px; }
+.d-wave { display: flex; gap: 12px; align-items: center; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.d-wave .pencil { position: static; flex: 1; width: 0; min-width: 0; height: 36px; }
+.d-found { position: relative; }
+.d-found.skipped .name { color: var(--ink-muted); }
+
+/* Notifications */
+.d-lock { padding: 32px 0 8px; display: grid; gap: 20px; }
+.d-time { text-align: center; font: 600 64px/68px var(--font-heading); font-variant-numeric: tabular-nums; }
+.d-push { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 12px; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 12px; }
+.d-push .app-icon { width: 36px; height: 36px; grid-row: span 2; }
+.d-push > :last-child { grid-column: 2 / -1; }
+.d-kinds { display: grid; gap: 20px; }
+.d-kinds > div { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 32px; align-items: center; max-width: 920px; }

@@ -71,7 +71,11 @@ h3 { font-size: 17px; line-height: 24px; }
 .opt .small { margin-left: auto; }
 .opt[aria-pressed="true"] { background: var(--terracotta-soft); border-color: var(--terracotta-ink); }
 .opt[aria-pressed="true"] i { border-color: var(--terracotta); }
-.answers { display: flex; gap: 12px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 8px 8px 8px 16px; }
+.undo-line { display: flex; gap: 12px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 8px 8px 8px 16px; }
+
+/* After a press, for one beat: the pressed one is marked, the others step back. */
+.picked > :not(.chosen) { opacity: 0.4; }
+.btn.chosen { background: var(--terracotta-soft); border-color: var(--terracotta-ink); color: var(--ink); }
 
 /* Approval: this frame is reserved. Nothing that renders model text or outside content may use it. */
 .approval { background: var(--paper-raised); border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; }

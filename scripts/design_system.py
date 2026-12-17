@@ -1,8 +1,9 @@
 """Build the design system's CSS and preview page from `web/design/tokens.json`.
 
-`uv run scripts/design_system.py` writes `web/design/tokens.css` (every token, light and dark) and
-`web/design/index.html` (the preview: one self-contained file made from `src/`, `assets/` and `icons/`).
-`--check` writes nothing and exits 1 when either file is out of date. Both fail when a contrast pair is too low.
+`uv run scripts/design_system.py` writes `web/design/tokens.css` (every token, light and dark),
+`web/design/index.html` (the preview of the system) and `web/design/mockups.html` (the screens). Both pages are
+self-contained, made from `src/`, `assets/` and `icons/`.
+`--check` writes nothing and exits 1 when a file is out of date. Both fail when a contrast pair is too low.
 """
 
 import argparse
@@ -13,9 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN = ROOT / "web" / "design"
+SOURCE = DESIGN / "src"
 THEMES = ("light", "dark")
 MIME = {".woff2": "font/woff2", ".webp": "image/webp", ".png": "image/png"}
-SCRIPTS = ("pencil.js", "moments.js", "screens.js", "page.js")
 
 
 def build_css(tokens: dict) -> str:
@@ -56,24 +57,42 @@ def data_uri(path: Path) -> str:
     return f"data:{MIME[path.suffix]};base64,{base64.b64encode(path.read_bytes()).decode()}"
 
 
-def build_page(tokens: dict, css: str) -> str:
-    """Fill `src/page.html`: tokens, styles and scripts inline, fonts and masks as data URIs."""
-    source = DESIGN / "src"
-    read = lambda name: (source / name).read_text(encoding="utf-8")
-    styles = css + read("components.css") + read("page.css")
+def inline(styles: str) -> str:
+    """Replace every asset and icon URL with its data."""
     for asset in (*(DESIGN / "assets").iterdir(), *(DESIGN / "icons").iterdir()):
         url = f"../{asset.parent.name}/{asset.name}"
         if url in styles:
             styles = styles.replace(url, data_uri(asset))
+    return styles
+
+
+def build_page(template: Path, tokens: dict, styles: list[str], scripts: list[Path]) -> str:
+    """Fill a page template. Each script gets its own tag, so one broken mockup file doesn't stop the others."""
     parts = {
-        "styles": styles,
+        "symbols": (SOURCE / "symbols.html").read_text(encoding="utf-8").strip(),
+        "styles": inline("".join(styles)),
         "tokens": json.dumps(tokens, ensure_ascii=False).replace("</", "<\\/"),
-        "scripts": "\n".join(read(name) for name in SCRIPTS),
+        "scripts": "\n".join(f"<script>\n{path.read_text(encoding='utf-8')}</script>" for path in scripts),
     }
-    page = read("page.html")
+    page = template.read_text(encoding="utf-8")
     for name, value in parts.items():
         page = page.replace(f"<!-- {name} -->", value)
     return page
+
+
+def build_files(tokens: dict) -> dict[Path, str]:
+    css = build_css(tokens)
+    base = [css, *((SOURCE / name).read_text(encoding="utf-8") for name in ("components.css", "page.css"))]
+    shared = [SOURCE / name for name in ("actions.js", "pencil.js", "moments.js", "screens.js")]
+    mockups = SOURCE / "mockups"
+    groups = sorted(path for path in mockups.glob("*.js") if path.name not in ("shell.js", "start.js"))
+    mockup_styles = [path.read_text(encoding="utf-8") for path in sorted(mockups.glob("*.css"))]
+    mockup_scripts = [*shared, mockups / "shell.js", *groups, mockups / "start.js"]
+    return {
+        DESIGN / "tokens.css": css,
+        DESIGN / "index.html": build_page(SOURCE / "page.html", tokens, base, [*shared, SOURCE / "page.js"]),
+        DESIGN / "mockups.html": build_page(mockups / "page.html", tokens, [*base, *mockup_styles], mockup_scripts),
+    }
 
 
 def main() -> int:
@@ -82,8 +101,7 @@ def main() -> int:
     args = parser.parse_args()
     tokens = json.loads((DESIGN / "tokens.json").read_text(encoding="utf-8"))
     failures = contrast_failures(tokens)
-    css = build_css(tokens)
-    for path, text in ((DESIGN / "tokens.css", css), (DESIGN / "index.html", build_page(tokens, css))):
+    for path, text in build_files(tokens).items():
         if path.exists() and path.read_text(encoding="utf-8") == text:
             continue
         if args.check:

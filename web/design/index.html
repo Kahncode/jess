@@ -51,6 +51,8 @@
   --pencil-tick: 230ms;
   --pencil-line: 420ms;
   --pencil-rub: 300ms;
+  --answer-mark: 220ms;
+  --answer-move: 140ms;
   --pencil-finish: 900ms;
   --motion-color: 200ms;
   --ease-pencil: cubic-bezier(0.45, 0, 0.2, 1);
@@ -154,7 +156,11 @@ h3 { font-size: 17px; line-height: 24px; }
 .opt .small { margin-left: auto; }
 .opt[aria-pressed="true"] { background: var(--terracotta-soft); border-color: var(--terracotta-ink); }
 .opt[aria-pressed="true"] i { border-color: var(--terracotta); }
-.answers { display: flex; gap: 12px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 8px 8px 8px 16px; }
+.undo-line { display: flex; gap: 12px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 8px 8px 8px 16px; }
+
+/* After a press, for one beat: the pressed one is marked, the others step back. */
+.picked > :not(.chosen) { opacity: 0.4; }
+.btn.chosen { background: var(--terracotta-soft); border-color: var(--terracotta-ink); color: var(--ink); }
 
 /* Approval: this frame is reserved. Nothing that renders model text or outside content may use it. */
 .approval { background: var(--paper-raised); border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
@@ -240,7 +246,7 @@ td, th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var
 th { color: var(--ink-muted); }
 .phones { display: flex; gap: 24px; flex-wrap: wrap; }
 .phone { --control: var(--control-touch); width: 375px; max-width: 100%; border: 1px solid var(--line); border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; height: 740px; }
-.phone .inside { flex: 1; overflow: auto; padding: 16px; display: grid; gap: 16px; align-content: start; }
+.phone .inside { flex: 1; overflow: auto; padding: 16px; display: grid; grid-auto-rows: max-content; gap: 16px; align-content: start; }
 .phone h1 { font-size: 24px; line-height: 30px; }
 .phone nav { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--paper-raised); border-top: 1px solid var(--line); font-size: 13px; line-height: 16px; text-align: center; }
 .phone nav a { padding: 8px 0 10px; color: var(--ink-muted); display: grid; justify-items: center; gap: 4px; }
@@ -287,6 +293,38 @@ summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
 <symbol id="inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2M5.500 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
 <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
 <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.500 7.200L4 21l1.800-5.200A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 22s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.500"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 2h8l4 4v16H6zM14 2v4h4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="filter" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M4 4h7a2 2 0 0 1 2 2v15a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2v15a2 2 0 0 1 2-2h5z"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+<symbol id="graph" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/><path d="M6.500 9v8.500H14"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol>
+<symbol id="repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+<symbol id="plug" viewBox="0 0 24 24"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.700L3 8M3 3v5h5M12 7v5l3 2"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+<symbol id="plane" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2.500-7.500zM10.500 13.500L21 3"/></symbol>
+<symbol id="skip" viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM18 5v14"/></symbol>
+<symbol id="run" viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></symbol>
+<symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
 </defs></svg>
 <div class="bar"><div>
   <span class="seg" id="theme"><button value="light">Light</button><button value="dark">Dark</button></span>
@@ -294,7 +332,7 @@ summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
 </div></div>
 <main class="wrap">
   <header class="sec" style="gap:8px"><h1>Jess design system</h1><p class="lede">Every value, component and pencil moment. The rules are in docs/design/DESIGN.md. All names and events are invented.</p></header>
-  <section class="sec"><h2>Today</h2><p class="lede">This one works: tick and untick tasks, answer and submit, add something, finish the day.</p><div class="win" id="today"></div><div><button class="btn sm" id="reset"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Start again</button></div></section>
+  <section class="sec"><h2>Today</h2><p class="lede">This one works: tick and untick tasks, answer the questions, add something, finish the day.</p><div class="win" id="today"></div><div><button class="btn sm" id="reset"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Start again</button></div></section>
   <section class="sec"><h2>Pencil moments</h2><div class="cards moments" id="moments"></div></section>
   <section class="sec"><h2>Where nothing moves</h2><div class="halves"><div id="chat"></div><div class="col"><p><b>Approvals.</b> No pencil, no bounce, and a frame nothing else may use. This is where you slow down and read.</p><p><b>Failures and bad news.</b> They appear, plainly.</p><p><b>Dense text.</b> Briefings, tables and the week don't move while you read.</p><p><b>Reduced motion.</b> When the device asks for it, every mark appears finished.</p></div></div></section>
   <section class="sec"><h2>Week</h2><p class="lede">Calendar events keep their Google color as a tint. Jess's blocks are outlined, travel is hatched, and the band behind is a deep-work window.</p><div class="win scroll" id="week"></div></section>
@@ -304,7 +342,43 @@ summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
   <section class="sec"><h2>Color</h2><div class="swatches" id="colors"></div></section>
   <section class="sec"><div class="halves"><div class="sec"><h2>Type</h2><div class="col" style="gap:16px" id="type"></div></div><table class="small" id="contrast"></table></div></section>
 </main>
-<script type="application/json" id="tokens">{"$comment": "Jess's design tokens, light and dark: the one source. scripts/design_system.py writes tokens.css and index.html from this file, and checks the contrast pairs below. docs/design/DESIGN.md explains the values.", "color": {"paper": {"light": "#e8ecec", "dark": "#181c1e", "role": "The page"}, "paper-raised": {"light": "#f7f9f9", "dark": "#22282a", "role": "Cards, the header, popovers"}, "paper-sunken": {"light": "#dbe1e1", "dark": "#111516", "role": "Fields, wells, hover"}, "ink": {"light": "#242a2c", "dark": "#e2e8e9", "role": "Text, the approval frame"}, "ink-muted": {"light": "#545d60", "dark": "#9aa5a8", "role": "Secondary text"}, "line": {"light": "#c5cdce", "dark": "#374043", "role": "Borders and dividers"}, "terracotta": {"light": "#9c5a3c", "dark": "#d39a7c", "role": "The accent as a fill or a pencil mark"}, "terracotta-ink": {"light": "#86492e", "dark": "#e2b197", "role": "The accent as text"}, "terracotta-soft": {"light": "#e9ddd7", "dark": "#373634", "role": "A chosen option or row"}, "on-terracotta": {"light": "#fbf8f4", "dark": "#1d1c19", "role": "Text on terracotta"}, "status-soon": {"light": "#dc932e", "dark": "#ffc761", "role": "Look now: a close deadline, the inbox count, a warning on an approval"}, "status-failed": {"light": "#89221c", "dark": "#e66f62", "role": "Failed, and deleting"}, "on-failed": {"light": "#ffffff", "dark": "#1d1c19", "role": "Text on status-failed"}, "status-done": {"light": "#3f704b", "dark": "#6fb880", "role": "Done, healthy"}, "status-active": {"light": "#4489ae", "dark": "#7cc1e9", "role": "In progress"}, "status-idle": {"light": "#a7b0b2", "dark": "#5d6567", "role": "Not started, waiting on someone"}}, "shadow": {"shadow-popover": {"light": "0 8px 24px rgb(36 42 44 / 0.12)", "dark": "0 8px 24px rgb(0 0 0 / 0.5)", "role": "What floats: the answer bar, undo, menus"}, "shadow-modal": {"light": "0 16px 48px rgb(36 42 44 / 0.2)", "dark": "0 16px 48px rgb(0 0 0 / 0.6)", "role": "Dialogs"}}, "shared": {"font-heading": "Besley, Georgia, serif", "font-body": "\"Source Sans 3\", system-ui, sans-serif", "font-code": "ui-monospace, \"Cascadia Code\", Menlo, monospace", "text-title": "30px/36px", "text-section": "20px/28px", "text-question": "17px/24px", "text-body": "16px/24px", "text-small": "14px/20px", "space-1": "4px", "space-2": "8px", "space-3": "12px", "space-4": "16px", "space-6": "24px", "space-8": "32px", "radius": "6px", "radius-mark": "4px", "control-small": "32px", "control": "40px", "control-touch": "44px", "pencil-tick": "230ms", "pencil-line": "420ms", "pencil-rub": "300ms", "pencil-finish": "900ms", "motion-color": "200ms", "ease-pencil": "cubic-bezier(0.45, 0, 0.2, 1)", "ease-spring": "cubic-bezier(0.3, 1.7, 0.5, 1)", "layer-sticky": "20", "layer-dropdown": "30", "layer-modal": "50"}, "contrast": [{"what": "Text on the page", "front": "ink", "back": "paper", "min": 4.5}, {"what": "Secondary text on the page", "front": "ink-muted", "back": "paper", "min": 4.5}, {"what": "Secondary text in a field", "front": "ink-muted", "back": "paper-sunken", "min": 4.5}, {"what": "Secondary text on a chosen row", "front": "ink-muted", "back": "terracotta-soft", "min": 4.5}, {"what": "Primary button", "front": "on-terracotta", "back": "terracotta", "min": 4.5}, {"what": "Accent text on the page", "front": "terracotta-ink", "back": "paper", "min": 4.5}, {"what": "Accent text in a well", "front": "terracotta-ink", "back": "paper-sunken", "min": 4.5}, {"what": "Delete text on a card", "front": "status-failed", "back": "paper-raised", "min": 4.5}, {"what": "Final delete button", "front": "on-failed", "back": "status-failed", "min": 4.5}, {"what": "Pencil mark on the page", "front": "terracotta", "back": "paper", "min": 3}, {"what": "Outline of a Jess block", "front": "terracotta", "back": "paper-raised", "min": 3}]}</script>
+<script type="application/json" id="tokens">{"$comment": "Jess's design tokens, light and dark: the one source. scripts/design_system.py writes tokens.css and index.html from this file, and checks the contrast pairs below. docs/design/DESIGN.md explains the values.", "color": {"paper": {"light": "#e8ecec", "dark": "#181c1e", "role": "The page"}, "paper-raised": {"light": "#f7f9f9", "dark": "#22282a", "role": "Cards, the header, popovers"}, "paper-sunken": {"light": "#dbe1e1", "dark": "#111516", "role": "Fields, wells, hover"}, "ink": {"light": "#242a2c", "dark": "#e2e8e9", "role": "Text, the approval frame"}, "ink-muted": {"light": "#545d60", "dark": "#9aa5a8", "role": "Secondary text"}, "line": {"light": "#c5cdce", "dark": "#374043", "role": "Borders and dividers"}, "terracotta": {"light": "#9c5a3c", "dark": "#d39a7c", "role": "The accent as a fill or a pencil mark"}, "terracotta-ink": {"light": "#86492e", "dark": "#e2b197", "role": "The accent as text"}, "terracotta-soft": {"light": "#e9ddd7", "dark": "#373634", "role": "A chosen option or row"}, "on-terracotta": {"light": "#fbf8f4", "dark": "#1d1c19", "role": "Text on terracotta"}, "status-soon": {"light": "#dc932e", "dark": "#ffc761", "role": "Look now: a close deadline, the inbox count, a warning on an approval"}, "status-failed": {"light": "#89221c", "dark": "#e66f62", "role": "Failed, and deleting"}, "on-failed": {"light": "#ffffff", "dark": "#1d1c19", "role": "Text on status-failed"}, "status-done": {"light": "#3f704b", "dark": "#6fb880", "role": "Done, healthy"}, "status-active": {"light": "#4489ae", "dark": "#7cc1e9", "role": "In progress"}, "status-idle": {"light": "#a7b0b2", "dark": "#5d6567", "role": "Not started, waiting on someone"}}, "shadow": {"shadow-popover": {"light": "0 8px 24px rgb(36 42 44 / 0.12)", "dark": "0 8px 24px rgb(0 0 0 / 0.5)", "role": "What floats: the answer bar, undo, menus"}, "shadow-modal": {"light": "0 16px 48px rgb(36 42 44 / 0.2)", "dark": "0 16px 48px rgb(0 0 0 / 0.6)", "role": "Dialogs"}}, "shared": {"font-heading": "Besley, Georgia, serif", "font-body": "\"Source Sans 3\", system-ui, sans-serif", "font-code": "ui-monospace, \"Cascadia Code\", Menlo, monospace", "text-title": "30px/36px", "text-section": "20px/28px", "text-question": "17px/24px", "text-body": "16px/24px", "text-small": "14px/20px", "space-1": "4px", "space-2": "8px", "space-3": "12px", "space-4": "16px", "space-6": "24px", "space-8": "32px", "radius": "6px", "radius-mark": "4px", "control-small": "32px", "control": "40px", "control-touch": "44px", "pencil-tick": "230ms", "pencil-line": "420ms", "pencil-rub": "300ms", "answer-mark": "220ms", "answer-move": "140ms", "pencil-finish": "900ms", "motion-color": "200ms", "ease-pencil": "cubic-bezier(0.45, 0, 0.2, 1)", "ease-spring": "cubic-bezier(0.3, 1.7, 0.5, 1)", "layer-sticky": "20", "layer-dropdown": "30", "layer-modal": "50"}, "contrast": [{"what": "Text on the page", "front": "ink", "back": "paper", "min": 4.5}, {"what": "Secondary text on the page", "front": "ink-muted", "back": "paper", "min": 4.5}, {"what": "Secondary text in a field", "front": "ink-muted", "back": "paper-sunken", "min": 4.5}, {"what": "Secondary text on a chosen row", "front": "ink-muted", "back": "terracotta-soft", "min": 4.5}, {"what": "Primary button", "front": "on-terracotta", "back": "terracotta", "min": 4.5}, {"what": "Accent text on the page", "front": "terracotta-ink", "back": "paper", "min": 4.5}, {"what": "Accent text in a well", "front": "terracotta-ink", "back": "paper-sunken", "min": 4.5}, {"what": "Delete text on a card", "front": "status-failed", "back": "paper-raised", "min": 4.5}, {"what": "Final delete button", "front": "on-failed", "back": "status-failed", "min": 4.5}, {"what": "Pencil mark on the page", "front": "terracotta", "back": "paper", "min": 3}, {"what": "Outline of a Jess block", "front": "terracotta", "back": "paper-raised", "min": 3}]}</script>
+<script>
+// One icon per meaning, on every button. The first pattern that fits the label wins.
+const ACTION_ICONS = [
+  [/^(don't|leave|let it go|dismiss|discard|close|no\b)/i, 'close'], [/^(delete|remove|drop)/i, 'trash'], [/^(undo|back to)/i, 'undo'],
+  [/^send/i, 'plane'], [/^(wait|later|another time|not yet|not now)/i, 'clock'], [/^remind/i, 'bell'], [/^(ask me again|keep telling|keep asking|repeat)/i, 'repeat'],
+  [/^(skip)/i, 'skip'], [/^pause/i, 'pause'], [/^stop/i, 'close'], [/^(resume|start|run|unfreeze)/i, 'run'], [/^freeze/i, 'lock'],
+  [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|replace)/i, 'plug'], [/^create a passkey/i, 'key'],
+  [/^(move|plan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'],
+  [/^(add|new)/i, 'plus'], [/^(talk|ask)/i, 'chat'], [/^(give it to|prepare)/i, 'right'], [/^(i'll do it)/i, 'user'], [/^less of/i, 'down'],
+  [/^continue/i, 'right'], [/^clear/i, 'close'], [/^sort/i, 'list'], [/^choose/i, 'file'],
+  [/^(done|keep|use|yes|confirm|accept|allow|save|just do it|check|tell me)/i, 'check'],
+];
+const actionIcon = label => (ACTION_ICONS.find(([pattern]) => pattern.test(label.trim().replace(/’/g, "'"))) || [])[1];
+
+/** Adds the icon to each button that has none. A button that shows a value ("07:00", "€30 a month") keeps none. */
+function iconize(root) {
+  for (const button of root.querySelectorAll('.btn:not([data-iconized])')) {
+    button.dataset.iconized = '';
+    const name = button.querySelector('svg') || button.closest('.mock-tools') ? null : actionIcon(button.textContent);
+    if (name) button.insertAdjacentHTML('afterbegin', `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`);
+  }
+}
+new MutationObserver(() => iconize(document)).observe(document.documentElement, { childList: true, subtree: true });
+
+/**
+ * The name of a pressed key, whatever the keyboard. Letters are what the keycap says. The digit row counts as digits
+ * even where digits need Shift, as on AZERTY. A keyboard with no Latin letters falls back to the key's position.
+ */
+function keyName(event) {
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(event.code);
+  if (digit) return digit[1];
+  const letter = /^Key([A-Z])$/.exec(event.code);
+  if (event.key.length > 1 || !letter) return event.key;
+  return /[a-z]/i.test(event.key) ? event.key.toLowerCase() : letter[1].toLowerCase();
+}
+</script>
 <script>
 // The pencil: every hand-drawn stroke in Jess. Reference for the front end's own component.
 // Paths are built in pixels for the element they mark, then drawn with an animated dash.
@@ -487,7 +561,8 @@ function sound(seconds = 0.16, volume = 0.12) {
   source.start();
 }
 const buzz = pattern => navigator.vibrate?.(pattern);
-
+</script>
+<script>
 // What happens on each action, built from pencil.js. The list and its rules are in docs/design/DESIGN.md, Motion.
 
 /** Done: tick, strike, dust. Again: rubbed out. */
@@ -519,9 +594,22 @@ function choose(option) {
   buzz(6);
   sound(0.2, 0.08);
   const color = `M2 ${rand(2, 4)}C9-2 13 4 9 9S-1 10 1.500 5 11 3 10 8 3 10 4 6 8 5 7 8`;
-  stroke(sheet(option.querySelector('i'), 0.5, 0.5, 12, 12), color, { time: 380, width: 3.4 });
-  animate(option, [{ transform: 'scale(.97)' }, { transform: 'scale(1.012)', offset: 0.5 }, { transform: 'none' }], { duration: 300, fill: 'none' });
+  stroke(sheet(option.querySelector('i'), 0.5, 0.5, 12, 12), color, { time: ms('answer-mark'), width: 3.4 });
+  animate(option, [{ transform: 'scale(.97)' }, { transform: 'scale(1.012)', offset: 0.5 }, { transform: 'none' }], { duration: ms('answer-mark'), fill: 'none' });
 }
+
+/** The beat of every answer, option or button alike: what you pressed is marked, then the question moves on. */
+async function answerBeat(pressed, ...leaving) {
+  const group = pressed.closest('.opts') || pressed.parentNode;
+  group.classList.add('picked');
+  pressed.classList.add('chosen');
+  await wait(ms('answer-mark'));
+  await Promise.all(leaving.filter(Boolean).map(e => animate(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: ms('answer-move'), easing: 'ease-in', fill: 'none' }).finished));
+  group.classList.remove('picked');
+  pressed.classList.remove('chosen');
+}
+
+const arrive = element => animate(element, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: ms('answer-move'), easing: 'ease-out', fill: 'none' });
 
 async function fold(element, gap = 12) {
   const height = element.offsetHeight;
@@ -534,7 +622,7 @@ async function fold(element, gap = 12) {
   element.remove();
 }
 
-/** Submitting: a big tick over each answered card, then they fold away. */
+/** Answering: a big tick over each answered card, then they fold away. */
 async function submitCards(cards) {
   const jobs = cards.map(async (card, i) => {
     await wait(i * 140);
@@ -616,7 +704,8 @@ function drawVoice(svg, level) {
     path.setAttribute('d', heights.map((h, i) => `${i ? 'L' : 'M'}${i * 5} ${18 + (i % 2 ? 1 : -1) * h * 16}`).join(''));
   }, 60);
 }
-
+</script>
+<script>
 // Markup of the preview's components and screens. Every name and event is invented.
 const $ = selector => document.querySelector(selector);
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -629,19 +718,18 @@ const tabs = on => `<div class="tabs">${['Today', 'Inbox', 'Week', 'Projects'].m
 const header = on => `<div class="header"><div class="rows"><span class="word">jess</span>${tabs(on)}</div><div style="padding:8px 20px 0 24px"><div class="logo"></div></div></div>`;
 const jessBar = `<div class="field"><input aria-label="Ask or add anything" placeholder="Ask or add anything">${icon('mic')}</div>`;
 
-const dentist = decision({ q: 'Which dentist slot?', why: 'Thursday needs no travel: you work from home.', options: [option('Thursday <span class="num">16:30</span>', 'Suggested'), option('Tuesday <span class="num">09:00</span>')], by: 'Decide by 18:00 today: they hold both until then', soon: true });
-const lisbon = decision({ q: "You're in Lisbon next week. Plan in Lisbon time?", why: 'Your 07:00 brief moves with you. Calls with other people stay where they are.', options: [option('Yes'), option('No, keep home time')], by: 'Decide by Friday', across: true });
+const dentist = decision({ q: 'Which time for the dentist?', why: 'Thursday needs no travel: you work from home.', options: [option('Thursday <span class="num">16:30</span>', 'Suggested'), option('Tuesday 29/12 <span class="num">09:00</span>')], by: 'Decide by 18:00 today: they hold both until then', soon: true });
+const lisbon = decision({ q: "You're in Lisbon next week. Which time zone?", why: 'Your 07:00 brief moves with you. Calls with other people stay where they are.', options: [option('Plan in Lisbon time'), option('Keep home time')], by: 'Decide by Friday', across: true });
 const day = [item('09:00', 'Draft the workshop outline', 'Northwind', '90 min'), item('11:00', 'Review the pricing page', 'Northwind', '45 min'), item('14:30', 'Call the bank about the rate', 'Open 09:00 to 16:00', '20 min'), item('17:11', 'Pick up the parcel', 'On your way home', '10 min')].join('');
-const answerBar = `<div class="answers" style="display:none"><span class="grow"></span><button class="btn primary">${icon('send')}<span></span></button></div>`;
 
-const todayScreen = () => `${header('Today')}<div class="pad"><div><h1 id="headline">Two questions for you</h1><p class="muted">Tuesday 15/12/26. The rest of your day is planned.</p></div><div class="two"><div class="col" id="questions">${dentist}${lisbon}${answerBar}</div><div class="col rel" id="day"><h2 style="width:max-content;max-width:100%">Your day</h2><div class="row" style="gap:16px;min-height:24px;margin-top:8px"><div class="tally" aria-hidden="true"></div><span class="small muted num" id="done-count"></span></div><div class="items">${day}</div><form class="add"><div class="field"><input aria-label="Add something" placeholder="Add something"></div><button class="btn">${icon('plus')}Add</button></form></div></div></div>`;
+const todayScreen = () => `${header('Today')}<div class="pad"><div><h1 id="headline">Two questions for you</h1><p class="muted">Tuesday 15/12/26. The rest of your day is planned.</p></div><div class="two"><div class="col" id="questions">${dentist}${lisbon}</div><div class="col rel" id="day"><h2 style="width:max-content;max-width:100%">Your day</h2><div class="row" style="gap:16px;min-height:24px;margin-top:8px"><div class="tally" aria-hidden="true"></div><span class="small muted num" id="done-count"></span></div><div class="items">${day}</div><form class="add"><div class="field"><input aria-label="Add something" placeholder="Add something"></div><button class="btn">${icon('plus')}Add</button></form></div></div></div>`;
 
 const phoneNav = on => `<nav>${[['Today', 'sun'], ['Inbox', 'inbox'], ['Week', 'cal'], ['Projects', 'folder']].map(([t, i]) => `<a class="${t === on ? 'on' : ''}">${icon(i)}${t}</a>`).join('')}</nav>`;
 const phone = (inside, on, style = '') => `<div class="phone"><div class="row" style="padding:8px 16px;background:var(--paper-raised);border-bottom:1px solid var(--line)"><span class="word grow">jess</span><div class="logo" style="width:48px;height:48px"></div></div><div class="inside" style="${style}">${inside}</div><div style="padding:8px 12px;background:var(--paper-raised);border-top:1px solid var(--line)">${jessBar}</div>${phoneNav(on)}</div>`;
 const travel = '<div class="travel hatch small"><span class="num">12:10</span><span>Bike to lunch, 15 min</span></div>';
 const phones = () => phone(`<h1>Two questions for you</h1>${dentist}${lisbon}`, 'Today') + phone(`<h1>Tuesday</h1><div><div class="items">${item('09:00', 'Draft the workshop outline', 'Northwind', '90 min')}${item('11:00', 'Review the pricing page', 'Northwind', '45 min')}</div>${travel}<div class="items">${item('12:30', 'Lunch with a friend', 'Café on the square', '60 min')}${item('14:30', 'Call the bank about the rate', 'Open 09:00 to 16:00', '20 min')}</div></div>`, 'Week') + phone('<div class="logo" style="width:190px;height:190px"></div><h2>Nothing needs you.</h2><p class="muted">Next check-in at 18:00.</p>', 'Inbox', 'place-content:center;justify-items:center;text-align:center');
 
-const approval = () => `<div class="approval"><div class="title">${icon('lock')}Send this email</div><dl><dt>To</dt><dd>accounts@contoso.example</dd><dt>From</dt><dd>Work account</dd><dt>Subject</dt><dd>Revised quote for March</dd><dt>Attached</dt><dd>quote-march-v2.pdf</dd></dl><div class="warn">${icon('warn')}<span>The text uses notes from <b>Northwind</b>, and this goes to <b>Contoso</b>.</span></div><div><div class="opts across">${['Send it', 'Change it', "Don't send"].map(t => option(t)).join('')}</div><p class="small muted" style="margin-top:8px">Expires in 2 days. No answer means no.</p></div></div>`;
+const approval = () => `<div class="approval"><div class="title">${icon('lock')}Send this email</div><dl><dt>To</dt><dd>accounts@contoso.example</dd><dt>From</dt><dd>Work account</dd><dt>Subject</dt><dd>Revised quote for March</dd><dt>Attached</dt><dd>quote-march-v2.pdf</dd></dl><div class="warn">${icon('warn')}<span>The text uses notes from <b>Northwind</b>, and this goes to <b>Contoso</b>.</span></div><div><div class="row">${['Send it', 'Change it', "Don't send"].map(t => `<button class="btn">${t}</button>`).join('')}</div><p class="small muted" style="margin-top:8px">Expires in 2 days. No answer means no.</p></div></div>`;
 const chat = () => `<div class="col" style="gap:16px"><div class="me">Send Contoso the new quote, and mention the discount we gave last time.</div><div class="col" style="gap:8px"><p>The quote is ready. Check one thing first: the only discount in your notes was for Northwind, not Contoso.</p><details><summary>Show work</summary><p class="code muted" style="margin-top:6px">read quote-march-v2.pdf · searched notes "discount" · drafted email</p></details></div>${approval()}</div>`;
 
 const top_ = hour => (hour - 8) * 50;
@@ -663,7 +751,7 @@ function weekScreen() {
 
 const captured = [['Book the train', 'Task · 10 min'], ['Boiler quotes', 'Added to Home repairs'], ['Ask about the invoice', 'Waiting on Contoso']];
 const PARTS = [
-  ['Buttons', `<div class="card"><div class="row"><button class="btn primary">Submit 2 answers</button><button class="btn">Later</button><button class="btn delete">${icon('trash')}Remove</button></div><div class="row"><button class="btn sm">Change</button><button class="btn" disabled style="opacity:.5">Can't yet</button></div></div>`],
+  ['Buttons', `<div class="card"><div class="row"><button class="btn primary">Reconnect</button><button class="btn">Later</button><button class="btn delete">${icon('trash')}Remove</button></div><div class="row"><button class="btn sm">Change</button><button class="btn" disabled style="opacity:.5">Can't yet</button></div></div>`],
   ['Fill in: a decision with a value', '<div class="card"><h3>What should the gift cost at most?</h3><label class="col" style="gap:4px"><span class="label">Amount in euros</span><span class="field"><input value="60" inputmode="numeric"></span></label><span class="small muted">Last year you spent 55.</span></div>'],
   ['Capture review: one card per dump', `<div class="card"><h3>4 things from your voice note</h3><div>${captured.map(([t, s]) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap"><span class="grow">${t}<br><span class="small muted">${s}</span></span><button class="btn sm">Change</button></div>`).join('')}</div><p>"The thing for Saturday": is that the party or the market?</p><div class="opts across">${option('Party') + option('Market')}</div></div>`],
   ['How sure Jess is of a fact', '<div class="card"><p><span class="sure stated">Prefers morning trains</span><br><span class="small muted">You said so</span></p><p><span class="sure inferred">Works from home on Thursdays</span><br><span class="small muted">Worked out from your calendar</span></p><p><span class="sure claimed">The office moves in March</span><br><span class="small muted">An email says so</span></p></div>'],
@@ -671,13 +759,14 @@ const PARTS = [
   ['Connections', `<div class="card"><div class="row"><span class="dot done"></span><span class="grow">Personal calendar</span><span class="small muted">Read 2 min ago</span></div><div class="row" style="flex-wrap:nowrap"><span class="dot failed"></span><span class="grow">Work calendar<br><span class="small muted">Can't be read, so tomorrow isn't planned</span></span><button class="btn sm">Reconnect</button></div></div>`],
   ['Secret field: the value never comes back', `<div class="card"><div class="col" style="gap:4px"><span class="label">OpenRouter key</span><span class="field" style="padding-right:4px">${icon('lock')}<span class="grow">Saved 02/12/26</span><button class="btn sm">Replace</button></span></div><span class="small muted">Kept in your vault. The model never sees it.</span></div>`],
   ['Budget meter', '<div class="card" style="gap:8px"><div class="row"><span class="grow">Models this month</span><span class="num">€11.40 of €30</span></div><div class="meter"><i style="width:38%"></i></div><span class="small muted">At this pace, about €23 by the end of the month</span></div>'],
-  ['Notification, and a change with undo', `<div class="card floating"><div class="row" style="flex-wrap:nowrap"><div class="logo" style="width:40px;height:40px"></div><span class="grow"><b>Dentist: Tuesday or Thursday?</b><br><span class="small muted">They hold both until 18:00.</span></span></div></div><div class="answers"><span class="grow">Moved to Saturday 10:00</span><button class="btn sm">${icon('undo')}Undo</button></div>`],
+  ['Notification, and a change with undo', `<div class="card floating"><div class="row" style="flex-wrap:nowrap"><div class="logo" style="width:40px;height:40px"></div><span class="grow"><b>Dentist: Tuesday or Thursday?</b><br><span class="small muted">They hold both until 18:00.</span></span></div></div><div class="undo-line"><span class="grow">Moved to Saturday 10:00</span><button class="btn sm">${icon('undo')}Undo</button></div>`],
   ['Space switcher, status and labels', '<div class="card"><span class="row"><span class="seg"><button aria-pressed="true">All</button><button>Work</button><button>Personal</button></span></span><div class="row"><span class="chip"><span class="dot done"></span>Done</span><span class="chip"><span class="dot active"></span>In progress</span><span class="chip"><span class="dot"></span>Waiting on Contoso</span><span class="chip">Home</span></div></div>'],
   ['Timeline graph', '<div class="card"><svg viewBox="0 0 320 108" style="width:100%;font:14px var(--font-body)"><g fill="none" stroke="var(--ink-muted)" stroke-width="1.5"><path d="M98 26h42M118 26v54h22"/><path d="M236 26h14M236 80h36V42" stroke-dasharray="4 4"/></g><g fill="var(--paper-raised)" stroke-width="1.5"><rect x="4" y="10" width="94" height="32" rx="6" stroke="var(--status-done)"/><rect x="140" y="10" width="96" height="32" rx="6" stroke="var(--status-active)"/><rect x="140" y="64" width="96" height="32" rx="6" stroke="var(--ink-muted)"/><rect x="250" y="10" width="62" height="32" rx="6" stroke="var(--ink-muted)" stroke-dasharray="4 4"/></g><g fill="var(--ink)"><text x="14" y="31">Get quotes</text><text x="150" y="31">Compare</text><text x="150" y="85">Ask landlord</text><text x="262" y="31">Book</text></g></svg></div>'],
   ['Stop, in three steps', `<div class="card"><div class="row"><button class="btn">${icon('pause')}Pause a routine</button><button class="btn">Stop current work</button><button class="btn delete">Freeze Jess</button></div></div>`],
   ['Final confirmation', `<div class="card modal"><h2>Remove the work calendar?</h2><p>I'll forget its key and stop planning around it. Your events stay in Google.</p><div class="row"><button class="btn">Keep it</button><button class="btn final">${icon('trash')}Remove</button></div></div>`],
 ];
-
+</script>
+<script>
 // The preview page: fills the sections, runs the live Today screen and replays each moment.
 const TOKENS = JSON.parse($('#tokens').textContent);
 let dayFinished = false;
@@ -710,30 +799,18 @@ function updateDay() {
   }
 }
 
-const answered = () => [...document.querySelectorAll('#questions .decision')].filter(card => card.querySelector('[aria-pressed="true"]'));
-
-function updateAnswers() {
-  const bar = $('#questions .answers'), count = answered().length, hidden = bar.style.display === 'none';
-  const left = document.querySelectorAll('#questions .decision').length - count;
-  bar.style.display = count ? '' : 'none';
-  bar.querySelector('.grow').textContent = left ? `${left} question left` : 'All answered';
-  bar.querySelector('.btn span').textContent = `Submit ${count} ${count === 1 ? 'answer' : 'answers'}`;
-  if (count && hidden) animate(bar, [{ transform: 'translateY(24px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: token('ease-spring'), fill: 'none' });
-}
-
-async function submitAnswers() {
-  const bar = $('#questions .answers'), cards = answered(), left = document.querySelectorAll('#questions .decision').length - cards.length;
-  bar.style.visibility = 'hidden';
-  await submitCards(cards);
-  const count = $('#today .count');
-  if (left) {
-    bar.style.visibility = '';
-    count.textContent = left;
-    $('#headline').textContent = 'One question left';
-    return updateAnswers();
-  }
+/** One tap answers: the card is ticked and folds, and the headline follows. */
+async function answer(button) {
+  const card = button.closest('.decision');
+  if (card.dataset.answered) return;
+  card.dataset.answered = true;
+  choose(button);
+  await wait(ms('answer-mark'));
+  await submitCards([card]);
+  const left = document.querySelectorAll('#questions .decision').length, count = $('#today .count');
+  $('#headline').textContent = left ? 'One question left' : 'Nothing needs you.';
+  if (left) { count.textContent = left; return; }
   count.remove();
-  $('#headline').textContent = 'Nothing needs you.';
   $('#questions').innerHTML = `<div class="clear"><div class="logo" style="width:190px;height:190px"></div><h2>You're clear until 18:00.</h2></div>`;
 }
 
@@ -755,10 +832,10 @@ const MOMENTS = [
   ['Undo', 'Rubbed out, with crumbs. The list never moves under your finger.', bank, async s => { const i = s.querySelector('.item'); toggleDone(i); await wait(1100); toggleDone(i); }],
   ['Choosing', 'You color in the circle. Changing your mind rubs out the first one.', () => `<div class="opts" style="width:260px">${option('Thursday') + option('Tuesday')}</div>`, async s => { const [a, b] = s.querySelectorAll('.opt'); await wait(200); choose(a); await wait(900); choose(b); }],
   ['Adding', 'The line is written in as the list makes room.', () => `<div class="items">${item('09:00', 'Draft the outline', '', '90 min')}${item('Later', 'Buy a lamp for the desk')}</div>`, s => writeIn(s.querySelector('.item:last-child'))],
-  ['Jess is working', 'A doodle while it thinks. Replaces the spinner.', () => '<div class="row" style="gap:12px"><svg class="pencil" style="position:static" width="140" height="34"></svg><span class="muted">Looking for a slot</span></div>', s => doodle(s.querySelector('svg'))],
+  ['Jess is working', 'A doodle while it thinks. Replaces the spinner.', () => '<div class="row" style="gap:12px"><svg class="pencil" style="position:static" width="140" height="34"></svg><span class="muted">Looking for a time</span></div>', s => doodle(s.querySelector('svg'))],
   ['Progress', 'Tally marks: one per task, and every fifth crosses its group. The faint ones are still to do.', () => '<div class="row" style="gap:16px"><div class="tally"></div><span class="small muted num"></span></div>', async s => { const t = s.querySelector('.tally'); for (let i = 0; i <= 6; i++) { tally(t, i, 8); s.querySelector('.small').textContent = `${i} of 8 done`; sound(0.1); await wait(480); } }],
   ['Next up', 'A loop around the next time. Finish a task and it moves down.', () => `<div class="items">${item('11:00', 'Review the page')}${item('14:30', 'Call the bank')}</div>`, async s => { circleNext(s); await wait(1100); toggleDone(s.querySelector('.item')); await wait(300); circleNext(s); }],
-  ['Submitting', 'One big tick over each answered card, then they fold away.', () => `<div class="card" style="width:260px"><h3>Which dentist slot?</h3>${option('Thursday')}</div>`, async s => { choose(s.querySelector('.opt')); await wait(700); submitCards([s.firstChild]); }],
+  ['Answering', 'One tap, a big tick, and the card folds away.', () => `<div class="card" style="width:260px"><h3>Which time for the dentist?</h3>${option('Thursday')}</div>`, async s => { choose(s.querySelector('.opt')); await wait(700); submitCards([s.firstChild]); }],
   ['Moving', 'The old time is struck and an arrow leads to the new one.', () => '<div class="rel row" style="gap:0"><span class="old muted num">Thu 14:00</span><span class="gap" style="width:52px;height:24px;margin:0 8px"></span><b class="new num">Sat 10:00</b></div>', async s => { await wait(300); moveTime(s.firstChild, s.querySelector('.old'), s.querySelector('.gap'), s.querySelector('.new')); }],
   ['Dropping', 'Scribbled out, then the gap closes.', () => `<div class="items">${item('09:00', 'Draft the outline')}${item('Later', 'Sort old bookmarks')}</div>`, async s => { await wait(400); dropItem(s.querySelector('.item:last-child')); }],
   ['Listening', 'While you talk, the pencil draws your voice.', () => `<div class="field" style="width:280px"><svg class="pencil" style="position:static;flex:1;width:0;min-width:0;height:36px"></svg>${icon('mic')}</div>`, s => { let t = 0; if (!still) drawVoice(s.querySelector('svg'), () => Math.max(0.04, Math.abs(Math.sin(t++ / 5) * Math.sin(t / 17)) * rand(0.4, 1))); }],
@@ -795,8 +872,7 @@ function onClick(event) {
   else if (button.dataset.play) playMoment(Number(button.dataset.play));
   else if (button.closest('.seg')) button.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
   else if (button.classList.contains('check')) { toggleDone(button.closest('.item')); if (button.closest('#day')) updateDay(); }
-  else if (button.classList.contains('opt')) { choose(button); if (button.closest('#questions')) updateAnswers(); }
-  else if (button.closest('#questions .answers')) submitAnswers();
+  else if (button.classList.contains('opt')) { if (button.closest('#questions')) answer(button); else choose(button); }
 }
 
 function start() {
@@ -815,7 +891,6 @@ function start() {
   $('#sound').onchange = event => { soundOn = event.target.checked; sound(0.25); };
 }
 document.fonts.ready.then(start);
-
 </script>
 </body>
 </html>

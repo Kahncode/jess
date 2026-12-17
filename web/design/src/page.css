@@ -23,7 +23,7 @@ td, th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var
 th { color: var(--ink-muted); }
 .phones { display: flex; gap: 24px; flex-wrap: wrap; }
 .phone { --control: var(--control-touch); width: 375px; max-width: 100%; border: 1px solid var(--line); border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; height: 740px; }
-.phone .inside { flex: 1; overflow: auto; padding: 16px; display: grid; gap: 16px; align-content: start; }
+.phone .inside { flex: 1; overflow: auto; padding: 16px; display: grid; grid-auto-rows: max-content; gap: 16px; align-content: start; }
 .phone h1 { font-size: 24px; line-height: 30px; }
 .phone nav { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--paper-raised); border-top: 1px solid var(--line); font-size: 13px; line-height: 16px; text-align: center; }
 .phone nav a { padding: 8px 0 10px; color: var(--ink-muted); display: grid; justify-items: center; gap: 4px; }

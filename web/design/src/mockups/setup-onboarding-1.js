@@ -1,0 +1,39 @@
+// Set up: onboarding. One thing at a time: Jess says why, a card asks, and almost every step can be skipped.
+(() => {
+  const say = (title, text) => `<div class="j-say"><h1>${title}</h1><p>${text}</p></div>`;
+  const choice = (name, sub, on) => `<button class="opt" aria-pressed="${!!on}"><i></i><span>${name}${sub ? J.note(sub) : ''}</span></button>`;
+  const signIn = {
+    html: say("I'm Jess. Let's make this yours.", 'About 10 minutes to a first plan. You can stop at any step and come back.')
+      + `<div class="card">${J.field('Setup code', '', 'Shown on your server, like 4F7K-29QM')}<p class="small muted">It works once and proves this server is yours. After that you sign in with a passkey: your fingerprint, face or device code. There is no password.</p></div>`,
+    go: `${icon('key')}Create a passkey`,
+  };
+  const about = {
+    html: say('What should I call you?', 'Your address tells me how long it takes to get places.')
+      + `<div class="card">${J.field('Name', '', 'The name you like to hear')}${J.field('Home address', '', 'Street and city')}${J.field('Time zone, from this device', 'Central European Time')}</div>`,
+    go: 'Continue',
+  };
+  const kit = {
+    html: say('Save your recovery kit', "If you ever lose the server, this file brings everything back. Without it, your saved connections and keys can't be opened again, not even by me.")
+      + `<div class="card"><div class="j-kit">${icon('file')}<span class="grow">jess-recovery-kit.txt${J.note('Put it in your password manager')}</span><button class="btn">Download</button></div>${J.field('Check code, from the last line of the file', '', '6 letters')}</div>`,
+    go: 'Check the code', skip: 'Later', skipNote: "It stays in your Inbox until it's done.",
+  };
+  const help = {
+    html: say('What should I help with?', 'Work and personal life share one plan, and keep their own accounts and rules.')
+      + `<div class="card"><div class="j-sec"><span class="label">Spaces</span>${J.picks(['Work', 'Personal'], ['Work', 'Personal'])}</div><div class="j-sec"><span class="label">Parts of your life to make room for</span>${J.picks(['Home', 'Health', 'Family', 'Friends', 'Money', 'Learning'], ['Home', 'Health'])}</div></div>`,
+    go: 'Continue',
+  };
+  const calendar = {
+    html: say('Connect your calendars', 'I plan around what is already there. Mail can wait until you want it.')
+      + `<div class="card">${J.lines([J.line('I read every calendar in the account', 'So nothing is planned on top of a meeting'), J.line('I write to one new calendar, called Jess', 'I leave your own events alone unless you say yes'), J.line('Travel time goes in your main calendar', 'Marked busy, so nobody books you on the way')])}<p class="small muted">You sign in at Google. I never see your password.</p></div>`,
+    go: 'Connect Google', skipNote: 'Without a calendar I plan from your tasks alone.',
+  };
+  const windows = {
+    wide: true,
+    html: say('When do you do what?', 'A starting point. Drag to fit your week. For now these are wishes, not walls: you can make any of them strict later.') + J.windowsWeek(),
+    go: 'Use this week',
+  };
+  window.J_STEPS = [
+    ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
+  ];
+  window.J_SETUP = { say, choice };
+})();

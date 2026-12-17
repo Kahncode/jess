@@ -7,10 +7,11 @@ The rules for how Jess looks and moves. Read this before designing, planning or 
 | `DESIGN.md` | This file: the rules and their reasons |
 | [tokens.json](../../web/design/tokens.json) | Every value, light and dark: the one source |
 | [index.html](../../web/design/index.html) | The preview: every value, component and pencil moment. Generated |
+| [mockups.html](../../web/design/mockups.html) | The core screens, desktop and phone, with their states. Generated from `src/mockups/` |
 | [src/](../../web/design/src/) | What the preview is made of. `components.css`, `pencil.js` and `moments.js` are the reference for the front end |
 | `web/design/tokens.css` | The tokens as CSS variables, for the app to import. Generated |
 | [icons/](../../web/design/icons/) | The app icons. Generated |
-| [design_system.py](../../scripts/design_system.py) | Writes `index.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low |
+| [design_system.py](../../scripts/design_system.py) | Writes `index.html`, `mockups.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low |
 
 **To change something:** edit `tokens.json` or `src/`, run `uv run scripts/design_system.py`, and look at the preview in both themes. A new component or variant goes into the preview in the same change as the code.
 
@@ -52,23 +53,38 @@ The two exceptions at 13 px are the inbox count and the phone's navigation label
 ## Shape and space
 
 - **Radius:** 6 px, and 4 px for marks inside a control. No pills. Only a status dot and a radio are round.
-- **Surfaces** are flat with a border. A shadow means it floats: `shadow-popover` for the answer bar, undo and menus, `shadow-modal` for dialogs.
+- **Surfaces** are flat with a border. A shadow means it floats: `shadow-popover` for the undo line and menus, `shadow-modal` for dialogs.
 - **Spacing:** 4, 8, 12, 16, 24, 32.
 - **Controls:** 40 px high, 32 px in a dense row, 44 px on a phone. Small marks such as a checkbox have a touch area of at least 44 px.
 
 ## Layout
 
 - **Desktop:** the wordmark top left with the tabs under it, the android top right, looking at the content (D37). Today has decisions on the left and the day on the right.
-- **Phone:** the Jess bar and the navigation sit at the bottom, under the thumb. The answer bar floats above them. The day view replaces the week.
+- **Phone:** the Jess bar and the navigation sit at the bottom, under the thumb. The undo line floats above them. The day view replaces the week.
+
+## Screens
+
+The mockups decide the layout of each screen. Tabs: Today, Inbox, Week, Projects. The android opens Jess's menu: Chats, Automations, Brain, Activity, Settings. On the phone, the tabs sit at the bottom and a detail replaces its list.
+
+**A list beside a pane.** Inbox, Projects, Chats, Automations, Brain, Activity and Settings fill the window: a list on the left, the opened item beside it, each scrolling on its own. Something is always open, so nothing is a modal or a page to come back from. `j` and `k` move. Questions answer with `1` `2` `3`, approvals with `y` `e` `n`, so going fast through questions can't approve anything.
+
+**Keys work on every keyboard.** A letter is the one printed on the key. The digit row counts as digits even where digits need Shift, as on AZERTY. Every shortcut can be changed in Settings, Keys and formats; two actions can't share a key, so an approval can never take a question's key. Keys are shown on buttons on a computer, not on a phone.
+
+**Dates, times and amounts are never written by hand.** One formatter writes them, in the browser's locale (D49).
+
+**Fixed frame, changing content (D48).** No model builds interface. In the mockups, "Show what builds it" marks each part: fixed, yours, or written by Jess.
+
+Today shows only what must be decided today. Everything else waits under "Can wait" and in the inbox. What others owe you is not here: it is a view in Projects, and becomes a question once it has waited too long.
 
 ## Components
 
 | Component | Rule |
 | --- | --- |
 | Button | `primary`: one per screen. Plain: the usual action. `delete`: outlined brick. `final`: filled brick, only in the confirmation of something that can't be undone. Labels are verbs |
-| Decision card | Question, one line of why, the options, the decide-by time. Options are choices, not buttons: tapping one records an answer. Templates: choose, approve, confirm, fill in |
-| Answer bar | Appears with the first answer and holds the screen's only primary button, "Submit 3 answers". Never "Send": an approval may offer to send an email on the same screen |
-| Approval card | The ink frame with an ink title bar, facts as a list, then the options. **The frame is reserved** for cards that code builds from a real action. Nothing that renders model text or outside content may use it, so that text can't pass for an approval |
+| Icons on buttons | Every button has an icon before its label, one per meaning, from one list: `ACTION_ICONS` in [actions.js](../../web/design/src/actions.js). Never two icons for one action, or one icon for two. A button that shows a value ("07:00", "€30 a month") has none |
+| Decision card | Question, one line of why, the options, the decide-by time. One tap on an option is the answer; the next question opens. Templates: choose, approve, confirm, fill in |
+| Undo line | What just happened, with Undo: "Sending to Marta in 10 s". One at a time, at the bottom |
+| Approval card | The ink frame with an ink title bar, facts as a list, then plain buttons: one tap, no pencil. **The frame is reserved** for cards that code builds from a real action. Nothing that renders model text or outside content may use it, so that text can't pass for an approval. The one exception is the content being approved, such as an email's text: it is quoted on sunken paper, inside the frame |
 | Outside content | On sunken paper with its source. Never in Jess's voice or styling |
 | Item row | Checkbox, time, name and note, duration. The next open item's time is circled |
 | Fact confidence | Said by you: no mark. Worked out: dashed underline. Claimed by a source: dotted. Always with the words |
@@ -90,7 +106,7 @@ Everything is pencil: strokes, rubbing out, graphite. No flying icons, no confet
 | Jess is working | A doodle in place of a spinner |
 | Progress | Tally marks beside the count, faint for what is left |
 | Next up | A loop around the next open item's time |
-| Submitting | A big tick on each answered card, then it folds away |
+| Answering | A tick on the answered card, then it folds away |
 | Moving | The old time is struck and an arrow leads to the new one |
 | Dropping | The name is scribbled out, then the gap closes |
 | Listening | The pencil draws your voice |
@@ -99,6 +115,7 @@ Everything is pencil: strokes, rubbing out, graphite. No flying icons, no confet
 Rules:
 
 - **It answers at once and never blocks.** The state changes on the tap; the drawing catches up. The next tap doesn't wait.
+- **Every answer has the same beat**, whether you press an option or a button: 220 ms to mark what you pressed while the others step back, then 140 ms for the next question to take its place. An option is marked in pencil, a button by its fill. Presses during the beat are ignored, so none lands on a question you haven't seen. Moving through a list with `j` and `k` has no animation.
 - **Small moments stay under a second.** Only the finished day is bigger, at most once a day.
 - **No two marks are the same.** Shapes wobble; the tick has three.
 - **The list doesn't move under the finger.** A ticked item stays where it is.

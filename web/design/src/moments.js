@@ -29,9 +29,22 @@ function choose(option) {
   buzz(6);
   sound(0.2, 0.08);
   const color = `M2 ${rand(2, 4)}C9-2 13 4 9 9S-1 10 1.500 5 11 3 10 8 3 10 4 6 8 5 7 8`;
-  stroke(sheet(option.querySelector('i'), 0.5, 0.5, 12, 12), color, { time: 380, width: 3.4 });
-  animate(option, [{ transform: 'scale(.97)' }, { transform: 'scale(1.012)', offset: 0.5 }, { transform: 'none' }], { duration: 300, fill: 'none' });
+  stroke(sheet(option.querySelector('i'), 0.5, 0.5, 12, 12), color, { time: ms('answer-mark'), width: 3.4 });
+  animate(option, [{ transform: 'scale(.97)' }, { transform: 'scale(1.012)', offset: 0.5 }, { transform: 'none' }], { duration: ms('answer-mark'), fill: 'none' });
 }
+
+/** The beat of every answer, option or button alike: what you pressed is marked, then the question moves on. */
+async function answerBeat(pressed, ...leaving) {
+  const group = pressed.closest('.opts') || pressed.parentNode;
+  group.classList.add('picked');
+  pressed.classList.add('chosen');
+  await wait(ms('answer-mark'));
+  await Promise.all(leaving.filter(Boolean).map(e => animate(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: ms('answer-move'), easing: 'ease-in', fill: 'none' }).finished));
+  group.classList.remove('picked');
+  pressed.classList.remove('chosen');
+}
+
+const arrive = element => animate(element, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: ms('answer-move'), easing: 'ease-out', fill: 'none' });
 
 async function fold(element, gap = 12) {
   const height = element.offsetHeight;
@@ -44,7 +57,7 @@ async function fold(element, gap = 12) {
   element.remove();
 }
 
-/** Submitting: a big tick over each answered card, then they fold away. */
+/** Answering: a big tick over each answered card, then they fold away. */
 async function submitCards(cards) {
   const jobs = cards.map(async (card, i) => {
     await wait(i * 140);

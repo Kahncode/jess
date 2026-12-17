@@ -1,0 +1,23 @@
+// Every day: notifications on the lock screen and in the browser.
+(() => {
+  const push = ({ title, text, at }) => `<div class="d-push"><i class="app-icon s48"></i><b data-from="jess">${title}</b><span class="small muted num">${at}</span><span>${text}</span></div>`;
+  const KINDS = [
+    { kind: "A decision that can't wait", when: 'Its time would pass before your next check-in.', title: 'Dentist: Thursday or Tuesday?', text: 'They hold both until 18:00.', at: '16:30' },
+    { kind: 'A failure of something you depend on', when: 'Once per problem, not once per try.', title: "I can't read your work calendar", text: "Tomorrow isn't planned yet. Reconnect it?", at: '15:10' },
+    { kind: 'A reminder you asked for', when: 'At the time you said. It never counts toward the daily limit.', title: 'Call the bank about the rate', text: 'You asked me to remind you. They close at 16:00.', at: '14:30' },
+    { kind: 'A check-in', when: 'At the times you chose.', title: 'Your evening wrap is ready', text: 'Two done, one slipped.', at: '18:00' },
+    { kind: 'Our session', when: 'When it starts.', title: 'Our session starts now', text: '5 suggestions, about 20 minutes.', at: 'Wed 17:00' },
+  ];
+  const GROUPED = { kind: 'Several at once', when: 'What falls within a few minutes of each other arrives as one.', title: '2 things for you', text: "Dentist: Thursday or Tuesday?<br>I can't read your work calendar", at: '16:30' };
+  const lock = list => `<div class="d-lock"><div><div class="d-time">16:31</div><p class="muted" style="text-align:center">Tuesday 15/12/26</p></div><div class="col">${list.map(push).join('')}</div></div>`;
+  const today = [...KINDS.slice(0, 3), { title: 'Your morning brief is ready', text: 'One question, and 1 h 20 to spare.', at: '07:00' }];
+  const explained = k => `<div><div data-from="fixed"><h3>${k.kind}</h3><p class="muted">${k.when}</p></div><div class="col" style="gap:6px">${push(k)}<div class="row"><button class="btn sm">Open</button><button class="btn sm">Less of this</button></div></div></div>`;
+
+  screen({
+    id: 'notification', group: 'Every day', name: 'Notifications', tab: null, bare: true,
+    note: 'The five reasons to interrupt are fixed in code. What each one says is written from what happened, so there is no end to the content. Everything else waits in the inbox.',
+    states: ['The five kinds', 'Grouped'],
+    desktop: state => `<div class="body"><div class="d-kinds">${(state === 'Grouped' ? [GROUPED] : KINDS).map(explained).join('')}</div></div>`,
+    phone: state => lock(state === 'Grouped' ? [GROUPED] : today),
+  });
+})();

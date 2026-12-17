@@ -1,0 +1,47 @@
+// Set up: onboarding, second half, and the frame every step shares.
+(() => {
+  const { say, choice } = window.J_SETUP;
+  const dump = {
+    html: say("Tell me what's on your mind", 'Anything, in any order. I sort it and show you what I understood.')
+      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Talk for as long as you like${J.note('Or type below')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`
+      + J.section('Or bring it with you', J.lines([J.line('From another assistant', 'I give you a text to paste there. It answers with a file, you drop it here.', '<button class="btn sm">Start</button>'), J.line('From Notion, Todoist or Obsidian', '', '<button class="btn sm">Choose</button>')]), 'Nothing you bring is used before you review it on one screen.'),
+    go: 'Sort it',
+  };
+  const line = (time, name, sub, right) => `<div class="j-line time"><span class="num muted">${time}</span><span>${name}${J.note(sub)}</span><span class="small muted num">${right}</span></div>`;
+  const plan = {
+    html: say('Your first plan', "I left room on purpose: I don't know yet how long things take you.")
+      + `<div class="card"><div class="j-sec"><h3>Today</h3>${J.lines([line('14:30', 'Call the bank about the rate', 'They close at 16:00', '20 min'), line('17:11', 'Pick up the parcel', 'On your way home', '10 min')])}</div><div class="j-sec"><h3>Tomorrow</h3>${J.lines([line('09:00', 'Draft the workshop outline', 'In your deep work window', '90 min'), line('11:00', 'Review the pricing page', '', '45 min')])}</div><p class="small muted">3 more are waiting for a time. Nothing is in your calendar yet.</p></div>`,
+    go: 'Put it in my calendar', skip: 'Not yet',
+  };
+  const routine = (name, when, sub) => J.line(name, sub, `<button class="btn sm num">${when}</button>${J.onOff(true, name)}`);
+  const routines = {
+    html: say('Three moments together', 'Between them I stay quiet unless something can\'t wait.')
+      + `<div class="card">${J.lines([routine('Morning brief', '07:00', 'Today, what changed, what needs you'), routine('Weekly review', 'Fri 16:00', 'I prepare it, you decide'), routine('Session with me', 'Wed 17:00', 'My questions and ideas, all at once')])}</div>`,
+    go: 'Keep these',
+  };
+  const trust = {
+    html: say('I ask before I act for you', 'When you keep saying yes to the same thing, I ask if I can stop asking. You decide, and you can take it back.')
+      + `<div class="card">${J.lines([J.line('Plan your day', 'You can undo any of it', '<span class="chip">Tells you after</span>'), J.line('Send, book, share or delete', '', '<span class="chip">Asks first</span>'), J.line('Spend money', '', '<span class="chip">Always asks</span>'), J.line('Anything new', 'Also what a connection adds later', '<span class="chip">Asks first</span>')])}</div>`,
+    go: 'Continue',
+  };
+  const last = {
+    html: say('Last three, then you are set', 'The defaults are fine. Change any of them later in Settings.')
+      + `<div class="card">${J.lines([J.line('Spending limit', 'For my models and searches. I stop when it is reached.', '<button class="btn sm num">€30 a month</button>'), J.line('Models', 'Picked from today\'s list, with prices', '<button class="btn sm">Review</button>'), J.line('Backups', 'A copy of everything, in storage you own', '<button class="btn sm">Set up</button>')])}<p class="small muted">Setting up backups changes your recovery kit, so I'll ask you to save it again.</p></div>`,
+    go: 'Open Today', skip: '',
+  };
+
+  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Last things', last]];
+  const names = STEPS.map(s => s[0]);
+  const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${names[i + 1]}">${step.skip || 'Skip for now'}</button>`);
+  function page(state) {
+    const i = names.indexOf(state), step = STEPS[i][1], next = names[i + 1];
+    return `<div class="j-setup ${step.wide ? 'wide' : ''}"><div class="row" style="gap:16px"><span class="word grow">jess</span><div class="tally" data-done="${i}" aria-hidden="true"></div><span class="small muted num">${i + 1} of ${names.length}</span></div>${step.html}
+      <div class="j-end"><button class="btn primary" data-go="${next ? `onboarding:${next}` : 'today'}">${step.go}</button>${skipFor(step, i)}${step.skipNote ? `<span class="small muted">${step.skipNote}</span>` : ''}<span class="grow"></span>${i ? J.link('Back', `onboarding:${names[i - 1]}`) : ''}</div></div>`;
+  }
+  screen({
+    id: 'onboarding', group: 'Set up', name: 'Onboarding', tab: null, bare: true,
+    note: 'From a fresh server to a first plan in about 10 minutes. One question per step, nearly all of them can wait.',
+    states: names, desktop: page, phone: page,
+    ready: root => root.querySelectorAll('.tally').forEach(t => { if (t.offsetParent) tally(t, Number(t.dataset.done), names.length); }),
+  });
+})();

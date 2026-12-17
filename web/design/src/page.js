@@ -30,30 +30,18 @@ function updateDay() {
   }
 }
 
-const answered = () => [...document.querySelectorAll('#questions .decision')].filter(card => card.querySelector('[aria-pressed="true"]'));
-
-function updateAnswers() {
-  const bar = $('#questions .answers'), count = answered().length, hidden = bar.style.display === 'none';
-  const left = document.querySelectorAll('#questions .decision').length - count;
-  bar.style.display = count ? '' : 'none';
-  bar.querySelector('.grow').textContent = left ? `${left} question left` : 'All answered';
-  bar.querySelector('.btn span').textContent = `Submit ${count} ${count === 1 ? 'answer' : 'answers'}`;
-  if (count && hidden) animate(bar, [{ transform: 'translateY(24px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: token('ease-spring'), fill: 'none' });
-}
-
-async function submitAnswers() {
-  const bar = $('#questions .answers'), cards = answered(), left = document.querySelectorAll('#questions .decision').length - cards.length;
-  bar.style.visibility = 'hidden';
-  await submitCards(cards);
-  const count = $('#today .count');
-  if (left) {
-    bar.style.visibility = '';
-    count.textContent = left;
-    $('#headline').textContent = 'One question left';
-    return updateAnswers();
-  }
+/** One tap answers: the card is ticked and folds, and the headline follows. */
+async function answer(button) {
+  const card = button.closest('.decision');
+  if (card.dataset.answered) return;
+  card.dataset.answered = true;
+  choose(button);
+  await wait(ms('answer-mark'));
+  await submitCards([card]);
+  const left = document.querySelectorAll('#questions .decision').length, count = $('#today .count');
+  $('#headline').textContent = left ? 'One question left' : 'Nothing needs you.';
+  if (left) { count.textContent = left; return; }
   count.remove();
-  $('#headline').textContent = 'Nothing needs you.';
   $('#questions').innerHTML = `<div class="clear"><div class="logo" style="width:190px;height:190px"></div><h2>You're clear until 18:00.</h2></div>`;
 }
 
@@ -75,10 +63,10 @@ const MOMENTS = [
   ['Undo', 'Rubbed out, with crumbs. The list never moves under your finger.', bank, async s => { const i = s.querySelector('.item'); toggleDone(i); await wait(1100); toggleDone(i); }],
   ['Choosing', 'You color in the circle. Changing your mind rubs out the first one.', () => `<div class="opts" style="width:260px">${option('Thursday') + option('Tuesday')}</div>`, async s => { const [a, b] = s.querySelectorAll('.opt'); await wait(200); choose(a); await wait(900); choose(b); }],
   ['Adding', 'The line is written in as the list makes room.', () => `<div class="items">${item('09:00', 'Draft the outline', '', '90 min')}${item('Later', 'Buy a lamp for the desk')}</div>`, s => writeIn(s.querySelector('.item:last-child'))],
-  ['Jess is working', 'A doodle while it thinks. Replaces the spinner.', () => '<div class="row" style="gap:12px"><svg class="pencil" style="position:static" width="140" height="34"></svg><span class="muted">Looking for a slot</span></div>', s => doodle(s.querySelector('svg'))],
+  ['Jess is working', 'A doodle while it thinks. Replaces the spinner.', () => '<div class="row" style="gap:12px"><svg class="pencil" style="position:static" width="140" height="34"></svg><span class="muted">Looking for a time</span></div>', s => doodle(s.querySelector('svg'))],
   ['Progress', 'Tally marks: one per task, and every fifth crosses its group. The faint ones are still to do.', () => '<div class="row" style="gap:16px"><div class="tally"></div><span class="small muted num"></span></div>', async s => { const t = s.querySelector('.tally'); for (let i = 0; i <= 6; i++) { tally(t, i, 8); s.querySelector('.small').textContent = `${i} of 8 done`; sound(0.1); await wait(480); } }],
   ['Next up', 'A loop around the next time. Finish a task and it moves down.', () => `<div class="items">${item('11:00', 'Review the page')}${item('14:30', 'Call the bank')}</div>`, async s => { circleNext(s); await wait(1100); toggleDone(s.querySelector('.item')); await wait(300); circleNext(s); }],
-  ['Submitting', 'One big tick over each answered card, then they fold away.', () => `<div class="card" style="width:260px"><h3>Which dentist slot?</h3>${option('Thursday')}</div>`, async s => { choose(s.querySelector('.opt')); await wait(700); submitCards([s.firstChild]); }],
+  ['Answering', 'One tap, a big tick, and the card folds away.', () => `<div class="card" style="width:260px"><h3>Which time for the dentist?</h3>${option('Thursday')}</div>`, async s => { choose(s.querySelector('.opt')); await wait(700); submitCards([s.firstChild]); }],
   ['Moving', 'The old time is struck and an arrow leads to the new one.', () => '<div class="rel row" style="gap:0"><span class="old muted num">Thu 14:00</span><span class="gap" style="width:52px;height:24px;margin:0 8px"></span><b class="new num">Sat 10:00</b></div>', async s => { await wait(300); moveTime(s.firstChild, s.querySelector('.old'), s.querySelector('.gap'), s.querySelector('.new')); }],
   ['Dropping', 'Scribbled out, then the gap closes.', () => `<div class="items">${item('09:00', 'Draft the outline')}${item('Later', 'Sort old bookmarks')}</div>`, async s => { await wait(400); dropItem(s.querySelector('.item:last-child')); }],
   ['Listening', 'While you talk, the pencil draws your voice.', () => `<div class="field" style="width:280px"><svg class="pencil" style="position:static;flex:1;width:0;min-width:0;height:36px"></svg>${icon('mic')}</div>`, s => { let t = 0; if (!still) drawVoice(s.querySelector('svg'), () => Math.max(0.04, Math.abs(Math.sin(t++ / 5) * Math.sin(t / 17)) * rand(0.4, 1))); }],
@@ -115,8 +103,7 @@ function onClick(event) {
   else if (button.dataset.play) playMoment(Number(button.dataset.play));
   else if (button.closest('.seg')) button.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
   else if (button.classList.contains('check')) { toggleDone(button.closest('.item')); if (button.closest('#day')) updateDay(); }
-  else if (button.classList.contains('opt')) { choose(button); if (button.closest('#questions')) updateAnswers(); }
-  else if (button.closest('#questions .answers')) submitAnswers();
+  else if (button.classList.contains('opt')) { if (button.closest('#questions')) answer(button); else choose(button); }
 }
 
 function start() {

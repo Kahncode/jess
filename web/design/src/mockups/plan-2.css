@@ -1,0 +1,72 @@
+/* Plan: split screens, the list and its keys, Jess on a task, three-day previews. */
+/* Split screens: every pane scrolls on its own inside the window. */
+.p-split, .p-full { display: grid; height: 710px; }
+.p-split > *, .p-full > * { border-left: 1px solid var(--line); }
+.p-split > :first-child, .p-full > :first-child { border-left: 0; }
+.p-scroller { overflow: auto; padding: 24px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+.p-split.three { grid-template-columns: 184px minmax(0, 1fr) minmax(400px, 0.72fr); }
+.p-split.calendar { grid-template-columns: minmax(0, 1fr) 340px; }
+.p-split.timeline { grid-template-columns: minmax(0, 1fr) 440px; }
+.p-split.away { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.p-full { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 360px; }
+.p-scroller > .p-section + .p-section { margin-top: 16px; }
+.p-full .p-main { gap: 28px; }
+.p-pane .p-main, .phone .p-main { gap: 24px; }
+.p-split.three > .p-views { padding: 24px 12px; }
+.p-listpane { padding-block: 24px 0; }
+.p-week { gap: 12px; padding-block: 16px; }
+.p-split.timeline > :first-child { padding-block: 16px; gap: 10px; }
+.p-split.timeline .p-titlebar { align-items: center; gap: 12px; }
+.p-panetitle { font-size: 22px; line-height: 28px; }
+.p-pane .p-facts, .phone .p-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.p-facts { grid-auto-flow: dense; }
+.p-facts div { min-width: 0; }
+.p-pane .p-notice { display: grid; grid-template-columns: auto 1fr; padding: 14px 16px; gap: 10px; }
+.p-pane .p-notice p:first-child, .p-pane .p-notice p:first-child + .row { grid-column: 1 / -1; }
+.p-pane .p-notice .row { grid-column: 2; }
+.p-pane .p-notice .dot { margin-top: 7px; align-self: start; }
+.p-columns { position: sticky; top: -24px; z-index: 2; background: var(--paper); padding-block: 6px; margin: 0; }
+.item.p-row, .p-goal, .p-small[data-open] { cursor: pointer; }
+.item.p-row:hover, .p-goal:hover { background: color-mix(in oklab, var(--paper-sunken) 60%, transparent); }
+.item.p-row { margin-left: -8px; padding: 6px 8px; border-radius: var(--radius); }
+.item.p-row[data-current], .p-goal[data-current] { background: var(--terracotta-soft); border-color: transparent; border-radius: var(--radius); }
+.item.p-row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-group .btn.sm { height: 28px; }
+.p-names [data-current] { background: var(--terracotta-soft); font-weight: 600; }
+.p-lane[data-current] { background: color-mix(in oklab, var(--terracotta-soft) 60%, transparent); }
+.p-keys { padding: 16px 10px; line-height: 28px; }
+.p-keys kbd { font: 600 13px/18px var(--font-body); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--radius-mark); padding: 1px 6px; margin-right: 4px; background: var(--paper-raised); color: var(--ink); }
+.p-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); }
+.p-tabs button { font: inherit; border: 0; background: none; color: var(--ink-muted); padding: 0 0 8px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.p-tabs button[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-color: var(--terracotta); }
+.p-alert[hidden], .p-sheet[hidden] { display: none; }
+.p-alert { margin-bottom: 16px; }
+
+/* Jess on this task, and the notes */
+.p-next { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+.p-next:first-child { border-top: 0; }
+.p-next.now { justify-content: start; padding: 0; }
+.p-next.now .pencil { position: static; flex: none; }
+.p-next.skipped > span { text-decoration: line-through; color: var(--ink-muted); }
+.p-paused { border: 1.5px dashed var(--ink-muted); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 4px; }
+.p-doc { display: grid; gap: 12px; max-width: 68ch; }
+.p-doc ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.p-doc a { color: var(--terracotta-ink); }
+.p-adddoc { font: inherit; text-align: left; color: var(--ink-muted); background: none; border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 16px; cursor: pointer; }
+.p-adddoc:hover { border-color: var(--ink-muted); }
+
+/* Three days, for time off and trips */
+.p-days { display: grid; grid-template-columns: 48px repeat(3, minmax(0, 1fr)); gap: 6px 0; }
+.p-days b { padding-left: 8px; }
+.phone .p-days { grid-template-columns: 48px minmax(0, 1fr); }
+.phone .p-days > b:not(.is-main), .phone .p-days > div:not(.is-main):not(.p-hours):not(:first-child) { display: none; }
+.p-split.calendar > :first-child { padding-block: 16px; gap: 10px; }
+.p-split.calendar .p-titlebar { align-items: center; gap: 12px; }
+button.p-crumb { font-family: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+[data-detail][hidden], [data-list][hidden], [data-panel][hidden] { display: none; }
+.p-scroller > * { min-width: 0; }
+a.btn { text-decoration: none; }
+.p-open { color: var(--terracotta-ink); }
+.p-group summary > span { white-space: nowrap; }
+.p-group summary > .p-title { overflow: hidden; text-overflow: ellipsis; }
+.p-row > span { white-space: nowrap; }
