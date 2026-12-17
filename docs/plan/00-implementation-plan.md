@@ -46,9 +46,10 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 ---
 
 ## D — Design gate: voice, design system, mockups (human work)
+**Signed off by the owner on 17/12/26:** [voice guide](../brand/voice.md) with its [wording](../brand/voice-patterns.md), [design system](../design/DESIGN.md) and mockups (`web/design/mockups.html`).
 **Goal:** every screen and every sentence Jess shows comes out right the first time, because the look, the components and the voice are settled before code.
 **Depends on:** the specs.
-**Who:** the project owner and a co-designer, with Claude helping draft. Not issues for the factory; the factory consumes the outputs.
+**Who:** the project owner, with Claude helping draft. Not issues for the factory; the factory consumes the outputs.
 **Scope:**
 - **Voice guide** (Jess speaking as itself; distinct from drafts written in the user's voice):
   - Principles: terse, lead with the answer, numbers first, no personality or role-play by default, never shaming, "asks little" [features §1–2; [decisions.md](../spec/decisions.md) §Visual direction].
@@ -63,7 +64,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
   - Recorded so the front end can implement it as tokens and a component library in M0–M1.
 - **Mockups** of the core screens, desktop and phone: onboarding wizard (main steps), Today and Inbox, chat, item page, list view, week view, timeline graph, capture review, approval with confidentiality flag, Activity with "why", Connections and secrets, Settings (schedule rules editor, trust, tools), time-off confirmation with the typical-day preview, brain page and search, core facts page, notification.
 
-**Done when:** the voice guide, design system and mockups are signed off by the owner and the co-designer, and stored with the project (docs, or Claude artifacts linked from a project doc), so that every UI issue can point at them.
+**Done when:** the voice guide, design system and mockups are signed off by the owner, and stored with the project (docs, or Claude artifacts linked from a project doc), so that every UI issue can point at them.
 **Can run in parallel with D:** everything in M0 that has no UI, and the Google account tests of M4.
 
 ## M0 — Bootstrap and platform

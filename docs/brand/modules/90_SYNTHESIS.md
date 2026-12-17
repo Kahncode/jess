@@ -1,6 +1,6 @@
 # Module 90: Brandbook
 
-> Status: draft for the founder's review (session 1, 16/12/26). Built from modules 10 to 70. The rules a writer applies are in [voice.md](../voice.md); this file is the why.
+> Status: done (session 1, 16/12/26), with the voice signed off on 17/12/26. Built from modules 10 to 70. The rules a writer applies are in [voice.md](../voice.md); this file is the why.
 
 ## Raw
 
@@ -98,4 +98,4 @@ Dropped: a front view. The profile is what the founder likes in fact's logo, and
 
 ### Next
 
-The design system is written: [DESIGN.md](../../design/DESIGN.md). Next for gate D are the mockups of the core screens and the rest of the voice guide.
+Nothing for gate D: the [voice guide](../voice.md), the [design system](../../design/DESIGN.md) and the mockups are signed off.

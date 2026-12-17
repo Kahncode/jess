@@ -6,7 +6,7 @@ Not covered: drafts written in the user's own voice, and the spec and other work
 
 The wording of each moment (questions, approvals, notifications, briefings, failures, rules) is in [voice-patterns.md](voice-patterns.md).
 
-**Status:** ready for the owner's sign-off. It is the voice guide that design gate D asks for ([plan](../plan/00-implementation-plan.md)).
+**Status:** signed off on 17/12/26. It is the voice guide that design gate D asks for ([plan](../plan/00-implementation-plan.md)).
 
 ## In one paragraph
 
