@@ -5,6 +5,7 @@ Who Jess is, how it talks and how it should look.
 | File | Holds |
 | --- | --- |
 | [voice.md](voice.md) | The voice guide: read before writing UI text, notifications, default replies or public copy |
+| [voice-patterns.md](voice-patterns.md) | The wording of each moment: questions, approvals, notifications, briefings, failures, rules |
 | [modules/90_SYNTHESIS.md](modules/90_SYNTHESIS.md) | The brandbook, including the brief for the logo and the color |
 | [image-prompts.md](image-prompts.md) | The prompts for the pencil images, starting with the logo |
 | [mockups/header.html](mockups/header.html) | Logo and accent mockup: open it in a browser, switch accent and theme |
