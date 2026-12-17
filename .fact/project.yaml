@@ -1,0 +1,24 @@
+# The project's fact config (docs: https://github.com/Kahncode/fact), written by onboarding.
+# `extends: stock`: its workflows, hooks and prompts are fact's own, which a file of this .fact/ at the same
+# path replaces whole.
+name: jess
+fact: ~0.27
+extends: stock
+repositories:
+- full_name: Kahncode/jess
+  role: app
+  default_branch: main
+task_source:
+  type: github
+  repo: Kahncode/jess
+workflows:
+  plan: plan
+planning:
+  direct_paths:
+  - docs/**
+  - '*.md'
+pools:
+- name: default
+  max_concurrent_runs: 2
+runner_pool: default
+classify: {}
