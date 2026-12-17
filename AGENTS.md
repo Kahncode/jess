@@ -54,7 +54,7 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 | Jobs       | procrastinate (queue in Postgres)                           | Jobs are short: wake, think, act once, sleep (D6)      |
 | AI         | Pydantic AI under Jess's own harness, OpenRouter for models | Typed outputs that code applies; no LangChain (D7)     |
 | Scheduling | OR-Tools CP-SAT                                             | A solver places time slots, never a model              |
-| Front end  | React and Vite PWA, TanStack Query, Web Push                | One home on desktop and phone, no app stores (D12)     |
+| Front end  | React and Vite PWA, Tailwind, TanStack Router and Query, Web Push | One home on desktop and phone, no app stores (D12, D51) |
 | Live data  | REST and Server-Sent Events                                 | Streams replay from an event log (§1.16)               |
 | Deployment | Docker Compose on a VPS, Tailscale, images on GHCR          | Self-hosted, with a host updater that can roll back    |
 

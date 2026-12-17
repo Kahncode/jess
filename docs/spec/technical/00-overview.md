@@ -11,7 +11,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | File | Sections |
 |---|---|
 | [00-overview.md](00-overview.md) | This overview and the glossary |
-| [01-backbone.md](01-backbone.md) | §1: instances, containers, run model, tool grants, effects and the checker, sandbox, workspaces, concurrency, access, updates, stack, comparison with nod, disk layout, file ownership, outside heartbeat, API and front end, CI, security self-check |
+| [01-backbone.md](01-backbone.md) | §1: instances, containers, run model, tool grants, effects and the checker, sandbox, workspaces, concurrency, access, updates, stack, comparison with nod, disk layout, file ownership, outside heartbeat, API and front end, CI, security self-check, themes |
 | [02-data.md](02-data.md) | §2: data principles, items, calendar mirror, runs/effects/decisions tables, money, working agreement, undo, backups and restore, sources and ingestion |
 | [03-time.md](03-time.md) | §3: wakes, recurring series, conditions, late wakes, horizon and focus, solver, travel, estimates, capacity, time zones and trips, time off, notifications |
 | [04-ai.md](04-ai.md) | §4: the harness, call shapes, models and providers, checker and injection signals, context building, skills and scripts, observability, import |
@@ -48,6 +48,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | **Model role** | A kind of model work (chat, classifier, drafting, vision, speech to text…) mapped to a model chain from a provider |
 | **Brain** | Jess's knowledge: a folder of linked Markdown files (people, companies, projects, decisions, notes), separate from items and from skills |
 | **Core facts** | A short, capped brain page Jess maintains and loads into every run (§4.5) |
+| **Theme** | The user's own CSS, fonts and images, changing how Jess looks (§1.19). Light and dark are **modes**, not themes |
 | **Script library** | The one shared Python codebase holding the scripts Jess writes for you (§4.6) |
 | **Vault** | The encrypted store of tokens, keys and logins inside the `secrets` container. The only data Jess encrypts itself |
 | **Secret inventory** | The unencrypted list of what the vault holds (names, kinds, connections, allowed hosts, how to get each one again), never the values |

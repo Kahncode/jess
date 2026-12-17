@@ -1,4 +1,4 @@
-# Jess — Features: Views, channels and notifications (§19b, §22)
+# Jess — Features: Views, channels, notifications and themes (§19b, §22, §23)
 
 Part of the features spec. `§n` = features section, whichever file it is in; the [spec README](../README.md) maps sections to files and explains the other citations.
 
@@ -23,3 +23,11 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
   - Email: Jess reads your mailbox directly; an optional "Jess" label turns a thread into a task. An own address for Jess stays optional.
   - Slack, several workspaces, each bound to a space (DMs and threads map to chats, decision cards as Slack messages; Jess only posts where you asked). Slack DM can also be an extra notification channel.
   - Discord as a stretch goal, not built at first. No unofficial WhatsApp clients.
+
+## 23. Themes
+
+- A **theme** is your own look for Jess: CSS files, plus any fonts and images they use. It can change anything CSS can, including colors, fonts, spacing and animations, on every screen you see once signed in. Light and dark are **modes**; a theme can style both.
+- Jess ships one look and no other themes. You write your own, with your own agent or by asking Jess, which has a built-in skill for it.
+- **Settings → Theme:** upload files, Preview, Keep, or turn the theme off. A preview goes back by itself after 15 seconds unless you press Keep, so a theme that hides the buttons can't lock you out. Jess can only change the draft: you preview and keep it.
+- Adding `?theme=off` to the address opens Jess without the theme, whatever state it is in.
+- **The result is your responsibility.** Jess doesn't check a theme's contrast, readability or content (D50).

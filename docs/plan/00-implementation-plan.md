@@ -74,7 +74,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Bootstrap tasks 1–3 [tech, Bootstrap]: diff fact's FastAPI backend against the owner's FastAPI template and backport; create the `jess` repo from it; onboard it into fact with the CI pipeline adapted from [tech §1.17] to what fact provides.
 - Backend conventions section written after the template update [tech, Backlog].
 - Stack baseline [tech §1.11]: FastAPI, SQLAlchemy 2 + Alembic, Pydantic v2, procrastinate, uv, ruff, pytest; API and worker as two processes of one image; health endpoints.
-- Front-end baseline: React + Vite PWA, installable; **design-system tokens and component library implemented from D**, with a component gallery page used in reviews.
+- Front-end baseline: React + Vite PWA, installable, with the tools of D51; **design-system tokens and component library implemented from D**, with a component gallery page used in reviews. Built so a theme can override it: cascade layers, role-named tokens for every value (including durations used in JavaScript), readable class names, state in attributes [DESIGN.md, Themes; tech §1.19].
 - Compose file with `jess` and `postgres`, the network layout for all future containers, per-container CPU and memory limits [tech §1.2, §1.8].
 - Host install script (Python) [tech §1.11, Bootstrap 4]: Tailscale, Docker Compose, the `jess` host user and group, `/srv/jess/` layout with setgid and umask rules, UID/GID into `config/.env`; a review of the server with optional fixes [tech §1.9, §1.13–1.14].
 - File ownership: images run under any UID; CI test that files written from each container come out owned by `jess` and group-readable; the updater's ownership check and repair [tech §1.14].
@@ -97,11 +97,12 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - App shell: list view (basic filters), item page (body, update log, comments), Activity, Settings, space switcher; desktop first, usable on the phone [features §19b].
 - **Decision cards:** typed templates (choose, approve, confirm, fill in) rendered by fixed React components; expiry defaulting to no; one-tap answers with undo, queued in IndexedDB while offline; answers applied by code where possible [features §9b; tech §1.16, §2.4 `decisions`].
 - Inbox (cards waiting for you), shown in-app only.
+- **Themes:** the user's CSS and assets in `data/theme/`, served after Jess's own styles; upload, preview with a 15-second return, keep, on and off, `?theme=off` [features §23; tech §1.19].
 - Offline: app shell and last-seen Today and Inbox read-only; queued decision answers [tech §1.16] (capture queue in M7).
 - Updater **ask mode**: approval card in the app [tech §1.10].
 
-**Onboarding and settings:** the wizard framework (card-based steps, skippable, resumable, re-enterable from Settings); steps: sign in with passkey, "you" core (name, home place, home time zone), what to help with (work and/or personal, life areas as labels) [features §4b]. Settings: spaces, labels, update mode.
-**Done when:** a user completes the first wizard steps on a fresh instance, creates projects and tasks in both spaces, undoes a bulk change, and answers several cards offline that apply when back online.
+**Onboarding and settings:** the wizard framework (card-based steps, skippable, resumable, re-enterable from Settings); steps: sign in with passkey, "you" core (name, home place, home time zone), what to help with (work and/or personal, life areas as labels) [features §4b]. Settings: spaces, labels, update mode, theme.
+**Done when:** a user completes the first wizard steps on a fresh instance, creates projects and tasks in both spaces, undoes a bulk change, and answers several cards offline that apply when back online; a theme that hides the whole page goes away by itself after a preview, and with `?theme=off` once kept.
 
 ## M2 — Time engine
 **Goal:** anything can have a next wake time, and routines run exactly once, on time or knowingly late.
@@ -133,7 +134,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Master key rotation script [tech §6.1].
 - The vault joins the updater's pre-update snapshot [tech §1.10].
 - **Recovery kit:** generated with the master key, versioned and dated, check-code confirmation, inbox reminder card while unsaved, regenerated when contents change [tech §2.8; features §4b].
-- Data repo `data/` (`brain/`, `skills/`, `files/`) created, commits tagged by area (`brain:`, `skill:`, `script:`, `files:`) [tech §1.13].
+- Data repo `data/` (`brain/`, `skills/`, `files/`, and the existing `theme/`) created, commits tagged by area (`brain:`, `skill:`, `script:`, `files:`, `theme:`) [tech §1.13].
 - **Backups:** wal-g local tier with 7-day retention, nightly vault snapshot and data-repo git bundle, hourly off-site copy to R2 (B2 alternative), nothing uploaded when unchanged, lock-rule and no-expiry checks, size watch with the cleanup decision card [tech §2.8].
 - Restore levels 2–4: roll back to a time (passkey, swap, 7-day undo), `jess-restore` script for a new machine, start without the vault plus the **reconnect checklist** built from the inventory [tech §2.8].
 - Monthly restore-test routine (script only) [tech §2.8].
@@ -327,6 +328,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Git history: "revert what you changed" by asking [features §17].
 - Skills and scripts browser and editor in the app; limited to a space when needed [features §17].
 - **Custom scheduling rules:** plain-language rule → small tested Python function in the script library, run in the sandbox, returning ranges for the solver [tech §3.6].
+- **Theme skill shipped:** Jess writes or changes the theme's draft when asked; the user previews and keeps it [features §23; tech §4.6].
 - Coaching skill shipped (factual, dated evidence, never shaming) [features §9c].
 
 **Onboarding and settings:** Settings → Skills and scripts (including curator frequency and autonomy).

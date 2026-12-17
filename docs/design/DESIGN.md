@@ -1,6 +1,6 @@
 # Design system
 
-The rules for how Jess looks and moves. Read this before designing, planning or changing any UI. See it working, in both themes, in `web/design/index.html` (open it from disk).
+The rules for how Jess looks and moves. Read this before designing, planning or changing any UI. See it working, in both modes, in `web/design/index.html` (open it from disk).
 
 | File | What it is |
 | --- | --- |
@@ -13,7 +13,7 @@ The rules for how Jess looks and moves. Read this before designing, planning or 
 | [icons/](../../web/design/icons/) | The app icons. Generated |
 | [design_system.py](../../scripts/design_system.py) | Writes `index.html`, `mockups.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low |
 
-**To change something:** edit `tokens.json` or `src/`, run `uv run scripts/design_system.py`, and look at the preview in both themes. A new component or variant goes into the preview in the same change as the code.
+**To change something:** edit `tokens.json` or `src/`, run `uv run scripts/design_system.py`, and look at the preview in both modes. A new component or variant goes into the preview in the same change as the code.
 
 **Where it comes from:** fact's design system (`docs/web/design/DESIGN.md` in the fact repository). Jess keeps its structure: one accent, flat bordered surfaces, one radius, the spacing scale, the status colors and the pencil. The paper, the fonts, the sizes and the motion are Jess's own (D43 to D45 in [decisions.md](../spec/decisions.md)). The voice is in [voice.md](../brand/voice.md).
 
@@ -30,7 +30,7 @@ The rules for how Jess looks and moves. Read this before designing, planning or 
 
 Values and roles are in `tokens.json`. Light is the default; dark is available, with the same roles.
 
-- **Terracotta** is a fill or a pencil mark (`terracotta`), text (`terracotta-ink`) or a chosen option (`terracotta-soft`). Never use `terracotta` for small text.
+- **Terracotta** is a fill or a pencil mark (`accent`), text (`accent-ink`) or a chosen option (`accent-soft`). Never use `accent` for small text.
 - **Amber (`status-soon`) means "look now"**: a close decide-by time, the inbox count, a warning on an approval. A card that simply needs an answer is not amber: nearly everything in the inbox does, so amber would mean nothing.
 - **Brick (`status-failed`)** is failures and deleting. With red-green color blindness it is hard to tell from terracotta in dark, so a filled brick button never sits beside a filled terracotta one.
 - A status color always comes with its word. A dot is never alone.
@@ -124,6 +124,18 @@ Rules:
 - **Reduced motion:** every mark appears finished.
 - **Sound** (a pencil scratch) is off by default. Phones that can vibrate give a short tap.
 
+## Themes
+
+A user can replace this look with their own CSS ([features §23](../spec/features/09-views-and-channels.md), [tech §1.19](../spec/technical/01-backbone.md)). The rules in this file are for Jess's own interface; a theme may break any of them. To keep themes practical to write, the front end follows these:
+
+- **Tokens are named for their role, never their value:** `accent`, not `terracotta`. Every color, font, size and duration in a component comes from a token, including the durations and easings JavaScript uses.
+- **Class names are readable and stable** (`.btn`, `.item`, `.approval`), never hashed. State is in attributes (`aria-pressed`, `data-state="done"`), so CSS can style it.
+- **All of Jess's CSS is in cascade layers**, tokens and Tailwind's utilities included, so any theme rule wins.
+- **Tailwind's utilities are for layout inside a page. A component's look is in its own class**, in plain CSS, so a theme has a name to style.
+- **The mode is `data-mode` on the root element**, `light` or `dark`. A theme that sets a color on `:root` sets it in both; `[data-mode="dark"]` sets dark alone.
+
+**Animations.** CSS can change every duration, easing, color and stroke width, hide the pencil (`.pencil, .dust { display: none }`) and add its own `@keyframes` on a state. Where JavaScript animates a property, the theme's rule needs `!important` to win. The shapes of the strokes are drawn in JavaScript, so CSS can hide them but not redraw them.
+
 ## Pencil images: one drawing, colored by tokens
 
 A generated image is a **source** and is never shipped. It has three colors: a flat cream background, graphite lines and one green accent. A script splits it into two masks, and the page fills each with a token:
@@ -131,9 +143,9 @@ A generated image is a **source** and is never shipped. It has three colors: a f
 | Mask | Holds | Filled with |
 | --- | --- | --- |
 | `<name>-line.webp` | How strongly each pixel is pencil | `--ink` |
-| `<name>-accent.webp` | How much of it is the accent, whole under the lines | `--terracotta` |
+| `<name>-accent.webp` | How much of it is the accent, whole under the lines | `--accent` |
 
-So one image follows the theme, and a change of accent needs no new image.
+So one image follows the mode and the user's theme, and a change of accent needs no new image.
 
 **The code exists in fact; bring it over when the front end starts (M0 or M1), don't rewrite it:**
 
@@ -146,7 +158,7 @@ So one image follows the theme, and a change of accent needs no new image.
 What changes for Jess:
 
 - The output folders: Jess has one app and no site.
-- `PencilImage` fills the accent with `--terracotta` in place of `--sage`.
+- `PencilImage` fills the accent with `--accent` in place of `--sage`.
 - Sources move out of `docs/` to `brand/pencil/`, starting with [logomark.jpg](../brand/mockups/logomark.jpg). The script already handles that image as it is; the preview's two masks in `web/design/assets/` were made with it.
 - `ACCENT_SPAN`: consider 0.5 in place of 0.7. At 0.7, a pale green left blotches in two of fact's masks; at 0.5 both came out solid.
 

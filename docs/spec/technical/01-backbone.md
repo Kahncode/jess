@@ -146,7 +146,7 @@ Granted per run, checked three times:
 
 ### 1.11 Stack
 - **Backend:** Python, FastAPI, Postgres, procrastinate (Postgres job queue), SQLAlchemy 2 + Alembic, Pydantic v2, uv, ruff, pytest. Built from the owner's updated FastAPI template (see Bootstrap). Conventions section to be written.
-- **Front end:** React + Vite PWA, desktop first, installable on the phone, Web Push. No Expo, no app stores. Known limit: iOS push only once added to the home screen. Details in §1.16.
+- **Front end:** React + Vite PWA, desktop first, installable on the phone, Web Push. No Expo, no app stores. Known limit: iOS push only once added to the home screen. Details in §1.16. TypeScript, pnpm, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library; dialogs and menus use the browser's own `<dialog>` and popover (D51). The API serves the built app from the same image; in development, Vite serves it and proxies the API.
 - **AI:** Pydantic AI (v2) as the agent library under Jess's own harness; OpenRouter for models by default, through `secrets` (§4).
 - **Solver:** Google OR-Tools CP-SAT (§3.6).
 - **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2). **File sync to your laptop:** Syncthing (§6.2).
@@ -174,7 +174,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 |---|---|---|---|
 | `db/` | Postgres data: items, plans, decisions, Activity, ledger, purchases, trust rules, settings, and the **secret inventory** (§6.1) | Point-in-time via WAL (§2.8) | Yes |
 | `vault/` | The vault's encrypted store: tokens, keys, website logins | Nightly snapshots | Yes, still encrypted with the vault master key |
-| `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6) and `files/` (project files areas [features §15]) | Git | Yes |
+| `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]) and `theme/` (the user's theme, §1.19) | Git | Yes |
 | `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain, not synced to the laptop | None needed: files never change, new ones are added | Yes |
 | `workspaces/` | Temporary per-task working folders | None | No (temporary) |
 | `index/` | GBrain's search index | None | No (rebuilt from `brain/`) |
@@ -182,7 +182,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `config/` | Compose file, `.env`, settings; the vault master key (root-only file) | n/a | **Never.** The master key is only on the VPS and in your recovery kit |
 
 - **Adding a space needs no setup:** it's a row in the database. Its skills or rules, if any are limited to it, are tagged; everything else is shared.
-- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`) so each history can be filtered.
+- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`, `theme:`) so each history can be filtered.
 - If data ever has to be erased completely (e.g. after a contract), Jess deletes it and rewrites the repo history on request; rare, not a design driver.
 
 ### 1.14 File ownership on the host
@@ -245,3 +245,13 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - when the home route is on: `home-exit` reachable only from `egress`, no other tailnet address reachable through it, and its public IP different from the VPS's (§5.5).
 - Failures go to Activity and notify as "a failure of something you depend on" [features §22].
 - **No insecure defaults** [features §2]: every security setting ships in its safe position; a setting that weakens protection must be turned on explicitly, and the self-check reports it while it's on.
+
+### 1.19 Themes
+How a user's theme works [features §23]. What a theme can rely on is in [DESIGN.md](../../design/DESIGN.md), Themes.
+
+- **Files:** `data/theme/draft/` and `data/theme/live/`, each with a `theme.css` and any other CSS, fonts and images beside it. Uploads and Jess write to `draft/`; Keep copies it over `live/`. Both are in the data repo (§1.13), so git keeps the history. A `theme_enabled` setting turns the theme on or off (off by default).
+- **Loading:** the API serves the files as they are, to a signed-in session. The app adds one `<link>` to `theme.css` after its own styles; `@import` and relative URLs work as in any CSS. The service worker caches the live theme with the app shell.
+- **The theme wins without tricks:** all of Jess's CSS, tokens and Tailwind's utilities included, is in cascade layers and the theme is in none, so any theme rule overrides Jess's, whatever its specificity. The exception is Jess's reduced-motion rule: it is `!important`, which a layer makes stronger, so the device's setting wins for CSS animations and transitions. The pencil's code checks the same setting itself.
+- **Preview** loads `draft/` in the current tab only. A timer goes back to the previous state after 15 seconds unless Keep is pressed.
+- **`?theme=off`** skips the `<link>` in that tab until it is closed.
+- No validation, sanitizing or contrast check (D50).

@@ -184,6 +184,16 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* DD/MM/YY and a 24-hour clock written into the code; taking the region from the home address.
 *Became:* [features §19b], [tech §1.16], [voice.md](../brand/voice.md).
 
+**D50. Users can theme Jess with their own CSS, and the result is their responsibility.** (17/12/26) A theme is a folder of CSS files and static assets that can override anything. Jess ships one look, plus a skill for writing themes. The accent's tokens are named `accent*`, no longer `terracotta*`. Amends D44 (a theme may restyle the approval frame; Jess's own interface still reserves it) and D48 (Jess may write a theme's draft when asked, still never layout or content).
+*Why:* many people won't like the default look. Each instance has one user, who puts their own files on their own server, so there is nobody to protect from a theme. Plain CSS needs no theme format to design and maintain.
+*Rejected:* a second built-in theme; keeping approvals out of a theme's reach; checking contrast; blocking remote URLs; a theme format of tokens only.
+*Became:* [features §23], [tech §1.19], [DESIGN.md](../design/DESIGN.md), Themes.
+
+**D51. The front end uses fact's tools, with each component's look in its own plain CSS class.** (17/12/26) pnpm, TypeScript, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library. Tailwind's utilities do layout; a component's look is in a readable class (`.btn`, `.approval`). Dialogs and menus use the browser's own `<dialog>` and popover.
+*Why:* the tools are proven in fact, and its code and habits carry over. Tailwind v4 reads its values from CSS variables and puts its CSS in cascade layers, so a user's theme (D50) overrides it. Utilities alone would leave a theme no stable name to style, and the design system's component CSS is already written as classes.
+*Rejected:* no Tailwind at all; utilities for everything, as in fact; a component library.
+*Became:* [tech §1.11], [DESIGN.md](../design/DESIGN.md), Themes.
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

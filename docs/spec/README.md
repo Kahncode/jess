@@ -26,7 +26,7 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Effects, approvals, trust ladder, declines, confidentiality, fencing | [01-backbone.md](technical/01-backbone.md) | §1.5 |
 | Sandbox, workspaces, concurrency | [01-backbone.md](technical/01-backbone.md) | §1.6–1.8 |
 | Access, updates, stack, disk layout, file ownership | [01-backbone.md](technical/01-backbone.md) | §1.9–1.14 |
-| Heartbeat, API and front end, CI, security self-check | [01-backbone.md](technical/01-backbone.md) | §1.15–1.18 |
+| Heartbeat, API and front end, CI, security self-check, themes | [01-backbone.md](technical/01-backbone.md) | §1.15–1.19 |
 | Items and tables | [02-data.md](technical/02-data.md) | §2.1–2.7 |
 | Backups and restore | [02-data.md](technical/02-data.md) | §2.8 |
 | Sources and ingestion | [02-data.md](technical/02-data.md) | §2.9 |
@@ -52,4 +52,4 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Brain, always-on context, skills and scripts | [06-brain-and-skills.md](features/06-brain-and-skills.md) | §16, §16b, §17 |
 | Security, connectors | [07-security-and-connectors.md](features/07-security-and-connectors.md) | §18, §18b |
 | Purchases, budget | [08-purchases-and-budget.md](features/08-purchases-and-budget.md) | §19, §21 |
-| Views, channels and notifications | [09-views-and-channels.md](features/09-views-and-channels.md) | §19b, §22 |
+| Views, channels and notifications, themes | [09-views-and-channels.md](features/09-views-and-channels.md) | §19b, §22, §23 |
