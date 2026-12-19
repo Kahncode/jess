@@ -19,13 +19,14 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess api [--reload]` | the API, served by uvicorn |
 | `python -m jess worker` | the job worker, and its tick |
 | `python -m jess migrate <alembic command>` | the migrations, as the owner account |
+| `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 
 Neither `api` nor `worker` runs the migrations: they are a step of their own, before the app starts (§1.11). `python -m jess` sets the umask to `002` before anything else, so files Jess writes are group-readable and group-writable (§1.14).
 
 ## Settings
 
 - Typed in `shared/core/config.py` (what every app needs) and `jess/settings.py` (Jess's own sections). Every section is a `Section`: frozen, and an unknown key is an error.
-- Values come from environment variables first, then `.env`, then the YAML file that `CONFIG_YAML_PATH` names: `jess/config/config.local.yaml` in development, `config.prod.yaml` in the image, `tests/config.yaml` in tests. A nested key is overridden with `__`: `DATABASE__URL` sets `database.url`.
+- Values come from environment variables first, then `.env`, then the YAML file that `CONFIG_YAML_PATH` names: `jess/config/config.local.yaml` in development, `config.prod.yaml` in the image (`config.prod.migrate.yaml` for the migrations' step), `tests/config.yaml` in tests. In production the database passwords are mounted secret files that these configs reference, never environment variables ([deploy/compose.yaml](../../deploy/compose.yaml)). A nested key is overridden with `__`: `DATABASE__URL` sets `database.url`.
 - In YAML, `${NAME}` is the environment variable `NAME`, or the content of the file at path `NAME` (a mounted secret).
 - A missing, misspelled or mistyped setting stops the process at startup. Secrets are `SecretStr`, so they never show in a `repr`, a log or a validation error.
 - A new setting ships in its safe position: the default is the one that holds if nobody touches it.

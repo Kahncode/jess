@@ -25,3 +25,8 @@ updates:
     directory: "/jess"
     schedule:
       interval: "weekly"
+  # The PostgreSQL image of the production Compose file, pinned by digest
+  - package-ecosystem: "docker-compose"
+    directory: "/deploy"
+    schedule:
+      interval: "weekly"

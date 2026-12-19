@@ -1,0 +1,130 @@
+"""The real `Host`: the file system, /proc and the Docker CLI. Parsing is in pure functions, tested without either."""
+
+import ipaddress
+import json
+import subprocess
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from jess_host.doctor.facts import Container, FactUnavailableError, Listener, PathInfo, PublishedPort
+
+_PROC_NET = (Path("/proc/net/tcp"), Path("/proc/net/tcp6"))
+_LISTEN = "0A"
+_DOCKER_TIMEOUT_SECONDS = 30
+
+
+class SystemHost:
+    def path_info(self, path: Path) -> PathInfo | None:
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            raise FactUnavailableError(str(error)) from error
+        return PathInfo(uid=info.st_uid, gid=info.st_gid, mode=info.st_mode, is_dir=path.is_dir())
+
+    def read_text(self, path: Path) -> str | None:
+        try:
+            return path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            raise FactUnavailableError(str(error)) from error
+
+    def list_files(self, folder: Path) -> list[Path]:
+        try:
+            return sorted(path for path in folder.iterdir() if path.is_file())
+        except FileNotFoundError:
+            return []
+        except OSError as error:
+            raise FactUnavailableError(str(error)) from error
+
+    @cache  # noqa: B019 - one host per run
+    def listeners(self) -> list[Listener]:
+        programs = _socket_programs()
+        found: list[Listener] = []
+        for table in _PROC_NET:
+            text = self.read_text(table)
+            if text is None:
+                continue
+            found.extend(Listener(address, port, programs.get(inode)) for address, port, inode in parse_proc_net(text))
+        return found
+
+    @cache  # noqa: B019 - one host per run
+    def containers(self, project: str) -> list[Container]:
+        ids = _docker("ps", "--all", "--quiet", "--filter", f"label=com.docker.compose.project={project}").split()
+        if not ids:
+            return []
+        return parse_inspect(json.loads(_docker("inspect", *ids)))
+
+
+def parse_proc_net(text: str) -> list[tuple[str, int, str]]:
+    """The listening sockets of /proc/net/tcp or tcp6, as (address, port, socket inode)."""
+    sockets: list[tuple[str, int, str]] = []
+    for line in text.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) < 10 or fields[3] != _LISTEN:  # noqa: PLR2004 - the table's columns
+            continue
+        address_hex, port_hex = fields[1].split(":")
+        sockets.append((_decode_address(address_hex), int(port_hex, 16), fields[9]))
+    return sockets
+
+
+def _decode_address(address_hex: str) -> str:
+    # The kernel writes each 32-bit word of the address in the host's byte order: little-endian on Jess's servers
+    raw = bytes.fromhex(address_hex)
+    words = b"".join(raw[i : i + 4][::-1] for i in range(0, len(raw), 4))
+    return str(ipaddress.ip_address(words))
+
+
+def parse_inspect(inspected: list[dict[str, Any]]) -> list[Container]:
+    """Containers from the output of `docker inspect`."""
+    containers: list[Container] = []
+    for item in inspected:
+        environment = dict(entry.partition("=")[::2] for entry in item.get("Config", {}).get("Env") or [])
+        ports = tuple(
+            PublishedPort(binding.get("HostIp", ""), int(binding["HostPort"]), container_port)
+            for container_port, bindings in (item.get("NetworkSettings", {}).get("Ports") or {}).items()
+            for binding in bindings or []
+        )
+        containers.append(Container(item["Name"].lstrip("/"), environment, ports))
+    return containers
+
+
+def _socket_programs() -> dict[str, str]:
+    """Socket inode → program name, for the processes this user may look into. The rest stay unnamed."""
+    programs: dict[str, str] = {}
+    for process in Path("/proc").iterdir():
+        if not process.name.isdigit():
+            continue
+        try:
+            name = (process / "comm").read_text(encoding="utf-8").strip()
+            for fd in (process / "fd").iterdir():
+                target = str(fd.readlink())
+                if target.startswith("socket:["):
+                    programs[target[8:-1]] = name
+        except OSError:
+            continue
+    return programs
+
+
+def _docker(*args: str) -> str:
+    try:
+        completed = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+            ["docker", *args],  # noqa: S607 - docker is found on PATH, as the updater finds it
+            capture_output=True,
+            text=True,
+            timeout=_DOCKER_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except FileNotFoundError as error:
+        msg = "docker isn't installed, or isn't on PATH"
+        raise FactUnavailableError(msg) from error
+    except subprocess.TimeoutExpired as error:
+        msg = f"`docker {args[0]}` didn't answer within {_DOCKER_TIMEOUT_SECONDS} seconds"
+        raise FactUnavailableError(msg) from error
+    if completed.returncode != 0:
+        msg = f"`docker {args[0]}` failed: {completed.stderr.strip()}"
+        raise FactUnavailableError(msg)
+    return completed.stdout

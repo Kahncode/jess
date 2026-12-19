@@ -1,5 +1,6 @@
-# In the image. Secrets come from the environment: DATABASE__URL for the API and the worker, and
-# DATABASE__OWNER_URL for the migrations only
+# In the image, for the API and the worker (deploy/compose.yaml). The app account's password is a mounted secret
+# file, never an environment variable (tech §1.18). The migrations use config.prod.migrate.yaml instead.
+# The installer writes URL-safe passwords: one with `@`, `/` or `:` would need percent-encoding here.
 app_name: "Jess"
 app_version: "0.0.0"
 app_environment: "prod"
@@ -7,3 +8,10 @@ log_level: "info"
 
 api:
   host: "0.0.0.0"
+
+database:
+  url: "postgresql://jess_app:${/run/secrets/db_app_password}@postgres:5432/jess"
+
+worker:
+  # Read by the container's health check: `python -m jess healthcheck worker`
+  heartbeat_path: "/tmp/jess-worker-heartbeat"

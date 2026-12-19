@@ -1,6 +1,7 @@
 """The worker's tick: proof, in the database, that the worker is alive. Readiness reads it (`jess.api.health`)."""
 
 import asyncio
+from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,11 +24,18 @@ async def record_tick(database: Database, worker: str = WORKER_NAME) -> None:
         )
 
 
-async def tick_forever(database: Database, interval_seconds: float) -> None:
+async def tick_once(database: Database, heartbeat_path: Path | None = None) -> None:
+    """Record a tick, then touch the heartbeat file, which the container's health check reads."""
+    await record_tick(database)
+    if heartbeat_path is not None:
+        await asyncio.to_thread(heartbeat_path.touch)
+
+
+async def tick_forever(database: Database, interval_seconds: float, heartbeat_path: Path | None = None) -> None:
     """Tick at once, then every interval. A failed tick is logged and the next one tried: readiness shows the gap."""
     while True:
         try:
-            await record_tick(database)
+            await tick_once(database, heartbeat_path)
         except Exception as error:  # noqa: BLE001 - a database outage must not stop the worker
             get_logger().warning("The worker could not record its tick", error=repr(error))
         await asyncio.sleep(interval_seconds)

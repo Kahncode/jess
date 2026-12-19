@@ -24,11 +24,12 @@ jess/
 ├── README.md              for people: what Jess is
 ├── pyproject.toml         the app's package, its tools' settings, and the uv workspace
 ├── compose.dev.yaml       PostgreSQL 18 for development
+├── deploy/                the production Compose file and PostgreSQL's first-start files, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
 ├── shared/                settings and logging, under the app; never imports `jess`
-├── host/                  the host tools (`jess` command), an independent package; never imports `jess`
+├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests
 ├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests
@@ -90,14 +91,20 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 - `uv run python -m jess api --reload`: the API on <http://localhost:8080> (docs at `/docs`), restarting when the code changes.
 - `uv run python -m jess worker`: the job worker.
-- `uv run jess`: the host tools' command (no subcommands yet).
+- `uv run jess`: the host tools' command.
+- `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
+
+**Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
+
+- `uv run scripts/stack.py up`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, passwords in `config/secrets/`, `config/.env` with your UID and GID), build the image and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>) and the worker, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
+- On a server, the same stack: `docker compose --env-file /srv/jess/config/.env -f deploy/compose.yaml up --detach --wait`.
 
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
 - `uv run lint-imports`: `shared` and `host` never import `jess`.
 - `uv run pyright`: type check.
-- `uv run pytest`: the app's tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
+- `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
 - `uv run actionlint`: the workflows.
 - `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the preview page; `--check` verifies them and the contrast.
 - `uv run scripts/app_icons.py`: rebuild the app icons from the logo; `--check` verifies them.
