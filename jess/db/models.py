@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, MetaData, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, MetaData, Text, true
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Constraint names are fixed, so migrations can refer to them
@@ -30,3 +30,21 @@ class WorkerTick(Base):
 
     worker: Mapped[str] = mapped_column(Text, primary_key=True)
     ticked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class UpdatePause(Base):
+    """
+    The update pause, one row: `none`, `draining` or `read_only` (`jess.db.pause`). Only the admin API changes it.
+
+    A system table, without `user_id`.
+    """
+
+    __tablename__ = "update_pause"
+    __table_args__ = (
+        CheckConstraint("id", name="single_row"),
+        CheckConstraint("state IN ('none', 'draining', 'read_only')", name="state"),
+    )
+
+    id: Mapped[bool] = mapped_column(Boolean, primary_key=True, server_default=true())
+    state: Mapped[str] = mapped_column(Text)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

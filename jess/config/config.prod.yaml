@@ -9,6 +9,11 @@ log_level: "info"
 api:
   host: "0.0.0.0"
 
+# The host updater's API (tech §1.10). Compose publishes its port on the host's 127.0.0.1 only
+admin:
+  host: "0.0.0.0"
+  token_file: "/run/secrets/updater_token"
+
 database:
   url: "postgresql://jess_app:${/run/secrets/db_app_password}@postgres:5432/jess"
 

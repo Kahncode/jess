@@ -2,17 +2,32 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
+from starlette.responses import JSONResponse
 
+from jess.api.admin import serve_admin_api
 from jess.api.health import router as health_router
 from jess.api.web_app import serve_web_app
 from jess.db.database import Database
+from jess.db.pause import JessIsUpdatingError
 from jess.settings import JessSettings, get_settings
 from shared.core.catch_exception_middleware import CatchExceptionMiddleware
 from shared.core.logging import RequestIDLoggerMiddleware, configure_logging, get_logger
 from shared.core.request_context import RequestContextMiddleware
+
+# How long a client waits before it tries a refused write again
+_UPDATING_RETRY_AFTER_SECONDS = 60
+
+
+async def _updating(_request: Request, _error: Exception) -> JSONResponse:
+    """A write refused during an update (tech §1.10): the app shows "updating, back shortly"."""
+    return JSONResponse(
+        {"error": "updating", "detail": "Jess is updating, back shortly."},
+        status_code=503,
+        headers={"Retry-After": str(_UPDATING_RETRY_AFTER_SECONDS)},
+    )
 
 
 def create_app(settings: JessSettings | None = None) -> FastAPI:
@@ -23,8 +38,11 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     database = Database(settings.database)
 
     @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        yield
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # The admin API, beside the app on a port of its own (jess.api.admin)
+        async with serve_admin_api(settings, database) as admin_address:
+            app.state.admin_address = admin_address
+            yield
         await database.close()
 
     dev = settings.is_dev_environment()
@@ -39,6 +57,8 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.database = database
+    # Wherever a request writes, during an update (jess.db.pause)
+    app.add_exception_handler(JessIsUpdatingError, _updating)
 
     # Middlewares, from innermost to outermost
     app.add_middleware(CatchExceptionMiddleware, show_errors=dev)

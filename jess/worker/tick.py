@@ -14,7 +14,8 @@ WORKER_NAME = "worker"
 
 
 async def record_tick(database: Database, worker: str = WORKER_NAME) -> None:
-    async with database.transaction() as session:
+    # The tick goes on during an update: the updater's health check reads it
+    async with database.transaction(ignore_pause=True) as session:
         await session.execute(
             text(
                 "INSERT INTO worker_ticks (worker, ticked_at) VALUES (:worker, now())"

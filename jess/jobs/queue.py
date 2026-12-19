@@ -5,17 +5,22 @@ The job queue: procrastinate, with its tables in Jess's database.
   returns, rolled back when it raises, so a failed job leaves no writes and no queued job behind.
 - `await defer(session, task, **kwargs)` queues a job in the caller's transaction: it exists only once that transaction
   commits, so the job and the data it needs commit together, or not at all.
+
+While the update pause is on (`jess.db.pause`), the worker starts no job: they stay queued until the updater lifts it.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Any, Concatenate
 
 import psycopg
 from procrastinate import App, JobContext, PsycopgConnector
+from procrastinate.jobs import Job
+from procrastinate.manager import JobManager
 from procrastinate.tasks import Task
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.db.database import Database
+from jess.db.pause import jobs_may_start
 
 # The worker gives each job the process's database through procrastinate's context, under this key
 DATABASE_CONTEXT_KEY = "database"
@@ -23,6 +28,25 @@ DATABASE_CONTEXT_KEY = "database"
 # The worker runs it with a connector of its own (`jess.worker.main`). The API never opens it: it queues jobs on its
 # sessions' connections
 job_app = App(connector=PsycopgConnector(), import_paths=[])
+
+
+class PausableJobManager(JobManager):
+    """procrastinate's job manager, whose fetch finds no job while the update pause is on."""
+
+    async def fetch_job(self, queues: Iterable[str] | None, worker_id: int) -> Job | None:
+        connector = self.connector
+        if not isinstance(connector, PsycopgConnector):
+            msg = f"The worker runs on a PsycopgConnector, not {type(connector).__name__}"
+            raise TypeError(msg)
+        # The gate's transaction lasts until the job is marked as running: a pause committed after it waits for it
+        async with connector.pool.connection() as gate, gate.transaction():
+            if not await jobs_may_start(gate):
+                return None
+            return await super().fetch_job(queues, worker_id)
+
+
+# Before any job is declared: tasks reach the manager through the app
+job_app.job_manager = PausableJobManager(connector=job_app.connector)
 
 type JobFunction[**P] = Callable[Concatenate[AsyncSession, P], Awaitable[None]]
 

@@ -12,6 +12,16 @@ class ApiSettings(Section):
     port: int = Field(default=8080, ge=1, le=65535)
 
 
+class AdminSettings(Section):
+    """The admin API, for the host updater alone, on a port of its own that the tailnet proxy never reaches."""
+
+    host: str = "127.0.0.1"
+    # 0: a port the OS picks, as in tests
+    port: int = Field(default=8081, ge=0, le=65535)
+    # The file holding the updater's token. None, missing or empty: every admin request is refused
+    token_file: Path | None = None
+
+
 class WorkerSettings(Section):
     # Jobs run at once by one worker: background agent loops, scripts and the solver (tech §1.8)
     concurrency: int = Field(default=4, ge=1)
@@ -39,6 +49,7 @@ class WebSettings(Section):
 class JessSettings(Settings):
     database: DatabaseSettings
     api: ApiSettings = ApiSettings()
+    admin: AdminSettings = AdminSettings()
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
 
