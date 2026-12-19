@@ -3,9 +3,11 @@
 A stand-in for `cosign verify`, for the tests: it holds signatures in a JSON file and matches them as cosign does.
 
     python fake_cosign.py <state.json> verify <image>@<digest> [--certificate-… <value>]… --output json
+    python fake_cosign.py <state.json> version
 
 The state is `{"mode": "normal" | "offline" | "hang" | "garbage" | "other-digest", "signatures": {digest: [claims]}}`,
-the claims of each signature's certificate: `issuer`, `subject`, `repository`, `ref`, `trigger`. Like cosign, it needs
+and optionally `"image"`, the repository its signatures are in (default ghcr.io/kahncode/jess). The claims are
+those of each signature's certificate: `issuer`, `subject`, `repository`, `ref`, `trigger`. Like cosign, it needs
 an identity and an issuer, compares each exact flag for equality and each `-regexp` flag as an unanchored search, and
 answers exit 0 with the matching signatures as JSON, or a non-zero exit with the reason on stderr.
 """
@@ -36,7 +38,14 @@ def matches(flags: dict[str, str], claims: dict[str, str]) -> bool:
     return True
 
 
-def main(state_path: str, command: str, reference: str, *rest: str) -> int:
+def main(state_path: str, command: str, *arguments: str) -> int:
+    if command == "version":
+        print("GitVersion:    v3.1.7")
+        return 0
+    return verify(state_path, command, *arguments)
+
+
+def verify(state_path: str, command: str, reference: str, *rest: str) -> int:
     state = json.loads(Path(state_path).read_text(encoding="utf-8"))
     mode = state.get("mode", "normal")
     if mode == "hang":
@@ -55,7 +64,7 @@ def main(state_path: str, command: str, reference: str, *rest: str) -> int:
         return 0
     if mode == "other-digest":
         digest = "sha256:" + "f" * 64
-    signatures = state["signatures"].get(digest, []) if image == IMAGE else []
+    signatures = state["signatures"].get(digest, []) if image == state.get("image", IMAGE) else []
     if not signatures:
         print("Error: no signatures found", file=sys.stderr)
         return 10

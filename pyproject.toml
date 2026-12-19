@@ -95,6 +95,8 @@ forbidden_modules = ["jess", "shared"]
 include = ["jess", "shared", "host", "tests"]
 pythonVersion = "3.15"
 typeCheckingMode = "standard"
+# The host tools' tests import their fakes as pytest does, from their own folder
+extraPaths = ["host/tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "host/tests"]

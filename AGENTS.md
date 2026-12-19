@@ -51,7 +51,7 @@ jess/
     └── research/          evidence: competitors and user setups
 ```
 
-Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests. Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md).
+Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests. Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md); before changing the installer, [docs/guides/installing.md](docs/guides/installing.md).
 
 ---
 
@@ -94,6 +94,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess worker`: the job worker.
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
+- `sudo uvx --from 'git+https://github.com/Kahncode/jess@vX.Y.Z#subdirectory=host' jess install [--dry-run]`: on a server, review it and install that release ([docs/guides/installing.md](docs/guides/installing.md)). Linux only, as root; never run it on your own machine.
 - `pnpm --dir web dev`: the web app on <http://localhost:5173>, reloading on change, with the API's addresses forwarded to the API on port 8080.
 - `pnpm --dir web build`: type check and build the web app into `web/dist/`, as the image does.
 

@@ -234,10 +234,131 @@ jobs:
         if: always()
         run: $COMPOSE down || true
 
+  install:
+    # `jess install` on a disposable machine, the runner: Docker is already there, with an unrelated container (a
+    # registry, which serves the image built here as a release would). Tailscale's sign-in and the image's signature
+    # are faked. Jess becomes healthy; the unrelated container and Docker are left as they were; a second run changes
+    # nothing and keeps the secrets; --dry-run changes nothing
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      JESS_ROOT: /srv/jess
+      VERSION: 0.0.0-ci
+      REPOSITORY: localhost:5000/jess
+      FAKES: ${{ github.workspace }}/.tmp/fakes
+    steps:
+      # The image builds the web app, whose icons and logo are in git LFS
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess/Dockerfile
+          tags: jess:ci
+          load: true
+          build-args: |
+            VERSION=0.0.0-ci
+            COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+      - name: Publish the image to an unrelated container, a registry, as a release would be
+        run: |
+          # Compose waits on the registry's healthcheck, so the push runs once it answers
+          docker compose --project-name unrelated -f - up --detach --wait --wait-timeout 60 <<'EOF'
+          services:
+            registry:
+              image: registry:3
+              container_name: unrelated
+              ports: ["127.0.0.1:5000:5000"]
+              healthcheck:
+                test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/v2/"]
+                interval: 1s
+                retries: 30
+          EOF
+          docker tag jess:ci "$REPOSITORY:$VERSION"
+          docker push "$REPOSITORY:$VERSION"
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$REPOSITORY:$VERSION" | cut -d@ -f2)
+          echo "DIGEST=$digest" >> "$GITHUB_ENV"
+          # The installer pulls it, as from GHCR
+          docker image rm "$REPOSITORY:$VERSION"
+          docker inspect --format '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' unrelated > "$RUNNER_TEMP/unrelated"
+          docker version --format '{{.Server.Version}}' > "$RUNNER_TEMP/docker-version"
+      - name: Fake Tailscale, signed in, and cosign, which finds the release workflow's signature of the image
+        run: |
+          mkdir -p "$FAKES"
+          jq -n --arg image "$REPOSITORY" --arg digest "$DIGEST" '{image: $image, signatures: {($digest): [{
+            issuer: "https://token.actions.githubusercontent.com",
+            subject: "https://github.com/Kahncode/jess/.github/workflows/release.yaml@refs/heads/main",
+            repository: "Kahncode/jess", ref: "refs/heads/main", trigger: "workflow_dispatch"}]}}' > "$FAKES/cosign.json"
+          for tool in cosign tailscale; do
+            printf '#!/bin/sh\nexec python3 %s %s "$@"\n' "$PWD/tests/host/fake_$tool.py" "$FAKES/$tool.json" > "$FAKES/$tool"
+            chmod +x "$FAKES/$tool"
+          done
+          echo "INSTALL=sudo env PYTHONDONTWRITEBYTECODE=1 PATH=$FAKES:$PATH $PWD/.venv/bin/jess install --release $VERSION --image $REPOSITORY --yes --decline-fixes" >> "$GITHUB_ENV"
+      - name: Install Jess
+        run: $INSTALL < /dev/null | tee "$RUNNER_TEMP/first.log"
+      - name: Jess is healthy, and served on the tailnet only, over HTTPS
+        run: |
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
+          grep -qF "Jess is at https://jess-ci.example.ts.net" "$RUNNER_TEMP/first.log"
+          jq -e '.serve == {TCP: {"443": {HTTPS: true}}, Web: {"jess-ci.example.ts.net:443": {Handlers: {"/": {Proxy: "http://127.0.0.1:8080"}}}}}' "$FAKES/tailscale.json"
+      - name: The folders' owners, groups and modes are those of tech §1.14, and the self-check passes
+        run: |
+          jess="$(id -u jess):$(id -g jess)"
+          expected=(
+            "$JESS_ROOT $jess 750"
+            "$JESS_ROOT/backups $jess 2770"
+            "$JESS_ROOT/config 0:$(id -g jess) 750"
+            "$JESS_ROOT/config/secrets 0:0 700"
+            "$JESS_ROOT/config/secrets/db_app_password 0:0 444"
+            "$JESS_ROOT/config/secrets/db_owner_password 0:0 444"
+            "$JESS_ROOT/config/secrets/updater_token $jess 400"
+            "$JESS_ROOT/data $jess 2770"
+            "$JESS_ROOT/db 999:999 700"
+            "$JESS_ROOT/workspaces $jess 2770"
+          )
+          diff <(printf '%s\n' "${expected[@]}") \
+            <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,config,config/secrets} \
+            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token} \
+            "$JESS_ROOT"/{data,db,workspaces})
+          # The user who ran sudo joined the group
+          grep -qw jess <<<"$(id -nG "$USER")"
+          sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
+      - name: The unrelated container and Docker are left as they were
+        run: |
+          diff "$RUNNER_TEMP/unrelated" <(docker inspect --format '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' unrelated)
+          diff "$RUNNER_TEMP/docker-version" <(docker version --format '{{.Server.Version}}')
+      - name: A second run changes nothing, and the secrets keep their values
+        run: |
+          snapshot() {
+            # Root's folders: the runner can't list them, so the files are named
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token} \
+              "$JESS_ROOT"/config/{.env,compose.yaml}
+            docker ps --all --no-trunc --format '{{.ID}} {{.Names}} {{.CreatedAt}} {{.State}}' | sort
+          }
+          snapshot > "$RUNNER_TEMP/before"
+          $INSTALL < /dev/null | tee "$RUNNER_TEMP/second.log"
+          grep -qF "Nothing changed" "$RUNNER_TEMP/second.log"
+          $INSTALL --dry-run < /dev/null | tee "$RUNNER_TEMP/dry-run.log"
+          grep -qF "Nothing would change." "$RUNNER_TEMP/dry-run.log"
+          diff "$RUNNER_TEMP/before" <(snapshot)
+      - name: Logs
+        if: failure()
+        run: sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" logs || true
+      - name: Stop the stack
+        if: always()
+        run: sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" down || true
+
   ci-ok:
     # The one check to require in a branch ruleset, whatever jobs are added above
     if: always()
-    needs: [secrets, lint, test, web, stack]
+    needs: [secrets, lint, test, web, stack, install]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

@@ -51,6 +51,12 @@ RUN uv sync --locked --no-dev && python -m compileall -q jess shared
 # Served by the API (`web.dist` in config.prod.yaml)
 COPY --from=web /web/dist/ web/
 
+# What a server takes from the release, copied out by the installer from a container that never starts (tech §1.10):
+# the Compose file and the files it mounts, and the host tools' sources, lock and Python version. Not installed here
+COPY .python-version ./
+COPY deploy/ deploy/
+COPY host/ host/
+
 # Last, so a new version reuses every layer above. APP_VERSION and APP_COMMIT override the config file's
 ARG VERSION=0.0.0+unreleased
 ARG COMMIT=unknown

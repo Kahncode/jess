@@ -1,5 +1,5 @@
-# The image needs pyproject.toml, uv.lock, README.md, host/pyproject.toml, shared/, jess/ and web/ (to build the app):
-# everything else stays out
+# The image needs pyproject.toml, uv.lock, README.md, shared/, jess/ and web/ (to build the app), and carries deploy/,
+# host/ and .python-version for the installer: everything else stays out
 **/__pycache__
 **/*.py[cod]
 **/.pytest_cache
@@ -18,7 +18,7 @@ docs
 scripts
 tests
 dev
-host/jess_host
+host/tests
 **/*.log
 **/node_modules
 web/dist
