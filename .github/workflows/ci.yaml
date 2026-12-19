@@ -324,8 +324,9 @@ jobs:
             "$JESS_ROOT/workspaces $jess 2770"
           )
           diff <(printf '%s\n' "${expected[@]}") \
-            <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,config,config/secrets,data,db,workspaces} \
-            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token})
+            <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,config,config/secrets} \
+            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token} \
+            "$JESS_ROOT"/{data,db,workspaces})
           # The user who ran sudo joined the group
           grep -qw jess <<<"$(id -nG "$USER")"
           sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
