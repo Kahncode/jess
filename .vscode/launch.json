@@ -1,0 +1,36 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Jess: API",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "jess",
+            "args": ["api"],
+            "console": "integratedTerminal",
+            "env": {
+                "CONFIG_YAML_PATH": "${workspaceFolder}/jess/config/config.local.yaml"
+            }
+        },
+        {
+            "name": "Jess: worker",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "jess",
+            "args": ["worker"],
+            "console": "integratedTerminal",
+            "env": {
+                "CONFIG_YAML_PATH": "${workspaceFolder}/jess/config/config.local.yaml"
+            }
+        },
+        {
+            "name": "Tests",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "args": ["tests/"]
+        }
+    ]
+}

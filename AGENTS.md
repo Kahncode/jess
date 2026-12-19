@@ -22,7 +22,15 @@ Before specifying, planning or building anything, read [docs/spec/README.md](doc
 jess/
 ├── AGENTS.md              instructions for agents (CLAUDE.md is the @AGENTS.md shim)
 ├── README.md              for people: what Jess is
+├── pyproject.toml         the app's package, its tools' settings, and the uv workspace
+├── compose.dev.yaml       PostgreSQL 18 for development
 ├── .claude/settings.json  shared Claude Code permissions
+├── .github/               CI (`ci-ok` is the one required check), secret scan rules, Dependabot
+├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
+├── shared/                settings and logging, under the app; never imports `jess`
+├── host/                  the host tools (`jess` command), an independent package; never imports `jess`
+├── tests/                 the app's tests
+├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests
 ├── web/design/            design tokens, preview page and their sources
 └── docs/
@@ -33,13 +41,15 @@ jess/
     │   ├── decisions.md   why, and what was rejected (D1, D2…)
     │   ├── technical/     how it is built, one file per section
     │   └── backlog/       topics not specced yet
+    ├── guides/            how the code is written: backend conventions
+    ├── as-built/          what is built so far, separate from the spec
     ├── brand/             voice guide and brandbook
     ├── design/            design system rules
     ├── plan/              milestone order and scope (gate D, M0 to M21)
     └── research/          evidence: competitors and user setups
 ```
 
-Application code arrives with milestone M0. Whoever adds a top-level folder adds it here in the same change.
+Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests.
 
 ---
 
@@ -64,13 +74,36 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 
 ## Development Commands
 
+Every command runs from the repository root. The API, the worker and the migrations read their settings from the file `CONFIG_YAML_PATH` names: set it once per shell, `export CONFIG_YAML_PATH=jess/config/config.local.yaml` (PowerShell: `$env:CONFIG_YAML_PATH = "jess/config/config.local.yaml"`).
+
+**Install**
+
+- `uv run --no-project python scripts/setup.py`: install the dependencies (`uv sync --locked`) and the git hooks.
+
+**Database** (PostgreSQL 18, with the accounts of `dev/postgres/`)
+
+- `docker compose -f compose.dev.yaml up -d --wait`: start PostgreSQL in Docker; the first start creates the accounts and the `jess` database. Without Docker, run the two files of `dev/postgres/` with `psql` as a superuser on your own PostgreSQL.
+- `uv run python -m jess migrate upgrade head`: apply the migrations; `migrate downgrade base` rolls them all back, and any Alembic command works after `migrate`.
+- `uv run python -m jess migrate revision --rev-id 0002 -m "add items"`: write a new migration, `jess/migrations/versions/0002_add_items.py`.
+
+**Run**
+
+- `uv run python -m jess api --reload`: the API on <http://localhost:8080> (docs at `/docs`), restarting when the code changes.
+- `uv run python -m jess worker`: the job worker.
+- `uv run jess`: the host tools' command (no subcommands yet).
+
+**Check** (CI runs all of them, behind the single required check `ci-ok`)
+
+- `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
+- `uv run lint-imports`: `shared` and `host` never import `jess`.
+- `uv run pyright`: type check.
+- `uv run pytest`: the app's tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
+- `uv run actionlint`: the workflows.
 - `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the preview page; `--check` verifies them and the contrast.
 - `uv run scripts/app_icons.py`: rebuild the app icons from the logo; `--check` verifies them.
 - `uv run --with pytest --with pillow --with numpy pytest scripts/tests`: test the scripts.
 
-Nothing else yet: the repository has no application code. M0 adds install, run, test, lint, type-check and migration commands here, each one run before it is written down.
-
-**Tooling already chosen:** `uv`, `ruff`, `pytest` with Hypothesis for the solver, Vitest for the front end. Scripts are Python, no bash. Development works on Windows, macOS and Linux; the host tools and Jess itself run on Linux only.
+**Tooling already chosen:** `uv`, `ruff`, `pyright`, import-linter, `pytest` with Hypothesis for the solver, Vitest for the front end. Scripts are Python, no bash. Development works on Windows, macOS and Linux; the host tools and Jess itself run on Linux only.
 
 ---
 

@@ -1,0 +1,26 @@
+# Development only: PostgreSQL 18 for the API and the worker, which run on your machine through uv.
+#   docker compose -f compose.dev.yaml up -d --wait
+# The scripts of dev/postgres/ create the accounts and the database on the first start. To start again from nothing:
+#   docker compose -f compose.dev.yaml down --volumes
+name: jess-dev
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      # The server's superuser, for these scripts and psql. Jess itself uses the accounts they create
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./dev/postgres:/docker-entrypoint-initdb.d:ro
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: during the first start, the server that runs the scripts of dev/postgres/ listens on a socket only
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "postgres", "--dbname", "jess"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:

@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels the run still going for its previous head; runs on main always finish
+concurrency:
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secrets:
+    # Scans the commits the change adds. Same version and flags as .pre-commit-config.yaml
+    runs-on: ubuntu-latest
+    env:
+      BETTERLEAKS_VERSION: "1.10.1"
+      BETTERLEAKS_SHA256: c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install betterleaks
+        run: |
+          asset="betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$asset" "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/$asset"
+          echo "${BETTERLEAKS_SHA256}  $RUNNER_TEMP/$asset" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" betterleaks
+      - name: Scan the added commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # No base on a repository's first push, nor after a force push: scan the whole history
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then range="$BASE..$HEAD"; else range="$HEAD"; fi
+          mkdir -p "$RUNNER_TEMP/no-ignore"
+          "$RUNNER_TEMP/betterleaks" git . --log-opts="$range" --config .github/betterleaks.toml \
+            --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      # --no-fix: pyproject.toml sets `fix = true`, with which CI would fix its own checkout and pass
+      - run: uv run ruff check --no-fix .
+      - run: uv run ruff format --check .
+      - run: uv run lint-imports
+      - run: uv run pyright
+      - run: uv run actionlint
+      # The design tokens' CSS, the preview page and the app icons match their sources
+      - run: uv run scripts/design_system.py --check
+      - run: uv run scripts/app_icons.py --check
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      # The tests create their accounts and one database per test on it, and migrate each up and down
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run pytest
+        timeout-minutes: 10
+        env:
+          JESS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      - run: uv run --with pytest --with pillow --with numpy pytest scripts/tests
+        timeout-minutes: 5
+
+  image:
+    # The image builds, migrates up and down, and runs as the API and the worker under an arbitrary UID and GID
+    runs-on: ubuntu-latest
+    env:
+      RUN_AS: "12345:23456"
+      # The development accounts of dev/postgres/10-roles.sql, on the PostgreSQL of compose.dev.yaml
+      APP_URL: postgresql://jess_app:jess_app_dev@127.0.0.1:5432/jess
+      OWNER_URL: postgresql://jess_owner:jess_owner_dev@127.0.0.1:5432/jess
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess/Dockerfile
+          tags: jess:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+      - name: Start PostgreSQL
+        run: docker compose -f compose.dev.yaml up --detach --wait
+      - name: Migrate
+        run: docker run --rm --network host --user "$RUN_AS" -e DATABASE__OWNER_URL="$OWNER_URL" jess:ci migrate upgrade head
+      - name: Start the API and the worker
+        run: |
+          docker run --detach --name api --network host --user "$RUN_AS" -e DATABASE__URL="$APP_URL" jess:ci api
+          docker run --detach --name worker --network host --user "$RUN_AS" -e DATABASE__URL="$APP_URL" jess:ci worker
+      - name: Ready, with the worker ticking
+        run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
+      - name: Both run as the given UID and GID, with umask 002
+        run: |
+          for name in api worker; do
+            status=$(docker exec "$name" cat /proc/1/status)
+            echo "$status" | grep -E '^(Uid|Gid|Umask):'
+            grep -qE '^Uid:\s+12345\s' <<<"$status" || { echo "$name: wrong UID" >&2; exit 1; }
+            grep -qE '^Gid:\s+23456\s' <<<"$status" || { echo "$name: wrong GID" >&2; exit 1; }
+            grep -qE '^Umask:\s+0002$' <<<"$status" || { echo "$name: wrong umask" >&2; exit 1; }
+          done
+      - name: Roll back the migrations
+        run: |
+          docker rm --force api worker
+          docker run --rm --network host --user "$RUN_AS" -e DATABASE__OWNER_URL="$OWNER_URL" jess:ci migrate downgrade base
+      - name: Logs
+        if: failure()
+        run: |
+          docker logs api || true
+          docker logs worker || true
+          docker compose -f compose.dev.yaml logs
+
+  ci-ok:
+    # The one check to require in a branch ruleset, whatever jobs are added above
+    if: always()
+    needs: [secrets, lint, test, image]
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

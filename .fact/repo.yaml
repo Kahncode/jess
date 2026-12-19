@@ -1,12 +1,17 @@
 # This repository's commands, each an argv list, run in its clone in the run's workspace (written by onboarding).
 # `setup` runs once per run, right after the workspace is prepared; `lint` and `test` are the `standard` workflow's
 # checks; `build` is for workflows that name it.
-# From AGENTS.md's Development Commands: the repository has no CI or package manifest yet, and `uv run` installs each
-# script's dependencies itself, so there is no setup step. M0 adds the application's own commands.
-setup: []
+# From AGENTS.md's Development Commands. The tests start their own PostgreSQL from the binaries on PATH (pg_ctl).
+setup:
+  - [uv, sync, --locked]
 lint:
+  - [uv, run, ruff, check, --no-fix, .]
+  - [uv, run, ruff, format, --check, .]
+  - [uv, run, lint-imports]
+  - [uv, run, pyright]
   - [uv, run, scripts/design_system.py, --check]
   - [uv, run, scripts/app_icons.py, --check]
 test:
+  - [uv, run, pytest]
   - [uv, run, --with, pytest, --with, pillow, --with, numpy, pytest, scripts/tests]
 build: []

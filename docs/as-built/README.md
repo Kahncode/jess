@@ -1,0 +1,7 @@
+# As built
+
+What exists in the code today, separate from the [spec](../spec/README.md), which describes the target. When the two differ, the [plan](../plan/00-implementation-plan.md) says whether the difference is a later milestone.
+
+| Part | Built |
+| --- | --- |
+| [Backend](backend.md) | The API and the worker on PostgreSQL, with health, migrations and the job queue (M0) |

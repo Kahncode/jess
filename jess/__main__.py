@@ -1,0 +1,71 @@
+"""
+`python -m jess <command>`: the image's entry point, and how to run Jess in development.
+
+- `api [--reload]`: the API, served by uvicorn.
+- `worker`: the job worker.
+- `migrate <alembic command>`: the migrations, such as `migrate upgrade head`. Never run by `api` or `worker`.
+"""
+
+import argparse
+import os
+import sys
+from collections.abc import Sequence
+
+# Files are group-readable and group-writable, so the host user's group can open what Jess writes (tech §1.14)
+UMASK = 0o002
+
+
+def _api(*, reload: bool) -> None:
+    import uvicorn  # noqa: PLC0415 - each command imports only what it runs
+
+    from jess.settings import get_settings  # noqa: PLC0415
+    from shared.core.event_loop import UVICORN_LOOP  # noqa: PLC0415
+
+    api = get_settings().api
+    uvicorn.run(
+        "jess.api.main:create_app",
+        factory=True,
+        host=api.host,
+        port=api.port,
+        loop=UVICORN_LOOP,
+        reload=reload,
+        # Logging is Jess's own (shared.core.logging), uvicorn's lines go through it
+        log_config=None,
+    )
+
+
+def _worker() -> None:
+    from jess.settings import get_settings  # noqa: PLC0415
+    from jess.worker.main import run_worker  # noqa: PLC0415
+    from shared.core.event_loop import run  # noqa: PLC0415
+    from shared.core.logging import configure_logging  # noqa: PLC0415
+
+    settings = get_settings()
+    configure_logging(settings)
+    run(run_worker(settings))
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m jess", description="Run a Jess process.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    api = commands.add_parser("api", help="serve the API")
+    api.add_argument("--reload", action="store_true", help="restart when the code changes (development)")
+    commands.add_parser("worker", help="run the job worker")
+    migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
+    migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
+
+    args = parser.parse_args(argv)
+    os.umask(UMASK)
+    match args.command:
+        case "api":
+            _api(reload=args.reload)
+        case "worker":
+            _worker()
+        case "migrate":
+            from jess.migrate import main as migrate_main  # noqa: PLC0415
+
+            migrate_main(args.alembic_args)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

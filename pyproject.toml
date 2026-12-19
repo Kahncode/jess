@@ -1,0 +1,104 @@
+[project]
+name = "jess"
+version = "0.0.0"
+description = "Jess: a security-first, tasks-first personal assistant. The API and the worker."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.15"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.168.3",
+    "procrastinate>=3.12.0",
+    "psycopg[binary,pool]>=3.3.10",
+    "pydantic-settings[yaml]>=2.16.3",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["jess", "shared"]
+
+# The host tools are their own package (host/pyproject.toml), installed here for development, checks and tests
+[tool.uv.workspace]
+members = ["host"]
+
+[tool.uv.sources]
+jess-host = { workspace = true }
+
+# Uncomment locally to silence "Failed to hardlink files"
+# This can happen if the filesystem does not support hardlinks across different drives
+# [tool.uv]
+# link-mode = "copy"
+
+[dependency-groups]
+dev = [
+    "actionlint-py>=1.7.12.25",
+    "httpx2>=2.18.1", # Starlette's test client, and the async client of the tests
+    "import-linter>=2.17",
+    "jess-host",
+    "pre-commit>=4.7.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-postgresql>=11.0.0",
+    "pytest-randomly>=5.1.0",
+    "pytest-timeout>=2.4.0",
+    "ruff>=0.17.6",
+    "shellcheck-py>=0.11.0.1", # used by actionlint on the scripts in workflows
+]
+
+[tool.ruff]
+line-length = 120
+fix = true
+lint.fixable = ["ALL"]
+lint.select = ["ALL"]
+# Ignore specific rules if they conflict with ruff format or are not desired
+lint.ignore = ["D100", "D401", "D101", "D102", "D103", "D104", "D105", "D107", "D200", "D202", "D212", "D203", # Docstring related rules for public modules, classes, functions.
+    "COM812", "RET505", # Code style customizations
+    "E501", # Line too long (handled by ruff format)
+    "FIX", "TD", # Fixme and TODO comments
+    "CPY",
+    "TC001", "TC002", "TC003"] # typing-only imports: conflict with FastAPI/pydantic runtime annotations
+
+[tool.ruff.lint.flake8-bugbear]
+# Allow default arguments like, e.g., `data: List[str] = fastapi.Query(None)`.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "PLR2004"] # assert statements and literal values in tests
+"scripts/*" = ["T201", "INP001", "PLR2004"] # standalone development scripts, which print
+"scripts/tests/*" = ["S101", "S603", "E402", "INP001", "PLR2004"]
+"jess/migrations/versions/*" = ["D400", "D415", "INP001", "S608"] # revision files: their SQL is built from their own constants
+
+[tool.importlinter]
+root_packages = ["jess", "shared", "jess_host"]
+
+[[tool.importlinter.contracts]]
+name = "shared is a library of the app: it never imports it"
+type = "forbidden"
+source_modules = ["shared"]
+forbidden_modules = ["jess"]
+
+[[tool.importlinter.contracts]]
+name = "the host tools are independent of the app"
+type = "forbidden"
+source_modules = ["jess_host"]
+forbidden_modules = ["jess", "shared"]
+
+[tool.pyright]
+include = ["jess", "shared", "host", "tests"]
+pythonVersion = "3.15"
+typeCheckingMode = "standard"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# A deadlocked test fails with its stack instead of hanging the run
+timeout = 60
+# pytest-randomly shuffles the order on every run; `--randomly-seed=<seed>` (printed in the header) reproduces one

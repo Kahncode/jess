@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+
+# One image, two processes. Build from the repository root:
+#   docker build -t jess -f jess/Dockerfile .
+# Run as the host's `jess` user, whatever its UID and GID (tech §1.14), with the database from the environment:
+#   docker run --user 1001:1001 -e DATABASE__OWNER_URL=... jess migrate upgrade head
+#   docker run --user 1001:1001 -e DATABASE__URL=... -p 8080:8080 jess api
+#   docker run --user 1001:1001 -e DATABASE__URL=... jess worker
+
+FROM python:3.15-slim
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
+
+# Nothing is written under /app at run time: bytecode is compiled here, and HOME and the caches are in /tmp, which any
+# UID can write
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_NO_CACHE=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_PYTHON_DOWNLOADS=0 \
+    HOME=/tmp \
+    XDG_CACHE_HOME=/tmp/.cache \
+    PATH="/app/.venv/bin:$PATH" \
+    CONFIG_YAML_PATH=/app/jess/config/config.prod.yaml
+
+WORKDIR /app
+
+# Dependencies first, from the lock alone, so a code change reuses this layer. The host tools are a member of the
+# workspace: uv reads their pyproject.toml, but they are not installed in the image
+COPY pyproject.toml uv.lock ./
+COPY host/pyproject.toml host/
+RUN uv sync --locked --no-dev --no-install-workspace
+
+COPY README.md ./
+COPY shared/ shared/
+COPY jess/ jess/
+RUN uv sync --locked --no-dev && python -m compileall -q jess shared
+
+# No user of its own: Compose sets the host's UID and GID. Until then, not root
+USER 65534:65534
+
+EXPOSE 8080
+
+# `python -m jess` sets the umask to 002, so the files it writes are group-readable and group-writable
+ENTRYPOINT ["python", "-m", "jess"]
+CMD ["api"]
