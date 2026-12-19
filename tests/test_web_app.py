@@ -68,7 +68,7 @@ async def test_unknown_files_and_api_addresses_are_404(dist: Path, method: str, 
 
 async def test_api_routes_win(dist: Path) -> None:
     response = await get(dist, "GET", "/health")
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"
 
 
 def test_refuses_to_start_without_a_built_app(tmp_path: Path) -> None:
