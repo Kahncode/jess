@@ -1,5 +1,5 @@
 """
-Health: `/health` says the process is alive (restart it if not); `/ready` says whether Jess can work.
+Health: `/health` says the process is alive, and which build runs; `/ready` says whether Jess can work.
 
 Readiness is 503 unless the database answers and the worker ticked recently. The body tells the two apart.
 """
@@ -29,10 +29,18 @@ class Readiness(BaseModel):
     seconds_since_worker_tick: float | None
 
 
+class Liveness(BaseModel):
+    status: Literal["ok"] = "ok"
+    # The image's version and commit, so the updater can tell which release answers
+    version: str
+    commit: str
+
+
 @router.get("/health")
 @router.head("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health(request: Request) -> Liveness:
+    settings: JessSettings = request.app.state.settings
+    return Liveness(version=settings.app_version, commit=settings.app_commit)
 
 
 @router.get("/ready", responses={HTTPStatus.SERVICE_UNAVAILABLE: {"model": Readiness}})

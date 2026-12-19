@@ -49,6 +49,12 @@ async def test_health_answers_without_the_database(unreachable_settings: JessSet
     assert status == 200
 
 
+async def test_health_gives_the_version_and_commit(unreachable_settings: JessSettings) -> None:
+    build = unreachable_settings.model_copy(update={"app_version": "1.2.3-rc.1", "app_commit": "0123abc"})
+    _, body = await call(create_app(build), "GET", "/health")
+    assert body == {"status": "ok", "version": "1.2.3-rc.1", "commit": "0123abc"}
+
+
 async def test_ready_when_the_worker_ticked(database: Database, settings: JessSettings) -> None:
     await record_tick(database)
     status, body = await call(create_app(settings), "GET", "/ready")

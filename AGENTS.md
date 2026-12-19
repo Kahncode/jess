@@ -25,7 +25,7 @@ jess/
 ├── pyproject.toml         the app's package, its tools' settings, and the uv workspace
 ├── compose.dev.yaml       PostgreSQL 18 for development
 ├── .claude/settings.json  shared Claude Code permissions
-├── .github/               CI (`ci-ok` is the one required check), secret scan rules, Dependabot
+├── .github/               CI (`ci-ok` is the one required check), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`
@@ -50,7 +50,7 @@ jess/
     └── research/          evidence: competitors and user setups
 ```
 
-Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests. Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests.
+Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests. Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md).
 
 ---
 
@@ -106,6 +106,10 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the preview page; `--check` verifies them and the contrast.
 - `uv run scripts/app_icons.py`: rebuild the app icons from the logo; `--check` verifies them.
 - `uv run --with pytest --with pillow --with numpy pytest scripts/tests`: test the scripts.
+
+**Release** (the owner only, from GitHub: [docs/guides/releasing.md](docs/guides/releasing.md))
+
+- `uv run --no-project scripts/release.py`: preview the next version and its release notes, as the Release workflow computes them.
 
 **Tooling already chosen:** `uv`, `ruff`, `pyright`, import-linter, `pytest` with Hypothesis for the solver, Vitest for the front end. Scripts are Python, no bash. Development works on Windows, macOS and Linux; the host tools and Jess itself run on Linux only.
 

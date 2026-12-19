@@ -136,6 +136,10 @@ jobs:
           file: jess/Dockerfile
           tags: jess:ci
           load: true
+          # As the release workflow passes them: the labels and /health give them back
+          build-args: |
+            VERSION=0.0.0-ci
+            COMMIT=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
       - name: Start PostgreSQL
@@ -148,6 +152,16 @@ jobs:
           docker run --detach --name worker --network host --user "$RUN_AS" -e DATABASE__URL="$APP_URL" jess:ci worker
       - name: Ready, with the worker ticking
         run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
+      - name: The image's version and commit, in its labels and in /health
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          labels=$(docker image inspect jess:ci --format \
+            '{{ index .Config.Labels "org.opencontainers.image.version" }} {{ index .Config.Labels "org.opencontainers.image.revision" }}')
+          [ "$labels" = "0.0.0-ci $COMMIT" ] || { echo "labels: $labels" >&2; exit 1; }
+          health=$(curl -fsS http://127.0.0.1:8080/health)
+          expected="{\"status\":\"ok\",\"version\":\"0.0.0-ci\",\"commit\":\"$COMMIT\"}"
+          [ "$health" = "$expected" ] || { echo "/health: $health" >&2; exit 1; }
       - name: The app at / and at an app address, the API's 404 for an unknown API address
         run: |
           for path in / /some/app/address; do
