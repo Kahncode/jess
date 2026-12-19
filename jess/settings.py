@@ -18,6 +18,9 @@ class WorkerSettings(Section):
     # The worker writes a tick this often; readiness calls it stale once its last tick is older than `stale_after`
     tick_interval_seconds: float = Field(default=15, gt=0)
     stale_after_seconds: float = Field(default=60, gt=0)
+    # A file the worker touches after each tick it records, so a container health check sees it without the
+    # database (`python -m jess healthcheck worker`). None: no file, as in development and tests
+    heartbeat_path: Path | None = None
 
     @model_validator(mode="after")
     def _stale_after_a_missed_tick(self) -> Self:

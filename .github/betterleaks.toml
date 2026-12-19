@@ -9,3 +9,10 @@ useDefault = true
 description = "Development-only passwords (dev/postgres/10-roles.sql, compose.dev.yaml), for local development, the tests and CI"
 regexTarget = "secret"
 regexes = ['''^(jess_app_dev|jess_owner_dev|postgres)$''']
+
+[[allowlists]]
+description = "psql variable names, not passwords: the production roles read the passwords from mounted secret files (deploy/postgres/10-roles.sql)"
+condition = "AND"
+paths = ['''^deploy/postgres/10-roles\.sql$''']
+regexTarget = "secret"
+regexes = ['''^(owner|app)_password$''']

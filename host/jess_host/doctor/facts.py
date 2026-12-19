@@ -1,0 +1,121 @@
+"""The facts the checks read, and the `Host` that gathers them. Only `system.py` talks to Docker and the system."""
+
+import ipaddress
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Protocol
+
+# Tailscale's address ranges: a listener there is reachable from the tailnet only
+_TAILNET = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
+
+
+class FactUnavailableError(Exception):
+    """A fact could not be read: the check that needs it fails, saying why (fail closed)."""
+
+
+@dataclass(frozen=True)
+class PathInfo:
+    uid: int
+    gid: int
+    mode: int  # st_mode: the type bits and the permission bits
+    is_dir: bool
+
+
+@dataclass(frozen=True)
+class Listener:
+    """A TCP socket listening on the host."""
+
+    address: str  # "0.0.0.0", "::", "127.0.0.1"…
+    port: int
+    program: str | None = None  # the listening program's name, when the host lets us read it
+
+
+@dataclass(frozen=True)
+class PublishedPort:
+    """A container port published on the host."""
+
+    host_ip: str  # "" means all interfaces, as Docker reports it
+    host_port: int
+    container_port: str  # "8080/tcp"
+
+
+@dataclass(frozen=True)
+class Container:
+    name: str
+    environment: dict[str, str] = field(default_factory=dict)
+    ports: tuple[PublishedPort, ...] = ()
+
+
+class Host(Protocol):
+    """What the checks read. Each method raises `FactUnavailableError` when it can't answer."""
+
+    def path_info(self, path: Path) -> PathInfo | None:
+        """The owner, group and mode of a path, or None if it doesn't exist."""
+        ...
+
+    def read_text(self, path: Path) -> str | None:
+        """A file's content, or None if it doesn't exist."""
+        ...
+
+    def list_files(self, folder: Path) -> list[Path]:
+        """The files of a folder, or an empty list if it doesn't exist."""
+        ...
+
+    def listeners(self) -> list[Listener]: ...
+
+    def containers(self, project: str) -> list[Container]:
+        """The containers of a Compose project, running or not."""
+        ...
+
+
+@dataclass(frozen=True)
+class Context:
+    root: Path  # the instance's root folder, /srv/jess on a server (tech §1.13)
+    project: str  # the Compose project's name
+    host: Host
+
+    @property
+    def config(self) -> Path:
+        return self.root / "config"
+
+    def env_file(self) -> dict[str, str]:
+        """The `KEY=value` lines of config/.env, which the installer writes."""
+        text = self.host.read_text(self.config / ".env")
+        if text is None:
+            msg = f"{self.config / '.env'} is missing: the installer writes it"
+            raise FactUnavailableError(msg)
+        return parse_env_file(text)
+
+    def jess_containers(self) -> list[Container]:
+        """Jess's containers. None at all means Jess isn't running, so what they expose can't be checked."""
+        containers = self.host.containers(self.project)
+        if not containers:
+            msg = f"no container of the Compose project {self.project!r} exists: start Jess first"
+            raise FactUnavailableError(msg)
+        return containers
+
+
+def parse_env_file(text: str) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.removeprefix("export ").split("=", 1)
+        values[key.strip()] = value.strip().strip("'\"")
+    return values
+
+
+def is_loopback(address: str) -> bool:
+    try:
+        return ipaddress.ip_address(address).is_loopback
+    except ValueError:
+        return False  # "" or "*": all interfaces
+
+
+def is_tailnet(address: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return any(ip in network for network in _TAILNET)

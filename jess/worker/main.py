@@ -29,7 +29,7 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
         min_size=1,
         max_size=worker.concurrency + _PROCRASTINATE_CONNECTIONS,
     )
-    tick = asyncio.create_task(tick_forever(database, worker.tick_interval_seconds))
+    tick = asyncio.create_task(tick_forever(database, worker.tick_interval_seconds, worker.heartbeat_path))
     try:
         with job_app.replace_connector(connector):
             async with job_app.open_async():

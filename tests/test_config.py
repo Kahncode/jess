@@ -32,9 +32,11 @@ def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
 @pytest.mark.parametrize("path", sorted((ROOT / "jess" / "config").glob("*.yaml")), ids=lambda path: path.name)
 def test_every_config_file_loads(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CONFIG_YAML_PATH", str(path))
-    # The production config takes its database from the environment, and the migrations get the owner's URL alone
-    monkeypatch.setenv("DATABASE__OWNER_URL", "postgresql://from-env/db")
-    assert path.name == f"config.{JessSettings.load().app_environment}.yaml"
+    # The production configs read the passwords from the secret files Compose mounts: a reference resolves to the
+    # environment variable of that name first, which stands in for the files here
+    for secret in ("db_app_password", "db_owner_password"):
+        monkeypatch.setenv(f"/run/secrets/{secret}", "password")
+    assert path.name.startswith(f"config.{JessSettings.load().app_environment}.")
 
 
 def test_environment_variables_win_over_the_file(config: Config, monkeypatch: pytest.MonkeyPatch) -> None:

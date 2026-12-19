@@ -4,6 +4,7 @@
 - `api [--reload]`: the API, served by uvicorn.
 - `worker`: the job worker.
 - `migrate <alembic command>`: the migrations, such as `migrate upgrade head`. Never run by `api` or `worker`.
+- `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
 """
 
 import argparse
@@ -51,6 +52,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     api = commands.add_parser("api", help="serve the API")
     api.add_argument("--reload", action="store_true", help="restart when the code changes (development)")
     commands.add_parser("worker", help="run the job worker")
+    healthcheck = commands.add_parser("healthcheck", help="exit 0 if the API or the worker is healthy, 1 if not")
+    healthcheck.add_argument("process", choices=["api", "worker"])
     migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
     migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
 
@@ -61,6 +64,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             _api(reload=args.reload)
         case "worker":
             _worker()
+        case "healthcheck":
+            from jess.healthcheck import main as healthcheck_main  # noqa: PLC0415
+            from jess.settings import get_settings  # noqa: PLC0415
+
+            sys.exit(healthcheck_main(args.process, get_settings()))
         case "migrate":
             from jess.migrate import main as migrate_main  # noqa: PLC0415
 
