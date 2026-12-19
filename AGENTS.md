@@ -95,6 +95,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
 - `sudo uvx --from 'git+https://github.com/Kahncode/jess@vX.Y.Z#subdirectory=host' jess install [--dry-run]`: on a server, review it and install that release ([docs/guides/installing.md](docs/guides/installing.md)). Linux only, as root; never run it on your own machine.
+- `sudo jess update [--rollback]` and `sudo jess status`: on a server, install the newest release now (held until healthy, rolled back with the snapshot otherwise), and show the release, the last update and the pause ([docs/as-built/updater.md](docs/as-built/updater.md)). A systemd timer runs `jess update` nightly. Linux only, as root.
 - `pnpm --dir web dev`: the web app on <http://localhost:5173>, reloading on change, with the API's addresses forwarded to the API on port 8080.
 - `pnpm --dir web build`: type check and build the web app into `web/dist/`, as the image does.
 

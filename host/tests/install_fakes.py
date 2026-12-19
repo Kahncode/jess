@@ -27,7 +27,7 @@ IMAGE_FILES = {
 # Commands that only read: anything else changes the server
 READ_ONLY = (
     ("docker", "version"), ("docker", "compose", "version"), ("docker", "image", "inspect"), ("tailscale", "status"),
-    ("tailscale", "serve", "status"), ("cosign", "version"), ("ufw", "status"), ("systemctl", "is-active"),
+    ("tailscale", "serve", "status"), ("cosign", "version"), ("ufw", "status"), ("systemctl", "is-active"), ("systemctl", "is-enabled"),
     ("dpkg-query",), ("apt-config", "dump"), ("timedatectl", "show"),
 )  # fmt: skip
 

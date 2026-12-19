@@ -1,0 +1,136 @@
+"""The updater's calls outside the host: the registry's tags, the admin API's token, the timer, the folders."""
+
+import http.server
+import json
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from install_fakes import FakeMachine
+from jess_host.install import layout
+from jess_host.install.machine import InstallError
+from jess_host.update import api, registry, timer
+from jess_host.update.folders import repair
+from jess_host.update.ports import Pause, UpdateError
+from jess_host.update.system import parse_images
+
+TOKEN = "an-updater-token-of-the-test"  # noqa: S105 - invented
+PULL_TOKEN = "a-pull-token"  # noqa: S105 - invented
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    """A registry that wants a pull token and pages its tags, and the admin API, which wants the updater's token."""
+
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002 - the base class's name
+        pass
+
+    def _answer(self, code: int, body: object, headers: dict[str, str] | None = None) -> None:
+        self.send_response(code)
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+    def do_GET(self) -> None:
+        port = self.headers["Host"].rsplit(":", 1)[1]
+        authorization = self.headers.get("Authorization")
+        if self.path.startswith("/token?"):
+            assert "scope=repository%3Ajess%3Apull" in self.path
+            self._answer(200, {"token": PULL_TOKEN})
+        elif self.path.startswith("/v2/jess/tags/list") and authorization != f"Bearer {PULL_TOKEN}":
+            challenge = f'Bearer realm="http://127.0.0.1:{port}/token",service="test",scope="repository:jess:pull"'
+            self._answer(401, {}, {"WWW-Authenticate": challenge})
+        elif self.path == f"/v2/jess/tags/list?n={registry.PAGE}":
+            self._answer(200, {"tags": ["0.1.0", "latest"]}, {"Link": '</v2/jess/tags/list?last=latest>; rel="next"'})
+        elif self.path == "/v2/jess/tags/list?last=latest":
+            self._answer(200, {"tags": ["0.2.0"]})
+        else:
+            self.do_POST()
+
+    def do_POST(self) -> None:
+        if self.headers.get("Authorization") != f"Bearer {TOKEN}":
+            self._answer(401, {"detail": "The updater's token is required"})
+        else:
+            self._answer(200, {"pause": "read_only", "changed_at": "2026-12-19T03:00:00Z", "running_jobs": 0})
+
+
+@pytest.fixture(scope="module")
+def port() -> Iterator[int]:
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield server.server_address[1]
+    server.shutdown()
+    server.server_close()
+    thread.join(timeout=5)
+
+
+def test_the_tags_come_from_every_page_with_a_pull_token(port: int) -> None:
+    assert registry.tags(f"127.0.0.1:{port}/jess") == ["0.1.0", "latest", "0.2.0"]
+
+
+def test_the_admin_api_gets_the_token_and_a_refusal_never_shows_it(port: int, tmp_path: Path) -> None:
+    token_file = tmp_path / "secrets é" / "updater_token"
+    token_file.parent.mkdir()
+    token_file.write_text(f"{TOKEN}\n", encoding="utf-8")
+    assert api.Admin(port, token_file).status("/read-only", "POST").pause is Pause.READ_ONLY
+
+    token_file.write_text("a-wrong-token-of-the-test\n", encoding="utf-8")
+    with pytest.raises(UpdateError) as refused:
+        api.Admin(port, token_file).call("POST", "/resume")
+    assert "401" in str(refused.value)
+    assert "a-wrong-token" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, None),
+        ("nightly", None),
+        ("15m", 15),
+        ("2h", 120),
+        ("5m", 5),
+        ("4m", InstallError),
+        ("often", InstallError),
+    ],
+)
+def test_the_update_setting_is_nightly_or_every_5_minutes_or_more(
+    value: str | None, expected: int | type[Exception] | None
+) -> None:
+    if isinstance(expected, type):
+        with pytest.raises(expected):
+            timer.minutes(value)
+    else:
+        assert timer.minutes(value) == expected
+
+
+def test_a_shared_folder_with_the_wrong_owner_or_mode_is_repaired_and_reported() -> None:
+    root = Path("/srv/jess é")
+    machine = FakeMachine(users={"root": (0, 0), "jess": (990, 990)}, groups={"root": 0, "jess": 990})
+    ids = layout.ids(machine)
+    for spec in layout.FOLDERS:
+        machine.folders[root / spec.relative] = (ids.uid(spec.user), ids.gid(spec.group), spec.mode)  # type: ignore[assignment]
+    machine.folders[root / "data"] = (0, 990, 0o775)
+
+    fixed = repair(machine, root)
+
+    assert machine.folders[root / "data"] == (990, 990, 0o2770)
+    assert fixed == [f"Fix the owner and mode of {root / 'data'}"]
+    assert repair(machine, root) == []
+
+
+def test_only_the_repository_s_images_with_a_digest_are_listed() -> None:
+    digest = "sha256:" + "a" * 64
+    lines = [
+        {"Repository": "ghcr.io/kahncode/jess", "Tag": "0.2.0", "Digest": digest},
+        {"Repository": "ghcr.io/kahncode/jess", "Tag": "<none>", "Digest": digest},
+        {"Repository": "ghcr.io/kahncode/jess", "Tag": "dev", "Digest": "<none>"},
+        {"Repository": "ghcr.io/kahncode/jess-other", "Tag": "1", "Digest": "sha256:" + "b" * 64},
+    ]
+    listed = "\n".join(json.dumps(line) for line in lines)
+
+    [image] = parse_images(listed, "ghcr.io/kahncode/jess")
+
+    assert image.digest == digest
+    assert image.references == ("ghcr.io/kahncode/jess:0.2.0", f"ghcr.io/kahncode/jess@{digest}")

@@ -1,0 +1,253 @@
+"""
+A fake instance for the updater, with failures and a kill injected at any call.
+
+Plain state that each call reads or changes, as Docker, the admin API and the system would.
+"""
+
+import json
+import shutil
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from jess_host.update.ports import Disk, Health, LocalImage, Pause, PauseStatus, Release, UpdateError
+
+REPOSITORY = "ghcr.io/kahncode/jess"
+PASSING = {"shared-folders:data": "pass", "listeners": "pass"}
+
+
+class KilledError(BaseException):
+    """The updater's process killed: no handler of the updater may catch it."""
+
+
+@dataclass
+class Image:
+    version: str
+    signed: bool = True
+    starts: bool = True  # `docker compose up --wait` succeeds
+    ready: bool = True  # /ready: the worker ticks
+    breaks_previous: bool = False  # its migration leaves a database the previous image can't start on
+    doctor_failures: tuple[str, ...] = ()
+
+    @property
+    def digest(self) -> str:
+        return "sha256:" + self.version.replace(".", "").rjust(64, "0")
+
+    @property
+    def image(self) -> str:
+        return f"{REPOSITORY}@{self.digest}"
+
+
+def _key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+@dataclass
+class FakeInstance:
+    root: Path
+    registry: dict[str, Image]
+    configured: str  # the release config/ names
+    running: str | None = None  # the release whose containers run
+    database_up: bool = True
+    database: dict[str, object] = field(default_factory=lambda: {"data": ["an item"], "schema": "", "pause": "none"})
+    tools: set[str] = field(default_factory=set)
+    link: str = ""
+    pulled: set[str] = field(default_factory=set)
+    failing_checks: set[str] = field(default_factory=set)  # failing before any update
+    repairs: list[str] = field(default_factory=list)
+    jobs_until: float = 0.0  # when the running jobs end
+    free: int = 50 * 1024**3
+    clock: float = 1_800_000_000.0
+    fail: dict[str, str] = field(default_factory=dict)  # method → the error it raises
+    corrupt_dump: bool = False
+    kill_at: int | None = None
+    calls: int = 0
+    journal_lines: list[str] = field(default_factory=list)
+    trace: list[tuple[str, str]] = field(default_factory=list)  # each call, with the pause in the database then
+
+    def __post_init__(self) -> None:
+        self.running = self.running or self.configured
+        self.database["schema"] = self.database["schema"] or self.configured
+        self.tools |= {self.configured}
+        self.link = self.link or self.configured
+        self.pulled |= {self.configured}
+
+    def _step(self, name: str) -> None:
+        self.calls += 1
+        self.trace.append((name, str(self.database["pause"])))
+        if self.kill_at is not None and self.calls == self.kill_at:
+            raise KilledError(name)
+        if name in self.fail:
+            raise UpdateError(self.fail[name])
+
+    def _api(self) -> None:
+        if self.running is None:
+            msg = "the admin API doesn't answer"
+            raise UpdateError(msg)
+
+    # The releases
+    def current(self) -> Release:
+        return Release(self.configured, self.registry[self.configured].image)
+
+    def tags(self, repository: str) -> list[str]:
+        assert repository == REPOSITORY
+        self._step("tags")
+        return [*self.registry, "latest", "1.0.0-rc.1"]
+
+    def pull(self, repository: str, version: str) -> Release:
+        self._step("pull")
+        self.pulled.add(version)
+        return Release(version, f"{repository}@{self.registry[version].digest}")
+
+    def verify(self, target: Release) -> None:
+        self._step("verify")
+        if not self.registry[target.version].signed:
+            msg = "no matching signatures"
+            raise UpdateError(msg)
+
+    def stage(self, target: Release) -> None:
+        self._step("stage")
+        (self.root / "updates" / "releases" / target.version).mkdir(parents=True, exist_ok=True)
+        self.tools.add(target.version)
+
+    def disk(self) -> Disk:
+        return Disk(snapshot_free=self.free, docker_free=self.free, database_size=1024**3)
+
+    def repair_folders(self) -> list[str]:
+        fixed, self.repairs = self.repairs, []
+        return fixed
+
+    def doctor(self, version: str) -> dict[str, str]:
+        self._step("doctor")
+        if version not in self.tools:
+            msg = f"no host tools {version}"
+            raise UpdateError(msg)
+        failing = self.failing_checks | set(self.registry[version].doctor_failures)
+        return {**PASSING, **dict.fromkeys(failing, "failure")}
+
+    # The pause
+    def pause_status(self) -> PauseStatus:
+        self._api()
+        running = 2 if self.clock < self.jobs_until else 0
+        return PauseStatus(Pause(str(self.database["pause"])), running)
+
+    def drain(self) -> None:
+        self._step("drain")
+        self._api()
+        if self.database["pause"] == "none":
+            self.database["pause"] = "draining"
+
+    def interrupt(self) -> int:
+        self._step("interrupt")
+        self.jobs_until = self.clock
+        return 2
+
+    def read_only(self) -> None:
+        self._step("read_only")
+        self._api()
+        self.database["pause"] = "read_only"
+
+    def resume(self) -> None:
+        self._step("resume")
+        self._api()
+        self.database["pause"] = "none"
+
+    # The snapshot
+    def dump_database(self, path: Path) -> None:
+        self._step("dump_database")
+        path.write_text("not a dump" if self.corrupt_dump else json.dumps(self.database), encoding="utf-8")
+
+    def check_dump(self, path: Path) -> None:
+        self._step("check_dump")
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            msg = "pg_restore can't read the dump"
+            raise UpdateError(msg) from error
+
+    def copy_config(self, folder: Path) -> None:
+        self._step("copy_config")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "release").write_text(self.configured, encoding="utf-8")
+
+    # The stack
+    def install_release(self, target: Release) -> None:
+        self._step("install_release")
+        self.configured = target.version
+
+    def restore_config(self, folder: Path) -> None:
+        self._step("restore_config")
+        self.configured = (folder / "release").read_text(encoding="utf-8")
+
+    def start(self) -> None:
+        self._step("start")
+        self.database_up = True
+        image, schema = self.registry[self.configured], str(self.database["schema"])
+        if _key(schema) > _key(image.version) and self.registry[schema].breaks_previous:
+            self.running = None
+            msg = "migrate exited with code 1"
+            raise UpdateError(msg)
+        self.database["schema"] = max(schema, image.version, key=_key)
+        self.running = image.version
+        if not image.starts:
+            msg = "container jess-api-1 is unhealthy"
+            raise UpdateError(msg)
+
+    def start_database(self) -> None:
+        self._step("start_database")
+        self.database_up = True
+
+    def restore_database(self, path: Path) -> None:
+        self._step("restore_database")
+        assert self.database_up
+        assert self.running is None, "the database is restored while Jess is stopped"
+        self.database = json.loads(path.read_text(encoding="utf-8"))
+
+    def stop(self) -> None:
+        self._step("stop")
+        self.running = None
+        self.database_up = False
+
+    def health(self) -> Health:
+        if self.running is None:
+            return Health(None, ready=False, seconds_since_tick=None)
+        ready = self.registry[self.running].ready
+        return Health(self.running, ready=ready, seconds_since_tick=0.0 if ready else None)
+
+    def link_tools(self, version: str) -> None:
+        self._step("link_tools")
+        assert version in self.tools
+        self.link = version
+
+    # Cleanup
+    def images(self, repository: str) -> list[LocalImage]:
+        return [
+            LocalImage(self.registry[version].digest, (f"{repository}:{version}",)) for version in sorted(self.pulled)
+        ]
+
+    def remove_image(self, reference: str) -> None:
+        self._step("remove_image")
+        self.pulled.discard(reference.rpartition(":")[2])
+
+    def tool_versions(self) -> list[str]:
+        return sorted(self.tools)
+
+    def remove_tools(self, version: str) -> None:
+        self._step("remove_tools")
+        self.tools.discard(version)
+
+    def remove_staged(self, version: str) -> None:
+        shutil.rmtree(self.root / "updates" / "releases" / version)
+
+    def remove_snapshot(self, name: str) -> None:
+        self._step("remove_snapshot")
+        shutil.rmtree(self.root / "updates" / "snapshots" / name, ignore_errors=True)
+
+    # Time and the journal
+    def now(self) -> float:
+        return self.clock
+
+    def sleep(self, seconds: float) -> None:
+        self.clock += seconds
+
+    def journal(self, message: str, *, error: bool = False) -> None:
+        self.journal_lines.append(("error: " if error else "") + message)

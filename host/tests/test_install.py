@@ -82,7 +82,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
     jess = 990
     assert {
         name: machine.folders[ROOT / name]
-        for name in (".", "data", "backups", "workspaces", "db", "config", "config/secrets")
+        for name in (".", "data", "backups", "workspaces", "db", "config", "config/secrets", "updates")
     } == {
         ".": (jess, jess, 0o750),
         "data": (jess, jess, 0o2770),
@@ -91,6 +91,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "db": (999, 999, 0o700),
         "config": (0, jess, 0o750),
         "config/secrets": (0, 0, 0o700),
+        "updates": (0, 0, 0o700),
     }
     secrets = {name: machine.files[ROOT / "config" / "secrets" / name] for name in SECRETS}
     assert {name: (file.uid, file.mode) for name, file in secrets.items()} == {
@@ -108,6 +109,9 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "jess-host.example.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}}
     }
     assert not [argv for argv in machine.commands if "funnel" in argv]
+    # The updater runs nightly, and at every boot
+    assert b"OnCalendar=" in machine.files[Path("/etc/systemd/system/jess-update.timer")].content
+    assert ("systemctl", "enable", "jess-update.service") in machine.commands
     assert ("/usr/local/bin/jess", "doctor", "--security", "--root", str(ROOT)) in machine.commands
     assert machine.members["jess"] == ["ana"]
     assert "https://jess-host.example.ts.net" in output
