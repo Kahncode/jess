@@ -1,4 +1,8 @@
-"""Set up a clone for development (Windows, macOS, Linux): `python scripts/setup.py`. Needs only uv on PATH."""
+"""
+Set up a clone for development (Windows, macOS, Linux): `uv run --no-project python scripts/setup.py`.
+
+Needs uv on PATH, and pnpm for the web app (`corepack enable pnpm` installs the version `web/package.json` pins).
+"""
 
 import shlex
 import shutil
@@ -10,17 +14,22 @@ ROOT = Path(__file__).resolve().parent.parent
 STEPS = (
     ("uv", "sync", "--locked"),
     ("uv", "run", "pre-commit", "install", "--install-hooks"),
+    ("pnpm", "--dir", "web", "install", "--frozen-lockfile"),
 )
+INSTALL = {
+    "uv": "https://docs.astral.sh/uv/getting-started/installation/",
+    "pnpm": "`corepack enable pnpm` (Node.js 22 or 24), or https://pnpm.io/installation",
+}
 
 
 def main() -> int:
-    uv = shutil.which("uv")
-    if uv is None:
-        print("error: uv is not on PATH, see https://docs.astral.sh/uv/getting-started/installation/", file=sys.stderr)
-        return 1
     for step in STEPS:
+        tool = shutil.which(step[0])
+        if tool is None:
+            print(f"error: {step[0]} is not on PATH, install it with {INSTALL[step[0]]}", file=sys.stderr)
+            return 1
         print(f"$ {shlex.join(step)}", flush=True)
-        code = subprocess.run([uv, *step[1:]], cwd=ROOT, check=False).returncode  # noqa: S603
+        code = subprocess.run([tool, *step[1:]], cwd=ROOT, check=False).returncode  # noqa: S603
         if code != 0:
             return code
     return 0

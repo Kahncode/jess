@@ -6,3 +6,4 @@ What exists in the code today, separate from the [spec](../spec/README.md), whic
 | --- | --- |
 | [Backend](backend.md) | The API and the worker on PostgreSQL, with health, migrations and the job queue (M0) |
 | [Stack](stack.md) | The production Compose file with its network layout, and the first security self-check, `jess doctor --security` (M0) |
+| [Front end](frontend.md) | The installable web app: design tokens, fonts, modes, one screen, served by the API (M0) |

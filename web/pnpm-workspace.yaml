@@ -1,0 +1,5 @@
+# What dependencies may do when installed: nothing they don't need
+permissions:
+  # Offers agent skills to install with the package: not used
+  "@tanstack/react-router":
+    skills: false

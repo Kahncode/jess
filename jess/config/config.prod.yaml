@@ -15,3 +15,7 @@ database:
 worker:
   # Read by the container's health check: `python -m jess healthcheck worker`
   heartbeat_path: "/tmp/jess-worker-heartbeat"
+
+# The built web app, copied there by jess/Dockerfile
+web:
+  dist: "/app/web"
