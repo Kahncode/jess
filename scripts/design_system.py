@@ -1,4 +1,5 @@
-"""Build the design system's CSS and preview page from `web/design/tokens.json`.
+"""
+Build the design system's CSS and preview page from `web/design/tokens.json`.
 
 `uv run scripts/design_system.py` writes `web/design/tokens.css` (every token, light and dark),
 `web/design/index.html` (the preview of the system) and `web/design/mockups.html` (the screens). Both pages are

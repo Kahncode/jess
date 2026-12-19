@@ -2,7 +2,8 @@
 # requires-python = ">=3.12"
 # dependencies = ["pillow>=11", "numpy>=2"]
 # ///
-"""Make the app icons from the logo's two masks and light mode's colors.
+"""
+Make the app icons from the logo's two masks and light mode's colors.
 
 `uv run scripts/app_icons.py` writes `web/design/icons/`. `--check` writes nothing and exits 1 when an icon is missing
 or no longer matches its source. The icon is the logo itself, cropped to the head, with the disc's color run to the edges.
@@ -25,7 +26,14 @@ HEAD = (-0.03, 0.03, 0.86)
 MASKABLE = (-0.04, 0.03, 1.09)
 # The neck and shoulder below the disc, in the same units: paper, where everything else outside the disc is filled.
 BODY = ((-0.13, 0.88), (-0.11, 1.18), (0.8, 1.18), (0.71, 1.08), (0.55, 0.885), (0.42, 0.85))
-SIZES = {"icon-16.png": 16, "icon-32.png": 32, "icon-48.png": 48, "icon-180.png": 180, "icon-192.png": 192, "icon-512.png": 512}
+SIZES = {
+    "icon-16.png": 16,
+    "icon-32.png": 32,
+    "icon-48.png": 48,
+    "icon-180.png": 180,
+    "icon-192.png": 192,
+    "icon-512.png": 512,
+}
 # At this size and under, pencil lines are darkened so they don't fade when the drawing shrinks.
 SMALL, SMALL_GAIN = 64, 1.35
 # Another platform's resampling may move a pixel this far (of 255); a changed source moves it further.
@@ -72,7 +80,10 @@ def render(size: int, crop: tuple[float, float, float], colors: dict[str, np.nda
 
 def build_icons() -> dict[str, Image.Image]:
     tokens = json.loads((DESIGN / "tokens.json").read_text(encoding="utf-8"))["color"]
-    colors = {name: np.array(list(bytes.fromhex(tokens[name]["light"][1:])), float) for name in ("paper-raised", "accent", "ink")}
+    colors = {
+        name: np.array(list(bytes.fromhex(tokens[name]["light"][1:])), float)
+        for name in ("paper-raised", "accent", "ink")
+    }
     icons = {name: render(size, HEAD, colors) for name, size in SIZES.items()}
     return {**icons, "icon-maskable-512.png": render(512, MASKABLE, colors)}
 
