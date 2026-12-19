@@ -105,7 +105,7 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 
 ## Health
 
-- `GET /health`: the process is alive. It never touches the database.
+- `GET /health`: the process is alive, and which build it is: `{"status": "ok", "version": …, "commit": …}`. It never touches the database. The image sets the version and commit from its build (`APP_VERSION` and `APP_COMMIT`, see [releasing](releasing.md)); elsewhere they come from the config file, and the commit is `unknown`.
 - `GET /ready`: 200 when the database answers and the worker ticked recently, 503 otherwise. The body reports each separately: `{"database": "ok" | "unavailable", "worker": "ok" | "stale" | "unknown", "seconds_since_worker_tick": …}`. It answers within 2 seconds, even when the database hangs.
 
 ## Event loop and Windows

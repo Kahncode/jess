@@ -1,0 +1,68 @@
+# Releasing
+
+How the owner publishes a release: one button, one approval. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.10, §1.17) and [D41](../spec/decisions.md); the one-time GitHub settings are in [issue #7](https://github.com/Kahncode/jess/issues/7), not here.
+
+## Release
+
+1. Check that the last commit of `main` passed CI: its `ci-ok` is green on the [commit list](https://github.com/Kahncode/jess/commits/main). The workflow refuses a commit whose CI didn't pass, or is still running.
+2. Open [Actions, Release](https://github.com/Kahncode/jess/actions/workflows/release.yaml), choose **Run workflow**, keep the branch `main`, and run it:
+   - **Version** empty: the next version is computed from the commits since the last release (below). Fill it in only to choose another, such as `1.0.0`.
+   - **Pre-release** ticked: a release candidate, `-rc.N` of the next version. It doesn't move the image's `latest` tag.
+3. When the run waits, open it. Its **plan** job's summary shows the version, the commit and the release notes. If they are right, choose **Review deployments**, tick `release` and approve. Reject, or cancel the run, otherwise: nothing has been published yet.
+4. The **publish** job builds the image, pushes it, signs it, and last creates the tag and the release. Check the version in [Releases](https://github.com/Kahncode/jess/releases): its notes end with the image's digest.
+
+A run that fails before its last step left no tag and no release: fix the cause and run it again. An image it pushed under the same version tag is replaced.
+
+## The version
+
+Computed by [scripts/release.py](../../scripts/release.py), from the [Conventional Commits](https://www.conventionalcommits.org) since the last release, the highest stable `v*` tag on `main`:
+
+| Since the last release | Before 1.0 | From 1.0 |
+| --- | --- | --- |
+| a breaking change (`feat!:`, or a `BREAKING CHANGE:` footer) | `0.4.2` → `0.5.0` | `1.4.2` → `2.0.0` |
+| a `feat` | `0.4.2` → `0.5.0` | `1.4.2` → `1.5.0` |
+| anything else | `0.4.2` → `0.4.3` | `1.4.2` → `1.4.3` |
+
+The first release is `0.1.0`. A version given by hand must be [SemVer](https://semver.org) without build metadata (`1.2.0`, `1.2.0-rc.1`), higher than every version already tagged; a pre-release must have a pre-release part. With no commit since the last release, there is nothing to release.
+
+The notes list the commits in sections: breaking changes, features, fixes, other changes. To preview them on your machine:
+
+```sh
+uv run --no-project scripts/release.py          # the next version and its notes
+uv run --no-project scripts/release.py --prerelease --version 1.0.0-rc.1
+```
+
+## What a release publishes
+
+| What | Where |
+| --- | --- |
+| The tag `vX.Y.Z` on the commit, and the GitHub release with the notes | [Releases](https://github.com/Kahncode/jess/releases) |
+| One image for `linux/amd64` and `linux/arm64`, under one digest | `ghcr.io/kahncode/jess` |
+| Its tags: the version (`X.Y.Z`), the full commit, and `latest` unless it is a pre-release | the same |
+| The version and commit, as labels (`org.opencontainers.image.version`, `.revision`) and in `GET /health` | in the image |
+| A keyless cosign signature of the image and of each platform's image | next to the image, and in Sigstore's transparency log |
+
+## Who does what
+
+| Step | Identity | Permissions |
+| --- | --- | --- |
+| Check the branch and CI, plan the version | the workflow's `GITHUB_TOKEN` | `contents: read`, `actions: read` |
+| Approve | the owner, the required reviewer of the `release` environment | |
+| Build, push and sign the image | the workflow's `GITHUB_TOKEN`, and its OIDC identity for the signature | `contents: read`, `packages: write`, `id-token: write` |
+| Create the tag and the release | the release GitHub App, its key a secret of the `release` environment | `contents: write` |
+
+The tag is created by a GitHub App rather than the `GITHUB_TOKEN` because the `v*` tag ruleset lets only its bypass list create version tags, and on a repository owned by a personal account that list accepts a GitHub App of the owner, not the built-in GitHub Actions identity. The App's key is not used for the signature, which has no key at all.
+
+## The signature
+
+The image is signed with [cosign](https://docs.sigstore.dev/cosign/signing/overview/), keyless: the certificate is issued to the workflow's GitHub identity for that run only. The host tools, for the installer and the updater, accept an image only when cosign verifies a signature of its digest by `https://github.com/Kahncode/jess/.github/workflows/release.yaml@refs/heads/main`, issued by GitHub Actions for a `workflow_dispatch` run of this repository (`jess_host.image_signature.verify_image`). Anything else, including a failure to check, refuses the image. They need cosign 3 on the server.
+
+To check a release by hand, with its digest from the release notes:
+
+```sh
+cosign verify ghcr.io/kahncode/jess@sha256:<digest> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity https://github.com/Kahncode/jess/.github/workflows/release.yaml@refs/heads/main
+```
+
+A run started from another branch would sign with that branch's name, so its image would be refused even if it were approved.

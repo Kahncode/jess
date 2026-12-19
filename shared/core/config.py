@@ -66,6 +66,8 @@ class Settings(BaseSettings):
 
     app_name: str
     app_version: str
+    # The commit the app was built from. The image sets both from its build (APP_VERSION, APP_COMMIT)
+    app_commit: str = "unknown"
     app_environment: AppEnvironment = AppEnvironment.PRODUCTION  # Default to production for safety
     allowed_hosts: list[str] = []
     redirect_https: bool = False

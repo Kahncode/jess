@@ -6,9 +6,12 @@
 # deploy/compose.yaml runs it as the host's `jess` user, whatever its UID and GID (tech §1.14), with the database
 # passwords in mounted secret files: config.prod.yaml for the API and the worker (`api`, `worker`), and
 # config.prod.migrate.yaml for `migrate upgrade head`. `healthcheck api|worker` is the containers' health check.
+# A release passes its version and commit, which the image's labels and `/health` give:
+#   docker build --build-arg VERSION=1.2.0 --build-arg COMMIT=$(git rev-parse HEAD) ...
 
-# The web app, built once and copied into the image as files: Node is not in the image
-FROM node:24-slim AS web
+# The web app, built once and copied into the image as files: Node is not in the image. Built on the build machine's
+# platform, whatever the image's: the files are the same for every platform
+FROM --platform=$BUILDPLATFORM node:24-slim AS web
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable pnpm
 WORKDIR /web
@@ -47,6 +50,17 @@ RUN uv sync --locked --no-dev && python -m compileall -q jess shared
 
 # Served by the API (`web.dist` in config.prod.yaml)
 COPY --from=web /web/dist/ web/
+
+# Last, so a new version reuses every layer above. APP_VERSION and APP_COMMIT override the config file's
+ARG VERSION=0.0.0+unreleased
+ARG COMMIT=unknown
+LABEL org.opencontainers.image.title="Jess" \
+      org.opencontainers.image.source="https://github.com/Kahncode/jess" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.version="$VERSION" \
+      org.opencontainers.image.revision="$COMMIT"
+ENV APP_VERSION=$VERSION \
+    APP_COMMIT=$COMMIT
 
 # No user of its own: Compose sets the host's UID and GID. Until then, not root
 USER 65534:65534

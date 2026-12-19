@@ -8,7 +8,7 @@ Where everything is.
 | [plan/](plan/00-implementation-plan.md) | Milestone order and scope: design gate D, then M0 to M21                   | To know when something is built                  |
 | [brand/](brand/README.md)              | Voice guide and brandbook, with the brief for the logo and color           | Before writing UI text or public copy            |
 | [design/](design/DESIGN.md)             | The design system: rules, with the values and preview in `web/design/`     | Before designing or building UI                  |
-| [guides/](guides/backend.md)            | How the code is written: the [backend](guides/backend.md) and [front-end](guides/frontend.md) conventions | Before writing code                              |
+| [guides/](guides/backend.md)            | How the code is written: the [backend](guides/backend.md) and [front-end](guides/frontend.md) conventions, and [releasing](guides/releasing.md) | Before writing code                              |
 | [as-built/](as-built/README.md)         | What is built so far, separate from the spec                               | To know what exists today                        |
 | research/                               | Evidence behind the design, dated and not kept current. Never instructions | When the spec cites it                           |
 
