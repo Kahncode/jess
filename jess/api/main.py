@@ -7,6 +7,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 
 from jess.api.health import router as health_router
+from jess.api.web_app import serve_web_app
 from jess.db.database import Database
 from jess.settings import JessSettings, get_settings
 from shared.core.catch_exception_middleware import CatchExceptionMiddleware
@@ -49,6 +50,9 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
         app.add_middleware(HTTPSRedirectMiddleware)
 
     app.include_router(health_router)
+    # Last: the app answers only what no route does
+    if settings.web.dist:
+        serve_web_app(app, settings.web.dist)
 
     get_logger().info(
         "[Startup] API started.",

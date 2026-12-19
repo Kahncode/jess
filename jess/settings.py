@@ -1,4 +1,5 @@
 from functools import cache
+from pathlib import Path
 from typing import Self
 
 from pydantic import Field, model_validator
@@ -27,10 +28,16 @@ class WorkerSettings(Section):
         return self
 
 
+class WebSettings(Section):
+    # The built web app (`web/dist`), served by the API. None in development, where Vite serves it
+    dist: Path | None = None
+
+
 class JessSettings(Settings):
     database: DatabaseSettings
     api: ApiSettings = ApiSettings()
     worker: WorkerSettings = WorkerSettings()
+    web: WebSettings = WebSettings()
 
 
 @cache

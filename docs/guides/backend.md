@@ -20,6 +20,8 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess worker` | the job worker, and its tick |
 | `python -m jess migrate <alembic command>` | the migrations, as the owner account |
 
+In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses).
+
 Neither `api` nor `worker` runs the migrations: they are a step of their own, before the app starts (§1.11). `python -m jess` sets the umask to `002` before anything else, so files Jess writes are group-readable and group-writable (§1.14).
 
 ## Settings

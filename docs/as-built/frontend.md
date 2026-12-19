@@ -1,0 +1,11 @@
+# Front end, as built
+
+The installable web app in `web/`, with the design system's foundations and one screen. How to work on it: [the front-end guide](../guides/frontend.md).
+
+- **Tools:** React 19, TypeScript, Vite 8, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library, `vite-plugin-pwa`; pnpm 12.
+- **Screens:** `/`, the logo, the "jess" wordmark and the API's readiness in words; any other address, a not-found screen. No sign-in, no API client yet (M1).
+- **Styles:** every rule in a cascade layer (`tokens`, `theme`, `base`, `components`, `utilities`) except `@font-face`; the tokens imported from `web/design/tokens.css`; Tailwind's utilities resolve to the tokens' variables. Besley and Source Sans 3 self-hosted.
+- **Modes:** light by default, dark when saved under `jess-mode`, set before the first paint. Nothing saves a choice yet: the Theme settings page is M1.
+- **Installable:** a manifest with the app icons, and a service worker that precaches the app shell and nothing of the API. A new version takes over at the next load.
+- **Served:** by the API in the image (`web.dist`), with long caching for hashed files only, the page for app addresses, and a `default-src 'self'` content security policy. In development, Vite proxies the API.
+- **CI:** the `web` job (lint, type check, Vitest, build) and the image job fetching `/`, an app address and an unknown API address, behind `ci-ok`.

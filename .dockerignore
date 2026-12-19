@@ -1,4 +1,5 @@
-# The image needs pyproject.toml, uv.lock, README.md, host/pyproject.toml, shared/ and jess/: everything else stays out
+# The image needs pyproject.toml, uv.lock, README.md, host/pyproject.toml, shared/, jess/ and web/ (to build the app):
+# everything else stays out
 **/__pycache__
 **/*.py[cod]
 **/.pytest_cache
@@ -14,12 +15,16 @@
 .env
 .env.*
 docs
-web
 scripts
 tests
 dev
 host/jess_host
 **/*.log
+**/node_modules
+web/dist
+# The design system's pages: the app uses its tokens, assets and icons only
+web/design/src
+web/design/*.html
 compose*.yaml
 conftest.py
 jess/Dockerfile
