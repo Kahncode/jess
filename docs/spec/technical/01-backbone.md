@@ -126,7 +126,7 @@ Granted per run, checked three times:
 - **No inbound webhooks needed:** Gmail and Calendar by polling with history and sync tokens; Web Push is outbound. OAuth redirects go to the tailnet HTTPS address (`ts.net`); to be tested early. Real webhooks later (e.g. a payment provider): Tailscale Funnel for that one path.
 
 ### 1.10 Updates and rollback
-- A version tag builds one signed image to GHCR, for Intel/AMD and ARM. Only the owner releases; merging never does. Setting: **auto** (default) or **ask**.
+- The owner starts a release by hand on `main`, for a commit whose CI passed, and approves it; it builds one signed image to GHCR, for Intel/AMD and ARM, then creates the version tag. Only the owner releases; merging never does. Setting: **auto** (default) or **ask**.
 - The host updater, in the update window (nightly by default), first pulls the new image and checks its signature (only images built by this repository's release workflow are accepted). Then:
   1. `POST /admin/drain` on `jess` (host-only, updater token): no new background jobs; chat stays up until step 3.
   2. Poll `/admin/drain-status` until no jobs run, or a timeout (e.g. 10 min). Jobs still running are cancelled cleanly and marked interrupted.
