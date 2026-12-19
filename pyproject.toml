@@ -71,6 +71,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "PLR2004"] # assert statements and literal values in tests
+"host/tests/*" = ["S101", "PLR2004", "INP001"] # the host tools' tests, a folder of modules beside the package
 "scripts/*" = ["T201", "INP001", "PLR2004"] # standalone development scripts, which print
 "scripts/tests/*" = ["S101", "S603", "E402", "INP001", "PLR2004"]
 "jess/migrations/versions/*" = ["D400", "D415", "INP001", "S608"] # revision files: their SQL is built from their own constants
@@ -96,7 +97,7 @@ pythonVersion = "3.15"
 typeCheckingMode = "standard"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "host/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # A deadlocked test fails with its stack instead of hanging the run

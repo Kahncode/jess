@@ -1,0 +1,9 @@
+# In the image, for the migrations' one-shot step only (deploy/compose.yaml): the owner account's password is a
+# mounted secret file, which the API and the worker never get.
+app_name: "Jess"
+app_version: "0.0.0"
+app_environment: "prod"
+log_level: "info"
+
+database:
+  owner_url: "postgresql://jess_owner:${/run/secrets/db_owner_password}@postgres:5432/jess"

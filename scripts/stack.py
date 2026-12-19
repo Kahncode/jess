@@ -1,0 +1,96 @@
+"""
+Run Jess's production Compose stack (deploy/compose.yaml) on this machine, as a server would. Linux or macOS, Docker.
+
+    uv run scripts/stack.py up        # prepare the folder, build the image, start the stack and wait until healthy
+    uv run scripts/stack.py down      # stop it; the folder, its database included, stays
+    uv run scripts/stack.py prepare   # only prepare the folder
+
+The folder (`--root`, default .tmp/jess) stands in for /srv/jess (tech §1.13), set up as the installer will: the
+shared folders with the setgid bit, random passwords in config/secrets/, and config/.env with your own UID and GID,
+so the files Jess writes are yours. An existing password is kept, so the database keeps working; .env is rewritten.
+"""
+
+import argparse
+import os
+import secrets
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+COMPOSE_FILE = REPO / "deploy" / "compose.yaml"
+DEFAULT_ROOT = REPO / ".tmp" / "jess"
+DEFAULT_IMAGE = "jess:local"
+
+# Shared folders: setgid, so new files get the group; owner and group read and write; nothing for others (tech §1.14)
+SHARED_FOLDERS = ("data", "backups", "workspaces")
+SHARED_MODE = 0o2770
+# db/ belongs to the postgres image's user, which only needs to pass through it to its own data folder
+DB_MODE = 0o711
+CONFIG_MODE = 0o750
+SECRETS_MODE = 0o700
+# The postgres container reads the database passwords as its own user, and only gets the files it mounts: inside
+# config/secrets/ (700), the folder closes them to the other users of the host
+SECRETS = {"db_owner_password": 0o444, "db_app_password": 0o444, "updater_token": 0o400}
+
+
+def prepare(root: Path, image: str) -> Path:
+    """Create what's missing under the root folder, and write config/.env. Returns the .env file."""
+    for name, mode in [*((name, SHARED_MODE) for name in SHARED_FOLDERS), ("db", DB_MODE), ("config", CONFIG_MODE)]:
+        _folder(root / name, mode)
+    _folder(root / "config" / "secrets", SECRETS_MODE)
+    for name, mode in SECRETS.items():
+        path = root / "config" / "secrets" / name
+        if not path.exists():
+            # URL-safe, so a password goes into a database URL as it is
+            path.write_text(secrets.token_urlsafe(32), encoding="utf-8")
+        path.chmod(mode)
+    env_file = root / "config" / ".env"
+    env_file.write_text(
+        f"JESS_ROOT='{root}'\nJESS_UID={os.getuid()}\nJESS_GID={os.getgid()}\nJESS_IMAGE={image}\n", encoding="utf-8"
+    )
+    env_file.chmod(0o640)
+    return env_file
+
+
+def _folder(path: Path, mode: int) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    path.chmod(mode)
+
+
+def compose(env_file: Path, *args: str) -> list[str]:
+    return ["docker", "compose", "--env-file", str(env_file), "-f", str(COMPOSE_FILE), *args]
+
+
+def run(command: list[str]) -> int:
+    print(f"$ {shlex.join(command)}", flush=True)
+    return subprocess.run(command, cwd=REPO, check=False).returncode  # noqa: S603 - our own commands
+
+
+def main(argv: list[str] | None = None) -> int:
+    if sys.platform == "win32":
+        print("error: the stack runs on Linux or macOS, as on a server", file=sys.stderr)
+        return 1
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["prepare", "up", "down"])
+    parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="Jess's folder (default: %(default)s)")
+    parser.add_argument("--image", default=DEFAULT_IMAGE, help="the image's tag (default: %(default)s)")
+    parser.add_argument("--no-build", action="store_true", help="use the image as it is, without building it")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    if args.command == "down":
+        return run(compose(root / "config" / ".env", "down"))
+    env_file = prepare(root, args.image)
+    if args.command == "prepare":
+        print(
+            f"Prepared {args.root}. Start the stack with:\n  {shlex.join(compose(env_file, 'up', '--detach', '--wait'))}"
+        )
+        return 0
+    if not args.no_build and (code := run(["docker", "build", "-t", args.image, "-f", "jess/Dockerfile", "."])) != 0:
+        return code
+    return run(compose(env_file, "up", "--detach", "--wait"))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

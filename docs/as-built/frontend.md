@@ -8,4 +8,4 @@ The installable web app in `web/`, with the design system's foundations and one 
 - **Modes:** light by default, dark when saved under `jess-mode`, set before the first paint. Nothing saves a choice yet: the Theme settings page is M1.
 - **Installable:** a manifest with the app icons, and a service worker that precaches the app shell and nothing of the API. A new version takes over at the next load.
 - **Served:** by the API in the image (`web.dist`), with long caching for hashed files only, the page for app addresses, and a `default-src 'self'` content security policy. In development, Vite proxies the API.
-- **CI:** the `web` job (lint, type check, Vitest, build) and the image job fetching `/`, an app address and an unknown API address, behind `ci-ok`.
+- **CI:** the `web` job (lint, type check, Vitest, build) and the `stack` job fetching `/`, an app address and an unknown API address, behind `ci-ok`.

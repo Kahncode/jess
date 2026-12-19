@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 
-# One image, two processes, and the web app the API serves. Build from the repository root:
+# One image, two processes, the migrations' one-shot step, and the web app the API serves. Build from the repository
+# root:
 #   docker build -t jess -f jess/Dockerfile .
-# Run as the host's `jess` user, whatever its UID and GID (tech §1.14), with the database from the environment:
-#   docker run --user 1001:1001 -e DATABASE__OWNER_URL=... jess migrate upgrade head
-#   docker run --user 1001:1001 -e DATABASE__URL=... -p 8080:8080 jess api
-#   docker run --user 1001:1001 -e DATABASE__URL=... jess worker
+# deploy/compose.yaml runs it as the host's `jess` user, whatever its UID and GID (tech §1.14), with the database
+# passwords in mounted secret files: config.prod.yaml for the API and the worker (`api`, `worker`), and
+# config.prod.migrate.yaml for `migrate upgrade head`. `healthcheck api|worker` is the containers' health check.
 # A release passes its version and commit, which the image's labels and `/health` give:
 #   docker build --build-arg VERSION=1.2.0 --build-arg COMMIT=$(git rev-parse HEAD) ...
 

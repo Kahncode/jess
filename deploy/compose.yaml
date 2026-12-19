@@ -1,0 +1,180 @@
+# Jess in production: PostgreSQL, the migrations, the API and the worker (tech §1.2, §1.8, §1.13, §1.14).
+#
+# Its variables come from config/.env, which the installer writes:
+#   JESS_ROOT   the instance's folder (default /srv/jess); development and CI use another one
+#   JESS_UID    the host `jess` user's UID and GID: the containers that write shared folders run as them
+#   JESS_GID
+#   JESS_IMAGE  the image of the API, the worker and the migrations
+#   JESS_APP_PORT, JESS_ADMIN_PORT  optional, the host ports on 127.0.0.1 (default 8080 and 8081)
+# and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token.
+#
+# Start it with (`uv run scripts/stack.py up` prepares a development folder, builds the image and runs this):
+#   docker compose --env-file "$JESS_ROOT/config/.env" -f deploy/compose.yaml up --detach --wait
+#
+# `migrate` runs once per start; the API and the worker start only once it succeeded. Ports are published on
+# 127.0.0.1 only: Tailscale proxies the app's, and the admin port is for the host updater alone.
+# `jess doctor --security` checks the running stack.
+name: jess
+
+x-logging: &logging
+  # Container logs have a size limit (tech §1.10)
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-jess: &jess
+  image: ${JESS_IMAGE:?set JESS_IMAGE in config/.env}
+  # The host's `jess` user, so the files Jess writes belong to it; `python -m jess` sets the umask to 002 (tech §1.14)
+  user: "${JESS_UID:?set JESS_UID in config/.env}:${JESS_GID:?set JESS_GID in config/.env}"
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+
+services:
+  postgres:
+    # The official PostgreSQL 18 image, pinned by digest: Dependabot proposes the updates
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    # The superuser has no password and connects only from inside the container (postgres/pg_hba.conf). The image
+    # insists on a superuser password unless told "trust", which only goes into its own pg_hba.conf, unused here:
+    # `hba_file` points the server at ours. That keeps every password out of the container's environment
+    command: ["postgres", "-c", "hba_file=/etc/jess/pg_hba.conf"]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    secrets:
+      - db_owner_password
+      - db_app_password
+    volumes:
+      # db/ belongs to the image's postgres user (tech §1.14)
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/db
+        target: /var/lib/postgresql
+        bind: {create_host_path: false}
+      - ./postgres/pg_hba.conf:/etc/jess/pg_hba.conf:ro
+      - ./postgres/10-roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+      - ./postgres/20-database.sql:/docker-entrypoint-initdb.d/20-database.sql:ro
+    networks: [database]
+    healthcheck:
+      # Over TCP: during the first start, the server that runs the init scripts listens on its socket only. As an
+      # account that has a password, so the server neither lets the check in nor logs it as an error
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "jess_app", "--dbname", "jess"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *jess
+    command: ["migrate", "upgrade", "head"]
+    environment:
+      CONFIG_YAML_PATH: /app/jess/config/config.prod.migrate.yaml
+    # The owner's password, which no other Jess container gets
+    secrets: [db_owner_password]
+    networks: [database]
+    depends_on:
+      postgres: {condition: service_healthy}
+    # A one-shot step: its health is its exit code, which the API and the worker wait on
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+    restart: "no"
+
+  api:
+    <<: *jess
+    command: ["api"]
+    # The updater token authenticates the host updater on the admin port (tech §1.10)
+    secrets: [db_app_password, updater_token]
+    volumes: &shared-folders
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/data
+        target: /srv/jess/data
+        bind: {create_host_path: false}
+    ports:
+      - "127.0.0.1:${JESS_APP_PORT:-8080}:8080"
+      - "127.0.0.1:${JESS_ADMIN_PORT:-8081}:8081"
+    networks: &jess-networks [app, database, secrets, jess-sandbox, brain]
+    depends_on: &after-migrations
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-m", "jess", "healthcheck", "api"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+    restart: unless-stopped
+
+  worker:
+    <<: *jess
+    command: ["worker"]
+    secrets: [db_app_password]
+    volumes: *shared-folders
+    networks: *jess-networks
+    depends_on: *after-migrations
+    healthcheck:
+      # The worker touches its heartbeat file after each tick it records in the database
+      test: ["CMD", "python", "-m", "jess", "healthcheck", "worker"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 2G}
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+# Each network joins only the containers that table §1.2 lets talk. Docker networks go both ways, so each pair that
+# talks gets its own network, and a container on several never forwards between them. `internal` networks have no
+# way out of the host. The containers after `jess` and `postgres` come in later milestones (`secrets` M3, `sandbox`
+# and `egress` M8, `brain` M9) and join these networks unchanged; Compose creates a network once a container uses it.
+networks:
+  # jess ↔ postgres. Postgres is on no other network, so nothing else reaches it
+  database:
+    internal: true
+  # jess → secrets: the vault and the broker
+  secrets:
+    internal: true
+  # secrets → the services it holds tokens for: Google, OpenRouter, MCP servers, the heartbeat service
+  secrets-internet: {}
+  # egress → secrets: internal policy and placeholder resolution
+  egress-secrets:
+    internal: true
+  # egress → the open web: external policy
+  egress-internet: {}
+  # sandbox → egress, its only way out
+  sandbox:
+    internal: true
+  # jess → sandbox: tool runs
+  jess-sandbox:
+    internal: true
+  # jess → brain: the search index, which reaches nothing else
+  brain:
+    internal: true
+  # The published ports, and later the host's Syncthing API. No masquerading: replies to the published ports still
+  # flow, but a container here can't open connections to the internet through the host
+  app:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+secrets:
+  db_owner_password:
+    file: ${JESS_ROOT:-/srv/jess}/config/secrets/db_owner_password
+  db_app_password:
+    file: ${JESS_ROOT:-/srv/jess}/config/secrets/db_app_password
+  updater_token:
+    file: ${JESS_ROOT:-/srv/jess}/config/secrets/updater_token
