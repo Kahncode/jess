@@ -1,0 +1,25 @@
+# The image needs pyproject.toml, uv.lock, README.md, host/pyproject.toml, shared/ and jess/: everything else stays out
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+.venv
+.git
+.github
+.claude
+.fact
+.vscode
+.idea
+.tmp
+.env
+.env.*
+docs
+web
+scripts
+tests
+dev
+host/jess_host
+**/*.log
+compose*.yaml
+conftest.py
+jess/Dockerfile

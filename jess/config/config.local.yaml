@@ -1,0 +1,10 @@
+# Development on your machine, against the PostgreSQL of compose.dev.yaml (or your own, set up the same way)
+app_name: "Jess"
+app_version: "0.0.0+local"
+app_environment: "local"
+log_level: "debug"
+
+# Development-only accounts, created by the files of dev/postgres/
+database:
+  url: "postgresql://jess_app:jess_app_dev@localhost:5432/jess"
+  owner_url: "postgresql://jess_owner:jess_owner_dev@localhost:5432/jess"

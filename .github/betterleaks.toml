@@ -1,0 +1,11 @@
+# The default rules. Known non-secrets go in an [[allowlists]] here: pre-commit and CI disregard
+# `betterleaks:allow` comments and ignore files, so every exception is reviewed in this one file.
+title = "jess"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Development-only passwords (dev/postgres/10-roles.sql, compose.dev.yaml), for local development, the tests and CI"
+regexTarget = "secret"
+regexes = ['''^(jess_app_dev|jess_owner_dev|postgres)$''']

@@ -1,0 +1,8 @@
+# The settings tests start from. Tests give the URLs of their own databases (tests/conftest.py)
+app_name: "Jess (tests)"
+app_version: "0.0.0+test"
+app_environment: "local"
+log_level: "debug"
+
+database:
+  url: "postgresql://jess_app@localhost:1/unused"

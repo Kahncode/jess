@@ -1,0 +1,96 @@
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from jess.settings import JessSettings
+
+ROOT = Path(__file__).parents[1]
+BASE = "app_name: test\napp_version: 1.0.0\n"
+DATABASE = "database: {url: 'postgresql://h/db'}\n"
+
+
+class Config:
+    """Writes the YAML file that the settings load."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def load(self, text: str) -> JessSettings:
+        self.path.write_text(BASE + text, encoding="utf-8")
+        return JessSettings.load()
+
+
+@pytest.fixture
+def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
+    path = tmp_path / "config dir é" / "config.yaml"
+    path.parent.mkdir()
+    monkeypatch.setenv("CONFIG_YAML_PATH", str(path))
+    return Config(path)
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "jess" / "config").glob("*.yaml")), ids=lambda path: path.name)
+def test_every_config_file_loads(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CONFIG_YAML_PATH", str(path))
+    # The production config takes its database from the environment, and the migrations get the owner's URL alone
+    monkeypatch.setenv("DATABASE__OWNER_URL", "postgresql://from-env/db")
+    assert path.name == f"config.{JessSettings.load().app_environment}.yaml"
+
+
+def test_environment_variables_win_over_the_file(config: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE__URL", "postgresql://from-env/db")
+    monkeypatch.setenv("LOG_LEVEL", "WARNING")
+    settings = config.load("log_level: debug\ndatabase:\n  url: postgresql://from-file/db\n  pool_size: 3")
+    assert settings.log_level == "warning"
+    assert settings.database.app_url().get_secret_value() == "postgresql://from-env/db"
+    assert settings.database.pool_size == 3
+
+
+def test_references_are_replaced(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mounted = tmp_path / "mounted secret é"
+    mounted.write_text("postgresql://from-file/db\n", encoding="utf-8")
+    monkeypatch.setenv("SOME_URL", "postgresql://from-env/db")
+    settings = config.load(f"database: {{url: '${{SOME_URL}}', owner_url: '${{{mounted.as_posix()}}}'}}")
+    assert settings.database.app_url().get_secret_value() == "postgresql://from-env/db"
+    assert settings.database.owner_url
+    assert settings.database.owner_url.get_secret_value() == "postgresql://from-file/db"
+
+
+def test_unresolved_reference_is_an_error(config: Config) -> None:
+    with pytest.raises(ValueError, match="NOT_SET_ANYWHERE"):
+        config.load("database: {url: '${NOT_SET_ANYWHERE}'}")
+
+
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [
+        (DATABASE + "log_levle: debug", "log_levle"),
+        (DATABASE + "worker: {concurency: 2}", "concurency"),
+        (DATABASE + "worker: {tick_interval_seconds: 60, stale_after_seconds: 30}", "stale_after_seconds"),
+        ("database: {url: ''}", "url"),
+        ("app_environment: prod", "database"),
+    ],
+)
+def test_mistakes_are_errors(config: Config, text: str, error: str) -> None:
+    with pytest.raises(ValidationError, match=error):
+        config.load(text)
+
+
+def test_missing_file_is_an_error(config: Config) -> None:
+    assert not config.path.exists()
+    with pytest.raises(RuntimeError, match="CONFIG_YAML_PATH"):
+        JessSettings.load()
+
+
+def test_secrets_are_not_in_the_representation(config: Config) -> None:
+    hidden = "hidden"
+    settings = config.load(
+        f"database: {{url: 'postgresql://app:{hidden}@h/db', owner_url: 'postgresql://o:{hidden}@h/db'}}"
+    )
+    assert hidden not in repr(settings)
+
+
+def test_rejected_value_is_not_in_the_error(config: Config) -> None:
+    with pytest.raises(ValidationError, match="passwrod") as error:
+        config.load("database: {url: 'postgresql://h/db', passwrod: hidden}")
+    assert "hidden" not in str(error.value)

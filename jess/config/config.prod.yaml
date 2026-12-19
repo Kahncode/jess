@@ -1,0 +1,9 @@
+# In the image. Secrets come from the environment: DATABASE__URL for the API and the worker, and
+# DATABASE__OWNER_URL for the migrations only
+app_name: "Jess"
+app_version: "0.0.0"
+app_environment: "prod"
+log_level: "info"
+
+api:
+  host: "0.0.0.0"

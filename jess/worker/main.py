@@ -1,0 +1,48 @@
+"""The worker: procrastinate's worker on Jess's jobs, with the tick beside it, in one process."""
+
+import asyncio
+import contextlib
+
+from procrastinate import PsycopgConnector
+
+from jess.db.database import Database, libpq_url
+from jess.jobs.queue import DATABASE_CONTEXT_KEY, job_app
+from jess.settings import JessSettings
+from jess.worker.tick import WORKER_NAME, tick_forever
+from shared.core.logging import get_logger
+
+# procrastinate's own connections beside the jobs': one to listen for new jobs, one for its heartbeat
+_PROCRASTINATE_CONNECTIONS = 2
+
+
+async def run_worker(settings: JessSettings, *, wait: bool = True, install_signal_handlers: bool = True) -> None:
+    """
+    Run the jobs until a stop signal (SIGINT, SIGTERM), then let the running ones finish.
+
+    With `wait=False`, run the jobs already due and return: used by tests.
+    """
+    worker = settings.worker
+    database = Database(settings.database)
+    # A connector of its own for each run: procrastinate keeps a pool it was given open after the run, closed
+    connector = PsycopgConnector(
+        conninfo=libpq_url(settings.database.app_url()),
+        min_size=1,
+        max_size=worker.concurrency + _PROCRASTINATE_CONNECTIONS,
+    )
+    tick = asyncio.create_task(tick_forever(database, worker.tick_interval_seconds))
+    try:
+        with job_app.replace_connector(connector):
+            async with job_app.open_async():
+                get_logger().info("[Startup] Worker started.", concurrency=worker.concurrency)
+                await job_app.run_worker_async(
+                    name=WORKER_NAME,
+                    concurrency=worker.concurrency,
+                    wait=wait,
+                    install_signal_handlers=install_signal_handlers,
+                    additional_context={DATABASE_CONTEXT_KEY: database},
+                )
+    finally:
+        tick.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await tick
+        await database.close()
