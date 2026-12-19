@@ -1,0 +1,145 @@
+/*
+ * Jess's styles. Every rule is in a cascade layer, so a user's theme, in none, overrides any of them (tech §1.19,
+ * docs/guides/frontend.md). Only @font-face is outside: a layer doesn't apply to it.
+ *
+ * The tokens are web/design/tokens.css, generated from tokens.json by scripts/design_system.py: imported, never copied.
+ * Tailwind's theme names them, inline, so a utility is the token's own variable (`bg-accent` is
+ * `background-color: var(--accent)`): changing the variable, in a mode or in a theme, changes the utility.
+ */
+@layer tokens, theme, base, components, utilities;
+
+@import "../../design/tokens.css" layer(tokens);
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source("../");
+
+@font-face {
+  font-family: Besley;
+  src: url("../../design/assets/besley.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("../../design/assets/source-sans-3.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+/* Only the design system's values: Tailwind's own colors, fonts, radii, shadows and spacing are removed */
+@theme inline reference {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-paper-raised: var(--paper-raised);
+  --color-paper-sunken: var(--paper-sunken);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-status-soon: var(--status-soon);
+  --color-status-failed: var(--status-failed);
+  --color-on-failed: var(--on-failed);
+  --color-status-done: var(--status-done);
+  --color-status-active: var(--status-active);
+  --color-status-idle: var(--status-idle);
+
+  --font-*: initial;
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+  --font-code: var(--font-code);
+
+  --radius-*: initial;
+  --radius: var(--radius);
+  --radius-mark: var(--radius-mark);
+
+  --shadow-*: initial;
+  --shadow-popover: var(--shadow-popover);
+  --shadow-modal: var(--shadow-modal);
+
+  --spacing: initial;
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-6: var(--space-6);
+  --spacing-8: var(--space-8);
+}
+
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 var(--text-body) var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font: 600 var(--text-title) var(--font-heading);
+  }
+
+  h2 {
+    font: 600 var(--text-section) var(--font-heading);
+  }
+
+  h3 {
+    font: 600 var(--text-question) var(--font-heading);
+  }
+
+  :focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--accent) 50%, transparent);
+    outline-offset: 1px;
+  }
+
+  /* The device's setting wins over every animation, a theme's included: !important is stronger in a layer (§1.19) */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* The android: its two masks, filled with the accent and the ink, so it follows the mode and the theme */
+  .logo {
+    position: relative;
+    flex: none;
+    width: 72px;
+    height: 72px;
+  }
+
+  .logo::before,
+  .logo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    mask: url("../../design/assets/logo-accent.webp") center / contain no-repeat;
+    background: var(--accent);
+  }
+
+  .logo::after {
+    mask-image: url("../../design/assets/logo-line.webp");
+    background: var(--ink);
+  }
+
+  .wordmark {
+    font: 600 25px/32px var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+}

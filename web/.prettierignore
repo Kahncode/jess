@@ -1,0 +1,4 @@
+# The design system's files are generated or written by hand outside the app's tools (scripts/design_system.py)
+design/
+dist/
+pnpm-lock.yaml

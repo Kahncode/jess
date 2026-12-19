@@ -1,11 +1,21 @@
 # syntax=docker/dockerfile:1
 
-# One image, two processes. Build from the repository root:
+# One image, two processes, and the web app the API serves. Build from the repository root:
 #   docker build -t jess -f jess/Dockerfile .
 # Run as the host's `jess` user, whatever its UID and GID (tech §1.14), with the database from the environment:
 #   docker run --user 1001:1001 -e DATABASE__OWNER_URL=... jess migrate upgrade head
 #   docker run --user 1001:1001 -e DATABASE__URL=... -p 8080:8080 jess api
 #   docker run --user 1001:1001 -e DATABASE__URL=... jess worker
+
+# The web app, built once and copied into the image as files: Node is not in the image
+FROM node:24-slim AS web
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable pnpm
+WORKDIR /web
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm build
 
 FROM python:3.15-slim
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
@@ -34,6 +44,9 @@ COPY README.md ./
 COPY shared/ shared/
 COPY jess/ jess/
 RUN uv sync --locked --no-dev && python -m compileall -q jess shared
+
+# Served by the API (`web.dist` in config.prod.yaml)
+COPY --from=web /web/dist/ web/
 
 # No user of its own: Compose sets the host's UID and GID. Until then, not root
 USER 65534:65534

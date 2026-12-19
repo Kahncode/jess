@@ -7,3 +7,7 @@ log_level: "info"
 
 api:
   host: "0.0.0.0"
+
+# The built web app, copied there by jess/Dockerfile
+web:
+  dist: "/app/web"

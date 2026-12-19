@@ -32,7 +32,8 @@ jess/
 ├── tests/                 the app's tests
 ├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests
-├── web/design/            design tokens, preview page and their sources
+├── web/                   the web app (React PWA), served by the API in the image
+│   └── design/            design tokens, preview page and their sources, fonts, logo and app icons
 └── docs/
     ├── README.md          index of all documentation
     ├── spec/              the target design
@@ -49,7 +50,7 @@ jess/
     └── research/          evidence: competitors and user setups
 ```
 
-Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests.
+Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests. Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests.
 
 ---
 
@@ -76,9 +77,9 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 
 Every command runs from the repository root. The API, the worker and the migrations read their settings from the file `CONFIG_YAML_PATH` names: set it once per shell, `export CONFIG_YAML_PATH=jess/config/config.local.yaml` (PowerShell: `$env:CONFIG_YAML_PATH = "jess/config/config.local.yaml"`).
 
-**Install**
+**Install** (uv, and Node.js 22 or 24 with pnpm: `corepack enable pnpm` installs the version `web/package.json` pins)
 
-- `uv run --no-project python scripts/setup.py`: install the dependencies (`uv sync --locked`) and the git hooks.
+- `uv run --no-project python scripts/setup.py`: install the dependencies (`uv sync --locked`, `pnpm --dir web install --frozen-lockfile`) and the git hooks.
 
 **Database** (PostgreSQL 18, with the accounts of `dev/postgres/`)
 
@@ -91,6 +92,8 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess api --reload`: the API on <http://localhost:8080> (docs at `/docs`), restarting when the code changes.
 - `uv run python -m jess worker`: the job worker.
 - `uv run jess`: the host tools' command (no subcommands yet).
+- `pnpm --dir web dev`: the web app on <http://localhost:5173>, reloading on change, with the API's addresses forwarded to the API on port 8080.
+- `pnpm --dir web build`: type check and build the web app into `web/dist/`, as the image does.
 
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
@@ -99,6 +102,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
 - `uv run actionlint`: the workflows.
+- `pnpm --dir web lint` (`pnpm --dir web format` fixes the formatting), `pnpm --dir web typecheck` and `pnpm --dir web test`: the web app's ESLint and Prettier, TypeScript and Vitest.
 - `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the preview page; `--check` verifies them and the contrast.
 - `uv run scripts/app_icons.py`: rebuild the app icons from the logo; `--check` verifies them.
 - `uv run --with pytest --with pillow --with numpy pytest scripts/tests`: test the scripts.

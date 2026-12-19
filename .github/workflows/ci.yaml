@@ -87,8 +87,37 @@ jobs:
       - run: uv run --with pytest --with pillow --with numpy pytest scripts/tests
         timeout-minutes: 5
 
+  web:
+    # The web app: lint and format, types, unit tests and the build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # The fonts are files, the icons and the logo's masks are in git LFS (.gitattributes)
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # corepack installs the pnpm version web/package.json pins
+      - run: corepack enable pnpm
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
   image:
-    # The image builds, migrates up and down, and runs as the API and the worker under an arbitrary UID and GID
+    # The image builds, migrates up and down, runs as the API and the worker under an arbitrary UID and GID, and the API
+    # serves the web app
     runs-on: ubuntu-latest
     env:
       RUN_AS: "12345:23456"
@@ -96,7 +125,10 @@ jobs:
       APP_URL: postgresql://jess_app:jess_app_dev@127.0.0.1:5432/jess
       OWNER_URL: postgresql://jess_owner:jess_owner_dev@127.0.0.1:5432/jess
     steps:
+      # The image builds the web app, whose icons and logo are in git LFS
       - uses: actions/checkout@v7
+        with:
+          lfs: true
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
@@ -116,6 +148,14 @@ jobs:
           docker run --detach --name worker --network host --user "$RUN_AS" -e DATABASE__URL="$APP_URL" jess:ci worker
       - name: Ready, with the worker ticking
         run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
+      - name: The app at / and at an app address, the API's 404 for an unknown API address
+        run: |
+          for path in / /some/app/address; do
+            page=$(curl -fsS "http://127.0.0.1:8080$path")
+            grep -q '<div id="root">' <<<"$page" || { echo "$path: no app" >&2; exit 1; }
+          done
+          code=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/unknown)
+          [ "$code" = 404 ] || { echo "/api/unknown: $code, not 404" >&2; exit 1; }
       - name: Both run as the given UID and GID, with umask 002
         run: |
           for name in api worker; do
@@ -139,7 +179,7 @@ jobs:
   ci-ok:
     # The one check to require in a branch ruleset, whatever jobs are added above
     if: always()
-    needs: [secrets, lint, test, image]
+    needs: [secrets, lint, test, web, image]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
