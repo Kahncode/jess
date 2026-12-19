@@ -32,7 +32,7 @@ class Database:
     def __init__(self, settings: DatabaseSettings) -> None:
         # Creating the engine opens no connection: the first transaction does
         self.engine = create_async_engine(
-            sqlalchemy_url(settings.url),
+            sqlalchemy_url(settings.app_url()),
             pool_size=settings.pool_size,
             max_overflow=0,
             pool_pre_ping=True,

@@ -32,8 +32,8 @@ def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
 @pytest.mark.parametrize("path", sorted((ROOT / "jess" / "config").glob("*.yaml")), ids=lambda path: path.name)
 def test_every_config_file_loads(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CONFIG_YAML_PATH", str(path))
-    # The production config takes its database from the environment
-    monkeypatch.setenv("DATABASE__URL", "postgresql://from-env/db")
+    # The production config takes its database from the environment, and the migrations get the owner's URL alone
+    monkeypatch.setenv("DATABASE__OWNER_URL", "postgresql://from-env/db")
     assert path.name == f"config.{JessSettings.load().app_environment}.yaml"
 
 
@@ -42,7 +42,7 @@ def test_environment_variables_win_over_the_file(config: Config, monkeypatch: py
     monkeypatch.setenv("LOG_LEVEL", "WARNING")
     settings = config.load("log_level: debug\ndatabase:\n  url: postgresql://from-file/db\n  pool_size: 3")
     assert settings.log_level == "warning"
-    assert settings.database.url.get_secret_value() == "postgresql://from-env/db"
+    assert settings.database.app_url().get_secret_value() == "postgresql://from-env/db"
     assert settings.database.pool_size == 3
 
 
@@ -51,7 +51,7 @@ def test_references_are_replaced(config: Config, tmp_path: Path, monkeypatch: py
     mounted.write_text("postgresql://from-file/db\n", encoding="utf-8")
     monkeypatch.setenv("SOME_URL", "postgresql://from-env/db")
     settings = config.load(f"database: {{url: '${{SOME_URL}}', owner_url: '${{{mounted.as_posix()}}}'}}")
-    assert settings.database.url.get_secret_value() == "postgresql://from-env/db"
+    assert settings.database.app_url().get_secret_value() == "postgresql://from-env/db"
     assert settings.database.owner_url
     assert settings.database.owner_url.get_secret_value() == "postgresql://from-file/db"
 

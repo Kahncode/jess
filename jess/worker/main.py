@@ -25,7 +25,7 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
     database = Database(settings.database)
     # A connector of its own for each run: procrastinate keeps a pool it was given open after the run, closed
     connector = PsycopgConnector(
-        conninfo=libpq_url(settings.database.url),
+        conninfo=libpq_url(settings.database.app_url()),
         min_size=1,
         max_size=worker.concurrency + _PROCRASTINATE_CONNECTIONS,
     )

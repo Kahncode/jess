@@ -41,13 +41,21 @@ class DatabaseSettings(Section):
     """
     PostgreSQL, reached through psycopg. URLs are `postgresql://user:password@host:port/database`.
 
-    `url` is the app's account, which owns no tables. `owner_url` is the account that owns the schema: only the
-    migrations read it, so the API and the worker run without it.
+    `url` is the app's account, which owns no tables: only the API and the worker read it, so the migrations run
+    without it. `owner_url` is the account that owns the schema: only the migrations read it, so the API and the worker
+    run without it.
     """
 
-    url: NonEmptySecret
+    url: NonEmptySecret | None = None
     owner_url: NonEmptySecret | None = None
     pool_size: int = Field(default=5, ge=1)
+
+    def app_url(self) -> SecretStr:
+        """The app account's URL, which the API and the worker can't start without."""
+        if self.url is None:
+            msg = "The API and the worker run as the app account: set database.url (DATABASE__URL)"
+            raise RuntimeError(msg)
+        return self.url
 
 
 class Settings(BaseSettings):
