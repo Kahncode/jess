@@ -51,6 +51,7 @@ One transaction per unit of work: a request or a job. It commits when the work e
 - **Routes** take a `Session` (`jess/api/dependencies.py`). FastAPI opens the transaction before the route and ends it when the route returns, before the response is sent: a client never sees a success whose commit failed. Raising, `HTTPException` included, rolls it back. Never call `commit()` or `rollback()` in a route.
 - **Jobs** get their session as their first argument (below).
 - **Elsewhere** (the tick, a script): `async with database.transaction() as session:`, from `jess.db.database.Database`.
+- Every transaction is under the [update pause](#update-pause). Only the worker's tick and the admin API's own state pass `transaction(ignore_pause=True)`: never add another.
 - Sessions are SQLAlchemy 2 `AsyncSession`s on psycopg 3, the only driver. A URL may name any driver: `sqlalchemy_url` and `libpq_url` set the one each library needs. Objects stay usable after the commit (`expire_on_commit=False`).
 - Models are in `jess/db/models.py`, with fixed constraint names. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
 
@@ -86,6 +87,21 @@ async def ask_summary(session: Session, item_id: str) -> None:
 - A job runs in its own transaction, given as its first argument. When it raises, its writes and the jobs it queued are rolled back and the job is marked failed.
 - Waiting never holds a worker: a job that needs an answer stores its state and ends (§1.8).
 - The worker writes a tick to `worker_ticks` every `worker.tick_interval_seconds`. `/ready` reports the worker as stale once the last tick is older than `worker.stale_after_seconds`.
+
+## Update pause
+
+The host updater pauses Jess around an update (§1.10, D40), through the admin API (`jess/api/admin.py`). The state is one row of `update_pause`, so it survives restarts, and only the updater changes it: Jess never lifts it itself, at startup neither.
+
+| State | Set by | Jobs | Writes |
+| --- | --- | --- | --- |
+| `none` | `POST /admin/resume` | run | accepted |
+| `draining` | `POST /admin/drain` (never loosens `read_only`) | running ones finish, none starts, queued ones wait | accepted |
+| `read_only` | `POST /admin/read-only` | none starts | refused: `503`, `{"error": "updating"}` |
+
+- **One place each.** The worker's job fetch (`PausableJobManager` in `jess/jobs/queue.py`) finds no job while paused. `Database.transaction()` makes every transaction read-only while Jess is, so PostgreSQL refuses any write, from a route, a job or a job it queues, and the write raises `JessIsUpdatingError`, which the API answers with the `503`. A new route or job needs nothing of its own.
+- **Exact switches.** Each fetch and each transaction holds an advisory lock shared; a change that tightens the pause takes it exclusively, so it waits for those under way, and everything after it sees the new state (`jess/db/pause.py`).
+- **Interrupting.** `POST /admin/interrupt`, only while paused, asks the worker to cancel each running job: its transaction rolls back and it ends `aborted`, which is Jess's "interrupted"; procrastinate never runs it again.
+- `GET /admin/drain-status` gives the state and how many jobs are running.
 
 ## Health
 

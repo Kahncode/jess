@@ -10,12 +10,12 @@ The production Compose file and the first version of `jess doctor --security`. T
 | --- | --- | --- |
 | `postgres` | PostgreSQL 18, the official image pinned by digest. Data in `db/` | the image's `postgres` user |
 | `migrate` | `python -m jess migrate upgrade head`, once per start | `JESS_UID:JESS_GID` |
-| `api` | the API, on `127.0.0.1:8080`; `127.0.0.1:8081` is published for the admin API, which nothing serves yet | `JESS_UID:JESS_GID` |
+| `api` | the API, on `127.0.0.1:8080`; and the [admin API](backend.md) on `127.0.0.1:8081`, for the host updater | `JESS_UID:JESS_GID` |
 | `worker` | the job worker | `JESS_UID:JESS_GID` |
 
 - The API and the worker start only once `migrate` exited successfully; a failed migration leaves them stopped.
 - Every service has CPU and memory limits, a health check (`migrate`'s is its exit code) and logs capped at 3 × 10 MB. The jess containers have a read-only file system with `/tmp` in memory, no capabilities and `no-new-privileges`.
-- **Secrets** are files in `config/secrets/`, mounted under `/run/secrets/`: `db_owner_password` (postgres, migrate), `db_app_password` (postgres, api, worker), `updater_token` (api, read by nothing yet). The configs in the image read them (`config.prod.yaml`, `config.prod.migrate.yaml`). No environment variable holds one.
+- **Secrets** are files in `config/secrets/`, mounted under `/run/secrets/`: `db_owner_password` (postgres, migrate), `db_app_password` (postgres, api, worker), `updater_token` (api, the admin API's token). The configs in the image read them (`config.prod.yaml`, `config.prod.migrate.yaml`). No environment variable holds one.
 - **PostgreSQL's superuser** has no password and connects only from inside its container ([pg_hba.conf](../../deploy/postgres/pg_hba.conf)); Jess's two accounts connect to the `jess` database only. Their passwords are set on the first start from the secret files, which must be 16 characters or more and URL-safe.
 - **Folders:** `db/` is mounted into `postgres`, `data/` into `api` and `worker` (at `/srv/jess/data`). Neither is created by Docker: a missing folder stops the start.
 - **Networks**, one per pair of containers that talk (tech §1.2): `database` (jess, postgres), `secrets`, `secrets-internet`, `egress-secrets`, `egress-internet`, `sandbox`, `jess-sandbox`, `brain`, all internal except the two `-internet` ones; and `app`, which carries the published ports and, without masquerading, no way to the internet. Only `database` and `app` have containers so far; Docker networks go both ways, so a container reached by `jess` can also open connections to it on their shared network.

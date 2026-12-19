@@ -11,8 +11,9 @@ from jess.settings import JessSettings
 from jess.worker.tick import WORKER_NAME, tick_forever
 from shared.core.logging import get_logger
 
-# procrastinate's own connections beside the jobs': one to listen for new jobs, one for its heartbeat
-_PROCRASTINATE_CONNECTIONS = 2
+# procrastinate's own connections beside the jobs': one to listen for new jobs, one for its heartbeat, and one that
+# holds the update pause's gate while a job is fetched (jess.jobs.queue)
+_PROCRASTINATE_CONNECTIONS = 3
 
 
 async def run_worker(settings: JessSettings, *, wait: bool = True, install_signal_handlers: bool = True) -> None:

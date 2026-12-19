@@ -2,7 +2,8 @@
 The database of a process: one engine, and one transaction per unit of work (a request or a job).
 
 `transaction()` commits when the block ends and rolls back when it raises, so a unit of work leaves either all of its
-writes, and the jobs it queued, or none of them.
+writes, and the jobs it queued, or none of them. It is also where the update pause applies (`jess.db.pause`): while Jess
+is read-only, every transaction is, and a write raises `JessIsUpdatingError`.
 """
 
 from collections.abc import AsyncIterator
@@ -12,6 +13,7 @@ from pydantic import SecretStr
 from sqlalchemy import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from jess.db.pause import JessIsUpdatingError, apply_pause, refused_as_read_only
 from shared.core.config import DatabaseSettings
 
 # Connections are checked before use and replaced every 15 minutes, so a restarted PostgreSQL is reconnected to
@@ -41,10 +43,22 @@ class Database:
         self._sessions = async_sessionmaker(self.engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[AsyncSession]:
-        """A session in a transaction, committed at the end of the block and rolled back if it raises."""
-        async with self._sessions() as session, session.begin():
-            yield session
+    async def transaction(self, *, ignore_pause: bool = False) -> AsyncIterator[AsyncSession]:
+        """
+        A session in a transaction, committed at the end of the block and rolled back if it raises.
+
+        `ignore_pause` is for the worker's tick and the admin API's own state only: every other transaction, each
+        request's and each job's, is read-only during an update.
+        """
+        try:
+            async with self._sessions() as session, session.begin():
+                if not ignore_pause:
+                    await apply_pause(session)
+                yield session
+        except Exception as error:
+            if refused_as_read_only(error):
+                raise JessIsUpdatingError from error
+            raise
 
     async def close(self) -> None:
         await self.engine.dispose()
