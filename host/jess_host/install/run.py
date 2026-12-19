@@ -11,7 +11,7 @@ from jess_host.install.actions import Action, apply, apply_all, describe
 from jess_host.install.machine import InstallError, Machine
 from jess_host.install.platforms import Platform, detect
 from jess_host.install.prompts import Asker
-from jess_host.install.release import Verify
+from jess_host.install.release import Verify, check_version
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,8 @@ class Session:
 def install(session: Session) -> int:
     """Exit code: 0 when Jess runs and its self-check passes, 1 when the installer stopped or the check failed."""
     try:
+        # The version names the host tools' folder and the image: refuse anything but a release before it reaches either
+        check_version(session.options.version)
         platform = _platform(session.machine)
         session.say(f"Jess {session.options.version} on {platform}.\n")
         facts = _review(session, platform)

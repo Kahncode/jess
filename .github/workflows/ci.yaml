@@ -269,9 +269,20 @@ jobs:
           cache-to: type=gha,mode=max,ignore-error=true
       - name: Publish the image to an unrelated container, a registry, as a release would be
         run: |
-          docker run --detach --name unrelated --publish 127.0.0.1:5000:5000 registry:3
+          # Compose waits on the registry's healthcheck, so the push runs once it answers
+          docker compose --project-name unrelated -f - up --detach --wait --wait-timeout 60 <<'EOF'
+          services:
+            registry:
+              image: registry:3
+              container_name: unrelated
+              ports: ["127.0.0.1:5000:5000"]
+              healthcheck:
+                test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/v2/"]
+                interval: 1s
+                retries: 30
+          EOF
           docker tag jess:ci "$REPOSITORY:$VERSION"
-          for _ in 1 2 3 4 5; do docker push "$REPOSITORY:$VERSION" && break; sleep 2; done
+          docker push "$REPOSITORY:$VERSION"
           digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$REPOSITORY:$VERSION" | cut -d@ -f2)
           echo "DIGEST=$digest" >> "$GITHUB_ENV"
           # The installer pulls it, as from GHCR

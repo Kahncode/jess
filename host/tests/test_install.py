@@ -37,7 +37,12 @@ class Answers:
 
 
 def run(
-    machine: FakeMachine, answers: Answers | None = None, *, fails: bool = False, **options: object
+    machine: FakeMachine,
+    answers: Answers | None = None,
+    *,
+    fails: bool = False,
+    version: str = VERSION,
+    **options: object,
 ) -> tuple[int, str]:
     def verify(repository: str, digest: str) -> None:
         if fails:
@@ -46,7 +51,7 @@ def run(
 
     out = io.StringIO()
     session = Session(
-        Options(root=ROOT, version=VERSION, repository=REPOSITORY, **options),  # type: ignore[arg-type]
+        Options(root=ROOT, version=version, repository=REPOSITORY, **options),  # type: ignore[arg-type]
         machine,
         answers or Answers(),
         verify,
@@ -199,6 +204,15 @@ def test_an_unsupported_system_is_refused_before_anything_runs(os_release: str, 
     code, output = run(machine)
     assert code == 1
     assert "Ubuntu LTS" in output
+    assert (machine.commands, machine.writes) == ([], [])
+
+
+@pytest.mark.parametrize("version", ["../x", "1.0/../..", "0.2.0 --help", "latest", ""])
+def test_a_release_that_isnt_a_version_is_refused_before_anything_runs(version: str) -> None:
+    machine = FakeMachine()
+    code, output = run(machine, version=version)
+    assert code == 1
+    assert "Not a release version" in output
     assert (machine.commands, machine.writes) == ([], [])
 
 
