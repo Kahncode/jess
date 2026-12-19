@@ -69,3 +69,19 @@ def test_refuses_without_cosign(tmp_path: Path) -> None:
 def test_refuses_what_is_not_a_digest(tmp_path: Path, digest: str) -> None:
     with pytest.raises(UntrustedImageError):
         verify_image(digest, cosign=cosign(tmp_path, [RELEASE]))
+
+
+@pytest.mark.parametrize("image", ["--certificate-identity-regexp=.*", "ghcr.io", "Ghcr.io/kahncode/jess", "a b/jess"])
+def test_refuses_what_is_not_a_repository(tmp_path: Path, image: str) -> None:
+    with pytest.raises(UntrustedImageError):
+        verify_image(DIGEST, image=image, cosign=cosign(tmp_path, [RELEASE]))
+
+
+def test_a_mirror_needs_the_release_workflow_signature_too(tmp_path: Path) -> None:
+    mirror = "localhost:5000/jess"
+    state = Path(cosign(tmp_path, [{**RELEASE, "subject": FORK}])[-1])
+    state.write_text(json.dumps({"image": mirror, "signatures": {DIGEST: [{**RELEASE, "subject": FORK}]}}), "utf-8")
+    with pytest.raises(UntrustedImageError):
+        verify_image(DIGEST, image=mirror, cosign=(sys.executable, str(FAKE_COSIGN), str(state)))
+    state.write_text(json.dumps({"image": mirror, "signatures": {DIGEST: [RELEASE]}}), "utf-8")
+    verify_image(DIGEST, image=mirror, cosign=(sys.executable, str(FAKE_COSIGN), str(state)))

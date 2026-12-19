@@ -26,6 +26,8 @@ SIGNER = f"https://github.com/{REPOSITORY}/{WORKFLOW_PATH}@{WORKFLOW_REF}"
 ISSUER = "https://token.actions.githubusercontent.com"
 
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+# A repository on a registry: another one than IMAGE serves a copy, whose signature must still be the workflow's
+REPOSITORY_NAME = re.compile(r"^[a-z0-9][a-z0-9.-]*(:\d+)?(/[a-z0-9]+([._-][a-z0-9]+)*)+$")
 TIMEOUT_SECONDS = 300
 
 
@@ -33,11 +35,11 @@ class UntrustedImageError(Exception):
     """The image isn't proven to come from the release workflow: don't run it."""
 
 
-def cosign_arguments(digest: str) -> list[str]:
+def cosign_arguments(digest: str, image: str = IMAGE) -> list[str]:
     """`cosign verify` of the image by digest, requiring every claim of the release workflow's certificate."""
     return [
         "verify",
-        f"{IMAGE}@{digest}",
+        f"{image}@{digest}",
         "--certificate-oidc-issuer",
         ISSUER,
         "--certificate-identity",
@@ -53,14 +55,23 @@ def cosign_arguments(digest: str) -> list[str]:
     ]
 
 
-def verify_image(digest: str, *, cosign: Sequence[str] = ("cosign",), timeout: float = TIMEOUT_SECONDS) -> None:
-    """Return only when the image `digest` (`sha256:…`) is signed by the release workflow; raise otherwise."""
+def verify_image(
+    digest: str, *, image: str = IMAGE, cosign: Sequence[str] = ("cosign",), timeout: float = TIMEOUT_SECONDS
+) -> None:
+    """
+    Return only when the image `digest` (`sha256:…`) is signed by the release workflow; raise otherwise.
+
+    `image` is the repository to read it from: IMAGE, or a mirror of it, whose signatures must be the same.
+    """
     if not DIGEST.fullmatch(digest):
         msg = f"Not an image digest: {digest!r}"
         raise UntrustedImageError(msg)
+    if not REPOSITORY_NAME.fullmatch(image):
+        msg = f"Not an image repository: {image!r}"
+        raise UntrustedImageError(msg)
     try:
         result = subprocess.run(  # noqa: S603 - fixed arguments, the digest is checked above
-            [*cosign, *cosign_arguments(digest)], capture_output=True, text=True, timeout=timeout, check=False
+            [*cosign, *cosign_arguments(digest, image)], capture_output=True, text=True, timeout=timeout, check=False
         )
     except FileNotFoundError as error:
         msg = "Can't check the image's signature: cosign isn't installed"

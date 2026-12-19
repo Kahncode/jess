@@ -1,0 +1,113 @@
+# Installing
+
+How to turn a server into a running Jess, reachable only over your tailnet, with one command. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.9 access, §1.10 updates, §1.13 the disk, §1.14 file ownership) and [D41](../spec/decisions.md) (signed images only). The code is in [host/jess_host/install/](../../host/jess_host/install/).
+
+## Before you start
+
+- **A server** running Ubuntu LTS (22.04 or later) or Debian 12 or 13, on Intel/AMD (`amd64`) or ARM (`arm64`), fresh or already in use: other software and its containers can share it. About 4 vCPU, 8 GB of memory (4 GB is a tight minimum) and 40 GB of disk ([operating notes](../spec/technical/07-bootstrap-backlog-ops.md)). Anything else is refused before anything changes.
+- **A Tailscale account**, with [MagicDNS and HTTPS certificates](https://login.tailscale.com/admin/dns) turned on: the app is served at `https://<server>.<tailnet>.ts.net`, with a certificate Tailscale issues. To sign the server in without a browser, create an [auth key](https://login.tailscale.com/admin/settings/keys) and save it in a file on the server.
+- **A login with sudo**, over SSH.
+- **uv and git** on the server. uv runs the installer; git fetches the release:
+
+```sh
+sudo apt-get install --yes git curl
+curl -LsSf https://astral.sh/uv/install.sh | sudo env UV_INSTALL_DIR=/usr/local/bin sh
+```
+
+## Install
+
+One command, naming the release (the version tags are on the [releases page](https://github.com/Kahncode/jess/releases)):
+
+```sh
+sudo uvx --from 'git+https://github.com/Kahncode/jess@v0.2.0#subdirectory=host' jess install
+```
+
+To see first what it would do, add `--dry-run`: it changes nothing and asks nothing.
+
+It goes in this order, and stops with the reason at the first step that fails:
+
+1. **Checks the system:** Ubuntu LTS or Debian 12 or 13, amd64 or arm64, run as root. Anything else is refused here.
+2. **Reviews the server** and prints one line per item, `ok`, `gap` or `warning` (below).
+3. **Offers each fix, one at a time.** Each lists its changes and the commands it runs, then waits for your yes. No answer is a no, and a declined fix changes nothing.
+4. **Signs in to Tailscale** if it isn't: through the login link Tailscale prints, or with an auth key, from `--auth-key-file` or typed at a hidden prompt.
+5. **Stops if Jess's needs aren't met:** Docker that works, Tailscale signed in, and cosign 3.
+6. **Installs Jess**, after listing the changes and asking once:
+   - the `jess` system user and group, and the folders of `/srv/jess/` (below);
+   - the two database passwords and the updater token, generated once into secret files;
+   - the image `ghcr.io/kahncode/jess:<version>`, pulled, then **verified**: only an image signed by this repository's release workflow is accepted ([releasing](releasing.md#the-signature)). An image that fails is never started, nor anything copied out of it;
+   - from the verified image, without starting it: `config/compose.yaml` and the files it mounts, and the host tools, installed into `/opt/jess/<version>/` with their locked dependencies and the repository's Python (`.python-version`). `/usr/local/bin/jess` points at them;
+   - `config/.env`, with the `jess` user's UID and GID and the image by digest;
+   - the stack, started with `docker compose up --wait` until healthy;
+   - the app's port served over HTTPS on the tailnet: `tailscale serve --bg --https=443 http://127.0.0.1:8080`. Never Funnel, never the admin port. If Funnel is on for port 443, or something else is served there, the installer stops.
+7. **Offers to add your login user** (the one who ran `sudo`) to the `jess` group, so you can read and edit the shared folders.
+8. **Offers to close public SSH**, if ufw opens it to anyone (below).
+9. **Runs `jess doctor --security`** and prints the app's address.
+
+## The review
+
+| Item | `ok` when | The fix offered |
+| --- | --- | --- |
+| `docker` | `docker version` and `docker compose version` answer | Docker Engine and the Compose plugin from [Docker's apt repository](https://docs.docker.com/engine/install/). A Docker that is installed but broken is left alone: fix it, then run again |
+| `tailscale` | signed in | Tailscale from [Tailscale's apt repository](https://pkgs.tailscale.com/stable/), then the sign-in (step 4) |
+| `cosign` | version 3 or later | Sigstore's `.deb` of cosign 3.1.7 from its GitHub release, checked against its SHA-256 pinned in the code |
+| `firewall` | ufw on and refusing incoming connections by default, or firewalld on | ufw: deny incoming, allow outgoing, allow everything on `tailscale0`, allow Tailscale's `41641/udp`, keep SSH's port open, turn it on |
+| `ssh` | SSH listens only on the server itself or the tailnet, or the firewall refuses it | none here: closing it comes last (below) |
+| `security-updates` | unattended-upgrades installed and `APT::Periodic::Unattended-Upgrade "1"` | install unattended-upgrades, write `/etc/apt/apt.conf.d/20auto-upgrades` |
+| `clock` | `timedatectl` says synchronised, or NTP on | `timedatectl set-ntp true`, installing systemd-timesyncd if no NTP service is there |
+| `swap` | some swap is on | a 2 GB `/swapfile`, on now and in `/etc/fstab` |
+| `memory` | 8 GB or more | none: a warning under 8 GB, and a stronger one under 4 GB |
+| `disk` | 40 GB or more | none: a warning under 40 GB |
+
+Sizes allow 10% for what the kernel and the file system keep for themselves: a 4 GB server reports a little less.
+
+## Closing public SSH
+
+The installer closes SSH to the internet only with ufw, and only after you confirm that you can log in over Tailscale. It prints the command to try, `ssh <you>@<server>.<tailnet>.ts.net`, from a second terminal on a device on your tailnet, and asks whether it worked. Only on a yes does it list the changes and ask again: it allows SSH's port on `tailscale0`, then deletes the ufw rules that open it to anyone, IPv4 and IPv6. `--yes` never answers these two questions, and without a person at the terminal they are a no. Keep your first session open until you have logged in again.
+
+With firewalld, or another firewall, the review reports SSH and leaves it to you.
+
+## What it writes
+
+| Path | Owner:group | Mode | |
+| --- | --- | --- | --- |
+| `/srv/jess/` | `jess:jess` | `750` | |
+| `data/`, `backups/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
+| `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
+| `config/` | `root:jess` | `750` | |
+| `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`; other lines you add are kept |
+| `config/compose.yaml`, `config/postgres/` | `root:root` | `644` | from the image |
+| `config/secrets/` | `root:root` | `700` | |
+| `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
+| `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
+| `/opt/jess/<version>/` | `root:root` | `755` | the host tools: `source/` and `venv/`; uv's Pythons in `/opt/jess/python/` |
+| `/usr/local/bin/jess` | | | a link to `/opt/jess/<version>/venv/bin/jess` |
+
+The vault, Syncthing, the backups and the updater's timer come in later milestones.
+
+## Running it again
+
+Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `backups/` or `workspaces/`. When there was nothing to change, it says so.
+
+## Options
+
+| Option | |
+| --- | --- |
+| `--release X.Y.Z` | the version to install; by default, the one `uvx --from …@vX.Y.Z` fetched the installer from |
+| `--dry-run` | list the fixes it would offer and the changes it would make; change nothing, ask nothing |
+| `--yes` | answer yes to every question, except the two before closing SSH |
+| `--decline-fixes` | answer no to every fix of the review; Jess is still installed if the server has what it needs |
+| `--auth-key-file PATH` | sign in to Tailscale with the auth key in this file. There is no option for the key itself: a command's arguments are visible to every user of the server |
+| `--root PATH` | Jess's folder, `/srv/jess` by default |
+| `--image REPOSITORY` | another registry's copy of the image, `ghcr.io/kahncode/jess` by default. Its signature must still be the release workflow's |
+
+Exit codes: `0` when Jess runs and its self-check passes; `1` when the installer stopped, saying why, or the self-check found a failure; `2` for a usage error.
+
+## Secrets
+
+Generated passwords and the token are written straight into their files, and an auth key reaches `tailscale up` as `--auth-key=file:<path>`, from a file only root can read, deleted right after. None is printed, logged, or passed as a command's argument.
+
+## How it is built and tested
+
+The decisions are separate from the system calls. `server.py` reads the facts; `review.py`, `fixes.py`, `ssh.py`, `layout.py`, `stack.py`, `tailnet.py` and `host_tools.py` turn them into actions (`actions.py`): plain data that `--dry-run` lists and the run applies one at a time through a `Machine`. Only `system.py` touches the server. The tests (`host/tests/test_install*.py`) run the installer against a fake machine, without Docker or root: the owners and modes, a second run, `--dry-run`, declined fixes, SSH, a failed verification, unsupported systems and secrets.
+
+CI's `install` job runs it for real on a disposable runner, with Tailscale and cosign faked (`tests/host/fake_tailscale.py`, `fake_cosign.py`) and the image built from the change, served by a local registry that also stands for an unrelated container: Jess becomes healthy, the folders match tech §1.14, the self-check passes, the unrelated container and Docker are untouched, and a second run and `--dry-run` change nothing.
