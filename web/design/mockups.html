@@ -382,6 +382,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-push > :last-child { grid-column: 2 / -1; }
 .d-kinds { display: grid; gap: 20px; }
 .d-kinds > div { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 32px; align-items: center; max-width: 920px; }
+.d-news { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 /* Jess's menu and setup screens: automations, brain, activity, settings, onboarding. */
 .j-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
 .j-side { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; align-items: start; }
@@ -517,6 +518,18 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .phone .k-groups { grid-template-columns: minmax(0, 1fr); }
 .k-key { min-width: 48px; font-family: var(--font-code); }
 .k-region { font: inherit; color: var(--ink); width: 100%; }
+
+/* Signing in, and the theme's preview */
+.j-signin { max-width: 520px; padding-top: 56px; }
+.j-brand { display: grid; justify-items: start; gap: 8px; }
+.j-warn { display: flex; gap: 10px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-soon) 50%, transparent); border-radius: var(--radius); background: color-mix(in oklab, var(--status-soon) 15%, var(--paper-raised)); }
+.j-warn .icon { margin-top: 4px; }
+.j-drop { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; color: var(--ink-muted); }
+.j-preview { position: absolute; z-index: var(--layer-dropdown); left: 50%; bottom: 24px; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); display: flex; gap: 8px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 8px 8px 8px 16px; }
+.phone[data-previewing] { position: relative; }
+[data-previewing], [data-previewing] .inside { background: var(--paper); }
+.phone .j-preview { bottom: 132px; flex-wrap: wrap; }
+.phone .j-preview .grow { flex-basis: 100%; }
 /* Plan: split screens, the list and its keys, Jess on a task, three-day previews. */
 /* Split screens: every pane scrolls on its own inside the window. */
 .p-split, .p-full { display: grid; height: 710px; }
@@ -589,6 +602,17 @@ a.btn { text-decoration: none; }
 .p-group summary > span { white-space: nowrap; }
 .p-group summary > .p-title { overflow: hidden; text-overflow: ellipsis; }
 .p-row > span { white-space: nowrap; }
+
+/* What opens on a page: the menu, waiting, two versions of the notes */
+.p-morebox { position: relative; height: 0; }
+.p-menu { top: -8px; left: 0; min-width: 240px; }
+.p-field { display: grid; gap: 4px; }
+.p-field.short { max-width: 160px; }
+.p-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.p-versions .card { align-content: start; }
+.p-versions ins { text-decoration: none; background: var(--accent-soft); padding: 1px 4px; border-radius: var(--radius-mark); }
+.phone .p-versions { grid-template-columns: minmax(0, 1fr); }
+[data-addbox]:empty { display: none; }
 /* Plan: week, projects, timeline, item page, time off. */
 .p-titlebar { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .btn.p-square { width: var(--control); padding: 0; }
@@ -866,6 +890,8 @@ a.btn { text-decoration: none; }
 <symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
 <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+<symbol id="install" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="12" rx="2"/><path d="M12 2v13M8 11l4 4 4-4"/></symbol>
+<symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h12M17 8l4 4-4 4"/></symbol>
 </defs></svg>
 <div class="mock-page">
   <nav class="mock-nav" id="mock-nav" aria-label="Screens"></nav>
@@ -887,8 +913,8 @@ const ACTION_ICONS = [
   [/^(don't|leave|let it go|dismiss|discard|close|no\b)/i, 'close'], [/^(delete|remove|drop)/i, 'trash'], [/^(undo|back to)/i, 'undo'],
   [/^send/i, 'plane'], [/^(wait|later|another time|not yet|not now)/i, 'clock'], [/^remind/i, 'bell'], [/^(ask me again|keep telling|keep asking|repeat)/i, 'repeat'],
   [/^(skip)/i, 'skip'], [/^pause/i, 'pause'], [/^stop/i, 'close'], [/^(resume|start|run|unfreeze)/i, 'run'], [/^freeze/i, 'lock'],
-  [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|replace)/i, 'plug'], [/^create a passkey/i, 'key'],
-  [/^(move|plan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'],
+  [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|set it up|replace)/i, 'plug'], [/^create a passkey/i, 'key'],
+  [/^(move|plan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'], [/^install/i, 'install'],
   [/^(add|new)/i, 'plus'], [/^(talk|ask)/i, 'chat'], [/^(give it to|prepare)/i, 'right'], [/^(i'll do it)/i, 'user'], [/^less of/i, 'down'],
   [/^continue/i, 'right'], [/^clear/i, 'close'], [/^sort/i, 'list'], [/^choose/i, 'file'],
   [/^(done|keep|use|yes|confirm|accept|allow|save|just do it|check|tell me)/i, 'check'],
@@ -1508,12 +1534,28 @@ DAILY.INBOX = (() => {
     { key: 'expired', group: 'No rush', ic: 'history', title: "The note to the ski hotel wasn't sent", gist: 'The approval expired at 08:00', main: expired,
       context: part('The draft', quote('To the ski hotel', 'Hello, could we check in at noon on 03/02? Our train arrives early.')) + rule('every email') + work('asked yesterday 21:40<br>no answer by 08:00<br>draft kept in Ski week') },
   ];
+  /* Cards that come only at some moments: each is the first entry of its own state. */
+  const update = approvalCard({
+    title: 'Install this update', foot: 'No answer means it waits. The next version asks again.', options: ['Install it tonight', 'Skip this version'],
+    rows: [['Version', '0.15.0. You have 0.14.0'], ['From', "Jess's own releases, signature checked"], ['When', 'Tonight, 03:00. About 2 min away'], ['If it fails', 'Back to 0.14.0, nothing lost']],
+  });
+  const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Notes, tasks and routines come over, and you review all of it first.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
+  const MOMENTS = {
+    'An update': { key: 'update', group: 'Today', ic: 'install', title: 'Install this update', gist: 'Version 0.15.0', right: 'Tonight', main: update,
+      context: part('What changed', '<ul class="d-news"><li>Bring things from another assistant</li><li>The week opens faster</li><li>Fixed: a moved routine could show twice</li></ul>') + '<p class="small muted" data-from="fixed">You asked me to ask first. <button class="d-link" data-go="settings:Updates">Change that</button></p>' },
+    'Something new': { key: 'feature', group: 'No rush', ic: 'plus', title: 'Bring your things from another assistant?', gist: 'New in 0.15.0', right: '', main: feature,
+      context: part('What happens', facts([['Takes', 'About 10 min'], ['You need', 'The file your other assistant makes'], ['If you skip', 'It stays in Settings. I won\'t ask again']])) },
+    'A new label': { key: 'label', group: 'No rush', ic: 'plus', title: 'A label for the garden?', gist: '4 tasks would get it', right: '', main: question({ q: 'Do you want a Garden label?', why: "4 of your tasks are about the garden, and none of your labels fit.", options: ['Add the label', 'No label for this'], by: 'No rush' }),
+      context: part('What would get it', list([['Order seeds for spring', 'Personal'], ['Fix the garden gate', 'Home repairs'], ['Ask about the hedge', 'Home repairs'], ['Prune the apple tree', 'Personal']])) },
+  };
   const LINES = {
+    'Install it tonight': ['0.15.0 tonight at 03:00'], 'Skip this version': ["Skipped 0.15.0. I'll ask about the next one."], 'Set it up': ['Opening the first step'], 'Skip for now': ["Skipped. It's in Settings when you want it."],
+    'Add the label': ['Garden added, on 4 tasks'], 'No label for this': ["No label. I won't suggest Garden again."],
     'Thursday 17/12, 16:30': ['Dentist on Thursday at 16:30. The reply to them is ready.'], 'Tuesday 29/12, 09:00': ['Dentist on Tuesday 29/12 at 09:00. The reply to them is ready.'],
     Reconnect: ['Drive is back. Taxes 2026 goes on.'], 'Remind me tomorrow': ["I'll remind you tomorrow at 09:00"], 'Keep them': ['Added to 3 projects'], 'Skip all': ['Nothing added. The transcript stays.'],
     'Ask me again': ['Ready to send. Open it when you like.'], 'Let it go': ['Let go. The draft stays in Ski week.'],
   };
-  return { ITEMS, LINES };
+  return { ITEMS, LINES, MOMENTS };
 })();
 </script>
 <script>
@@ -1629,7 +1671,7 @@ DAILY.INBOX = (() => {
 // Every day: the inbox. A list beside a pane that always has the next thing open.
 (() => {
   const { row, mailCard, empty, count, said, answerText, ANSWER, skip, frames, INBOX } = DAILY;
-  const { ITEMS, LINES } = INBOX;
+  const { ITEMS, LINES, MOMENTS } = INBOX;
   const WHEN = ['Today', 'This week', 'No rush'];
   const keys = () => (KEYS.shown ? `<p class="small muted d-keys">${KEYS.kbd('next')}${KEYS.kbd('previous')} move&ensp;${KEYS.kbd('undo')} undo&ensp;<button class="d-link" data-go="settings:Keys and formats">Change keys</button></p>` : '');
   // An approval never shares a key with a question: going fast must not approve.
@@ -1638,8 +1680,11 @@ DAILY.INBOX = (() => {
   const session = '<p class="small muted">5 suggestions wait for our session, Wednesday 17:00. <button class="d-link">See them now</button></p>';
   const offline = `<div class="d-band small">${icon('history')}<span>You're offline. This is from 10:32. Your answers go when you're back.</span></div>`;
 
-  const desktop = state => `<div class="body full">${state === 'Offline' ? offline : ''}<div class="d-inbox"><div class="d-side" data-list></div><div class="d-pane"><div class="d-scroll" data-pane></div><div class="d-foot"><div class="grow" data-said></div>${keys()}</div></div></div></div>`;
-  const phoneView = state => `${state === 'Offline' ? offline : ''}<div class="row" data-top></div><div data-list hidden></div><div data-pane></div><div data-said class="d-dock"></div>`;
+  const updating = `<div class="d-band small">${icon('install')}<span>I'm updating. You can read everything. Your answers go in when I'm back, in about 2 min.</span></div>`;
+  const band = state => ({ Offline: offline, Updating: updating }[state] || '');
+
+  const desktop = state => `<div class="body full">${band(state)}<div class="d-inbox"><div class="d-side" data-list></div><div class="d-pane"><div class="d-scroll" data-pane></div><div class="d-foot"><div class="grow" data-said></div>${keys()}</div></div></div></div>`;
+  const phoneView = state => `${band(state)}<div class="row" data-top></div><div data-list hidden></div><div data-pane></div><div data-said class="d-dock"></div>`;
 
   const listHtml = (left, open) => WHEN.map(g => [g, left.filter(i => i.group === g)]).filter(([, items]) => items.length)
     .map(([g, items]) => `<div><div class="label">${g}</div>${items.map(i => row({ ...i, note: i.gist, attrs: `data-open="${i.key}" data-from="jess" aria-current="${i === open}"` })).join('')}</div>`).join('');
@@ -1659,8 +1704,9 @@ DAILY.INBOX = (() => {
   /** One inbox. `left` are the open items, `last` is the latest one answered, for Undo. */
   function run(frame, state) {
     const find = name => frame.querySelector(`[data-${name}]`), isPhone = frame.matches('.phone');
-    let left = state === 'Empty' ? [] : [...ITEMS], last, busy = false, showList = false;
-    let open = left.find(i => i.key === (DAILY.start || (state === 'Approval open' && 'quote'))) || left[0];
+    const extra = MOMENTS[state], all = extra ? [extra, ...ITEMS] : ITEMS;
+    let left = state === 'Empty' ? [] : [...all], last, busy = false, showList = false;
+    let open = left.find(i => i.key === (DAILY.start || (extra && extra.key) || (state === 'Approval open' && 'quote'))) || left[0];
 
     function numberAnswers() {
       if (!isPhone) find('pane').querySelectorAll(ANSWER).forEach((a, i, all) => { const key = keyOf(a, i, all); if (!key) return; a.dataset.key = key; a.insertAdjacentHTML('beforeend', KEYS.kbd(key)); });
@@ -1681,7 +1727,7 @@ DAILY.INBOX = (() => {
 
     function putBack() {
       if (!last) return;
-      left = ITEMS.filter(i => left.includes(i) || i === last);
+      left = all.filter(i => left.includes(i) || i === last);
       [open, last] = [last, null];
       find('said').replaceChildren();
       render();
@@ -1697,7 +1743,7 @@ DAILY.INBOX = (() => {
         left = left.filter(i => i !== item);
         open = left[at] || left[at - 1];
         [last, busy] = [item, false];
-        find('said').replaceChildren(said(text, putBack, state === 'Offline' ? [`Saved here: ${text}. Not sent yet.`] : (item.lines && item.lines[text]) || LINES[text]));
+        find('said').replaceChildren(said(text, putBack, ['Offline', 'Updating'].includes(state) ? [`Saved here: ${text}. Not sent yet.`] : (item.lines && item.lines[text]) || LINES[text]));
         render();
         arrive(find('pane').firstElementChild);
       });
@@ -1748,7 +1794,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'After an answer', 'Offline', 'Empty'],
+    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -1946,7 +1992,7 @@ const J = (() => {
     event.target.closest('[data-scope]').querySelectorAll('[data-word]').forEach(r => { r.hidden = !r.dataset.word.toLowerCase().includes(words); });
   });
   const pages = {};
-  return { from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
+  return { applyFilters, from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
 })();
 </script>
 <script>
@@ -1991,6 +2037,8 @@ const J = (() => {
 (() => {
   const alone = J.link('Change that', 'settings:What I can do alone');
   const E = [
+    { day: 'Today', id: 'dropped', who: 'You', t: '10:20', name: 'You dropped "Compare phone plans"', sub: 'Personal', space: 'Personal', acts: ['Undo'], made: [['Compare phone plans', 'With its 2 subtasks']], work: [] },
+    { day: 'Yesterday', id: 'regrouped', who: 'You', t: '17:40', name: 'You moved 8 tasks to Home repairs', sub: 'Personal', space: 'Personal', changed: 'You changed 2 of these later, so this can\'t be undone as a whole.', acts: [], made: [['Fix the kitchen drawer', 'Changed today 09:15'], ['Book the installer', 'Changed yesterday 18:20'], ['6 more', 'As you left them']], work: [] },
     { day: 'Today', id: 'tasks', t: '10:32', name: 'Added 4 tasks from your Northwind notes', sub: 'Work', space: 'Work', why: `You let me add tasks from your own notes. ${alone}`, cost: '€0.02', acts: ['Undo all 4', 'Open the note'],
       made: [['Book the room for the workshop', 'Northwind workshop'], ['Ask for the list of attendees', 'Northwind workshop'], ['Order the printed handouts', 'Northwind workshop'], ['Check the second price tier', 'Northwind pricing page']],
       work: [['Read your note', '10:31 · 1 page'], ['Compared it with 23 open tasks', '2 were already there, so I left them out'], ['Added the other 4', 'Each links back to its line in the note']] },
@@ -2005,24 +2053,26 @@ const J = (() => {
   const FAILED = '<span class="row small"><span class="dot failed"></span>Failed</span>';
   const act = text => `<button class="btn">${text.startsWith('Undo') ? icon('undo') : ''}${text}</button>`;
   const trouble = '<p class="j-read">The sign-in has expired. Contoso\'s messages since yesterday 18:00 are missing from your brief. Nothing else is affected.</p><dl class="j-facts"><dt>Next try</dt><dd class="num">14:10</dd><dt>Alerts</dt><dd>One, at 07:00. I remind you tomorrow if it lasts.</dd></dl>';
+  const why = e => (e.who === 'You' ? '' : `<dl class="j-facts one" data-from="fixed"><dt class="small">Why I could</dt><dd>${e.why}</dd><dt class="small">Cost</dt><dd class="num">${e.cost}</dd></dl>`);
   const pane = e => `<div><h2>${e.name}</h2><p class="muted">${e.day} ${e.t}</p></div>
-    <div class="row" data-from="fixed">${e.failed ? '<button class="btn primary" data-go="settings:Connections">Reconnect Slack</button>' : e.acts.map(act).join('')}</div>
+    <div class="row" data-from="fixed">${e.failed ? '<button class="btn primary" data-go="settings:Connections">Reconnect Slack</button>' : e.changed ? `<div class="j-say"><b>Changed since</b><p>${e.changed}</p></div>` : e.acts.map(act).join('')}</div>
     <div class="j-aside"><div class="j-page">${e.failed ? trouble : ''}${e.made.length ? J.from('setup', J.lines(e.made.map(m => J.line(...m)))) : ''}
-      ${J.section('How I did it', J.from('setup', J.lines(e.work.map(w => J.line(...w)))))}</div>
-    <dl class="j-facts one" data-from="fixed"><dt class="small">Why I could</dt><dd>${e.why}</dd><dt class="small">Cost</dt><dd class="num">${e.cost}</dd></dl></div>`;
+      ${e.work.length ? J.section('How I did it', J.from('setup', J.lines(e.work.map(w => J.line(...w))))) : ''}</div>
+    ${why(e)}</div>`;
 
-  const filters = `<div class="j-filters" data-from="fixed"><span class="seg">${['All', 'Work', 'Personal'].map((s, i) => `<button data-filter="space:${i ? s : ''}" aria-pressed="${!i}">${s}</button>`).join('')}</span><button class="j-pick" data-filter="failed:yes" aria-pressed="false">Only failures</button></div>`;
-  const rowOf = (e, on) => J.row({ ...e, right: e.failed ? FAILED : e.t, attrs: `data-space="${e.space}" data-failed="${e.failed ? 'yes' : 'no'}"` }, on);
-  const list = on => `${filters}${['Today', 'Yesterday'].map(d => `<div class="j-group" data-from="setup"><span class="label">${d}</span>${E.filter(e => e.day === d).map(e => rowOf(e, on)).join('')}</div>`).join('')}<p class="muted j-none" style="padding:0 10px" hidden>Nothing matches.</p>`;
+  const filters = who => `<div class="j-filters" data-from="fixed"><span class="seg">${['Jess', 'You'].map(w => `<button data-filter="who:${w}" aria-pressed="${w === who}">${w}</button>`).join('')}</span><span class="seg">${['All', 'Work', 'Personal'].map((s, i) => `<button data-filter="space:${i ? s : ''}" aria-pressed="${!i}">${s}</button>`).join('')}</span><button class="j-pick" data-filter="failed:yes" aria-pressed="false">Only failures</button></div>`;
+  const rowOf = (e, on) => J.row({ ...e, right: e.failed ? FAILED : e.t, attrs: `data-space="${e.space}" data-failed="${e.failed ? 'yes' : 'no'}" data-who="${e.who || 'Jess'}"` }, on);
+  const list = (on, who) => `${filters(who)}${['Today', 'Yesterday'].map(d => `<div class="j-group" data-from="setup"><span class="label">${d}</span>${E.filter(e => e.day === d).map(e => rowOf(e, on)).join('')}</div>`).join('')}<p class="muted j-none" style="padding:0 10px" hidden>Nothing matches.</p>`;
   const items = Object.fromEntries(E.map(e => [e.id, pane(e)]));
-  const whole = on => `<div class="j-screen"><div class="j-top"><h1 class="grow">Activity</h1><div class="field" style="width:280px;height:36px">${icon('search')}<input aria-label="Search activity" placeholder="Search"></div></div>${J.panes({ list: list(on), items, on, back: 'Activity' })}</div>`;
-  const ON = { List: 'tasks', Failed: 'slack' };
+  const whole = (on, who = 'Jess') => `<div class="j-screen"><div class="j-top"><h1 class="grow">Activity</h1><div class="field" style="width:280px;height:36px">${icon('search')}<input aria-label="Search activity" placeholder="Search"></div></div>${J.panes({ list: list(on, who), items, on, back: 'Activity' })}</div>`;
+  const ON = { List: 'tasks', Failed: 'slack', 'What you did': 'dropped', 'Changed since': 'regrouped' }, WHO = { 'What you did': 'You', 'Changed since': 'You' };
   screen({
     id: 'activity', group: 'Jess', name: 'Activity', tab: null,
-    note: 'Everything Jess did, why it was allowed, what it cost and how to undo it.',
-    states: ['List', 'Failed'],
-    desktop: state => `<div class="body full">${whole(ON[state])}</div>`,
-    phone: state => whole(state === 'List' ? '' : ON[state]),
+    note: 'Everything Jess did, why it was allowed, what it cost and how to undo it. What you did yourself is one filter away.',
+    states: ['List', 'Failed', 'What you did', 'Changed since'],
+    desktop: state => `<div class="body full">${whole(ON[state], WHO[state])}</div>`,
+    phone: state => whole(['List', 'What you did'].includes(state) ? '' : ON[state], WHO[state]),
+    ready: root => root.querySelectorAll('[data-panes]').forEach(J.applyFilters),
   });
 })();
 </script>
@@ -2261,7 +2311,7 @@ const Plan = (() => {
   Plan.items = () => ({
     'Compare boiler quotes': {
       kind: 'task', parent: 'Home repairs', state: ['', 'Planned, moved three times'], owner: 'You',
-      facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['Waiting on', 'Mr. Brandt, for access'], ['Where', 'Home'], ['Holds up', 'Book the installer'], ['Priority', 'Medium'], ['Label', 'Home']],
+      facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['After', 'Boiler access'], ['Where', 'Home'], ['Holds up', 'Book the installer'], ['Priority', 'Medium'], ['Label', 'Home']],
       docBy: 'Jess, Thu 10/12',
       doc: `Two quotes are in, and they are closer than they look: the first leaves out taking the old boiler away. <span class="sure claimed">The old one is from 2004</span>, so it needs replacing this winter.
 
@@ -2284,7 +2334,7 @@ const Plan = (() => {
     },
     'Northwind workshop': {
       kind: 'project', parent: 'Work', state: ['active', 'In progress'], owner: 'You, with Jess',
-      facts: [['Due', '14/01/27, the day of the workshop'], ['Room', '5 days'], ['This week', '4 h of 8 h'], ['Can happen', can(['on', 'on', 'on', 'on', 'on', '', ''], 'Work hours, mornings first')], ['Waiting on', 'Northwind, for the room'], ['Priority', 'High']],
+      facts: [['Due', '14/01/27, the day of the workshop'], ['Room', '5 days'], ['This week', '4 h of 8 h'], ['Can happen', can(['on', 'on', 'on', 'on', 'on', '', ''], 'Work hours, mornings first')], ['Priority', 'High']],
       docBy: 'You and Jess, today 10:31',
       doc: 'A half-day workshop for 20 people on 14/01/27. The outline is done. Slides come next, then a run-through in the first week of January.\n\n- They want two breaks, not one\n- The room needs a second screen',
       progress: { part: 33, text: '3 of 9 tasks done, 14 h left', note: '2 tasks added this week. It still fits, with 5 days of room.' },
@@ -2344,6 +2394,57 @@ const Plan = (() => {
 })();
 </script>
 <script>
+// Plan: what opens on a page. The More menu, waiting on someone, notes that changed elsewhere, finishing a project.
+(() => {
+  const MENU = {
+    task: [['clock', 'Wait for someone', 'wait'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    project: [['check', 'Finish the project', 'finish'], ['clock', 'Wait for someone', 'wait'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    goal: [['check', 'Finish the goal'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+  };
+  const field = (label, value, short) => `<label class="p-field ${short ? 'short' : ''}"><span class="label">${label}</span><span class="field"><input value="${value}"></span></label>`;
+  const said = text => `<div class="p-notice" role="status" data-from="fixed">${icon('check')}<p class="grow">${text}</p><button class="btn sm" data-more="close">${icon('undo')}Undo</button></div>`;
+
+  const wait = () => `<div class="card" data-from="fixed"><h3>Who are you waiting for?</h3>${field('Who', 'Mr. Brandt')}${field('For what', 'Access to the cellar')}${field('Chase on', '18/12/26', true)}
+    <div class="row"><button class="btn" data-more="waiting">${icon('clock')}Wait</button><button class="btn" data-more="close">Leave it</button></div><p class="small muted">It stays yours. When the wait ends, it's back with you.</p></div>`;
+  /* Labels: yours to tap on and off. A new name makes a new label. */
+  const ALL = ['Home', 'Health', 'Family', 'Money'];
+  const labelsOf = it => ((it.facts.find(f => f[0] === 'Label') || [])[1] || '').split(', ').filter(Boolean);
+  const labels = it => {
+    const on = labelsOf(it);
+    return `<div class="card" data-from="fixed"><h3>Labels</h3><div class="row">${[...new Set([...ALL, ...on])].map(l => `<button class="btn sm ${on.includes(l) ? 'p-on' : ''}" aria-pressed="${on.includes(l)}" data-label="${l}">${l}</button>`).join('')}</div>
+      <div class="row"><div class="field grow"><input aria-label="New label" placeholder="New label" data-new-label></div><button class="btn" data-label>Add</button></div><div><button class="btn" data-more="close">${icon('check')}Done</button></div></div>`;
+  };
+  Plan.label = (it, name) => {
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} -]*$/u.test(name)) return;
+    const known = [...ALL, ...labelsOf(it)].find(l => l.toLowerCase() === name.toLowerCase()) || name, on = labelsOf(it);
+    const next = on.includes(known) ? on.filter(l => l !== known) : [...on, known];
+    it.facts = [...it.facts.filter(f => f[0] !== 'Label'), ...(next.length ? [['Label', next.join(', ')]] : [])];
+  };
+  const left = it => it.progress ? Number(it.progress.text.split(' of ')[1].split(' ')[0]) - Number(it.progress.text.split(' of ')[0]) : 0;
+  const finish = it => `<div class="card decision" data-from="fixed"><div><h3>${left(it)} tasks are still open</h3><p class="muted">Finishing the project means nobody does them.</p></div><div class="row"><button class="btn" data-more="finished">${icon('trash')}Drop them</button><button class="btn" data-more="close">${icon('check')}Keep the project open</button></div></div>`;
+  const LINES = { waiting: () => 'Waiting on Mr. Brandt. I chase on Fri 18/12.', finished: it => `Finished, with ${left(it)} tasks dropped`, drop: it => (it.kind === 'task' ? 'Dropped' : `Dropped, with its ${left(it)} open tasks`) };
+
+  /** What sits under the page's buttons: the menu, a small form or question, or the line that says what happened. */
+  Plan.more = it => {
+    const on = it.more;
+    if (on === 'menu') return `<div class="p-morebox"><div class="popover p-menu">${MENU[it.kind].map(m => (m ? `<a role="button" tabindex="0" data-more="${m[2] || 'close'}">${icon(m[0])}${m[1]}</a>` : '<hr>')).join('')}</div></div>`;
+    if (on === 'labels') return labels(it);
+    if (on === 'wait') return wait();
+    if (on === 'finish') return finish(it);
+    return LINES[on] ? said(LINES[on](it)) : '';
+  };
+
+  /** Two versions of the same notes. Nothing is merged: the user picks, or edits both by hand. */
+  Plan.conflict = () => {
+    const version = (title, note, text, keep) => `<div class="card"><div><h3>${title}</h3><p class="small muted">${note}</p></div><div class="p-doc">${Plan.markdown(text)}</div><div><button class="btn" data-more="kept">${icon('check')}${keep}</button></div></div>`;
+    return `<section class="p-section"><h2>Notes</h2><p data-from="fixed">These notes changed while you were writing. Yours aren't saved yet: which do you keep?</p>
+      <div class="p-versions">${version('Yours', 'Not saved', 'Two quotes are in. <ins>I prefer the second company: they answered the same day.</ins>\n\n**First step:** decide whether the longer guarantee is worth €170.', 'Keep yours')}
+      ${version('Saved by Jess', 'Today 10:32', 'Two quotes are in. <ins>The first one now includes taking the old boiler away.</ins>\n\n**First step:** decide whether the longer guarantee is worth <ins>€450</ins>.', 'Keep this one')}</div>
+      <div><button class="btn" data-more="kept">${icon('edit')}Edit both together</button></div></section>`;
+  };
+})();
+</script>
+<script>
 // Plan: the page of one task, project or goal. One template for all; a part with no data is not drawn.
 (() => {
   const section = (title, from, html, extra = '') => `<section class="p-section" data-from="${from}"><div class="row"><h2 class="grow">${title}</h2>${extra}</div>${html}</section>`;
@@ -2382,7 +2483,7 @@ const Plan = (() => {
   const edit = '<button class="btn sm">Edit</button>';
   const rows = list => `<div class="p-sources">${list.map(source).join('')}</div>`;
   const PARTS = {
-    doc: it => (it.doc ? section('Notes', 'jess', `<div class="p-doc">${Plan.markdown(it.doc)}</div>`, `<span class="small muted">${it.docBy}</span>${edit}`) : '<button class="p-adddoc" data-from="fixed">Write a note, or ask me to</button>'),
+    doc: it => (it.conflict ? Plan.conflict() : it.doc ? section('Notes', 'jess', `<div class="p-doc">${Plan.markdown(it.doc)}</div>`, `<span class="small muted">${it.docBy}</span>${edit}`) : '<button class="p-adddoc" data-from="fixed">Write a note, or ask me to</button>'),
     progress: ({ progress: p }) => (p ? `<section class="p-section" data-from="fixed"><div class="p-big"><span class="meter"><i style="width:${p.part}%"></i></span><span class="num">${p.text}</span></div><p class="small muted">${p.note}</p></section>` : ''),
     chart: it => (it.chart ? section('Progress', 'fixed', chart(it.chart)) : ''),
     tasks: it => (it.tasks ? section('Next tasks', 'setup', `<div>${it.tasks.map(taskRow).join('')}</div>`, '<a class="small" href="#projects">All tasks</a><a class="small" href="#timeline">Timeline</a>') : ''),
@@ -2397,7 +2498,7 @@ const Plan = (() => {
   function actions(it) {
     const [ic, first, second] = ACT[it.kind], hers = it.owner === 'Jess';
     const main = hers ? '' : `<button class="btn ${it.kind === 'task' ? 'primary' : ''}">${icon(ic)}${first}</button>${second ? `<button class="btn">${second}</button>` : ''}`;
-    return `<div class="row" data-from="fixed">${main}<button class="btn">${icon('chat')}Talk</button><button class="btn p-square" aria-label="More">${icon('more')}</button></div>`;
+    return `<div class="row" data-from="fixed">${main}<button class="btn">${icon('chat')}Talk</button><button class="btn p-square" aria-label="More" data-more="menu" aria-expanded="${it.more === 'menu'}">${icon('more')}</button></div>${Plan.more(it)}`;
   }
   const head = (it, name, mode) => `<div class="p-itemhead"><div class="row"><a class="small p-crumb" href="#projects">${mode === 'pane' ? '' : icon('left')}${it.parent}</a>${mode === 'pane' ? '<span class="grow"></span><a class="small p-open" href="#item">Open page</a>' : ''}</div>${mode === 'pane' ? `<h2 class="p-panetitle">${name}</h2>` : `<h1>${name}</h1>`}<div class="small">${Plan.dot(...it.state)}</div></div>`;
 
@@ -2423,15 +2524,23 @@ const Plan = (() => {
     };
     root.querySelectorAll('[data-page]').forEach(draw);
     root.onclick = event => {
-      const b = event.target.closest('[data-jess]'), holder = event.target.closest('[data-page]');
-      if (!b || !holder) return;
-      DO[b.dataset.jess](Plan.find(holder.dataset.page, store), Number(b.dataset.at));
+      const b = event.target.closest('[data-jess]'), more = event.target.closest('[data-more]'), label = event.target.closest('[data-label]'), holder = event.target.closest('[data-page]');
+      if (!holder || (!b && !more && !label)) return;
+      const it = Plan.find(holder.dataset.page, store);
+      if (b) DO[b.dataset.jess](it, Number(b.dataset.at));
+      else if (label) Plan.label(it, label.dataset.label || holder.querySelector('[data-new-label]').value.trim());
+      else if (more.dataset.more === 'kept') it.conflict = false;
+      else {
+        it.more = more.dataset.more === it.more ? '' : more.dataset.more;
+        if (it.more === 'waiting') it.state = ['', 'Waiting on Mr. Brandt, for access to the cellar'];
+      }
       root.querySelectorAll(`[data-page="${CSS.escape(holder.dataset.page)}"]`).forEach(draw);
     };
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -2441,6 +2550,8 @@ const Plan = (() => {
     ready(root, state) {
       const store = Plan.items();
       if (state === 'Jess paused') store[PAGES[state]].jess.paused = true;
+      store[PAGES[state]].more = MORE[state];
+      store[PAGES[state]].conflict = state === 'Notes changed elsewhere';
       Plan.pages(root, store);
     },
   });
@@ -2449,7 +2560,7 @@ const Plan = (() => {
 <script>
 // Plan: projects as a list beside the opened task's page.
 (() => {
-  const ALL = 'All projects', HOME = 'Home stuff', NONE = 'Nothing matches';
+  const ALL = 'All projects', HOME = 'Home stuff', NONE = 'Nothing matches', ADDING = 'Adding', FRESH = 'Nothing yet';
   const progress = p => (p.ongoing ? `<span class="small muted num">${p.ongoing}, ongoing</span>`
     : `<span class="p-progress"><span class="meter"><i style="width:${(p.done / p.total) * 100}%"></i></span><span class="small muted num">${p.done} of ${p.total}</span></span>`);
 
@@ -2461,32 +2572,39 @@ const Plan = (() => {
   const VIEWS = [['All', ALL, ''], ['Today', '', 5], ['Waiting on someone', '', 3], ['Jess is doing', '', 5], ['No time yet', '', 8], ['Due this month', '', 6]];
   const ASKED = [[HOME, HOME, 6], ['Quick, under 15 min', '', 4]];
   function views(state) {
-    const link = ([name, opens, count]) => `<button class="p-view" aria-pressed="${opens === state}" ${opens ? `onclick="show('projects','${opens}')"` : ''}><span class="grow">${name}</span><span class="small muted num">${count}</span></button>`;
-    return `<nav class="p-views p-scroller"><div data-from="fixed"><span class="label">Views</span>${VIEWS.map(link).join('')}</div><div data-from="setup"><span class="label">Made by asking</span>${ASKED.map(link).join('')}</div><p class="p-keys small muted">${KEYS.kbd('next')}${KEYS.kbd('previous')}move<br>${KEYS.kbd('done')}done<br>${KEYS.kbd('open')}open page</p></nav>`;
+    const link = ([name, opens, count]) => `<button class="p-view" aria-pressed="${opens === state}" ${opens ? `onclick="show('projects','${opens}')"` : ''}><span class="grow">${name}</span><span class="small muted num">${state === FRESH ? '' : count}</span></button>`;
+    return `<nav class="p-views p-scroller"><div data-from="fixed"><span class="label">Views</span>${VIEWS.map(link).join('')}</div>${state === FRESH ? '' : `<div data-from="setup"><span class="label">Made by asking</span>${ASKED.map(link).join('')}</div>`}<p class="p-keys small muted">${KEYS.kbd('next')}${KEYS.kbd('previous')}move<br>${KEYS.kbd('done')}done<br>${KEYS.kbd('open')}open page</p></nav>`;
   }
 
   const filter = (name, value) => `<button class="btn sm ${value ? 'p-on' : ''}">${value ? `${name}: ${value}` : name}${icon(value ? 'close' : 'down')}</button>`;
   function filters(state) {
     const set = { [HOME]: { Label: 'home' }, [NONE]: { Space: 'Work', 'Time of day': 'Evenings' } }[state] || {};
+    if (state === FRESH) return '';
     return `<div class="row p-filters" data-from="fixed">${['Space', 'Project', 'Label', 'Who', 'Status', 'Time of day', 'Goal'].filter((n, i) => i < 5 || set[n]).map(n => filter(n, set[n])).join('')}${filter('More')}</div>`;
   }
 
   const TITLES = { [HOME]: [HOME, 'You asked for &quot;show me Home stuff&quot; on 02/12/26.'] };
-  const FIRST = { [ALL]: 'Find three examples', [HOME]: 'Compare boiler quotes' };
-  const projectsFor = state => Plan.projects().filter(p => state === ALL || ['Home repairs', 'Lisbon trip'].includes(p.name));
+  const FIRST = { [ALL]: 'Find three examples', [ADDING]: 'Find three examples', [HOME]: 'Compare boiler quotes' };
+  const projectsFor = state => Plan.projects().filter(p => [ALL, ADDING].includes(state) || ['Home repairs', 'Lisbon trip'].includes(p.name));
   const goal = '<div class="p-goal" data-open="Run 10 km by June"><span class="p-title">Run 10 km by June</span><span class="small muted num grow">Goal. Now 6.5 km</span><span class="p-progress"><span class="meter"><i style="width:65%"></i></span><span class="small muted num">65%</span></span></div>';
   const empty = `<div class="p-empty"><h2>Nothing matches these filters</h2><p class="muted">No work task is planned in your evenings.</p><button class="btn" onclick="show('projects','${ALL}')">Clear the filters</button></div>`;
-  const list = (state, draw) => (state === NONE ? empty : `<div data-from="setup">${projectsFor(state).map(p => group(p, draw)).join('')}${state === ALL ? goal : ''}</div>`);
+  const FIELDS = { Task: [['Project', 'On its own'], ['Due', 'No date'], ['Takes', 'Not set']], Project: [['Space', 'Work'], ['Due', 'No date']], Goal: [['Space', 'Personal'], ['By', 'No date'], ['Measure', 'Not set']] };
+  const value = ([name, text]) => `<button class="btn sm"><span class="muted">${name}</span> ${text}${icon('down')}</button>`;
+  /** Adding by hand: only the name is needed. Enter adds it and leaves the field ready for the next one. */
+  const adding = kind => `<form class="card" data-adding data-from="fixed"><div class="row"><span class="seg">${Object.keys(FIELDS).map(k => `<button type="button" data-kind="${k}" aria-pressed="${k === kind}">${k}</button>`).join('')}</span></div><div class="field"><input aria-label="Name" placeholder="${{ Task: 'Call the plumber', Project: 'Paint the hallway', Goal: 'Read 12 books this year' }[kind]}"></div><div class="row">${FIELDS[kind].map(value).join('')}</div><div class="row"><button class="btn primary">Add</button><button class="btn" type="button" data-add="off">Close</button></div></form>`;
+  const fresh = `<div class="p-empty"><h2>No projects yet</h2><p class="muted">A task can also stand on its own.</p><button class="btn" data-add="on">${icon('plus')}Add</button></div>`;
+  const addButton = `<button class="btn sm" data-add="on">${icon('plus')}Add</button>`;
+  const list = (state, draw) => (state === FRESH ? fresh : state === NONE ? empty : `<div data-from="setup">${projectsFor(state).map(p => group(p, draw)).join('')}${[ALL, ADDING].includes(state) ? goal : ''}</div>`);
 
   function desktop(state) {
     const [title, note] = TITLES[state] || ['Projects', ''];
-    const columns = state === NONE ? '' : '<div class="p-row p-columns small muted"><span></span><span>Task</span><span>Who</span><span>When</span><span>Due</span><span>Takes</span></div>';
+    const columns = [NONE, FRESH].includes(state) ? '' : '<div class="p-row p-columns small muted"><span></span><span>Task</span><span>Who</span><span>When</span><span>Due</span><span>Takes</span></div>';
     const pane = FIRST[state] ? `<div data-page="${FIRST[state]}" data-mode="pane"></div>` : '';
-    return `<div class="body full"><div class="p-split three">${views(state)}<div class="p-scroller p-listpane"><div class="p-titlebar"><div class="grow"><h1>${title}</h1>${note ? `<p class="small muted">${note}</p>` : ''}</div>${Plan.viewSwitch('List')}</div>${filters(state)}${columns}${list(state, row)}</div><div class="p-scroller p-pane">${pane}</div></div></div>`;
+    return `<div class="body full"><div class="p-split three">${views(state)}<div class="p-scroller p-listpane"><div class="p-titlebar"><div class="grow"><h1>${title}</h1>${note ? `<p class="small muted">${note}</p>` : ''}</div>${addButton}${Plan.viewSwitch('List')}</div><div data-addbox>${state === ADDING ? adding('Task') : ''}</div>${filters(state)}${columns}${list(state, row)}</div><div class="p-scroller p-pane">${pane}</div></div></div>`;
   }
   function phone(state) {
-    const [title, note] = TITLES[state] || ['Projects', ''], on = { [ALL]: 'Filter', [HOME]: 'Label: home', [NONE]: '2 filters' }[state];
-    return `<div data-list class="col"><div class="p-titlebar"><h1 class="grow">${title}</h1>${Plan.viewSwitch('List')}</div>${note ? `<p class="small muted">${note}</p>` : ''}<div class="row"><button class="btn sm">Views${icon('down')}</button><button class="btn sm ${state === ALL ? '' : 'p-on'}">${icon('filter')}${on}</button></div>${list(state, smallRow)}</div><div data-detail class="col" hidden><button class="p-crumb small" data-back>${icon('left')}${title}</button><div data-page="${FIRST[state] || FIRST[ALL]}" data-mode="phone"></div></div>`;
+    const [title, note] = TITLES[state] || ['Projects', ''], on = { [ALL]: 'Filter', [HOME]: 'Label: home', [NONE]: '2 filters' }[state] || 'Filter';
+    return `<div data-list class="col"><div class="p-titlebar"><h1 class="grow">${title}</h1>${addButton}${Plan.viewSwitch('List')}</div><div data-addbox>${state === ADDING ? adding('Task') : ''}</div>${note ? `<p class="small muted">${note}</p>` : ''}<div class="row"><button class="btn sm">Views${icon('down')}</button><button class="btn sm ${[HOME, NONE].includes(state) ? 'p-on' : ''}">${icon('filter')}${on}</button></div>${list(state, smallRow)}</div><div data-detail class="col" hidden><button class="p-crumb small" data-back>${icon('left')}${title}</button><div data-page="${FIRST[state] || FIRST[ALL]}" data-mode="phone"></div></div>`;
   }
 
   let keys = null;
@@ -2503,7 +2621,13 @@ const Plan = (() => {
     };
     root.onclick = event => {
       onPage(event);
-      const frame = event.target.closest('.app, .phone'), hit = event.target.closest('[data-open]');
+      const frame = event.target.closest('.app, .phone'), hit = event.target.closest('[data-open]'), add = event.target.closest('[data-add], [data-kind]');
+      if (add) {
+        const box = frame.querySelector('[data-addbox]');
+        box.innerHTML = add.dataset.add === 'off' ? '' : adding(add.dataset.kind || 'Task');
+        box.querySelector('input')?.focus({ preventScroll: true });
+        return;
+      }
       if (event.target.closest('[data-back]')) flip(frame, false);
       if (!hit || event.target.closest('.check')) return;
       if (hit.matches('button')) event.preventDefault();
@@ -2521,7 +2645,7 @@ const Plan = (() => {
   }
   document.addEventListener('keydown', event => { if (current && current.id === 'projects' && keys && !event.target.closest('input, button, a')) keys(KEYS.action(event)); });
 
-  screen({ id: 'projects', group: 'Plan', name: 'Projects, list', tab: 'Projects', note: 'Everything you and I are working on. Pick a row and its page opens beside it.', states: [ALL, HOME, NONE], desktop, phone, ready });
+  screen({ id: 'projects', group: 'Plan', name: 'Projects, list', tab: 'Projects', note: 'Everything you and I are working on. Pick a row and its page opens beside it.', states: [ALL, HOME, ADDING, NONE, FRESH], desktop, phone, ready });
 })();
 </script>
 <script>
@@ -2881,6 +3005,20 @@ const Plan = (() => {
 })();
 </script>
 <script>
+// Set up: Devices, a page of Settings. Where Jess is open, and the passkeys that can open it.
+(() => {
+  const device = (name, sub, right) => J.line(name, sub, right);
+  const out = `<button class="btn sm">${icon('exit')}Sign out</button>`;
+  const key = (name, sub, last) => J.line(name, sub, last ? '<span class="small muted">Your only one, so it stays</span>' : '<button class="btn sm">Remove</button>');
+  const page = one => `<div class="j-two"><div class="j-page">
+    ${J.section('Where you are signed in', J.from('setup', J.lines([device('This computer', 'Chrome on Windows, now', out), device('Your phone', 'The Jess app, today 08:12', out), device('A tablet', 'Safari, 09/11/26', out)])), 'A device is signed out by itself after 90 days without use.')}</div>
+    <div class="j-page">${J.section('Passkeys', `${J.from('setup', J.lines(one ? [key('Password manager', 'Added 02/12/26, used today 08:12', true)] : [key('Password manager', 'Added 02/12/26, used today 08:12'), key('Security key', 'Added 02/12/26, never used')]))}<div><button class="btn">Add a passkey</button></div>`, 'What opens Jess. Removing one also signs out the devices that used it.')}
+    ${J.section('If you lose them all', '<pre class="j-code">jess setup-code</pre><p class="muted">Run this on your server. It prints a code that creates a new passkey.</p>')}</div></div>`;
+  J.pages.Devices = () => page(false);
+  J.pages['One passkey left'] = () => page(true);
+})();
+</script>
+<script>
 // Set up: Keys and formats. The shortcuts here are the ones every screen uses, so changing one works at once.
 const KEYS = {
   defaults: { next: 'j', previous: 'k', undo: 'z', one: '1', two: '2', three: '3', yes: 'y', change: 'e', no: 'n', done: 'd', open: 'Enter' },
@@ -3085,19 +3223,127 @@ KEYS.now = { ...KEYS.defaults };
 <script>
 // Set up: Settings, the frame around its pages. Each page registers itself in J.pages.
 (() => {
-  const NAV = ['Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Tools and models'];
-  const ABOUT = ['When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'What I run on, and what it costs'];
-  const pageOf = state => (NAV.includes(state) ? state : 'Connections');
+  const NAV = ['You', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Devices', 'Updates'];
+  /* States that show a page at another moment */
+  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates' };
+  const ABOUT = ['Your name, home and time zone', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come'];
+  const pageOf = state => (NAV.includes(state) ? state : OF[state] || 'Connections');
   const nav = on => `<nav class="j-nav" aria-label="Settings" data-from="fixed"><h1>Settings</h1>${NAV.map(p => `<button data-go="settings:${p}" ${p === on ? 'aria-current="page"' : ''}>${p}</button>`).join('')}</nav>`;
   const list = `<h1>Settings</h1><div class="j-lines">${NAV.map((p, i) => `<a class="j-line" data-go="settings:${p}"><span>${p}${J.note(ABOUT[i])}</span>${icon('right')}</a>`).join('')}</div>`;
   screen({
     id: 'settings', group: 'Set up', name: 'Settings', tab: null,
     note: 'How Jess plans, what it may do alone, what it is connected to and when it may interrupt. The defaults work without a visit.',
-    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'Phone list'],
+    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Phone list'],
     desktop: state => { const s = state === 'Phone list' ? NAV[0] : state; return `<div class="body full"><div class="j-set">${nav(pageOf(s))}<div class="j-body">${J.pages[s](false)}</div></div></div>`; },
     phone: state => (state === 'Phone list' ? list : `<div class="j-phone-head">${J.back('Settings', 'settings:Phone list')}<h1>${pageOf(state)}</h1></div>${J.pages[state](true)}`),
-    ready: J.fillChosen,
+    ready(root, state) { J.fillChosen(root); J.themePreview(state); },
   });
+})();
+</script>
+<script>
+// Set up: signing in again. A passkey, or a code from the server when there is no passkey left. There is no password.
+(() => {
+  const say = (title, text) => `<div class="j-say"><h1>${title}</h1><p>${text}</p></div>`;
+  const warn = text => `<div class="j-warn" role="alert">${icon('warn')}<span>${text}</span></div>`;
+  const use = text => `<button class="btn primary" data-go="today">${icon('key')}${text}</button>`;
+  const other = `<div class="card"><h3>No passkey on this device?</h3>${J.lines([
+    J.line('Use your phone, or another device', 'Your browser shows a code to scan', `<button class="btn sm" data-go="today">${icon('right')}Use another</button>`),
+    J.line('Start again from the server', 'When no device has a passkey for Jess any more', `<button class="btn sm" data-go="signin:With a code">${icon('right')}Use a code</button>`),
+  ])}</div>`;
+  const code = note => say('Type the code from your server', 'Run this on the server. It prints a code that works once, for 15 minutes.')
+    + `<pre class="j-code">jess setup-code</pre>${note}<div class="card">${J.field('Setup code', '', 'Like 4F7K-29QM')}<p class="small muted">Then this device gets a new passkey. Nothing else in Jess changes.</p></div>
+      <div class="j-end">${use('Create a passkey')}<span class="grow"></span>${J.link('Back', 'signin:Sign in')}</div>`;
+  const STATES = {
+    'Sign in': say('Sign in', 'With your fingerprint, your face or your device code.') + `<div class="j-end">${use('Use your passkey')}</div>${other}`,
+    "It didn't work": '<h1>Sign in</h1>' + warn("I couldn't sign you in: no passkey was given. Try again, or use one of the two ways below.") + `<div class="j-end">${use('Use your passkey')}</div>${other}`,
+    'With a code': code(''),
+    'Too many wrong codes': code(warn('Five wrong codes, so that one no longer works. Run the command again for a new one.')),
+  };
+  const page = state => `<div class="j-setup j-signin" data-from="fixed"><div class="j-brand"><div class="logo" style="width:120px;height:120px"></div><span class="word">jess</span></div>${STATES[state]}</div>`;
+  screen({
+    id: 'signin', group: 'Set up', name: 'Sign in', tab: null, bare: true,
+    note: 'Once on each device. Jess asks again after 90 days without use.',
+    states: Object.keys(STATES), desktop: page, phone: page,
+  });
+})();
+</script>
+<script>
+// Set up: Theme, a page of Settings. The preview here really changes the frame, and really goes back after 15 seconds.
+(() => {
+  const file = (name, size) => J.line(name, '', `<span class="small muted num">${size}</span><button class="btn sm p-square" aria-label="Remove ${name}">${icon('trash')}</button>`);
+  const mode = J.section('Light or dark', `<div data-from="setup">${J.seg(['Light', 'Dark'], 'Light')}</div>`);
+  const drop = `<div class="j-drop"><p>Drop CSS files here, with the fonts and images they use</p><button class="btn">Choose files</button></div>`;
+  const help = J.section('If it goes wrong', `<p>A preview goes back by itself after 15 seconds. If a theme you kept hides something you need, add this to Jess's address:</p><pre class="j-code">?theme=off</pre>`);
+  const yours = "Your own look, in CSS. It can change anything you see, so how readable it is is up to you.";
+  const on = J.section('Your theme', J.from('setup', J.lines([J.line('Use my theme', 'Green ink, kept on 12/12/26', J.onOff(true, 'Use my theme'))])), yours);
+  const none = J.section('Your theme', drop, yours);
+  const draft = J.section('Next version', `${J.from('setup', J.lines([file('theme.css', '4 kB'), file('paper.webp', '38 kB')]))}${drop}<div class="row"><button class="btn primary" data-theme-preview>Preview</button><span class="small muted">Nothing changes until you press Keep.</span></div>`);
+  const page = body => `<div class="j-cols"><div class="j-page">${body}</div><div class="j-page">${mode}${help}</div></div>`;
+  J.pages.Theme = () => page(none);
+  J.pages['Theme with files'] = () => page(on + draft);
+  J.pages['Theme preview'] = () => page(on + draft);
+
+  const GREEN = { '--accent': '#3f6b4f', '--accent-ink': '#2f5a3f', '--accent-soft': '#dbe8dd', '--paper': '#f1efe6', '--paper-sunken': '#e3e0d2' };
+  let timer;
+  function stop() {
+    clearInterval(timer);
+    document.querySelectorAll('[data-previewing]').forEach(frame => { Object.keys(GREEN).forEach(name => frame.style.removeProperty(name)); delete frame.dataset.previewing; });
+    document.querySelectorAll('.j-preview').forEach(bar => bar.remove());
+  }
+  function preview() {
+    stop();
+    let left = 15;
+    document.querySelectorAll('#mock-stage > .app, #mock-stage > .phone').forEach(frame => {
+      frame.dataset.previewing = '';
+      Object.entries(GREEN).forEach(([name, value]) => frame.style.setProperty(name, value));
+      frame.insertAdjacentHTML('beforeend', `<div class="j-preview" role="status"><span class="grow num"></span><button class="btn sm" data-theme-back>Back to before</button><button class="btn sm primary" data-theme-back>Keep</button></div>`);
+    });
+    const say = () => document.querySelectorAll('.j-preview .grow').forEach(s => { s.textContent = `Previewing. Back to before in ${left} s`; });
+    say();
+    timer = setInterval(() => { left -= 1; if (left > 0) say(); else stop(); }, 1000);
+  }
+  J.themePreview = state => { stop(); if (state === 'Theme preview') preview(); };
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-theme-preview]')) preview();
+    if (event.target.closest('[data-theme-back]')) stop();
+  });
+})();
+</script>
+<script>
+// Set up: Updates, a page of Settings. Which version runs, when the next one comes, and what happened before.
+(() => {
+  const pick = (text, sub, on) => `<button class="opt" aria-pressed="${on}"><i></i><span>${text}${J.note(sub)}</span></button>`;
+  const past = (version, when, what, news) => J.line(`<span class="num">${version}</span>`, what, `<span class="small muted num">${when}</span>${news ? '<button class="btn sm">See what changed</button>' : ''}`, true);
+  const page = ask => `<div class="j-two"><div class="j-page">
+    ${J.section('Version <span class="num">0.14.0</span>', `<p>Installed on Sat 12/12 at 03:02. ${ask ? `<b>0.15.0 is ready</b> and waits for your answer in the ${J.link('Inbox', 'inbox:An update')}.` : 'Nothing newer yet.'}</p>`)}
+    ${J.section('When a new one is out', `<div class="opts" data-from="setup">${pick('Install it at night', "At 03:00. I'm away for about two minutes", !ask)}${pick('Ask me first', 'One card in your inbox for each version', ask)}</div>`, "If it doesn't start properly, I go back to the one before. Nothing is lost.")}
+    ${J.section('To install one at once', '<pre class="j-code">jess update</pre><p class="muted">Run this on your server.</p>')}</div>
+    <div class="j-page">${J.section('History', J.from('setup', J.lines([
+      past('0.14.0', 'Sat 12/12', 'Installed', true), past('0.13.2', 'Thu 10/12', "Didn't start properly, so I went back to 0.13.1"), past('0.13.1', 'Tue 08/12', 'Installed', true), past('0.13.0', 'Sun 06/12', 'You skipped it', true),
+    ])))}</div></div>`;
+  J.pages.Updates = () => page(false);
+  J.pages['Asks first'] = () => page(true);
+})();
+</script>
+<script>
+// Set up: You, and Spaces, two pages of Settings. Labels have no Add: one exists as soon as a task uses it.
+(() => {
+  const zone = `<label class="j-sec" style="gap:4px"><span class="label">Home time zone</span><select class="field k-region"><option>Central European Time</option><option>Western European Time</option></select></label>`;
+  const you = J.section('About you', `<div class="j-sec" style="gap:12px" data-from="setup">${J.field('Name', 'Alex')}${J.field('Home address', '12 Example Street, Exampletown')}${zone}</div><div><button class="btn">Save</button></div>`, 'Your address tells me how long it takes to get places.');
+
+  const space = (name, holds) => J.line(name, holds, `<button class="btn sm">${icon('edit')}Rename</button><button class="btn sm" data-go="settings:Remove a space">Remove</button>`, true);
+  const removing = `<div class="card decision" data-from="fixed"><div><h3>Move what is in Work first</h3><p class="muted">Work holds 23 tasks, 3 projects and 3 connections. A space can be removed only when it's empty.</p></div><div class="row"><button class="btn" data-go="settings:Spaces">${icon('folder')}Move it all to Personal</button><button class="btn" data-go="settings:Spaces">Leave it</button></div></div>`;
+  const add = (label, placeholder) => `<div class="add"><div class="field"><input aria-label="${label}" placeholder="${placeholder}"></div><button class="btn">Add</button></div>`;
+  const spaces = open => J.section('Your spaces', `${J.from('setup', J.lines([space('Work', '23 tasks, 3 projects, 3 connections'), open ? removing : '', space('Personal', '18 tasks, 5 projects, 1 connection')]))}${add('Add a space', 'Name of a new space')}`, 'Each keeps its own accounts and rules. I plan them together.');
+
+  const label = (name, count) => J.line(name, '', `<span class="small muted num">${count}</span><button class="btn sm p-square" aria-label="Rename ${name}">${icon('edit')}</button><button class="btn sm p-square" aria-label="Remove ${name}">${icon('trash')}</button>`);
+  const labels = J.section('Labels', `${J.from('setup', J.lines([label('Home', 6), label('Health', 4), label('Family', 2), label('Money', 5)]))}<p class="small muted">Removing a label leaves its tasks where they are.</p>`, 'Add one on any task, or ask me. I label what I add, and suggest a new one when none of yours fits.');
+  const setup = J.section('Setup', J.from('setup', J.lines([J.line('Backups', 'You skipped this one', '<button class="btn sm">Set up</button>'), J.line('Everything else is done', '', J.link('Go through it again', 'onboarding:About you'))])));
+
+  const page = open => `<div class="j-two">${spaces(open)}${labels}</div>`;
+  J.pages.You = () => `<div class="j-two">${you}${setup}</div>`;
+  J.pages.Spaces = () => page(false);
+  J.pages['Remove a space'] = () => page(true);
 })();
 </script>
 <script>

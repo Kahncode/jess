@@ -2,6 +2,8 @@
 (() => {
   const alone = J.link('Change that', 'settings:What I can do alone');
   const E = [
+    { day: 'Today', id: 'dropped', who: 'You', t: '10:20', name: 'You dropped "Compare phone plans"', sub: 'Personal', space: 'Personal', acts: ['Undo'], made: [['Compare phone plans', 'With its 2 subtasks']], work: [] },
+    { day: 'Yesterday', id: 'regrouped', who: 'You', t: '17:40', name: 'You moved 8 tasks to Home repairs', sub: 'Personal', space: 'Personal', changed: 'You changed 2 of these later, so this can\'t be undone as a whole.', acts: [], made: [['Fix the kitchen drawer', 'Changed today 09:15'], ['Book the installer', 'Changed yesterday 18:20'], ['6 more', 'As you left them']], work: [] },
     { day: 'Today', id: 'tasks', t: '10:32', name: 'Added 4 tasks from your Northwind notes', sub: 'Work', space: 'Work', why: `You let me add tasks from your own notes. ${alone}`, cost: '€0.02', acts: ['Undo all 4', 'Open the note'],
       made: [['Book the room for the workshop', 'Northwind workshop'], ['Ask for the list of attendees', 'Northwind workshop'], ['Order the printed handouts', 'Northwind workshop'], ['Check the second price tier', 'Northwind pricing page']],
       work: [['Read your note', '10:31 · 1 page'], ['Compared it with 23 open tasks', '2 were already there, so I left them out'], ['Added the other 4', 'Each links back to its line in the note']] },
@@ -16,23 +18,25 @@
   const FAILED = '<span class="row small"><span class="dot failed"></span>Failed</span>';
   const act = text => `<button class="btn">${text.startsWith('Undo') ? icon('undo') : ''}${text}</button>`;
   const trouble = '<p class="j-read">The sign-in has expired. Contoso\'s messages since yesterday 18:00 are missing from your brief. Nothing else is affected.</p><dl class="j-facts"><dt>Next try</dt><dd class="num">14:10</dd><dt>Alerts</dt><dd>One, at 07:00. I remind you tomorrow if it lasts.</dd></dl>';
+  const why = e => (e.who === 'You' ? '' : `<dl class="j-facts one" data-from="fixed"><dt class="small">Why I could</dt><dd>${e.why}</dd><dt class="small">Cost</dt><dd class="num">${e.cost}</dd></dl>`);
   const pane = e => `<div><h2>${e.name}</h2><p class="muted">${e.day} ${e.t}</p></div>
-    <div class="row" data-from="fixed">${e.failed ? '<button class="btn primary" data-go="settings:Connections">Reconnect Slack</button>' : e.acts.map(act).join('')}</div>
+    <div class="row" data-from="fixed">${e.failed ? '<button class="btn primary" data-go="settings:Connections">Reconnect Slack</button>' : e.changed ? `<div class="j-say"><b>Changed since</b><p>${e.changed}</p></div>` : e.acts.map(act).join('')}</div>
     <div class="j-aside"><div class="j-page">${e.failed ? trouble : ''}${e.made.length ? J.from('setup', J.lines(e.made.map(m => J.line(...m)))) : ''}
-      ${J.section('How I did it', J.from('setup', J.lines(e.work.map(w => J.line(...w)))))}</div>
-    <dl class="j-facts one" data-from="fixed"><dt class="small">Why I could</dt><dd>${e.why}</dd><dt class="small">Cost</dt><dd class="num">${e.cost}</dd></dl></div>`;
+      ${e.work.length ? J.section('How I did it', J.from('setup', J.lines(e.work.map(w => J.line(...w))))) : ''}</div>
+    ${why(e)}</div>`;
 
-  const filters = `<div class="j-filters" data-from="fixed"><span class="seg">${['All', 'Work', 'Personal'].map((s, i) => `<button data-filter="space:${i ? s : ''}" aria-pressed="${!i}">${s}</button>`).join('')}</span><button class="j-pick" data-filter="failed:yes" aria-pressed="false">Only failures</button></div>`;
-  const rowOf = (e, on) => J.row({ ...e, right: e.failed ? FAILED : e.t, attrs: `data-space="${e.space}" data-failed="${e.failed ? 'yes' : 'no'}"` }, on);
-  const list = on => `${filters}${['Today', 'Yesterday'].map(d => `<div class="j-group" data-from="setup"><span class="label">${d}</span>${E.filter(e => e.day === d).map(e => rowOf(e, on)).join('')}</div>`).join('')}<p class="muted j-none" style="padding:0 10px" hidden>Nothing matches.</p>`;
+  const filters = who => `<div class="j-filters" data-from="fixed"><span class="seg">${['Jess', 'You'].map(w => `<button data-filter="who:${w}" aria-pressed="${w === who}">${w}</button>`).join('')}</span><span class="seg">${['All', 'Work', 'Personal'].map((s, i) => `<button data-filter="space:${i ? s : ''}" aria-pressed="${!i}">${s}</button>`).join('')}</span><button class="j-pick" data-filter="failed:yes" aria-pressed="false">Only failures</button></div>`;
+  const rowOf = (e, on) => J.row({ ...e, right: e.failed ? FAILED : e.t, attrs: `data-space="${e.space}" data-failed="${e.failed ? 'yes' : 'no'}" data-who="${e.who || 'Jess'}"` }, on);
+  const list = (on, who) => `${filters(who)}${['Today', 'Yesterday'].map(d => `<div class="j-group" data-from="setup"><span class="label">${d}</span>${E.filter(e => e.day === d).map(e => rowOf(e, on)).join('')}</div>`).join('')}<p class="muted j-none" style="padding:0 10px" hidden>Nothing matches.</p>`;
   const items = Object.fromEntries(E.map(e => [e.id, pane(e)]));
-  const whole = on => `<div class="j-screen"><div class="j-top"><h1 class="grow">Activity</h1><div class="field" style="width:280px;height:36px">${icon('search')}<input aria-label="Search activity" placeholder="Search"></div></div>${J.panes({ list: list(on), items, on, back: 'Activity' })}</div>`;
-  const ON = { List: 'tasks', Failed: 'slack' };
+  const whole = (on, who = 'Jess') => `<div class="j-screen"><div class="j-top"><h1 class="grow">Activity</h1><div class="field" style="width:280px;height:36px">${icon('search')}<input aria-label="Search activity" placeholder="Search"></div></div>${J.panes({ list: list(on, who), items, on, back: 'Activity' })}</div>`;
+  const ON = { List: 'tasks', Failed: 'slack', 'What you did': 'dropped', 'Changed since': 'regrouped' }, WHO = { 'What you did': 'You', 'Changed since': 'You' };
   screen({
     id: 'activity', group: 'Jess', name: 'Activity', tab: null,
-    note: 'Everything Jess did, why it was allowed, what it cost and how to undo it.',
-    states: ['List', 'Failed'],
-    desktop: state => `<div class="body full">${whole(ON[state])}</div>`,
-    phone: state => whole(state === 'List' ? '' : ON[state]),
+    note: 'Everything Jess did, why it was allowed, what it cost and how to undo it. What you did yourself is one filter away.',
+    states: ['List', 'Failed', 'What you did', 'Changed since'],
+    desktop: state => `<div class="body full">${whole(ON[state], WHO[state])}</div>`,
+    phone: state => whole(['List', 'What you did'].includes(state) ? '' : ON[state], WHO[state]),
+    ready: root => root.querySelectorAll('[data-panes]').forEach(J.applyFilters),
   });
 })();

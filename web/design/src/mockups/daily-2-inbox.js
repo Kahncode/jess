@@ -1,7 +1,7 @@
 // Every day: the inbox. A list beside a pane that always has the next thing open.
 (() => {
   const { row, mailCard, empty, count, said, answerText, ANSWER, skip, frames, INBOX } = DAILY;
-  const { ITEMS, LINES } = INBOX;
+  const { ITEMS, LINES, MOMENTS } = INBOX;
   const WHEN = ['Today', 'This week', 'No rush'];
   const keys = () => (KEYS.shown ? `<p class="small muted d-keys">${KEYS.kbd('next')}${KEYS.kbd('previous')} move&ensp;${KEYS.kbd('undo')} undo&ensp;<button class="d-link" data-go="settings:Keys and formats">Change keys</button></p>` : '');
   // An approval never shares a key with a question: going fast must not approve.
@@ -10,8 +10,11 @@
   const session = '<p class="small muted">5 suggestions wait for our session, Wednesday 17:00. <button class="d-link">See them now</button></p>';
   const offline = `<div class="d-band small">${icon('history')}<span>You're offline. This is from 10:32. Your answers go when you're back.</span></div>`;
 
-  const desktop = state => `<div class="body full">${state === 'Offline' ? offline : ''}<div class="d-inbox"><div class="d-side" data-list></div><div class="d-pane"><div class="d-scroll" data-pane></div><div class="d-foot"><div class="grow" data-said></div>${keys()}</div></div></div></div>`;
-  const phoneView = state => `${state === 'Offline' ? offline : ''}<div class="row" data-top></div><div data-list hidden></div><div data-pane></div><div data-said class="d-dock"></div>`;
+  const updating = `<div class="d-band small">${icon('install')}<span>I'm updating. You can read everything. Your answers go in when I'm back, in about 2 min.</span></div>`;
+  const band = state => ({ Offline: offline, Updating: updating }[state] || '');
+
+  const desktop = state => `<div class="body full">${band(state)}<div class="d-inbox"><div class="d-side" data-list></div><div class="d-pane"><div class="d-scroll" data-pane></div><div class="d-foot"><div class="grow" data-said></div>${keys()}</div></div></div></div>`;
+  const phoneView = state => `${band(state)}<div class="row" data-top></div><div data-list hidden></div><div data-pane></div><div data-said class="d-dock"></div>`;
 
   const listHtml = (left, open) => WHEN.map(g => [g, left.filter(i => i.group === g)]).filter(([, items]) => items.length)
     .map(([g, items]) => `<div><div class="label">${g}</div>${items.map(i => row({ ...i, note: i.gist, attrs: `data-open="${i.key}" data-from="jess" aria-current="${i === open}"` })).join('')}</div>`).join('');
@@ -31,8 +34,9 @@
   /** One inbox. `left` are the open items, `last` is the latest one answered, for Undo. */
   function run(frame, state) {
     const find = name => frame.querySelector(`[data-${name}]`), isPhone = frame.matches('.phone');
-    let left = state === 'Empty' ? [] : [...ITEMS], last, busy = false, showList = false;
-    let open = left.find(i => i.key === (DAILY.start || (state === 'Approval open' && 'quote'))) || left[0];
+    const extra = MOMENTS[state], all = extra ? [extra, ...ITEMS] : ITEMS;
+    let left = state === 'Empty' ? [] : [...all], last, busy = false, showList = false;
+    let open = left.find(i => i.key === (DAILY.start || (extra && extra.key) || (state === 'Approval open' && 'quote'))) || left[0];
 
     function numberAnswers() {
       if (!isPhone) find('pane').querySelectorAll(ANSWER).forEach((a, i, all) => { const key = keyOf(a, i, all); if (!key) return; a.dataset.key = key; a.insertAdjacentHTML('beforeend', KEYS.kbd(key)); });
@@ -53,7 +57,7 @@
 
     function putBack() {
       if (!last) return;
-      left = ITEMS.filter(i => left.includes(i) || i === last);
+      left = all.filter(i => left.includes(i) || i === last);
       [open, last] = [last, null];
       find('said').replaceChildren();
       render();
@@ -69,7 +73,7 @@
         left = left.filter(i => i !== item);
         open = left[at] || left[at - 1];
         [last, busy] = [item, false];
-        find('said').replaceChildren(said(text, putBack, state === 'Offline' ? [`Saved here: ${text}. Not sent yet.`] : (item.lines && item.lines[text]) || LINES[text]));
+        find('said').replaceChildren(said(text, putBack, ['Offline', 'Updating'].includes(state) ? [`Saved here: ${text}. Not sent yet.`] : (item.lines && item.lines[text]) || LINES[text]));
         render();
         arrive(find('pane').firstElementChild);
       });
@@ -120,7 +124,7 @@
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'After an answer', 'Offline', 'Empty'],
+    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();

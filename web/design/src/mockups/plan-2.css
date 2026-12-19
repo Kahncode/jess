@@ -70,3 +70,14 @@ a.btn { text-decoration: none; }
 .p-group summary > span { white-space: nowrap; }
 .p-group summary > .p-title { overflow: hidden; text-overflow: ellipsis; }
 .p-row > span { white-space: nowrap; }
+
+/* What opens on a page: the menu, waiting, two versions of the notes */
+.p-morebox { position: relative; height: 0; }
+.p-menu { top: -8px; left: 0; min-width: 240px; }
+.p-field { display: grid; gap: 4px; }
+.p-field.short { max-width: 160px; }
+.p-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.p-versions .card { align-content: start; }
+.p-versions ins { text-decoration: none; background: var(--accent-soft); padding: 1px 4px; border-radius: var(--radius-mark); }
+.phone .p-versions { grid-template-columns: minmax(0, 1fr); }
+[data-addbox]:empty { display: none; }

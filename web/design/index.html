@@ -325,6 +325,8 @@ summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
 <symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
 <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+<symbol id="install" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="12" rx="2"/><path d="M12 2v13M8 11l4 4 4-4"/></symbol>
+<symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h12M17 8l4 4-4 4"/></symbol>
 </defs></svg>
 <div class="bar"><div>
   <span class="seg" id="mode"><button value="light">Light</button><button value="dark">Dark</button></span>
@@ -349,8 +351,8 @@ const ACTION_ICONS = [
   [/^(don't|leave|let it go|dismiss|discard|close|no\b)/i, 'close'], [/^(delete|remove|drop)/i, 'trash'], [/^(undo|back to)/i, 'undo'],
   [/^send/i, 'plane'], [/^(wait|later|another time|not yet|not now)/i, 'clock'], [/^remind/i, 'bell'], [/^(ask me again|keep telling|keep asking|repeat)/i, 'repeat'],
   [/^(skip)/i, 'skip'], [/^pause/i, 'pause'], [/^stop/i, 'close'], [/^(resume|start|run|unfreeze)/i, 'run'], [/^freeze/i, 'lock'],
-  [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|replace)/i, 'plug'], [/^create a passkey/i, 'key'],
-  [/^(move|plan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'],
+  [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|set it up|replace)/i, 'plug'], [/^create a passkey/i, 'key'],
+  [/^(move|plan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'], [/^install/i, 'install'],
   [/^(add|new)/i, 'plus'], [/^(talk|ask)/i, 'chat'], [/^(give it to|prepare)/i, 'right'], [/^(i'll do it)/i, 'user'], [/^less of/i, 'down'],
   [/^continue/i, 'right'], [/^clear/i, 'close'], [/^sort/i, 'list'], [/^choose/i, 'file'],
   [/^(done|keep|use|yes|confirm|accept|allow|save|just do it|check|tell me)/i, 'check'],

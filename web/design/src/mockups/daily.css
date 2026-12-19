@@ -106,3 +106,4 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-push > :last-child { grid-column: 2 / -1; }
 .d-kinds { display: grid; gap: 20px; }
 .d-kinds > div { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 32px; align-items: center; max-width: 920px; }
+.d-news { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
