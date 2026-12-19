@@ -49,7 +49,7 @@ uv run --no-project scripts/release.py --prerelease --version 1.0.0-rc.1
 | Check the branch and CI, plan the version | the workflow's `GITHUB_TOKEN` | `contents: read`, `actions: read` |
 | Approve | the owner, the required reviewer of the `release` environment | |
 | Build, push and sign the image | the workflow's `GITHUB_TOKEN`, and its OIDC identity for the signature | `contents: read`, `packages: write`, `id-token: write` |
-| Create the tag and the release | the release GitHub App, its key a secret of the `release` environment | `contents: write` |
+| Create the tag and the release | the release GitHub App `Kahncode Jess release`, installed on this repository only: its ID is the `RELEASE_APP_ID` variable and its private key the `RELEASE_APP_PRIVATE_KEY` secret of the `release` environment, which only `main` may deploy to | `contents: write` |
 
 The tag is created by a GitHub App rather than the `GITHUB_TOKEN` because the `v*` tag ruleset lets only its bypass list create version tags, and on a repository owned by a personal account that list accepts a GitHub App of the owner, not the built-in GitHub Actions identity. The App's key is not used for the signature, which has no key at all.
 
