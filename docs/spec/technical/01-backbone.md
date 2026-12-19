@@ -121,7 +121,7 @@ Granted per run, checked three times:
 ### 1.9 Access and login
 - **Tailnet only** for now (Tailscale on each device); HTTPS from Tailscale.
 - **The installer reviews the server first.** It reuses the Docker and Tailscale it finds, then lists what may have been forgotten: public SSH, firewall, automatic security updates, clock sync, swap, low memory or disk. It offers to fix each one and changes nothing without your yes. SSH is closed to the internet only after you confirm that access over Tailscale works. Other software can share the server.
-- **Passkeys** (WebAuthn) for the app, required even on the tailnet. On first run the container prints a one-time setup code to register the first passkey (short-lived, single use, locked after a few wrong tries); you get recovery codes. Sessions are httpOnly cookies (SameSite=Strict, plus a CSRF header on writes).
+- **Passkeys** (WebAuthn) for the app, required even on the tailnet. `jess setup-code`, run on the server, prints a one-time code to register a passkey (valid 15 minutes, single use, locked after five wrong tries); the installer runs it at the end. The same command is the way back in after losing every passkey, or after Jess's address changes, which stops existing passkeys from working. There are no recovery codes (D54). Jess stores only the public half of a passkey. You sign in once per device; a session ends after 90 days without use, and Settings lists devices, each with Sign out, and passkeys, each with Remove. Removing a passkey also signs out the devices that used it; the last one can't be removed. Sessions are httpOnly cookies (SameSite=Strict, plus a CSRF header on writes).
 - **Slack** is linked once by your Slack user ID; Socket Mode (outbound connection).
 - **No inbound webhooks needed:** Gmail and Calendar by polling with history and sync tokens; Web Push is outbound. OAuth redirects go to the tailnet HTTPS address (`ts.net`); to be tested early. Real webhooks later (e.g. a payment provider): Tailscale Funnel for that one path.
 
@@ -139,7 +139,7 @@ Granted per run, checked three times:
 - **Cleanup** after each healthy update: the current and previous images and the last 3 snapshots stay; older ones and failed releases are deleted. Only Jess's own images are touched. Container logs have a size limit.
 - **When:** nightly by default; a setting checks more often, and `jess update` installs the latest release at once.
 - **Releasing:** a "Release" workflow picks the next version, writes the notes and waits for the owner's approval. Only that workflow can create version tags.
-- In ask mode, the updater waits for your approval in the app.
+- **In ask mode**, a card offers "Install it tonight" and "Skip this version". A yes is for that version only, installed in the next update window. A skipped version isn't offered again; the next one is. `jess update` installs at once without asking. If Jess is down and can't ask, nothing installs by itself.
 - **Migrations are expand/contract** (add first, remove one release later), so the previous image runs on the migrated database and you can go back by hand later without losing data. **This starts at 1.0** (D42); before that, going back means restoring a snapshot. Migrations are tested up and down from the first one.
 - **PostgreSQL:** minor versions ship with Jess releases; a major upgrade is never automatic.
 - Chat is down from the snapshot until the pause is lifted; the app shows "updating, back shortly".

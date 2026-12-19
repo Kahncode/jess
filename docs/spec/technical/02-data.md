@@ -12,24 +12,24 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ### 2.2 Items
 **`items`**, one table for every preset:
 - **Identity:** `id`, `space_id`, `parent_id` (*contains*), `title`, `body` (markdown, rewritten over time), `preset`.
-- **Lifecycle:** `state` (candidate / active / archived), separate from `status` (not started, planned, in progress, waiting, done, paused, dropped).
+- **Lifecycle:** `state` (candidate / active), separate from `status` (not started, planned, in progress, waiting, done, paused, dropped). Nothing is deleted or archived: an unwanted item is dropped, with its children, in one change set.
 - **Facets as columns:** `priority`, `owner`, `done_kind` (finite / ongoing), `due`, `estimate_min`, `mode`, `place_id`, `splittable`, `fixed`, `time_box`, `review_rhythm`, `jess_paused` (no work, chasing or reminders from Jess on this item).
 - **Origin (immutable):** `origin_kind` (you, Jess breakdown, extracted, import), `origin_ref` (for extracted items, the source segment it came from, §2.9), `tainted`. Later links to sources (an item updated or supported by another source) go in `source_links`.
 
-**Hierarchy:** at most one parent per item, so *contains* forms a tree and progress rolls up simply. Anything cross-cutting uses *serves*. Links work across spaces.
+**Hierarchy:** at most one parent per item, so *contains* forms a tree and progress rolls up simply. Anything cross-cutting uses *serves*. Links work across spaces; *contains* doesn't: an item always has its parent's space, and moving it to another space moves everything under it.
 
 **Side tables:**
 
 | Table | Holds |
 |---|---|
 | `item_links` | `blocks` and `serves` between items (many-to-many) |
-| `waiting_on` | who, what, nudge date |
+| `waiting_on` | who, what, nudge date. An item has an open one exactly while its status is waiting; `owner` is never changed by it |
 | `measures`, `measure_readings` | KPI, target, method; history of values |
-| `labels`, `item_labels` | life areas |
+| `labels`, `item_labels` | life areas. A label is in use, suggested or declined; its name is unique per user, ignoring case |
 | `item_windows` | per-item window overrides (inheritance resolved in §3.6) |
 | `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google event id, solver run that placed it |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
-| `body_revisions` | previous bodies, for undo |
+| `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
 
 An item can have **many blocks** (splittable and multi-session work), unlike Hermes's one row = one slot [user-c §3.7].
 
@@ -72,6 +72,9 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 
 ### 2.7 Undo
 - One undo for anything recorded in a change set, including Jess's bulk adds ("added 8 tasks · undo") and plan changes.
+- **One rule (D53): a change set can be undone only while every value it wrote is still the current one.** Undo puts all the old values back, as a new change set, or does nothing. No partial undo, no undo stack, no redo.
+- The undo line and its key act on the last action only. Anything older, yours or Jess's, is undone from its Activity entry; once something in it has changed, the entry says "Changed since" in place of Undo.
+- Written once, in the command layer, never per feature. A test runs every command, undoes it and compares the result with the start.
 - Effects already done in the outside world (an email sent) can't be undone; Activity shows what happened.
 
 ### 2.8 Backups and restore

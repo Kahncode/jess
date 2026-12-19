@@ -10,6 +10,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - **Import from other assistants:** Jess gives you a prompt to paste into your current assistant (Hermes, OpenClaw…) so it exports everything it has as a zip, in whatever structure it likes, with a README; Jess's analysis figures out the rest. Also imports from Notion, Todoist, Obsidian.
   - The import is treated as untrusted. **Scripts and skills are never copied as they are**: each one is re-evaluated, then dropped (obsolete or covered by Jess), rewritten as a tested script in Jess's shared codebase on the lowest rung that works, or kept as a skill in quarantine. Nothing imported runs until it passes its tests.
   - Scheduled jobs → proposed routines; memory and notes → brain pages marked as imported; rules → draft working agreement; tasks → candidates. You review it all on one screen.
+- **New after you've finished:** a setup step added by a later release arrives as one Inbox card, "Set it up" or "Skip for now". The same card can suggest trying a new feature, only for the few that are really worth it. Each is shown once, in the Inbox only, never as a notification; a skipped one stays in Settings. Which ones exist is fixed in the release, not chosen by a model.
 - Works for someone with no system today (brain dump path) as well as for power users.
 - Learning month afterwards: conservative capacity, questions saved for weekly sessions.
 - No password typed into Jess's chat; nothing sent, booked or deleted during onboarding.
@@ -20,6 +21,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - Jess sorts each item: next action, Jess's, together, waiting, scheduled, project, someday, reference, drop.
 - Jess shows how it understood each item (what it is, mode, estimate); ambiguous items are never guessed: Jess asks.
 - Ambiguous items go into one review card per dump, at most a few questions, each with a default.
+- Jess adds labels you already have, and can suggest a new one (§4).
 - Duplicate check by the thing, not the title.
 - No orphans: every captured item ends up slotted, parked, or explicitly deferred.
 

@@ -59,7 +59,7 @@ One transaction per unit of work: a request or a job. It commits when the work e
 - Alembic, in `jess/migrations/`, configured in code (`jess/migrate.py`): there is no `alembic.ini`. Run `python -m jess migrate upgrade head`, or any Alembic command after `migrate`.
 - Revisions are numbered: `uv run python -m jess migrate revision --rev-id 0002 -m "add items"` writes `jess/migrations/versions/0002_add_items.py`. Write them by hand, or start from `--autogenerate` and read what it wrote.
 - Every revision has a working `downgrade`. `tests/test_migrations.py` applies all of them, rolls them back and checks the database is exactly as before (tables, types, routines, privileges), then applies them again; and it checks the models match the migrated schema.
-- A released migration is never edited. From 1.0, migrations are expand/contract, so the previous image runs on the migrated database (§1.10, D42).
+- Until first use (the plan, First use), migrations may be rewritten or squashed; from then on, a released migration is never edited. From 1.0, migrations are expand/contract, so the previous image runs on the migrated database (§1.10, D42).
 - procrastinate's schema is copied into `jess/migrations/sql/` at the version the first migration installed. Upgrading procrastinate means a new revision that runs the files of its `sql/migrations/` added since that version.
 - SQL with several statements runs on the driver connection (`_run_sql_script` in `0001`), so neither SQLAlchemy nor psycopg reads `:name` or `%` in it.
 
