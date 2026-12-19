@@ -29,6 +29,6 @@ In `host/jess_host/doctor/`. Each check is a function registered with `@check(id
 | --- | --- | --- | --- |
 | `shared-folders` | `shared-folders:data`, `:backups`, `:workspaces` | a folder is missing, isn't owned by `JESS_UID:JESS_GID`, has no setgid bit, isn't open to its group or is open to others (expected `2770`) | |
 | `listeners` | `listeners:jess:<port>`, `listeners:other:<port>`, or `listeners` | a Jess container publishes a port beyond `127.0.0.1` | another program listens on an address other than loopback or the tailnet (TCP, from `/proc/net`) |
-| `environment-secrets` | `environment-secrets:<container>` | a Jess container's environment holds the content of a file of `config/secrets/`, a URL with a password, or a variable named like a secret (`*PASSWORD*`, `*TOKEN*`…, except `*_FILE`) | |
+| `environment-secrets` | `environment-secrets:<container>` | a Jess container's environment holds the content of a file of `config/secrets/`, a URL with a password, or a variable named like a secret (`*PASSWORD*`, `*TOKEN*`…, except names ending in `_FILE`, `_PATH` or `_DIR`) | |
 
 CI starts the stack and checks: a failed migration keeps the API and the worker stopped; both become healthy; files they write belong to the configured user, group-writable; only the `database` network reaches PostgreSQL; no password in any environment and no owner password in the API or the worker; the self-check passes, and fails once a Jess port is published on all interfaces.
