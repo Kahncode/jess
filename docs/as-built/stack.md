@@ -19,7 +19,7 @@ The production Compose file and the first version of `jess doctor --security`. T
 - **PostgreSQL's superuser** has no password and connects only from inside its container ([pg_hba.conf](../../deploy/postgres/pg_hba.conf)); Jess's two accounts connect to the `jess` database only. Their passwords are set on the first start from the secret files, which must be 16 characters or more and URL-safe.
 - **Folders:** `db/` is mounted into `postgres`, `data/` into `api` and `worker` (at `/srv/jess/data`). Neither is created by Docker: a missing folder stops the start.
 - **Networks**, one per pair of containers that talk (tech §1.2): `database` (jess, postgres), `secrets`, `secrets-internet`, `egress-secrets`, `egress-internet`, `sandbox`, `jess-sandbox`, `brain`, all internal except the two `-internet` ones; and `app`, which carries the published ports and, without masquerading, no way to the internet. Only `database` and `app` have containers so far; Docker networks go both ways, so a container reached by `jess` can also open connections to it on their shared network.
-- `uv run scripts/stack.py up` prepares a folder as the installer will, builds the image and starts the stack.
+- `uv run scripts/stack.py up` prepares a folder as the [installer](installer.md) does, builds the image and starts the stack.
 
 ## `jess doctor --security`
 
