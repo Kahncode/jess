@@ -211,6 +211,7 @@ Never "Something went wrong", "Oops", "Please try again later", or an error with
 | Dropped | "Dropped: compare boiler quotes" |
 | Undone | "Back to Thursday 14:00" |
 | Can't be undone | "The email is already sent. Write a follow-up?" |
+| Edited since, in Activity | "Changed since" in place of Undo |
 
 ## Activity (fixed)
 

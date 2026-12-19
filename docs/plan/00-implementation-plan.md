@@ -9,10 +9,15 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - The spec is the source of truth for *what*; this plan is the source of truth for *when*; the design gate's outputs are the source of truth for *how it looks and sounds*. If the planner finds a spec point no milestone covers, it goes to the milestone whose dependencies it shares, and this file is updated.
 - Scope lists are complete for the milestone, not a menu: everything listed is in, everything under "Stretch" is out.
 
+## First use
+**First use is the end of M11** (D52): by then Jess has the calendar, planning, chat, capture, the security core, the brain, email (reading, sorting and drafting), notifications and the daily rituals. Before first use, a milestone is complete when its tests and exit criteria pass, not when someone could live with it. The rules this sets for code are in the root [AGENTS.md](../../AGENTS.md), Critical Rules, section 3.
+
+**First use is not 1.0.** The owner declares 1.0 after using Jess for a long time, once it is stable. Between the two, data is kept and released migrations are never edited, but expand/contract isn't required yet (D42).
+
 ## Decisions settled in this plan
 1. **Design before code.** Voice, design system and mockups of the core screens are done and signed off (gate D) before any UI issue is created; work with no UI doesn't wait for it. Screens that D doesn't cover get a mockup as the first task of the milestone that introduces them.
 2. **Full scope, no shadow mode.** Jess is built as the complete product, not as a migration of an existing Hermes setup. Shadow mode is removed from both specs: Jess always plans onto its own Jess calendar and task system, and every effect goes through the trust ladder with conservative defaults (ask), so there's nothing to shadow.
-3. **Onboarding is built early, as a framework.** M1 delivers the wizard (a conversation of cards, each step skippable) and its first steps. **Every later milestone that adds something needing setup ships its own onboarding step and its Settings page** in the same milestone. The owner sets up their own instance through the wizard from M1 onward.
+3. **Onboarding is built early, as a framework.** M1 delivers the wizard (a conversation of cards, each step skippable) and its first steps. **Every later milestone that adds something needing setup ships its own onboarding step and its Settings page** in the same milestone. The owner sets up their own instance through it at first use.
 4. **Containers arrive when first needed:** `jess` and `postgres` in M0, `secrets` in M3, `sandbox` and `egress` in M8, `brain` in M9, `home-exit` in M19 (optional), `claude-bridge` in M21. The Compose network layout of [tech §1.2] is designed in M0 so later containers slot in without rework.
 5. **Decision cards come first (M1)**, because onboarding, approvals and capture review all use them. Push notifications come later (M11); until then cards wait in the inbox.
 6. **No effect leaves Jess before M8.** Until the security core exists, Jess only writes its own database, its Jess calendar and travel blocks. Mail drafts start in M10.
@@ -88,20 +93,22 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 ## M1 — Core data, app shell, decision cards and onboarding frame
 **Goal:** the user can sign in, set up spaces through the wizard, and manage items by hand with undo and Activity.
 **Depends on:** M0.
+**Mockups first** (decision 1), drawn with the owner and signed off before any UI issue: signing in again; Settings pages for you, spaces, devices, theme, and updates with their approval card. Work with no UI doesn't wait. **Signed off by the owner on 20/12/26**, with the item page's More menu and labels (`web/design/mockups.html`).
 **Scope:**
-- Access: tailnet only, passkeys (WebAuthn) with a first-run setup code (short-lived, single use, locked after a few wrong tries) and recovery codes, httpOnly sessions, CSRF header [tech §1.9].
+- Access: tailnet only, passkeys (WebAuthn) with `jess setup-code` on the host (short-lived, single use, locked after a few wrong tries; also the way back in, D54), printed by the installer; httpOnly sessions, the list of devices and passkeys, CSRF header [tech §1.9].
 - Data: `users` with row-level security, `spaces`, `items` with every facet as a typed column, `item_links`, `labels`/`item_labels`, `waiting_on`, `measures`/`measure_readings` (tables only), `item_windows` (table only), `blocks` (table only), `item_events`, `body_revisions`, `settings` [tech §2.1–2.2, §2.6].
 - Command layer with change sets, undo and the Activity timeline (basic) [tech §2.1, §2.7; features §9]. The fence-token check is added in M6, when runs exist.
 - API: REST with idempotency keys on every write; one SSE events stream per open app; OpenAPI → generated TypeScript client with TanStack Query [tech §1.16].
-- Presets as UI over facets (task, project, goal, objective, routine, follow-up); state vs status; origin immutable [features §3; tech §2.2].
-- App shell: list view (basic filters), item page (body, update log, comments), Activity, Settings, space switcher; desktop first, usable on the phone [features §19b].
+- Presets as UI over facets (task, project, goal, objective; routine and follow-up come with the time engine in M2); state vs status; origin immutable [features §3; tech §2.2].
+- App shell, with each navigation entry added by the milestone that builds its screen (no Jess bar before chat in M6): list view (basic filters), item page (body, labels, update log, comments), Activity, Settings, space switcher; desktop first, usable on the phone [features §19b].
 - **Decision cards:** typed templates (choose, approve, confirm, fill in) rendered by fixed React components; expiry defaulting to no; one-tap answers with undo, queued in IndexedDB while offline; answers applied by code where possible [features §9b; tech §1.16, §2.4 `decisions`].
 - Inbox (cards waiting for you), shown in-app only.
+- **Shortcuts and formats:** keyboard shortcuts on every list and card, and the one formatter for dates, times and amounts [features §19b; tech §1.16].
 - **Themes:** the user's CSS and assets in `data/theme/`, served after Jess's own styles; upload, preview with a 15-second return, keep, on and off, `?theme=off` [features §23; tech §1.19].
-- Offline: app shell and last-seen Today and Inbox read-only; queued decision answers [tech §1.16] (capture queue in M7).
+- Offline: app shell and last-seen Inbox read-only (Today in M5); queued decision answers [tech §1.16] (capture queue in M7).
 - Updater **ask mode**: approval card in the app [tech §1.10].
 
-**Onboarding and settings:** the wizard framework (card-based steps, skippable, resumable, re-enterable from Settings); steps: sign in with passkey, "you" core (name, home place, home time zone), what to help with (work and/or personal, life areas as labels) [features §4b]. Settings: spaces, labels, update mode, theme.
+**Onboarding and settings:** the wizard framework (card-based steps, skippable, resumable, re-enterable from Settings; steps and features added by a later release arrive as one Inbox card); steps: sign in with passkey, "you" core (name, home place, home time zone), what to help with (work and/or personal, life areas as labels) [features §4b]. Settings: spaces, labels, devices and passkeys, update mode, theme, keys and formats.
 **Done when:** a user completes the first wizard steps on a fresh instance, creates projects and tasks in both spaces, undoes a bulk change, and answers several cards offline that apply when back online; a theme that hides the whole page goes away by itself after a preview, and with `?theme=off` once kept.
 
 ## M2 — Time engine
@@ -119,8 +126,9 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Reminders ("remind me at 5") as items with a wake; delivered to the inbox until M11.
 - Stop, first part: pause a routine (skip next, pause until…, pause a whole space) [features §9].
 - Script-only routines as the first rung of the ladder [features §2].
+- The routine and follow-up presets in the UI [features §3].
 
-**Onboarding and settings:** Settings → Routines (list, pause, skip next, test-fire).
+**Onboarding and settings:** the Automations screen (list, pause, skip next, test-fire) [features §9].
 **Done when:** a weekly routine with a moved single occurrence fires correctly across a summer-time change; a routine due during a 3-hour outage runs late or produces one missed card, never twice; a routine failing 10 times in a row produces one alert, not ten.
 
 ## M3 — Vault, recovery kit, backups and heartbeat
@@ -177,6 +185,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Travel blocks:** Routes API with cache, mode rules (bike in your city, transit, taxi), buffers, written to the main calendar as busy, moving with the event [tech §3.7].
 - Out-of-office events = fully off (no planning) until M17 [tech §3.11].
 - Conservative capacity with a buffer (decision 9).
+- **Today:** what must be decided today beside the day's plan, with its last-seen copy offline [DESIGN.md, Screens; tech §1.16].
 - Week view: drag Jess blocks (through the command layer), windows as background bands, travel hatched, slack strip per day [features §19b].
 
 **Onboarding and settings:** weekly windows step (draw and drag, all soft); first plan step (from items entered so far) [features §4b]. Settings → Schedule rules (windows editor).
@@ -194,7 +203,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Prompts written to the voice guide (D); the voice guide's examples become eval cases for the `chat` and `drafting` roles.
 - **Compute budget** as currently specced (budget ideas from the code review stay parked): `cost_entries` reserve then settle, price list refreshed daily, monthly cap enforced before calls, warnings at 80% and the cap, allowances per space/project/routine, always-visible meter, "where it went" in Activity [features §21; tech §2.5, §4.7].
 - **Chat:** turns as async tasks in the API, SSE streaming with replay (`Last-Event-ID`), any number of chats, chat ↔ items links, compaction with a **structured distill before compacting** (item updates; brain facts from M9), distill to items on end (brain added in M9), "show work", model switch mid-chat, long work handed to a background job linked to the thread [features §9b; tech §1.8, §1.16, §4.5].
-- Chat tools: items, plans and calendar (create, update, search, plan, solve, propose moves); **ask the user** tool: in chat the run waits; in routines and background jobs the run **stores its state, parks the card and ends**, and a new run resumes from that state on the answer [tech §4.1, §1.8].
+- Chat tools: items, labels, plans and calendar (create, update, search, plan, solve, propose moves); **ask the user** tool: in chat the run waits; in routines and background jobs the run **stores its state, parks the card and ends**, and a new run resumes from that state on the answer [tech §4.1, §1.8].
 - Pasted secrets caught before reaching the model, offered to the vault [features §18b].
 - Stop, remaining levels: stop current work (fence tokens invalidated), freeze (all action permissions revoked) [features §9].
 - Concurrency: job-queue priorities (chat → routines → background), worker cap [tech §1.8].
@@ -213,6 +222,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Speech to text:** browser recording uploaded as a file, server transcription on the `speech_to_text` role, EN/FR/ES evals, audio deleted after, costs in Activity; mic in the Jess bar, review before send or hold to send [tech §6.3; features §9].
 - **Interpretation** (structured): GTD sort, what it is, mode, estimate, place, windows, confidence; ambiguous items asked, never guessed; one review card per dump with at most a few questions with defaults; duplicate check by the thing; no orphans [features §5; tech §3.8].
 - **Candidates and proposals:** candidate state, per-source/kind trust for creating items, accept/edit/reject statistics, proposals to raise trust; Jess breakdowns added directly with "added 8 tasks · undo" [features §3].
+- Labels: Jess labels what it adds with existing labels, and suggests a new one in the Inbox [features §4].
 - Estimates from history per mode and project [tech §3.8].
 - **Working agreement:** "how to work with me" document (global, optional per space) and the method document with a good default, each with a size cap; extraction into `agreement_fields` that code acts on; loaded in the always-on part of the context [features §6, §9, §16b; tech §2.6, §4.5].
 - Every item gets do / delegate / defer / drop; limit on work in progress (mechanics in code) [features §6].

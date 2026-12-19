@@ -82,7 +82,7 @@ Fixed UI text and public copy always keep this voice. Neither a skill nor the so
 ## Mechanics
 
 - "Jess" in sentences; lowercase "jess" only in the wordmark.
-- Buttons are verbs: Move, Skip, Reconnect. Never OK, Yes or No alone on a button.
+- Buttons are verbs: Move, Skip, Reconnect. Leave out words that add nothing: "Set aside", not "Set aside for now". Never OK, Yes or No alone on a button.
 - **"Send" always means something leaves Jess.** Answering a question has no button of its own: the option is the answer.
 - Sentence case. No full stop in a button, label or title; a title that is a whole sentence keeps its punctuation.
 - American spelling, always.

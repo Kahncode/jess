@@ -173,6 +173,11 @@ The spec's security rules are requirements, enforced in code and covered by test
 - Milestones are built in order, and design gate D is signed off before any UI issue is created (`docs/plan/00-implementation-plan.md`).
 - A milestone's scope is complete, not a menu. Everything under Stretch is out.
 - Every milestone meets the plan's definition of done.
+- **Nobody uses Jess before first use**, the point set in the plan under "First use". Until then:
+  - Build each part once, in its final form, in the milestone that owns it. No stopgap, placeholder behaviour or temporary screen to make an earlier milestone usable: what can't be built properly yet is left out.
+  - No backward or forward compatibility: no shims, deprecated paths or data conversions. Change schemas, APIs and formats directly, and update every caller.
+  - Databases are disposable, so migrations may be rewritten or squashed.
+  - Security rules, tests and quality gates apply in full from the start.
 
 ### 4. Quality Gates
 
@@ -201,7 +206,7 @@ The spec's security rules are requirements, enforced in code and covered by test
 ### NEVER DO
 
 - Never commit or push without being asked.
-- Never edit a migration that has been released.
+- From first use on, never edit a migration that has been released.
 - Never record progress in the spec: it describes the target.
 
 ---

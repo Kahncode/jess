@@ -10,7 +10,7 @@ Everything is an **item**. Items connect by **contains** (parent/child), **block
 |---|---|
 | status | not started, planned, in progress, waiting, done (+ paused, dropped for projects) |
 | priority | urgent, high, medium, low — its own field; nothing outranks it implicitly |
-| owner | me, Jess, together, waiting on someone (with who/what/nudge date) |
+| owner | me, Jess, together: who does the work, also once a wait ends |
 | done state | finite or ongoing |
 | due date | a real deadline (external, never invented) |
 | estimate | expected effort in minutes; sets block length |
@@ -37,7 +37,13 @@ Body holds substance (research, drafts, links); comments hold the shared log bet
 
 Jess's behaviour follows facets, not type names: measure → tracked (script where possible, derived from tasks, or asked in review); review rhythm → appears in that review; when → scheduler; children → progress rolls up. UX can still show each type its own way.
 
-**Body vs update log.** The body is the current truth about the item and gets rewritten. The update log is append-only history: status changes, progress notes, comments from you and Jess.
+**Waiting** is a status, never an owner. It comes with who you're waiting on, for what, and when to chase. The owner stays who it was, so when the wait ends it's clear who continues.
+
+**Dropping.** Drop is the only way to get rid of an item; there is no delete. A dropped item leaves your lists with everything under it, and can be brought back.
+
+**Finishing a project.** Marking a project done while tasks are open asks first: "3 tasks are still open", with "Drop them" or "Keep the project open", so nothing is planned for a finished project. Finishing its last task never finishes the project by itself: more may still come.
+
+**Body vs update log.** The body is the current truth about the item and gets rewritten. The update log is append-only history: status changes, progress notes, comments from you and Jess. If the body changed while you were editing it, your save is held and you see both versions.
 
 **Proposals and validation.** New work comes from three sources: Jess's own breakdowns and plans, extraction from outside content (email, documents, meetings), and suggestions from patterns. Creating items follows the trust ladder per source and kind: e.g. Jess's breakdown of a project you gave is added directly with "added 8 tasks · undo"; items extracted from outside content start as **candidates** (no slot or priority) until confirmed [user-c §2]. Jess tracks accept / edit / reject rates per source and kind and proposes raising trust when you always accept. Items that originate from outside content stay marked as such and can never trigger an effect without approval, whatever their trust level.
 
@@ -47,7 +53,14 @@ Jess's behaviour follows facets, not type names: measure → tracked (script whe
 
 - **A space separates accounts and rules**, nothing more. Realistically two: **Work** and **Personal**. A space has its own connected accounts (work Google vs personal Gmail, your Slack), its own windows and its own trust settings.
 - **Spaces keep things tidy, they are not walls.** Jess sees everything across spaces: one briefing, one plan, one search, one brain. Personal items are planned with personal accounts and rules, work items with work ones; views filter by space.
+- **A task is always in its project's space.** Moving a project to another space moves everything in it. Links such as "blocks" work across spaces. A space can be removed only once it's empty; Remove offers to move everything in it to another space, finished and dropped items included.
 - **Clients are projects** inside Work, not spaces. **Life areas** (home, couple, health, fashion) are **labels**.
+- **Labels come from you, or from Jess with your yes.** There is no list to fill in first:
+  - **You** add a label on any item, by picking one or typing a new name. The life areas picked in onboarding are the first ones.
+  - **You can ask Jess** to create, rename, merge or remove labels, and to label items. It does what you asked at once, with undo.
+  - **Jess labels the items it adds** with labels you already have.
+  - **Jess suggests a new label** when at least three open items share a life area that none of your labels covers: one Inbox card, with the items that would get it, and never a notification. A label you decline isn't suggested again.
+  - Settings lists them, to rename or remove. Removing a label leaves its items as they are.
 - **Confidentiality is a general rule, not a setting** (§18): your private data is treated as confidential by default, and Jess never sends material to a recipient it isn't meant for. Nothing needs marking.
 - **Shared by default:** skills, knowledge and rules apply everywhere unless limited to one space.
 - Working agreement and method: global defaults, optionally overridden per space.

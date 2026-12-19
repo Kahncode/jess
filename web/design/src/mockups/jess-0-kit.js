@@ -69,5 +69,5 @@ const J = (() => {
     event.target.closest('[data-scope]').querySelectorAll('[data-word]').forEach(r => { r.hidden = !r.dataset.word.toLowerCase().includes(words); });
   });
   const pages = {};
-  return { from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
+  return { applyFilters, from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
 })();

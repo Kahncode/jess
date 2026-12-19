@@ -6,7 +6,7 @@
   Plan.items = () => ({
     'Compare boiler quotes': {
       kind: 'task', parent: 'Home repairs', state: ['', 'Planned, moved three times'], owner: 'You',
-      facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['Waiting on', 'Mr. Brandt, for access'], ['Where', 'Home'], ['Holds up', 'Book the installer'], ['Priority', 'Medium'], ['Label', 'Home']],
+      facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['After', 'Boiler access'], ['Where', 'Home'], ['Holds up', 'Book the installer'], ['Priority', 'Medium'], ['Label', 'Home']],
       docBy: 'Jess, Thu 10/12',
       doc: `Two quotes are in, and they are closer than they look: the first leaves out taking the old boiler away. <span class="sure claimed">The old one is from 2004</span>, so it needs replacing this winter.
 
@@ -29,7 +29,7 @@
     },
     'Northwind workshop': {
       kind: 'project', parent: 'Work', state: ['active', 'In progress'], owner: 'You, with Jess',
-      facts: [['Due', '14/01/27, the day of the workshop'], ['Room', '5 days'], ['This week', '4 h of 8 h'], ['Can happen', can(['on', 'on', 'on', 'on', 'on', '', ''], 'Work hours, mornings first')], ['Waiting on', 'Northwind, for the room'], ['Priority', 'High']],
+      facts: [['Due', '14/01/27, the day of the workshop'], ['Room', '5 days'], ['This week', '4 h of 8 h'], ['Can happen', can(['on', 'on', 'on', 'on', 'on', '', ''], 'Work hours, mornings first')], ['Priority', 'High']],
       docBy: 'You and Jess, today 10:31',
       doc: 'A half-day workshop for 20 people on 14/01/27. The outline is done. Slides come next, then a run-through in the first week of January.\n\n- They want two breaks, not one\n- The room needs a second screen',
       progress: { part: 33, text: '3 of 9 tasks done, 14 h left', note: '2 tasks added this week. It still fits, with 5 days of room.' },

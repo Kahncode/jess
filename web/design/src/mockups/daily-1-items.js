@@ -48,10 +48,26 @@ DAILY.INBOX = (() => {
     { key: 'expired', group: 'No rush', ic: 'history', title: "The note to the ski hotel wasn't sent", gist: 'The approval expired at 08:00', main: expired,
       context: part('The draft', quote('To the ski hotel', 'Hello, could we check in at noon on 03/02? Our train arrives early.')) + rule('every email') + work('asked yesterday 21:40<br>no answer by 08:00<br>draft kept in Ski week') },
   ];
+  /* Cards that come only at some moments: each is the first entry of its own state. */
+  const update = approvalCard({
+    title: 'Install this update', foot: 'No answer means it waits. The next version asks again.', options: ['Install it tonight', 'Skip this version'],
+    rows: [['Version', '0.15.0. You have 0.14.0'], ['From', "Jess's own releases, signature checked"], ['When', 'Tonight, 03:00. About 2 min away'], ['If it fails', 'Back to 0.14.0, nothing lost']],
+  });
+  const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Notes, tasks and routines come over, and you review all of it first.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
+  const MOMENTS = {
+    'An update': { key: 'update', group: 'Today', ic: 'install', title: 'Install this update', gist: 'Version 0.15.0', right: 'Tonight', main: update,
+      context: part('What changed', '<ul class="d-news"><li>Bring things from another assistant</li><li>The week opens faster</li><li>Fixed: a moved routine could show twice</li></ul>') + '<p class="small muted" data-from="fixed">You asked me to ask first. <button class="d-link" data-go="settings:Updates">Change that</button></p>' },
+    'Something new': { key: 'feature', group: 'No rush', ic: 'plus', title: 'Bring your things from another assistant?', gist: 'New in 0.15.0', right: '', main: feature,
+      context: part('What happens', facts([['Takes', 'About 10 min'], ['You need', 'The file your other assistant makes'], ['If you skip', 'It stays in Settings. I won\'t ask again']])) },
+    'A new label': { key: 'label', group: 'No rush', ic: 'plus', title: 'A label for the garden?', gist: '4 tasks would get it', right: '', main: question({ q: 'Do you want a Garden label?', why: "4 of your tasks are about the garden, and none of your labels fit.", options: ['Add the label', 'No label for this'], by: 'No rush' }),
+      context: part('What would get it', list([['Order seeds for spring', 'Personal'], ['Fix the garden gate', 'Home repairs'], ['Ask about the hedge', 'Home repairs'], ['Prune the apple tree', 'Personal']])) },
+  };
   const LINES = {
+    'Install it tonight': ['0.15.0 tonight at 03:00'], 'Skip this version': ["Skipped 0.15.0. I'll ask about the next one."], 'Set it up': ['Opening the first step'], 'Skip for now': ["Skipped. It's in Settings when you want it."],
+    'Add the label': ['Garden added, on 4 tasks'], 'No label for this': ["No label. I won't suggest Garden again."],
     'Thursday 17/12, 16:30': ['Dentist on Thursday at 16:30. The reply to them is ready.'], 'Tuesday 29/12, 09:00': ['Dentist on Tuesday 29/12 at 09:00. The reply to them is ready.'],
     Reconnect: ['Drive is back. Taxes 2026 goes on.'], 'Remind me tomorrow': ["I'll remind you tomorrow at 09:00"], 'Keep them': ['Added to 3 projects'], 'Skip all': ['Nothing added. The transcript stays.'],
     'Ask me again': ['Ready to send. Open it when you like.'], 'Let it go': ['Let go. The draft stays in Ski week.'],
   };
-  return { ITEMS, LINES };
+  return { ITEMS, LINES, MOMENTS };
 })();

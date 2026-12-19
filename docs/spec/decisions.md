@@ -194,6 +194,27 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* no Tailwind at all; utilities for everything, as in fact; a component library.
 *Became:* [tech §1.11], [DESIGN.md](../design/DESIGN.md), Themes.
 
+## Building (19/12/26)
+
+**D52. Nobody uses Jess before a set point in the plan, and nothing is built to make it usable earlier.** Until first use, each part is built once, in its final form, with no stopgaps, no compatibility code and no data worth keeping.
+*Why:* the whole spec is already broken into milestones. Making each one usable on its own would add temporary behaviour that a later milestone has to remove, and worse code.
+*Rejected:* the owner living on their own instance from M1.
+*Became:* [AGENTS.md](../../AGENTS.md), Critical Rules, section 3, and [the plan](../plan/00-implementation-plan.md), First use.
+
+## Data (19/12/26)
+
+**D53. A change can be undone only while nothing in it has changed since.** All of it goes back, or nothing does.
+*Why:* undo is what makes it safe for Jess to act without asking, but merging old values into newer edits is a source of bugs. One comparison in the command layer covers every feature.
+*Rejected:* restoring only the untouched part; an undo stack with redo (Jess and the user change things at the same time, so "the last action" isn't one sequence); no undo.
+*Became:* [tech §2.7].
+
+## Access (19/12/26)
+
+**D54. Sign in with a passkey, and get back in with a command on the server.** Once per device, and again to confirm serious things. To be judged in practice after first use.
+*Why:* Tailscale alone would let any program on a connected device read mail and answer approvals. Whoever controls the server already controls everything, so `jess setup-code` gives no new power, and there is one secret less to keep.
+*Rejected:* trusting the tailnet with no sign-in; a password; recovery codes.
+*Became:* [tech §1.9].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

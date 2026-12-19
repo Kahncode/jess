@@ -36,7 +36,7 @@
   const edit = '<button class="btn sm">Edit</button>';
   const rows = list => `<div class="p-sources">${list.map(source).join('')}</div>`;
   const PARTS = {
-    doc: it => (it.doc ? section('Notes', 'jess', `<div class="p-doc">${Plan.markdown(it.doc)}</div>`, `<span class="small muted">${it.docBy}</span>${edit}`) : '<button class="p-adddoc" data-from="fixed">Write a note, or ask me to</button>'),
+    doc: it => (it.conflict ? Plan.conflict() : it.doc ? section('Notes', 'jess', `<div class="p-doc">${Plan.markdown(it.doc)}</div>`, `<span class="small muted">${it.docBy}</span>${edit}`) : '<button class="p-adddoc" data-from="fixed">Write a note, or ask me to</button>'),
     progress: ({ progress: p }) => (p ? `<section class="p-section" data-from="fixed"><div class="p-big"><span class="meter"><i style="width:${p.part}%"></i></span><span class="num">${p.text}</span></div><p class="small muted">${p.note}</p></section>` : ''),
     chart: it => (it.chart ? section('Progress', 'fixed', chart(it.chart)) : ''),
     tasks: it => (it.tasks ? section('Next tasks', 'setup', `<div>${it.tasks.map(taskRow).join('')}</div>`, '<a class="small" href="#projects">All tasks</a><a class="small" href="#timeline">Timeline</a>') : ''),
@@ -51,7 +51,7 @@
   function actions(it) {
     const [ic, first, second] = ACT[it.kind], hers = it.owner === 'Jess';
     const main = hers ? '' : `<button class="btn ${it.kind === 'task' ? 'primary' : ''}">${icon(ic)}${first}</button>${second ? `<button class="btn">${second}</button>` : ''}`;
-    return `<div class="row" data-from="fixed">${main}<button class="btn">${icon('chat')}Talk</button><button class="btn p-square" aria-label="More">${icon('more')}</button></div>`;
+    return `<div class="row" data-from="fixed">${main}<button class="btn">${icon('chat')}Talk</button><button class="btn p-square" aria-label="More" data-more="menu" aria-expanded="${it.more === 'menu'}">${icon('more')}</button></div>${Plan.more(it)}`;
   }
   const head = (it, name, mode) => `<div class="p-itemhead"><div class="row"><a class="small p-crumb" href="#projects">${mode === 'pane' ? '' : icon('left')}${it.parent}</a>${mode === 'pane' ? '<span class="grow"></span><a class="small p-open" href="#item">Open page</a>' : ''}</div>${mode === 'pane' ? `<h2 class="p-panetitle">${name}</h2>` : `<h1>${name}</h1>`}<div class="small">${Plan.dot(...it.state)}</div></div>`;
 
@@ -77,15 +77,23 @@
     };
     root.querySelectorAll('[data-page]').forEach(draw);
     root.onclick = event => {
-      const b = event.target.closest('[data-jess]'), holder = event.target.closest('[data-page]');
-      if (!b || !holder) return;
-      DO[b.dataset.jess](Plan.find(holder.dataset.page, store), Number(b.dataset.at));
+      const b = event.target.closest('[data-jess]'), more = event.target.closest('[data-more]'), label = event.target.closest('[data-label]'), holder = event.target.closest('[data-page]');
+      if (!holder || (!b && !more && !label)) return;
+      const it = Plan.find(holder.dataset.page, store);
+      if (b) DO[b.dataset.jess](it, Number(b.dataset.at));
+      else if (label) Plan.label(it, label.dataset.label || holder.querySelector('[data-new-label]').value.trim());
+      else if (more.dataset.more === 'kept') it.conflict = false;
+      else {
+        it.more = more.dataset.more === it.more ? '' : more.dataset.more;
+        if (it.more === 'waiting') it.state = ['', 'Waiting on Mr. Brandt, for access to the cellar'];
+      }
       root.querySelectorAll(`[data-page="${CSS.escape(holder.dataset.page)}"]`).forEach(draw);
     };
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -95,6 +103,8 @@
     ready(root, state) {
       const store = Plan.items();
       if (state === 'Jess paused') store[PAGES[state]].jess.paused = true;
+      store[PAGES[state]].more = MORE[state];
+      store[PAGES[state]].conflict = state === 'Notes changed elsewhere';
       Plan.pages(root, store);
     },
   });
