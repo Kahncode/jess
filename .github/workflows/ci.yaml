@@ -129,8 +129,10 @@ jobs:
         run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
       - name: A file written from a jess container belongs to the configured user, and its group can write it
         run: |
+          # `exec` starts a new process, outside `python -m jess`: it writes with the umask of the running Jess process
+          # (PID 1), so the test checks the umask Jess really runs with
           for service in api worker; do
-            $COMPOSE exec -T "$service" python -c "open('/srv/jess/data/written-by-$service', 'w').write('x')"
+            $COMPOSE exec -T "$service" python -c "import os, re; os.umask(int(re.search(r'Umask:\s*([0-7]+)', open('/proc/1/status').read())[1], 8)); open('/srv/jess/data/written-by-$service', 'w').write('x')"
             owner=$(stat -c '%u:%g %A' "$JESS_ROOT/data/written-by-$service")
             echo "$service: $owner"
             [ "$owner" = "$(id -u):$(id -g) -rw-rw-r--" ] || { echo "$service: wrong owner or mode" >&2; exit 1; }
