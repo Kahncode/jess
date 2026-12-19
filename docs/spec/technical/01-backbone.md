@@ -138,7 +138,7 @@ Granted per run, checked three times:
 - **If the rollback fails too**, Jess stays stopped and keeps the snapshot; `jess status` says what happened and how to recover.
 - **Cleanup** after each healthy update: the current and previous images and the last 3 snapshots stay; older ones and failed releases are deleted. Only Jess's own images are touched. Container logs have a size limit.
 - **When:** nightly by default; a setting checks more often, and `jess update` installs the latest release at once.
-- **Releasing:** a "Release" workflow picks the next version, writes the notes and waits for the owner's approval. Only that workflow can create version tags.
+- **Releasing:** a "Release" workflow picks the next version, writes the notes and waits for the owner's approval, then creates the version tag with its own `GITHUB_TOKEN`. A published `v*` tag can't be moved or deleted (a tag ruleset, no bypass); servers trust the image's signature, never a tag (D52).
 - In ask mode, the updater waits for your approval in the app.
 - **Migrations are expand/contract** (add first, remove one release later), so the previous image runs on the migrated database and you can go back by hand later without losing data. **This starts at 1.0** (D42); before that, going back means restoring a snapshot. Migrations are tested up and down from the first one.
 - **PostgreSQL:** minor versions ship with Jess releases; a major upgrade is never automatic.

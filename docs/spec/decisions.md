@@ -194,6 +194,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* no Tailwind at all; utilities for everything, as in fact; a component library.
 *Became:* [tech §1.11], [DESIGN.md](../design/DESIGN.md), Themes.
 
+**D52. The Release workflow creates version tags with its own token; nothing restricts who creates one.** (19/12/26) The `v*` tag ruleset restricts updates and deletions only, with no bypass, and the workflow tags with its `GITHUB_TOKEN`.
+*Why:* a server installs an image only when its signature names the release workflow on `main` (D41), so a tag made by hand can't make a server install anything; at worst it adds a wrong release entry or skews the next computed version. On a repository owned by a personal account, a ruleset that restricts creations can't name the GitHub Actions identity in its bypass list, so keeping "only the workflow creates tags" needs a GitHub App with a private key to keep, for little gain on a repository whose only writer is the owner.
+*Rejected:* a release GitHub App in the ruleset's bypass list; the owner's fine-grained token (a long-lived secret that acts as the owner, and the bypass would let the owner tag by hand anyway).
+*Became:* [tech §1.10], [releasing.md](../guides/releasing.md).
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).
