@@ -28,3 +28,16 @@ export function Button({
     </button>
   );
 }
+
+/** A quiet action in a line of text, such as Back: a button that reads as a link. */
+export function LinkButton({
+  children,
+  type = "button",
+  ...rest
+}: Omit<ComponentProps<"button">, "className">) {
+  return (
+    <button type={type} className="link" {...rest}>
+      {children}
+    </button>
+  );
+}

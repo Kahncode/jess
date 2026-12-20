@@ -8,6 +8,9 @@ Run Jess's production Compose stack (deploy/compose.yaml) on this machine, as a 
 The folder (`--root`, default .tmp/jess) stands in for /srv/jess (tech §1.13), set up as the installer will: the
 shared folders with the setgid bit, random passwords in config/secrets/, and config/.env with your own UID and GID,
 so the files Jess writes are yours. An existing password is kept, so the database keeps working; .env is rewritten.
+
+Jess's address (`--address`) is http://localhost:8080 by default: passkeys made there work only from that address, and
+`jess doctor --security` fails on it, as it isn't HTTPS. CI passes an HTTPS one.
 """
 
 import argparse
@@ -22,6 +25,7 @@ REPO = Path(__file__).resolve().parent.parent
 COMPOSE_FILE = REPO / "deploy" / "compose.yaml"
 DEFAULT_ROOT = REPO / ".tmp" / "jess"
 DEFAULT_IMAGE = "jess:local"
+DEFAULT_ADDRESS = "http://localhost:8080"
 
 # Shared folders: setgid, so new files get the group; owner and group read and write; nothing for others (tech §1.14)
 SHARED_FOLDERS = ("data", "backups", "workspaces")
@@ -35,7 +39,7 @@ SECRETS_MODE = 0o700
 SECRETS = {"db_owner_password": 0o444, "db_app_password": 0o444, "updater_token": 0o400}
 
 
-def prepare(root: Path, image: str) -> Path:
+def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
     """Create what's missing under the root folder, and write config/.env. Returns the .env file."""
     for name, mode in [*((name, SHARED_MODE) for name in SHARED_FOLDERS), ("db", DB_MODE), ("config", CONFIG_MODE)]:
         _folder(root / name, mode)
@@ -48,7 +52,9 @@ def prepare(root: Path, image: str) -> Path:
         path.chmod(mode)
     env_file = root / "config" / ".env"
     env_file.write_text(
-        f"JESS_ROOT='{root}'\nJESS_UID={os.getuid()}\nJESS_GID={os.getgid()}\nJESS_IMAGE={image}\n", encoding="utf-8"
+        f"JESS_ROOT='{root}'\nJESS_UID={os.getuid()}\nJESS_GID={os.getgid()}\nJESS_IMAGE={image}\n"
+        f"JESS_ADDRESS={address}\n",
+        encoding="utf-8",
     )
     env_file.chmod(0o640)
     return env_file
@@ -76,12 +82,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=["prepare", "up", "down"])
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="Jess's folder (default: %(default)s)")
     parser.add_argument("--image", default=DEFAULT_IMAGE, help="the image's tag (default: %(default)s)")
+    parser.add_argument("--address", default=DEFAULT_ADDRESS, help="Jess's address (default: %(default)s)")
     parser.add_argument("--no-build", action="store_true", help="use the image as it is, without building it")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     if args.command == "down":
         return run(compose(root / "config" / ".env", "down"))
-    env_file = prepare(root, args.image)
+    env_file = prepare(root, args.image, args.address)
     if args.command == "prepare":
         print(
             f"Prepared {args.root}. Start the stack with:\n  {shlex.join(compose(env_file, 'up', '--detach', '--wait'))}"

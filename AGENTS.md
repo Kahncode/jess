@@ -97,6 +97,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess worker`: the job worker.
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
+- `uv run python -m jess setup-code`: a setup code, to create a passkey in development at <http://localhost:5173> (Use a code). On a server, `sudo jess setup-code` runs it in the `api` container.
 - `sudo uvx --from 'git+https://github.com/Kahncode/jess@vX.Y.Z#subdirectory=host' jess install [--dry-run]`: on a server, review it and install that release ([docs/guides/installing.md](docs/guides/installing.md)). Linux only, as root; never run it on your own machine.
 - `sudo jess update [--rollback]` and `sudo jess status`: on a server, install the newest release now (held until healthy, rolled back with the snapshot otherwise), and show the release, the last update and the pause ([docs/as-built/updater.md](docs/as-built/updater.md)). A systemd timer runs `jess update` nightly. Linux only, as root.
 - `pnpm --dir web dev`: the web app on <http://localhost:5173>, reloading on change, with the API's addresses forwarded to the API on port 8080. The component gallery is at <http://localhost:5173/gallery>.
@@ -104,7 +105,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
 
-- `uv run scripts/stack.py up`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, passwords in `config/secrets/`, `config/.env` with your UID and GID), build the image and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>) and the worker, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
+- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the image and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>) and the worker, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
 - On a server, the same stack: `docker compose --env-file /srv/jess/config/.env -f deploy/compose.yaml up --detach --wait`.
 
 **Check** (CI runs all of them, behind the single required check `ci-ok`)

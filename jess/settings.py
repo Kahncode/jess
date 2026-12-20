@@ -2,7 +2,7 @@ from functools import cache
 from pathlib import Path
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, HttpUrl, field_validator, model_validator
 
 from shared.core.config import DatabaseSettings, Section, Settings
 
@@ -44,6 +44,26 @@ class WorkerSettings(Section):
 class WebSettings(Section):
     # The built web app (`web/dist`), served by the API. None in development, where Vite serves it
     dist: Path | None = None
+    # Jess's address, as the browser shows it: `https://<server>.<tailnet>.ts.net` on a server, from JESS_ADDRESS in
+    # config/.env, which the installer writes. Passkeys are bound to it, and the API refuses a write from any other
+    # origin (tech §1.9). None: the API doesn't start
+    address: HttpUrl | None = None
+
+    @field_validator("address")
+    @classmethod
+    def _an_origin(cls, address: HttpUrl | None) -> HttpUrl | None:
+        # An origin only: a path, a query or a user would never match the browser's
+        if address is not None and (address.path not in (None, "", "/") or address.query or address.username):
+            msg = "web.address is an origin only, such as https://jess.example.ts.net"
+            raise ValueError(msg)
+        return address
+
+    def origin(self) -> str:
+        """The address as browsers send it in `Origin`: scheme, host and a port other than the scheme's own."""
+        if self.address is None:
+            msg = "Set Jess's address: web.address (WEB__ADDRESS), JESS_ADDRESS in config/.env on a server"
+            raise RuntimeError(msg)
+        return str(self.address).rstrip("/")
 
 
 class JessSettings(Settings):

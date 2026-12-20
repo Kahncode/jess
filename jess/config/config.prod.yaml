@@ -21,6 +21,7 @@ worker:
   # Read by the container's health check: `python -m jess healthcheck worker`
   heartbeat_path: "/tmp/jess-worker-heartbeat"
 
-# The built web app, copied there by jess/Dockerfile
+# The built web app, copied there by jess/Dockerfile. Jess's address, `web.address`, is JESS_ADDRESS in config/.env,
+# which the installer writes: deploy/compose.yaml gives it to the API as WEB__ADDRESS
 web:
   dist: "/app/web"

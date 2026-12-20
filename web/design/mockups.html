@@ -154,6 +154,7 @@ h3 { font-size: 17px; line-height: 24px; }
 .btn.final { background: var(--status-failed); color: var(--on-failed); border-color: transparent; }
 .btn.sm { height: var(--control-small); padding: 0 10px; font-size: 14px; }
 .btn:disabled { opacity: 0.5; cursor: default; }
+.link { font: inherit; color: var(--accent-ink); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
 .btn, .opt, .check { transition: background var(--motion-color), border-color var(--motion-color), transform var(--motion-press) var(--ease-spring); }
 .btn:active, .opt:active { transform: scale(0.96); }
 .check:active { transform: scale(0.8); }
@@ -167,6 +168,11 @@ h3 { font-size: 17px; line-height: 24px; }
 
 /* Surfaces */
 .card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.warning { display: flex; gap: 10px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-soon) 50%, transparent); border-radius: var(--radius); background: color-mix(in oklab, var(--status-soon) 15%, var(--paper-raised)); }
+.warning .icon { margin-top: 4px; }
+.command { font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; overflow: auto; white-space: pre; margin: 0; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); min-height: var(--control); }
+.lines > .line:first-child { border-top: 0; }
 .floating { box-shadow: var(--shadow-popover); }
 .modal { box-shadow: var(--shadow-modal); }
 .outside { background: var(--paper-sunken); }

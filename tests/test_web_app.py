@@ -23,7 +23,8 @@ def dist(tmp_path: Path) -> Path:
 
 
 async def get(dist: Path, method: str, path: str) -> Response:
-    settings = JessSettings.load().model_copy(update={"web": WebSettings(dist=dist)})
+    loaded = JessSettings.load()
+    settings = loaded.model_copy(update={"web": WebSettings(dist=dist, address=loaded.web.address)})
     app = create_app(settings)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.request(method, path)
@@ -72,6 +73,21 @@ async def test_api_routes_win(dist: Path) -> None:
 
 
 def test_refuses_to_start_without_a_built_app(tmp_path: Path) -> None:
-    settings = JessSettings.load().model_copy(update={"web": WebSettings(dist=tmp_path)})
+    loaded = JessSettings.load()
+    settings = loaded.model_copy(update={"web": WebSettings(dist=tmp_path, address=loaded.web.address)})
     with pytest.raises(RuntimeError, match=r"web\.dist"):
         create_app(settings)
+
+
+def test_refuses_to_start_without_jess_address() -> None:
+    settings = JessSettings.load().model_copy(update={"web": WebSettings()})
+    with pytest.raises(RuntimeError, match=r"web\.address"):
+        create_app(settings)
+
+
+@pytest.mark.parametrize(
+    "address", ["https://jess.example.ts.net/app", "https://jess.example.ts.net?x=1", "https://a:b@jess.example.ts.net"]
+)
+def test_jess_address_is_an_origin_only(address: str) -> None:
+    with pytest.raises(ValueError, match="origin only"):
+        WebSettings.model_validate({"address": address})

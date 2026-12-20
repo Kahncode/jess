@@ -11,10 +11,10 @@ from starlette.responses import Response
 
 from jess.api.guard import CSRF_HEADER, public
 from jess.api.main import create_app
-from jess.api.sessions import SESSION_COOKIE, create_session, set_session_cookie
+from jess.api.sessions import SESSION_COOKIE, set_session_cookie
 from jess.db.database import Database
 from jess.settings import JessSettings
-from tests.conftest import ScratchDatabase, write_headers
+from tests.conftest import ADDRESS, ScratchDatabase, signed_in_token, write_headers
 
 
 @pytest.fixture
@@ -35,6 +35,11 @@ async def app(settings: JessSettings) -> AsyncIterator[FastAPI]:
     async def read_public() -> str:
         return "public"
 
+    @app.post("/api/tests/public")
+    @public
+    async def write_public() -> str:
+        return "public"
+
     yield app
     await app.state.database.close()
 
@@ -42,12 +47,12 @@ async def app(settings: JessSettings) -> AsyncIterator[FastAPI]:
 @pytest.fixture
 async def token(database: Database, user_id: UUID) -> str:
     async with database.transaction(user_id=user_id) as session:
-        return await create_session(session)
+        return await signed_in_token(session)
 
 
 def client(app: FastAPI, token: str | None = None) -> AsyncClient:
     cookies = {SESSION_COOKIE: token} if token else None
-    return AsyncClient(transport=ASGITransport(app=app), base_url="https://test", cookies=cookies)
+    return AsyncClient(transport=ASGITransport(app=app), base_url=ADDRESS, cookies=cookies)
 
 
 @pytest.mark.parametrize("signed_in", [False, True])
@@ -69,9 +74,22 @@ async def test_a_write_without_the_csrf_header_is_refused(app: FastAPI, token: s
     assert (response.status_code, response.json()["error"]) == (403, "csrf")
 
 
+@pytest.mark.parametrize("origin", [None, "https://elsewhere.example", "http://jess.test"])
+async def test_a_write_from_another_origin_is_refused(app: FastAPI, token: str, origin: str | None) -> None:
+    headers = write_headers()
+    del headers["Origin"]
+    if origin:
+        headers["Origin"] = origin
+    async with client(app, token) as api:
+        refused = [await api.post(path, headers=headers) for path in ("/api/tests/private", "/api/tests/public")]
+    assert [(r.status_code, r.json()["error"]) for r in refused] == [(403, "origin"), (403, "origin")]
+
+
 async def test_a_write_without_an_idempotency_key_is_refused(app: FastAPI, token: str) -> None:
     async with client(app, token) as api:
-        response = await api.post("/api/tests/private", headers={CSRF_HEADER: "1"})
+        headers = write_headers()
+        del headers["Idempotency-Key"]
+        response = await api.post("/api/tests/private", headers=headers)
     assert (response.status_code, response.json()["error"]) == (400, "idempotency_key")
 
 

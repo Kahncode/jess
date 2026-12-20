@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.api.admin import create_admin_app
 from jess.api.dependencies import Session
 from jess.api.main import create_app
-from jess.api.sessions import SESSION_COOKIE, create_session
+from jess.api.sessions import SESSION_COOKIE
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError
 from jess.db.user import create_user
@@ -23,7 +23,7 @@ from jess.jobs import defer, job
 from jess.jobs.queue import DATABASE_CONTEXT_KEY
 from jess.settings import AdminSettings, JessSettings
 from jess.worker.main import run_worker
-from tests.conftest import ScratchDatabase, write_headers
+from tests.conftest import ADDRESS, ScratchDatabase, signed_in_token, write_headers
 
 TOKEN = "updater token, not a real one"  # noqa: S105
 AUTHORIZED = {"Authorization": f"Bearer {TOKEN}"}
@@ -88,7 +88,7 @@ def client(app: FastAPI, token: str | None = None) -> AsyncClient:
 
     return AsyncClient(
         transport=ASGITransport(app=app),
-        base_url="https://test",
+        base_url=ADDRESS,
         cookies={SESSION_COOKIE: token},
         event_hooks={"request": [add_key]},
     )
@@ -100,7 +100,7 @@ async def token(paused_settings: JessSettings) -> str:
     database = Database(paused_settings.database)
     async with database.transaction() as session:
         await create_user(session)
-        token = await create_session(session)
+        token = await signed_in_token(session)
     await database.close()
     return token
 

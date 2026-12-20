@@ -36,13 +36,33 @@ It goes in this order, and stops with the reason at the first step that fails:
    - the two database passwords and the updater token, generated once into secret files;
    - the image `ghcr.io/kahncode/jess:<version>`, pulled, then **verified**: only an image signed by this repository's release workflow is accepted ([releasing](releasing.md#the-signature)). An image that fails is never started, nor anything copied out of it;
    - from the verified image, without starting it: `config/compose.yaml` and the files it mounts, and the host tools, installed into `/opt/jess/<version>/` with their locked dependencies and the repository's Python (`.python-version`). `/usr/local/bin/jess` points at them;
-   - `config/.env`, with the `jess` user's UID and GID and the image by digest;
+   - `config/.env`, with the `jess` user's UID and GID, the image by digest, and Jess's address, `https://<server>.<tailnet>.ts.net`, to which passkeys are bound;
    - the stack, started with `docker compose up --wait` until healthy;
    - the app's port served over HTTPS on the tailnet: `tailscale serve --bg --https=443 http://127.0.0.1:8080`. Never Funnel, never the admin port. If Funnel is on for port 443, or something else is served there, the installer stops.
 7. **Offers to add your login user** (the one who ran `sudo`) to the `jess` group, so you can read and edit the shared folders.
 8. **Offers to close public SSH**, if ufw opens it to anyone (below).
 9. **Turns on the updater:** the systemd service `jess-update.service`, run at every boot, and its timer `jess-update.timer`, nightly (below).
-10. **Runs `jess doctor --security`** and prints the app's address.
+10. **Runs `jess doctor --security`** and prints the app's address, with a setup code under it ([below](#signing-in-the-first-time)).
+
+## Signing in the first time
+
+The installer ends with the app's address and a setup code under it:
+
+```text
+Jess is at https://<server>.<tailnet>.ts.net, from your devices on the tailnet.
+Setup code: 4F7K-29QM
+It works once, for 15 minutes. Open https://<server>.<tailnet>.ts.net, choose Use a code, and type it to create a passkey.
+```
+
+Open the address on a device on your tailnet, choose **Use a code**, type the code, then **Create a passkey**: the device saves a passkey for Jess and you are signed in. Another device signs in with that passkey: synced by your password manager, or your phone's through **Use another**.
+
+The code works once, for 15 minutes, and stops working after five wrong tries. For a new one, run on the server:
+
+```sh
+sudo jess setup-code
+```
+
+It replaces the last code. It is also the way back in after losing every passkey, or after the server's name on the tailnet changed, which stops the existing passkeys from working (tech §1.9, D54). The code is printed only there: never logged, and stored only as a hash.
 
 ## The review
 
@@ -75,7 +95,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `data/`, `backups/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |
-| `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`; other lines you add are kept |
+| `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`; other lines you add are kept |
 | `config/compose.yaml`, `config/postgres/` | `root:root` | `644` | from the image |
 | `config/secrets/` | `root:root` | `700` | |
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
@@ -90,7 +110,7 @@ The vault, Syncthing and the backups come in later milestones.
 
 ## Running it again
 
-Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `backups/` or `workspaces/`. When there was nothing to change, it says so.
+Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `backups/` or `workspaces/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
 
 ## Updates
 
@@ -120,11 +140,11 @@ How an update goes, and what it keeps: the [updater as built](../as-built/update
 | `--root PATH` | Jess's folder, `/srv/jess` by default |
 | `--image REPOSITORY` | another registry's copy of the image, `ghcr.io/kahncode/jess` by default. Its signature must still be the release workflow's |
 
-Exit codes: `0` when Jess runs and its self-check passes; `1` when the installer stopped, saying why, or the self-check found a failure; `2` for a usage error.
+Exit codes: `0` when Jess runs, its self-check passes and it printed a setup code; `1` when the installer stopped, saying why, the self-check found a failure, or no setup code could be made; `2` for a usage error.
 
 ## Secrets
 
-Generated passwords and the token are written straight into their files, and an auth key reaches `tailscale up` as `--auth-key=file:<path>`, from a file only root can read, deleted right after. None is printed, logged, or passed as a command's argument.
+Generated passwords and the token are written straight into their files, and an auth key reaches `tailscale up` as `--auth-key=file:<path>`, from a file only root can read, deleted right after. None is printed, logged, or passed as a command's argument. The setup code is printed by `jess setup-code` itself, straight to your terminal: the installer never holds it.
 
 ## How it is built and tested
 

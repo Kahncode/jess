@@ -46,6 +46,15 @@ class Container:
     ports: tuple[PublishedPort, ...] = ()
 
 
+@dataclass(frozen=True)
+class ApiRoute:
+    """A route of Jess's API under /api, as the app lists it (`python -m jess routes`)."""
+
+    method: str
+    path: str  # "/api/spaces/{space_id}"
+    public: bool  # declared open without a session
+
+
 class Host(Protocol):
     """What the checks read. Each method raises `FactUnavailableError` when it can't answer."""
 
@@ -65,6 +74,14 @@ class Host(Protocol):
 
     def containers(self, project: str) -> list[Container]:
         """The containers of a Compose project, running or not."""
+        ...
+
+    def api_routes(self, container: str) -> list[ApiRoute]:
+        """The API's routes under /api, from the app in this container."""
+        ...
+
+    def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
+        """The status a request gets, without following a redirect."""
         ...
 
 

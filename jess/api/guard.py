@@ -5,6 +5,8 @@ The guard of every route under `/api` (tech §1.9, §1.16).
   request's transaction then acts for the session's user (`jess.db.user`).
 - **CSRF:** a write (any method but GET, HEAD and OPTIONS) needs the `X-Jess-CSRF: 1` header, which another site
   can't send: the session cookie is SameSite=Strict too.
+- **Origin:** a write needs the `Origin` header browsers send, naming Jess's address (`web.address`): a request from
+  any other origin is refused, public routes included.
 - **Idempotency:** a signed-in write needs an `Idempotency-Key` (`jess.api.idempotency`). It runs in a transaction the
   guard opens, which the route's `Session` shares: the key and its response commit with the write. An answer of 400 or
   more rolls it back.
@@ -17,6 +19,7 @@ from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any
 
+from fastapi.routing import RouteContext, iter_route_contexts
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -45,11 +48,16 @@ def public[F: Callable[..., Any]](endpoint: F) -> F:
     return endpoint
 
 
-def _route_endpoint(scope: Scope) -> Callable[..., Any] | None:
-    for route in scope["app"].router.routes:
+def is_public(endpoint: Callable[..., Any] | None) -> bool:
+    return getattr(endpoint, _PUBLIC, False)
+
+
+def _matched_route(scope: Scope) -> RouteContext | None:
+    # Every route, those of included routers too
+    for route in iter_route_contexts(scope["app"].router.routes):
         match, _ = route.matches(scope)
         if match is Match.FULL:
-            return getattr(route, "endpoint", None) or route
+            return route
     return None
 
 
@@ -97,20 +105,24 @@ def _roll_back(response: Response) -> None:
 
 
 class ApiGuard:
-    def __init__(self, app: ASGIApp, *, updating: Callable[[], Response]) -> None:
+    def __init__(self, app: ASGIApp, *, origin: str, updating: Callable[[], Response]) -> None:
         self.app = app
+        # Jess's address, as browsers send it in `Origin`
+        self.origin = origin
         self.updating = updating
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        endpoint = _route_endpoint(scope) if scope["type"] == "http" and is_api(scope["path"]) else None
-        if endpoint is None:
+        route = _matched_route(scope) if scope["type"] == "http" and is_api(scope["path"]) else None
+        if route is None:
             await self.app(scope, receive, send)
             return
         request = Request(scope, receive)
         write = request.method not in SAFE_METHODS
         if write and request.headers.get(CSRF_HEADER) != CSRF_VALUE:
             response = _error(HTTPStatus.FORBIDDEN, "csrf", f"Writes need the {CSRF_HEADER} header")
-        elif getattr(endpoint, _PUBLIC, False):
+        elif write and request.headers.get("origin") != self.origin:
+            response = _error(HTTPStatus.FORBIDDEN, "origin", "Writes come only from Jess's own address")
+        elif is_public(route.endpoint):
             await self.app(scope, receive, send)
             return
         elif write:

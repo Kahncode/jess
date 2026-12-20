@@ -21,13 +21,15 @@ from httpx2 import ASGITransport, AsyncClient
 from psycopg import sql
 from pydantic import SecretStr
 from pytest_postgresql import factories
-from sqlalchemy import URL, create_engine, make_url, pool
+from sqlalchemy import URL, create_engine, insert, make_url, pool
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api.guard import CSRF_HEADER, CSRF_VALUE
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE, create_session
+from jess.db.access_tables import Passkey
 from jess.db.database import Database, sqlalchemy_url
-from jess.db.user import create_user
+from jess.db.user import create_user, require_user
 from jess.migrate import migration_config
 from jess.settings import JessSettings
 from shared.core.config import DatabaseSettings
@@ -40,6 +42,8 @@ OWNER = "jess_owner"
 OWNER_PASSWORD = "jess_owner_dev"  # noqa: S105
 APP = "jess_app"
 APP_PASSWORD = "jess_app_dev"  # noqa: S105
+# Jess's address in tests/config.yaml: the API's clients are there, and send it as their writes' Origin
+ADDRESS = "https://jess.test"
 
 postgresql_proc = factories.postgresql_proc(port=None)
 
@@ -139,17 +143,40 @@ async def user_id(database: Database) -> uuid.UUID:
 
 
 def write_headers(key: str | None = None) -> dict[str, str]:
-    """The headers of a write under /api: the CSRF header and an idempotency key, new unless given."""
-    return {CSRF_HEADER: CSRF_VALUE, "Idempotency-Key": key or str(uuid.uuid4())}
+    """
+    The headers of a write under /api, as a browser on Jess's page sends them.
+
+    Its origin, the CSRF header and an idempotency key, new unless given.
+    """
+    return {"Origin": ADDRESS, CSRF_HEADER: CSRF_VALUE, "Idempotency-Key": key or str(uuid.uuid4())}
+
+
+async def signed_in_token(session: AsyncSession) -> str:
+    """A session for the transaction's user, opened by a passkey stored for it, as signing in would."""
+    passkey_id = uuid.uuid7()
+    await session.execute(
+        insert(Passkey).values(
+            id=passkey_id,
+            user_id=await require_user(session),
+            credential_id=uuid.uuid4().bytes,
+            public_key=b"public key",
+            sign_count=0,
+            transports=[],
+            aaguid=uuid.UUID(int=0),
+            multi_device=False,
+            backed_up=False,
+        )
+    )
+    return await create_session(session, passkey_id)
 
 
 @pytest.fixture
 async def api(settings: JessSettings, database: Database, user_id: uuid.UUID) -> AsyncIterator[AsyncClient]:
     """A client of the API, signed in as the user, over HTTPS so the Secure cookie is sent."""
     async with database.transaction(user_id=user_id) as session:
-        token = await create_session(session)
+        token = await signed_in_token(session)
     app = create_app(settings)
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="https://test", cookies={SESSION_COOKIE: token}) as client:
+    async with AsyncClient(transport=transport, base_url=ADDRESS, cookies={SESSION_COOKIE: token}) as client:
         yield client
     await app.state.database.close()

@@ -16,10 +16,12 @@ if (!root) {
   throw new Error("missing #root element");
 }
 
+const queryClient = new QueryClient();
+
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={createAppRouter()} />
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={createAppRouter(queryClient)} />
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -5,6 +5,7 @@
 #   JESS_UID    the host `jess` user's UID and GID: the containers that write shared folders run as them
 #   JESS_GID
 #   JESS_IMAGE  the image of the API, the worker and the migrations
+#   JESS_ADDRESS  Jess's address, https://<server>.<tailnet>.ts.net: passkeys are bound to it (tech §1.9)
 #   JESS_APP_PORT, JESS_ADMIN_PORT  optional, the host ports on 127.0.0.1 (default 8080 and 8081)
 # and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token.
 #
@@ -93,6 +94,9 @@ services:
   api:
     <<: *jess
     command: ["api"]
+    environment:
+      # Passkeys are bound to it, and a write from another origin is refused (tech §1.9)
+      WEB__ADDRESS: ${JESS_ADDRESS:?set JESS_ADDRESS in config/.env}
     # The updater token authenticates the host updater on the admin port (tech §1.10)
     secrets: [db_app_password, updater_token]
     volumes: &shared-folders

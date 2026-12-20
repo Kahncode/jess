@@ -8,3 +8,8 @@ log_level: "debug"
 database:
   url: "postgresql://jess_app:jess_app_dev@localhost:5432/jess"
   owner_url: "postgresql://jess_owner:jess_owner_dev@localhost:5432/jess"
+
+# The app as you open it in development: Vite's server, which forwards the API's addresses (web/vite.config.ts).
+# Passkeys made here are bound to localhost
+web:
+  address: "http://localhost:5173"
