@@ -5,6 +5,7 @@ import { activityScreen } from "@/routes/activity/screen";
 import { useInboxCount } from "@/routes/inbox/data";
 import { inboxScreen } from "@/routes/inbox/screen";
 import { projectsScreen } from "@/routes/projects/screen";
+import { devices, keys, spaces, you } from "@/routes/settings/pages";
 import { themePage } from "@/routes/settings/theme-page";
 import { navigation } from "@/shell/navigation";
 import type { Screen, SettingsPage } from "@/shell/registry";
@@ -18,7 +19,7 @@ export const SCREENS = [
 
 // In the order of the Settings list (setup-settings.js): You, Spaces, Schedule rules, What I can do alone,
 // Connections, Notifications, Keys and formats, Theme, Tools and models, Devices, Updates
-export const SETTINGS_PAGES: readonly SettingsPage[] = [themePage];
+export const SETTINGS_PAGES: readonly SettingsPage[] = [you, spaces, keys, themePage, devices];
 
 export const NAVIGATION = navigation(SCREENS, SETTINGS_PAGES);
 

@@ -120,12 +120,14 @@ export interface LineProps {
   note?: ReactNode | undefined;
   /** A control or a value at its end. */
   end?: ReactNode | undefined;
+  /** On a phone, its end goes under it. */
+  wrap?: boolean | undefined;
 }
 
 /** One row of `Lines`. */
-export function Line({ main, note, end }: LineProps) {
+export function Line({ main, note, end, wrap }: LineProps) {
   return (
-    <div className="line">
+    <div className={wrap ? "line wrap" : "line"}>
       <span>
         {main}
         {note && (

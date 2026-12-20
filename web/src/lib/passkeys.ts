@@ -96,14 +96,14 @@ export function credentialJson(credential: PublicKeyCredential): Json {
   };
 }
 
-/** Options for a ceremony, or why there are none. */
-async function ceremony(
+/** Options for a ceremony, or why there are none. `T`: the answer, a `Ceremony` or a write's around one. */
+async function ceremony<T = Ceremony>(
   path: string,
   body?: unknown,
-): Promise<Ceremony | "refused" | "unreachable"> {
+): Promise<T | "refused" | "unreachable"> {
   try {
     const response = await write(path, body);
-    if (response.ok) return (await response.json()) as Ceremony;
+    if (response.ok) return (await response.json()) as T;
     return response.status >= 500 ? "unreachable" : "refused";
   } catch {
     return "unreachable";
@@ -160,6 +160,28 @@ export async function createPasskeyWithCode(code: string): Promise<SetupResult> 
     if (response.ok) return "signed-in";
     if (response.status >= 500) return "unreachable";
     return SETUP_ERRORS[(await errorCode(response)) ?? ""] ?? "refused";
+  } catch {
+    return "unreachable";
+  }
+}
+
+export type AddResult = "added" | "no-passkey" | "refused" | "unreachable";
+
+/** Add a passkey while signed in, such as a phone's or a security key. */
+export async function addPasskey(): Promise<AddResult> {
+  const started = await ceremony<{ value: Ceremony }>("/api/passkeys/options");
+  if (typeof started === "string") return started;
+  const { challenge_id, options } = started.value;
+  const publicKey = creationOptions(options);
+  const credential = await askDevice(() => navigator.credentials.create({ publicKey }));
+  if (!credential) return "no-passkey";
+  try {
+    const response = await write("/api/passkeys", {
+      challenge_id,
+      credential: credentialJson(credential),
+    });
+    if (response.ok) return "added";
+    return response.status >= 500 ? "unreachable" : "refused";
   } catch {
     return "unreachable";
   }

@@ -69,7 +69,7 @@ async def test_a_label_name_is_one_label_whatever_its_case_and_merging_keeps_eve
 
     assert same["id"] == health["id"]
     assert (taken.status_code, taken.json()["error"]) == (409, "label_name_taken")
-    assert [label["name"] for label in (await api.get("/api/labels")).json()] == ["Health"]
+    assert [(label["name"], label["items"]) for label in (await api.get("/api/labels")).json()] == [("Health", 3)]
     for task in (run, gym, walk):
         labels = (await api.get(f"/api/items/{task['id']}")).json()["labels"]
         assert [label["name"] for label in labels] == ["Health"]

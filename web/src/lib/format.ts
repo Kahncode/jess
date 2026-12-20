@@ -13,6 +13,11 @@ export function deviceTimeZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/** Every time zone the browser knows, by its IANA name: "Europe/Paris". */
+export function timeZones(): string[] {
+  return Intl.supportedValuesOf("timeZone");
+}
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -78,7 +83,23 @@ export class Formatter {
     if (days === -1) return "Yesterday";
     if (days === 1) return "Tomorrow";
     if (days > 1 && days < 7) return this.weekdays.format(when);
-    return this.year(when) === this.year(now) ? this.listDays.format(when) : this.date(when);
+    return this.year(when) === this.year(now) ? this.shortDay(when) : this.date(when);
+  }
+
+  /** A day in a list, with its weekday: Tue 22/12. */
+  shortDay(at: Date | string): string {
+    return this.listDays.format(new Date(at));
+  }
+
+  /** A time zone by its name and a city in it: "Central European Time (Paris)". */
+  zoneName(zone: string, at: Date = new Date()): string {
+    const parts = new Intl.DateTimeFormat(this.locale, {
+      timeZone: zone,
+      timeZoneName: "longGeneric",
+    }).formatToParts(at);
+    const name = parts.find((part) => part.type === "timeZoneName")?.value ?? zone;
+    const city = (zone.split("/").at(-1) ?? zone).replaceAll("_", " ");
+    return name === zone || name.includes(city) ? name : `${name} (${city})`;
   }
 
   /** The day and the time: Today 18:00, Thursday 16:30, Tue 22/12 09:00. */

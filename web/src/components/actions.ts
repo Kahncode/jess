@@ -86,6 +86,7 @@ export const ACTION_ICONS = {
   sort: "list",
   "choose-file": "file",
   confirm: "check", // Done, Keep, Use, Yes, Confirm, Allow, Save
+  "sign-out": "exit", // Sign out
 } as const satisfies Record<string, IconName>;
 
 export type Action = keyof typeof ACTION_ICONS;

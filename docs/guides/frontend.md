@@ -27,8 +27,8 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
-| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each |
-| `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context |
+| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/` |
+| `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
@@ -74,11 +74,11 @@ The navigation is built from `web/src/screens.ts`, so a screen is listed only on
 
 ## Adding a settings page
 
-A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. Settings joins Jess's menu with its first page.
+A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
 
 ## Shortcuts
 
-Screens name actions, never keys: `useShortcut("next", () => …)` (`web/src/shell/shortcut-registry.ts`) runs while the component is shown; the newest registration of an action wins. The actions and their default keys are `DEFAULT_KEYS` in `web/src/shell/keys.ts`; a new action gets its default there, unique. The user's own keys come from the settings (`shortcuts`) and win over the defaults. A letter matches the key's printed letter, a digit the digit row's place (so `1` needs no Shift on AZERTY), and a letter of another script falls back to the key's place. Nothing fires while typing in a field or with Ctrl, Alt or Cmd, and Enter on a focused button or link presses it rather than firing a shortcut. A button shows its key with `useShortcutKey(action)`, in a `<kbd>`, which a phone hides. Shortcuts register when the component commits, so a key pressed as soon as it shows already works.
+Screens name actions, never keys: `useShortcut("next", () => …)` (`web/src/shell/shortcut-registry.ts`) runs while the component is shown; the newest registration of an action wins. The actions and their default keys are `DEFAULT_KEYS` in `web/src/shell/keys.ts`; a new action gets its default there, unique. The user's own keys come from the settings (`shortcuts`) and win over the defaults. A letter matches the key's printed letter, a digit the digit row's place (so `1` needs no Shift on AZERTY), and a letter of another script falls back to the key's place. Nothing fires while typing in a field or with Ctrl, Alt or Cmd, and Enter on a focused button or link presses it rather than firing a shortcut. A button shows its key with `useShortcutKey(action)`, in a `<kbd>`, which a phone hides, and so does the frame when Settings turns keys on buttons off (`keys_shown`): only hidden, so a screen may still find a button by its key. Shortcuts register when the component commits, so a key pressed as soon as it shows already works.
 
 ## Live queries
 

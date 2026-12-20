@@ -9,6 +9,8 @@ export interface ButtonProps extends Omit<ComponentProps<"button">, "className">
   /** `primary`: one per screen. `delete`: outlined. `final`: filled, only to confirm what can't be undone. */
   variant?: "primary" | "delete" | "final" | undefined;
   small?: boolean | undefined;
+  /** Its icon alone, in a square: give it an `aria-label`, the verb a label would say. */
+  square?: boolean | undefined;
 }
 
 /** A button: its icon, then its label, a verb. */
@@ -16,11 +18,14 @@ export function Button({
   action,
   variant,
   small,
+  square,
   children,
   type = "button",
   ...rest
 }: ButtonProps) {
-  const className = ["btn", variant, small ? "sm" : undefined].filter(Boolean).join(" ");
+  const className = ["btn", variant, small ? "sm" : undefined, square ? "square" : undefined]
+    .filter(Boolean)
+    .join(" ");
   return (
     <button type={type} className={className} {...rest}>
       {action && <ActionIcon action={action} />}

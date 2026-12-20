@@ -11,6 +11,7 @@ from jess.api.written import Written
 from jess.commands.items.labels import (
     CreateLabel,
     LabelItem,
+    LabelListed,
     LabelName,
     LabelView,
     MergeLabels,
@@ -39,8 +40,8 @@ class Merge(BaseModel):
 
 
 @router.get("/labels")
-async def get_labels(session: Session) -> list[LabelView]:
-    """Every label, in use, suggested or declined, by name."""
+async def get_labels(session: Session) -> list[LabelListed]:
+    """Every label, in use, suggested or declined, by name, with how many items carry it."""
     return await list_labels(session)
 
 

@@ -1,8 +1,8 @@
 """
 Signing in (tech §1.9): a setup code or a passkey signs in; a signed-in device manages devices and passkeys.
 
-A setup code creates a passkey, a passkey signs in, and a signed-in device lists its devices and passkeys, adds a
-passkey, removes one, and signs out.
+A setup code creates a passkey, a passkey signs in, and a signed-in device lists its devices and passkeys, signs out
+any of them, adds a passkey, removes one, and signs out.
 
 Only the four routes that come before a session are `@public`: the options and the answer of signing in and of a
 setup code. They answer a refusal without raising, so what they wrote still commits: the challenge they used, and a
@@ -171,6 +171,15 @@ async def get_session(session: Session, request: Request) -> DeviceView:
 async def get_devices(session: Session, request: Request) -> list[DeviceView]:
     current = await current_session(session, request.cookies.get(SESSION_COOKIE))
     return await devices.list_devices(session, current)
+
+
+@router.delete("/devices/{device_id}", responses={HTTPStatus.NOT_FOUND: {"description": "No such device"}})
+async def sign_out_device(session: Session, request: Request, response: Response, device_id: UUID) -> Written[None]:
+    """Sign out a device, this one or another: its session ends at once, on the server."""
+    await devices.sign_out_device(session, device_id)
+    if await current_session(session, request.cookies.get(SESSION_COOKIE)) is None:
+        clear_session_cookie(response)
+    return Written(change_set_id=None, value=None)
 
 
 @router.get("/passkeys")

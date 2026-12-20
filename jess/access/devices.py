@@ -1,5 +1,5 @@
 """
-The devices signed in and the passkeys that sign in (tech §1.9), as Settings lists them, and removing a passkey.
+Devices and passkeys (tech §1.9): as Settings lists them, signing out a device, and removing a passkey.
 
 Removing a passkey removes the sessions it opened in the same statement (the foreign key cascades), so those devices are
 signed out at once. The database refuses to remove the last passkey (`jess_keep_one_passkey`), even when two removals
@@ -33,6 +33,13 @@ class PasskeyNotFoundError(NotFoundError):
 
     def __init__(self) -> None:
         super().__init__("No such passkey")
+
+
+class DeviceNotFoundError(NotFoundError):
+    code = "device_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("No such device")
 
 
 class DeviceView(BaseModel):
@@ -88,3 +95,12 @@ async def remove_passkey(session: AsyncSession, passkey_id: UUID) -> None:
         raise
     if not found:
         raise PasskeyNotFoundError
+
+
+async def sign_out_device(session: AsyncSession, device_id: UUID) -> None:
+    """End a session of the transaction's user: its token no longer signs in, and its live stream ends."""
+    removed = await session.execute(
+        delete(SignInSession).where(SignInSession.id == device_id).returning(SignInSession.id)
+    )
+    if removed.scalar_one_or_none() is None:
+        raise DeviceNotFoundError

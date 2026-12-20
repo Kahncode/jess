@@ -42,6 +42,11 @@ export const ShortcutContext = createContext<Registry | null>(null);
 // The user's keys, action → key, to show them on buttons
 export const KeysContext = createContext<Readonly<Record<string, string>>>({});
 
+/** Every action's key, the user's own and the defaults: action → key. */
+export function useKeys(): Readonly<Record<string, string>> {
+  return useContext(KeysContext);
+}
+
 /** The key of an action, as shown on its button: "1", "y". */
 export function useShortcutKey(action: ShortcutAction): string | undefined {
   return useContext(KeysContext)[action];

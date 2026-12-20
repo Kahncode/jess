@@ -35,7 +35,8 @@ export function resolveKeys(user: Readonly<Record<string, string>>): Record<stri
   return keys;
 }
 
-function normal(key: string): string {
+/** A key as shortcuts compare it: a letter whatever its case. */
+export function normal(key: string): string {
   return key.length === 1 ? key.toLowerCase() : key;
 }
 

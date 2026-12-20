@@ -23,6 +23,8 @@
 .btn.delete { color: var(--status-failed); border-color: color-mix(in oklab, var(--status-failed) 45%, transparent); }
 .btn.final { background: var(--status-failed); color: var(--on-failed); border-color: transparent; }
 .btn.sm { height: var(--control-small); padding: 0 10px; font-size: 14px; }
+.btn.square { width: var(--control); padding: 0; }
+.btn.sm.square { width: var(--control-small); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .link { font: inherit; color: var(--accent-ink); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
 .btn, .opt, .check { transition: background var(--motion-color), border-color var(--motion-color), transform var(--motion-press) var(--ease-spring); }
@@ -53,6 +55,12 @@
 .dot.done { background: var(--status-done); }
 .dot.active { background: var(--status-active); }
 .count { font-weight: 700; font-size: 13px; line-height: 20px; min-width: 20px; padding: 0 5px; border-radius: var(--radius); text-align: center; display: inline-block; margin-left: 6px; background: color-mix(in oklab, var(--status-soon) 42%, var(--paper)); color: var(--ink); }
+/* A switch (jess.css .j-switch): on is the accent; the touch area reaches 44 px */
+.switch { width: 36px; height: 22px; border: 1.5px solid var(--ink-muted); border-radius: var(--radius-mark); background: var(--paper-sunken); position: relative; cursor: pointer; padding: 0; flex: none; }
+.switch::before { content: ""; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px; border-radius: 2px; background: var(--ink-muted); transition: transform var(--motion-color); }
+.switch::after { content: ""; position: absolute; inset: -12px -5px; }
+.switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"]::before { transform: translateX(14px); background: var(--on-accent); }
 .seg { display: inline-flex; flex-wrap: wrap; background: var(--paper-sunken); border-radius: var(--radius); padding: 3px; gap: 2px; }
 .seg button { font: 500 14px/1 var(--font-body); border: 0; background: none; color: var(--ink-muted); border-radius: var(--radius-mark); height: 28px; padding: 0 10px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--paper-raised); color: var(--ink); box-shadow: var(--shadow-pressed); }
