@@ -8,12 +8,14 @@ is read-only, every transaction is, and a write raises `JessIsUpdatingError`.
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from uuid import UUID
 
 from pydantic import SecretStr
 from sqlalchemy import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from jess.db.pause import JessIsUpdatingError, apply_pause, refused_as_read_only
+from jess.db.user import set_user
 from shared.core.config import DatabaseSettings
 
 # Connections are checked before use and replaced every 15 minutes, so a restarted PostgreSQL is reconnected to
@@ -43,9 +45,13 @@ class Database:
         self._sessions = async_sessionmaker(self.engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def transaction(self, *, ignore_pause: bool = False) -> AsyncIterator[AsyncSession]:
+    async def transaction(
+        self, *, user_id: UUID | None = None, ignore_pause: bool = False
+    ) -> AsyncIterator[AsyncSession]:
         """
         A session in a transaction, committed at the end of the block and rolled back if it raises.
+
+        `user_id` is the user it acts for (`jess.db.user`): without one, it sees and writes no user's rows.
 
         `ignore_pause` is for the worker's tick and the admin API's own state only: every other transaction, each
         request's and each job's, is read-only during an update.
@@ -54,6 +60,8 @@ class Database:
             async with self._sessions() as session, session.begin():
                 if not ignore_pause:
                     await apply_pause(session)
+                if user_id is not None:
+                    await set_user(session, user_id)
                 yield session
         except Exception as error:
             if refused_as_read_only(error):

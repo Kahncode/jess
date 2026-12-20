@@ -6,7 +6,7 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 
 | Folder | What it is | May import |
 | --- | --- | --- |
-| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
+| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
 | `shared/` | The library under the app: settings, logging, request IDs, the event loop. | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
 
@@ -42,7 +42,7 @@ Two PostgreSQL accounts per instance (§1.11, §2.1):
 | `jess_owner` | `python -m jess migrate` only (`database.owner_url`) | owns the database, its schema and every table |
 | `jess_app` | the API and the worker (`database.url`) | read and write rows; create, alter or drop nothing, not even a temporary table |
 
-Both exist before the first migration: [dev/postgres/10-roles.sql](../../dev/postgres/10-roles.sql) creates them with development passwords, and [20-database.sql](../../dev/postgres/20-database.sql) the `jess` database owned by `jess_owner`. The first migration then revokes everything `PUBLIC` had, and grants `jess_app` the rows of every table the owner creates from then on (`ALTER DEFAULT PRIVILEGES`). Row-level security on `jess_app` comes with the `users` table, in M1.
+Both exist before the first migration: [dev/postgres/10-roles.sql](../../dev/postgres/10-roles.sql) creates them with development passwords, and [20-database.sql](../../dev/postgres/20-database.sql) the `jess` database owned by `jess_owner`. The first migration then revokes everything `PUBLIC` had, and grants `jess_app` the rows of every table the owner creates from then on (`ALTER DEFAULT PRIVILEGES`). Row-level security keeps `jess_app` to the rows of one user ([User data](#user-data-and-row-level-security)).
 
 ## Sessions and transactions
 
@@ -50,10 +50,65 @@ One transaction per unit of work: a request or a job. It commits when the work e
 
 - **Routes** take a `Session` (`jess/api/dependencies.py`). FastAPI opens the transaction before the route and ends it when the route returns, before the response is sent: a client never sees a success whose commit failed. Raising, `HTTPException` included, rolls it back. Never call `commit()` or `rollback()` in a route.
 - **Jobs** get their session as their first argument (below).
-- **Elsewhere** (the tick, a script): `async with database.transaction() as session:`, from `jess.db.database.Database`.
+- **Elsewhere** (the tick, a script): `async with database.transaction() as session:`, from `jess.db.database.Database`; `transaction(user_id=...)` acts for that user.
 - Every transaction is under the [update pause](#update-pause). Only the worker's tick and the admin API's own state pass `transaction(ignore_pause=True)`: never add another.
 - Sessions are SQLAlchemy 2 `AsyncSession`s on psycopg 3, the only driver. A URL may name any driver: `sqlalchemy_url` and `libpq_url` set the one each library needs. Objects stay usable after the commit (`expire_on_commit=False`).
-- Models are in `jess/db/models.py`, with fixed constraint names. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
+- Models are in `jess/db/models.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
+
+## User data and row-level security
+
+Every table with a `user_id` is under row-level security (§2.1): the app account sees and writes only the rows of the user its transaction acts for, and none while it acts for nobody. The user is set once per transaction (`jess.db.user`): for a request under `/api`, from its sign-in session; for a job, from the transaction that queued it; elsewhere, with `database.transaction(user_id=...)`. One instance has one user: `create_user` refuses a second.
+
+A new table of user data, in its migration:
+
+```python
+from jess.migrations.user_data import protect_user_rows, record_changes
+
+_run_sql_script(protect_user_rows("items") + record_changes("items"))  # record_changes(table, key="id")
+```
+
+- `protect_user_rows`: the row-level security policy on `user_id`. Every table with a `user_id` needs it: `tests/test_user_data.py` checks, with no user and with another user's id, that the app account reads and writes no row of any of them, and fails for a table it finds empty, so give the new table a row through its command's `example`.
+- `record_changes`: the command layer's trigger. Every table with a `user_id` has it, except the bookkeeping tables of `jess.db.user.BOOKKEEPING_TABLES`; a test checks that too. Its key is the table's one-column primary key, a UUID.
+
+## Commands
+
+Every write of user data is a command (§2.1, `jess/commands/`). A write to a recorded table outside one fails: the trigger refuses it (SQLSTATE `JS001`).
+
+```python
+class RenameSpace(Command[SpaceView]):
+    command = "spaces.rename"  # unique and stable: change sets store it
+    space_id: UUID
+    name: SpaceName
+
+    async def apply(self, session: AsyncSession) -> Done[SpaceView]:
+        ...  # read and write with SQLAlchemy, in the caller's transaction
+        return Done(f'Renamed the space "{old}" to "{self.name}"', view, space_id=view.id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        created = await execute(session, CreateSpace(name="Before"), actor=Actor.YOU)
+        return cls(space_id=created.value.id, name="After")
+
+
+done = await execute(session, RenameSpace(space_id=space_id, name="Office"), actor=Actor.YOU)
+done.change_set_id, done.value  # the change set, None if nothing changed; what apply returned
+```
+
+- **Typed:** a command is a frozen Pydantic model; a route may take it as its body. Its module is imported by `jess/commands/__init__.py`, which registers it.
+- **Recorded:** `execute` runs `apply` in a savepoint of the caller's transaction, under a change set. The trigger records each row's values before and after; several writes to one row make one change. Then the change set is written: the actor (`you`, `jess`, `system`), the summary in plain words, the space (a plain tag), the command's name. A command that changes nothing records nothing.
+- **Refused:** raise a `CommandError` (409) or `NotFoundError` (404) subclass with a `code`: the savepoint rolls back, and the API answers `{"error": code, "detail": ...}`.
+- **Undo:** never write one. `undo(session, change_set_id, actor=...)` puts every old value back as a new change set, only while every value the change set wrote is still current (D53), and raises `ChangedSinceError`, naming what changed, otherwise. It locks the change set and the rows it compares, so two undos apply once and no write slips in between.
+- **Tested once:** `example` sets up what the command needs, through other commands, and returns one to run. `tests/test_commands.py` runs every registered command, undoes it and compares the database with the start, so a new command needs no test of its own for that.
+- **Failures** that Activity shows, such as a calendar that can't be read, are recorded with `record_failure`: a change set with no changes, never undoable.
+
+## The API's guard
+
+Every route under `/api` is behind `jess.api.guard.ApiGuard`, with nothing to add to the route:
+
+- **Sign-in:** a route needs a session unless declared public with `@public`, under its route decorator; otherwise it answers `401`. The session is the cookie `__Host-jess_session` (httpOnly, Secure, SameSite=Strict), stored only as its token's SHA-256 (`jess.api.sessions`), and ends after 90 days without use.
+- **CSRF:** every write (any method but `GET`, `HEAD`, `OPTIONS`) needs the header `X-Jess-CSRF: 1`, or answers `403`.
+- **Idempotency:** every signed-in write needs an `Idempotency-Key` header, or answers `400`. The guard opens the write's transaction, which the route's `Session` shares, and stores the key, a hash of the request and the response in it. A repeat gets the first response; the same key with another request answers `422`; requests with one key wait for each other. Only a success is stored, and an answer of 400 or more rolls the transaction back. Keys are kept 30 days.
+- **Answers:** a write answers `Written`: the `change_set_id` it recorded, which Activity and `POST /api/activity/{id}/undo` take, and its `value`.
 
 ## Migrations
 
@@ -82,7 +137,7 @@ async def ask_summary(session: Session, item_id: str) -> None:
     await defer(session, summarise, item_id=item_id)  # queued in this request's transaction
 ```
 
-- `defer(session, task, **kwargs)` is the one way to queue a job. It queues on the session's own connection, so the job exists only if that transaction commits: the job and the data it needs commit together (§1.11). Arguments are keywords and stored as JSON.
+- `defer(session, task, **kwargs)` is the one way to queue a job. The job's transaction acts for the user the caller's did, or for none. It queues on the session's own connection, so the job exists only if that transaction commits: the job and the data it needs commit together (§1.11). Arguments are keywords and stored as JSON.
 - A job's name is what the queue stores: never rename it, or jobs already queued under the old name fail.
 - A job runs in its own transaction, given as its first argument. When it raises, its writes and the jobs it queued are rolled back and the job is marked failed.
 - Waiting never holds a worker: a job that needs an answer stores its state and ends (§1.8).

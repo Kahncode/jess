@@ -1,0 +1,200 @@
+"""
+The guard of every route under `/api` (tech §1.9, §1.16).
+
+- **Sign-in:** a route needs a sign-in session unless it is declared `@public`; without one it answers 401. The
+  request's transaction then acts for the session's user (`jess.db.user`).
+- **CSRF:** a write (any method but GET, HEAD and OPTIONS) needs the `X-Jess-CSRF: 1` header, which another site
+  can't send: the session cookie is SameSite=Strict too.
+- **Idempotency:** a signed-in write needs an `Idempotency-Key` (`jess.api.idempotency`). It runs in a transaction the
+  guard opens, which the route's `Session` shares: the key and its response commit with the write. An answer of 400 or
+  more rolls it back.
+
+An address no route matches is left to the router, which answers 404 or 405.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from http import HTTPStatus
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Match
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from jess.api import idempotency
+from jess.api.sessions import SESSION_COOKIE, signed_in_user
+from jess.api.web_app import is_api
+from jess.db.database import Database
+from jess.db.pause import JessIsUpdatingError
+from jess.db.user import set_user
+
+CSRF_HEADER = "X-Jess-CSRF"
+CSRF_VALUE = "1"
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# Keys of the request's state: the signed-in user, and the write's open transaction (jess.api.dependencies)
+USER_STATE = "user_id"
+WRITE_SESSION_STATE = "write_session"
+_PUBLIC = "__jess_public__"
+
+
+def public[F: Callable[..., Any]](endpoint: F) -> F:
+    """Declare a route under `/api` open without a session. Put it below the route's decorator."""
+    setattr(endpoint, _PUBLIC, True)
+    return endpoint
+
+
+def _route_endpoint(scope: Scope) -> Callable[..., Any] | None:
+    for route in scope["app"].router.routes:
+        match, _ = route.matches(scope)
+        if match is Match.FULL:
+            return getattr(route, "endpoint", None) or route
+    return None
+
+
+def _error(status: HTTPStatus, error: str, detail: str) -> JSONResponse:
+    return JSONResponse({"error": error, "detail": detail}, status_code=status)
+
+
+_UNAUTHORIZED = ("signed_out", "Sign in first")
+
+
+@dataclass
+class _Captured:
+    status_code: int = 500
+    headers: list[tuple[bytes, bytes]] = field(default_factory=list)
+    body: bytearray = field(default_factory=bytearray)
+
+    def content_type(self) -> str | None:
+        return next((v.decode("latin-1") for k, v in self.headers if k.lower() == b"content-type"), None)
+
+    def response(self) -> Response:
+        response = Response(bytes(self.body), status_code=self.status_code)
+        response.raw_headers = self.headers
+        return response
+
+
+@dataclass(frozen=True)
+class _Write:
+    request: Request
+    key: str
+    hashed: bytes
+    # The request's body, already read, replayed to the route
+    receive: Receive
+
+
+class _AnswerError(Exception):
+    """Ends the write's transaction, rolled back, with this answer."""
+
+    def __init__(self, response: Response) -> None:
+        super().__init__()
+        self.response = response
+
+
+def _roll_back(response: Response) -> None:
+    raise _AnswerError(response)
+
+
+class ApiGuard:
+    def __init__(self, app: ASGIApp, *, updating: Callable[[], Response]) -> None:
+        self.app = app
+        self.updating = updating
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        endpoint = _route_endpoint(scope) if scope["type"] == "http" and is_api(scope["path"]) else None
+        if endpoint is None:
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope, receive)
+        write = request.method not in SAFE_METHODS
+        if write and request.headers.get(CSRF_HEADER) != CSRF_VALUE:
+            response = _error(HTTPStatus.FORBIDDEN, "csrf", f"Writes need the {CSRF_HEADER} header")
+        elif getattr(endpoint, _PUBLIC, False):
+            await self.app(scope, receive, send)
+            return
+        elif write:
+            response = await self._write(request, scope, receive)
+        else:
+            response = await self._read(request, scope, receive, send)
+        if response is not None:
+            await response(scope, receive, send)
+
+    async def _read(self, request: Request, scope: Scope, receive: Receive, send: Send) -> Response | None:
+        database: Database = scope["app"].state.database
+        try:
+            async with database.transaction() as session:
+                user_id = await signed_in_user(session, request.cookies.get(SESSION_COOKIE))
+        except JessIsUpdatingError:
+            return self.updating()
+        if user_id is None:
+            return _error(HTTPStatus.UNAUTHORIZED, *_UNAUTHORIZED)
+        scope.setdefault("state", {})[USER_STATE] = user_id
+        await self.app(scope, receive, send)
+        return None
+
+    async def _write(self, request: Request, scope: Scope, receive: Receive) -> Response:
+        key = request.headers.get(idempotency.IDEMPOTENCY_HEADER, "")
+        if not 0 < len(key) <= idempotency.MAX_KEY_LENGTH:
+            detail = f"Writes need an {idempotency.IDEMPOTENCY_HEADER} header, of 1 to 255 characters"
+            return _error(HTTPStatus.BAD_REQUEST, "idempotency_key", detail)
+        body = await request.body()
+        write = _Write(request, key, idempotency.request_hash(request, body), _replay(body, receive))
+        database: Database = scope["app"].state.database
+        try:
+            async with database.transaction() as session:
+                response, commit = await self._write_in(session, write)
+                if not commit:
+                    _roll_back(response)
+        except _AnswerError as answer:
+            return answer.response
+        except idempotency.KeyReusedError as error:
+            return _error(HTTPStatus.UNPROCESSABLE_CONTENT, "idempotency_key_reused", str(error))
+        except JessIsUpdatingError:
+            return self.updating()
+        return response
+
+    async def _write_in(self, session: AsyncSession, write: _Write) -> tuple[Response, bool]:
+        """The write's answer, and whether its transaction commits."""
+        user_id = await signed_in_user(session, write.request.cookies.get(SESSION_COOKIE))
+        if user_id is None:
+            return _error(HTTPStatus.UNAUTHORIZED, *_UNAUTHORIZED), False
+        await set_user(session, user_id)
+        if (stored := await idempotency.claim(session, write.key, write.hashed)) is not None:
+            return Response(stored.body, stored.status_code, media_type=stored.content_type), False
+        scope = write.request.scope
+        scope.setdefault("state", {}).update({USER_STATE: user_id, WRITE_SESSION_STATE: session})
+        captured = await self._run(scope, write.receive)
+        if captured.status_code >= HTTPStatus.BAD_REQUEST:
+            return captured.response(), False
+        stored = idempotency.StoredResponse(captured.status_code, captured.content_type(), bytes(captured.body))
+        await idempotency.store(session, write.key, write.hashed, stored)
+        return captured.response(), True
+
+    async def _run(self, scope: Scope, receive: Receive) -> _Captured:
+        """Run the route, keeping its answer until the transaction commits."""
+        captured = _Captured()
+
+        async def keep(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                captured.status_code = message["status"]
+                captured.headers = list(message.get("headers", []))
+            elif message["type"] == "http.response.body":
+                captured.body.extend(message.get("body", b""))
+
+        await self.app(scope, receive, keep)
+        return captured
+
+
+def _replay(body: bytes, receive: Receive) -> Callable[[], Awaitable[Message]]:
+    """The request's body, already read, then the client's messages, such as a disconnect."""
+    sent = False
+
+    async def replay() -> Message:
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return await receive()
+
+    return replay

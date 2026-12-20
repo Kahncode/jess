@@ -1,14 +1,37 @@
-"""The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree."""
+"""
+The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
+
+Every table of user data has a `user_id`, protected by row-level security (`jess.db.user`). The ones commands write are
+recorded by the command layer's trigger (`jess.commands`); the rest are listed in `jess.db.user.BOOKKEEPING_TABLES`.
+"""
 
 from datetime import datetime
+from typing import Any
+from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, MetaData, Text, true
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    MetaData,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+    true,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Constraint names are fixed, so migrations can refer to them
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
-    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
     "ck": "ck_%(table_name)s_%(constraint_name)s",
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
@@ -17,6 +40,14 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def _user_id() -> Mapped[UUID]:
+    return mapped_column(Uuid, ForeignKey("users.id"))
+
+
+def _created_at() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class WorkerTick(Base):
@@ -48,3 +79,152 @@ class UpdatePause(Base):
     id: Mapped[bool] = mapped_column(Boolean, primary_key=True, server_default=true())
     state: Mapped[str] = mapped_column(Text)
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class User(Base):
+    """The instance's user. One instance has one: `only_one` is true and unique, so a second row is refused."""
+
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("only_one", name="only_one"),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    only_one: Mapped[bool] = mapped_column(Boolean, server_default=true(), unique=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Space(Base):
+    """A space separates accounts and rules (features §4). Its name is unique per user, ignoring case."""
+
+    __tablename__ = "spaces"
+    __table_args__ = (
+        CheckConstraint("name = btrim(name) AND length(name) BETWEEN 1 AND 60", name="name"),
+        Index("uq_spaces_user_id_lower_name", "user_id", text("lower(name)"), unique=True),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = _user_id()
+    name: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class UserSettings(Base):
+    """
+    The user's settings (tech §2.6), one row, written by the first change: without it, every setting has its default.
+    """
+
+    __tablename__ = "settings"
+    __table_args__ = (
+        CheckConstraint("length(home_place) BETWEEN 1 AND 500", name="home_place"),
+        CheckConstraint("length(home_time_zone) BETWEEN 1 AND 64", name="home_time_zone"),
+        CheckConstraint("length(locale) BETWEEN 2 AND 35", name="locale"),
+        CheckConstraint("region_override ~ '^[A-Z]{2}$'", name="region_override"),
+        CheckConstraint("update_mode IN ('auto', 'ask')", name="update_mode"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
+    home_place: Mapped[str | None] = mapped_column(Text)
+    home_time_zone: Mapped[str | None] = mapped_column(Text)
+    locale: Mapped[str | None] = mapped_column(Text)
+    region_override: Mapped[str | None] = mapped_column(Text)
+    theme_enabled: Mapped[bool] = mapped_column(Boolean)
+    update_mode: Mapped[str] = mapped_column(Text)
+
+
+class Shortcut(Base):
+    """A keyboard shortcut: action → key, each unique per user (tech §1.16)."""
+
+    __tablename__ = "shortcuts"
+    __table_args__ = (
+        UniqueConstraint("user_id", "action"),
+        UniqueConstraint("user_id", "key"),
+        CheckConstraint("action ~ '^[a-z][a-z0-9_.-]{0,63}$'", name="action"),
+        CheckConstraint("length(key) BETWEEN 1 AND 32", name="key"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = _user_id()
+    action: Mapped[str] = mapped_column(Text)
+    key: Mapped[str] = mapped_column(Text)
+
+
+class SignInSession(Base):
+    """A signed-in device (tech §1.9). Only the token's SHA-256 is stored, never the token."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = _user_id()
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
+    created_at: Mapped[datetime] = _created_at()
+    last_used_at: Mapped[datetime] = _created_at()
+
+
+class IdempotencyKey(Base):
+    """A write's idempotency key, the hash of its request and its response, kept 30 days (tech §1.16)."""
+
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key"),
+        CheckConstraint("length(key) BETWEEN 1 AND 255", name="key"),
+        Index("ix_idempotency_keys_created_at", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = _user_id()
+    key: Mapped[str] = mapped_column(Text)
+    request_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    status_code: Mapped[int] = mapped_column(Integer)
+    content_type: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class ChangeSet(Base):
+    """
+    One command's changes, or one failure, as Activity shows it (tech §2.1, §2.7).
+
+    `space_id` is a plain tag: a removed space keeps its history. An undo names the change set it undid in `undoes`,
+    unique, so a change set is undone at most once.
+    """
+
+    __tablename__ = "change_sets"
+    __table_args__ = (
+        CheckConstraint("actor IN ('you', 'jess', 'system')", name="actor"),
+        CheckConstraint("length(summary) BETWEEN 1 AND 500", name="summary"),
+        Index("ix_change_sets_user_id_id", "user_id", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = _user_id()
+    created_at: Mapped[datetime] = _created_at()
+    actor: Mapped[str] = mapped_column(Text)
+    command: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text)
+    space_id: Mapped[UUID | None] = mapped_column(Uuid)
+    undoes: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("change_sets.id"), unique=True)
+    failure: Mapped[str | None] = mapped_column(Text)
+
+
+class Change(Base):
+    """
+    One row's values before and after a change set, written by the command layer's trigger.
+
+    `before` is null for a row the change set added, `after` for one it removed; for a changed row, both hold only the
+    columns that changed. The change set row is written after its changes, so the key is checked at commit.
+    """
+
+    __tablename__ = "changes"
+    __table_args__ = (
+        UniqueConstraint("change_set_id", "table_name", "row_id"),
+        CheckConstraint("before IS NOT NULL OR after IS NOT NULL", name="values"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=func.uuidv7())
+    change_set_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("change_sets.id", deferrable=True, initially="DEFERRED")
+    )
+    user_id: Mapped[UUID] = _user_id()
+    table_name: Mapped[str] = mapped_column(Text)
+    row_id: Mapped[UUID] = mapped_column(Uuid)
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    after: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
