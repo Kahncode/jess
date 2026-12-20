@@ -1,8 +1,8 @@
 // Plan: what opens on a page. The More menu, waiting on someone, notes that changed elsewhere, finishing a project.
 (() => {
   const MENU = {
-    task: [['clock', 'Wait for someone', 'wait'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
-    project: [['check', 'Finish the project', 'finish'], ['clock', 'Wait for someone', 'wait'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    task: [['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['bell', 'Remind me', 'remind'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    project: [['check', 'Finish the project', 'finish'], ['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
     goal: [['check', 'Finish the goal'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
   };
   const field = (label, value, short) => `<label class="p-field ${short ? 'short' : ''}"><span class="label">${label}</span><span class="field"><input value="${value}"></span></label>`;
@@ -35,6 +35,8 @@
     if (on === 'labels') return labels(it);
     if (on === 'wait') return wait();
     if (on === 'finish') return finish(it);
+    if (Plan.repeatForms[on]) return Plan.repeatForms[on](it);
+    if (Plan.repeatLines[on]) return said(Plan.repeatLines[on]);
     return LINES[on] ? said(LINES[on](it)) : '';
   };
 
