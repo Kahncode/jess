@@ -11,6 +11,7 @@ While the update pause is on (`jess.db.pause`), the worker starts no job: they s
 """
 
 from collections.abc import Awaitable, Callable, Iterable
+from datetime import datetime
 from typing import Any, Concatenate
 from uuid import UUID
 
@@ -32,7 +33,8 @@ USER_ARGUMENT = "jess_user_id"
 
 # The worker runs it with a connector of its own (`jess.worker.main`). The API never opens it: it queues jobs on its
 # sessions' connections
-job_app = App(connector=PsycopgConnector(), import_paths=[])
+# The modules that declare jobs, imported by the worker
+job_app = App(connector=PsycopgConnector(), import_paths=["jess.commands"])
 
 
 class PausableJobManager(JobManager):
@@ -78,13 +80,25 @@ async def defer[**P](session: AsyncSession, task: Task[Any, Any, P], *args: P.ar
 
     The job acts for the transaction's user, if it has one.
     """
+    return await _defer(session, task, None, args, dict(kwargs))
+
+
+async def defer_at[**P](
+    session: AsyncSession, at: datetime, task: Task[Any, Any, P], *args: P.args, **kwargs: P.kwargs
+) -> int:
+    """Queue a job as `defer` does, to run once `at` has come."""
+    return await _defer(session, task, at, args, dict(kwargs))
+
+
+async def _defer(
+    session: AsyncSession, task: Task[Any, Any, ...], at: datetime | None, args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> int:
     user_id = await current_user(session)
-    arguments: dict[str, Any] = dict(kwargs) | ({USER_ARGUMENT: str(user_id)} if user_id else {})
+    arguments: dict[str, Any] = kwargs | ({USER_ARGUMENT: str(user_id)} if user_id else {})
     connection = await session.connection()
     raw = await connection.get_raw_connection()
     driver_connection = raw.driver_connection
     if not isinstance(driver_connection, psycopg.AsyncConnection):
         msg = f"Jobs are queued on a psycopg connection, the session has {type(driver_connection).__name__}"
         raise TypeError(msg)
-    any_task: Task[Any, Any, ...] = task
-    return await any_task.configure(connection=driver_connection).defer_async(*args, **arguments)
+    return await task.configure(connection=driver_connection, schedule_at=at).defer_async(*args, **arguments)

@@ -1,0 +1,98 @@
+"""
+Answering a card, or dismissing it (features §9b, D47): one tap applies at once, with Undo.
+
+The card is locked while the answer runs, and the answer names the version it answers: a card that changed, expired or
+was closed since refuses it, with the reason and the card as it is now. So the same answer sent twice applies once,
+and of two answers sent together, one applies and the other gets the card as the first left it. The answer and what it
+runs are one change set: undoing it undoes both and reopens the card, while nothing it wrote changed since (D53).
+"""
+
+from typing import Annotated, Self
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.decisions.effects import close, run_answer
+from jess.commands.decisions.templates import Answer, answer_error
+from jess.commands.decisions.views import (
+    DecisionState,
+    DecisionView,
+    InvalidAnswerError,
+    StaleDecisionError,
+    StaleReason,
+    card_view,
+    database_now,
+    get_decision,
+    item_space,
+)
+from jess.commands.layer import Command, Done
+from jess.db.models import Decision
+
+Version = Annotated[int, Field(ge=1)]
+
+
+class Answered(BaseModel):
+    """The card as the answer left it, and the line that says what happened, which Undo goes with."""
+
+    card: DecisionView
+    summary: str
+
+
+async def _open_card(session: AsyncSession, decision_id: UUID, version: int) -> tuple[Decision, DecisionView]:
+    """The card, locked until the transaction ends, if it is still open at this version; refused otherwise."""
+    row = await get_decision(session, decision_id, lock=True)
+    card = card_view(row, await database_now(session))
+    if card.state is not DecisionState.OPEN:
+        raise StaleDecisionError(card.state.value, card)
+    if row.version != version:
+        reason: StaleReason = "changed"
+        raise StaleDecisionError(reason, card)
+    return row, card
+
+
+class AnswerDecision(Command[Answered]):
+    command = "decisions.answer"
+    decision_id: UUID
+    version: Version
+    answer: Answer
+
+    async def apply(self, session: AsyncSession) -> Done[Answered]:
+        row, card = await _open_card(session, self.decision_id, self.version)
+        if error := answer_error(card.payload, self.answer):
+            raise InvalidAnswerError(error)
+        done = await run_answer(session, row, self.answer, await database_now(session))
+        await close(session, row, DecisionState.ANSWERED, self.answer)
+        summary = done.summary if done is not None else f"Answered: {card.payload.title}"
+        space_id = done.space_id if done is not None else await item_space(session, row.item_id)
+        answered = Answered(card=card_view(row, await database_now(session)), summary=summary)
+        return Done(summary, answered, space_id=space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        from jess.commands.decisions.examples import example_approval  # noqa: PLC0415 - examples raise cards
+        from jess.commands.decisions.templates import ApproveAnswer  # noqa: PLC0415
+
+        card = await example_approval(session)
+        return cls(decision_id=card.id, version=card.version, answer=ApproveAnswer(approved=True))
+
+
+class DismissDecision(Command[DecisionView]):
+    """Dismiss a card: nothing runs, and its matter isn't raised again until something material changed."""
+
+    command = "decisions.dismiss"
+    decision_id: UUID
+    version: Version
+
+    async def apply(self, session: AsyncSession) -> Done[DecisionView]:
+        row, card = await _open_card(session, self.decision_id, self.version)
+        await close(session, row, DecisionState.DISMISSED, None)
+        view = card_view(row, await database_now(session))
+        return Done(f"Dismissed: {card.payload.title}", view, space_id=await item_space(session, row.item_id))
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        from jess.commands.decisions.examples import example_question, raised  # noqa: PLC0415 - examples raise cards
+
+        card = await raised(session, await example_question(session))
+        return cls(decision_id=card.id, version=card.version)

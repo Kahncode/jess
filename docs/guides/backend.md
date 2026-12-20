@@ -55,7 +55,7 @@ One transaction per unit of work: a request or a job. It commits when the work e
 - **Elsewhere** (the tick, a script): `async with database.transaction() as session:`, from `jess.db.database.Database`; `transaction(user_id=...)` acts for that user.
 - Every transaction is under the [update pause](#update-pause). Only the worker's tick and the admin API's own state pass `transaction(ignore_pause=True)`: never add another.
 - Sessions are SQLAlchemy 2 `AsyncSession`s on psycopg 3, the only driver. A URL may name any driver: `sqlalchemy_url` and `libpq_url` set the one each library needs. Objects stay usable after the commit (`expire_on_commit=False`).
-- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
+- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, decision cards in `jess/db/decision_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
 
 ## User data and row-level security
 
@@ -108,6 +108,29 @@ done.change_set_id, done.value  # the change set, None if nothing changed; what 
 - **History** that is never undone, such as a note in an item's update log (append-only, not recorded), is written beside a change set with no changes from `record_entry`, so Activity shows it.
 - **Undo refused by the database:** when the old values break a key, because something written since depends on them or took their place, undo answers 409 `conflicts` and changes nothing.
 
+## Decision cards
+
+Anything that needs the user asks with a card (`jess/commands/decisions/`, features §9b). Register its kind once, at import, with its template and the command each answer runs:
+
+```python
+class ItemPriority(DecisionKind):
+    name = "items.priority"  # stored with each card: never rename it
+    template = Template.CHOOSE
+
+    def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
+        return ChangeItem(item_id=card.item_id, priority=answer.option)  # runs in the answer's change set
+
+
+register_kind(ItemPriority())
+await execute(
+    session, RaiseDecision(kind="items.priority", matter_key=f"priority:{item_id}", payload=...), actor=Actor.JESS
+)
+```
+
+- **One card per matter:** `matter_key` names the matter, `material` the state it is raised with. Raising it again with the same `material` changes nothing, even once the card was answered or dismissed.
+- **Approvals:** an `ApprovalKind` writes the whole card from the action in `describe`; raise it with `approval(kind, action, matter_key=..., expires_at=...)`. A yes runs exactly that action; no text from a model reaches the card.
+- **Text:** a payload holds plain text and Markdown without HTML; never markup, styles or component names (D48).
+
 ## The API's guard
 
 Every route under `/api` is behind `jess.api.guard.ApiGuard`, with nothing to add to the route:
@@ -145,8 +168,9 @@ async def ask_summary(session: Session, item_id: str) -> None:
     await defer(session, summarise, item_id=item_id)  # queued in this request's transaction
 ```
 
-- `defer(session, task, **kwargs)` is the one way to queue a job. The job's transaction acts for the user the caller's did, or for none. It queues on the session's own connection, so the job exists only if that transaction commits: the job and the data it needs commit together (§1.11). Arguments are keywords and stored as JSON.
+- `defer(session, task, **kwargs)` is the one way to queue a job; `defer_at(session, at, task, **kwargs)` queues it to run once `at` has come. The job's transaction acts for the user the caller's did, or for none. It queues on the session's own connection, so the job exists only if that transaction commits: the job and the data it needs commit together (§1.11). Arguments are keywords and stored as JSON.
 - A job's name is what the queue stores: never rename it, or jobs already queued under the old name fail.
+- Jobs are declared under `jess/commands/`, which the worker imports (`import_paths` of `jess/jobs/queue.py`): a job declared elsewhere is never found.
 - A job runs in its own transaction, given as its first argument. When it raises, its writes and the jobs it queued are rolled back and the job is marked failed.
 - Waiting never holds a worker: a job that needs an answer stores its state and ends (§1.8).
 - The worker writes a tick to `worker_ticks` every `worker.tick_interval_seconds`. `/ready` reports the worker as stale once the last tick is older than `worker.stale_after_seconds`.

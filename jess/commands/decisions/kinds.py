@@ -1,0 +1,77 @@
+"""
+Kinds of decision card: code registers each, with its template and the command each answer runs.
+
+A card is raised only for a registered kind, and answered only while its kind is still registered: a kind nothing
+registered is refused, so no text a model writes can make a card that runs something.
+
+An approval's kind builds the whole card from the real action, the exact command a yes runs (`ApprovalKind`).
+"""
+
+from abc import ABC, abstractmethod
+from typing import Any, ClassVar
+
+from jess.commands.decisions.templates import (
+    ApproveAnswer,
+    ApprovePayload,
+    ChooseAnswer,
+    ConfirmAnswer,
+    FillInAnswer,
+    Template,
+)
+from jess.commands.decisions.views import DecisionView
+from jess.commands.layer import Command, CommandError
+
+type AnyAnswer = ChooseAnswer | ApproveAnswer | ConfirmAnswer | FillInAnswer
+
+
+class DecisionKind(ABC):
+    """A kind of question card. `name` is stored with each card: never rename it."""
+
+    name: ClassVar[str]
+    template: ClassVar[Template]
+
+    @abstractmethod
+    def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
+        """The command the answer runs, in the answer's change set; None when the answer itself is all."""
+
+
+class ApprovalKind(DecisionKind):
+    """
+    A kind of approval: a yes runs the action the card was raised with, exactly; a no runs nothing.
+
+    `describe` writes the card from that action: its title, facts and options, never text from a model.
+    """
+
+    template = Template.APPROVE
+
+    @abstractmethod
+    def describe(self, action: Command[Any]) -> ApprovePayload: ...
+
+    def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
+        return None
+
+
+KINDS: dict[str, DecisionKind] = {}
+
+
+class UnknownKindError(CommandError):
+    code = "unknown_kind"
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"No kind of decision card is named {name}")
+
+
+def register_kind[K: DecisionKind](kind: K) -> K:
+    """Register a kind. Registering the same one again does nothing; another of the same name is refused."""
+    known = KINDS.get(kind.name)
+    if known is not None and type(known) is not type(kind):
+        msg = f"Two kinds of decision card are named {kind.name}"
+        raise TypeError(msg)
+    KINDS.setdefault(kind.name, kind)
+    return kind
+
+
+def get_kind(name: str) -> DecisionKind:
+    if (kind := KINDS.get(name)) is None:
+        raise UnknownKindError(name)
+    return kind
