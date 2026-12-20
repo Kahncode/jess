@@ -25,6 +25,7 @@ export function AnswerButtons({
           }}
         >
           {button.label}
+          {button.shortcut && <kbd>{button.shortcut}</kbd>}
         </Button>
       ))}
     </div>

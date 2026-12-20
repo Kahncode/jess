@@ -7,11 +7,14 @@ import { useSyncExternalStore } from "react";
 const DEFAULT_RETRY_AFTER_S = 60;
 
 let updating = false;
+// In how many seconds Jess expected to be back, when it last said
+let backInS: number | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 function set(value: boolean) {
   clearTimeout(timer);
+  if (!value) backInS = null;
   if (updating === value) return;
   updating = value;
   for (const listener of listeners) listener();
@@ -23,8 +26,10 @@ export function updatingEnded() {
 }
 
 function started(retryAfter: string | null) {
-  set(true);
   const seconds = Number(retryAfter) || DEFAULT_RETRY_AFTER_S;
+  backInS = seconds;
+  set(true);
+  for (const listener of listeners) listener();
   timer = setTimeout(updatingEnded, seconds * 1000);
 }
 
@@ -52,4 +57,9 @@ function subscribe(listener: () => void) {
 /** Whether Jess is updating, so nothing can change. */
 export function useUpdating(): boolean {
   return useSyncExternalStore(subscribe, () => updating);
+}
+
+/** In how many seconds Jess expected to be back from an update, when it last said; null when it isn't updating. */
+export function useUpdatingBackInS(): number | null {
+  return useSyncExternalStore(subscribe, () => backInS);
 }

@@ -4,14 +4,15 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useRouter } from "@tanstack/react-router";
-import { type MouseEvent, useEffect, useMemo } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo } from "react";
 
 import { Icon } from "@/components/icon";
 import { Header, MenuButton, PhoneNav, type Tab } from "@/components/nav";
 import { Formatter, formatLocale } from "@/lib/format";
-import { fetchSignedIn, SESSION_QUERY_KEY } from "@/lib/session";
+import { fetchSignedIn, sessionEnded } from "@/lib/session";
 import { useUpdating } from "@/lib/updating";
-import { NAVIGATION } from "@/screens";
+import { NAVIGATION, useTabCounts } from "@/screens";
+import { AnswersProvider } from "@/shell/answers";
 import { useDeviceReport } from "@/shell/device";
 import { FormatContext } from "@/shell/format";
 import { resolveKeys } from "@/shell/keys";
@@ -28,22 +29,31 @@ const TABS: Tab[] = NAVIGATION.tabs.map((entry) => ({
   icon: entry.icon,
 }));
 
-/** The live stream, while the frame is shown. When it is refused, the app checks it is still signed in. */
-function useLive() {
+/** The session ended: forget what the device kept, and sign in. */
+function useSignedOut() {
   const queryClient = useQueryClient();
   const router = useRouter();
+  return useCallback(() => {
+    // Away from the screens first, so none reads again what is being forgotten
+    void router
+      .navigate({ to: "/sign-in", search: { next: router.state.location.href } })
+      .then(() => sessionEnded(queryClient));
+  }, [queryClient, router]);
+}
+
+/** The live stream, while the frame is shown. When it is refused, the app checks it is still signed in. */
+function useLive(signedOut: () => void) {
+  const queryClient = useQueryClient();
   useEffect(
     () =>
       connectLive(queryClient, {
         onRefused: () => {
           void fetchSignedIn().then((signedIn) => {
-            if (signedIn) return;
-            queryClient.setQueryData(SESSION_QUERY_KEY, false);
-            void router.navigate({ to: "/sign-in", search: { next: router.state.location.href } });
+            if (!signedIn) signedOut();
           });
         },
       }),
-    [queryClient, router],
+    [queryClient, signedOut],
   );
 }
 
@@ -58,42 +68,54 @@ function useFollowLinks() {
   };
 }
 
-export function AppFrame() {
-  const { data: settings } = useQuery(settingsQuery);
+/** The frame itself, inside what every screen shares. */
+function Frame() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const updating = useUpdating();
   const follow = useFollowLinks();
-  useLive();
+  const counts = useTabCounts();
+  const tabs = TABS.map((tab) => ({ ...tab, count: counts[tab.href] }));
+  const current = currentEntry(NAVIGATION, pathname)?.label ?? "";
+  return (
+    <div className="frame" onClick={follow}>
+      <Header tabs={tabs} current={current} menu={MENU_ID} />
+      <div className="phone-bar">
+        <span className="wordmark grow">jess</span>
+        <MenuButton size={48} menu={MENU_ID} />
+      </div>
+      <JessMenu groups={NAVIGATION.menu} />
+      {updating && (
+        <div className="warning updating" role="status">
+          <Icon name="pause" />
+          <span>I&apos;m updating, back shortly. Until then, nothing can change.</span>
+        </div>
+      )}
+      <main className="frame-body">
+        <Outlet />
+      </main>
+      {tabs.length > 0 && <PhoneNav tabs={tabs} current={current} />}
+    </div>
+  );
+}
+
+export function AppFrame() {
+  const { data: settings } = useQuery(settingsQuery);
+  const signedOut = useSignedOut();
+  useLive(signedOut);
   useDeviceReport(settings);
 
   const region = settings?.region_override;
   const format = useMemo(() => new Formatter(formatLocale(region)), [region]);
   const shortcuts = settings?.shortcuts;
   const keys = useMemo(() => resolveKeys(shortcuts ?? {}), [shortcuts]);
-  const current = currentEntry(NAVIGATION, pathname)?.label ?? "";
 
   return (
     <FormatContext value={format}>
       <ShortcutProvider keys={keys}>
         <UndoProvider>
-          <div className="frame" onClick={follow}>
-            <Header tabs={TABS} current={current} menu={MENU_ID} />
-            <div className="phone-bar">
-              <span className="wordmark grow">jess</span>
-              <MenuButton size={48} menu={MENU_ID} />
-            </div>
-            <JessMenu groups={NAVIGATION.menu} />
-            {updating && (
-              <div className="warning updating" role="status">
-                <Icon name="pause" />
-                <span>I&apos;m updating, back shortly. Until then, nothing can change.</span>
-              </div>
-            )}
-            <main className="frame-body">
-              <Outlet />
-            </main>
-            {TABS.length > 0 && <PhoneNav tabs={TABS} current={current} />}
-          </div>
+          <AnswersProvider onSignedOut={signedOut}>
+            <Frame />
+          </AnswersProvider>
         </UndoProvider>
       </ShortcutProvider>
     </FormatContext>

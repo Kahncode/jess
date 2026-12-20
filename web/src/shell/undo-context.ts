@@ -16,9 +16,15 @@ export type Call<T> = (init: {
 export interface UndoApi {
   write: <T extends Written>(call: Call<T>) => Promise<T>;
   undo: (changeSetId: string) => Promise<void>;
+  /** Show a line of what just happened, with Undo when `onUndo` is given. */
+  say: (text: string, onUndo?: () => void) => void;
 }
 
 export const UndoContext = createContext<UndoApi | null>(null);
+// Where a screen wants the line, such as the Inbox's foot: a ref callback
+export const UndoSlotContext = createContext<(element: HTMLElement | null) => void>(
+  () => undefined,
+);
 
 function useUndoApi(): UndoApi {
   const value = useContext(UndoContext);
@@ -34,4 +40,14 @@ export function useWrite() {
 /** Undo a change by its Activity entry: the line says what happened. */
 export function useUndo() {
   return useUndoApi().undo;
+}
+
+/** Show a line of what just happened, with Undo when `onUndo` is given. */
+export function useSay() {
+  return useUndoApi().say;
+}
+
+/** A ref for the element the line shows in while it is mounted, in place of the bottom of the window. */
+export function useUndoSlot() {
+  return useContext(UndoSlotContext);
 }

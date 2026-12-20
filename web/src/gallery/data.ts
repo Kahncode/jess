@@ -58,8 +58,8 @@ export const DENTIST: Question = {
   answers: {
     kind: "choose",
     options: [
-      { id: "thu", label: "Thursday", detail: "16:30", note: "Suggested" },
-      { id: "tue", label: "Tuesday 29/12", detail: "09:00" },
+      { id: "thu", label: "Thursday", detail: "16:30", note: "Suggested", shortcut: "1" },
+      { id: "tue", label: "Tuesday 29/12", detail: "09:00", shortcut: "2" },
     ],
   },
   decideBy: { text: "Decide by 18:00 today: they hold both until then", soon: true },
@@ -113,9 +113,9 @@ export const EMAIL: Omit<ApprovalProps, "onAnswer" | "onDone"> = {
   ],
   quoted: { name: "Text", text: "Hi Marta,\n\nHere is the revised quote for March." },
   answers: [
-    { id: "send", label: "Send it", action: "send" },
-    { id: "change", label: "Change it", action: "edit" },
-    { id: "no", label: "Don't send", action: "close" },
+    { id: "send", label: "Send it", action: "send", shortcut: "y" },
+    { id: "change", label: "Change it", action: "edit", shortcut: "e" },
+    { id: "no", label: "Don't send", action: "close", shortcut: "n" },
   ],
   foot: "Expires in 2 days. No answer means no.",
 };

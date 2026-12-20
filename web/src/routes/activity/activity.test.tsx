@@ -78,7 +78,7 @@ const row = (name: string) => screen.getByRole("button", { name: new RegExp(name
 describe("Activity", () => {
   it("opens on what Jess did, by day, with the newest open beside it", async () => {
     api();
-    renderAt("/");
+    renderAt("/activity");
 
     expect(
       await screen.findByRole("heading", { name: 'Added the space "Work"', level: 2 }),

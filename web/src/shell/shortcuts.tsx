@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 
-import { Registry, ShortcutContext } from "@/shell/shortcut-registry";
+import { KeysContext, Registry, ShortcutContext } from "@/shell/shortcut-registry";
 
 /** Listens to the keyboard for the whole app, with these keys: action → key. */
 export function ShortcutProvider({
@@ -25,5 +25,9 @@ export function ShortcutProvider({
       document.removeEventListener("keydown", onKey);
     };
   }, [registry]);
-  return <ShortcutContext value={registry}>{children}</ShortcutContext>;
+  return (
+    <ShortcutContext value={registry}>
+      <KeysContext value={keys}>{children}</KeysContext>
+    </ShortcutContext>
+  );
 }

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import type { Action } from "@/components/actions";
 import { AnswerButtons } from "@/components/answer-buttons";
@@ -16,23 +16,35 @@ export interface Choice {
   detail?: string | undefined;
   /** A note at its end: "Suggested". */
   note?: string | undefined;
+  /** Its key, shown at its end on a computer: "1". */
+  shortcut?: string | undefined;
 }
 
 export interface ButtonAnswer {
   id: string;
   label: string;
   action: Action;
+  /** Its key, shown after its label on a computer: "y". */
+  shortcut?: string | undefined;
 }
 
 /** The templates: choose an option, confirm with a button, or fill in a value. */
 export type Answers =
   | { kind: "choose"; options: Choice[]; across?: boolean }
   | { kind: "confirm"; buttons: ButtonAnswer[] }
-  | { kind: "fill"; label: string; value?: string; hint?: string; numeric?: boolean };
+  | {
+      kind: "fill";
+      label: string;
+      value?: string;
+      hint?: string;
+      numeric?: boolean;
+      date?: boolean;
+    };
 
 export interface DecisionProps {
   question: string;
-  why: string;
+  /** One line of why: text, or Jess's Markdown already made into elements. */
+  why?: ReactNode;
   answers: Answers;
   /** The decide-by time, already written; `soon` when it is close: amber, "look now". */
   decideBy?: { text: string; soon?: boolean | undefined } | undefined;
@@ -75,6 +87,7 @@ export function Option({
         {choice.detail && <span className="num"> {choice.detail}</span>}
       </span>
       {choice.note && <span className="small muted">{choice.note}</span>}
+      {choice.shortcut && <kbd>{choice.shortcut}</kbd>}
     </button>
   );
 }
@@ -105,14 +118,16 @@ function FillIn({
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave(value);
+        if (value.trim()) onSave(value.trim());
       }}
     >
       <Field
         label={answers.label}
         hint={answers.hint}
         value={value}
-        inputMode={answers.numeric ? "numeric" : undefined}
+        inputMode={answers.numeric ? "decimal" : undefined}
+        type={answers.date ? "date" : "text"}
+        required
         onChange={(event) => {
           setValue(event.target.value);
         }}
@@ -169,7 +184,7 @@ export function DecisionCard(props: DecisionProps) {
     <section ref={card} className="card decision" aria-labelledby={title}>
       <div>
         <h3 id={title}>{question}</h3>
-        <p className="muted">{why}</p>
+        {typeof why === "string" ? <p className="muted">{why}</p> : why}
       </div>
       {answers.kind === "fill" && (
         <FillIn answers={answers} answered={answer !== null} chosen={beat} onSave={press} />
