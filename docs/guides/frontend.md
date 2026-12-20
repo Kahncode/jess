@@ -15,7 +15,7 @@ React, TypeScript, Vite, Tailwind v4, TanStack Router and Query, ESLint and Pret
 | `pnpm --dir web test` | Vitest |
 | `pnpm --dir web build` | Type check, then the built app in `web/dist/` |
 
-CI runs lint, typecheck, test and build in the `web` job, behind `ci-ok`.
+CI runs the generated client's check (`uv run scripts/api_client.py --check`), lint, typecheck, test and build in the `web` job, behind `ci-ok`.
 
 ## Layout
 
