@@ -188,3 +188,32 @@ describe("the Inbox", () => {
     expect(document.querySelectorAll(".inbox-scroll button")).toHaveLength(0);
   });
 });
+
+describe("an update's card", () => {
+  it("says no answer waits, and shows what changed beside it", async () => {
+    const update = card(
+      "update",
+      {
+        template: "approve",
+        title: "Install this update",
+        facts: [{ label: "Version", value: "0.15.0. You have 0.14.0" }],
+        warning: null,
+        yes_label: "Install it tonight",
+        no_label: "Skip this version",
+      },
+      { kind: "updates.install" },
+    );
+    const waiting = { version: "0.15.0", answer: null, notes: "Fixes\n- <b>a moved routine</b>" };
+    fakeJess([update], {
+      "GET /api/updates": () => Response.json({ waiting }),
+    });
+    renderAt("/inbox");
+
+    expect(await screen.findByText(/No answer means it waits/)).toBeInTheDocument();
+    expect(await screen.findByRole("listitem")).toHaveTextContent("<b>a moved routine</b>");
+    expect(screen.getByRole("link", { name: "Change that" })).toHaveAttribute(
+      "href",
+      "/settings/updates",
+    );
+  });
+});

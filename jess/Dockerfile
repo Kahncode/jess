@@ -6,8 +6,9 @@
 # deploy/compose.yaml runs it as the host's `jess` user, whatever its UID and GID (tech §1.14), with the database
 # passwords in mounted secret files: config.prod.yaml for the API and the worker (`api`, `worker`), and
 # config.prod.migrate.yaml for `migrate upgrade head`. `healthcheck api|worker` is the containers' health check.
-# A release passes its version and commit, which the image's labels and `/health` give:
-#   docker build --build-arg VERSION=1.2.0 --build-arg COMMIT=$(git rev-parse HEAD) ...
+# A release passes its version and commit, which the image's labels and `/health` give, and its notes:
+#   docker buildx build --build-arg VERSION=1.2.0 --build-arg COMMIT=$(git rev-parse HEAD) \
+#     --build-context release-notes=<a folder with notes.md> ...
 
 # The web app, built once and copied into the image as files: Node is not in the image. Built on the build machine's
 # platform, whatever the image's: the files are the same for every platform
@@ -19,6 +20,12 @@ COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
+
+# The release notes. The Release workflow gives them as the build context `release-notes`, a folder with notes.md,
+# which takes this stage's place; a build from the sources alone gets this one. The updater reads them from the
+# verified image, for the update card and the history (tech §1.10)
+FROM python:3.15-slim AS release-notes
+RUN echo "Built from the sources, not released." > /notes.md
 
 FROM python:3.15-slim
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
@@ -56,6 +63,7 @@ COPY --from=web /web/dist/ web/
 COPY .python-version ./
 COPY deploy/ deploy/
 COPY host/ host/
+COPY --from=release-notes /notes.md release-notes.md
 
 # Last, so a new version reuses every layer above. APP_VERSION and APP_COMMIT override the config file's
 ARG VERSION=0.0.0+unreleased

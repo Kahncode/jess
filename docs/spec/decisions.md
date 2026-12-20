@@ -215,6 +215,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* trusting the tailnet with no sign-in; a password; recovery codes.
 *Became:* [tech §1.9].
 
+## Updates that ask first (20/12/26)
+
+**D55. A yes to an update is for one image, and its notes come from that image.** The release notes travel inside the signed image; the card and the history show them as plain text.
+*Why:* the card is built by code from what was verified, so nothing on it comes from the network unsigned, and a tag moved to another image after the yes never rides on it.
+*Rejected:* a yes for a version number; reading the notes from the GitHub release.
+*Became:* [tech §1.10].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

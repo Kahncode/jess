@@ -8,7 +8,7 @@ import { plainText } from "@/lib/markdown";
 import type { RefusedBecause } from "@/shell/answers-send";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
-import { GROUPS, type Shown } from "@/routes/inbox/data";
+import { GROUPS, isUpdate, type Shown } from "@/routes/inbox/data";
 
 /** Offline, or updating: what is shown, and that answers wait. */
 export function Band({
@@ -52,6 +52,12 @@ function note({ card }: Shown): string {
   return "line" in payload && payload.line ? plainText(payload.line) : "";
 }
 
+function rowIcon({ card, refusal }: Shown) {
+  if (isUpdate(card)) return "install";
+  if (card.payload.template === "approve") return "lock";
+  return refusal ? "warn" : "chat";
+}
+
 function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => void }) {
   const format = useFormat();
   const { card, group } = shown;
@@ -63,7 +69,7 @@ function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => v
   const gist = note(shown);
   return (
     <button type="button" className="inbox-row" aria-current={on} onClick={onOpen}>
-      <Icon name={card.payload.template === "approve" ? "lock" : shown.refusal ? "warn" : "chat"} />
+      <Icon name={rowIcon(shown)} />
       <span className="text">
         <span>{card.payload.title}</span>
         {gist && <span className="small muted">{gist}</span>}

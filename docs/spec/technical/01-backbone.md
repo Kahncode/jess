@@ -139,7 +139,7 @@ Granted per run, checked three times:
 - **Cleanup** after each healthy update: the current and previous images and the last 3 snapshots stay; older ones and failed releases are deleted. Only Jess's own images are touched. Container logs have a size limit.
 - **When:** nightly by default; a setting checks more often, and `jess update` installs the latest release at once.
 - **Releasing:** a "Release" workflow picks the next version, writes the notes and waits for the owner's approval. Only that workflow can create version tags.
-- **In ask mode**, a card offers "Install it tonight" and "Skip this version". A yes is for that version only, installed in the next update window. A skipped version isn't offered again; the next one is. `jess update` installs at once without asking. If Jess is down and can't ask, nothing installs by itself.
+- **In ask mode**, a card offers "Install it tonight" and "Skip this version". A yes is for that version only, installed in the next update window. A skipped version isn't offered again; the next one is. `jess update` installs at once without asking. If Jess is down and can't ask, nothing installs by itself. The yes names the verified image, and the card shows the release notes that image carries (D55).
 - **Migrations are expand/contract** (add first, remove one release later), so the previous image runs on the migrated database and you can go back by hand later without losing data. **This starts at 1.0** (D42); before that, going back means restoring a snapshot. Migrations are tested up and down from the first one.
 - **PostgreSQL:** minor versions ship with Jess releases; a major upgrade is never automatic.
 - Chat is down from the snapshot until the pause is lifted; the app shows "updating, back shortly".

@@ -4,7 +4,7 @@
 import { vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { serve, type Sent } from "@/test/fakes";
+import { type Answer, serve, type Sent } from "@/test/fakes";
 
 type Card = Schemas["DecisionView"];
 
@@ -72,9 +72,9 @@ function answering(state: State, reach: () => void) {
 
 /**
  * Jess with these open cards, all for this week. Its `state` says what it got and sets how it answers: out of reach,
- * signed out, updating, or refusing an answer to a card as it would.
+ * signed out, updating, or refusing an answer to a card as it would. `more`: the API's other answers it needs.
  */
-export function fakeJess(cards: Card[]) {
+export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
   const state: State = {
     open: [...cards],
     posted: [] as Posted[],
@@ -88,6 +88,7 @@ export function fakeJess(cards: Card[]) {
     if (state.offline) throw new TypeError("Failed to fetch");
   };
   const fetch = serve({
+    ...more,
     "GET /api/session": () => {
       reach();
       if (state.signedOut) return Response.json({ error: "signed_out" }, { status: 401 });

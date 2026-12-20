@@ -16,7 +16,7 @@ from jess_host.install.machine import InstallError
 from jess_host.install.system import SystemMachine
 from jess_host.update import api, database, folders, registry
 from jess_host.update.context import updates_folder
-from jess_host.update.ports import Disk, Health, LocalImage, PauseStatus, Release, UpdateError
+from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
 
 PROJECT = "jess"
 VERSION_LABEL = "org.opencontainers.image.version"
@@ -32,6 +32,7 @@ class SystemInstance:
         self.app_port = int(env.get("JESS_APP_PORT") or DEFAULT_APP_PORT)
         admin_port = int(env.get("JESS_ADMIN_PORT") or DEFAULT_ADMIN_PORT)
         self.admin = api.Admin(admin_port, root / "config" / "secrets" / "updater_token")
+        self.updates_api = api.Updates(self.admin)
         # Under systemd, the output already goes to the journal; by hand, the updater writes there itself
         self.under_journal = "JOURNAL_STREAM" in os.environ
 
@@ -94,6 +95,13 @@ class SystemInstance:
         except (InstallError, OSError) as error:
             raise UpdateError(str(error)) from error
 
+    def notes(self, target: Release) -> str:
+        try:
+            with release.image_files(self.machine, target.image, (release.NOTES_FILE,)) as files:
+                return (files / release.NOTES_FILE).read_text(encoding="utf-8", errors="replace")
+        except (InstallError, OSError) as error:
+            raise UpdateError(str(error)) from error
+
     def disk(self) -> Disk:
         docker_root = Path(self._command("docker", "info", "--format", "{{.DockerRootDir}}").strip() or "/")
         size = self._command("du", "--summarize", "--bytes", str(self._root / "db")).split()
@@ -133,6 +141,19 @@ class SystemInstance:
 
     def resume(self) -> None:
         self.admin.call("POST", "/resume")
+
+    # Updates that ask first, and the results
+    def update_mode(self) -> Mode:
+        return self.updates_api.mode()
+
+    def offer(self, target: Release, running: str, notes: str) -> None:
+        self.updates_api.offer(target, running, notes)
+
+    def answer(self, target: Release) -> Answer | None:
+        return self.updates_api.answer(target)
+
+    def report(self, result: dict[str, str | None]) -> None:
+        self.updates_api.report(result)
 
     # The snapshot
     def dump_database(self, path: Path) -> None:
