@@ -67,7 +67,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - `users`, `spaces` (name, default windows, accounts attached).
 - `trust_rules`: connection × action × space → ask / tell / silent, with its ceiling. The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later.
 - `agreement_docs` with revisions ("how to work with me", method, optional soul file), each with a size cap, and `agreement_fields` (structured fields extracted from them, which code acts on).
-- `settings`: instance settings including update mode, notification cap, home place, home time zone, locale last reported by the app, an optional region override for formats, keyboard shortcuts, and whether the theme is on (§1.19).
+- `settings`: instance settings including update mode, notification cap, your name, home place, home time zone, locale last reported by the app, an optional region override for formats, keyboard shortcuts, whether keys show on buttons, and whether the theme is on (§1.19).
 - Windows, scheduling rules, rule strengths, focus, trips, time off and time-engine tables: §3.
 
 ### 2.7 Undo

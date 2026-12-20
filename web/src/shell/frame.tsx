@@ -4,12 +4,12 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useRouter } from "@tanstack/react-router";
-import { type MouseEvent, useCallback, useEffect, useMemo } from "react";
+import { type MouseEvent, useEffect, useMemo } from "react";
 
 import { Icon } from "@/components/icon";
 import { Header, MenuButton, PhoneNav, type Tab } from "@/components/nav";
 import { Formatter, formatLocale } from "@/lib/format";
-import { fetchSignedIn, sessionEnded } from "@/lib/session";
+import { fetchSignedIn } from "@/lib/session";
 import { useUpdating } from "@/lib/updating";
 import { NAVIGATION, useTabCounts } from "@/screens";
 import { AnswersProvider } from "@/shell/answers";
@@ -21,6 +21,7 @@ import { JessMenu, MENU_ID } from "@/shell/menu";
 import { currentEntry } from "@/shell/navigation";
 import { settingsQuery } from "@/shell/queries";
 import { ShortcutProvider } from "@/shell/shortcuts";
+import { useSignedOut } from "@/shell/signed-out";
 import { UndoProvider } from "@/shell/undo";
 
 const TABS: Tab[] = NAVIGATION.tabs.map((entry) => ({
@@ -28,18 +29,6 @@ const TABS: Tab[] = NAVIGATION.tabs.map((entry) => ({
   href: entry.to,
   icon: entry.icon,
 }));
-
-/** The session ended: forget what the device kept, and sign in. */
-function useSignedOut() {
-  const queryClient = useQueryClient();
-  const router = useRouter();
-  return useCallback(() => {
-    // Away from the screens first, so none reads again what is being forgotten
-    void router
-      .navigate({ to: "/sign-in", search: { next: router.state.location.href } })
-      .then(() => sessionEnded(queryClient));
-  }, [queryClient, router]);
-}
 
 /** The live stream, while the frame is shown. When it is refused, the app checks it is still signed in. */
 function useLive(signedOut: () => void) {
@@ -68,8 +57,8 @@ function useFollowLinks() {
   };
 }
 
-/** The frame itself, inside what every screen shares. */
-function Frame() {
+/** The frame itself, inside what every screen shares. `keysShown`: keys on buttons, else hidden. */
+function Frame({ keysShown }: { keysShown: boolean }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const updating = useUpdating();
   const follow = useFollowLinks();
@@ -77,7 +66,7 @@ function Frame() {
   const tabs = TABS.map((tab) => ({ ...tab, count: counts[tab.href] }));
   const current = currentEntry(NAVIGATION, pathname)?.label ?? "";
   return (
-    <div className="frame" onClick={follow}>
+    <div className="frame" data-keys={keysShown ? undefined : "hidden"} onClick={follow}>
       <Header tabs={tabs} current={current} menu={MENU_ID} />
       <div className="phone-bar">
         <span className="wordmark grow">jess</span>
@@ -114,7 +103,7 @@ export function AppFrame() {
       <ShortcutProvider keys={keys}>
         <UndoProvider>
           <AnswersProvider onSignedOut={signedOut}>
-            <Frame />
+            <Frame keysShown={settings?.keys_shown ?? true} />
           </AnswersProvider>
         </UndoProvider>
       </ShortcutProvider>

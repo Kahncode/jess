@@ -52,7 +52,7 @@ describe("the app", () => {
     expect(router.state.location.pathname).toBe("/inbox");
     // A closed popover has no name to find it by
     const menu = [...document.querySelectorAll(`#${MENU_ID} a`)].map((link) => link.textContent);
-    expect(menu).toEqual(["Activity"]);
+    expect(menu).toEqual(["Activity", "Settings"]);
     const tabs = screen.getAllByRole("navigation", { name: "Screens" });
     expect(tabs.map((nav) => [...nav.querySelectorAll("a")].map((a) => a.textContent))).toEqual([
       ["Inbox"],

@@ -12,5 +12,6 @@ export const settingsQuery = liveQuery({
 export const spacesQuery = liveQuery({
   queryKey: ["spaces"],
   queryFn: async () => dataOf(await api.GET("/api/spaces")),
-  tables: ["spaces"],
+  // What each holds changes with its items
+  tables: ["spaces", "items"],
 });

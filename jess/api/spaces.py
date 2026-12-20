@@ -11,7 +11,15 @@ from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.items.structure import MoveSpaceContents
-from jess.commands.spaces import CreateSpace, RemoveSpace, RenameSpace, SpaceName, SpaceView, list_spaces
+from jess.commands.spaces import (
+    CreateSpace,
+    RemoveSpace,
+    RenameSpace,
+    SpaceListed,
+    SpaceName,
+    SpaceView,
+    list_spaces,
+)
 
 router = APIRouter(prefix="/spaces", tags=["spaces"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -29,7 +37,8 @@ class Destination(BaseModel):
 
 
 @router.get("")
-async def get_spaces(session: Session) -> list[SpaceView]:
+async def get_spaces(session: Session) -> list[SpaceListed]:
+    """Every space, oldest first, with how many items of each kind it holds."""
     return await list_spaces(session)
 
 
@@ -54,7 +63,11 @@ async def move_everything(session: Session, space_id: UUID, body: Destination) -
 
 
 @router.delete("/{space_id}", responses=_REFUSED)
-async def remove_space(session: Session, space_id: UUID) -> Written[None]:
-    """Refused with 409 `space_not_empty` while anything is in the space."""
-    done = await execute(session, RemoveSpace(space_id=space_id), actor=Actor.YOU)
+async def remove_space(session: Session, space_id: UUID, move_to: UUID | None = None) -> Written[None]:
+    """
+    Remove a space; with `move_to`, after moving every item in it to that space, in one change set.
+
+    Refused with 409 `space_not_empty` while anything is still in it, and 409 `last_space` for the only one.
+    """
+    done = await execute(session, RemoveSpace(space_id=space_id, move_to_space_id=move_to), actor=Actor.YOU)
     return Written(change_set_id=done.change_set_id, summary=done.summary, value=None)

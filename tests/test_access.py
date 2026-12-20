@@ -2,7 +2,8 @@
 Signing in (tech §1.9), through the API, with a virtual authenticator.
 
 A setup code creates a passkey that then signs in elsewhere; answers replayed or made for another origin are refused;
-removing a passkey signs out its devices, never the last one; signing out ends the session on the server.
+removing a passkey signs out its devices, never the last one; signing out, this device or another, ends the session on
+the server.
 """
 
 import hashlib
@@ -169,3 +170,17 @@ async def test_signing_out_ends_the_session_on_the_server(app: FastAPI, database
         assert (await device.post("/api/sign-out", headers=write_headers())).status_code == 200
     async with browser(app, token) as same_token:
         assert not await signed_in(same_token)
+
+
+async def test_signing_out_another_device_ends_its_session_at_once(app: FastAPI, database: Database) -> None:
+    phone = Authenticator()
+    async with browser(app) as laptop, browser(app) as tablet:
+        await set_up(laptop, phone, await new_code(database))
+        await sign_in(tablet, phone)
+        other = next(device for device in (await laptop.get("/api/devices")).json() if not device["current"])
+
+        assert (await laptop.delete(f"/api/devices/{other['id']}", headers=write_headers())).status_code == 200
+        assert not await signed_in(tablet)
+        assert await signed_in(laptop)
+        again = await laptop.delete(f"/api/devices/{other['id']}", headers=write_headers())
+        assert (again.status_code, again.json()["error"]) == (404, "device_not_found")
