@@ -5,8 +5,8 @@ Each change set writes an event, in its own transaction, whoever wrote it: the A
 tables the change set wrote, and wakes the streams listening on `jess_events`; so does a sign-in session ending, so its
 stream ends. The app account only reads events. They are kept a day.
 
-Revision ID: 0007
-Revises: 0006
+Revision ID: 0008
+Revises: 0007
 Create Date: 2026-12-20
 """
 
@@ -25,8 +25,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0007"
-down_revision: str | None = "0006"
+revision: str = "0008"
+down_revision: str | None = "0007"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -1,0 +1,187 @@
+"""
+The four templates of a decision card (features §9b, tech §1.16): choose, approve, confirm and fill in.
+
+Each has one schema for its payload and one for its answer. A payload holds data and text only: plain text, which the
+app shows as text, and Markdown, which may hold no HTML. Never markup, styles or component names: an unknown field is
+refused (D48). An approval's payload is built by code from the real action (`jess.commands.decisions.kinds`).
+"""
+
+import re
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from enum import StrEnum
+from typing import Annotated, Literal, Self
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, model_validator
+
+# The start of an HTML tag, comment or declaration: `<b`, `</b`, `<!--`, `<?`
+_HTML = re.compile(r"<\s*/?\s*[A-Za-z!?]")
+
+
+def _no_html(text: str) -> str:
+    if _HTML.search(text):
+        msg = "Markdown only: HTML isn't allowed"
+        raise ValueError(msg)
+    return text
+
+
+# Shown as text, never as markup or Markdown
+PlainText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# The question itself (voice: under 60 characters, held to 120 here)
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Markdown = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000), AfterValidator(_no_html)
+]
+OptionKey = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_-]{0,39}$")]
+
+
+class Template(StrEnum):
+    CHOOSE = "choose"
+    APPROVE = "approve"
+    CONFIRM = "confirm"
+    FILL_IN = "fill_in"
+
+
+class _Data(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class Option(_Data):
+    key: OptionKey
+    label: PlainText
+    suggested: bool = False
+
+
+class ChoosePayload(_Data):
+    """A question with two to four options, each a full answer; one may be suggested."""
+
+    template: Literal[Template.CHOOSE] = Template.CHOOSE
+    title: Title
+    line: Markdown | None = None
+    options: Annotated[list[Option], Field(min_length=2, max_length=4)]
+
+    @model_validator(mode="after")
+    def _distinct(self) -> Self:
+        if len({option.key for option in self.options}) != len(self.options):
+            msg = "Each option has its own key"
+            raise ValueError(msg)
+        if sum(option.suggested for option in self.options) > 1:
+            msg = "One option is suggested at most"
+            raise ValueError(msg)
+        return self
+
+
+class ConfirmPayload(_Data):
+    """A yes or no question, each side with its own label: "Plan in Lisbon time · Keep home time"."""
+
+    template: Literal[Template.CONFIRM] = Template.CONFIRM
+    title: Title
+    line: Markdown | None = None
+    yes_label: PlainText
+    no_label: PlainText
+
+
+class FillInField(_Data):
+    label: PlainText
+    kind: Literal["text", "number", "date"]
+    unit: PlainText | None = None
+
+
+class FillInPayload(_Data):
+    """A question answered by one value: Jess asks one thing per card."""
+
+    template: Literal[Template.FILL_IN] = Template.FILL_IN
+    title: Title
+    line: Markdown | None = None
+    field: FillInField
+
+
+class Fact(_Data):
+    """A fact of the action: "To", "marta@example.com". The real value, never a summary."""
+
+    label: PlainText
+    value: PlainText
+
+
+class ApprovePayload(_Data):
+    """An action waiting for a yes, written whole by code from the action itself: no sentence comes from a model."""
+
+    template: Literal[Template.APPROVE] = Template.APPROVE
+    title: PlainText
+    facts: Annotated[list[Fact], Field(max_length=12)] = []
+    warning: Markdown | None = None
+    yes_label: PlainText
+    no_label: PlainText
+
+
+# What a question card may carry: an approval's payload is never given, it is built from the action
+type QuestionPayload = Annotated[ChoosePayload | ConfirmPayload | FillInPayload, Field(discriminator="template")]
+type Payload = Annotated[
+    ChoosePayload | ApprovePayload | ConfirmPayload | FillInPayload, Field(discriminator="template")
+]
+
+
+class ChooseAnswer(_Data):
+    template: Literal[Template.CHOOSE] = Template.CHOOSE
+    option: OptionKey
+
+
+class ApproveAnswer(_Data):
+    template: Literal[Template.APPROVE] = Template.APPROVE
+    approved: bool
+
+
+class ConfirmAnswer(_Data):
+    template: Literal[Template.CONFIRM] = Template.CONFIRM
+    confirmed: bool
+
+
+class FillInAnswer(_Data):
+    """The value, as text: a number in decimal digits, a date as YYYY-MM-DD."""
+
+    template: Literal[Template.FILL_IN] = Template.FILL_IN
+    value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+    def number(self) -> Decimal:
+        return Decimal(self.value)
+
+    def date(self) -> date:
+        return date.fromisoformat(self.value)
+
+
+type Answer = Annotated[ChooseAnswer | ApproveAnswer | ConfirmAnswer | FillInAnswer, Field(discriminator="template")]
+PAYLOAD: TypeAdapter[ChoosePayload | ApprovePayload | ConfirmPayload | FillInPayload] = TypeAdapter(Payload)
+ANSWER: TypeAdapter[ChooseAnswer | ApproveAnswer | ConfirmAnswer | FillInAnswer] = TypeAdapter(Answer)
+
+
+def answer_error(
+    payload: ChoosePayload | ApprovePayload | ConfirmPayload | FillInPayload, answer: object
+) -> str | None:
+    """Why the answer doesn't fit the card, or None when it does."""
+    if getattr(answer, "template", None) != payload.template:
+        return f"This card takes a {payload.template.value} answer"
+    if isinstance(payload, ChoosePayload) and isinstance(answer, ChooseAnswer):
+        return None if answer.option in {o.key for o in payload.options} else "No such option on this card"
+    if isinstance(payload, FillInPayload) and isinstance(answer, FillInAnswer):
+        return _value_error(payload.field, answer)
+    return None
+
+
+def _value_error(field: FillInField, answer: FillInAnswer) -> str | None:
+    try:
+        if field.kind == "number" and not answer.number().is_finite():
+            return "A number is needed"
+        if field.kind == "date":
+            answer.date()
+    except InvalidOperation, ValueError:
+        return "A number is needed" if field.kind == "number" else "A date is needed, as YYYY-MM-DD"
+    return None
+
+
+def expiry_answer(template: Template) -> ApproveAnswer | ConfirmAnswer | None:
+    """What an expired card counts as: no, for a yes or no question; nothing for the others."""
+    if template is Template.APPROVE:
+        return ApproveAnswer(approved=False)
+    if template is Template.CONFIRM:
+        return ConfirmAnswer(confirmed=False)
+    return None

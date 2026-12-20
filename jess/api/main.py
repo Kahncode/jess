@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 from jess.api.access import router as access_router
 from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
+from jess.api.decisions import router as decisions_router
 from jess.api.errors import command_refused
 from jess.api.events import router as events_router
 from jess.api.guard import ApiGuard
@@ -57,6 +58,7 @@ def add_routes(app: FastAPI) -> None:
         events_router,
         items_router,
         labels_router,
+        decisions_router,
     )
     for router in routers:
         app.include_router(router, prefix=API_PREFIX)

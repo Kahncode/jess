@@ -45,6 +45,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inbox */
+        get: operations["get_inbox_api_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decisions/{decision_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Decision */
+        get: operations["get_decision_api_decisions__decision_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decisions/{decision_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Decision */
+        post: operations["answer_decision_api_decisions__decision_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decisions/{decision_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Decision */
+        post: operations["dismiss_decision_api_decisions__decision_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices": {
         parameters: {
             query?: never;
@@ -742,6 +810,56 @@ export interface components {
          * @enum {string}
          */
         Actor: "you" | "jess" | "system";
+        Answer: components["schemas"]["ChooseAnswer"] | components["schemas"]["ApproveAnswer"] | components["schemas"]["ConfirmAnswer"] | components["schemas"]["FillInAnswer"];
+        /** AnswerIn */
+        AnswerIn: {
+            answer: components["schemas"]["Answer"];
+            /** Version */
+            version: number;
+        };
+        /**
+         * Answered
+         * @description The card as the answer left it, and the line that says what happened, which Undo goes with.
+         */
+        Answered: {
+            card: components["schemas"]["DecisionView"];
+            /** Summary */
+            summary: string;
+        };
+        /** ApproveAnswer */
+        ApproveAnswer: {
+            /** Approved */
+            approved: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            template: "approve";
+        };
+        /**
+         * ApprovePayload
+         * @description An action waiting for a yes, written whole by code from the action itself: no sentence comes from a model.
+         */
+        ApprovePayload: {
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact"][];
+            /** No Label */
+            no_label: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            template: "approve";
+            /** Title */
+            title: string;
+            /** Warning */
+            warning?: string | null;
+            /** Yes Label */
+            yes_label: string;
+        };
         /** BodySave */
         BodySave: {
             /** Base Revision Id */
@@ -831,6 +949,95 @@ export interface components {
             /** Table */
             table: string;
         };
+        /** ChooseAnswer */
+        ChooseAnswer: {
+            /** Option */
+            option: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            template: "choose";
+        };
+        /**
+         * ChoosePayload
+         * @description A question with two to four options, each a full answer; one may be suggested.
+         */
+        ChoosePayload: {
+            /** Line */
+            line?: string | null;
+            /** Options */
+            options: components["schemas"]["Option"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            template: "choose";
+            /** Title */
+            title: string;
+        };
+        /** ConfirmAnswer */
+        ConfirmAnswer: {
+            /** Confirmed */
+            confirmed: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            template: "confirm";
+        };
+        /**
+         * ConfirmPayload
+         * @description A yes or no question, each side with its own label: "Plan in Lisbon time · Keep home time".
+         */
+        ConfirmPayload: {
+            /** Line */
+            line?: string | null;
+            /** No Label */
+            no_label: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            template: "confirm";
+            /** Title */
+            title: string;
+            /** Yes Label */
+            yes_label: string;
+        };
+        /**
+         * DecisionState
+         * @enum {string}
+         */
+        DecisionState: "open" | "answered" | "dismissed" | "expired";
+        /** DecisionView */
+        DecisionView: {
+            answer: components["schemas"]["Answer"] | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decide By */
+            decide_by: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Id */
+            item_id: string | null;
+            /** Kind */
+            kind: string;
+            payload: components["schemas"]["Payload"];
+            state: components["schemas"]["DecisionState"];
+            /** Version */
+            version: number;
+        };
         /** Destination */
         Destination: {
             /**
@@ -868,6 +1075,11 @@ export interface components {
             passkey_id: string;
             /** User Agent */
             user_agent: string | null;
+        };
+        /** DismissIn */
+        DismissIn: {
+            /** Version */
+            version: number;
         };
         /**
          * DoneKind
@@ -930,6 +1142,57 @@ export interface components {
             text: string | null;
             to_status: components["schemas"]["Status"] | null;
         };
+        /**
+         * Fact
+         * @description A fact of the action: "To", "marta@example.com". The real value, never a summary.
+         */
+        Fact: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * FillInAnswer
+         * @description The value, as text: a number in decimal digits, a date as YYYY-MM-DD.
+         */
+        FillInAnswer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            template: "fill_in";
+            /** Value */
+            value: string;
+        };
+        /** FillInField */
+        FillInField: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "number" | "date";
+            /** Label */
+            label: string;
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
+         * FillInPayload
+         * @description A question answered by one value: Jess asks one thing per card.
+         */
+        FillInPayload: {
+            field: components["schemas"]["FillInField"];
+            /** Line */
+            line?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            template: "fill_in";
+            /** Title */
+            title: string;
+        };
         /** Finish */
         Finish: {
             /**
@@ -942,6 +1205,18 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * Inbox
+         * @description The open cards by when they are needed, in the user's home time zone; the soonest first.
+         */
+        Inbox: {
+            /** No Rush */
+            no_rush: components["schemas"]["DecisionView"][];
+            /** This Week */
+            this_week: components["schemas"]["DecisionView"][];
+            /** Today */
+            today: components["schemas"]["DecisionView"][];
         };
         /**
          * ItemChanges
@@ -1351,6 +1626,18 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** Option */
+        Option: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Suggested
+             * @default false
+             */
+            suggested: boolean;
+        };
         /**
          * OriginKind
          * @enum {string}
@@ -1403,6 +1690,7 @@ export interface components {
             /** Multi Device */
             multi_device: boolean;
         };
+        Payload: components["schemas"]["ChoosePayload"] | components["schemas"]["ApprovePayload"] | components["schemas"]["ConfirmPayload"] | components["schemas"]["FillInPayload"];
         /**
          * Preset
          * @enum {string}
@@ -1614,6 +1902,14 @@ export interface components {
             /** Who */
             who: string;
         };
+        /** Written[Answered] */
+        Written_Answered_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["Answered"];
+        };
         /** Written[CeremonyView] */
         Written_CeremonyView_: {
             /** Change Set Id */
@@ -1621,6 +1917,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["CeremonyView"];
+        };
+        /** Written[DecisionView] */
+        Written_DecisionView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["DecisionView"];
         };
         /** Written[EventView] */
         Written_EventView_: {
@@ -1787,6 +2091,158 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_inbox_api_decisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+        };
+    };
+    get_decision_api_decisions__decision_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionView"];
+                };
+            };
+            /** @description No such decision */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_decision_api_decisions__decision_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Answered_"];
+                };
+            };
+            /** @description No such decision */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `stale_decision` with its `reason` and the `current` card */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The answer doesn't fit the card */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    dismiss_decision_api_decisions__decision_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_DecisionView_"];
+                };
+            };
+            /** @description No such decision */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `stale_decision` with its `reason` and the `current` card */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The answer doesn't fit the card */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
