@@ -1,52 +1,17 @@
-// Settings, You (setup-you.js): your name, home address and home time zone. The Setup part comes with #33.
+// Settings, You (setup-you.js): your name, home address and home time zone, and beside them the onboarding's Setup
+// part (setup.tsx).
 
 import { useQuery } from "@tanstack/react-query";
-import { type SubmitEvent, useId, useMemo, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
-import { deviceTimeZone, timeZones } from "@/lib/format";
+import { deviceTimeZone } from "@/lib/format";
 import { Section } from "@/routes/settings/parts";
 import { refusalText, type Settings, useChangeSettings } from "@/routes/settings/data";
-import { useFormat } from "@/shell/format";
+import { SetupPart } from "@/routes/settings/setup";
+import { ZoneSelect } from "@/routes/settings/zone-select";
 import { settingsQuery } from "@/shell/queries";
-
-/** Every time zone, by name, the one chosen first among them. */
-function useZones(chosen: string) {
-  const format = useFormat();
-  return useMemo(() => {
-    const zones = timeZones().includes(chosen) ? timeZones() : [chosen, ...timeZones()];
-    return zones
-      .map((zone) => ({ zone, name: format.zoneName(zone) }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [chosen, format]);
-}
-
-function ZoneSelect({ value, onChange }: { value: string; onChange: (zone: string) => void }) {
-  const id = useId();
-  const zones = useZones(value);
-  return (
-    <div className="grid gap-1">
-      <label className="label" htmlFor={id}>
-        Home time zone
-      </label>
-      <select
-        id={id}
-        className="field"
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      >
-        {zones.map(({ zone, name }) => (
-          <option key={zone} value={zone}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
 
 /** The form's values, from the settings, and Save. */
 function useAboutYou(settings: Settings) {
@@ -122,6 +87,7 @@ export function YouPage() {
           settings={settings}
         />
       )}
+      <SetupPart />
     </div>
   );
 }

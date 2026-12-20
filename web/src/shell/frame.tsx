@@ -1,6 +1,7 @@
 // The app's frame (shell.js): on a computer, the header with the wordmark, the tabs and the android; on a phone, a top
 // bar and the tabs at the bottom. Jess's menu, the read-only state of an update, the undo line, and around every screen:
-// the live stream, the formatter, the shortcuts, the user's theme. Screens plug in through src/screens.ts.
+// the live stream, the formatter, the shortcuts, the user's theme, the cards of what a release added. Screens plug in
+// through src/screens.ts; the onboarding has the page to itself.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useRouter } from "@tanstack/react-router";
@@ -11,6 +12,7 @@ import { Header, MenuButton, PhoneNav, type Tab } from "@/components/nav";
 import { Formatter, formatLocale } from "@/lib/format";
 import { fetchSignedIn } from "@/lib/session";
 import { useUpdating } from "@/lib/updating";
+import { useSetupNews } from "@/routes/setup/news";
 import { NAVIGATION, useTabCounts } from "@/screens";
 import { AnswersProvider } from "@/shell/answers";
 import { useDeviceReport } from "@/shell/device";
@@ -67,6 +69,14 @@ function Frame({ keysShown }: { keysShown: boolean }) {
   const counts = useTabCounts();
   const tabs = TABS.map((tab) => ({ ...tab, count: counts[tab.href] }));
   const current = currentEntry(NAVIGATION, pathname)?.label ?? "";
+  // The onboarding has the page to itself
+  if (pathname === "/setup" || pathname.startsWith("/setup/"))
+    return (
+      <>
+        <Outlet />
+        <ThemePreview />
+      </>
+    );
   return (
     <div className="frame" data-keys={keysShown ? undefined : "hidden"} onClick={follow}>
       <Header tabs={tabs} current={current} menu={MENU_ID} />
@@ -96,6 +106,7 @@ export function AppFrame() {
   useLive(signedOut);
   useDeviceReport(settings);
   useTheme(settings);
+  useSetupNews();
 
   const region = settings?.region_override;
   const format = useMemo(() => new Formatter(formatLocale(region)), [region]);

@@ -2,6 +2,7 @@
 // now; on a phone, one card at a time. One tap answers and the next card opens, also offline (D47); leaving the screen
 // does nothing. Questions answer with 1 2 3, approvals with y and n, so going fast never approves anything.
 
+import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useContext, useRef, useState } from "react";
 
 import { Empty } from "@/components/nav";
@@ -9,6 +10,7 @@ import { useUpdatingBackInS } from "@/lib/updating";
 import { InboxCard } from "@/routes/inbox/card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop, Refused } from "@/routes/inbox/parts";
+import { opensStep, stepAddress } from "@/routes/setup/data";
 import { useAnswers } from "@/shell/answers-context";
 import type { ShortcutAction } from "@/shell/keys";
 import { KeysContext, useShortcut } from "@/shell/shortcut-registry";
@@ -143,6 +145,7 @@ function Foot() {
 /** The card open, with why its answer came back, if it did. */
 function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown }) {
   const { forget } = useAnswers();
+  const router = useRouter();
   const { card, refusal, closed } = shown;
   const onClose = () => {
     forget(card.id);
@@ -162,6 +165,9 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
             armed={flow.armed}
             onAnswer={(value, label) => {
               flow.answer(shown, value, label);
+              // Something new to set up: its step opens, then the Inbox again
+              const step = opensStep(card, value);
+              if (step) void router.navigate({ href: stepAddress(step, "/inbox") });
             }}
             onDone={flow.done}
           />

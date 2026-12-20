@@ -4,7 +4,7 @@ The command layer: every write of user data, recorded as a change set, with undo
 How to write a command: docs/guides/backend.md, Commands.
 """
 
-from jess.commands import decisions, items, settings, spaces
+from jess.commands import decisions, items, onboarding, settings, spaces
 from jess.commands.layer import COMMANDS, Actor, Command, CommandError, Done, Executed, NotFoundError, execute
 from jess.commands.undo import undo
 
@@ -19,6 +19,7 @@ __all__ = [
     "decisions",
     "execute",
     "items",
+    "onboarding",
     "settings",
     "spaces",
     "undo",

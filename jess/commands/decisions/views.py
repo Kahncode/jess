@@ -31,6 +31,8 @@ class DecisionState(StrEnum):
 class DecisionView(BaseModel):
     id: UUID
     kind: str
+    # The matter the card is about, as its kind names it: "onboarding:you"
+    matter_key: str
     payload: Payload
     # The item the card is about, if any
     item_id: UUID | None
@@ -101,6 +103,7 @@ def card_view(row: Decision, now: datetime) -> DecisionView:
     return DecisionView(
         id=row.id,
         kind=row.kind,
+        matter_key=row.matter_key,
         payload=PAYLOAD.validate_python(row.payload),
         item_id=row.item_id,
         decide_by=row.decide_by,

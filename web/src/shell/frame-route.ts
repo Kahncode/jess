@@ -14,9 +14,11 @@ export interface RouterContext {
 }
 
 export const SIGN_IN = "/sign-in";
+// The onboarding's first step, with the setup code, on a fresh Jess
+export const SETUP_SIGN_IN = "/setup/sign-in";
 
 // Open without a session: signing in, and the gallery of invented data in development
-const OPEN = new Set([SIGN_IN, ...(import.meta.env.DEV ? ["/gallery"] : [])]);
+const OPEN = new Set([SIGN_IN, SETUP_SIGN_IN, ...(import.meta.env.DEV ? ["/gallery"] : [])]);
 
 export const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: AppRoot,

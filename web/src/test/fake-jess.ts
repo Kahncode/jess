@@ -12,6 +12,7 @@ export function card(id: string, payload: Card["payload"], more: Partial<Card> =
   return {
     id,
     kind: "examples.kind",
+    matter_key: `examples:${id}`,
     payload,
     item_id: null,
     decide_by: null,

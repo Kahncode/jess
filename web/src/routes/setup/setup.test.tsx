@@ -1,0 +1,156 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { Say, StepEnd } from "@/routes/setup/frame";
+import { useStep } from "@/routes/setup/step";
+import { SETUP_STEPS } from "@/routes/setup/steps";
+import { renderAt } from "@/test/app";
+import { fakeEventSource } from "@/test/fakes";
+import { fakeOnboarding } from "@/test/fake-onboarding";
+import { space } from "@/test/fake-settings";
+
+const STEPS = [...SETUP_STEPS];
+
+beforeEach(() => {
+  fakeEventSource();
+});
+
+afterEach(() => {
+  SETUP_STEPS.splice(0, SETUP_STEPS.length, ...STEPS);
+  vi.unstubAllGlobals();
+});
+
+const press = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+};
+
+it("leads a fresh Jess from the setup code through each step to the Inbox", async () => {
+  const jess = fakeOnboarding({ signedIn: false });
+  const { router } = renderAt("/setup/sign-in");
+
+  expect(await screen.findByText("1 of 3")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Setup code" }), {
+    target: { value: "4F7K-29QM" },
+  });
+  press("Create a passkey");
+
+  const name = await screen.findByRole("textbox", { name: "Name" });
+  expect(screen.getByText("2 of 3")).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Time zone, from this device" })).toBeInTheDocument();
+  fireEvent.change(name, { target: { value: "Alex" } });
+  press("Continue");
+
+  expect(await screen.findByText("3 of 3")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Money" }));
+  press("Health");
+  press("Continue");
+
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/inbox");
+  });
+  expect(jess.writes.map(([key, body]) => [key, body])).toEqual([
+    ["PATCH /api/settings", expect.objectContaining({ name: "Alex", home_place: null })],
+    ["PUT /api/onboarding/help", { spaces: ["Work", "Personal"], labels: ["Home", "Money"] }],
+    ["POST /api/onboarding/finish", { keys: ["sign-in", "you", "help"] }],
+  ]);
+});
+
+it("continues where you stopped, as Jess keeps it, and skips a step for now", async () => {
+  // Another device named you and skipped nothing: this one opens on the next step
+  fakeOnboarding({ settings: { shortcuts: {}, name: "Alex", home_time_zone: "Europe/Paris" } });
+  const { router, unmount } = renderAt("/");
+  expect(await screen.findByText("3 of 3")).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/setup/help");
+  unmount();
+
+  const jess = fakeOnboarding();
+  renderAt("/");
+  await screen.findByText("2 of 3");
+  press("Skip for now");
+
+  expect(await screen.findByText("3 of 3")).toBeInTheDocument();
+  expect(jess.writes).toEqual([["POST /api/onboarding/skip", { key: "you" }]]);
+  // Back goes to the step skipped; there is no way back to signing in
+  fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+  await screen.findByText("2 of 3");
+  expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+});
+
+it("lists a skipped step in Settings until it is done, and goes through it all again", async () => {
+  fakeOnboarding({
+    spaces: [space("s1", "Work")],
+    progress: { finished_at: "2026-12-20T10:00:00Z", marks: { you: "skipped" } },
+  });
+  const { router } = renderAt("/settings/you");
+
+  expect(await screen.findByText("You skipped this one")).toBeInTheDocument();
+  press("Set up");
+  expect(await screen.findByText("2 of 3")).toBeInTheDocument();
+  press("Back");
+  await screen.findByText("You skipped this one");
+
+  press("Go through it again");
+  await screen.findByText("2 of 3");
+  expect(router.state.location.pathname).toBe("/setup/you");
+});
+
+function Garden() {
+  const { next } = useStep();
+  return (
+    <form
+      className="contents"
+      onSubmit={(event) => {
+        event.preventDefault();
+        next();
+      }}
+    >
+      <Say title="Do you have a garden?">I plan around the seasons.</Say>
+      <StepEnd go="Continue" />
+    </form>
+  );
+}
+
+const GARDEN = {
+  id: "garden",
+  order: 30,
+  title: "Garden",
+  done: null,
+  skip: {},
+  screen: Garden,
+  news: { title: "Tell me about your garden?" },
+};
+
+it("takes a step a milestone adds, in its place, and asks about it once you finished", async () => {
+  SETUP_STEPS.push({
+    ...GARDEN,
+    done: { query: { queryKey: ["garden"], queryFn: () => false }, is: Boolean },
+  });
+  fakeOnboarding({ settings: { shortcuts: {}, name: "Alex", home_time_zone: "Europe/Paris" } });
+  const { unmount } = renderAt("/");
+
+  expect(await screen.findByRole("heading", { name: "Do you have a garden?" })).toBeInTheDocument();
+  expect(screen.getByText("3 of 4")).toBeInTheDocument();
+  unmount();
+
+  // Finished before this release: one card for it, none for the steps done
+  const jess = fakeOnboarding({
+    settings: { shortcuts: {}, name: "Alex", home_time_zone: "Europe/Paris" },
+    spaces: [space("s1", "Work")],
+    progress: {
+      finished_at: "2026-12-01T10:00:00Z",
+      marks: { "sign-in": "met", you: "met", help: "met" },
+    },
+  });
+  const { router } = renderAt("/");
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/inbox");
+  });
+  await waitFor(() => {
+    expect(jess.writes).toEqual([
+      [
+        "POST /api/onboarding/news",
+        { news: [{ key: "garden", title: "Tell me about your garden?", line: null }] },
+      ],
+    ]);
+  });
+});
