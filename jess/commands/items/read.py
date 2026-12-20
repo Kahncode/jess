@@ -1,0 +1,97 @@
+"""One item with its parts: labels, parent and children, links, waits, update log and progress."""
+
+from datetime import date, datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.items.common import ItemView, get_item, view
+from jess.commands.items.labels import LabelView
+from jess.commands.items.links import LinkKind
+from jess.commands.items.lists import ItemSummary, Progress, labels_of, progress_of, summaries
+from jess.commands.items.log import EventView
+from jess.db.models import Item, ItemEvent, ItemLink, WaitingOn
+
+
+class ItemRef(BaseModel):
+    id: UUID
+    title: str
+
+
+class LinkOut(BaseModel):
+    id: UUID
+    kind: LinkKind
+    # `to`: this item blocks or serves the other; `from`: the other blocks or serves this one
+    direction: Literal["to", "from"]
+    item: ItemRef
+
+
+class WaitView(BaseModel):
+    id: UUID
+    who: str
+    what: str
+    chase_on: date
+    opened_at: datetime
+    closed_at: datetime | None
+
+
+class ItemDetail(ItemView):
+    labels: list[LabelView]
+    parent: ItemRef | None
+    children: list[ItemSummary]
+    links: list[LinkOut]
+    # The open wait, while the item waits
+    wait: WaitView | None
+    # Every wait, newest first, the open one included
+    waits: list[WaitView]
+    # The update log, oldest first
+    log: list[EventView]
+    progress: Progress | None
+
+
+async def _links(session: AsyncSession, item_id: UUID) -> list[LinkOut]:
+    rows = await session.execute(
+        select(ItemLink, Item.id, Item.title)
+        .join(Item, or_(Item.id == ItemLink.to_item_id, Item.id == ItemLink.from_item_id) & (Item.id != item_id))
+        .where(or_(ItemLink.from_item_id == item_id, ItemLink.to_item_id == item_id))
+        .order_by(ItemLink.id)
+    )
+    return [
+        LinkOut(
+            id=link.id,
+            kind=LinkKind(link.kind),
+            direction="to" if link.from_item_id == item_id else "from",
+            item=ItemRef(id=other_id, title=title),
+        )
+        for link, other_id, title in rows
+    ]
+
+
+async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
+    item = await get_item(session, item_id)
+    parent = None if item.parent_id is None else await get_item(session, item.parent_id)
+    children = (await session.execute(select(Item).where(Item.parent_id == item.id).order_by(Item.id))).scalars()
+    waits = [
+        WaitView.model_validate(wait, from_attributes=True)
+        for wait in await session.scalars(
+            select(WaitingOn).where(WaitingOn.item_id == item.id).order_by(WaitingOn.id.desc())
+        )
+    ]
+    log = [
+        EventView.model_validate(event, from_attributes=True)
+        for event in await session.scalars(select(ItemEvent).where(ItemEvent.item_id == item.id).order_by(ItemEvent.id))
+    ]
+    return ItemDetail(
+        **view(item).model_dump(),
+        labels=(await labels_of(session, [item.id])).get(item.id, []),
+        parent=None if parent is None else ItemRef(id=parent.id, title=parent.title),
+        children=await summaries(session, list(children)),
+        links=await _links(session, item.id),
+        wait=next((wait for wait in waits if wait.closed_at is None), None),
+        waits=waits,
+        log=log,
+        progress=(await progress_of(session, [item.id])).get(item.id),
+    )

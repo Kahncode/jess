@@ -53,7 +53,7 @@ One transaction per unit of work: a request or a job. It commits when the work e
 - **Elsewhere** (the tick, a script): `async with database.transaction() as session:`, from `jess.db.database.Database`; `transaction(user_id=...)` acts for that user.
 - Every transaction is under the [update pause](#update-pause). Only the worker's tick and the admin API's own state pass `transaction(ignore_pause=True)`: never add another.
 - Sessions are SQLAlchemy 2 `AsyncSession`s on psycopg 3, the only driver. A URL may name any driver: `sqlalchemy_url` and `libpq_url` set the one each library needs. Objects stay usable after the commit (`expire_on_commit=False`).
-- Models are in `jess/db/models.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
+- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
 
 ## User data and row-level security
 
@@ -62,13 +62,14 @@ Every table with a `user_id` is under row-level security (§2.1): the app accoun
 A new table of user data, in its migration:
 
 ```python
-from jess.migrations.user_data import protect_user_rows, record_changes
+from jess.migrations.user_data import protect_user_rows, record_changes, run_sql_script
 
-_run_sql_script(protect_user_rows("items") + record_changes("items"))  # record_changes(table, key="id")
+run_sql_script(protect_user_rows("items") + record_changes("items"))  # record_changes(table, key="id")
 ```
 
-- `protect_user_rows`: the row-level security policy on `user_id`. Every table with a `user_id` needs it: `tests/test_user_data.py` checks, with no user and with another user's id, that the app account reads and writes no row of any of them, and fails for a table it finds empty, so give the new table a row through its command's `example`.
+- `protect_user_rows`: the row-level security policy on `user_id`. Every table with a `user_id` needs it: `tests/test_user_data.py` checks, with no user and with another user's id, that the app account reads and writes no row of any of them, and fails for a table it finds empty, so give the new table a row through its command's `example`, or, for a table no command writes yet, in `fill_planning_tables` there.
 - `record_changes`: the command layer's trigger. Every table with a `user_id` has it, except the bookkeeping tables of `jess.db.user.BOOKKEEPING_TABLES`; a test checks that too. Its key is the table's one-column primary key, a UUID.
+- `jess.migrations.user_data` also has the columns and keys these tables share (`user_id_column`, `user_fk`, `item_fk`, `created_at_column`) and `run_sql_script`, for revisions from `0004` on.
 
 ## Commands
 
@@ -97,9 +98,13 @@ done.change_set_id, done.value  # the change set, None if nothing changed; what 
 - **Typed:** a command is a frozen Pydantic model; a route may take it as its body. Its module is imported by `jess/commands/__init__.py`, which registers it.
 - **Recorded:** `execute` runs `apply` in a savepoint of the caller's transaction, under a change set. The trigger records each row's values before and after; several writes to one row make one change. Then the change set is written: the actor (`you`, `jess`, `system`), the summary in plain words, the space (a plain tag), the command's name. A command that changes nothing records nothing.
 - **Refused:** raise a `CommandError` (409) or `NotFoundError` (404) subclass with a `code`: the savepoint rolls back, and the API answers `{"error": code, "detail": ...}`.
+- **Rules across rows:** a rule the database keeps over several rows, such as an item never inside itself, is a constraint trigger or key `DEFERRABLE INITIALLY DEFERRED`, so a command may pass through a broken state. `execute` and `undo` check them before the command ends (`check_rules`): a broken one refuses it as `RuleBrokenError` (409 `rule_broken`, with the `rule`), in its savepoint, and never fails the commit. A trigger names its rule in the `HINT` of an error with a `JS0nn` SQLSTATE; a key, in `_RULE_KEYS` of `jess/commands/layer.py`. A command checks the rule first itself, for a clearer refusal; the database's check also covers undo. A command that changes the items' parents or `blocks` links takes the user's tree lock (`lock_tree` of `jess/commands/items/common.py`, `jess_lock_item_tree()` in SQL) before it locks any row, so two transactions can't build a loop together; undo takes it too, first, for a change set that touched `items` or `item_links`. The database's loop checks take it too, but only when the tree changes (an item's parent changed, a `blocks` link written): taken on every write of an item, after the command's row locks, it would wait in the reverse order and deadlock.
+- **Who acts:** while a command runs, the transaction setting `jess.actor` holds its actor, beside `jess.change_set_id`, for triggers that write history, such as an item's status change in `item_events`.
 - **Undo:** never write one. `undo(session, change_set_id, actor=...)` puts every old value back as a new change set, only while every value the change set wrote is still current (D53), and raises `ChangedSinceError`, naming what changed, otherwise. It locks the change set and the rows it compares, so two undos apply once and no write slips in between.
 - **Tested once:** `example` sets up what the command needs, through other commands, and returns one to run. `tests/test_commands.py` runs every registered command, undoes it and compares the database with the start, so a new command needs no test of its own for that.
 - **Failures** that Activity shows, such as a calendar that can't be read, are recorded with `record_failure`: a change set with no changes, never undoable.
+- **History** that is never undone, such as a note in an item's update log (append-only, not recorded), is written beside a change set with no changes from `record_entry`, so Activity shows it.
+- **Undo refused by the database:** when the old values break a key, because something written since depends on them or took their place, undo answers 409 `conflicts` and changes nothing.
 
 ## The API's guard
 
@@ -117,7 +122,7 @@ Every route under `/api` is behind `jess.api.guard.ApiGuard`, with nothing to ad
 - Every revision has a working `downgrade`. `tests/test_migrations.py` applies all of them, rolls them back and checks the database is exactly as before (tables, types, routines, privileges), then applies them again; and it checks the models match the migrated schema.
 - Until first use (the plan, First use), migrations may be rewritten or squashed; from then on, a released migration is never edited. From 1.0, migrations are expand/contract, so the previous image runs on the migrated database (§1.10, D42).
 - procrastinate's schema is copied into `jess/migrations/sql/` at the version the first migration installed. Upgrading procrastinate means a new revision that runs the files of its `sql/migrations/` added since that version.
-- SQL with several statements runs on the driver connection (`_run_sql_script` in `0001`), so neither SQLAlchemy nor psycopg reads `:name` or `%` in it.
+- SQL with several statements runs on the driver connection (`run_sql_script` of `jess.migrations.user_data`), so neither SQLAlchemy nor psycopg reads `:name` or `%` in it.
 
 ## Jobs
 
