@@ -4,7 +4,7 @@ The production Compose file and the first version of `jess doctor --security`. T
 
 ## Compose stack
 
-[deploy/compose.yaml](../../deploy/compose.yaml), with its variables in `config/.env` (`JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, optionally `JESS_APP_PORT` and `JESS_ADMIN_PORT`).
+[deploy/compose.yaml](../../deploy/compose.yaml), with its variables in `config/.env` (`JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`, optionally `JESS_APP_PORT` and `JESS_ADMIN_PORT`). `JESS_ADDRESS` reaches the API as `WEB__ADDRESS`: without it, the stack doesn't start.
 
 | Service | What | Runs as |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The production Compose file and the first version of `jess doctor --security`. T
 - **PostgreSQL's superuser** has no password and connects only from inside its container ([pg_hba.conf](../../deploy/postgres/pg_hba.conf)); Jess's two accounts connect to the `jess` database only. Their passwords are set on the first start from the secret files, which must be 16 characters or more and URL-safe.
 - **Folders:** `db/` is mounted into `postgres`, `data/` into `api` and `worker` (at `/srv/jess/data`). Neither is created by Docker: a missing folder stops the start.
 - **Networks**, one per pair of containers that talk (tech §1.2): `database` (jess, postgres), `secrets`, `secrets-internet`, `egress-secrets`, `egress-internet`, `sandbox`, `jess-sandbox`, `brain`, all internal except the two `-internet` ones; and `app`, which carries the published ports and, without masquerading, no way to the internet. Only `database` and `app` have containers so far; Docker networks go both ways, so a container reached by `jess` can also open connections to it on their shared network.
-- `uv run scripts/stack.py up` prepares a folder as the [installer](installer.md) does, builds the image and starts the stack.
+- `uv run scripts/stack.py up` prepares a folder as the [installer](installer.md) does, builds the image and starts the stack. Its address is `http://localhost:8080` unless `--address` says otherwise, so the self-check fails there on `address`.
 
 ## `jess doctor --security`
 
@@ -30,5 +30,7 @@ In `host/jess_host/doctor/`. Each check is a function registered with `@check(id
 | `shared-folders` | `shared-folders:data`, `:backups`, `:workspaces` | a folder is missing, isn't owned by `JESS_UID:JESS_GID`, has no setgid bit, isn't open to its group or is open to others (expected `2770`) | |
 | `listeners` | `listeners:jess:<port>`, `listeners:other:<port>`, or `listeners` | a Jess container publishes a port beyond `127.0.0.1` | another program listens on an address other than loopback or the tailnet (TCP, from `/proc/net`) |
 | `environment-secrets` | `environment-secrets:<container>` | a Jess container's environment holds the content of a file of `config/secrets/`, a URL with a password, or a variable named like a secret (`*PASSWORD*`, `*TOKEN*`…, except names ending in `_FILE`, `_PATH` or `_DIR`) | |
+| `address` | `address` | `JESS_ADDRESS` in `config/.env` is missing or isn't an `https://` address | |
+| `api-sessions` | `api-sessions`, or `api-sessions:<method> <path>` | a route under `/api` answers anything but 401 without a session, called on the published port with a browser write's headers (the address as `Origin`, the CSRF header, an idempotency key) and an unknown id in its path; or a route is public beyond the four of signing in. The routes come from the app (`python -m jess routes` in the `api` container) | |
 
-CI starts the stack and checks: a failed migration keeps the API and the worker stopped; both become healthy; files they write belong to the configured user, group-writable; only the `database` network reaches PostgreSQL; no password in any environment and no owner password in the API or the worker; the self-check passes, and fails once a Jess port is published on all interfaces.
+CI starts the stack and checks: a failed migration keeps the API and the worker stopped; both become healthy; files they write belong to the configured user, group-writable; only the `database` network reaches PostgreSQL; no password in any environment and no owner password in the API or the worker; the self-check passes, and fails once a Jess port is published on all interfaces, and once the address is plain HTTP.

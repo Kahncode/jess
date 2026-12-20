@@ -5,6 +5,8 @@
 - `worker`: the job worker.
 - `migrate <alembic command>`: the migrations, such as `migrate upgrade head`. Never run by `api` or `worker`.
 - `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
+- `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
+- `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
 """
 
 import argparse
@@ -54,6 +56,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     commands.add_parser("worker", help="run the job worker")
     healthcheck = commands.add_parser("healthcheck", help="exit 0 if the API or the worker is healthy, 1 if not")
     healthcheck.add_argument("process", choices=["api", "worker"])
+    commands.add_parser("routes", help="list the API's routes under /api as JSON, for the security self-check")
+    commands.add_parser("setup-code", help="print a new setup code, which creates a passkey; it replaces the last one")
     migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
     migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
 
@@ -69,6 +73,15 @@ def main(argv: Sequence[str] | None = None) -> None:
             from jess.settings import get_settings  # noqa: PLC0415
 
             sys.exit(healthcheck_main(args.process, get_settings()))
+        case "routes":
+            from jess.api.listing import print_routes  # noqa: PLC0415
+
+            sys.exit(print_routes(sys.stdout))
+        case "setup-code":
+            from jess.access.command import print_setup_code  # noqa: PLC0415
+            from jess.settings import get_settings  # noqa: PLC0415
+
+            sys.exit(print_setup_code(get_settings(), sys.stdout, sys.stderr))
         case "migrate":
             from jess.migrate import main as migrate_main  # noqa: PLC0415
 

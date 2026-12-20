@@ -29,6 +29,18 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--project", default=DEFAULT_PROJECT, help="the Compose project's name (default: %(default)s)")
     _add_install(commands)
     _add_update(commands)
+    setup_code = commands.add_parser(
+        "setup-code",
+        help="print a code that creates a passkey: the first time, or after losing every passkey",
+        description="Print a new setup code. Type it in Jess, under Use a code, to create a passkey on that device. "
+        "It works once, for 15 minutes, and stops working after five wrong tries; a new one replaces the last one.",
+    )
+    setup_code.add_argument(
+        "--root",
+        type=Path,
+        default=Path(os.environ.get("JESS_ROOT", DEFAULT_ROOT)),
+        help=f"Jess's folder (default: $JESS_ROOT, or {DEFAULT_ROOT})",
+    )
     return parser
 
 
@@ -86,6 +98,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return doctor(root=args.root, project=args.project, host=SystemHost(), as_json=args.json, out=sys.stdout)
     if args.command == "install":
         return _install(args)
+    if args.command == "setup-code":
+        from jess_host.setup_code import setup_code  # noqa: PLC0415
+
+        return setup_code(args.root, sys.stdout, sys.stderr)
     if args.command in {"update", "status"}:
         from jess_host.update.command import run_status, run_update  # noqa: PLC0415
 

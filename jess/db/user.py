@@ -20,8 +20,9 @@ from jess.db.models import User
 USER_SETTING = "jess.user_id"
 
 # Tables with a `user_id` that commands don't write, so the command layer doesn't record them: its own history, and
-# what sign-in and idempotency keep. Every other table with a `user_id` is recorded (tests/test_user_data.py)
-BOOKKEEPING_TABLES = frozenset({"users", "change_sets", "changes", "sessions", "idempotency_keys"})
+# what sign-in and idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other
+# table with a `user_id` is recorded (tests/test_user_data.py)
+BOOKKEEPING_TABLES = frozenset({"users", "change_sets", "changes", "sessions", "passkeys", "idempotency_keys"})
 
 
 class UserAlreadyExistsError(Exception):

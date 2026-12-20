@@ -145,7 +145,7 @@ jobs:
           cache-to: type=gha,mode=max,ignore-error=true
       - name: Prepare the folder, as the installer will
         run: |
-          uv run scripts/stack.py prepare --root "$JESS_ROOT" --image jess:ci
+          uv run scripts/stack.py prepare --root "$JESS_ROOT" --image jess:ci --address https://jess-ci.example.ts.net
           echo "COMPOSE=docker compose --env-file $JESS_ROOT/config/.env -f deploy/compose.yaml" >> "$GITHUB_ENV"
       - name: A failed migration keeps the API and the worker from starting
         run: |
@@ -228,6 +228,14 @@ jobs:
             echo "The self-check passed with a public port" >&2; exit 1
           fi
           jq -e '.results[] | select(.id == "listeners:jess:8090" and .status == "failure")' "$RUNNER_TEMP/doctor.json"
+      - name: The security self-check fails on a plain-HTTP address
+        run: |
+          sed -i 's|^JESS_ADDRESS=.*|JESS_ADDRESS=http://jess-ci.example.ts.net|' "$JESS_ROOT/config/.env"
+          $COMPOSE up --detach --wait api
+          if uv run jess doctor --security --root "$JESS_ROOT" --json > "$RUNNER_TEMP/doctor.json"; then
+            echo "The self-check passed with a plain-HTTP address" >&2; exit 1
+          fi
+          jq -e '.results[] | select(.id == "address" and .status == "failure")' "$RUNNER_TEMP/doctor.json"
       - name: Logs
         if: failure()
         run: $COMPOSE logs || true
@@ -238,8 +246,8 @@ jobs:
   install:
     # `jess install` on a disposable machine, the runner: Docker is already there, with an unrelated container (a
     # registry, which serves the image built here as a release would). Tailscale's sign-in and the image's signature
-    # are faked. Jess becomes healthy; the unrelated container and Docker are left as they were; a second run changes
-    # nothing and keeps the secrets; --dry-run changes nothing
+    # are faked. Jess becomes healthy; the setup code it prints creates a passkey; the unrelated container and Docker are
+    # left as they were; a second run changes nothing, keeps the secrets and the passkey; --dry-run changes nothing
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -304,6 +312,11 @@ jobs:
           echo "INSTALL=sudo env PYTHONDONTWRITEBYTECODE=1 PATH=$FAKES:$PATH $PWD/.venv/bin/jess install --release $VERSION --image $REPOSITORY --yes --decline-fixes" >> "$GITHUB_ENV"
       - name: Install Jess
         run: $INSTALL < /dev/null | tee "$RUNNER_TEMP/first.log"
+      - name: The installer printed a setup code that creates a passkey
+        run: |
+          code=$(grep -oP '^Setup code: \K[0-9A-Z]{4}-[0-9A-Z]{4}$' "$RUNNER_TEMP/first.log")
+          .venv/bin/python -m tests.host.passkey_client --address https://jess-ci.example.ts.net \
+            setup "$code" "$RUNNER_TEMP/passkey.json"
       - name: Jess is healthy, and served on the tailnet only, over HTTPS
         run: |
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
@@ -349,6 +362,11 @@ jobs:
           $INSTALL --dry-run < /dev/null | tee "$RUNNER_TEMP/dry-run.log"
           grep -qF "Nothing would change." "$RUNNER_TEMP/dry-run.log"
           diff "$RUNNER_TEMP/before" <(snapshot)
+      - name: After the second run, the passkey still signs in, and a new code was printed
+        run: |
+          grep -qP '^Setup code: [0-9A-Z]{4}-[0-9A-Z]{4}$' "$RUNNER_TEMP/second.log"
+          .venv/bin/python -m tests.host.passkey_client --address https://jess-ci.example.ts.net \
+            sign-in "$RUNNER_TEMP/passkey.json"
       - name: Logs
         if: failure()
         run: sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" logs || true

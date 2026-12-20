@@ -17,7 +17,6 @@ from psycopg.types.json import Jsonb
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api import idempotency
-from jess.api.sessions import create_session
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, record_failure
 from jess.commands.spaces import CreateSpace, list_spaces
@@ -26,7 +25,7 @@ from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user
 from jess.jobs import defer, job
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
-from tests.conftest import ScratchDatabase
+from tests.conftest import ScratchDatabase, signed_in_token
 
 USER_TABLES: LiteralString = """
     SELECT table_name::text FROM information_schema.columns
@@ -50,7 +49,7 @@ async def fill(session: AsyncSession) -> None:
     assert undone.change_set_id is not None
     await undo(session, undone.change_set_id, actor=Actor.YOU)
     await record_failure(session, actor=Actor.JESS, summary="Couldn't read a calendar", failure="Signed out")
-    await create_session(session)
+    await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)
 

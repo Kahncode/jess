@@ -102,6 +102,8 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
     assert all(len(file.content) >= 16 for file in secrets.values())
     env = parse_env_file(machine.files[ROOT / "config" / ".env"].content.decode())
     assert (env["JESS_UID"], env["JESS_GID"], env["JESS_IMAGE"]) == ("990", "990", f"{REPOSITORY}@{DIGEST}")
+    # Passkeys are bound to the address
+    assert env["JESS_ADDRESS"] == "https://jess-host.example.ts.net"
     assert machine.files[ROOT / "config" / "compose.yaml"].content == IMAGE_FILES["deploy/compose.yaml"]
     assert machine.links[Path("/usr/local/bin/jess")] == Path(f"/opt/jess/{VERSION}/venv/bin/jess")
     assert machine.stack_up
@@ -113,6 +115,8 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
     assert b"OnCalendar=" in machine.files[Path("/etc/systemd/system/jess-update.timer")].content
     assert ("systemctl", "enable", "jess-update.service") in machine.commands
     assert ("/usr/local/bin/jess", "doctor", "--security", "--root", str(ROOT)) in machine.commands
+    # Last, a setup code, printed by the command itself under the address
+    assert machine.commands[-1] == ("/usr/local/bin/jess", "setup-code", "--root", str(ROOT))
     assert machine.members["jess"] == ["ana"]
     assert "https://jess-host.example.ts.net" in output
 

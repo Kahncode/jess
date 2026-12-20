@@ -57,7 +57,7 @@ def install(session: Session) -> int:
         facts = _fix(session, platform, facts)
         facts = _sign_in(session, platform, facts)
         _require(facts)
-        jess.install_jess(session)
+        jess.install_jess(session, jess.address(facts))
         offer_group(session)
         offer_ssh(session, server.gather(session.machine, platform, session.options.root))
         return jess.finish(session, facts)

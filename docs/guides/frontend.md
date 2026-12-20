@@ -30,7 +30,7 @@ CI runs lint, typecheck, test and build in the `web` job, behind `ci-ok`.
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
-| `web/src/lib/` | Code with no UI, such as reading the API's readiness |
+| `web/src/lib/` | Code with no UI: the API's writes (`api.ts`, with the CSRF header and an idempotency key), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session (`session.ts`), where signing in goes on to (`return-to.ts`), the API's readiness |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources |
@@ -46,6 +46,10 @@ The app and the API share one origin. The API owns `/api/...` (every future rout
 - **Production:** the API serves the built app from its own image (`jess/api/web_app.py`, enabled by `web.dist` in the settings). A route of the API always wins. Any other address gets a file of `web/dist/` if one has that path, a 404 if its last segment has a dot (a missing script must not get the page), and the page otherwise, where the router takes over. An unknown address under `/api` is a 404, as without the app.
 - **Caching:** the hashed files under `/assets/` are cached for a year (`immutable`); everything else, the page, `sw.js`, `mode.js` and the manifest included, is `no-cache`, so a new version is seen at the next load.
 - **Nothing from another server:** fonts, icons and images are files of the app; nothing loads from a CDN. The page's `Content-Security-Policy` is `default-src 'self'`, so the browser refuses what would. No inline script: it would need the policy loosened.
+
+## Signing in
+
+Every address but `/sign-in` (and `/gallery` in development) needs a session: the root route's `beforeLoad` asks `GET /api/session` once, through TanStack Query (`SESSION_QUERY_KEY`), and sends anyone without one to `/sign-in?next=<the address>`. Signing in writes `true` there, then goes on to `next` only if it is an address of this site (`returnTo`). The router gets the app's `QueryClient` as its context: `createAppRouter(queryClient, history?)`. In development, Jess's address is `http://localhost:5173`, Vite's: passkeys made there work only there.
 
 ## Styles and layers
 
