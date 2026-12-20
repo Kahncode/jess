@@ -4,11 +4,12 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { api, ApiError, send } from "@/api/client";
 import { UndoLine } from "@/components/undo-line";
 import { useShortcut } from "@/shell/shortcut-registry";
-import { type Call, UndoContext, type Written } from "@/shell/undo-context";
+import { type Call, UndoContext, UndoSlotContext, type Written } from "@/shell/undo-context";
 
 // How long the line stays
 const LINE_MS = 10_000;
@@ -23,8 +24,8 @@ const FAILED = "I couldn't undo this. Try again from Activity.";
 
 interface Line {
   text: string;
-  // What Undo undoes; null once there is nothing to undo
-  changeSetId: string | null;
+  // What Undo does; null once there is nothing to undo
+  undo: (() => void) | null;
 }
 
 function refusal(error: unknown): string {
@@ -46,21 +47,10 @@ function useLine() {
   return [line, setLine] as const;
 }
 
-/** Holds the last action and shows its line. */
-export function UndoProvider({ children }: { children: ReactNode }) {
+/** Undo a change by its Activity entry: the line then says what happened. */
+function useUndoChange(setLine: (line: Line | null) => void) {
   const queryClient = useQueryClient();
-  const [line, setLine] = useLine();
-  const write = useCallback(
-    async <T extends Written>(call: Call<T>) => {
-      const written = await send(call);
-      if (written.change_set_id && written.summary)
-        setLine({ text: written.summary, changeSetId: written.change_set_id });
-      return written;
-    },
-    [setLine],
-  );
-
-  const undo = useCallback(
+  return useCallback(
     async (changeSetId: string) => {
       try {
         const done = await send((init) =>
@@ -69,31 +59,53 @@ export function UndoProvider({ children }: { children: ReactNode }) {
             ...init,
           }),
         );
-        setLine({ text: done.summary ?? "Undone", changeSetId: null });
+        setLine({ text: done.summary ?? "Undone", undo: null });
       } catch (error) {
-        setLine({ text: refusal(error), changeSetId: null });
+        setLine({ text: refusal(error), undo: null });
       }
-      // Activity shows it at once, also when the live stream is down
+      // What it reopened or put back shows at once, also when the live stream is down
       void queryClient.invalidateQueries({ queryKey: ["activity"] });
+      void queryClient.invalidateQueries({ queryKey: ["inbox"] });
     },
     [queryClient, setLine],
   );
+}
 
-  const last = line?.changeSetId ?? null;
-  const undoLast = useCallback(() => {
-    if (last) void undo(last);
-  }, [last, undo]);
-  useShortcut("undo", undoLast, last !== null);
+/** Holds the last action and shows its line: in the screen's place for it, if it has one, else at the bottom. */
+export function UndoProvider({ children }: { children: ReactNode }) {
+  const [line, setLine] = useLine();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const undo = useUndoChange(setLine);
+  const say = useCallback(
+    (text: string, onUndo?: () => void) => {
+      const undoIt = () => {
+        setLine(null);
+        onUndo?.();
+      };
+      setLine({ text, undo: onUndo ? undoIt : null });
+    },
+    [setLine],
+  );
+  const write = useCallback(
+    async <T extends Written>(call: Call<T>) => {
+      const written = await send(call);
+      const changeSetId = written.change_set_id;
+      if (changeSetId && written.summary)
+        setLine({ text: written.summary, undo: () => void undo(changeSetId) });
+      return written;
+    },
+    [setLine, undo],
+  );
 
-  const value = useMemo(() => ({ write, undo }), [write, undo]);
+  const undoLast = line?.undo ?? null;
+  useShortcut("undo", () => undoLast?.(), undoLast !== null);
+
+  const value = useMemo(() => ({ write, undo, say }), [write, undo, say]);
+  const shown = line && <UndoLine text={line.text} onUndo={undoLast ?? undefined} />;
   return (
     <UndoContext value={value}>
-      {children}
-      {line && (
-        <div className="undo-dock">
-          <UndoLine text={line.text} onUndo={last ? undoLast : undefined} />
-        </div>
-      )}
+      <UndoSlotContext value={setSlot}>{children}</UndoSlotContext>
+      {shown && (slot ? createPortal(shown, slot) : <div className="undo-dock">{shown}</div>)}
     </UndoContext>
   );
 }

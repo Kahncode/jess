@@ -1,0 +1,117 @@
+// The Inbox's cards (features §9b): Jess's open cards by when they are needed, live, less those answered on this device
+// that Jess hasn't dropped yet, plus those whose answer came back refused. The last Inbox read is kept on the device,
+// and shown read only when Jess can't be reached (tech §1.16).
+
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+
+import { api, dataOf, type Schemas } from "@/api/client";
+import { loadInbox, saveInbox } from "@/lib/offline";
+import { type Refusal, useAnswers } from "@/shell/answers-context";
+import { liveQuery } from "@/shell/live";
+
+export type Card = Schemas["DecisionView"];
+export type Group = keyof Schemas["Inbox"];
+
+export const GROUPS: readonly { id: Group; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "this_week", label: "This week" },
+  { id: "no_rush", label: "No rush" },
+];
+
+export interface InboxRead {
+  inbox: Schemas["Inbox"];
+  /** When Jess gave it, as ISO. */
+  at: string;
+  /** Read from the device: Jess couldn't be reached. */
+  saved: boolean;
+  /** Which read this is, counting up: a card answered after it is still in it. */
+  read: number;
+}
+
+let reads = 0;
+
+async function readInbox(): Promise<InboxRead> {
+  let inbox: Schemas["Inbox"];
+  try {
+    inbox = dataOf(await api.GET("/api/decisions"));
+  } catch (error) {
+    // A refusal is shown as it is; only a server out of reach falls back to what the device kept
+    if (!(error instanceof TypeError)) throw error;
+    const saved = await loadInbox().catch(() => undefined);
+    if (!saved) throw error;
+    return { ...saved, saved: true, read: ++reads };
+  }
+  const at = new Date().toISOString();
+  await saveInbox({ inbox, at }).catch(() => undefined);
+  return { inbox, at, saved: false, read: ++reads };
+}
+
+export const inboxQuery = {
+  ...liveQuery({ queryKey: ["inbox"], queryFn: readInbox, tables: ["decisions"] }),
+  // Also offline: it then reads what the device kept
+  networkMode: "always",
+} as const;
+
+export interface Shown {
+  card: Card;
+  group: Group;
+  /** Why the answer given here was refused, when it was. */
+  refusal?: Refusal | undefined;
+  /** Closed since, and back only to say why: it can't be answered. */
+  closed?: boolean | undefined;
+}
+
+/** The cards to show, in order, in their groups. */
+function shownCards(read: InboxRead | undefined, answers: ReturnType<typeof useAnswers>): Shown[] {
+  const waiting = new Set(answers.queued.map((entry) => entry.decisionId));
+  const hidden = (card: Card) =>
+    waiting.has(card.id) || (answers.sentAt[card.id] ?? -1) >= (read?.read ?? 0);
+  const open = GROUPS.flatMap(({ id }) =>
+    (read?.inbox[id] ?? []).map((card): Shown => ({ card, group: id })),
+  );
+  const ids = new Set(open.map(({ card }) => card.id));
+  // A refused card Jess no longer lists comes back at the top, to say why
+  const closed = Object.entries(answers.refused).flatMap(([id, refusal]): Shown[] =>
+    refusal.card !== null && !ids.has(id)
+      ? [{ card: refusal.card, group: "today", refusal, closed: true }]
+      : [],
+  );
+  const refusedOpen = open.map((shown) => ({ ...shown, refusal: answers.refused[shown.card.id] }));
+  return [...closed, ...refusedOpen].filter(
+    (shown) => shown.closed === true || !hidden(shown.card),
+  );
+}
+
+/** The Inbox: its cards in order, and how it was read. */
+export function useInbox() {
+  const query = useQuery(inboxQuery);
+  const answers = useAnswers();
+  const { data } = query;
+  const cards = useMemo(() => shownCards(data, answers), [data, answers]);
+  // Jess answered: what waits can go
+  const { retry } = answers;
+  useEffect(() => {
+    if (data && !data.saved) retry();
+  }, [data, retry]);
+  return { query, cards };
+}
+
+/** How many cards wait for an answer: the Inbox tab's count. */
+export function useInboxCount(): number {
+  return useInbox().cards.filter((shown) => !shown.closed).length;
+}
+
+function subscribeOnline(listener: () => void) {
+  window.addEventListener("online", listener);
+  window.addEventListener("offline", listener);
+  return () => {
+    window.removeEventListener("online", listener);
+    window.removeEventListener("offline", listener);
+  };
+}
+
+/** Whether the device says it is online. */
+export function useOnline(): boolean {
+  return useSyncExternalStore(subscribeOnline, () => navigator.onLine);
+}

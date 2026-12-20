@@ -6,6 +6,7 @@ import { Button } from "@/components/button";
 import { DecisionCard } from "@/components/decision";
 import { Fact } from "@/components/fact";
 import { Field, JessBar, SecretField } from "@/components/field";
+import { Markdown } from "@/components/markdown";
 import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
 import { Answerable, Part } from "@/gallery/frame";
@@ -145,6 +146,15 @@ export function Around() {
     <>
       <Part name="Undo line">
         <UndoAfter />
+      </Part>
+      <Part name="Jess's text, as Markdown: a tag in it is only text">
+        <div className="card">
+          <Markdown
+            text={
+              "The quote is **€4,800**, as in *March*.\n\n- Setup, 4 days\n- Training, 2 days\n\nIt keeps <b>this</b> as text."
+            }
+          />
+        </div>
       </Part>
       <Part name="From outside: never styled as Jess">
         <Outside source="Email from Contoso, 14/12/26">

@@ -44,17 +44,20 @@ describe("the app", () => {
   it("opens on the first screen there is, and lists only the screens that exist", async () => {
     serve({
       "GET /api/session": () => Response.json({ id: "s1" }),
-      "GET /api/items": () => Response.json({ items: [], next_offset: null }),
+      "GET /api/decisions": () => Response.json({ today: [], this_week: [], no_rush: [] }),
     });
     const router = renderAt("/");
 
-    expect(await screen.findByRole("heading", { name: "Projects", level: 1 })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/projects");
+    expect(await screen.findByRole("heading", { name: "Nothing needs you." })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/inbox");
     // A closed popover has no name to find it by
     const menu = [...document.querySelectorAll(`#${MENU_ID} a`)].map((link) => link.textContent);
     expect(menu).toEqual(["Activity"]);
-    const tabs = [...document.querySelectorAll(".tabs a")].map((link) => link.textContent);
-    expect(tabs).toEqual(["Projects"]);
+    const tabs = screen.getAllByRole("navigation", { name: "Screens" });
+    expect(tabs.map((nav) => [...nav.querySelectorAll("a")].map((a) => a.textContent))).toEqual([
+      ["Inbox", "Projects"],
+      ["Inbox", "Projects"],
+    ]);
   });
 
   it("shows the not-found screen at an unknown address", async () => {

@@ -133,7 +133,7 @@ describe("an approval", () => {
   it("has no pencil and no bounce", async () => {
     const answered = vi.fn();
     const { container } = render(<ApprovalCard {...EMAIL} onAnswer={answered} />);
-    fireEvent.click(screen.getByRole("button", { name: "Send it" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Send it/ }));
     await act(() => vi.runAllTimersAsync());
     expect(answered).toHaveBeenCalledWith("send");
     expect(container.querySelector(".pencil, .dust")).toBeNull();
