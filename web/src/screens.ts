@@ -4,12 +4,17 @@
 import { activityScreen } from "@/routes/activity/screen";
 import { useInboxCount } from "@/routes/inbox/data";
 import { inboxScreen } from "@/routes/inbox/screen";
+import { projectsScreen } from "@/routes/projects/screen";
 import { devices, keys, spaces, you } from "@/routes/settings/pages";
 import { navigation } from "@/shell/navigation";
 import type { Screen, SettingsPage } from "@/shell/registry";
 
 // `satisfies`, not a type: the router keeps each route's own types
-export const SCREENS = [inboxScreen, activityScreen] as const satisfies readonly Screen[];
+export const SCREENS = [
+  inboxScreen,
+  projectsScreen,
+  activityScreen,
+] as const satisfies readonly Screen[];
 
 // In the order of the Settings list (setup-settings.js): You, Spaces, Schedule rules, What I can do alone,
 // Connections, Notifications, Keys and formats, Theme, Tools and models, Devices, Updates

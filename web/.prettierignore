@@ -3,6 +3,7 @@ design/
 # The components' look keeps one rule a line, as the mockups' sources do
 src/styles/components.css
 src/styles/screens.css
+src/styles/plan.css
 dist/
 pnpm-lock.yaml
 # Generated from the API by scripts/api_client.py

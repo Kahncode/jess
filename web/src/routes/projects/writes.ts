@@ -1,0 +1,131 @@
+// Every write Projects makes, through the undo line (useWrite): each shows what it did, with Undo. The lists and the
+// page follow the live stream; they are also refetched at once after a write of this tab.
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+
+import { api, ApiError, type Schemas } from "@/api/client";
+import { type Call, useWrite, type Written } from "@/shell/undo-context";
+
+export type NewItem = Schemas["NewItem"];
+export type Changes = Schemas["ItemChanges"];
+export type Wait = Schemas["Wait"];
+
+type Send = <T extends Written>(call: Call<T>) => Promise<T>;
+
+const path = (id: string) => ({ params: { path: { item_id: id } } });
+
+/** Finishing was refused: this many items under it are still open. */
+export function openItems(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.code !== "open_items") return null;
+  const open = (error.body as { open?: unknown } | null)?.open;
+  return typeof open === "number" ? open : null;
+}
+
+/** What makes and changes items: creating, the fields, the notes, the place. */
+function contentWrites(send: Send) {
+  return {
+    create: (body: NewItem) => send((init) => api.POST("/api/items", { body, ...init })),
+    change: (id: string, body: Changes) =>
+      send((init) => api.PATCH("/api/items/{item_id}", { ...path(id), body, ...init })),
+    /** Refused with `body_changed`, and both versions, when the notes changed since `base`. */
+    saveBody: (id: string, body: string, base: string | null) =>
+      send((init) =>
+        api.PUT("/api/items/{item_id}/body", {
+          ...path(id),
+          body: { body, base_revision_id: base },
+          ...init,
+        }),
+      ),
+    parent: (id: string, parentId: string | null) =>
+      send((init) =>
+        api.PUT("/api/items/{item_id}/parent", {
+          ...path(id),
+          body: { parent_id: parentId },
+          ...init,
+        }),
+      ),
+    space: (id: string, spaceId: string) =>
+      send((init) =>
+        api.PUT("/api/items/{item_id}/space", {
+          ...path(id),
+          body: { space_id: spaceId },
+          ...init,
+        }),
+      ),
+  };
+}
+
+/** Labels on and off, and comments in the log. */
+function labelWrites(send: Send) {
+  return {
+    label: (id: string, label: { label_id?: string; name?: string }) =>
+      send((init) =>
+        api.POST("/api/items/{item_id}/labels", { ...path(id), body: label, ...init }),
+      ),
+    unlabel: (id: string, labelId: string) =>
+      send((init) =>
+        api.DELETE("/api/items/{item_id}/labels/{label_id}", {
+          params: { path: { item_id: id, label_id: labelId } },
+          ...init,
+        }),
+      ),
+    comment: (id: string, text: string) =>
+      send((init) =>
+        api.POST("/api/items/{item_id}/log", {
+          ...path(id),
+          body: { kind: "comment", text },
+          ...init,
+        }),
+      ),
+  };
+}
+
+/** Where an item is in its life: done, reopened, dropped and back, set aside, waiting. */
+function lifeWrites(send: Send) {
+  return {
+    /** Refused with `open_items` while items under it are open, unless `dropOpen`. */
+    complete: (id: string, dropOpen = false) =>
+      send((init) =>
+        api.POST("/api/items/{item_id}/complete", {
+          ...path(id),
+          body: { drop_open: dropOpen },
+          ...init,
+        }),
+      ),
+    /** Back to not started: from done, waiting or set aside. */
+    reopen: (id: string) =>
+      send((init) =>
+        api.PATCH("/api/items/{item_id}", {
+          ...path(id),
+          body: { status: "not_started" },
+          ...init,
+        }),
+      ),
+    drop: (id: string) =>
+      send((init) => api.POST("/api/items/{item_id}/drop", { ...path(id), ...init })),
+    bringBack: (id: string) =>
+      send((init) => api.POST("/api/items/{item_id}/bring-back", { ...path(id), ...init })),
+    setAside: (id: string) =>
+      send((init) => api.POST("/api/items/{item_id}/set-aside", { ...path(id), ...init })),
+    wait: (id: string, body: Wait) =>
+      send((init) => api.POST("/api/items/{item_id}/wait", { ...path(id), body, ...init })),
+  };
+}
+
+export function useItemWrites() {
+  const write = useWrite();
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const send: Send = async (call) => {
+      const done = await write(call);
+      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: ["item"] });
+      void queryClient.invalidateQueries({ queryKey: ["labels"] });
+      return done;
+    };
+    return { ...contentWrites(send), ...labelWrites(send), ...lifeWrites(send) };
+  }, [write, queryClient]);
+}
+
+export type ItemWrites = ReturnType<typeof useItemWrites>;

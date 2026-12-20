@@ -92,6 +92,14 @@ async def test_a_project_shows_its_progress_from_its_known_work(api: AsyncClient
     assert [child["title"] for child in workshop["children"]] == ["Outline", "Handouts"]
 
 
+async def test_a_waiting_item_comes_with_its_open_wait(api: AsyncClient, ids: Ids) -> None:
+    wait = {"who": "Mr. Brandt", "what": "The cellar key", "chase_on": "2027-01-08"}
+    waiting = await api.post(f"/api/items/{ids['Outline']}/wait", json=wait, headers=write_headers())
+    assert waiting.status_code == 200, waiting.text
+    listed = (await api.get("/api/items", params={"project_id": str(ids["Workshop"])})).json()["items"]
+    assert {entry["title"]: entry["wait"] for entry in listed} == {"Outline": wait, "Handouts": None, "Print": None}
+
+
 async def test_a_list_of_2000_items_takes_three_queries(database: Database, user_id: UUID) -> None:
     async with database.transaction(user_id=user_id) as session:
         project = await big_project(session, await space(session, "Work"), size=2000)

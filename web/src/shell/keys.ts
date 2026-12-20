@@ -61,13 +61,25 @@ export function isTyping(target: EventTarget | null): boolean {
   return target.closest("input, textarea, select, [contenteditable='true']") !== null;
 }
 
-/** The action a press means, if any: never while typing, nor with Ctrl, Alt or Cmd held. */
+/** Whether Enter goes to the control in focus, which it presses, rather than to a shortcut. */
+function pressesControl(key: string, target: EventTarget | null): boolean {
+  return (
+    key === "Enter" &&
+    target instanceof HTMLElement &&
+    target.closest("button, a[href], summary, [role='button'], [role='menuitem']") !== null
+  );
+}
+
+/**
+ * The action a press means, if any: never while typing, nor with Ctrl, Alt or Cmd held, nor Enter on a button or link,
+ * which presses it.
+ */
 export function actionOf(
   event: KeyboardEvent,
   keys: Readonly<Record<string, string>>,
 ): string | null {
   if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return null;
   const key = keyOf(event);
-  if (key === null) return null;
+  if (key === null || pressesControl(key, event.target)) return null;
   return Object.keys(keys).find((action) => normal(keys[action] ?? "") === key) ?? null;
 }

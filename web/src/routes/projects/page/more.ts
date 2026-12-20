@@ -1,0 +1,138 @@
+// The More menu of a page (plan-item-1-more.js) and what it opens under the page's buttons: waiting on someone, the
+// labels, moving, and the question before finishing a project with open tasks.
+
+import { useState } from "react";
+
+import type { Detail } from "../data";
+import type { IconName } from "@/components/actions";
+import type { Choice, Entry } from "../menu";
+import { OPEN } from "../search";
+import type { Finish } from "../use-finish";
+import { type ItemWrites, useItemWrites } from "../writes";
+
+export type Panel = "wait" | "labels" | "move" | null;
+
+const FAILED = "That didn't go through. Try again.";
+
+export interface More {
+  panel: Panel;
+  setPanel: (panel: Panel) => void;
+  adding: boolean;
+  setAdding: (adding: boolean) => void;
+  failed: string | null;
+  /** Run a write; a refusal shows under the buttons. */
+  run: (write: (writes: ItemWrites) => Promise<unknown>) => void;
+}
+
+export function useMore(): More {
+  const writes = useItemWrites();
+  const [panel, setPanel] = useState<Panel>(null);
+  const [adding, setAdding] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const run = (write: (w: ItemWrites) => Promise<unknown>) => {
+    setFailed(null);
+    write(writes).catch(() => {
+      setFailed(FAILED);
+    });
+  };
+  return { panel, setPanel, adding, setAdding, failed, run };
+}
+
+export const KIND_WORD = {
+  task: "task",
+  project: "project",
+  goal: "goal",
+  objective: "goal",
+} as const;
+
+const choice = (key: string, label: string, icon: IconName, onChoose: () => void): Choice => ({
+  key,
+  label,
+  icon,
+  onChoose,
+});
+
+/** Finishing, opening again, waiting, setting aside: what changes where it is in its life. */
+function lifeEntries(
+  item: Detail,
+  more: More,
+  finish: Finish,
+): Record<"head" | "tail", (Choice | false)[]> {
+  const { run, setPanel } = more;
+  const open = OPEN.includes(item.status);
+  const waiting = item.status === "waiting";
+  const reopen = () => {
+    run((w) => w.reopen(item.id));
+  };
+  const head = [
+    item.preset !== "task" &&
+      open &&
+      choice(
+        "finish",
+        `Finish the ${KIND_WORD[item.preset]}`,
+        "check",
+        () => void finish.finish(item.id),
+      ),
+    !open && choice("reopen", "Open it again", "undo", reopen),
+    open &&
+      item.preset !== "goal" &&
+      choice("wait", waiting ? "Change the wait" : "Wait for someone", "clock", () => {
+        setPanel("wait");
+      }),
+    waiting && choice("unwait", "Stop waiting", "close", reopen),
+  ];
+  const tail = [
+    open &&
+      item.status !== "paused" &&
+      choice("aside", "Set aside", "pause", () => {
+        run((w) => w.setAside(item.id));
+      }),
+    item.status === "paused" && choice("resume", "Take it up again", "play", reopen),
+  ];
+  return { head, tail };
+}
+
+/** Under it, where it is, its labels. */
+function placeEntries(item: Detail, more: More): (Choice | false)[] {
+  const isTask = item.preset === "task";
+  return [
+    isTask &&
+      OPEN.includes(item.status) &&
+      choice("subtask", "Add a subtask", "plus", () => {
+        more.setAdding(true);
+      }),
+    choice(
+      "move",
+      isTask || item.parent ? "Move to another project" : "Move to another space",
+      "folder",
+      () => {
+        more.setPanel("move");
+      },
+    ),
+    choice("labels", "Labels", "list", () => {
+      more.setPanel("labels");
+    }),
+  ];
+}
+
+/** What the menu offers for this item, as it is now. */
+export function moreEntries(item: Detail, more: More, finish: Finish): Entry[] {
+  const { run } = more;
+  if (item.status === "dropped")
+    return [
+      choice("back", "Bring it back", "undo", () => {
+        run((w) => w.bringBack(item.id));
+      }),
+    ];
+  const life = lifeEntries(item, more, finish);
+  const entries: (Entry | false)[] = [
+    ...life.head,
+    ...placeEntries(item, more),
+    ...life.tail,
+    "line",
+    choice("drop", "Drop it", "trash", () => {
+      run((w) => w.drop(item.id));
+    }),
+  ];
+  return entries.filter((entry): entry is Entry => entry !== false);
+}

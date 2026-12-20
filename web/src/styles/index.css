@@ -14,6 +14,7 @@
 @import "tailwindcss/preflight.css" layer(base);
 @import "./components.css" layer(components);
 @import "./screens.css" layer(components);
+@import "./plan.css" layer(components);
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
 
 @font-face {

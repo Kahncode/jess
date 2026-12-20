@@ -67,10 +67,10 @@ The types of the API are generated from its OpenAPI document: `uv run scripts/ap
 The navigation is built from `web/src/screens.ts`, so a screen is listed only once it exists, and never before (the plan, First use).
 
 1. Write it in `web/src/routes/<screen>/`, from its approved mockup. Its route is a child of `frameRoute` (`web/src/shell/frame-route.ts`), so it is in the frame and needs a session.
-2. Export it as a `Screen` (`web/src/shell/registry.ts`): the route, and its entry: the label, the address, the icon, a tab or Jess's menu, and its `order` among them (the comment of `ScreenEntry` gives each screen's).
+2. Export it as a `Screen` (`web/src/shell/registry.ts`): the route, its other addresses if any (`more`, such as the whole page of a project, `/projects/<id>`), and its entry: the label, the address, the icon, a tab or Jess's menu, and its `order` among them (the comment of `ScreenEntry` gives each screen's).
 3. Add it to `SCREENS` in `web/src/screens.ts`. The router adds its route, the header and the phone show its tab or menu entry, and `/` opens the first tab.
 
-`web/src/routes/activity/screen.tsx` is the example. Test the screen through the router (`renderAt` of `web/src/test/app.tsx`, with `serve` and `fakeEventSource` of `web/src/test/fakes.ts`).
+`web/src/routes/activity/screen.tsx` is the example; `web/src/routes/projects/screen.tsx` has a second address. Test the screen through the router (`renderAt` of `web/src/test/app.tsx`, with `serve` and `fakeEventSource` of `web/src/test/fakes.ts`).
 
 ## Adding a settings page
 
@@ -78,7 +78,7 @@ A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `
 
 ## Shortcuts
 
-Screens name actions, never keys: `useShortcut("next", () => …)` (`web/src/shell/shortcut-registry.ts`) runs while the component is shown; the newest registration of an action wins. The actions and their default keys are `DEFAULT_KEYS` in `web/src/shell/keys.ts`; a new action gets its default there, unique. The user's own keys come from the settings (`shortcuts`) and win over the defaults. A letter matches the key's printed letter, a digit the digit row's place (so `1` needs no Shift on AZERTY), and a letter of another script falls back to the key's place. Nothing fires while typing in a field or with Ctrl, Alt or Cmd. A button shows its key with `useShortcutKey(action)`, in a `<kbd>`, which a phone hides, and so does the frame when Settings turns keys on buttons off (`keys_shown`): only hidden, so a screen may still find a button by its key. Shortcuts register when the component commits, so a key pressed as soon as it shows already works.
+Screens name actions, never keys: `useShortcut("next", () => …)` (`web/src/shell/shortcut-registry.ts`) runs while the component is shown; the newest registration of an action wins. The actions and their default keys are `DEFAULT_KEYS` in `web/src/shell/keys.ts`; a new action gets its default there, unique. The user's own keys come from the settings (`shortcuts`) and win over the defaults. A letter matches the key's printed letter, a digit the digit row's place (so `1` needs no Shift on AZERTY), and a letter of another script falls back to the key's place. Nothing fires while typing in a field or with Ctrl, Alt or Cmd, and Enter on a focused button or link presses it rather than firing a shortcut. A button shows its key with `useShortcutKey(action)`, in a `<kbd>`, which a phone hides, and so does the frame when Settings turns keys on buttons off (`keys_shown`): only hidden, so a screen may still find a button by its key. Shortcuts register when the component commits, so a key pressed as soon as it shows already works.
 
 ## Live queries
 
@@ -116,7 +116,7 @@ All of Jess's CSS is in cascade layers, so a user's theme, in none, overrides it
 | `tokens` | `web/design/tokens.css`, imported, never copied |
 | `theme` | Tailwind's theme variables (nearly empty: see below) |
 | `base` | Tailwind's preflight, then the body, headings, focus ring, and the reduced-motion rule |
-| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51); then `screens.css`: the frame's and the screens' shared patterns (`.frame`, `.menu`, `.panes`, `.list-row`, `.settings`), from the mockups' `shell.css` and `jess.css`, for the window's width rather than a drawn phone |
+| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51); then `screens.css`: the frame's and the screens' shared patterns (`.frame`, `.menu`, `.panes`, `.list-row`, `.settings`), from the mockups' `shell.css` and `jess.css`, for the window's width rather than a drawn phone; then `plan.css`: Projects and the item page (`.p-*`), from the mockups' `plan.css` and `plan-2.css` |
 | `utilities` | Tailwind's utilities, for layout inside a page |
 
 Outside any layer: `@font-face` (a layer doesn't apply to it) and Tailwind's `@property` rules. `web/tests/styles.test.ts` builds the stylesheet and fails on any other rule outside a layer.
