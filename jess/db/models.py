@@ -1,6 +1,8 @@
 """
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
+Items and their side tables are in `jess.db.item_models`, the tables later milestones fill in
+`jess.db.planning_models`.
 Every table of user data has a `user_id`, protected by row-level security (`jess.db.user`). The ones commands write are
 recorded by the command layer's trigger (`jess.commands`); the rest are listed in `jess.db.user.BOOKKEEPING_TABLES`.
 """
@@ -17,7 +19,6 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
-    MetaData,
     Text,
     UniqueConstraint,
     Uuid,
@@ -26,28 +27,37 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-# Constraint names are fixed, so migrations can refer to them
-NAMING_CONVENTION = {
-    "ix": "ix_%(column_0_label)s",
-    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
-    "ck": "ck_%(table_name)s_%(constraint_name)s",
-    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
-    "pk": "pk_%(table_name)s",
-}
+from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
+from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
+from jess.db.planning_models import ItemWindow, Measure, MeasureReading, PlannedBlock
 
-
-class Base(DeclarativeBase):
-    metadata = MetaData(naming_convention=NAMING_CONVENTION)
-
-
-def _user_id() -> Mapped[UUID]:
-    return mapped_column(Uuid, ForeignKey("users.id"))
-
-
-def _created_at() -> Mapped[datetime]:
-    return mapped_column(DateTime(timezone=True), server_default=func.now())
+__all__ = [
+    "NAMING_CONVENTION",
+    "Base",
+    "BodyRevision",
+    "Change",
+    "ChangeSet",
+    "IdempotencyKey",
+    "Item",
+    "ItemEvent",
+    "ItemLabel",
+    "ItemLink",
+    "ItemWindow",
+    "Label",
+    "Measure",
+    "MeasureReading",
+    "PlannedBlock",
+    "Shortcut",
+    "SignInSession",
+    "Space",
+    "UpdatePause",
+    "User",
+    "UserSettings",
+    "WaitingOn",
+    "WorkerTick",
+]
 
 
 class WorkerTick(Base):
@@ -89,7 +99,7 @@ class User(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     only_one: Mapped[bool] = mapped_column(Boolean, server_default=true(), unique=True)
-    created_at: Mapped[datetime] = _created_at()
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class Space(Base):
@@ -102,9 +112,9 @@ class Space(Base):
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = _user_id()
+    user_id: Mapped[UUID] = user_id_column()
     name: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = _created_at()
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class UserSettings(Base):
@@ -142,7 +152,7 @@ class Shortcut(Base):
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = _user_id()
+    user_id: Mapped[UUID] = user_id_column()
     action: Mapped[str] = mapped_column(Text)
     key: Mapped[str] = mapped_column(Text)
 
@@ -153,10 +163,10 @@ class SignInSession(Base):
     __tablename__ = "sessions"
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = _user_id()
+    user_id: Mapped[UUID] = user_id_column()
     token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
-    created_at: Mapped[datetime] = _created_at()
-    last_used_at: Mapped[datetime] = _created_at()
+    created_at: Mapped[datetime] = created_at_column()
+    last_used_at: Mapped[datetime] = created_at_column()
 
 
 class IdempotencyKey(Base):
@@ -170,13 +180,13 @@ class IdempotencyKey(Base):
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = _user_id()
+    user_id: Mapped[UUID] = user_id_column()
     key: Mapped[str] = mapped_column(Text)
     request_hash: Mapped[bytes] = mapped_column(LargeBinary)
     status_code: Mapped[int] = mapped_column(Integer)
     content_type: Mapped[str | None] = mapped_column(Text)
     body: Mapped[bytes] = mapped_column(LargeBinary)
-    created_at: Mapped[datetime] = _created_at()
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class ChangeSet(Base):
@@ -195,8 +205,8 @@ class ChangeSet(Base):
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = _user_id()
-    created_at: Mapped[datetime] = _created_at()
+    user_id: Mapped[UUID] = user_id_column()
+    created_at: Mapped[datetime] = created_at_column()
     actor: Mapped[str] = mapped_column(Text)
     command: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str] = mapped_column(Text)
@@ -223,7 +233,7 @@ class Change(Base):
     change_set_id: Mapped[UUID] = mapped_column(
         Uuid, ForeignKey("change_sets.id", deferrable=True, initially="DEFERRED")
     )
-    user_id: Mapped[UUID] = _user_id()
+    user_id: Mapped[UUID] = user_id_column()
     table_name: Mapped[str] = mapped_column(Text)
     row_id: Mapped[UUID] = mapped_column(Uuid)
     before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

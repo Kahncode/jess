@@ -36,7 +36,7 @@ async def snapshot(session: AsyncSession) -> dict[str, Any]:
     return rows
 
 
-def _rows(state: dict[str, Any]) -> dict[str, Any]:
+def rows(state: dict[str, Any]) -> dict[str, Any]:
     return {table: rows for table, rows in state.items() if table != "change_sets"}
 
 
@@ -48,10 +48,10 @@ async def test_every_command_is_recorded_then_undone_to_the_start(database: Data
 
         done = await execute(session, command, actor=Actor.JESS)
         assert done.change_set_id is not None
-        assert _rows(await snapshot(session)) != _rows(start)
+        assert rows(await snapshot(session)) != rows(start)
 
         await undo(session, done.change_set_id, actor=Actor.YOU)
-        assert _rows(await snapshot(session)) == _rows(start)
+        assert rows(await snapshot(session)) == rows(start)
 
 
 async def test_undo_is_refused_and_changes_nothing_once_a_value_changed_since(
@@ -145,4 +145,4 @@ async def test_writes_to_one_row_merge_into_one_change(
         assert change_set.recorded == bool(recorded)
         if change_set.recorded:
             await undo(session, change_set.id, actor=Actor.YOU)
-            assert _rows(await snapshot(session)) == _rows(start)
+            assert rows(await snapshot(session)) == rows(start)

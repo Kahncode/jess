@@ -21,13 +21,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, insert, select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.db.models import Change, ChangeSet
 from jess.db.user import require_user
 
-# The transaction setting the trigger reads: the change set a write belongs to
+# The transaction settings the triggers read: the change set a write belongs to, and who acts
 CHANGE_SET_SETTING = "jess.change_set_id"
+ACTOR_SETTING = "jess.actor"
 SUMMARY_MAX_LENGTH = 500
 # The SQLSTATE of a write the trigger refused because no command runs
 OUTSIDE_THE_COMMAND_LAYER = "JS001"
@@ -52,6 +54,27 @@ class CommandError(Exception):
 class NotFoundError(CommandError):
     status = 404
     code = "not_found"
+
+
+class RuleBrokenError(CommandError):
+    """
+    The database refused what the command, or the undo, would leave: a rule it keeps across rows, named in `rule`.
+
+    Such as an item inside itself (`parent_loop`), or an item outside its parent's space (`parent_space`).
+    """
+
+    code = "rule_broken"
+
+    def __init__(self, rule: str, message: str) -> None:
+        super().__init__(message)
+        self.rule = rule
+
+    def details(self) -> dict[str, Any]:
+        return {"rule": self.rule}
+
+
+# The database's own keys that hold a rule, by name: the rule the API names
+_RULE_KEYS = {"fk_items_parent_id_items": ("parent_space", "An item is always in its parent's space")}
 
 
 @dataclass(frozen=True)
@@ -117,11 +140,36 @@ class ChangeSetRow:
     recorded: bool = False
 
 
-async def _name_change_set(session: AsyncSession, change_set_id: UUID | None) -> None:
+async def _name_change_set(session: AsyncSession, change_set_id: UUID | None, actor: Actor | None) -> None:
     await session.execute(
-        text("SELECT set_config(:name, :value, true)"),
-        {"name": CHANGE_SET_SETTING, "value": "" if change_set_id is None else str(change_set_id)},
+        text("SELECT set_config(:name, :value, true), set_config(:actor_name, :actor, true)"),
+        {
+            "name": CHANGE_SET_SETTING,
+            "value": "" if change_set_id is None else str(change_set_id),
+            "actor_name": ACTOR_SETTING,
+            "actor": "" if actor is None else actor.value,
+        },
     )
+
+
+async def check_rules(session: AsyncSession) -> None:
+    """
+    Check now the rules the database checks at commit: those spanning rows, such as an item never inside itself.
+
+    A command may break one on the way, never at its end: `recording` calls this before it ends, so a broken rule
+    refuses the command, in its savepoint, and never fails the commit.
+    """
+    try:
+        await session.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+    except DBAPIError as error:
+        diag = getattr(error.orig, "diag", None)
+        state = getattr(error.orig, "sqlstate", None) or ""
+        if state.startswith("JS") and diag is not None and diag.message_hint:
+            raise RuleBrokenError(diag.message_hint, diag.message_primary or "") from error
+        if diag is not None and (rule := _RULE_KEYS.get(diag.constraint_name or "")):
+            raise RuleBrokenError(*rule) from error
+        raise
+    await session.execute(text("SET CONSTRAINTS ALL DEFERRED"))
 
 
 @asynccontextmanager
@@ -139,13 +187,14 @@ async def recording(session: AsyncSession, row: ChangeSetRow) -> AsyncIterator[C
         msg = "A command runs inside another: each command is its own change set"
         raise RuntimeError(msg)
     async with session.begin_nested():
-        await _name_change_set(session, row.id)
+        await _name_change_set(session, row.id, row.actor)
         yield row
-        await _name_change_set(session, None)
+        await _name_change_set(session, None, None)
         count = select(func.count()).select_from(Change).where(Change.change_set_id == row.id)
         if (await session.execute(count)).scalar_one():
             await _write_change_set(session, user_id, row)
             row.recorded = True
+        await check_rules(session)
 
 
 async def _write_change_set(session: AsyncSession, user_id: UUID, row: ChangeSetRow) -> None:
@@ -178,5 +227,17 @@ async def record_failure(
     """Record something that failed, for Activity: a change set with no changes, never undoable."""
     user_id = await require_user(session)
     row = ChangeSetRow(actor=actor, summary=summary, space_id=space_id, failure=failure)
+    await _write_change_set(session, user_id, row)
+    return row.id
+
+
+async def record_entry(session: AsyncSession, *, actor: Actor, summary: str, space_id: UUID | None = None) -> UUID:
+    """
+    Record, for Activity, a write to history that is never undone: a change set with no changes.
+
+    Such as a note in an item's update log, which is append-only (`jess.commands.items.log`).
+    """
+    user_id = await require_user(session)
+    row = ChangeSetRow(actor=actor, summary=summary, space_id=space_id)
     await _write_change_set(session, user_id, row)
     return row.id

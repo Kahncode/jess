@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import exists, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.changes import ChangedSince, changed_since, read_changes, restore
@@ -34,6 +35,15 @@ class AlreadyUndoneError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("This was undone already")
+
+
+class ConflictsError(CommandError):
+    """The database refused the old values: something written since depends on them, or took their place."""
+
+    code = "conflicts"
+
+    def __init__(self) -> None:
+        super().__init__("This can't be undone: something done since depends on it")
 
 
 class ChangedSinceError(CommandError):
@@ -81,8 +91,11 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor) -> U
         space_id=original.space_id,
         undoes=change_set_id,
     )
-    async with recording(session, row):
-        # Newest first, so a row is removed before the one it depends on
-        for change in reversed(changes):
-            await restore(session, change)
+    try:
+        async with recording(session, row):
+            # Newest first, so a row is removed before the one it depends on
+            for change in reversed(changes):
+                await restore(session, change)
+    except IntegrityError as error:
+        raise ConflictsError from error
     return row.id
