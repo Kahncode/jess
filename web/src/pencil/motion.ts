@@ -83,8 +83,14 @@ export class Marks {
     return this.still ? 0 : toMs(token(name));
   }
 
+  /** An easing token; empty when it is missing, and an animation given none keeps the browser's default. */
   easing(name: Easing): string {
-    return token(name) || "linear";
+    return token(name);
+  }
+
+  /** A short tap on a phone that can vibrate, for a mark made now: not for one already there. */
+  vibrate(name: Haptic): void {
+    if (!this.instant) vibrate(name);
   }
 
   /** Draws `draw` with every duration 0: marks already there when a component first shows. */
@@ -123,7 +129,8 @@ export class Marks {
   /** Animates `element` and keeps the animation, to cancel it on clear. Resolves when it ends. */
   animate(element: Element, frames: Keyframe[], options: KeyframeAnimationOptions): Promise<void> {
     if (typeof element.animate !== "function") return Promise.resolve();
-    const animation = element.animate(frames, options);
+    const { easing, ...rest } = options;
+    const animation = element.animate(frames, easing ? { ...rest, easing } : rest);
     const cancel = () => {
       animation.cancel();
     };

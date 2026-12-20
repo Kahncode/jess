@@ -33,8 +33,11 @@ jess/
 ├── tests/                 the app's tests
 ├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests
+├── brand/pencil/          the generated pencil images, sources of their masks (scripts/pencil_masks.py); never shipped
 ├── web/                   the web app (React PWA), served by the API in the image
-│   └── design/            design tokens, preview page and their sources, fonts, logo and app icons
+│   ├── src/components/    the component library; its look is src/styles/components.css, its pencil src/pencil/
+│   ├── src/gallery/       the component gallery at /gallery, in development builds only
+│   └── design/            design tokens, the mockups page and its sources, fonts, pencil masks and app icons
 └── docs/
     ├── README.md          index of all documentation
     ├── spec/              the target design
@@ -95,7 +98,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
 - `sudo uvx --from 'git+https://github.com/Kahncode/jess@vX.Y.Z#subdirectory=host' jess install [--dry-run]`: on a server, review it and install that release ([docs/guides/installing.md](docs/guides/installing.md)). Linux only, as root; never run it on your own machine.
-- `pnpm --dir web dev`: the web app on <http://localhost:5173>, reloading on change, with the API's addresses forwarded to the API on port 8080.
+- `pnpm --dir web dev`: the web app on <http://localhost:5173>, reloading on change, with the API's addresses forwarded to the API on port 8080. The component gallery is at <http://localhost:5173/gallery>.
 - `pnpm --dir web build`: type check and build the web app into `web/dist/`, as the image does.
 
 **Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
@@ -111,7 +114,8 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
 - `uv run actionlint`: the workflows.
 - `pnpm --dir web lint` (`pnpm --dir web format` fixes the formatting), `pnpm --dir web typecheck` and `pnpm --dir web test`: the web app's ESLint and Prettier, TypeScript and Vitest.
-- `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the preview page; `--check` verifies them and the contrast.
+- `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the mockups page (from `web/src/styles/components.css` and `web/design/src/`); `--check` verifies them and the contrast.
+- `uv run scripts/pencil_masks.py`: make the pencil images' masks from `brand/pencil/`; `--check` verifies them.
 - `uv run scripts/app_icons.py`: rebuild the app icons from the logo; `--check` verifies them.
 - `uv run --with pytest --with pillow --with numpy pytest scripts/tests`: test the scripts.
 

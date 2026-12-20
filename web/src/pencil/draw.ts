@@ -190,7 +190,7 @@ export function tally(marks: Marks, host: HTMLElement, done: number, total: numb
   host.style.width = `${tallyWidth(total)}px`;
   const time = marks.ms("pencil-tally");
   const faint = drawn(host, "faint");
-  faint.slice(total).forEach((mark) => mark.remove());
+  for (const mark of faint.slice(total)) mark.remove();
   for (let i = faint.length; i < total; i++) {
     const svg = sheet(marks, host, { x: 0, y: 0, w: 1, h: 24 }, "faint");
     stroke(marks, svg, tallyShape(i), { width: 2, color: "line", time });

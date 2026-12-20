@@ -1,5 +1,6 @@
 // @vitest-environment node
 // The built CSS keeps every rule in a cascade layer, so a theme in none wins (tech §1.19, docs/guides/frontend.md).
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
@@ -69,4 +70,62 @@ describe("the built CSS", () => {
     });
     expect(utility).toContain("var(--accent)");
   });
+
+  // A theme wins whatever its specificity when Jess's declarations of what it sets are all in a layer and none is
+  // !important, but the reduced-motion rule, which must beat a theme (§1.19). Checked for each property the test theme
+  // sets: colors and fonts through their tokens, the pencil hidden, its own animation on a done item.
+  it("lets an unlayered theme change colors and fonts, hide the pencil and animate a done item", () => {
+    const theme = postcss.parse(
+      readFileSync(new URL("fixtures/theme.css", import.meta.url), "utf8"),
+    );
+    const values = new Map<string, string>();
+    theme.walkDecls((decl) => {
+      if (decl.parent?.type === "rule" && decl.parent.parent?.type !== "atrule") {
+        values.set(decl.prop, decl.value);
+      }
+    });
+    const properties = new Set(values.keys());
+    expect([...properties]).toEqual(
+      expect.arrayContaining(["--accent", "--font-body", "display", "animation"]),
+    );
+
+    const blocking: string[] = [];
+    css.walkDecls((decl) => {
+      const property = decl.prop === "animation-duration" ? "animation" : decl.prop;
+      // An !important that sets what the theme sets, such as preflight's `[hidden] { display: none }`, changes nothing
+      if (!properties.has(property) || values.get(property) === decl.value) return;
+      if (!inLayer(decl) || (decl.important && !inReducedMotion(decl))) {
+        blocking.push(`${decl.parent?.toString().slice(0, 60) ?? ""}: ${decl.toString()}`);
+      }
+    });
+    expect(blocking).toEqual([]);
+
+    // The pencil is drawn as .pencil and .dust, which the theme's selector reaches, and uses the accent's variable
+    const pencil: string[] = [];
+    css.walkRules(/\.pencil(?![\w-])/, (rule) => {
+      rule.walkDecls("stroke", (decl) => {
+        pencil.push(decl.value);
+      });
+    });
+    expect(pencil).toContain("var(--accent)");
+  });
 });
+
+function inReducedMotion(node: Node): boolean {
+  for (
+    let parent = node.parent as Node | undefined;
+    parent;
+    parent = parent.parent as Node | undefined
+  ) {
+    if (parent.type === "atrule" && "params" in parent && String(parent.params).includes("reduce"))
+      return true;
+    if (
+      parent.type === "rule" &&
+      "selector" in parent &&
+      /data-motion="?reduced/.test(String(parent.selector))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}

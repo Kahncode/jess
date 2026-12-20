@@ -12,7 +12,7 @@ import {
   strike,
   underline,
 } from "@/pencil/draw";
-import { type Marks, vibrate } from "@/pencil/motion";
+import type { Marks } from "@/pencil/motion";
 import {
   arrowHeadShape,
   arrowShape,
@@ -33,7 +33,7 @@ function part(host: Element, selector: string): Element {
 export function drawDone(marks: Marks, item: Element) {
   const check = part(item, ".check");
   const b = box(item, check);
-  vibrate("haptic-tap");
+  marks.vibrate("haptic-tap");
   const bounce = [
     { transform: "scale(.7) rotate(-8deg)" },
     { transform: "scale(1.22) rotate(4deg)", offset: 0.45 },
@@ -57,7 +57,7 @@ export function rubOut(marks: Marks, host: Element) {
 /** Choosing: the circle is colored in. */
 export function colorIn(marks: Marks, option: Element) {
   const ring = part(option, "i");
-  vibrate("haptic-tap");
+  marks.vibrate("haptic-tap");
   const time = marks.ms("answer-mark");
   stroke(marks, sheet(marks, ring, { x: 0.5, y: 0.5, w: 12, h: 12 }), colorInShape(), {
     time,
@@ -122,7 +122,7 @@ export function fold(marks: Marks, element: HTMLElement, gap = 12) {
 
 /** Answering: a big tick on the card, then it folds away. Resolves once it has. */
 export async function tickAndFold(marks: Marks, card: HTMLElement) {
-  vibrate("haptic-tap");
+  marks.vibrate("haptic-tap");
   const at = { x: card.offsetWidth / 2 - 48, y: card.offsetHeight / 2 - 44, w: 96, h: 90 };
   stroke(marks, sheet(marks, card, at, "answered"), tickShape(3), {
     time: marks.ms("pencil-answer"),
@@ -197,7 +197,7 @@ export async function moveTime(
 export function circleNext(marks: Marks, list: Element) {
   const next = list.querySelector('.item[data-state="open"]');
   const old = list.querySelector(".pencil.next:not([data-rubbed])");
-  if (old && old.parentElement === next) return;
+  if (old?.parentElement === next && next) return;
   if (old?.parentElement) rub(marks, old.parentElement, [old]);
   const time = next?.querySelector(".time");
   if (next && time) circle(marks, next, time, "next");
@@ -205,7 +205,7 @@ export function circleNext(marks: Marks, list: Element) {
 
 /** The day is finished: two lines under the heading and a burst over it. */
 export function finishDay(marks: Marks, host: HTMLElement, heading: HTMLElement) {
-  vibrate("haptic-finish");
+  marks.vibrate("haptic-finish");
   underline(marks, host, heading, { name: "finish", lines: 2 });
   marks.later(() => {
     burst(marks, host, heading, "finish");

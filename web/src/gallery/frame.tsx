@@ -13,7 +13,15 @@ export function Part({ name, children }: { name: string; children: ReactNode }) 
 }
 
 /** A gallery section. */
-export function Section({ title, lede, children }: { title: string; lede?: string; children: ReactNode }) {
+export function Section({
+  title,
+  lede,
+  children,
+}: {
+  title: string;
+  lede?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="grid gap-4">
       <h2>{title}</h2>
@@ -24,7 +32,11 @@ export function Section({ title, lede, children }: { title: string; lede?: strin
 }
 
 /** A card that can be answered once: after the answer, what was said and a way to ask again. */
-export function Answerable({ render }: { render: (onDone: (answer: string) => void) => ReactNode }) {
+export function Answerable({
+  render,
+}: {
+  render: (onDone: (answer: string) => void) => ReactNode;
+}) {
   const [round, setRound] = useState(0);
   const [said, setSaid] = useState<string | null>(null);
   if (said !== null) {

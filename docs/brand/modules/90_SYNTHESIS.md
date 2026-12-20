@@ -74,7 +74,7 @@ In the app: brief, specific, "I", no padding. A change, not a promise. In public
 | First terracotta | `#b5704f` / `#d39a7c` | 3.60, fails | The closest to amber ("needs you") |
 | Plum | `#7d5566` / `#c39aab` | 5.77 | Clear of amber; turns pink in dark |
 
-**Logo: chosen** ([logomark.jpg](../mockups/logomark.jpg), version 1). The sibling of fact's android: the same strict profile and pencil, facing left, with short cables where fact's are long. Female-leaning but clearly a machine: no real hair, clothes or headset. It must read at favicon size. It sits on the right of the header, looking at the content, with the wordmark on the left.
+**Logo: chosen** ([logo.jpg](../../../brand/pencil/logo.jpg), version 1). The sibling of fact's android: the same strict profile and pencil, facing left, with short cables where fact's are long. Female-leaning but clearly a machine: no real hair, clothes or headset. It must read at favicon size. It sits on the right of the header, looking at the content, with the wordmark on the left.
 
 Dropped: a front view. The profile is what the founder likes in fact's logo, and the first results from the new prompts looked too human.
 

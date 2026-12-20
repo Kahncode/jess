@@ -1,4 +1,6 @@
 # The design system's files are generated or written by hand outside the app's tools (scripts/design_system.py)
 design/
+# The components' look keeps one rule a line, as the mockups' sources do
+src/styles/components.css
 dist/
 pnpm-lock.yaml

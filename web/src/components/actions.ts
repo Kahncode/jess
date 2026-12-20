@@ -1,5 +1,5 @@
 // The icons, and the one icon of each action (docs/design/DESIGN.md, Components). A button is told its action; it never
-// guesses it from its label. One icon per action and one action per icon: web/src/components/actions.test.ts.
+// guesses it from its label. One icon per action, and one action per icon.
 
 /** Every symbol of `icons.svg`. */
 export const ICON_NAMES = [

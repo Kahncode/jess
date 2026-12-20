@@ -11,16 +11,16 @@ export interface Item {
   /** Its time or "Later", already formatted. */
   time: string;
   name: string;
-  note?: string;
+  note?: string | undefined;
   /** How long it takes, already formatted. */
-  length?: string;
+  length?: string | undefined;
   state: ItemState;
 }
 
 export interface ItemRowProps {
   item: Item;
   /** True for an item added while the list was showing: it is written in. */
-  added?: boolean;
+  added?: boolean | undefined;
   onToggle: (id: string) => void;
   /** Once a dropped item has been scribbled out and its gap closed. */
   onGone?: ((id: string) => void) | undefined;
@@ -68,10 +68,10 @@ export function ItemRow({ item, added, onToggle, onGone }: ItemRowProps) {
 export interface ItemListProps {
   items: Item[];
   /** Circle the time of the next open item. */
-  nextUp?: boolean;
+  nextUp?: boolean | undefined;
   label: string;
   onToggle: (id: string) => void;
-  onGone?: (id: string) => void;
+  onGone?: ((id: string) => void) | undefined;
 }
 
 /** A list of items. The next open item's time is circled; an item added later is written in. */

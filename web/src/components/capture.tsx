@@ -14,7 +14,7 @@ export interface CaptureReviewProps {
   title: string;
   found: Captured[];
   /** What Jess couldn't tell, as one question. */
-  question?: { text: string; options: Choice[] };
+  question?: { text: string; options: Choice[] } | undefined;
   onChange: (id: string) => void;
   onAnswer: (id: string) => void;
 }

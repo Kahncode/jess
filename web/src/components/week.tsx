@@ -10,7 +10,7 @@ export interface WeekBlock {
   to: number;
   name: string;
   /** A Google event's own color, as Google sends it. */
-  calendar?: string;
+  calendar?: string | undefined;
 }
 
 export interface WeekDay {
@@ -21,7 +21,7 @@ export interface WeekDay {
   /** Deep-work windows: a faint band behind. */
   windows?: { from: number; to: number }[];
   /** Time off: the whole day sunken, with its words. */
-  off?: { title: string; note: string };
+  off?: { title: string; note: string } | undefined;
 }
 
 export interface WeekProps {
@@ -44,6 +44,36 @@ function Block({ block, start }: { block: WeekBlock; start: number }) {
   return (
     <div className={`block ${kind}`} data-kind={block.kind} style={style}>
       {block.name}
+    </div>
+  );
+}
+
+function Day({ day, start }: { day: WeekDay; start: number }) {
+  if (day.off) {
+    return (
+      <div className="day">
+        <div className="off">
+          <b>{day.off.title}</b>
+          <span>{day.off.note}</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="day">
+      {day.windows?.map((window) => (
+        <div
+          key={window.from}
+          className="window"
+          style={{
+            top: top(start, window.from),
+            height: `${String((window.to - window.from) * HOUR)}px`,
+          }}
+        />
+      ))}
+      {day.blocks.map((block) => (
+        <Block key={`${String(block.from)}-${block.name}`} block={block} start={start} />
+      ))}
     </div>
   );
 }
@@ -74,30 +104,7 @@ export function Week({ days, start, hours }: WeekProps) {
         ))}
       </div>
       {days.map((day) => (
-        <div key={day.name} className="day">
-          {day.off ? (
-            <div className="off">
-              <b>{day.off.title}</b>
-              <span>{day.off.note}</span>
-            </div>
-          ) : (
-            <>
-              {day.windows?.map((window) => (
-                <div
-                  key={window.from}
-                  className="window"
-                  style={{
-                    top: top(start, window.from),
-                    height: `${String((window.to - window.from) * HOUR)}px`,
-                  }}
-                />
-              ))}
-              {day.blocks.map((block) => (
-                <Block key={`${String(block.from)}-${block.name}`} block={block} start={start} />
-              ))}
-            </>
-          )}
-        </div>
+        <Day key={day.name} day={day} start={start} />
       ))}
     </section>
   );

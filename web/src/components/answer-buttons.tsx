@@ -1,0 +1,32 @@
+import { Button } from "@/components/button";
+import type { ButtonAnswer } from "@/components/decision";
+
+/** Answers as buttons: during the beat, the pressed one is marked by its fill and the others step back. */
+export function AnswerButtons({
+  answers,
+  answer,
+  beat,
+  onPress,
+}: {
+  answers: ButtonAnswer[];
+  answer: string | null;
+  beat: boolean;
+  onPress: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2" data-answering={beat ? "" : undefined}>
+      {answers.map((button) => (
+        <Button
+          key={button.id}
+          action={button.action}
+          data-chosen={beat && answer === button.id ? "" : undefined}
+          onClick={() => {
+            onPress(button.id);
+          }}
+        >
+          {button.label}
+        </Button>
+      ))}
+    </div>
+  );
+}

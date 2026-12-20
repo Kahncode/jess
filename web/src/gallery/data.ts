@@ -16,10 +16,38 @@ export const TABS: Tab[] = [
 ];
 
 export const DAY: Item[] = [
-  { id: "outline", time: "09:00", name: "Draft the workshop outline", note: "Northwind", length: "90 min", state: "open" },
-  { id: "pricing", time: "11:00", name: "Review the pricing page", note: "Northwind", length: "45 min", state: "open" },
-  { id: "bank", time: "14:30", name: "Call the bank about the rate", note: "Open 09:00 to 16:00", length: "20 min", state: "open" },
-  { id: "parcel", time: "17:11", name: "Pick up the parcel", note: "On your way home", length: "10 min", state: "open" },
+  {
+    id: "outline",
+    time: "09:00",
+    name: "Draft the workshop outline",
+    note: "Northwind",
+    length: "90 min",
+    state: "open",
+  },
+  {
+    id: "pricing",
+    time: "11:00",
+    name: "Review the pricing page",
+    note: "Northwind",
+    length: "45 min",
+    state: "open",
+  },
+  {
+    id: "bank",
+    time: "14:30",
+    name: "Call the bank about the rate",
+    note: "Open 09:00 to 16:00",
+    length: "20 min",
+    state: "open",
+  },
+  {
+    id: "parcel",
+    time: "17:11",
+    name: "Pick up the parcel",
+    note: "On your way home",
+    length: "10 min",
+    state: "open",
+  },
 ];
 
 type Question = Omit<DecisionProps, "onAnswer" | "onDone">;
@@ -66,7 +94,13 @@ export const WEEKLY: Question = {
 export const GIFT: Question = {
   question: "What should the gift cost at most?",
   why: "For Sam's birthday on Saturday.",
-  answers: { kind: "fill", label: "Amount in euros", value: "60", hint: "Last year you spent 55.", numeric: true },
+  answers: {
+    kind: "fill",
+    label: "Amount in euros",
+    value: "60",
+    hint: "Last year you spent 55.",
+    numeric: true,
+  },
 };
 
 export const EMAIL: Omit<ApprovalProps, "onAnswer" | "onDone"> = {
@@ -94,14 +128,32 @@ export const CAPTURED: Captured[] = [
 
 export const CONNECTIONS: Connection[] = [
   { id: "personal", name: "Personal calendar", health: { ok: true, seen: "Read 2 min ago" } },
-  { id: "work", name: "Work calendar", health: { ok: false, why: "Can't be read, so tomorrow isn't planned" } },
+  {
+    id: "work",
+    name: "Work calendar",
+    health: { ok: false, why: "Can't be read, so tomorrow isn't planned" },
+  },
 ];
 
 export const STEPS: Step[] = [
   { id: "quotes", label: "Get quotes", column: 0, row: 0, status: "done" },
   { id: "compare", label: "Compare", column: 1, row: 0, status: "active", after: ["quotes"] },
-  { id: "landlord", label: "Ask landlord", column: 1, row: 1, status: "waiting", after: ["quotes"] },
-  { id: "book", label: "Book", column: 2, row: 0, status: "unplanned", after: ["compare", "landlord"] },
+  {
+    id: "landlord",
+    label: "Ask landlord",
+    column: 1,
+    row: 1,
+    status: "waiting",
+    after: ["quotes"],
+  },
+  {
+    id: "book",
+    label: "Book",
+    column: 2,
+    row: 0,
+    status: "unplanned",
+    after: ["compare", "landlord"],
+  },
 ];
 
 // Google's own calendar colors, as an event carries them
@@ -149,7 +201,12 @@ const DAYS: WeekDay[] = [
       { kind: "google", from: 16.5, to: 17.3, name: "Dentist", calendar: CALENDAR.home },
     ],
   },
-  { name: "Fri 18", spare: 0, blocks: [], off: { title: "Time off", note: "Small tasks after 19:00" } },
+  {
+    name: "Fri 18",
+    spare: 0,
+    blocks: [],
+    off: { title: "Time off", note: "Small tasks after 19:00" },
+  },
 ];
 
 export const WEEK: WeekProps = {

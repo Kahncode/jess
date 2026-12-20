@@ -10,9 +10,9 @@ export function Card({
   label,
 }: {
   children: ReactNode;
-  floating?: boolean;
+  floating?: boolean | undefined;
   /** Its name for assistive technology, when it is a region of its own. */
-  label?: string;
+  label?: string | undefined;
 }) {
   return (
     <section className={floating ? "card floating" : "card"} aria-label={label}>
@@ -64,7 +64,7 @@ export interface MeterProps {
   value: string;
   /** 0 to 1. */
   share: number;
-  note?: string;
+  note?: string | undefined;
 }
 
 /** A budget meter: what is used of a limit. */

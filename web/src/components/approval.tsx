@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/button";
+import { AnswerButtons } from "@/components/answer-buttons";
 import type { ButtonAnswer } from "@/components/decision";
 import { Icon } from "@/components/icon";
 import { useAnswer } from "@/components/use-answer";
@@ -16,14 +16,35 @@ export interface ApprovalProps {
   title: string;
   facts: ApprovalFact[];
   /** The content being approved, such as an email's text: quoted on sunken paper, inside the frame. */
-  quoted?: { name: string; text: string };
+  quoted?: { name: string; text: string } | undefined;
   /** What code found to look at first, such as notes from one client going to another. */
-  warning?: ReactNode;
+  warning?: ReactNode | undefined;
   answers: ButtonAnswer[];
   /** When it expires and what no answer means, already written. */
   foot: string;
   onAnswer: (answer: string) => void;
-  onDone?: (answer: string) => void;
+  onDone?: ((answer: string) => void) | undefined;
+}
+
+function Facts({ facts, quoted }: Pick<ApprovalProps, "facts" | "quoted">) {
+  return (
+    <dl>
+      {facts.map((fact) => (
+        <div key={fact.name} className="contents">
+          <dt>{fact.name}</dt>
+          <dd>{fact.value}</dd>
+        </div>
+      ))}
+      {quoted && (
+        <div className="contents">
+          <dt>{quoted.name}</dt>
+          <dd>
+            <blockquote className="quoted m-0">{quoted.text}</blockquote>
+          </dd>
+        </div>
+      )}
+    </dl>
+  );
 }
 
 /**
@@ -31,16 +52,8 @@ export interface ApprovalProps {
  * bounce. The frame is reserved (D44): only this component may use the `approval` class, for cards that code builds
  * from a real action (web/tests/rules.test.ts). It renders no model text and no outside content but the quoted one.
  */
-export function ApprovalCard({
-  title,
-  facts,
-  quoted,
-  warning,
-  answers,
-  foot,
-  onAnswer,
-  onDone,
-}: ApprovalProps) {
+export function ApprovalCard(props: ApprovalProps) {
+  const { title, facts, quoted, warning, answers, foot, onAnswer, onDone } = props;
   const { card, answer, beat, press } = useAnswer(onAnswer, onDone);
   return (
     <section ref={card} className="approval" aria-label={`Approval: ${title}`}>
@@ -48,22 +61,7 @@ export function ApprovalCard({
         <Icon name="lock" />
         {title}
       </div>
-      <dl>
-        {facts.map((fact) => (
-          <div key={fact.name} className="contents">
-            <dt>{fact.name}</dt>
-            <dd>{fact.value}</dd>
-          </div>
-        ))}
-        {quoted && (
-          <div className="contents">
-            <dt>{quoted.name}</dt>
-            <dd>
-              <blockquote className="quoted m-0">{quoted.text}</blockquote>
-            </dd>
-          </div>
-        )}
-      </dl>
+      <Facts facts={facts} quoted={quoted} />
       {warning && (
         <div className="warn" role="note">
           <Icon name="warn" />
@@ -71,20 +69,7 @@ export function ApprovalCard({
         </div>
       )}
       <div className="grid gap-2">
-        <div className="flex flex-wrap gap-2" data-answering={beat ? "" : undefined}>
-          {answers.map((button) => (
-            <Button
-              key={button.id}
-              action={button.action}
-              data-chosen={beat && answer === button.id ? "" : undefined}
-              onClick={() => {
-                press(button.id);
-              }}
-            >
-              {button.label}
-            </Button>
-          ))}
-        </div>
+        <AnswerButtons answers={answers} answer={answer} beat={beat} onPress={press} />
         <p className="small muted">{foot}</p>
       </div>
     </section>

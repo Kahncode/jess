@@ -8,7 +8,7 @@ export interface FieldProps extends Omit<ComponentProps<"input">, "className"> {
   label: string;
   hideLabel?: boolean | undefined;
   /** An icon or a control at its end, such as the microphone. */
-  end?: ReactNode;
+  end?: ReactNode | undefined;
   /** A line under it: the last value, a hint. */
   hint?: string | undefined;
 }
@@ -53,7 +53,7 @@ export interface SecretFieldProps {
   label: string;
   /** When it was saved, already formatted. The value itself never comes back. */
   saved: string;
-  hint?: string;
+  hint?: string | undefined;
   onReplace: () => void;
 }
 

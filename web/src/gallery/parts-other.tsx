@@ -29,7 +29,12 @@ export function Frames() {
         <div className="overflow-hidden rounded border border-line">
           <Header tabs={TABS} current={tab} onMenu={ignore} />
         </div>
-        <Segmented label="Current tab" segments={TABS.map((t) => ({ id: t.label, label: t.label }))} value={tab} onChange={setTab} />
+        <Segmented
+          label="Current tab"
+          segments={TABS.map((t) => ({ id: t.label, label: t.label }))}
+          value={tab}
+          onChange={setTab}
+        />
       </Part>
       <Part name="Phone navigation">
         <div className="max-w-[375px] overflow-hidden rounded border border-line">
@@ -57,12 +62,18 @@ export function Frames() {
 /** Items, and the other parts of a day and a project. */
 export function Lists() {
   const [items, setItems] = useState<Item[]>(DAY.slice(0, 3));
-  const [space, setSpace] = useState("all");
   return (
     <>
       <Part name="Item rows: the next open time is circled">
         <div className="card">
-          <ItemList label="Tuesday" items={items} nextUp onToggle={(id) => { setItems(toggle(items, id)); }} />
+          <ItemList
+            label="Tuesday"
+            items={items}
+            nextUp
+            onToggle={(id) => {
+              setItems(toggle(items, id));
+            }}
+          />
           <Travel time="12:10" text="Bike to lunch, 15 min" />
         </div>
       </Part>
@@ -70,7 +81,13 @@ export function Lists() {
         <CaptureReview
           title="4 things from your voice note"
           found={CAPTURED}
-          question={{ text: "\"The thing for Saturday\": is that the party or the market?", options: [{ id: "party", label: "Party" }, { id: "market", label: "Market" }] }}
+          question={{
+            text: '"The thing for Saturday": is that the party or the market?',
+            options: [
+              { id: "party", label: "Party" },
+              { id: "market", label: "Market" },
+            ],
+          }}
           onChange={ignore}
           onAnswer={ignore}
         />
@@ -82,9 +99,23 @@ export function Lists() {
           ))}
         </div>
       </Part>
+    </>
+  );
+}
+
+/** Meters, notifications, statuses and the timeline. */
+export function States() {
+  const [space, setSpace] = useState("all");
+  return (
+    <>
       <Part name="Budget meter">
         <div className="card">
-          <Meter label="Models this month" value="€11.40 of €30" share={0.38} note="At this pace, about €23 by the end of the month" />
+          <Meter
+            label="Models this month"
+            value="€11.40 of €30"
+            share={0.38}
+            note="At this pace, about €23 by the end of the month"
+          />
         </div>
       </Part>
       <Part name="Notification">
@@ -93,7 +124,16 @@ export function Lists() {
       <Part name="Space switcher, status and labels">
         <div className="card">
           <span>
-            <Segmented label="Space" segments={[{ id: "all", label: "All" }, { id: "work", label: "Work" }, { id: "personal", label: "Personal" }]} value={space} onChange={setSpace} />
+            <Segmented
+              label="Space"
+              segments={[
+                { id: "all", label: "All" },
+                { id: "work", label: "Work" },
+                { id: "personal", label: "Personal" },
+              ]}
+              value={space}
+              onChange={setSpace}
+            />
           </span>
           <div className="flex flex-wrap gap-2">
             <Chip status="done">Done</Chip>
@@ -106,9 +146,20 @@ export function Lists() {
       </Part>
       <Part name="Timeline graph">
         <div className="card">
-          <TimelineGraph label="Boiler: get quotes, then compare and ask the landlord, then book" steps={STEPS} />
+          <TimelineGraph
+            label="Boiler: get quotes, then compare and ask the landlord, then book"
+            steps={STEPS}
+          />
         </div>
       </Part>
+    </>
+  );
+}
+
+/** Stopping, and confirming what can't be undone. */
+export function Stops() {
+  return (
+    <>
       <Part name="Stop, in three steps">
         <div className="card">
           <StopControls onPause={ignore} onStop={ignore} onFreeze={ignore} />
@@ -123,11 +174,19 @@ export function Lists() {
 
 function FinalConfirmation() {
   const [open, setOpen] = useState(false);
-  const close = () => { setOpen(false); };
+  const close = () => {
+    setOpen(false);
+  };
   return (
     <div className="card">
       <div>
-        <Button action="delete" variant="delete" onClick={() => { setOpen(true); }}>
+        <Button
+          action="delete"
+          variant="delete"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
           Remove the work calendar
         </Button>
       </div>
@@ -150,10 +209,17 @@ export function Reading() {
     <>
       <Part name="Chat: yours on sunken paper, Jess's as plain text">
         <div className="grid gap-4">
-          <Message from="you">Send Contoso the new quote, and mention the discount we gave last time.</Message>
+          <Message from="you">
+            Send Contoso the new quote, and mention the discount we gave last time.
+          </Message>
           <Message from="jess">
-            <p>The quote is ready. Check one thing first: the only discount in your notes was for Northwind, not Contoso.</p>
-            <ShowWork steps={["read quote-march-v2.pdf", "searched notes \"discount\"", "drafted email"]} />
+            <p>
+              The quote is ready. Check one thing first: the only discount in your notes was for
+              Northwind, not Contoso.
+            </p>
+            <ShowWork
+              steps={["read quote-march-v2.pdf", 'searched notes "discount"', "drafted email"]}
+            />
           </Message>
         </div>
       </Part>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/button";
 
@@ -30,7 +30,6 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  const heading = useId();
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -43,8 +42,8 @@ export function ConfirmDialog({
     }
   }, [open]);
   return (
-    <dialog ref={ref} className="card modal confirm" aria-labelledby={heading} onClose={onClose}>
-      <h2 id={heading}>{title}</h2>
+    <dialog ref={ref} className="card modal confirm" aria-label={title} onClose={onClose}>
+      <h2>{title}</h2>
       <p>{text}</p>
       <div className="flex flex-wrap gap-2">
         <Button action="confirm" onClick={onClose} autoFocus>

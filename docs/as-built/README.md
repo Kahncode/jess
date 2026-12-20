@@ -7,4 +7,4 @@ What exists in the code today, separate from the [spec](../spec/README.md), whic
 | [Backend](backend.md) | The API and the worker on PostgreSQL, with health, migrations and the job queue (M0) |
 | [Stack](stack.md) | The production Compose file with its network layout, and the first security self-check, `jess doctor --security` (M0) |
 | [Installer](installer.md) | `jess install`: the review of the server, then Jess installed, started and served on the tailnet (M0) |
-| [Front end](frontend.md) | The installable web app: design tokens, fonts, modes, one screen, served by the API (M0) |
+| [Front end](frontend.md) | The installable web app: design tokens, fonts, modes, the component library and its gallery, one screen, served by the API (M0) |

@@ -29,8 +29,10 @@ export function Working({ words }: { words: string }) {
   const marks = useMarks();
   useLayoutEffect(() => {
     if (ref.current) doodle(marks, ref.current);
+    const svg = ref.current;
     return () => {
       marks.clear();
+      svg?.replaceChildren();
     };
   }, [marks]);
   return (
@@ -47,8 +49,10 @@ export function Listening({ level, label }: { level: () => number; label: string
   const marks = useMarks();
   useLayoutEffect(() => {
     if (ref.current) drawVoice(marks, ref.current, level);
+    const svg = ref.current;
     return () => {
       marks.clear();
+      svg?.replaceChildren();
     };
   }, [marks, level]);
   return (

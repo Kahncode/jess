@@ -1,6 +1,7 @@
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import type { Action } from "@/components/actions";
+import { AnswerButtons } from "@/components/answer-buttons";
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
 import { Dot } from "@/components/surfaces";
@@ -12,9 +13,9 @@ export interface Choice {
   id: string;
   label: string;
   /** A time or an amount after the label, already formatted. */
-  detail?: string;
+  detail?: string | undefined;
   /** A note at its end: "Suggested". */
-  note?: string;
+  note?: string | undefined;
 }
 
 export interface ButtonAnswer {
@@ -34,13 +35,13 @@ export interface DecisionProps {
   why: string;
   answers: Answers;
   /** The decide-by time, already written; `soon` when it is close: amber, "look now". */
-  decideBy?: { text: string; soon?: boolean };
+  decideBy?: { text: string; soon?: boolean | undefined } | undefined;
   /** Runs on the press: the answer counts at once. A filled-in value is its text. */
   onAnswer: (answer: string) => void;
   /** Runs once the beat has played: the next question takes this one's place. */
-  onDone?: (answer: string) => void;
+  onDone?: ((answer: string) => void) | undefined;
   /** In a list of cards: the answered card is ticked and folds away, rather than stepping out. */
-  fold?: boolean;
+  fold?: boolean | undefined;
 }
 
 /** An option: a choice, colored in when chosen. */
@@ -52,7 +53,7 @@ export function Option({
 }: {
   choice: Choice;
   pressed: boolean;
-  chosen?: boolean;
+  chosen?: boolean | undefined;
   onPress: () => void;
 }) {
   const { ref } = useDrawn<HTMLButtonElement, boolean>(pressed, (marks, option, was) => {
@@ -131,63 +132,50 @@ function FillIn({
 }
 
 /** A decision card: the question, one line of why, the answers, the decide-by time. One press is the answer. */
-export function DecisionCard({
-  question,
-  why,
+function Choices({
   answers,
-  decideBy,
-  onAnswer,
-  onDone,
-}: DecisionProps) {
+  answer,
+  beat,
+  onPress,
+}: {
+  answers: Extract<Answers, { kind: "choose" }>;
+  answer: string | null;
+  beat: boolean;
+  onPress: (id: string) => void;
+}) {
+  return (
+    <div className={answers.across ? "opts across" : "opts"} data-answering={beat ? "" : undefined}>
+      {answers.options.map((choice) => (
+        <Option
+          key={choice.id}
+          choice={choice}
+          pressed={answer === choice.id}
+          chosen={beat && answer === choice.id}
+          onPress={() => {
+            onPress(choice.id);
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function DecisionCard(props: DecisionProps) {
+  const { question, why, answers, decideBy, onAnswer, onDone, fold } = props;
   const title = useId();
-  const { card, answer, beat, press } = useAnswer(onAnswer, onDone);
-  let body: ReactNode;
-  if (answers.kind === "fill") {
-    body = <FillIn answers={answers} answered={answer !== null} chosen={beat} onSave={press} />;
-  } else if (answers.kind === "choose") {
-    body = (
-      <div
-        className={answers.across ? "opts across" : "opts"}
-        data-answering={beat ? "" : undefined}
-      >
-        {answers.options.map((choice) => (
-          <Option
-            key={choice.id}
-            choice={choice}
-            pressed={answer === choice.id}
-            chosen={beat && answer === choice.id}
-            onPress={() => {
-              press(choice.id);
-            }}
-          />
-        ))}
-      </div>
-    );
-  } else {
-    body = (
-      <div className="flex flex-wrap gap-2" data-answering={beat ? "" : undefined}>
-        {answers.buttons.map((button) => (
-          <Button
-            key={button.id}
-            action={button.action}
-            data-chosen={beat && answer === button.id ? "" : undefined}
-            onClick={() => {
-              press(button.id);
-            }}
-          >
-            {button.label}
-          </Button>
-        ))}
-      </div>
-    );
-  }
+  const { card, answer, beat, press } = useAnswer(onAnswer, onDone, fold);
+  const state = { answer, beat, onPress: press };
   return (
     <section ref={card} className="card decision" aria-labelledby={title}>
       <div>
         <h3 id={title}>{question}</h3>
         <p className="muted">{why}</p>
       </div>
-      {body}
+      {answers.kind === "fill" && (
+        <FillIn answers={answers} answered={answer !== null} chosen={beat} onSave={press} />
+      )}
+      {answers.kind === "choose" && <Choices answers={answers} {...state} />}
+      {answers.kind === "confirm" && <AnswerButtons answers={answers.buttons} {...state} />}
       {decideBy && <DecideBy text={decideBy.text} soon={decideBy.soon} />}
     </section>
   );

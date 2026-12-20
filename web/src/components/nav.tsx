@@ -51,7 +51,7 @@ export interface HeaderProps {
   tabs: Tab[];
   current: string;
   /** Beside the wordmark: the Jess bar. */
-  bar?: ReactNode;
+  bar?: ReactNode | undefined;
   onMenu: () => void;
 }
 

@@ -9,7 +9,7 @@ export interface Step {
   row: number;
   status: StepStatus;
   /** The steps it waits for. */
-  after?: string[];
+  after?: string[] | undefined;
 }
 
 const [WIDTH, HEIGHT, ACROSS, DOWN] = [96, 32, 136, 54];

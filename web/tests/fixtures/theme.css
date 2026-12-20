@@ -1,0 +1,26 @@
+/* A user's theme, as a test loads it: unlayered, after the app's own styles (tech §1.19). */
+:root,
+[data-mode="dark"] {
+  --accent: #2b6cb0;
+  --paper: #fffdf7;
+  --font-body: Georgia, serif;
+  --font-heading: "Comic Neue", cursive;
+}
+
+.pencil,
+.dust {
+  display: none;
+}
+
+@keyframes my-done {
+  from {
+    background: #fff3b0;
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.item[data-state="done"] {
+  animation: my-done 600ms ease-out;
+}
