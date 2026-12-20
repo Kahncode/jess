@@ -52,6 +52,7 @@ const devRoutes = import.meta.env.DEV
 const screenRoutes = [
   homeRoute,
   ...SCREENS.map((screen) => screen.route),
+  ...SCREENS.flatMap((screen) => ("more" in screen ? screen.more : [])),
   settingsRoute,
   settingsPageRoute,
 ];

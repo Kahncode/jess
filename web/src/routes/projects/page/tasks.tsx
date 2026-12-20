@@ -1,0 +1,146 @@
+// What is under an item (plan-item-2-page.js): a project's progress, and its tasks or a task's subtasks, open first,
+// each with its box. Adding one keeps the field ready for the next.
+
+import { type SubmitEvent, useState } from "react";
+
+import { Button } from "@/components/button";
+import { Warning } from "@/components/surfaces";
+import { useFormat } from "@/shell/format";
+import type { Detail, Item } from "../data";
+import { OPEN } from "../search";
+import type { Finish } from "../use-finish";
+import { dueDay, progressLine, statusWord } from "../words";
+import { useItemWrites } from "../writes";
+
+export function ProgressPart({ item }: { item: Detail }) {
+  const line = progressLine(item);
+  const progress = item.progress;
+  if (!line || !progress) return null;
+  const width = progress.total ? (progress.done / progress.total) * 100 : 0;
+  return (
+    <section className="p-section" aria-label="Progress">
+      <div className="p-big">
+        {item.done_kind === "finite" && (
+          <span className="meter" aria-hidden="true">
+            <i style={{ width: `${String(width)}%` }} />
+          </span>
+        )}
+        <span className="num">{line.text}</span>
+      </div>
+      {line.note && <p className="small muted">{line.note}</p>}
+    </section>
+  );
+}
+
+function AddUnder({ item, label, onClose }: { item: Detail; label: string; onClose: () => void }) {
+  const writes = useItemWrites();
+  const [name, setName] = useState("");
+  const [failed, setFailed] = useState<string | null>(null);
+  const add = (event: SubmitEvent) => {
+    event.preventDefault();
+    const title = name.trim();
+    if (!title) return;
+    setName("");
+    writes.create({ title, body: "", parent_id: item.id, preset: "task" }).catch(() => {
+      setFailed(title);
+    });
+  };
+  return (
+    <form className="grid gap-2" aria-label={label} onSubmit={add}>
+      <div className="flex gap-2">
+        <span className="field grow">
+          <input
+            aria-label={label}
+            placeholder={label}
+            value={name}
+            autoFocus
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") onClose();
+            }}
+          />
+        </span>
+        <Button type="submit" action="add">
+          Add
+        </Button>
+      </div>
+      {failed && <Warning>I couldn&apos;t add &quot;{failed}&quot;. Try again.</Warning>}
+    </form>
+  );
+}
+
+function Child({
+  child,
+  finish,
+  onOpen,
+}: {
+  child: Item;
+  finish: Finish;
+  onOpen: (id: string) => void;
+}) {
+  const format = useFormat();
+  const done = child.status === "done";
+  const right = child.due
+    ? dueDay(format, child.due)
+    : OPEN.includes(child.status)
+      ? ""
+      : statusWord(child.status);
+  return (
+    <div className="item p-small" data-state={done ? "done" : "open"}>
+      <button
+        type="button"
+        className="check"
+        aria-pressed={done}
+        aria-label={`Done: ${child.title}`}
+        disabled={child.status === "dropped"}
+        onClick={() =>
+          void finish.toggle(child, () => {
+            onOpen(child.id);
+          })
+        }
+      />
+      <button
+        type="button"
+        className="p-name grow"
+        onClick={() => {
+          onOpen(child.id);
+        }}
+      >
+        {child.title}
+      </button>
+      <span className="small muted num">{right}</span>
+    </div>
+  );
+}
+
+export function TasksPart({
+  item,
+  adding,
+  finish,
+  onOpen,
+  onAdded,
+}: {
+  item: Detail;
+  adding: boolean;
+  finish: Finish;
+  onOpen: (id: string) => void;
+  onAdded: () => void;
+}) {
+  const label = item.preset === "task" ? "Add a subtask" : "Add a task";
+  const open = item.children.filter((c) => OPEN.includes(c.status));
+  const closed = item.children.filter((c) => c.status === "done");
+  if (!adding && !open.length && !closed.length) return null;
+  return (
+    <section className="p-section" aria-label={item.preset === "task" ? "Subtasks" : "Tasks"}>
+      <h2>{item.preset === "task" ? "Subtasks" : "Tasks"}</h2>
+      {adding && <AddUnder item={item} label={label} onClose={onAdded} />}
+      <div>
+        {[...open, ...closed].map((child) => (
+          <Child key={child.id} child={child} finish={finish} onOpen={onOpen} />
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -124,6 +124,23 @@ async def test_an_item_always_has_its_parents_space(database: Database, user_id:
         assert refused.value.rule == "parent_space"
 
 
+async def test_moving_a_task_out_of_its_project_to_another_space_undoes_in_one_step(
+    database: Database, user_id: UUID
+) -> None:
+    async with database.transaction(user_id=user_id) as session:
+        work, home = await space(session, "Work"), await space(session, "Home")
+        project = await item(session, "Move house", preset=Preset.PROJECT, space_id=work)
+        task = await item(session, "Pack", parent_id=project.id)
+
+        moved = await execute(session, MoveToSpace(item_id=task.id, space_id=home), actor=Actor.YOU)
+        assert (moved.value.parent_id, moved.value.space_id) == (None, home)
+
+        assert moved.change_set_id is not None
+        await undo(session, moved.change_set_id, actor=Actor.YOU)
+        row = (await session.execute(select(Item.parent_id, Item.space_id).where(Item.id == task.id))).one()
+        assert tuple(row) == (project.id, work)
+
+
 # Writes a command could make that break the rules the database keeps, and the rule each breaks
 BROKEN: list[tuple[LiteralString, str]] = [
     ("UPDATE items SET space_id = :other WHERE id = :child", "parent_space"),

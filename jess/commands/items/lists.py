@@ -19,7 +19,7 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 
 from jess.commands.items.common import OPEN_STATUSES, ItemFields, Owner, Priority, Status, subtree
 from jess.commands.items.labels import LabelView
-from jess.db.models import Item, ItemLabel, ItemLink, Label
+from jess.db.models import Item, ItemLabel, ItemLink, Label, WaitingOn
 
 DEFAULT_STATUSES = tuple(status for status in Status if status != Status.DROPPED)
 
@@ -43,10 +43,20 @@ class Progress(BaseModel):
     added_last_7_days: int
 
 
+class OpenWait(BaseModel):
+    """Who the item waits on, for what, and when to chase."""
+
+    who: str
+    what: str
+    chase_on: date
+
+
 class ItemSummary(ItemFields):
     labels: list[LabelView]
     # None when nothing is under it
     progress: Progress | None
+    # The open wait, while the item waits
+    wait: OpenWait | None
 
 
 class Sort(StrEnum):
@@ -107,24 +117,35 @@ def _conditions(where: ItemFilter) -> list[ColumnElement[bool]]:
     return found
 
 
+def listed() -> Select[Item, WaitingOn]:
+    """Items with their open wait, if any: an item has one exactly while it waits."""
+    open_wait = (WaitingOn.item_id == Item.id) & WaitingOn.closed_at.is_(None)
+    return select(Item, WaitingOn).outerjoin(WaitingOn, open_wait)
+
+
 async def list_items(
     session: AsyncSession, where: ItemFilter, *, sort: Sort = Sort.CREATED, offset: int = 0, limit: int = 100
 ) -> ItemPage:
-    query = select(Item).where(*_conditions(where)).order_by(*_ORDER[sort]).offset(offset).limit(limit + 1)
-    rows = list((await session.execute(query)).scalars())
+    query = listed().where(*_conditions(where)).order_by(*_ORDER[sort]).offset(offset).limit(limit + 1)
+    rows = list(await session.execute(query))
     page, more = rows[:limit], len(rows) > limit
     return ItemPage(await summaries(session, page), offset + limit if more else None)
 
 
-async def summaries(session: AsyncSession, items: Sequence[Item]) -> list[ItemSummary]:
-    ids = [item.id for item in items]
+async def summaries(session: AsyncSession, rows: Sequence[tuple[Item, WaitingOn | None]]) -> list[ItemSummary]:
+    """The items with their labels and progress; each comes with its open wait, if any."""
+    ids = [item.id for item, _ in rows]
     labels, progress = await labels_of(session, ids), await progress_of(session, ids)
     return [
         ItemSummary.model_validate(
             ItemFields.model_validate(item, from_attributes=True).model_dump()
-            | {"labels": labels.get(item.id, []), "progress": progress.get(item.id)}
+            | {
+                "labels": labels.get(item.id, []),
+                "progress": progress.get(item.id),
+                "wait": None if wait is None else OpenWait.model_validate(wait, from_attributes=True),
+            }
         )
-        for item in items
+        for item, wait in rows
     ]
 
 

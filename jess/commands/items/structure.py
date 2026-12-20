@@ -37,13 +37,6 @@ class ParentLoopError(CommandError):
         super().__init__("An item can't go inside itself, nor inside anything under it")
 
 
-class InsideParentError(CommandError):
-    code = "inside_parent"
-
-    def __init__(self, title: str) -> None:
-        super().__init__(f"It is inside {quoted(title)}, so it stays in its space: move it out first")
-
-
 async def _space_name(session: AsyncSession, space_id: UUID) -> str:
     name = (await session.execute(select(Space.name).where(Space.id == space_id))).scalar_one_or_none()
     if name is None:
@@ -94,7 +87,7 @@ class ChangeParent(Command[ItemView]):
 
 
 class MoveToSpace(Command[ItemView]):
-    """Move an item with no parent to another space, with everything under it."""
+    """Move an item to another space on its own, out of its parent if it has one, with everything under it."""
 
     command = "items.move_to_space"
     item_id: UUID
@@ -102,11 +95,14 @@ class MoveToSpace(Command[ItemView]):
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         item = await get_item(session, self.item_id)
-        if item.parent_id is not None:
-            raise InsideParentError((await get_item(session, item.parent_id)).title)
         name = await _space_name(session, self.space_id)
-        moved = await _move_tree(session, item.id, self.space_id)
         summary = f'Moved {quoted(item.title)} to "{name}"'
+        if item.parent_id is not None:
+            # One change set, so one undo puts it back in its parent: an item always has its parent's space
+            parent = await get_item(session, item.parent_id)
+            await session.execute(update(Item).where(Item.id == item.id).values(parent_id=None))
+            summary = f'Moved {quoted(item.title)} out of {quoted(parent.title)} to "{name}"'
+        moved = await _move_tree(session, item.id, self.space_id)
         if moved > 1:
             summary += f", with {items_word(moved - 1)} under it"
         item = await get_item(session, item.id)

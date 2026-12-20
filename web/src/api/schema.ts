@@ -361,7 +361,7 @@ export interface paths {
         get?: never;
         /**
          * Move To Space
-         * @description Refused with 409 `inside_parent` for an item with a parent: it stays in its parent's space.
+         * @description Moves the item out of its parent, if it has one, in the same change set.
          */
         put: operations["move_to_space_api_items__item_id__space_put"];
         post?: never;
@@ -1404,6 +1404,7 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+            wait: components["schemas"]["OpenWait"] | null;
         };
         /** ItemView */
         ItemView: {
@@ -1625,6 +1626,21 @@ export interface components {
             time_box_start?: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * OpenWait
+         * @description Who the item waits on, for what, and when to chase.
+         */
+        OpenWait: {
+            /**
+             * Chase On
+             * Format: date
+             */
+            chase_on: string;
+            /** What */
+            what: string;
+            /** Who */
+            who: string;
         };
         /** Option */
         Option: {
