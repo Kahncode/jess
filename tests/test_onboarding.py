@@ -1,6 +1,7 @@
 """
-The onboarding (features §4b): "What to help with" adds nothing twice, and a step a release adds after you finished
-arrives as one card, raised once; skipped, it stays skipped.
+The onboarding (features §4b): "What to help with" adds nothing twice, and new steps come as cards.
+
+A step a release adds after you finished arrives as one card, raised once; skipped, it stays skipped.
 """
 
 from typing import Any

@@ -27,7 +27,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
-| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/` |
+| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/` |
 | `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
@@ -75,6 +75,30 @@ The navigation is built from `web/src/screens.ts`, so a screen is listed only on
 ## Adding a settings page
 
 A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
+
+## Adding an onboarding step
+
+The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/routes/setup/steps.ts`, fixed in each release. A milestone that sets something up adds its step there, in the same change, and nothing else: the wizard, its count, Back and Skip, where it continues, Settings, You and the Inbox's card read the list, and none of them names a step.
+
+1. Write its screen in `web/src/routes/setup/<step>-step.tsx`, from its approved mockup: what Jess says (`<Say>`), the card, then `<StepEnd go="…" />`, inside a `<form>`. The wizard gives the count, Skip and Back around it. Its form sends with `useStepSubmit(send, refusal)` (`web/src/routes/setup/step.ts`): `send` writes through the API, as every write does, then the wizard goes on; throwing a `StepRefused` stays, saying why. The screen shows what is there already, so going through it again changes it and never creates it twice.
+2. Add a `SetupStep` to `SETUP_STEPS`:
+
+| Field | What it is |
+| --- | --- |
+| `id` | Stable, never renamed: Jess stores it with what you skipped, and the step's address is `/setup/<id>` |
+| `order` | Its place, in the order of §4b: the comment of `SetupStep` gives each step's |
+| `title` | Its name in Settings, You |
+| `done` | How it knows it is done, read from what it sets up: `doneWhen(query, (data) => …)`, with a `liveQuery`, so every device agrees |
+| `skip` | `{}` for Skip for now, `{ label, note }` for other words and a note beside it, `false` when it can't be skipped |
+| `screen` | The step's component |
+| `news` | The question and line of its Inbox card, for someone who finished before the release that adds it |
+| `wide` | As wide as a week, for a step drawn on one |
+
+A feature worth trying gets a `Feature` in `FEATURES`, beside it: its id, the card's words and the step that sets it up.
+
+**What follows from the list.** `/setup` opens the first step neither done nor skipped, on any device; `/` opens it too until the onboarding is finished, which the last step's button does (`POST /api/onboarding/finish`, with every step's and feature's id). Skip records the step as skipped (`POST /api/onboarding/skip`), and Settings, You lists it with Set up until it is done. Once you finished, the frame sends this release's steps not done and features (`POST /api/onboarding/news`), and Jess raises one Inbox card for each you never met, once: "Set it up" opens the step, then the Inbox again; "Skip for now" leaves it in Settings. Sign in is the one step shown without a session (`open`), at `/setup/sign-in`.
+
+**Test it** through the router with `fakeOnboarding` of `web/src/test/fake-onboarding.ts`; `web/src/routes/setup/setup.test.tsx` adds a step to the list in a test and finds it in the wizard and on the card.
 
 ## Shortcuts
 

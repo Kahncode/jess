@@ -2,43 +2,36 @@
 // instance's user with the first one. Shown without a session; the next steps need one.
 
 import { useQueryClient } from "@tanstack/react-query";
-import { type SubmitEvent, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Field } from "@/components/field";
 import { Card, Warning } from "@/components/surfaces";
 import { createPasskeyWithCode } from "@/lib/passkeys";
 import { SESSION_QUERY_KEY } from "@/lib/session";
 import { Say, StepEnd } from "@/routes/setup/frame";
-import { useStep } from "@/routes/setup/step";
+import { StepRefused, useStepSubmit } from "@/routes/setup/step";
 import { CODE_WARNINGS } from "@/routes/sign-in-words";
 
 export function SignInStep() {
-  const { next } = useStep();
   const queryClient = useQueryClient();
   const [code, setCode] = useState("");
-  const [warning, setWarning] = useState<string | null>(null);
-  const busy = useRef(false);
-
-  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy.current) return;
-    busy.current = true;
-    const result = await createPasskeyWithCode(code);
-    busy.current = false;
-    if (result === "signed-in") {
+  const { submit, refused } = useStepSubmit(
+    async () => {
+      const result = await createPasskeyWithCode(code);
+      if (result !== "signed-in") {
+        throw new StepRefused(CODE_WARNINGS[result]);
+      }
       queryClient.setQueryData(SESSION_QUERY_KEY, true);
-      next();
-      return;
-    }
-    setWarning(CODE_WARNINGS[result]);
-  };
+    },
+    () => CODE_WARNINGS.unreachable,
+  );
 
   return (
-    <form className="contents" onSubmit={(event) => void submit(event)}>
+    <form className="contents" onSubmit={submit}>
       <Say title="I'm Jess. Let's make this yours.">
         A few questions, one at a time. You can stop at any step and come back.
       </Say>
-      {warning && <Warning>{warning}</Warning>}
+      {refused && <Warning>{refused}</Warning>}
       <Card>
         <Field
           label="Setup code"

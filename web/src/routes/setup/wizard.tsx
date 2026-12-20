@@ -142,7 +142,8 @@ export function OpenStep() {
   const at = steps.findIndex((step) => step.open);
   const step = steps[at];
   if (!step) return <Navigate to="/" replace />;
-  const next = () => void router.navigate({ to: "/setup" });
+  // On to "/": the step where you stopped, or the app once you finished (a passkey made again)
+  const next = () => void router.navigate({ to: "/" });
   const Screen = step.screen;
   return (
     <SetupFrame at={at} total={steps.length} top={<span className="wordmark">jess</span>}>

@@ -3,13 +3,13 @@
 // new and removes what you left out, nothing twice (`PUT /api/onboarding/help`).
 
 import { useQuery } from "@tanstack/react-query";
-import { type SubmitEvent, useState } from "react";
+import { useState } from "react";
 
 import { api } from "@/api/client";
 import { Card, Warning } from "@/components/surfaces";
 import { labelsQuery, refusalText } from "@/routes/settings/data";
 import { Say, StepEnd } from "@/routes/setup/frame";
-import { useStep } from "@/routes/setup/step";
+import { StepRefused, useStepSubmit } from "@/routes/setup/step";
 import { spacesQuery } from "@/shell/queries";
 import { useWrite } from "@/shell/undo-context";
 
@@ -69,33 +69,20 @@ function Picks({
 }
 
 function HelpForm({ spaces, labels }: { spaces: string[]; labels: string[] }) {
-  const { next } = useStep();
   const write = useWrite();
   const first = spaces.length === 0;
   const [chosenSpaces, setSpaces] = useState(first ? SPACES : spaces);
   const [chosenLabels, setLabels] = useState(first ? unique([...labels, ...FIRST_LABELS]) : labels);
-  const [refused, setRefused] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy) return;
-    if (!chosenSpaces.length) {
-      setRefused("Choose at least one space.");
-      return;
-    }
-    setBusy(true);
-    setRefused("");
-    const body = { spaces: chosenSpaces, labels: chosenLabels };
-    write((init) => api.PUT("/api/onboarding/help", { body, ...init }))
-      .then(next)
-      .catch((error: unknown) => {
-        setRefused(refusalText(error, REFUSED));
-      })
-      .finally(() => {
-        setBusy(false);
-      });
-  };
+  const { submit, busy, refused } = useStepSubmit(
+    async () => {
+      if (!chosenSpaces.length) {
+        throw new StepRefused("Choose at least one space.");
+      }
+      const body = { spaces: chosenSpaces, labels: chosenLabels };
+      return write((init) => api.PUT("/api/onboarding/help", { body, ...init }));
+    },
+    (error) => refusalText(error, REFUSED),
+  );
 
   return (
     <form className="contents" onSubmit={submit}>

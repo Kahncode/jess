@@ -2,7 +2,7 @@
 // Going through it again shows what is there; Continue writes only what changed.
 
 import { useQuery } from "@tanstack/react-query";
-import { type SubmitEvent, useState } from "react";
+import { useState } from "react";
 
 import { Field } from "@/components/field";
 import { Card, Warning } from "@/components/surfaces";
@@ -10,32 +10,18 @@ import { deviceTimeZone } from "@/lib/format";
 import { refusalText, type Settings, useChangeSettings } from "@/routes/settings/data";
 import { ZoneSelect } from "@/routes/settings/zone-select";
 import { Say, StepEnd } from "@/routes/setup/frame";
-import { useStep } from "@/routes/setup/step";
+import { useStepSubmit } from "@/routes/setup/step";
 import { settingsQuery } from "@/shell/queries";
 
 function AboutYouForm({ settings }: { settings: Settings }) {
-  const { next } = useStep();
   const change = useChangeSettings();
   const [name, setName] = useState(settings.name ?? "");
   const [place, setPlace] = useState(settings.home_place ?? "");
   const [zone, setZone] = useState(settings.home_time_zone ?? deviceTimeZone());
-  const [refused, setRefused] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setRefused("");
-    change({ name: name.trim(), home_place: place.trim() || null, home_time_zone: zone })
-      .then(next)
-      .catch((error: unknown) => {
-        setRefused(refusalText(error, {}));
-      })
-      .finally(() => {
-        setBusy(false);
-      });
-  };
+  const { submit, busy, refused } = useStepSubmit(
+    () => change({ name: name.trim(), home_place: place.trim() || null, home_time_zone: zone }),
+    (error) => refusalText(error, {}),
+  );
 
   return (
     <form className="contents" onSubmit={submit}>

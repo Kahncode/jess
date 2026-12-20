@@ -2,7 +2,7 @@
 // `SETUP_STEPS` (steps.ts). The wizard, the Settings list and the Inbox's card read it; none of them names a step.
 
 import type { QueryKey, UseQueryOptions } from "@tanstack/react-query";
-import { createContext, type ComponentType, useContext } from "react";
+import { createContext, type ComponentType, type SubmitEvent, useContext, useState } from "react";
 
 /** How a step knows it is done: a query of the API, and what in its data says so. Read on any device. */
 export interface DoneWhen {
@@ -71,4 +71,32 @@ export function useStep(): StepFlow {
   const flow = useContext(StepContext);
   if (!flow) throw new Error("A step's screen is shown by the wizard");
   return flow;
+}
+
+/** Thrown by a step's `send` to stay on the step, saying why. */
+export class StepRefused extends Error {}
+
+/**
+ * A step's form: `send` writes it, then the wizard goes on; a refusal is said in `refused`, in the words of a
+ * `StepRefused` or of `refusal`, and a press while it is on its way does nothing.
+ */
+export function useStepSubmit(send: () => Promise<unknown>, refusal: (error: unknown) => string) {
+  const { next } = useStep();
+  const [refused, setRefused] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setRefused("");
+    send()
+      .then(next)
+      .catch((error: unknown) => {
+        setRefused(error instanceof StepRefused ? error.message : refusal(error));
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+  return { submit, busy, refused };
 }
