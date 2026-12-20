@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.common import ItemView, get_item, view
 from jess.commands.items.labels import LabelView
 from jess.commands.items.links import LinkKind
-from jess.commands.items.lists import ItemSummary, Progress, labels_of, progress_of, summaries
+from jess.commands.items.lists import ItemSummary, Progress, labels_of, listed, progress_of, summaries
 from jess.commands.items.log import EventView
 from jess.db.models import Item, ItemEvent, ItemLink, WaitingOn
 
@@ -73,7 +73,7 @@ async def _links(session: AsyncSession, item_id: UUID) -> list[LinkOut]:
 async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
     item = await get_item(session, item_id)
     parent = None if item.parent_id is None else await get_item(session, item.parent_id)
-    children = (await session.execute(select(Item).where(Item.parent_id == item.id).order_by(Item.id))).scalars()
+    children = await session.execute(listed().where(Item.parent_id == item.id).order_by(Item.id))
     waits = [
         WaitView.model_validate(wait, from_attributes=True)
         for wait in await session.scalars(

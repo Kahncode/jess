@@ -24,6 +24,8 @@ export interface Screen {
   entry: ScreenEntry;
   /** Its route, a child of `frameRoute` (src/shell/frame-route.ts). */
   route: AnyRoute;
+  /** Its other addresses, such as the whole page of one of its items: children of `frameRoute` too. */
+  more?: readonly AnyRoute[];
 }
 
 export interface SettingsPage {

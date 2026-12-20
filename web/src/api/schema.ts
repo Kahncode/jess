@@ -1404,6 +1404,7 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+            wait: components["schemas"]["OpenWait"] | null;
         };
         /** ItemView */
         ItemView: {
@@ -1625,6 +1626,21 @@ export interface components {
             time_box_start?: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * OpenWait
+         * @description Who the item waits on, for what, and when to chase.
+         */
+        OpenWait: {
+            /**
+             * Chase On
+             * Format: date
+             */
+            chase_on: string;
+            /** What */
+            what: string;
+            /** Who */
+            who: string;
         };
         /** Option */
         Option: {

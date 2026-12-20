@@ -31,6 +31,15 @@ describe("shortcuts", () => {
     field.remove();
   });
 
+  it("leaves Enter to the button or link in focus, which it presses, and other keys to shortcuts", () => {
+    const button = document.body.appendChild(document.createElement("button"));
+    expect([
+      actionOf(press("Enter", "Enter", button), DEFAULT_KEYS),
+      actionOf(press("j", "KeyJ", button), DEFAULT_KEYS),
+    ]).toEqual([null, "next"]);
+    button.remove();
+  });
+
   it("keeps each key to one action when the user takes a default's key", () => {
     const keys = resolveKeys({ previous: "j" });
     expect([keys.previous, keys.next, keys.undo]).toEqual(["j", undefined, "z"]);
