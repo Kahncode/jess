@@ -193,6 +193,8 @@ A fact, then what happens next if that helps. No suggestion to add something.
 | Fixed | "Your work calendar is back. Tomorrow is planned." |
 | Fixed by itself | Nothing. It shows in Activity |
 | A routine failed | "The invoice check failed twice. I'll try again at 14:00." |
+| Still failing, once a day | "The invoice check has failed since Mon 14/12. I try again at each time it's due." |
+| You acknowledged it | Nothing more until it works or fails another way. Activity keeps each try |
 | My safety check failed | "A safety check failed: the server can be reached from the internet. I've stopped everything that sends." |
 | Nothing to do but wait | "Google isn't answering. I'm using the calendar from 09:40 and changing nothing." |
 | My own mistake | See "Jess's mistake" in [voice.md](voice.md) |
@@ -237,8 +239,34 @@ Under it: the cost if there was one ("€0.04"), and "Show work".
 | Back online | "Your 3 answers and 2 notes are in" |
 | An answer arrived too late | "Your answer came after 18:00, and the dentist gave the time away. Ask for a new one?" |
 | Run late, still useful | "Your morning brief, 40 min late. I was offline." |
+| A reminder, late | "Call the bank" with "You asked for 14:30. I was offline until 16:05." A reminder always arrives |
 | Too late to be useful | "Missed while I was offline: the morning brief at 07:00." Options: "Run it now · Skip it" |
 | Several | "Missed 3 things while I was offline, from 06:10 to 10:20." |
+
+## Repeats and reminders (fixed)
+
+**Said back,** in one line: how often, from when, then what a missed one does.
+
+| Set as | Said back |
+| --- | --- |
+| Every 2 years, from 14/03/25 | "Every 2 years, from 14/03/25. Next: 14/03/27. If it's missed, it stays until done." |
+| Every Sunday, skip if missed | "Every Sunday at 10:00. A missed one is skipped." |
+| 12 months after the last one | "12 months after you last did it. Next: about 05/10/27." |
+| A reminder | "I'll remind you Thu 17/12 at 14:30." / "I'll remind you when Book the room is done, or Fri 18/12 at the latest." |
+
+**On a task:** "Late since 14/03" for a still-needed one, "Missed on Sun 13/12" in its past times.
+
+**A reminder in the Inbox:** the title is the task's name. The line is why now: "You asked for 14:30. They close at 16:00.", or for a condition "Book the room is done." Options: "Done · In an hour · Tomorrow".
+
+| After | Text |
+| --- | --- |
+| Done | "Done: call the bank" |
+| In an hour | "I'll remind you at 15:30" |
+| Tomorrow | "I'll remind you tomorrow at 09:00" |
+| Skip this one | "Skipped Sun 20/12. Next: Sun 27/12" |
+| Move this one | "This one moved to Sat 19/12 10:00. The others stay" |
+| Paused until | "Paused until Mon 04/01. What it would have done until then is skipped." |
+| A space paused | "Personal is paused until Mon 04/01. Your reminders still come." |
 
 ## Rules in plain words
 

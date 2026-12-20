@@ -43,11 +43,11 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 ## 8. Time engine: wakes, not cron or heartbeats
 
 - Everything (routines, follow-ups, slow-burn touches, reminders, joint sessions) has a **next wake time**.
-- Recurring items are **series with per-occurrence exceptions** (move or skip just this one), the calendar standard model.
+- Recurring items are **series with per-occurrence exceptions** (move or skip just this one), the calendar standard model. A series repeats on a schedule or some time after it was last done; a missed occurrence stays until done or is skipped, as you chose for that item [§3].
 - **Flexible windows:** "Sunday evening to Monday morning, ideally Monday 9:00"; Jess places it inside the window.
 - **Conditions:** "when Bob replies", "when the parcel ships"; cheap code checks, Jess wakes only when true. A check remembers the last value it saw, so "the page changed" or "the parcel status changed" needs no AI call; routines whose sources show no change since a successful last run are skipped.
 - **Joint sessions wake Jess** at their slot; no polling jobs [user-c §10.7].
 - Routine output uses typed results (deliver, silent, progress, failed, needs you), not magic strings. A routine exists only if registered and test-fired [user-c §4].
 - **Failures stay quiet but visible:** a failing routine retries with growing gaps; you get one alert per problem, not one per attempt, with a reminder if it lasts; something that needs you stays flagged until it's resolved.
-- **Nothing missed silently:** if Jess was offline when something should have run, it runs late while still useful, otherwise it asks you "run now / skip".
+- **Nothing missed silently:** if Jess was offline when something should have run, it runs late while still useful, otherwise it asks you "run now / skip". **Reminders always arrive**, however late, saying they are late (D57).
 - **Jess being down is noticed from outside:** an outside monitoring service alerts you directly if Jess stops checking in or backups stop.

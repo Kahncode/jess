@@ -124,7 +124,7 @@
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
