@@ -1,0 +1,99 @@
+"""`/api/activity`: change sets newest first, paged, filtered and searched, and the undo of one (tech §2.7)."""
+
+from datetime import datetime
+from http import HTTPStatus
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+
+from jess.api.dependencies import Session
+from jess.api.written import Written
+from jess.commands import Actor, undo
+from jess.commands.activity import ActivityFilter, Entry, UndoState, read_activity
+
+router = APIRouter(prefix="/activity", tags=["activity"])
+
+
+class ChangeOut(BaseModel):
+    table: str
+    row_id: UUID
+    kind: Literal["added", "changed", "removed"]
+    # The values before and after: all of a row added or removed, only those that changed otherwise
+    before: dict[str, Any] | None
+    after: dict[str, Any] | None
+
+
+class ChangedSinceOut(BaseModel):
+    table: str
+    row_id: UUID
+    state: Literal["changed", "removed", "added"]
+    columns: list[str]
+
+
+class EntryOut(BaseModel):
+    id: UUID
+    created_at: datetime
+    actor: Actor
+    summary: str
+    space_id: UUID | None
+    failure: str | None
+    # The change set this one undid
+    undoes: UUID | None
+    changes: list[ChangeOut]
+    # available, or why not: changed_since (with what changed), undone already, or not_undoable (an undo, a failure)
+    undo: UndoState
+    changed_since: list[ChangedSinceOut]
+
+
+class ActivityPage(BaseModel):
+    entries: list[EntryOut]
+    # Give it as `before` for the next page; None on the last
+    next_before: UUID | None
+
+
+def _entry(entry: Entry) -> EntryOut:
+    return EntryOut(
+        id=entry.id,
+        created_at=entry.created_at,
+        actor=entry.actor,
+        summary=entry.summary,
+        space_id=entry.space_id,
+        failure=entry.failure,
+        undoes=entry.undoes,
+        changes=[
+            ChangeOut(table=c.table_name, row_id=c.row_id, kind=c.kind, before=c.before, after=c.after)
+            for c in entry.changes
+        ],
+        undo=entry.undo,
+        changed_since=[
+            ChangedSinceOut(table=c.table_name, row_id=c.row_id, state=c.state, columns=list(c.columns))
+            for c in entry.changed_since
+        ],
+    )
+
+
+@router.get("")
+async def get_activity(  # noqa: PLR0913 - the filters
+    session: Session,
+    *,
+    actor: Actor | None = None,
+    space_id: UUID | None = None,
+    failed: bool | None = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    before: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> ActivityPage:
+    where = ActivityFilter(actor=actor, space_id=space_id, failed=failed, search=q)
+    page = await read_activity(session, where, before=before, limit=limit)
+    return ActivityPage(entries=[_entry(e) for e in page.entries], next_before=page.next_before)
+
+
+@router.post(
+    "/{change_set_id}/undo",
+    responses={HTTPStatus.NOT_FOUND: {"description": "No such entry"}, HTTPStatus.CONFLICT: {"description": "Refused"}},
+)
+async def undo_change_set(session: Session, change_set_id: UUID) -> Written[None]:
+    """Refused with 409 `changed_since`, naming what changed, once anything it wrote changed since."""
+    return Written(change_set_id=await undo(session, change_set_id, actor=Actor.YOU), value=None)

@@ -4,13 +4,15 @@ The job queue: procrastinate, with its tables in Jess's database.
 - `@job(name=...)` declares a job. It runs in its own transaction, given as its first argument: committed when the job
   returns, rolled back when it raises, so a failed job leaves no writes and no queued job behind.
 - `await defer(session, task, **kwargs)` queues a job in the caller's transaction: it exists only once that transaction
-  commits, so the job and the data it needs commit together, or not at all.
+  commits, so the job and the data it needs commit together, or not at all. The job's transaction acts for the user
+  the caller's did (`jess.db.user`), or for none.
 
 While the update pause is on (`jess.db.pause`), the worker starts no job: they stay queued until the updater lifts it.
 """
 
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any, Concatenate
+from uuid import UUID
 
 import psycopg
 from procrastinate import App, JobContext, PsycopgConnector
@@ -21,9 +23,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.db.database import Database
 from jess.db.pause import jobs_may_start
+from jess.db.user import current_user
 
 # The worker gives each job the process's database through procrastinate's context, under this key
 DATABASE_CONTEXT_KEY = "database"
+# The user a job acts for, stored with its arguments by `defer`
+USER_ARGUMENT = "jess_user_id"
 
 # The worker runs it with a connector of its own (`jess.worker.main`). The API never opens it: it queues jobs on its
 # sessions' connections
@@ -57,7 +62,8 @@ def job[**P](*, name: str, queue: str = "default") -> Callable[[JobFunction[P]],
     def register(function: JobFunction[P]) -> Task[Any, Any, P]:
         async def run(context: JobContext, *args: P.args, **kwargs: P.kwargs) -> None:
             database: Database = context.additional_context[DATABASE_CONTEXT_KEY]
-            async with database.transaction() as session:
+            user_id = kwargs.pop(USER_ARGUMENT, None)
+            async with database.transaction(user_id=UUID(str(user_id)) if user_id else None) as session:
                 await function(session, *args, **kwargs)
 
         run.__doc__ = function.__doc__
@@ -67,11 +73,18 @@ def job[**P](*, name: str, queue: str = "default") -> Callable[[JobFunction[P]],
 
 
 async def defer[**P](session: AsyncSession, task: Task[Any, Any, P], *args: P.args, **kwargs: P.kwargs) -> int:
-    """Queue a job in the session's transaction, and return its id. Arguments are keywords, stored as JSON."""
+    """
+    Queue a job in the session's transaction, and return its id. Arguments are keywords, stored as JSON.
+
+    The job acts for the transaction's user, if it has one.
+    """
+    user_id = await current_user(session)
+    arguments: dict[str, Any] = dict(kwargs) | ({USER_ARGUMENT: str(user_id)} if user_id else {})
     connection = await session.connection()
     raw = await connection.get_raw_connection()
     driver_connection = raw.driver_connection
     if not isinstance(driver_connection, psycopg.AsyncConnection):
         msg = f"Jobs are queued on a psycopg connection, the session has {type(driver_connection).__name__}"
         raise TypeError(msg)
-    return await task.configure(connection=driver_connection).defer_async(*args, **kwargs)
+    any_task: Task[Any, Any, ...] = task
+    return await any_task.configure(connection=driver_connection).defer_async(*args, **arguments)

@@ -1,0 +1,138 @@
+"""The user's settings (tech §2.6), as M1 uses them, read with their defaults and changed by one command."""
+
+import uuid
+import zoneinfo
+from enum import StrEnum
+from functools import cache
+from typing import Annotated, Self
+
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
+from sqlalchemy import delete, insert, select
+from sqlalchemy.dialects.postgresql import insert as upsert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.layer import Actor, Command, Done, execute
+from jess.db.models import Shortcut, UserSettings
+from jess.db.user import require_user
+
+
+class UpdateMode(StrEnum):
+    """Whether a new release installs by itself, or after a yes on its card (tech §1.10)."""
+
+    AUTO = "auto"
+    ASK = "ask"
+
+
+@cache
+def _time_zones() -> frozenset[str]:
+    return frozenset(zoneinfo.available_timezones())
+
+
+def _known_time_zone(value: str) -> str:
+    if value not in _time_zones():
+        msg = f"Unknown time zone: {value}"
+        raise ValueError(msg)
+    return value
+
+
+HomePlace = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+TimeZone = Annotated[str, AfterValidator(_known_time_zone)]
+# A BCP 47 language tag, as the browser reports it (`navigator.language`)
+Locale = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$", max_length=35)]
+Region = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
+Action = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")]
+Key = Annotated[str, StringConstraints(min_length=1, max_length=32)]
+
+_LABELS = {
+    "home_place": "home place",
+    "home_time_zone": "home time zone",
+    "locale": "locale",
+    "region_override": "region for formats",
+    "theme_enabled": "theme",
+    "update_mode": "updates",
+    "shortcuts": "shortcuts",
+}
+
+
+class SettingsView(BaseModel):
+    """Every setting, with its default while the user never changed it. Off and asking are the safe positions."""
+
+    home_place: str | None = None
+    home_time_zone: str | None = None
+    locale: str | None = None
+    region_override: str | None = None
+    theme_enabled: bool = False
+    update_mode: UpdateMode = UpdateMode.AUTO
+    shortcuts: dict[str, str] = Field(default_factory=dict)
+
+
+async def read_settings(session: AsyncSession) -> SettingsView:
+    row = (await session.execute(select(UserSettings))).scalar_one_or_none()
+    shortcuts = {s.action: s.key for s in (await session.execute(select(Shortcut).order_by(Shortcut.action))).scalars()}
+    if row is None:
+        return SettingsView(shortcuts=shortcuts)
+    view = SettingsView.model_validate(row, from_attributes=True)
+    return view.model_copy(update={"shortcuts": shortcuts})
+
+
+class ChangeSettings(Command[SettingsView]):
+    """Change the settings given; the others stay. `shortcuts`, when given, is the whole list of action → key."""
+
+    command = "settings.change"
+    home_place: HomePlace | None = None
+    home_time_zone: TimeZone | None = None
+    locale: Locale | None = None
+    region_override: Region | None = None
+    theme_enabled: bool = False
+    update_mode: UpdateMode = UpdateMode.AUTO
+    shortcuts: dict[Action, Key] = Field(default_factory=dict)
+
+    @field_validator("shortcuts")
+    @classmethod
+    def _one_action_per_key(cls, shortcuts: dict[str, str]) -> dict[str, str]:
+        if len(set(shortcuts.values())) != len(shortcuts):
+            msg = "Each key is used by one action at most"
+            raise ValueError(msg)
+        return shortcuts
+
+    async def apply(self, session: AsyncSession) -> Done[SettingsView]:
+        user_id = await require_user(session)
+        current = await read_settings(session)
+        given = self.model_dump(include=self.model_fields_set)
+        changed = [name for name in _LABELS if name in given and given[name] != getattr(current, name)]
+        values = current.model_dump(exclude={"shortcuts"}) | {k: v for k, v in given.items() if k != "shortcuts"}
+        statement = upsert(UserSettings).values(user_id=user_id, **values)
+        await session.execute(statement.on_conflict_do_update(index_elements=["user_id"], set_=values))
+        if "shortcuts" in given:
+            await _replace_shortcuts(session, user_id, current.shortcuts, self.shortcuts)
+        summary = f"Changed settings: {', '.join(_LABELS[name] for name in changed)}" if changed else "Changed settings"
+        return Done(summary, await read_settings(session))
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        await execute(
+            session, cls(theme_enabled=True, shortcuts={"items.new": "n", "inbox.open": "i"}), actor=Actor.YOU
+        )
+        return cls(
+            home_place="1 Example Street, Exampleton",
+            home_time_zone="Europe/Paris",
+            locale="fr-FR",
+            region_override="FR",
+            theme_enabled=False,
+            update_mode=UpdateMode.ASK,
+            # inbox.open goes, items.new takes its key, items.done is new
+            shortcuts={"items.new": "i", "items.done": "d"},
+        )
+
+
+async def _replace_shortcuts(
+    session: AsyncSession, user_id: uuid.UUID, old: dict[str, str], new: dict[str, str]
+) -> None:
+    # Removed first, so a key moved to another action is free again when it is added
+    gone = [action for action, key in old.items() if new.get(action) != key]
+    if gone:
+        await session.execute(delete(Shortcut).where(Shortcut.action.in_(gone)))
+    added = [(action, key) for action, key in new.items() if old.get(action) != key]
+    if added:
+        rows = [{"id": uuid.uuid7(), "user_id": user_id, "action": a, "key": k} for a, k in added]
+        await session.execute(insert(Shortcut), rows)

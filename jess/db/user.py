@@ -1,0 +1,65 @@
+"""
+The user a transaction acts for, and the instance's one user.
+
+Every table with a `user_id` is protected by row-level security: the app account sees and writes only the rows of the
+user its transaction is set to, and none while no user is set. The user is set once per transaction, by
+`Database.transaction(user_id=...)`: for a request, from its sign-in session; for a job, from the transaction that
+queued it.
+"""
+
+import uuid
+from uuid import UUID
+
+from sqlalchemy import insert, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.db.models import User
+
+# The setting row-level security reads, through the database function `jess_user_id()`
+USER_SETTING = "jess.user_id"
+
+# Tables with a `user_id` that commands don't write, so the command layer doesn't record them: its own history, and
+# what sign-in and idempotency keep. Every other table with a `user_id` is recorded (tests/test_user_data.py)
+BOOKKEEPING_TABLES = frozenset({"users", "change_sets", "changes", "sessions", "idempotency_keys"})
+
+
+class UserAlreadyExistsError(Exception):
+    def __init__(self) -> None:
+        super().__init__("This instance already has its user: one instance has one user")
+
+
+class NoUserError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("No user is set for this transaction")
+
+
+async def set_user(session: AsyncSession, user_id: UUID) -> None:
+    """Act for this user until the transaction ends. Only once per transaction."""
+    if await current_user(session) is not None:
+        msg = "The transaction's user is already set: it is set once per transaction"
+        raise RuntimeError(msg)
+    await session.execute(text("SELECT set_config(:name, :value, true)"), {"name": USER_SETTING, "value": str(user_id)})
+
+
+async def current_user(session: AsyncSession) -> UUID | None:
+    value = (await session.execute(text("SELECT jess_user_id()"))).scalar_one()
+    return value if value is None or isinstance(value, UUID) else UUID(str(value))
+
+
+async def require_user(session: AsyncSession) -> UUID:
+    if (user_id := await current_user(session)) is None:
+        raise NoUserError
+    return user_id
+
+
+async def create_user(session: AsyncSession) -> UUID:
+    """Create the instance's user and act for it in this transaction. A second user is refused."""
+    user_id = uuid.uuid7()
+    await set_user(session, user_id)
+    try:
+        async with session.begin_nested():
+            await session.execute(insert(User).values(id=user_id))
+    except IntegrityError as error:
+        raise UserAlreadyExistsError from error
+    return user_id

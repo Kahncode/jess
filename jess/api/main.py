@@ -7,9 +7,15 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 from starlette.responses import JSONResponse
 
+from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
+from jess.api.errors import command_refused
+from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
-from jess.api.web_app import serve_web_app
+from jess.api.spaces import router as spaces_router
+from jess.api.user_settings import router as settings_router
+from jess.api.web_app import API_PREFIX, serve_web_app
+from jess.commands import CommandError
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError
 from jess.settings import JessSettings, get_settings
@@ -21,13 +27,25 @@ from shared.core.request_context import RequestContextMiddleware
 _UPDATING_RETRY_AFTER_SECONDS = 60
 
 
-async def _updating(_request: Request, _error: Exception) -> JSONResponse:
+def _updating_response() -> JSONResponse:
     """A write refused during an update (tech §1.10): the app shows "updating, back shortly"."""
     return JSONResponse(
         {"error": "updating", "detail": "Jess is updating, back shortly."},
         status_code=503,
         headers={"Retry-After": str(_UPDATING_RETRY_AFTER_SECONDS)},
     )
+
+
+async def _updating(_request: Request, _error: Exception) -> JSONResponse:
+    return _updating_response()
+
+
+def _add_routes(app: FastAPI) -> None:
+    app.include_router(health_router)
+    # Under /api, behind the guard (jess.api.guard). A refused command answers its own status
+    app.add_exception_handler(CommandError, command_refused)
+    for router in (spaces_router, settings_router, activity_router):
+        app.include_router(router, prefix=API_PREFIX)
 
 
 def create_app(settings: JessSettings | None = None) -> FastAPI:
@@ -60,7 +78,8 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     # Wherever a request writes, during an update (jess.db.pause)
     app.add_exception_handler(JessIsUpdatingError, _updating)
 
-    # Middlewares, from innermost to outermost
+    # Middlewares, from innermost to outermost. The guard: sign-in, CSRF and idempotency keys under /api
+    app.add_middleware(ApiGuard, updating=_updating_response)
     app.add_middleware(CatchExceptionMiddleware, show_errors=dev)
     app.add_middleware(RequestIDLoggerMiddleware)
     app.add_middleware(RequestContextMiddleware)
@@ -69,7 +88,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     if settings.redirect_https:
         app.add_middleware(HTTPSRedirectMiddleware)
 
-    app.include_router(health_router)
+    _add_routes(app)
     # Last: the app answers only what no route does
     if settings.web.dist:
         serve_web_app(app, settings.web.dist)

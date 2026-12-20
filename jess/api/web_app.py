@@ -38,7 +38,7 @@ class WebApp:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path: str = scope.get("path", "")
-        if scope["type"] != "http" or scope["method"] not in {"GET", "HEAD"} or _is_api(path):
+        if scope["type"] != "http" or scope["method"] not in {"GET", "HEAD"} or is_api(path):
             await self.fallback(scope, receive, send)
             return
         await self._response(path)(scope, receive, send)
@@ -57,5 +57,5 @@ class WebApp:
         return FileResponse(file, headers=headers)
 
 
-def _is_api(path: str) -> bool:
+def is_api(path: str) -> bool:
     return path == API_PREFIX or path.startswith(f"{API_PREFIX}/")

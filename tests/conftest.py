@@ -17,12 +17,17 @@ from pathlib import Path
 import psycopg
 import pytest
 from alembic import command
+from httpx2 import ASGITransport, AsyncClient
 from psycopg import sql
 from pydantic import SecretStr
 from pytest_postgresql import factories
 from sqlalchemy import URL, create_engine, make_url, pool
 
+from jess.api.guard import CSRF_HEADER, CSRF_VALUE
+from jess.api.main import create_app
+from jess.api.sessions import SESSION_COOKIE, create_session
 from jess.db.database import Database, sqlalchemy_url
+from jess.db.user import create_user
 from jess.migrate import migration_config
 from jess.settings import JessSettings
 from shared.core.config import DatabaseSettings
@@ -124,3 +129,27 @@ async def database(settings: JessSettings) -> AsyncIterator[Database]:
     database = Database(settings.database)
     yield database
     await database.close()
+
+
+@pytest.fixture
+async def user_id(database: Database) -> uuid.UUID:
+    """The instance's user, created in the database."""
+    async with database.transaction() as session:
+        return await create_user(session)
+
+
+def write_headers(key: str | None = None) -> dict[str, str]:
+    """The headers of a write under /api: the CSRF header and an idempotency key, new unless given."""
+    return {CSRF_HEADER: CSRF_VALUE, "Idempotency-Key": key or str(uuid.uuid4())}
+
+
+@pytest.fixture
+async def api(settings: JessSettings, database: Database, user_id: uuid.UUID) -> AsyncIterator[AsyncClient]:
+    """A client of the API, signed in as the user, over HTTPS so the Secure cookie is sent."""
+    async with database.transaction(user_id=user_id) as session:
+        token = await create_session(session)
+    app = create_app(settings)
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="https://test", cookies={SESSION_COOKIE: token}) as client:
+        yield client
+    await app.state.database.close()

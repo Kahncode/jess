@@ -7,7 +7,7 @@ from typing import Any, cast
 
 import pytest
 from fastapi import FastAPI
-from httpx2 import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient, Request
 from procrastinate import JobContext
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,13 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.api.admin import create_admin_app
 from jess.api.dependencies import Session
 from jess.api.main import create_app
+from jess.api.sessions import SESSION_COOKIE, create_session
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError
+from jess.db.user import create_user
 from jess.jobs import defer, job
 from jess.jobs.queue import DATABASE_CONTEXT_KEY
 from jess.settings import AdminSettings, JessSettings
 from jess.worker.main import run_worker
-from tests.conftest import ScratchDatabase
+from tests.conftest import ScratchDatabase, write_headers
 
 TOKEN = "updater token, not a real one"  # noqa: S105
 AUTHORIZED = {"Authorization": f"Bearer {TOKEN}"}
@@ -76,8 +78,31 @@ def paused_settings(migrated_database: ScratchDatabase, tmp_path: Path) -> JessS
     )
 
 
-def client(app: FastAPI) -> AsyncClient:
-    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+def client(app: FastAPI, token: str | None = None) -> AsyncClient:
+    """A client of the app; with a session's token, signed in, each write with its CSRF header and idempotency key."""
+    if token is None:
+        return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+    async def add_key(request: Request) -> None:
+        request.headers.update(write_headers())
+
+    return AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="https://test",
+        cookies={SESSION_COOKIE: token},
+        event_hooks={"request": [add_key]},
+    )
+
+
+@pytest.fixture
+async def token(paused_settings: JessSettings) -> str:
+    """A sign-in session of the instance's user, made before any pause."""
+    database = Database(paused_settings.database)
+    async with database.transaction() as session:
+        await create_user(session)
+        token = await create_session(session)
+    await database.close()
+    return token
 
 
 def app_with_notes(settings: JessSettings) -> FastAPI:
@@ -168,7 +193,7 @@ async def wait_for(event: asyncio.Event) -> None:
 
 
 async def test_draining_lets_the_running_job_finish_and_starts_no_other(
-    paused_settings: JessSettings, migrated_database: ScratchDatabase, admin: AsyncClient
+    paused_settings: JessSettings, migrated_database: ScratchDatabase, admin: AsyncClient, token: str
 ) -> None:
     await queue(paused_settings, note_when_released, "running")
     await queue(paused_settings, note, "queued")
@@ -180,7 +205,7 @@ async def test_draining_lets_the_running_job_finish_and_starts_no_other(
     gate.release.set()
     async with asyncio.timeout(WAIT_SECONDS):
         await worker
-    async with client(app_with_notes(paused_settings)) as app:
+    async with client(app_with_notes(paused_settings), token) as app:
         assert (await app.post("/api/notes", params={"body": "from a request"})).status_code == 200
 
     assert (status["pause"], status["running_jobs"]) == ("draining", 1)
@@ -192,14 +217,14 @@ async def test_draining_lets_the_running_job_finish_and_starts_no_other(
 
 
 async def test_read_only_refuses_the_writes_of_any_route_or_job(
-    paused_settings: JessSettings, migrated_database: ScratchDatabase, admin: AsyncClient
+    paused_settings: JessSettings, migrated_database: ScratchDatabase, admin: AsyncClient, token: str
 ) -> None:
     await admin.post("/admin/read-only")
     database = Database(paused_settings.database)
     context = cast("JobContext", type("Context", (), {"additional_context": {DATABASE_CONTEXT_KEY: database}}))
     run_note = cast("Callable[..., Any]", note)
 
-    async with client(app_with_notes(paused_settings)) as app:
+    async with client(app_with_notes(paused_settings), token) as app:
         read_answer = await app.get("/api/notes")
         write_answer = await app.post("/api/notes", params={"body": "from a request"})
     # A job runs as the worker runs it: in the transaction `job` gives it
@@ -213,13 +238,13 @@ async def test_read_only_refuses_the_writes_of_any_route_or_job(
 
 
 async def test_the_pause_survives_restarts_until_the_updater_lifts_it(
-    paused_settings: JessSettings, migrated_database: ScratchDatabase, admin: AsyncClient
+    paused_settings: JessSettings, migrated_database: ScratchDatabase, admin: AsyncClient, token: str
 ) -> None:
     await queue(paused_settings, note, "queued")
     await admin.post("/admin/read-only")
 
     # Each a new process's view: a new app, a new worker
-    async with client(app_with_notes(paused_settings)) as app:
+    async with client(app_with_notes(paused_settings), token) as app:
         assert (await app.post("/api/notes", params={"body": "refused"})).status_code == 503
     await run_worker(paused_settings, wait=False, install_signal_handlers=False)
     assert job_statuses(migrated_database) == [("tests.pause.note", "todo")]
@@ -227,7 +252,7 @@ async def test_the_pause_survives_restarts_until_the_updater_lifts_it(
     assert (await admin.post("/admin/resume")).json()["pause"] == "none"
     await run_worker(paused_settings, wait=False, install_signal_handlers=False)
     await run_worker(paused_settings, wait=False, install_signal_handlers=False)
-    async with client(app_with_notes(paused_settings)) as app:
+    async with client(app_with_notes(paused_settings), token) as app:
         assert (await app.post("/api/notes", params={"body": "after"})).status_code == 200
 
     assert gate.runs == 1
