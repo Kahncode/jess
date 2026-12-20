@@ -114,8 +114,14 @@ export function YouPage() {
   const { data: settings } = useQuery(settingsQuery);
   return (
     <div className="two">
-      {/* Mounted once the settings are read, so the fields start from them */}
-      {settings && <AboutYou settings={settings} />}
+      {/* Mounted once the settings are read, so the fields start from them, and again whenever
+          they change (an Undo, another device), so Save never reapplies a change undone */}
+      {settings && (
+        <AboutYou
+          key={JSON.stringify([settings.name, settings.home_place, settings.home_time_zone])}
+          settings={settings}
+        />
+      )}
     </div>
   );
 }
