@@ -24,6 +24,11 @@ export interface ApprovalProps {
   foot: string;
   onAnswer: (answer: string) => void;
   onDone?: ((answer: string) => void) | undefined;
+  /**
+   * Whether a press counts now. A card that has just taken the place of an answered one says no for a moment, so a
+   * second tap meant for the question before can't approve it.
+   */
+  armed?: (() => boolean) | undefined;
 }
 
 function Facts({ facts, quoted }: Pick<ApprovalProps, "facts" | "quoted">) {
@@ -53,8 +58,11 @@ function Facts({ facts, quoted }: Pick<ApprovalProps, "facts" | "quoted">) {
  * from a real action (web/tests/rules.test.ts). It renders no model text and no outside content but the quoted one.
  */
 export function ApprovalCard(props: ApprovalProps) {
-  const { title, facts, quoted, warning, answers, foot, onAnswer, onDone } = props;
+  const { title, facts, quoted, warning, answers, foot, onAnswer, onDone, armed } = props;
   const { card, answer, beat, press } = useAnswer(onAnswer, onDone);
+  const pressArmed = (id: string) => {
+    if (armed?.() !== false) press(id);
+  };
   return (
     <section ref={card} className="approval" aria-label={`Approval: ${title}`}>
       <div className="title">
@@ -69,7 +77,7 @@ export function ApprovalCard(props: ApprovalProps) {
         </div>
       )}
       <div className="grid gap-2">
-        <AnswerButtons answers={answers} answer={answer} beat={beat} onPress={press} />
+        <AnswerButtons answers={answers} answer={answer} beat={beat} onPress={pressArmed} />
         <p className="small muted">{foot}</p>
       </div>
     </section>

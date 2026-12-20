@@ -1,0 +1,61 @@
+// Sending one answer to a decision card (tech §1.16): its own POST, with the card's version and the idempotency key it
+// was given when it was answered, so sending it again after a failure never applies it twice. What came back decides
+// what happens to it: applied, refused for good, or kept to try again.
+
+import { api, type Schemas } from "@/api/client";
+import { CSRF_HEADER, IDEMPOTENCY_HEADER } from "@/lib/api";
+import type { QueuedAnswer } from "@/lib/offline";
+import { noteAnswer } from "@/lib/updating";
+
+type Card = Schemas["DecisionView"];
+
+/** Why an answer was refused: the card changed, expired or was closed, or the answer no longer fits it. */
+export type RefusedBecause = "changed" | "expired" | "answered" | "dismissed" | "unfit";
+
+export type Delivered =
+  | { kind: "sent"; changeSetId: string | null; summary: string }
+  | { kind: "refused"; because: RefusedBecause; card: Card | null }
+  /** The card no longer exists. */
+  | { kind: "gone" }
+  | { kind: "signed-out" }
+  /** Jess can't be reached or is updating: kept, to send later. */
+  | { kind: "wait" };
+
+interface Stale {
+  error?: unknown;
+  reason?: unknown;
+  current?: Card;
+}
+
+const STALE: readonly string[] = ["changed", "expired", "answered", "dismissed"];
+
+function refused(status: number, body: Stale | undefined): Delivered {
+  if (status === 401) return { kind: "signed-out" };
+  if (status === 404) return { kind: "gone" };
+  if (status === 409 && body?.error === "stale_decision" && STALE.includes(String(body.reason)))
+    return { kind: "refused", because: body.reason as RefusedBecause, card: body.current ?? null };
+  if (status === 409 || status === 422) return { kind: "refused", because: "unfit", card: null };
+  // 503 while updating, or anything else on the server's side: it may go through later
+  return { kind: "wait" };
+}
+
+/** Send one answer. Never throws: a network failure is `wait`. */
+export async function deliver(entry: QueuedAnswer): Promise<Delivered> {
+  try {
+    const { data, error, response } = await api.POST("/api/decisions/{decision_id}/answer", {
+      params: { path: { decision_id: entry.decisionId } },
+      body: { version: entry.version, answer: entry.answer },
+      headers: { [CSRF_HEADER]: "1", [IDEMPOTENCY_HEADER]: entry.key },
+    });
+    noteAnswer(response, error);
+    if (response.ok && data)
+      return {
+        kind: "sent",
+        changeSetId: data.change_set_id,
+        summary: data.summary ?? data.value.summary,
+      };
+    return refused(response.status, error);
+  } catch {
+    return { kind: "wait" };
+  }
+}

@@ -2,14 +2,21 @@
 // navigation read these lists, so an entry appears only once its screen exists (docs/guides/frontend.md).
 
 import { activityScreen } from "@/routes/activity/screen";
+import { useInboxCount } from "@/routes/inbox/data";
+import { inboxScreen } from "@/routes/inbox/screen";
 import { navigation } from "@/shell/navigation";
 import type { Screen, SettingsPage } from "@/shell/registry";
 
 // `satisfies`, not a type: the router keeps each route's own types
-export const SCREENS = [activityScreen] as const satisfies readonly Screen[];
+export const SCREENS = [inboxScreen, activityScreen] as const satisfies readonly Screen[];
 
 // In the order of the Settings list (setup-settings.js): You, Spaces, Schedule rules, What I can do alone,
 // Connections, Notifications, Keys and formats, Theme, Tools and models, Devices, Updates
 export const SETTINGS_PAGES: readonly SettingsPage[] = [];
 
 export const NAVIGATION = navigation(SCREENS, SETTINGS_PAGES);
+
+/** How many wait under each tab, by its address: the Inbox's cards. */
+export function useTabCounts(): Readonly<Record<string, number>> {
+  return { [inboxScreen.entry.to]: useInboxCount() };
+}

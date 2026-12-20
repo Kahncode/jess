@@ -5,7 +5,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, redirect } from "@tanstack/react-router";
 
-import { fetchSignedIn, SESSION_QUERY_KEY } from "@/lib/session";
+import { fetchSignedIn, SESSION_QUERY_KEY, sessionEnded } from "@/lib/session";
 import { NotFoundPage } from "@/routes/not-found";
 import { AppRoot } from "@/routes/root";
 
@@ -29,8 +29,12 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
       queryKey: SESSION_QUERY_KEY,
       queryFn: fetchSignedIn,
       staleTime: "static",
+      // Also offline: the app then opens as it is
+      networkMode: "always",
     });
-    if (!signedIn) redirect({ to: SIGN_IN, search: { next: location.href }, throw: true });
+    if (signedIn) return;
+    await sessionEnded(context.queryClient);
+    redirect({ to: SIGN_IN, search: { next: location.href }, throw: true });
   },
 });
 

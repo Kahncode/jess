@@ -1,6 +1,13 @@
 import "@testing-library/jest-dom/vitest";
+import "fake-indexeddb/auto";
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, beforeEach } from "vitest";
+
+// IndexedDB, which jsdom lacks: an empty one for each test
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory();
+});
 
 // jsdom has no layout: the router's scroll restoration calls it
 if (typeof window !== "undefined") window.scrollTo = () => undefined;

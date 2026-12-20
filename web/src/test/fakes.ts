@@ -11,13 +11,32 @@ export interface Sent {
 
 export type Answer = (url: URL, sent: Sent) => Response | Promise<Response>;
 
-/** The API's answers by "METHOD /path", query left out; anything else is a 404. Returns the fetch mock. */
+/** The answer whose path has `*` for each segment that differs, if any. */
+function wildcard(answers: Record<string, Answer>, method: string, url: URL): Answer | undefined {
+  const parts = url.pathname.split("/");
+  const found = Object.keys(answers).find((pattern) => {
+    const [verb, path = ""] = pattern.split(" ");
+    const wanted = path.split("/");
+    return (
+      verb === method &&
+      wanted.length === parts.length &&
+      wanted.every((part, i) => part === "*" || part === parts[i])
+    );
+  });
+  return found === undefined ? undefined : answers[found];
+}
+
+/**
+ * The API's answers by "METHOD /path", query left out, a `*` standing for any one segment; anything else is a 404.
+ * Returns the fetch mock.
+ */
 export function serve(answers: Record<string, Answer>) {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request =
       input instanceof Request ? input : new Request(new URL(input, location.origin), init);
     const url = new URL(request.url);
-    const answer = answers[`${request.method} ${url.pathname}`];
+    const answer =
+      answers[`${request.method} ${url.pathname}`] ?? wildcard(answers, request.method, url);
     const text = request.method === "GET" ? "" : await request.text();
     const body: unknown = text ? JSON.parse(text) : undefined;
     return answer

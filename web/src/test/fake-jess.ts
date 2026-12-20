@@ -1,0 +1,117 @@
+// A stand-in for Jess's decision cards in the Inbox's tests: its open cards, the answers it applied, Undo, a refusal to
+// set up, and being out of reach.
+
+import { vi } from "vitest";
+
+import type { Schemas } from "@/api/client";
+import { serve, type Sent } from "@/test/fakes";
+
+type Card = Schemas["DecisionView"];
+
+export function card(id: string, payload: Card["payload"], more: Partial<Card> = {}): Card {
+  return {
+    id,
+    kind: "examples.kind",
+    payload,
+    item_id: null,
+    decide_by: null,
+    expires_at: null,
+    state: "open",
+    answer: null,
+    answered_at: null,
+    version: 1,
+    created_at: "2026-12-17T08:00:00Z",
+    ...more,
+  };
+}
+
+interface State {
+  open: Card[];
+  posted: Posted[];
+  undone: string[];
+  offline: boolean;
+  signedOut: boolean;
+  updating: boolean;
+  refuse: Record<string, { reason: string; current: Card }>;
+}
+
+export interface Posted {
+  id: string;
+  key: string | null;
+  body: { version: number; answer: Schemas["Answer"] };
+}
+
+/** Jess taking an answer: applied, refused as set up, or not now while updating. */
+function answering(state: State, reach: () => void) {
+  return (url: URL, sent: Sent) => {
+    reach();
+    if (state.updating)
+      return Response.json(
+        { error: "updating", detail: "Jess is updating" },
+        { status: 503, headers: { "Retry-After": "120" } },
+      );
+    const id = url.pathname.split("/")[3] ?? "";
+    const body = sent.body as Posted["body"];
+    state.posted.push({ id, key: sent.headers.get("Idempotency-Key"), body });
+    const refused = state.refuse[id];
+    if (refused)
+      return Response.json(
+        { error: "stale_decision", detail: "Refused", ...refused },
+        { status: 409 },
+      );
+    const answered = state.open.find((c) => c.id === id);
+    state.open = state.open.filter((c) => c.id !== id);
+    const summary = `Answered ${id}`;
+    return Response.json({
+      change_set_id: `cs-${id}`,
+      summary,
+      value: { card: answered, summary },
+    });
+  };
+}
+
+/**
+ * Jess with these open cards, all for this week. Its `state` says what it got and sets how it answers: out of reach,
+ * signed out, updating, or refusing an answer to a card as it would.
+ */
+export function fakeJess(cards: Card[]) {
+  const state: State = {
+    open: [...cards],
+    posted: [] as Posted[],
+    undone: [] as string[],
+    offline: false,
+    signedOut: false,
+    updating: false,
+    refuse: {},
+  };
+  const reach = () => {
+    if (state.offline) throw new TypeError("Failed to fetch");
+  };
+  const fetch = serve({
+    "GET /api/session": () => {
+      reach();
+      if (state.signedOut) return Response.json({ error: "signed_out" }, { status: 401 });
+      return Response.json({ id: "s1" });
+    },
+    "GET /api/decisions": () => {
+      reach();
+      return Response.json({ today: [], this_week: state.open, no_rush: [] });
+    },
+    "POST /api/decisions/*/answer": answering(state, reach),
+    "POST /api/activity/*/undo": (url) => {
+      reach();
+      const id = (url.pathname.split("/")[3] ?? "").replace(/^cs-/, "");
+      state.undone.push(id);
+      const back = cards.find((c) => c.id === id);
+      if (back) state.open = [...state.open, back];
+      return Response.json({ change_set_id: "u", summary: `Undid ${id}`, value: null });
+    },
+  });
+  return { state, fetch };
+}
+
+/** The device going offline or back online, as the browser says it. */
+export function setOnline(online: boolean) {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+  window.dispatchEvent(new Event(online ? "online" : "offline"));
+}

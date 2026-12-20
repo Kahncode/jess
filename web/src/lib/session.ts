@@ -1,6 +1,10 @@
 // Whether this device is signed in: `GET /api/session` answers 401 once it isn't. Only a 401 counts as signed out: when
 // the server can't be reached, the app opens as it is, and the API still refuses what needs a session.
 
+import type { QueryClient } from "@tanstack/react-query";
+
+import { clearOffline } from "@/lib/offline";
+
 export const SESSION_QUERY_KEY = ["session"] as const;
 
 export async function fetchSignedIn(): Promise<boolean> {
@@ -10,4 +14,14 @@ export async function fetchSignedIn(): Promise<boolean> {
   } catch {
     return true;
   }
+}
+
+/**
+ * The session ended: the app says so, and forgets what it kept for offline, so no card or queued answer is left on the
+ * device (tech §1.16).
+ */
+export async function sessionEnded(queryClient: QueryClient): Promise<void> {
+  queryClient.setQueryData(SESSION_QUERY_KEY, false);
+  queryClient.removeQueries({ queryKey: ["inbox"] });
+  await clearOffline().catch(() => undefined);
 }

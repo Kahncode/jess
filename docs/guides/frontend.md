@@ -28,12 +28,12 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
 | `web/src/routes/` | The screens: one file, or a folder (`activity/`), each |
-| `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the space switcher, the formatter's context |
+| `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
-| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session (`session.ts`), where signing in goes on to (`return-to.ts`) |
+| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`) |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources |
@@ -78,7 +78,7 @@ A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `
 
 ## Shortcuts
 
-Screens name actions, never keys: `useShortcut("next", () => …)` (`web/src/shell/shortcut-registry.ts`) runs while the component is shown; the newest registration of an action wins. The actions and their default keys are `DEFAULT_KEYS` in `web/src/shell/keys.ts`; a new action gets its default there, unique. The user's own keys come from the settings (`shortcuts`) and win over the defaults. A letter matches the key's printed letter, a digit the digit row's place (so `1` needs no Shift on AZERTY), and a letter of another script falls back to the key's place. Nothing fires while typing in a field or with Ctrl, Alt or Cmd.
+Screens name actions, never keys: `useShortcut("next", () => …)` (`web/src/shell/shortcut-registry.ts`) runs while the component is shown; the newest registration of an action wins. The actions and their default keys are `DEFAULT_KEYS` in `web/src/shell/keys.ts`; a new action gets its default there, unique. The user's own keys come from the settings (`shortcuts`) and win over the defaults. A letter matches the key's printed letter, a digit the digit row's place (so `1` needs no Shift on AZERTY), and a letter of another script falls back to the key's place. Nothing fires while typing in a field or with Ctrl, Alt or Cmd. A button shows its key with `useShortcutKey(action)`, in a `<kbd>`, which a phone hides. Shortcuts register when the component commits, so a key pressed as soon as it shows already works.
 
 ## Live queries
 
@@ -100,7 +100,7 @@ The formatter, `web/src/lib/format.ts`, is the only code that writes a date, tim
 
 ## The undo line and the space switcher
 
-- **Undo line:** the last write sent through `useWrite` shows its summary with Undo, and its key, `z` by default, for 10 seconds; it acts on the last action only (D53). Activity undoes older ones with `useUndo()`.
+- **Undo line:** the last write sent through `useWrite` shows its summary with Undo, and its key, `z` by default, for 10 seconds; it acts on the last action only (D53). Activity undoes older ones with `useUndo()`. `useSay()` shows a line of its own, with an Undo of its own (an answer not sent yet). A screen with a place for the line (the Inbox's foot) gives it with `useUndoSlot()` as a ref; elsewhere it floats at the bottom.
 - **Space switcher:** `<SpaceSwitcher />` (`web/src/shell/space-switcher.tsx`) in a list's filters, and `useSpace()` (`web/src/shell/space.ts`): the space chosen on this device, or null for all. Every list filters by it.
 
 ## Styles and layers
@@ -144,14 +144,23 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 ## Installing and offline
 
 - **Manifest:** built by `vite-plugin-pwa` from `vite.config.ts`: the name, `standalone`, the light paper as its colors (read from `tokens.json`), and the 192 px, 512 px and maskable 512 px icons.
-- **Service worker:** it precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. It caches nothing else: no runtime caching, and a navigation to an API address goes to the network. Offline data (Today, Inbox, queued answers) comes in M1.
+- **Service worker:** it precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. It caches nothing else: no runtime caching, and a navigation to an API address goes to the network. The data read offline is in IndexedDB, not in the service worker: see below.
 - **Updates:** a new version's service worker takes over as soon as it is installed and reloads the page (`registerType: "autoUpdate"`); old caches are deleted. Nobody clears anything.
+
+## Decision cards and offline answers
+
+- **Rendering:** `web/src/routes/inbox/card.tsx` draws a card from its typed payload: choose, confirm and fill in with `DecisionCard`, approve with `ApprovalCard` alone (D44). A template it doesn't know says so and has no answer. Plain text is text; Jess's Markdown goes through `<Markdown>` (`web/src/components/markdown.tsx`), which makes elements, never HTML, and links only to `http` and `https`.
+- **Answering:** `useAnswers().answer(card, answer, label)` (`web/src/shell/answers-context.ts`, provided by the frame). The answer is kept in IndexedDB with its idempotency key and the card's version (`web/src/lib/offline.ts`), then sent; the line shows Jess's summary with Undo. What can't go now (offline, updating) waits, says "Saved here", and goes in order when the device is back online, when Jess is back, or when the app opens again; Undo before that takes it out of the queue. A refused one (`stale_decision`, or an answer that no longer fits) comes back in `refused`, with why.
+- **Keys:** questions answer with `one` `two` `three`, approvals with `yes` `no`: two lists of actions, so they never share a key. A card asking for a yes that opens in place of an answered one ignores presses for a moment, so a second tap can't approve it.
+- **Read offline:** the Inbox's query (`networkMode: "always"`) falls back to the last Inbox it saved when Jess can't be reached; the screen then says from when it is.
+- **Signing out:** when the session is found ended (`sessionEnded`, `web/src/lib/session.ts`), the saved Inbox, the queue and the Inbox's query are forgotten.
 
 ## Tests
 
 The testing rules of the run apply: a test earns its place. Vitest, with jsdom for the app and Node for the build tests (`// @vitest-environment node` at the top of the file).
 
-- Screens are tested through the router (`renderAt` of `src/test/app.tsx`, a memory history), with the API and the live stream faked (`serve` and `fakeEventSource` of `src/test/fakes.ts`): `src/router.test.tsx`, `src/routes/activity/activity.test.tsx`.
+- Screens are tested through the router (`renderAt` of `src/test/app.tsx`, a memory history), with the API and the live stream faked (`serve` and `fakeEventSource` of `src/test/fakes.ts`; a path may have `*` for a segment): `src/router.test.tsx`, `src/routes/activity/activity.test.tsx`. The Inbox's tests use a stateful Jess (`src/test/fake-jess.ts`) that can be out of reach, updating, signed out or refusing an answer.
+- IndexedDB is `fake-indexeddb`, empty for each test (`src/test/setup.ts`).
 - Logic with branches gets its own table of cases, beside its file: `src/lib/format.test.ts`, `src/shell/keys.test.ts`.
 - Rules about the built output (layers, tokens) build it in the test: `web/tests/styles.test.ts`.
 - What serves the app is tested in Python: `tests/test_web_app.py`. CI also starts the image and fetches `/`, an app address and an unknown API address.
