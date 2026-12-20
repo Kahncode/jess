@@ -25,3 +25,7 @@ worker:
 # which the installer writes: deploy/compose.yaml gives it to the API as WEB__ADDRESS
 web:
   dist: "/app/web"
+
+# The data folder, mounted by deploy/compose.yaml: the user's theme is in its theme/ (tech §1.13, §1.19)
+data:
+  root: "/srv/jess/data"

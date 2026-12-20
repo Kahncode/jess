@@ -4,8 +4,8 @@ What exists in the code today, separate from the [spec](../spec/README.md), whic
 
 | Part | Built |
 | --- | --- |
-| [Backend](backend.md) | The API and the worker on PostgreSQL, with health, migrations and the job queue (M0); the user with row-level security, sign-in sessions, idempotency keys, the command layer with undo and Activity, spaces and settings, decision cards, passkeys and setup codes, the live stream of changes (M1) |
+| [Backend](backend.md) | The API and the worker on PostgreSQL, with health, migrations and the job queue (M0); the user with row-level security, sign-in sessions, idempotency keys, the command layer with undo and Activity, spaces and settings, decision cards, passkeys and setup codes, the live stream of changes, the user's theme files (M1) |
 | [Stack](stack.md) | The production Compose file with its network layout, and the security self-check, `jess doctor --security` (M0; Jess's address and the API's sessions, M1) |
 | [Installer](installer.md) | `jess install`: the review of the server, then Jess installed, started and served on the tailnet (M0) |
 | [Updater](updater.md) | `jess update` and `jess status`: newer releases installed nightly, held until healthy, rolled back with a snapshot otherwise (M0) |
-| [Front end](frontend.md) | The installable web app: design tokens, fonts, modes, the component library and its gallery, served by the API (M0); Sign in, the app's frame with live data, formats, shortcuts and the undo line, Activity, and the Inbox with answers given offline (M1) |
+| [Front end](frontend.md) | The installable web app: design tokens, fonts, modes, the component library and its gallery, served by the API (M0); Sign in, the app's frame with live data, formats, shortcuts and the undo line, Activity, the Inbox with answers given offline, and the Theme settings page with the user's own theme (M1) |

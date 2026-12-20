@@ -66,12 +66,19 @@ class WebSettings(Section):
         return str(self.address).rstrip("/")
 
 
+class DataSettings(Section):
+    # The data folder (tech §1.13): `/srv/jess/data` in the image, where Compose mounts it. The user's theme is in its
+    # `theme/` (tech §1.19). None: no folder, and the theme's routes refuse every request
+    root: Path | None = None
+
+
 class JessSettings(Settings):
     database: DatabaseSettings
     api: ApiSettings = ApiSettings()
     admin: AdminSettings = AdminSettings()
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
+    data: DataSettings = DataSettings()
 
 
 @cache
