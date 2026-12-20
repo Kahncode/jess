@@ -180,6 +180,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `index/` | GBrain's search index | None | No (rebuilt from `brain/`) |
 | `backups/` | Local backup tier (§2.8) | n/a | Is the source of the off-site copy |
 | `config/` | Compose file, `.env`, settings; the vault master key (root-only file) | n/a | **Never.** The master key is only on the VPS and in your recovery kit |
+| `updates/` | The host updater's state and its pre-update snapshots (§1.10); root-only | The last 3 snapshots | No |
 
 - **Adding a space needs no setup:** it's a row in the database. Its skills or rules, if any are limited to it, are tagged; everything else is shared.
 - **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`, `theme:`) so each history can be filtered.

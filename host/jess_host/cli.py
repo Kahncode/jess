@@ -1,4 +1,4 @@
-"""The `jess` command on the server. More subcommands (update, status) come in later milestones."""
+"""The `jess` command on the server."""
 
 import argparse
 import os
@@ -28,7 +28,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     doctor.add_argument("--project", default=DEFAULT_PROJECT, help="the Compose project's name (default: %(default)s)")
     _add_install(commands)
+    _add_update(commands)
     return parser
+
+
+def _add_update(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    root = {"type": Path, "default": Path(DEFAULT_ROOT), "help": "Jess's folder (default: %(default)s)"}
+    update = commands.add_parser(
+        "update",
+        help="install the newest release now, held until healthy, rolled back otherwise",
+        description="Finish or roll back an interrupted update, repair the folders' owners and modes, run the "
+        "security self-check, then install the newest signed release if there is one. Jess is paused and "
+        "snapshotted first; a release that isn't healthy is rolled back with the snapshot, and never tried again.",
+    )
+    update.add_argument("--root", **root)
+    update.add_argument(
+        "--rollback", action="store_true", help="after a failed rollback, once its cause is fixed: try it again"
+    )
+    status = commands.add_parser("status", help="the release that runs, the last update and the pause")
+    status.add_argument("--root", **root)
 
 
 def _add_install(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -68,6 +86,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return doctor(root=args.root, project=args.project, host=SystemHost(), as_json=args.json, out=sys.stdout)
     if args.command == "install":
         return _install(args)
+    if args.command in {"update", "status"}:
+        from jess_host.update.command import run_status, run_update  # noqa: PLC0415
+
+        if args.command == "status":
+            return run_status(args.root, sys.stdout)
+        return run_update(args.root, retry_rollback=args.rollback, out=sys.stdout)
     parser.print_help()
     return 0
 
