@@ -41,7 +41,8 @@ It goes in this order, and stops with the reason at the first step that fails:
    - the app's port served over HTTPS on the tailnet: `tailscale serve --bg --https=443 http://127.0.0.1:8080`. Never Funnel, never the admin port. If Funnel is on for port 443, or something else is served there, the installer stops.
 7. **Offers to add your login user** (the one who ran `sudo`) to the `jess` group, so you can read and edit the shared folders.
 8. **Offers to close public SSH**, if ufw opens it to anyone (below).
-9. **Runs `jess doctor --security`** and prints the app's address.
+9. **Turns on the updater:** the systemd service `jess-update.service`, run at every boot, and its timer `jess-update.timer`, nightly (below).
+10. **Runs `jess doctor --security`** and prints the app's address.
 
 ## The review
 
@@ -81,12 +82,31 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
 | `/opt/jess/<version>/` | `root:root` | `755` | the host tools: `source/` and `venv/`; uv's Pythons in `/opt/jess/python/` |
 | `/usr/local/bin/jess` | | | a link to `/opt/jess/<version>/venv/bin/jess` |
+| `updates/` | `root:root` | `700` | the updater's: its state, the staged releases and the snapshots, which hold the database and the secrets |
+| `status.json` | `root:jess` | `640` | written by the updater: the release, the last update, the recent events and, after a failed rollback, how to recover |
+| `/etc/systemd/system/jess-update.service`, `jess-update.timer` | `root:root` | `644` | the updater, at every boot and on its timer |
 
-The vault, Syncthing, the backups and the updater's timer come in later milestones.
+The vault, Syncthing and the backups come in later milestones.
 
 ## Running it again
 
 Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `backups/` or `workspaces/`. When there was nothing to change, it says so.
+
+## Updates
+
+The instance updates itself: `jess-update.timer` runs `jess update` nightly (03:00, within an hour), and the service also runs at every boot, so an update a reboot interrupted is finished or rolled back. To check more often, set `JESS_UPDATE_EVERY` in `config/.env`, then run `sudo jess update` once to apply it:
+
+| `JESS_UPDATE_EVERY` | The timer |
+| --- | --- |
+| `nightly`, or no line | nightly, the default |
+| `30m`, `2h` | that long after each run; 5 minutes at least |
+
+- `sudo jess update` installs the newest signed release at once, with the same checks. Only one update runs at a time.
+- `sudo jess status` shows the release that runs, the previous one, the pause, the last update and the recent events. Its exit code is `1` while a failed rollback leaves Jess stopped, and it then lists the recovery steps.
+- `sudo journalctl -t jess-update` shows every update, rollback, repair and failure.
+- After a failed rollback, fix what `jess status` and the journal show, then run `sudo jess update --rollback`.
+
+How an update goes, and what it keeps: the [updater as built](../as-built/updater.md).
 
 ## Options
 

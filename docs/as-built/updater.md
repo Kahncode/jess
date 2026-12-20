@@ -1,0 +1,57 @@
+# Updater
+
+What `jess update` and `jess status` do today. The target: [tech §1.10, §1.14, §1.18](../spec/technical/01-backbone.md), [D40 and D41](../spec/decisions.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
+
+## When it runs
+
+- `jess-update.service` runs `jess update --root /srv/jess`, at every boot and from `jess-update.timer`: nightly by default, or every `JESS_UPDATE_EVERY` (`30m`, `2h`; 5 minutes at least) from `config/.env`. The installer writes and turns on both units; each run of `jess update` rewrites them when the setting changed ([timer.py](../../host/jess_host/update/timer.py)).
+- One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1.
+
+## A run, in order
+
+1. **Repair the folders.** Each folder of the installer's layout gets back its owner, group and mode; each repair is recorded (tech §1.14).
+2. **Recover.** If the state file names an update under way, the interrupted run is finished or rolled back (below), and this run ends there; only an update stopped before its snapshot was complete goes on to the next steps.
+3. **Self-check.** `jess doctor --security --json` of the current host tools. Its failures are recorded, and kept as the baseline: after the update, only a failure not among them counts. A self-check that can't run stops the update.
+4. **Find a newer release.** The tags of the image's repository (from `JESS_IMAGE`), read from the registry's API, anonymously. Only the highest stable version (`X.Y.Z`, never a pre-release) above the running one is a candidate; if it failed here before, nothing is installed until a newer one appears.
+5. **Before anything changes:** free disk space (2 GB for Docker; the database's size plus 2 GB for the snapshot), the image pulled, its signature verified (D41), its Compose file copied out to `updates/releases/<version>/` and its host tools installed in `/opt/jess/<version>/`. A failure here stops the update; Jess was never paused.
+6. **Pause.** `POST /admin/drain`, then `GET /admin/drain-status` every 5 seconds until no job runs. After 10 minutes, `POST /admin/interrupt`, and 2 more minutes for the jobs to end. Then `POST /admin/read-only`.
+7. **Snapshot**, in `updates/snapshots/<time>-<from>-to-<to>/`: `database.dump` (`pg_dump --format custom --create`, run inside the PostgreSQL container as its superuser, then listed back with `pg_restore --list`, which must show Jess's tables), `config/` copied with its owners and modes, and `manifest.json` last, naming the release that ran by digest and its host tools. A snapshot without its manifest is incomplete and never restored. A failure here deletes the partial snapshot and lifts the pause.
+8. **Switch.** The staged Compose file into `config/`, the new image into `config/.env`, then `docker compose up --wait`. Healthy means, within 5 minutes: `/health` answers with the new version, `/ready` answers 200 with a worker tick newer than the start, and the new host tools' self-check has no failure missing from the baseline. The pause stays all along (D40).
+9. **Finish.** `/usr/local/bin/jess` points at the new host tools, `POST /admin/resume` lifts the pause, then the cleanup.
+10. **Or roll back.** `docker compose down` (or, when the Compose file doesn't work, every container of the `jess` project removed), `config/` replaced by the snapshot's, PostgreSQL started alone, the database dropped and created again from the dump, the stack started and checked as above against the previous version, the previous host tools linked, the pause lifted. The release is added to the failed ones and never tried again.
+11. **If the rollback fails too,** the stack is taken down and stays down, the snapshot is kept, and the state records the recovery steps. Every later run does nothing but say so, until a person runs `jess update --rollback`, which tries the rollback again.
+
+The vault and the data repository join the snapshot in M3; no snapshot holds the vault's master key. PostgreSQL's major upgrades are never automatic.
+
+## Interruptions
+
+The state file names the phase before its first change, so a crash or reboot at any step resumes there at the next start:
+
+| Phase | At the next start |
+| --- | --- |
+| `pausing`, `snapshot` | once the previous release is healthy again, the partial snapshot deleted and the pause lifted; the update is tried again |
+| `switching` | the new release installed and started again, then checked: finished if healthy, rolled back otherwise |
+| `finishing` | once the new release is healthy again, the host tools linked and the pause lifted |
+| `rolling_back` | the rollback run again from its start |
+| `rollback_failed` | nothing: Jess stays stopped until `jess update --rollback` |
+
+`host/tests/test_update.py` kills the updater at every call it makes, for a healthy release and for one whose migration breaks the previous image, and checks that the next start leaves Jess running one of the two, whole, with its data and unpaused, even when, as after a reboot, Docker is still starting the stack.
+
+After a reboot the service runs while Docker restarts the containers, so before lifting the pause without restarting the stack (`pausing`, `snapshot`, `finishing`) the updater waits up to 5 minutes for the running release to be healthy. If it isn't, the phase stays and the next run tries again.
+
+## Cleanup
+
+After each healthy update: the images of Jess's repository other than the current and previous releases (listed with `docker image ls <repository>`, so no other image is ever seen), the host tools' folders of other versions, the staged releases, and all but the last 3 snapshots. What can't be deleted is recorded; the update stands.
+
+## Status and journal
+
+- `updates/state.json` (root's alone) holds the phase, the update under way, the releases, the failed ones and the last 50 events. `status.json`, at the instance's root (`root:jess`, `640`), is the part that people and Activity (M1) read: the phase, the current and previous releases, the release being installed, the failed ones, the last update with its outcome (`updated`, `rolled_back`, `rollback_failed`, `stopped`) and reason, the recovery steps and the events (`update`, `rollback`, `repair`, `failure`, `info`).
+- Every line goes to the system journal as `jess-update`: through the service's output under systemd, with failures at the error priority, or through syslog when run by hand.
+- Neither holds a secret: the updater's token is read from its file for each call to the admin API and sent only as a header.
+- `jess status` shows the running release (from `config/.env` and the image's label), the previous one, the pause (from the admin API, or why it can't be read), the last update, the failed releases and the last 5 events; after a failed rollback, the recovery steps, with exit code 1.
+
+## How it is built and tested
+
+The decisions (the order, what counts as healthy, what to keep) are in `flow.py`, `switch.py`, `pause.py`, `snapshot.py`, `health.py`, `cleanup.py` and `versions.py`; they call only the `Instance` of `ports.py`. `system.py` is the real one, with `api.py` (the admin API and health), `registry.py` (the tags), `database.py` (dump, check, restore) and `folders.py` (repairs). The tests run the flow against a stateful fake (`host/tests/update_fakes.py`): each acceptance case, each failure, and the kill at every step. The adapters' HTTP calls are tested against a local fake server.
+
+CI's `update` job runs it for real: releases built from the change (`tests/host/publish_release.py`), published one at a time to a local registry with faked signatures. 0.1.0 is installed with data; 0.2.0 is installed with its Compose file and host tools and the data kept; 0.3.0, whose migration breaks it and the previous image, is rolled back with the snapshot and not tried again; an unsigned 0.4.0 is refused before Jess is paused; after 0.5.0, only the 0.2.0 and 0.5.0 images and host tools remain and the unrelated container is untouched; `jess status`, the status file and the journal say what happened, without a secret.

@@ -355,10 +355,136 @@ jobs:
         if: always()
         run: sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" down || true
 
+  update:
+    # `jess update` for real, on a disposable machine, the runner. Releases built from this change are published, one
+    # at a time, to a local registry that also stands for an unrelated container; their signatures are faked. A newer
+    # healthy release is installed with its Compose file and host tools, and the data kept; a release whose migration
+    # breaks the previous image is rolled back with the snapshot and not tried again; an unsigned one is refused before
+    # Jess is paused; after the updates, only the current and previous images remain and the unrelated container is
+    # untouched; the status file and the journal say what happened, without a secret
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      JESS_ROOT: /srv/jess
+      REPOSITORY: localhost:5000/jess
+      FAKES: ${{ github.workspace }}/.tmp/fakes
+    steps:
+      # The image builds the web app, whose icons and logo are in git LFS
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - uses: docker/setup-buildx-action@v4
+      - name: A local registry, an unrelated container, and the fakes of Tailscale and cosign
+        run: |
+          docker compose --project-name unrelated -f - up --detach --wait --wait-timeout 60 <<'EOF'
+          services:
+            registry:
+              image: registry:3
+              container_name: unrelated
+              ports: ["127.0.0.1:5000:5000"]
+              healthcheck:
+                test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/v2/"]
+                interval: 1s
+                retries: 30
+          EOF
+          docker inspect --format '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' unrelated > "$RUNNER_TEMP/unrelated"
+          mkdir -p "$FAKES"
+          for tool in cosign tailscale; do
+            printf '#!/bin/sh\nexec python3 %s %s "$@"\n' "$PWD/tests/host/fake_$tool.py" "$FAKES/$tool.json" > "$FAKES/$tool"
+            chmod +x "$FAKES/$tool"
+          done
+          {
+            echo "PUBLISH=uv run python tests/host/publish_release.py"
+            echo "UPDATE=sudo env PYTHONDONTWRITEBYTECODE=1 PATH=$FAKES:$PATH /usr/local/bin/jess update"
+            echo "PSQL=sudo docker compose --env-file $JESS_ROOT/config/.env -f $JESS_ROOT/config/compose.yaml exec -T --user postgres postgres psql --dbname jess --tuples-only --no-align --command"
+          } >> "$GITHUB_ENV"
+      - name: Install 0.1.0, with the updater's timer, and write data
+        run: |
+          $PUBLISH 0.1.0 "$REPOSITORY" "$FAKES/cosign.json"
+          sudo env PYTHONDONTWRITEBYTECODE=1 PATH="$FAKES:$PATH" "$PWD/.venv/bin/jess" install --release 0.1.0 \
+            --image "$REPOSITORY" --yes --decline-fixes < /dev/null
+          systemctl is-enabled jess-update.timer jess-update.service
+          # The job runs each update itself
+          sudo systemctl stop jess-update.timer
+          $PSQL "CREATE TABLE ci_data (note text); INSERT INTO ci_data VALUES ('kept')"
+      - name: With no newer release, an update changes nothing
+        run: |
+          $UPDATE
+          [ "$(readlink /usr/local/bin/jess)" = /opt/jess/0.1.0/venv/bin/jess ]
+      - name: A newer healthy release is installed, with its Compose file and host tools, and the data kept
+        run: |
+          $PUBLISH 0.2.0 "$REPOSITORY" "$FAKES/cosign.json"
+          $UPDATE
+          curl -fsS http://127.0.0.1:8080/health | jq -e '.version == "0.2.0"'
+          grep -qxF "# The CI release 0.2.0" <<<"$(sudo tail -n 1 "$JESS_ROOT/config/compose.yaml")"
+          [ "$(readlink /usr/local/bin/jess)" = /opt/jess/0.2.0/venv/bin/jess ]
+          [ "$($PSQL 'SELECT note FROM ci_data')" = kept ]
+          [ "$($PSQL 'SELECT state FROM update_pause')" = none ]
+          sudo jq -e '.last_update.outcome == "updated" and .current.version == "0.2.0"' "$JESS_ROOT/status.json"
+      - name: A release whose migration breaks the previous image is rolled back with the snapshot, and not tried again
+        run: |
+          $PUBLISH 0.3.0 "$REPOSITORY" "$FAKES/cosign.json" --broken
+          if $UPDATE; then echo "The broken release was kept" >&2; exit 1; fi
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
+          curl -fsS http://127.0.0.1:8080/health | jq -e '.version == "0.2.0"'
+          grep -qxF "# The CI release 0.2.0" <<<"$(sudo tail -n 1 "$JESS_ROOT/config/compose.yaml")"
+          [ "$(readlink /usr/local/bin/jess)" = /opt/jess/0.2.0/venv/bin/jess ]
+          [ "$($PSQL 'SELECT note FROM ci_data')" = kept ]
+          [ "$($PSQL 'SELECT state FROM update_pause')" = none ]
+          sudo jq -e '.last_update.outcome == "rolled_back" and .failed_releases == ["0.3.0"]' "$JESS_ROOT/status.json"
+          $UPDATE | tee "$RUNNER_TEMP/again.log"
+          grep -qF "Jess 0.2.0 is the newest release to install" "$RUNNER_TEMP/again.log"
+      - name: An unsigned release is refused before Jess is paused
+        run: |
+          $PUBLISH 0.4.0 "$REPOSITORY" "$FAKES/cosign.json" --unsigned
+          if $UPDATE; then echo "The unsigned release was installed" >&2; exit 1; fi
+          curl -fsS http://127.0.0.1:8080/health | jq -e '.version == "0.2.0"'
+          [ "$($PSQL 'SELECT state FROM update_pause')" = none ]
+          snapshots=$(sudo ls "$JESS_ROOT/updates/snapshots")
+          if grep -q "to-0.4.0" <<<"$snapshots"; then echo "A snapshot was taken for the unsigned release" >&2; exit 1; fi
+      - name: After several updates, only the current and previous images remain, and the unrelated container
+        run: |
+          $PUBLISH 0.5.0 "$REPOSITORY" "$FAKES/cosign.json"
+          $UPDATE
+          curl -fsS http://127.0.0.1:8080/health | jq -e '.version == "0.5.0"'
+          [ "$($PSQL 'SELECT note FROM ci_data')" = kept ]
+          diff <(echo "0.2.0"; echo "0.5.0") <(docker image ls "$REPOSITORY" --format '{{.Tag}}' | grep -v '<none>' | sort)
+          [ "$(docker image ls "$REPOSITORY" --digests --format '{{.Digest}}' | sort -u | wc -l)" = 2 ]
+          diff <(sudo ls /opt/jess | grep -v python) <(echo "0.2.0"; echo "0.5.0")
+          diff "$RUNNER_TEMP/unrelated" <(docker inspect --format '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' unrelated)
+          docker image inspect registry:3 > /dev/null
+      - name: The status and the journal say what happened, without a secret
+        run: |
+          sudo /usr/local/bin/jess status | tee "$RUNNER_TEMP/status.log"
+          grep -qF "Jess 0.5.0" "$RUNNER_TEMP/status.log"
+          grep -qF "Pause: none" "$RUNNER_TEMP/status.log"
+          sudo journalctl -t jess-update --no-pager | tee "$RUNNER_TEMP/journal.log" > /dev/null
+          grep -qF "Rolled back to 0.2.0" "$RUNNER_TEMP/journal.log"
+          grep -qF "Updated from 0.2.0 to 0.5.0" "$RUNNER_TEMP/journal.log"
+          for name in db_owner_password db_app_password updater_token; do
+            secret=$(sudo cat "$JESS_ROOT/config/secrets/$name")
+            for file in "$RUNNER_TEMP/status.log" "$RUNNER_TEMP/journal.log" "$JESS_ROOT/status.json" "$JESS_ROOT/updates/state.json"; do
+              if sudo grep -qF -- "$secret" "$file"; then echo "$name is in $file" >&2; exit 1; fi
+            done
+          done
+      - name: Logs
+        if: failure()
+        run: |
+          sudo journalctl -t jess-update --no-pager || true
+          sudo cat "$JESS_ROOT/status.json" || true
+          sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" logs || true
+      - name: Stop the stack
+        if: always()
+        run: sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" down || true
+
   ci-ok:
     # The one check to require in a branch ruleset, whatever jobs are added above
     if: always()
-    needs: [secrets, lint, test, web, stack, install]
+    needs: [secrets, lint, test, web, stack, install, update]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

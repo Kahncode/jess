@@ -9,6 +9,7 @@ from jess_host.install.machine import InstallError
 from jess_host.install.review import review
 from jess_host.install.server import Facts, Tool
 from jess_host.install.ssh import Exposure, ssh_state
+from jess_host.update import timer
 
 if TYPE_CHECKING:
     from jess_host.install.run import Session
@@ -47,6 +48,7 @@ def install_jess(session: Session) -> None:
     if session.changes or not stack.running(machine, root):
         session.apply([stack.start(root)])
     _serve(session)
+    session.apply(timer.actions(machine, root, layout.env_values(machine, root).get(timer.SETTING)))
 
 
 def _env(ids: layout.Ids, root: Path, image: str) -> dict[str, str]:
@@ -127,6 +129,7 @@ def _dry_image(session: Session, facts: Facts) -> list[str]:
         f"  - Install the host tools {options.version} in {host_tools.HOST_TOOLS / options.version}, if they aren't",
         "  - Start Jess, unless it already runs as it should",
         "  - Serve the app over HTTPS on the tailnet, unless it already is",
+        "  - Write and turn on the updater's systemd service and timer, unless they already are",
     ]
     if facts.docker is not Tool.WORKS or not facts.tailscale.signed_in:
         return pending
@@ -139,5 +142,6 @@ def _dry_image(session: Session, facts: Facts) -> list[str]:
         and machine.path_info(host_tools.executable(options.version)) is not None
         and stack.running(machine, root)
         and tailnet.read_serve(machine).configured
+        and not timer.actions(machine, root, layout.env_values(machine, root).get(timer.SETTING))
     )
     return [] if installed else pending
