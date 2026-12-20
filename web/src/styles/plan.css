@@ -31,6 +31,7 @@
 .p-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .btn.p-on { background: var(--accent-soft); border-color: var(--accent-ink); }
 .btn.p-square { width: var(--control); padding: 0; justify-content: center; }
+.btn.sm.p-square { width: var(--control-small); }
 .p-morebox { position: relative; height: 0; }
 .p-menu { position: absolute; z-index: var(--layer-dropdown); top: 4px; left: 0; min-width: 240px; max-height: 320px; overflow: auto; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 6px; display: grid; }
 .p-menu button { font: inherit; text-align: left; border: 0; background: none; display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 10px; border-radius: var(--radius-mark); cursor: pointer; color: var(--ink); }

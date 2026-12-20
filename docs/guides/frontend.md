@@ -33,7 +33,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
-| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`) |
+| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources |
@@ -135,7 +135,7 @@ A new token goes into `tokens.json`, then `uv run scripts/design_system.py`, the
 
 ## Modes
 
-The mode is `data-mode="light"` or `"dark"` on `<html>`. `web/public/mode.js` sets it before the first paint, from the choice saved in `localStorage` under `jess-mode`, else light. It is a blocking classic script, first in the page's `<head>`, before any style; `web/tests/mode.test.ts` checks both. The Theme settings page (M1) saves the choice under the same key.
+The mode is `data-mode="light"` or `"dark"` on `<html>`. `web/public/mode.js` sets it before the first paint, from the choice saved in `localStorage` under `jess-mode`, else light. It is a blocking classic script, first in the page's `<head>`, before any style; `web/tests/mode.test.ts` checks both. The Theme settings page saves the choice under the same key.
 
 ## Fonts and images
 
@@ -144,7 +144,7 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 ## Installing and offline
 
 - **Manifest:** built by `vite-plugin-pwa` from `vite.config.ts`: the name, `standalone`, the light paper as its colors (read from `tokens.json`), and the 192 px, 512 px and maskable 512 px icons.
-- **Service worker:** it precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. It caches nothing else: no runtime caching, and a navigation to an API address goes to the network. The data read offline is in IndexedDB, not in the service worker: see below.
+- **Service worker:** it precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. At runtime it keeps only the live theme's files (`/api/theme/live/`, network first, cache `jess-theme`); a navigation to an API address goes to the network. The data read offline is in IndexedDB, not in the service worker: see below.
 - **Updates:** a new version's service worker takes over as soon as it is installed and reloads the page (`registerType: "autoUpdate"`); old caches are deleted. Nobody clears anything.
 
 ## Decision cards and offline answers
@@ -172,4 +172,8 @@ The testing rules of the run apply: a test earns its place. Vitest, with jsdom f
 - **The state first, the drawing after.** A tap changes the state at once; the pencil draws afterwards from `useDrawn`, and the next tap never waits. A component's `Marks` stops its timers and animations and removes its marks when it unmounts.
 - **Only tokens.** No raw color, font, duration or easing in `components.css`, `src/components/` or `src/pencil/`: a new value is a token first. `web/tests/rules.test.ts` checks it, and that only `ApprovalCard` uses the approval frame (D44).
 - **The gallery** (`/gallery`, development only) shows every component and state, every pencil moment, the colors, type and contrast, with switches for the mode, the phone's width and reduced motion. A new component or variant goes into it in the same change. `web/tests/build.test.ts` checks it isn't in a production build.
-- **Themes.** `web/tests/styles.test.ts` checks that an unlayered theme (`web/tests/fixtures/theme.css`) can change the colors and fonts, hide the pencil and animate a done item.
+- **Themes.** `web/tests/styles.test.ts` checks that an unlayered theme (`web/tests/fixtures/theme.css`) can change the colors and fonts, a button's look, hide the pencil and animate a done item.
+
+## The user's theme
+
+`web/src/lib/theme.ts` holds the theme of the tab: one `<link id="jess-theme">`, last in the head, to the live `theme.css` while the theme is on, or to the draft's during a preview. Only the frame starts it (`useTheme`, `web/src/shell/use-theme.ts`), so the sign-in screen never loads a theme. A preview's 15 seconds are a timeout of that module, never an effect of a component or an event a stylesheet can stop; Keep in the preview's bar (`web/src/shell/theme-preview.tsx`) ends it. `?theme=off` is read in `main.tsx`, before the router changes the address, and kept in sessionStorage. Nothing in a component may wait for a theme or read one of its styles.

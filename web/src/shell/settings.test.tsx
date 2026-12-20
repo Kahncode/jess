@@ -6,7 +6,7 @@ import { navigation } from "@/shell/navigation";
 import { renderAt } from "@/test/app";
 import { fakeEventSource, serve } from "@/test/fakes";
 
-// A settings page, as #30 will add them: Settings then has its entry and its frame
+// A settings page of its own, so the test holds whichever pages exist: Settings has its entry and its frame
 vi.mock("@/screens", async (original) => {
   const screens = await original<typeof import("@/screens")>();
   const pages = [

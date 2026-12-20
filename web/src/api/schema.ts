@@ -784,6 +784,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Theme */
+        get: operations["get_theme_api_theme_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/theme/draft/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add Theme File
+         * @description Add a file to the draft, or replace the one of that name. The body is the file, as it is.
+         */
+        put: operations["add_theme_file_api_theme_draft__name__put"];
+        post?: never;
+        /** Remove Theme File */
+        delete: operations["remove_theme_file_api_theme_draft__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/theme/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Theme
+         * @description Make the draft the live theme, in one step, and turn the theme on. A failure leaves the old theme live.
+         */
+        post: operations["keep_theme_api_theme_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/theme/{folder}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Theme File */
+        get: operations["get_theme_file_api_theme__folder___name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1522,6 +1597,16 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** KeptView */
+        KeptView: {
+            /** Files */
+            files: components["schemas"]["ThemeFileView"][];
+            /**
+             * Kept At
+             * Format: date-time
+             */
+            kept_at: string;
+        };
         /** LabelListed */
         LabelListed: {
             /**
@@ -1960,6 +2045,32 @@ export interface components {
          * @enum {string}
          */
         Status: "not_started" | "planned" | "in_progress" | "waiting" | "done" | "paused" | "dropped";
+        /** ThemeFileView */
+        ThemeFileView: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /**
+         * ThemeView
+         * @description The draft's files, the live theme if one was kept, and the limits an upload must keep to.
+         */
+        ThemeView: {
+            /** Draft */
+            draft: components["schemas"]["ThemeFileView"][];
+            /**
+             * File Limit
+             * @default 5242880
+             */
+            file_limit: number;
+            live: components["schemas"]["KeptView"] | null;
+            /**
+             * Total Limit
+             * @default 20971520
+             */
+            total_limit: number;
+        };
         /** @enum {string} */
         UndoState: "available" | "changed_since" | "undone" | "not_undoable";
         /**
@@ -2097,6 +2208,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["SpaceView"];
+        };
+        /** Written[ThemeView] */
+        Written_ThemeView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ThemeView"];
         };
         /** Written[UUID] */
         Written_UUID_: {
@@ -4073,6 +4192,206 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_theme_api_theme_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeView"];
+                };
+            };
+        };
+    };
+    add_theme_file_api_theme_draft__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeView"];
+                };
+            };
+            /** @description No such file */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Over a limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not CSS, a font or an image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a plain file name */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_theme_file_api_theme_draft__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeView"];
+                };
+            };
+            /** @description No such file */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Over a limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not CSS, a font or an image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a plain file name */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    keep_theme_api_theme_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ThemeView_"];
+                };
+            };
+            /** @description The draft has no theme.css */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_theme_file_api_theme__folder___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                folder: "draft" | "live";
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such file */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Over a limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not CSS, a font or an image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a plain file name */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

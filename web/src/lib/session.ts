@@ -4,6 +4,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { clearOffline } from "@/lib/offline";
+import { forgetTheme } from "@/lib/theme";
 
 export const SESSION_QUERY_KEY = ["session"] as const;
 
@@ -17,11 +18,11 @@ export async function fetchSignedIn(): Promise<boolean> {
 }
 
 /**
- * The session ended: the app says so, and forgets what it kept for offline, so no card or queued answer is left on the
- * device (tech §1.16).
+ * The session ended: the app says so, and forgets what it kept for offline, so no card, queued answer or theme is left
+ * on the device (tech §1.16).
  */
 export async function sessionEnded(queryClient: QueryClient): Promise<void> {
   queryClient.setQueryData(SESSION_QUERY_KEY, false);
   queryClient.removeQueries({ queryKey: ["inbox"] });
-  await clearOffline().catch(() => undefined);
+  await Promise.all([clearOffline(), forgetTheme()]).catch(() => undefined);
 }

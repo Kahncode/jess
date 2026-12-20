@@ -178,3 +178,23 @@ async def _replace_shortcuts(
     if added:
         rows = [{"id": uuid.uuid7(), "user_id": user_id, "action": a, "key": k} for a, k in added]
         await session.execute(insert(Shortcut), rows)
+
+
+class KeepTheme(Command[SettingsView]):
+    """
+    Keep (tech §1.19): the draft became the live theme, which is on from now.
+
+    Only the setting is recorded, so undo turns the theme off and never brings older files back. With the theme on
+    already, nothing changes: the API records the Keep for Activity alone.
+    """
+
+    command = "theme.keep"
+
+    async def apply(self, session: AsyncSession) -> Done[SettingsView]:
+        user_id = await require_user(session)
+        await _write(session, user_id, await read_settings(session), {"theme_enabled": True})
+        return Done("Kept your theme and turned it on", await read_settings(session))
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:  # noqa: ARG003
+        return cls()

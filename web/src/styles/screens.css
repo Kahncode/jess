@@ -56,7 +56,7 @@
 .settings-list, .settings-body > .phone-head { display: none; }
 .settings-list a.line { color: inherit; text-decoration: none; }
 
-/* A settings page (jess.css, setup-you.js, setup-devices.js, setup-keys.js): sections in columns, lines with controls */
+/* A settings page (jess.css, setup-you.js, setup-devices.js, setup-keys.js, setup-theme.js): sections in columns, lines with controls, a place to drop files, the theme's preview bar */
 .sec { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 48px; align-items: start; }
 .cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 48px; align-items: start; }
@@ -68,6 +68,10 @@
 .key-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
 .btn.key { min-width: 48px; font-family: var(--font-code); }
 select.field { font: inherit; color: var(--ink); width: 100%; }
+.drop { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; color: var(--ink-muted); }
+.drop p { margin: 0; }
+.drop[data-over] { border-color: var(--accent); }
+.theme-preview { position: fixed; z-index: var(--layer-dropdown); left: 50%; bottom: 24px; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); display: flex; gap: 8px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 8px 8px 8px 16px; }
 
 /* Keys on buttons, on a computer: "1", "y" (DESIGN.md, Keys work on every keyboard) */
 kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--radius-mark); padding: 0 5px; background: var(--paper-raised); }
@@ -126,6 +130,8 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .line.wrap { grid-template-columns: minmax(0, 1fr); }
   .line .btn.sm { min-height: 44px; }
   .line .btn.sm.square { width: 44px; }
+  .theme-preview { bottom: 72px; flex-wrap: wrap; }
+  .theme-preview .grow { flex-basis: 100%; }
   kbd, .inbox-keys, .inbox-side > h1 { display: none; }
   .inbox, .inbox-body { display: block; }
   .inbox-band { margin-bottom: 16px; padding: 10px 14px; border: 0; border-radius: var(--radius); }

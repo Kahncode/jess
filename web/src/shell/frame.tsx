@@ -1,6 +1,6 @@
 // The app's frame (shell.js): on a computer, the header with the wordmark, the tabs and the android; on a phone, a top
 // bar and the tabs at the bottom. Jess's menu, the read-only state of an update, the undo line, and around every screen:
-// the live stream, the formatter, the shortcuts. Screens plug in through src/screens.ts.
+// the live stream, the formatter, the shortcuts, the user's theme. Screens plug in through src/screens.ts.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useRouter } from "@tanstack/react-router";
@@ -22,6 +22,8 @@ import { currentEntry } from "@/shell/navigation";
 import { settingsQuery } from "@/shell/queries";
 import { ShortcutProvider } from "@/shell/shortcuts";
 import { useSignedOut } from "@/shell/signed-out";
+import { ThemePreview } from "@/shell/theme-preview";
+import { useTheme } from "@/shell/use-theme";
 import { UndoProvider } from "@/shell/undo";
 
 const TABS: Tab[] = NAVIGATION.tabs.map((entry) => ({
@@ -83,6 +85,7 @@ function Frame({ keysShown }: { keysShown: boolean }) {
         <Outlet />
       </main>
       {tabs.length > 0 && <PhoneNav tabs={tabs} current={current} />}
+      <ThemePreview />
     </div>
   );
 }
@@ -92,6 +95,7 @@ export function AppFrame() {
   const signedOut = useSignedOut();
   useLive(signedOut);
   useDeviceReport(settings);
+  useTheme(settings);
 
   const region = settings?.region_override;
   const format = useMemo(() => new Formatter(formatLocale(region)), [region]);

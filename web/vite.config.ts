@@ -82,9 +82,23 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The app shell only. The API's responses are never cached: no runtime caching, and a navigation to an API
-        // address goes to the network
+        // The app shell, and the live theme with it (tech §1.19). No other answer of the API is cached, and a
+        // navigation to an API address goes to the network
         globPatterns: ["**/*.{html,js,css,woff2,webp}", "icons/icon-32.png"],
+        runtimeCaching: [
+          {
+            // The newest from Jess while it answers, else the one fetched last. The device remembers the version it
+            // loaded last (src/lib/theme.ts), so offline it asks for the very address it has
+            urlPattern: /\/api\/theme\/live\//,
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "jess-theme",
+              networkTimeoutSeconds: 3,
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 100 },
+            },
+          },
+        ],
         navigateFallback: "index.html",
         navigateFallbackDenylist: API_PATHS.map(
           (path) => new RegExp(`^${path.replaceAll(".", "\\.")}(/|$)`),
