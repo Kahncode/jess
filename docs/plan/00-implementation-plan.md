@@ -114,22 +114,24 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 ## M2 — Time engine
 **Goal:** anything can have a next wake time, and routines run exactly once, on time or knowingly late.
 **Depends on:** M1.
+**Mockups first** (decision 1), drawn with the owner and signed off before any UI issue: on the item page, Repeat (both kinds, and what a missed one does), Remind me (at a time, or when another task is done), a repeating task with its past and next occurrences, moving or skipping one occurrence; in the Inbox, a reminder, a late reminder, the missed card and a failure alert; in Automations, a reminder, a routine not tried yet, moving one occurrence, pausing until a date and a paused space. Work with no UI doesn't wait.
 **Scope:**
-- `wakes` table; worker loop with `FOR UPDATE SKIP LOCKED`, sleeping to the next wake (≤60 s) and woken by `LISTEN/NOTIFY` [tech §3.1].
+- `wakes` table; worker loop with `FOR UPDATE SKIP LOCKED`, sleeping to the next wake (≤60 s) and woken by `LISTEN/NOTIFY`; each wake claimed once, with its run recorded and its job queued in one transaction; none claimed during the update pause; a run interrupted by an update or a crash runs again under the late-wake rules [tech §3.1].
+- `runs`, holding script runs from now on (M6 adds model and agent runs to the same table) [tech §2.4].
 - Typed results (`deliver`, `silent`, `progress`, `failed`, `needs_you`); a routine exists only once registered and test-fired; output kept per run [tech §3.1; features §8].
-- **Failure policy** [tech §3.1]: preflight before any model call (routine marked blocked with one alert); transient failures retried with backoff (30 s → 1 min → 5 min → 15 min → 60 min); failures grouped by a normalised error signature into **one alert per incident**, with a reminder if it lasts and silence once acknowledged; `needs_you` and blocked results stay flagged across later quiet runs until progress or success. Alerts go to the inbox until M11.
+- **Failure policy** [tech §3.1]: preflight before a run (routine marked blocked with one alert); transient failures retried with backoff (30 s → 1 min → 5 min → 15 min → 60 min), then the next scheduled time; failures grouped by a normalised error signature into **one alert per incident**, raised on the second failure in a row, reminded once a day, silent once acknowledged; `needs_you` and blocked results stay flagged across later quiet runs until progress or success. Alerts are Inbox cards (push in M11).
 - **Gentle restart:** agent wakes start about 2 minutes after the worker is up; only a few catch-ups run at once [tech §3.1].
-- Recurring series: RRULE with local time and **time-zone mode** (follows me / fixed), per-occurrence exceptions (skip, move, change), occurrences generated a few weeks ahead, flexible windows (earliest, ideal, latest) [tech §3.2, §3.10].
+- Recurring series [tech §3.2, §3.10; features §3]: **on a schedule** (RRULE with local time and **time-zone mode**, follows me / fixed) or **after it was last done** (D55); month ends and summer time as tech §3.2 says; `occurrences` with per-occurrence exceptions (skip, move, change), generated a few weeks ahead; flexible windows (earliest, ideal, latest); for your own tasks, **still needed** or **skip if missed** per series (D56).
 - Conditions framework: registered code checks with polling interval, optional deadline and **a small saved state per condition** (returning `{fire, state}`), so changes are detected in code; first checks: item status changed, a time passed [tech §3.3] (mail and calendar checks arrive with their connectors).
 - **Skip when nothing changed:** the framework for skipping a routine whose sources' change markers are all unchanged and whose last run succeeded; markers are added by each connector (Calendar in M4, Gmail in M10) [tech §3.1].
 - Late wakes: late limit per kind, run-once-late, grouped "missed while I was offline" card expiring to skip [tech §3.4].
-- Reminders ("remind me at 5") as items with a wake; delivered to the inbox until M11.
-- Stop, first part: pause a routine (skip next, pause until…, pause a whole space) [features §9].
-- Script-only routines as the first rung of the ladder [features §2].
-- The routine and follow-up presets in the UI [features §3].
+- **Reminders** on any item, at a time or on a condition with a deadline, as Inbox cards with Done, In an hour and Tomorrow (push in M11); always delivered, however late (D57) [features §3].
+- Stop, first part: pause a routine (skip next, pause until…, pause a whole space), with reminders you set still arriving [features §9]. Stop current work and freeze come with runs that can act (M6, M8).
+- Script-only routines as the first rung of the ladder [features §2]. No routine of Jess's own ships in M2: the first are backups and the restore test (M3); M2's tests register their own.
+- The routine and follow-up presets in the UI [features §3]: your repeating tasks stay in Projects; routines, follow-ups and reminders are in Automations.
 
-**Onboarding and settings:** the Automations screen (list, pause, skip next, test-fire) [features §9].
-**Done when:** a weekly routine with a moved single occurrence fires correctly across a summer-time change; a routine due during a 3-hour outage runs late or produces one missed card, never twice; a routine failing 10 times in a row produces one alert, not ten.
+**Onboarding and settings:** the Automations screen (list, pause, skip next, test-fire), without costs, "Change it" and the stop buttons, which come with their milestones [features §9]. Repeat and Remind me on the item page.
+**Done when:** a weekly routine with a moved single occurrence fires correctly across a summer-time change; a routine due during a 3-hour outage runs late or produces one missed card, never twice, and a reminder due during it arrives once, late; a routine failing 10 times in a row produces one alert, not ten; a task due every 2 years and done 3 months late keeps its next date, and one due 12 months after it was done moves by those 3 months.
 
 ## M3 — Vault, recovery kit, backups and heartbeat
 **Goal:** secrets are safe and the instance survives losing the VPS.
@@ -196,7 +198,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Depends on:** M5.
 **Scope:**
 - OpenRouter through the broker; **model roles** (`chat`, `classifier`, `drafting`, `planning`, `research`, `vision`, `speech_to_text`, `embeddings`) mapped to model chains; no defaults in code; version pinning [tech §4.3].
-- Harness on Pydantic AI: tool registry, grants offered and executed (network policy enforced from M8), `runs`, `run_events`, `tool_calls`, **`run_sources`** (provenance from day one), versioned prompt files, the three shapes with validation and one retry [tech §4.1–4.2, §4.5].
+- Harness on Pydantic AI: tool registry, grants offered and executed (network policy enforced from M8), model and agent runs in `runs` (from M2), `run_events`, `tool_calls`, **`run_sources`** (provenance from day one), versioned prompt files, the three shapes with validation and one retry [tech §4.1–4.2, §4.5].
 - **Leases and fence tokens** on every run; the command layer and `secrets` refuse writes and effects whose token is no longer current; Stop, freeze and expired leases invalidate tokens [tech §1.5, §2.1, §2.4].
 - **Context assembly** per job kind with budgets [tech §4.5]: a stable part (system part, always-on context, skill index, tools), an explicit cache boundary, then the per-run part; the stable part frozen for the run; **CI test that the stable part is byte-identical across turns** [tech §1.17].
 - **Always-on context, your part:** the soul file and (from M7) the working agreement loaded in the stable part, each with a size cap enforced on save [tech §2.6, §4.5; features §16b]. The core facts page joins in M9.

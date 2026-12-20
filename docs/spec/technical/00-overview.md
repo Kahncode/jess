@@ -32,6 +32,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | **Block** | One planned slot of time for an item on the calendar. An item can have several |
 | **Window** | A named range of your time (business hours, deep-work mornings) where certain items may be placed |
 | **Wake** | The next time something needs attention (a routine, a follow-up check, a joint session) |
+| **Occurrence** | One time a repeating item comes: due, done, missed or skipped, and movable on its own (§3.2) |
 | **Focus** | The projects and goals you're working on this week, with a time target each; carried forward week to week |
 | **Trip** | A period in another place (and possibly time zone); changes windows, travel modes and capacity |
 | **Time off** | A period out of office, with its own rules that you describe in your own words |
