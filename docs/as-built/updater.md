@@ -9,8 +9,8 @@ What `jess update` and `jess status` do today. The target: [tech §1.10, §1.14,
 
 ## A run, in order
 
-1. **Recover.** If the state file names an update under way, an interrupted run is finished or rolled back first (below).
-2. **Repair the folders.** Each folder of the installer's layout gets back its owner, group and mode; each repair is recorded (tech §1.14).
+1. **Repair the folders.** Each folder of the installer's layout gets back its owner, group and mode; each repair is recorded (tech §1.14).
+2. **Recover.** If the state file names an update under way, the interrupted run is finished or rolled back (below), and this run ends there; only an update stopped before its snapshot was complete goes on to the next steps.
 3. **Self-check.** `jess doctor --security --json` of the current host tools. Its failures are recorded, and kept as the baseline: after the update, only a failure not among them counts. A self-check that can't run stops the update.
 4. **Find a newer release.** The tags of the image's repository (from `JESS_IMAGE`), read from the registry's API, anonymously. Only the highest stable version (`X.Y.Z`, never a pre-release) above the running one is a candidate; if it failed here before, nothing is installed until a newer one appears.
 5. **Before anything changes:** free disk space (2 GB for Docker; the database's size plus 2 GB for the snapshot), the image pulled, its signature verified (D41), its Compose file copied out to `updates/releases/<version>/` and its host tools installed in `/opt/jess/<version>/`. A failure here stops the update; Jess was never paused.
