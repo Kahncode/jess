@@ -20,10 +20,13 @@ BEGIN
     END IF;
 END $$;
 
--- An item is never inside itself, however deep
+-- An item is never inside itself, however deep. Checked, under the tree lock, only when its parent changed: a new
+-- item can't be anyone's parent yet, and taking the lock here, after the command's row locks, on every write of an item
+-- would wait in the reverse order of ChangeParent, which takes it first, and deadlock with it.
 CREATE FUNCTION jess_check_item() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    IF EXISTS (SELECT FROM items WHERE id = NEW.id AND parent_id IS NOT NULL) THEN
+    IF TG_OP = 'UPDATE' AND OLD.parent_id IS DISTINCT FROM NEW.parent_id
+        AND EXISTS (SELECT FROM items WHERE id = NEW.id AND parent_id IS NOT NULL) THEN
         PERFORM jess_lock_item_tree();
         IF EXISTS (
             WITH RECURSIVE up(id) AS (

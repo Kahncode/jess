@@ -17,6 +17,9 @@ from jess.commands.changes import ChangedSince, changed_since, read_changes, res
 from jess.commands.layer import Actor, ChangeSetRow, CommandError, NotFoundError, recording
 from jess.db.models import ChangeSet
 
+# The tables whose rows make the shape of the items, parents and `blocks` links, under the user's tree lock
+TREE_TABLES = frozenset({"items", "item_links"})
+
 
 class ChangeSetNotFoundError(NotFoundError):
     def __init__(self) -> None:
@@ -82,6 +85,10 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor) -> U
     if (await session.execute(select(exists().where(ChangeSet.undoes == change_set_id)))).scalar_one():
         raise AlreadyUndoneError
     changes = (await read_changes(session, [change_set_id])).get(change_set_id, [])
+    if any(change.table_name in TREE_TABLES for change in changes):
+        # Before the rows: the parent and `blocks` loop checks take this lock too, so taken after the rows it would wait
+        # in the reverse order of a command changing the tree, and deadlock with it
+        await session.execute(text("SELECT jess_lock_item_tree()"))
     if changed := await changed_since(session, changes, lock=True):
         raise ChangedSinceError(changed)
     row = ChangeSetRow(

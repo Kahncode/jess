@@ -76,6 +76,21 @@ async def test_two_requests_cannot_make_a_loop_together(
         await second()
 
 
+async def test_writing_an_item_under_a_parent_leaves_the_tree_lock_free(database: Database, user_id: UUID) -> None:
+    # Regression: the loop check took the tree lock after the command's row locks on every write of an item under a
+    # parent, so it deadlocked with a ChangeParent holding the tree lock and waiting for those rows
+    async with database.transaction(user_id=user_id) as session:
+        project = await item(session, "Offsite", preset=Preset.PROJECT, space_id=await space(session, "Work"))
+        task = await item(session, "Book the room", parent_id=project.id)
+
+    async with database.transaction(user_id=user_id) as first:
+        await item(first, "Order lunch", parent_id=project.id)
+        await run(first, SetWaiting(item_id=task.id, who="The venue", what="A quote", chase_on=date(2027, 1, 8)))
+        async with database.transaction(user_id=user_id) as second:
+            await second.execute(text("SET LOCAL lock_timeout = '0'"))
+            await second.execute(text("SELECT jess_lock_item_tree()"))
+
+
 async def test_an_undo_that_would_make_a_loop_is_refused(database: Database, user_id: UUID) -> None:
     async with database.transaction(user_id=user_id) as session:
         outer = await item(session, "Outer", space_id=await space(session, "Work"))
