@@ -5,11 +5,20 @@ import { vi } from "vitest";
 export interface Sent {
   method: string;
   headers: Headers;
-  /** The JSON body, parsed. */
+  /** The JSON body, parsed; any other, as its text. */
   body: unknown;
 }
 
 export type Answer = (url: URL, sent: Sent) => Response | Promise<Response>;
+
+/** A JSON body parsed, any other as its text, such as a file uploaded as it is. */
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
 
 /** The answer whose path has `*` for each segment that differs, if any. */
 function wildcard(answers: Record<string, Answer>, method: string, url: URL): Answer | undefined {
@@ -38,7 +47,7 @@ export function serve(answers: Record<string, Answer>) {
     const answer =
       answers[`${request.method} ${url.pathname}`] ?? wildcard(answers, request.method, url);
     const text = request.method === "GET" ? "" : await request.text();
-    const body: unknown = text ? JSON.parse(text) : undefined;
+    const body: unknown = text ? parsed(text) : undefined;
     return answer
       ? answer(url, { method: request.method, headers: request.headers, body })
       : new Response(null, { status: 404 });

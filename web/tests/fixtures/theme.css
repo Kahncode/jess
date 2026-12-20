@@ -24,3 +24,7 @@
 .item[data-state="done"] {
   animation: my-done 600ms ease-out;
 }
+
+.btn {
+  border-radius: 999px;
+}

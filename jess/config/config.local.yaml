@@ -13,3 +13,7 @@ database:
 # Passkeys made here are bound to localhost
 web:
   address: "http://localhost:5173"
+
+# The data folder (tech §1.13), as `uv run scripts/stack.py` prepares it: the user's theme is in its theme/
+data:
+  root: ".tmp/jess/data"

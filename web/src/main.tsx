@@ -4,12 +4,16 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 
+import { noteThemeOff } from "@/lib/theme";
 import { createAppRouter } from "@/router";
 import "@/styles/index.css";
 
 // The service worker caches the app shell. A new version takes over as soon as it is installed and reloads the page
 // (vite.config.ts, registerType "autoUpdate"), so nobody has to clear anything.
 void registerSW({ immediate: true });
+
+// `?theme=off` in the address leaves the user's theme out of this tab (tech §1.19)
+noteThemeOff();
 
 const root = document.getElementById("root");
 if (!root) {
