@@ -1,6 +1,8 @@
 """
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
+Items and their side tables are in `jess.db.item_models`, the tables later milestones fill in
+`jess.db.planning_models`.
 Every table of user data has a `user_id`, protected by row-level security (`jess.db.user`). The ones commands write are
 recorded by the command layer's trigger (`jess.commands`); the rest are listed in `jess.db.user.BOOKKEEPING_TABLES`.
 """
@@ -30,8 +32,37 @@ from sqlalchemy.orm import Mapped, mapped_column
 # The tables of signing in are in their own module; imported here, so `Base.metadata` holds every table
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
+from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
+from jess.db.planning_models import ItemWindow, Measure, MeasureReading, PlannedBlock
 
-__all__ = ["NAMING_CONVENTION", "Base", "Passkey", "PasskeyChallenge", "SetupCode", "SignInSession"]
+__all__ = [
+    "NAMING_CONVENTION",
+    "Base",
+    "BodyRevision",
+    "Change",
+    "ChangeSet",
+    "IdempotencyKey",
+    "Item",
+    "ItemEvent",
+    "ItemLabel",
+    "ItemLink",
+    "ItemWindow",
+    "Label",
+    "Measure",
+    "MeasureReading",
+    "Passkey",
+    "PasskeyChallenge",
+    "PlannedBlock",
+    "SetupCode",
+    "Shortcut",
+    "SignInSession",
+    "Space",
+    "UpdatePause",
+    "User",
+    "UserSettings",
+    "WaitingOn",
+    "WorkerTick",
+]
 
 
 class WorkerTick(Base):

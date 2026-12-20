@@ -14,11 +14,14 @@ import psycopg
 import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api import idempotency
 from jess.commands import COMMANDS, Actor, execute, undo
-from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, record_failure
+from jess.commands.items.create import example_item
+from jess.commands.items.log import EntryKind, write_to_log
+from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
 from jess.commands.spaces import CreateSpace, list_spaces
 from jess.db.database import Database
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user
@@ -35,6 +38,18 @@ USER_TABLES: LiteralString = """
 RECORDED_TABLES: LiteralString = """
     SELECT c.relname::text FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE t.tgname = 'record_change'
 """
+PLANNING_ROWS: list[LiteralString] = [
+    "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
+    (
+        "INSERT INTO measure_readings (id, user_id, measure_id, value, read_at)"
+        " SELECT uuidv7(), jess_user_id(), id, 6.5, now() FROM measures"
+    ),
+    (
+        "INSERT INTO item_windows (id, user_id, item_id, weekday, starts, ends)"
+        " VALUES (uuidv7(), jess_user_id(), :item, 0, '07:00', '09:00')"
+    ),
+    "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
+]
 KEYS: LiteralString = """
     SELECT a.attname::text FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
     WHERE i.indrelid = %s::regclass AND i.indisprimary
@@ -49,9 +64,19 @@ async def fill(session: AsyncSession) -> None:
     assert undone.change_set_id is not None
     await undo(session, undone.change_set_id, actor=Actor.YOU)
     await record_failure(session, actor=Actor.JESS, summary="Couldn't read a calendar", failure="Signed out")
+    item = await example_item(session, "Run 10 km")
+    await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
+    await fill_planning_tables(session, item.id)
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)
+
+
+async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:
+    """A row in each table no command writes yet (M2 and later), written as a command would."""
+    async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Planned")):
+        for statement in PLANNING_ROWS:
+            await session.execute(text(statement), {"item": item_id})
 
 
 def _tables(connection: psycopg.Connection, query: LiteralString) -> set[str]:

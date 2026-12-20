@@ -1,0 +1,181 @@
+"""
+Lists of items: filtered, sorted and paged, each with its labels and, when it has items under it, its progress.
+
+A page takes a fixed number of queries, however many items it holds: labels and progress are read for the whole page.
+"""
+
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from enum import StrEnum
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import ColumnElement, Select, case, exists, func, literal, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute, aliased
+
+from jess.commands.items.common import OPEN_STATUSES, ItemFields, Owner, Priority, Status, subtree
+from jess.commands.items.labels import LabelView
+from jess.db.models import Item, ItemLabel, ItemLink, Label
+
+DEFAULT_STATUSES = tuple(status for status in Status if status != Status.DROPPED)
+
+
+class Progress(BaseModel):
+    """
+    Progress against the known work under an item: its leaves, the items with nothing under them, but dropped ones.
+
+    Finite projects show done against total, and their estimates; ongoing ones show what was done lately. Work added
+    lately shows the backlog growing.
+    """
+
+    done: int
+    total: int
+    # Items under it, at any depth, neither done nor dropped
+    open: int
+    estimate_done_min: int
+    estimate_total_min: int
+    done_last_7_days: int
+    done_last_30_days: int
+    added_last_7_days: int
+
+
+class ItemSummary(ItemFields):
+    labels: list[LabelView]
+    # None when nothing is under it
+    progress: Progress | None
+
+
+class Sort(StrEnum):
+    CREATED = "created"
+    DUE = "due"
+    PRIORITY = "priority"
+    TITLE = "title"
+
+
+@dataclass(frozen=True)
+class ItemFilter:
+    space_id: UUID | None = None
+    # Everything under the project, at any depth
+    project_id: UUID | None = None
+    label_id: UUID | None = None
+    owner: Owner | None = None
+    # None: every status but dropped
+    statuses: tuple[Status, ...] | None = None
+    due_before: date | None = None
+    due_after: date | None = None
+    # What serves the goal, and everything under it
+    goal_id: UUID | None = None
+
+
+@dataclass(frozen=True)
+class ItemPage:
+    items: list[ItemSummary]
+    # The offset of the next page, None on the last
+    next_offset: int | None
+
+
+_PRIORITY_ORDER = case({p.value: rank for rank, p in enumerate(Priority)}, value=Item.priority, else_=len(Priority))
+_ORDER: dict[Sort, tuple[ColumnElement[Any] | InstrumentedAttribute[Any], ...]] = {
+    Sort.CREATED: (Item.id,),
+    Sort.DUE: (Item.due.asc().nulls_last(), Item.id),
+    Sort.PRIORITY: (_PRIORITY_ORDER, Item.id),
+    Sort.TITLE: (func.lower(Item.title), Item.id),
+}
+
+
+def _conditions(where: ItemFilter) -> list[ColumnElement[bool]]:
+    found: list[ColumnElement[bool]] = [Item.status.in_(where.statuses or DEFAULT_STATUSES)]
+    if where.space_id is not None:
+        found.append(Item.space_id == where.space_id)
+    if where.project_id is not None:
+        found.append(Item.id.in_(subtree(where.project_id)) & (Item.id != where.project_id))
+    if where.label_id is not None:
+        found.append(Item.id.in_(select(ItemLabel.item_id).where(ItemLabel.label_id == where.label_id)))
+    if where.owner is not None:
+        found.append(Item.owner == where.owner)
+    if where.due_before is not None:
+        found.append(Item.due <= where.due_before)
+    if where.due_after is not None:
+        found.append(Item.due >= where.due_after)
+    if where.goal_id is not None:
+        serving = select(ItemLink.from_item_id).where(ItemLink.kind == "serves", ItemLink.to_item_id == where.goal_id)
+        found.append(Item.id.in_(subtree(serving)))
+    return found
+
+
+async def list_items(
+    session: AsyncSession, where: ItemFilter, *, sort: Sort = Sort.CREATED, offset: int = 0, limit: int = 100
+) -> ItemPage:
+    query = select(Item).where(*_conditions(where)).order_by(*_ORDER[sort]).offset(offset).limit(limit + 1)
+    rows = list((await session.execute(query)).scalars())
+    page, more = rows[:limit], len(rows) > limit
+    return ItemPage(await summaries(session, page), offset + limit if more else None)
+
+
+async def summaries(session: AsyncSession, items: Sequence[Item]) -> list[ItemSummary]:
+    ids = [item.id for item in items]
+    labels, progress = await labels_of(session, ids), await progress_of(session, ids)
+    return [
+        ItemSummary.model_validate(
+            ItemFields.model_validate(item, from_attributes=True).model_dump()
+            | {"labels": labels.get(item.id, []), "progress": progress.get(item.id)}
+        )
+        for item in items
+    ]
+
+
+async def labels_of(session: AsyncSession, item_ids: Sequence[UUID]) -> dict[UUID, list[LabelView]]:
+    query = (
+        select(ItemLabel.item_id, Label)
+        .join(Label, Label.id == ItemLabel.label_id)
+        .where(ItemLabel.item_id.in_(item_ids))
+        .order_by(func.lower(Label.name))
+    )
+    found: dict[UUID, list[LabelView]] = defaultdict(list)
+    for item_id, label in await session.execute(query):
+        found[item_id].append(LabelView.model_validate(label, from_attributes=True))
+    return found
+
+
+def _progress_query(item_ids: Sequence[UUID]) -> Select:
+    tree = select(Item.parent_id.label("root"), Item.id).where(Item.parent_id.in_(item_ids))
+    tree = tree.cte("tree", recursive=True)
+    child = aliased(Item)
+    tree = tree.union_all(select(tree.c.root, child.id).where(child.parent_id == tree.c.id))
+    item, under = aliased(Item), aliased(Item)
+    leaf = ~exists().where(under.parent_id == item.id) & (item.status != Status.DROPPED)
+    done = leaf & (item.status == Status.DONE)
+    now = func.now()
+
+    def number(condition: ColumnElement[bool]) -> ColumnElement[int]:
+        return func.count().filter(condition)
+
+    def minutes(condition: ColumnElement[bool]) -> ColumnElement[int]:
+        return func.coalesce(func.sum(item.estimate_min).filter(condition), 0)
+
+    return (
+        select(
+            tree.c.root,
+            number(done),
+            number(leaf),
+            number(item.status.in_(OPEN_STATUSES)),
+            minutes(done),
+            minutes(leaf),
+            number(done & (item.done_at > now - literal(timedelta(days=7)))),
+            number(done & (item.done_at > now - literal(timedelta(days=30)))),
+            number(leaf & (item.created_at > now - literal(timedelta(days=7)))),
+        )
+        .join(item, item.id == tree.c.id)
+        .group_by(tree.c.root)
+    )
+
+
+async def progress_of(session: AsyncSession, item_ids: Sequence[UUID]) -> dict[UUID, Progress]:
+    """The progress of each of these items that has items under it, in one query."""
+    names = list(Progress.model_fields)
+    rows = await session.execute(_progress_query(item_ids))
+    return {root: Progress(**dict(zip(names, values, strict=True))) for root, *values in rows}

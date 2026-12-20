@@ -5,8 +5,8 @@ A passkey keeps only its public half. Removing one removes its sessions with it,
 (`jess_keep_one_passkey`). The setup code is one row, its hash only, which the app account reaches only through two
 functions; challenges are used once.
 
-Revision ID: 0004
-Revises: 0003
+Revision ID: 0006
+Revises: 0005
 Create Date: 2026-12-20
 """
 
@@ -19,12 +19,12 @@ from sqlalchemy.dialects import postgresql
 
 from jess.migrations.user_data import APP_ROLE, protect_user_rows
 
-revision: str = "0004"
-down_revision: str | None = "0003"
+revision: str = "0006"
+down_revision: str | None = "0005"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-FUNCTIONS = Path(__file__).parents[1] / "sql" / "0004_functions.sql"
+FUNCTIONS = Path(__file__).parents[1] / "sql" / "0006_functions.sql"
 
 
 def _run_sql_script(sql: str) -> None:

@@ -10,11 +10,15 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import exists, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.changes import ChangedSince, changed_since, read_changes, restore
 from jess.commands.layer import Actor, ChangeSetRow, CommandError, NotFoundError, recording
 from jess.db.models import ChangeSet
+
+# The tables whose rows make the shape of the items, parents and `blocks` links, under the user's tree lock
+TREE_TABLES = frozenset({"items", "item_links"})
 
 
 class ChangeSetNotFoundError(NotFoundError):
@@ -34,6 +38,15 @@ class AlreadyUndoneError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("This was undone already")
+
+
+class ConflictsError(CommandError):
+    """The database refused the old values: something written since depends on them, or took their place."""
+
+    code = "conflicts"
+
+    def __init__(self) -> None:
+        super().__init__("This can't be undone: something done since depends on it")
 
 
 class ChangedSinceError(CommandError):
@@ -72,6 +85,10 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor) -> U
     if (await session.execute(select(exists().where(ChangeSet.undoes == change_set_id)))).scalar_one():
         raise AlreadyUndoneError
     changes = (await read_changes(session, [change_set_id])).get(change_set_id, [])
+    if any(change.table_name in TREE_TABLES for change in changes):
+        # Before the rows: the parent and `blocks` loop checks take this lock too, so taken after the rows it would wait
+        # in the reverse order of a command changing the tree, and deadlock with it
+        await session.execute(text("SELECT jess_lock_item_tree()"))
     if changed := await changed_since(session, changes, lock=True):
         raise ChangedSinceError(changed)
     row = ChangeSetRow(
@@ -81,8 +98,11 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor) -> U
         space_id=original.space_id,
         undoes=change_set_id,
     )
-    async with recording(session, row):
-        # Newest first, so a row is removed before the one it depends on
-        for change in reversed(changes):
-            await restore(session, change)
+    try:
+        async with recording(session, row):
+            # Newest first, so a row is removed before the one it depends on
+            for change in reversed(changes):
+                await restore(session, change)
+    except IntegrityError as error:
+        raise ConflictsError from error
     return row.id
