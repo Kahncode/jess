@@ -1,0 +1,19 @@
+/* The mockups' page: fonts, type and layout helpers. The app has its own, in web/src/styles/index.css. */
+@font-face { font-family: Besley; src: url(../assets/besley.woff2) format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "Source Sans 3"; src: url(../assets/source-sans-3.woff2) format("woff2"); font-weight: 200 900; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 var(--text-body) var(--font-body); }
+p { margin: 0; }
+h1, h2, h3 { font-family: var(--font-heading); font-weight: 600; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+h1 { font-size: 30px; line-height: 36px; }
+h2 { font-size: 20px; line-height: 28px; }
+h3 { font-size: 17px; line-height: 24px; }
+:focus-visible { outline: 3px solid color-mix(in oklab, var(--accent) 50%, transparent); outline-offset: 1px; }
+
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.grow { flex: 1; min-width: 0; }
+.rel { position: relative; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

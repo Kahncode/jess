@@ -1,26 +1,28 @@
 # Design system
 
-The rules for how Jess looks and moves. Read this before designing, planning or changing any UI. See it working, in both modes, in `web/design/index.html` (open it from disk).
+The rules for how Jess looks and moves. Read this before designing, planning or changing any UI. See it working, in both modes, in the component gallery: `pnpm --dir web dev`, then <http://localhost:5173/gallery> (development builds only).
 
 | File | What it is |
 | --- | --- |
 | `DESIGN.md` | This file: the rules and their reasons |
 | [tokens.json](../../web/design/tokens.json) | Every value, light and dark: the one source |
-| [index.html](../../web/design/index.html) | The preview: every value, component and pencil moment. Generated |
-| [mockups.html](../../web/design/mockups.html) | The core screens, desktop and phone, with their states. Generated from `src/mockups/` |
-| [src/](../../web/design/src/) | What the preview is made of. `components.css`, `pencil.js` and `moments.js` are the reference for the front end |
+| [components.css](../../web/src/styles/components.css) | The components' look, plain CSS: the one source, for the app and the mockups |
+| [web/src/components/](../../web/src/components/) | The components in React, the icons ([icons.svg](../../web/src/components/icons.svg)) and one icon per action ([actions.ts](../../web/src/components/actions.ts)) |
+| [web/src/pencil/](../../web/src/pencil/) | The pencil and its moments |
+| [web/src/gallery/](../../web/src/gallery/) | The gallery: every component and state, every pencil moment, colors, type and measured contrast, in both modes, at phone width and with reduced motion. Development builds only |
+| [mockups.html](../../web/design/mockups.html) | The core screens, desktop and phone, with their states: the reference for the screens. Generated from `components.css` and `src/` |
 | `web/design/tokens.css` | The tokens as CSS variables, for the app to import. Generated |
 | [icons/](../../web/design/icons/) | The app icons. Generated |
-| [design_system.py](../../scripts/design_system.py) | Writes `index.html`, `mockups.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low |
+| [design_system.py](../../scripts/design_system.py) | Writes `mockups.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low |
 
-**To change something:** edit `tokens.json` or `src/`, run `uv run scripts/design_system.py`, and look at the preview in both modes. A new component or variant goes into the preview in the same change as the code.
+**To change something:** edit `tokens.json` or `components.css`, run `uv run scripts/design_system.py`, and look at the gallery in both modes. A new component or variant goes into the gallery in the same change as the code.
 
 **Where it comes from:** fact's design system (`docs/web/design/DESIGN.md` in the fact repository). Jess keeps its structure: one accent, flat bordered surfaces, one radius, the spacing scale, the status colors and the pencil. The paper, the fonts, the sizes and the motion are Jess's own (D43 to D45 in [decisions.md](../spec/decisions.md)). The voice is in [voice.md](../brand/voice.md).
 
 ## Principles
 
 1. **One warm thing on cool paper.** Terracotta is the only accent. Every other color means a state.
-2. **One component per meaning.** Reuse before adding. A new variant goes into the component and the preview, never a one-off in a page.
+2. **One component per meaning.** Reuse before adding. A new variant goes into the component and the gallery, never a one-off in a page.
 3. **Only the named values in code.** No raw colors, no spacing off the scale.
 4. **Finishing feels good.** The pencil marks what you did: ticked, struck, chosen, dropped.
 5. **Serious things stay still.** Approvals, failures and dense text have no pencil and no bounce.
@@ -81,17 +83,17 @@ Today shows only what must be decided today. Everything else waits under "Can wa
 | Component | Rule |
 | --- | --- |
 | Button | `primary`: one per screen. Plain: the usual action. `delete`: outlined brick. `final`: filled brick, only in the confirmation of something that can't be undone. Labels are verbs |
-| Icons on buttons | Every button has an icon before its label, one per meaning, from one list: `ACTION_ICONS` in [actions.js](../../web/design/src/actions.js). Never two icons for one action, or one icon for two. A button that shows a value ("07:00", "€30 a month") has none |
+| Icons on buttons | Every button has an icon before its label, one per meaning, from one list: `ACTION_ICONS` in [actions.ts](../../web/src/components/actions.ts). A button is told its action; it never guesses it from its label. Never two icons for one action, or one icon for two. A button that shows a value ("07:00", "€30 a month") has none |
 | Decision card | Question, one line of why, the options, the decide-by time. One tap on an option is the answer; the next question opens. Templates: choose, approve, confirm, fill in |
 | Undo line | What just happened, with Undo: "Sending to Marta in 10 s". One at a time, at the bottom |
-| Approval card | The ink frame with an ink title bar, facts as a list, then plain buttons: one tap, no pencil. **The frame is reserved** for cards that code builds from a real action. Nothing that renders model text or outside content may use it, so that text can't pass for an approval. The one exception is the content being approved, such as an email's text: it is quoted on sunken paper, inside the frame |
+| Approval card | The ink frame with an ink title bar, facts as a list, then plain buttons: one tap, no pencil. **The frame is reserved** for cards that code builds from a real action: only `ApprovalCard` may use the `approval` class (`web/tests/rules.test.ts`). Nothing that renders model text or outside content may use it, so that text can't pass for an approval. The one exception is the content being approved, such as an email's text: it is quoted on sunken paper, inside the frame |
 | Outside content | On sunken paper with its source. Never in Jess's voice or styling |
 | Item row | Checkbox, time, name and note, duration. The next open item's time is circled |
 | Fact confidence | Said by you: no mark. Worked out: dashed underline. Claimed by a source: dotted. Always with the words |
 | Week blocks | Google events: their own color as a 20% tint, with normal text. Jess's blocks: a terracotta outline. Travel: hatched. Windows: a faint band. Time off: the whole day sunken |
 | Secret field | Shows when it was saved, and Replace. The value never comes back |
 | Chat | Your message on sunken paper, Jess's as plain text. "Show work" is closed |
-| Others | In the preview: capture review, connections, budget meter, notification, undo, space switcher, chips, timeline graph, stop controls |
+| Others | In the gallery: capture review, connections, budget meter, notification, undo, space switcher, chips, timeline graph, stop controls |
 
 ## Motion
 
@@ -121,14 +123,14 @@ Rules:
 - **The list doesn't move under the finger.** A ticked item stays where it is.
 - **Pencil never hides what you need to read.** It may cover only what is done, dropped or on its way out. This is why progress is tally marks and not a shaded bar.
 - **Never on** approvals, failures, warnings, briefings, tables or the week grid.
-- **Reduced motion:** every mark appears finished.
+- **Reduced motion:** every mark appears finished. The device's setting, or `data-motion="reduced"` on the root element (the gallery's switch).
 - **Sound** (a pencil scratch) is off by default. Phones that can vibrate give a short tap.
 
 ## Themes
 
 A user can replace this look with their own CSS ([features §23](../spec/features/09-views-and-channels.md), [tech §1.19](../spec/technical/01-backbone.md)). The rules in this file are for Jess's own interface; a theme may break any of them. To keep themes practical to write, the front end follows these:
 
-- **Tokens are named for their role, never their value:** `accent`, not `terracotta`. Every color, font, size and duration in a component comes from a token, including the durations and easings JavaScript uses.
+- **Tokens are named for their role, never their value:** `accent`, not `terracotta`. Every color, font, size and duration in a component comes from a token, including the durations and easings JavaScript uses: the pencil reads them when it draws. `web/tests/rules.test.ts` fails on a raw color, font, duration or easing in the components' CSS or code.
 - **Class names are readable and stable** (`.btn`, `.item`, `.approval`), never hashed. State is in attributes (`aria-pressed`, `data-state="done"`), so CSS can style it.
 - **All of Jess's CSS is in cascade layers**, tokens and Tailwind's utilities included, so any theme rule wins.
 - **Tailwind's utilities are for layout inside a page. A component's look is in its own class**, in plain CSS, so a theme has a name to style.
@@ -147,20 +149,7 @@ A generated image is a **source** and is never shipped. It has three colors: a f
 
 So one image follows the mode and the user's theme, and a change of accent needs no new image.
 
-**The code exists in fact; bring it over when the front end starts (M0 or M1), don't rewrite it:**
-
-| In the fact repository | What it does |
-| --- | --- |
-| `scripts/pencil_masks.py`, `scripts/tests/test_pencil_masks.py` | Makes the masks, cropped to the drawing. `--check` for CI, `--hook` for pre-commit |
-| `web/src/components/pencil-image.tsx`, `web/src/lib/pencil.ts` | `PencilImage`: two stacked elements using CSS `mask-image` |
-| `docs/spec/20-site.md`, Illustrations | The reasons and the rules |
-
-What changes for Jess:
-
-- The output folders: Jess has one app and no site.
-- `PencilImage` fills the accent with `--accent` in place of `--sage`.
-- Sources move out of `docs/` to `brand/pencil/`, starting with [logomark.jpg](../brand/mockups/logomark.jpg). The script already handles that image as it is; the preview's two masks in `web/design/assets/` were made with it.
-- `ACCENT_SPAN`: consider 0.5 in place of 0.7. At 0.7, a pale green left blotches in two of fact's masks; at 0.5 both came out solid.
+**How:** each source is `brand/pencil/<name>.jpg` (or `.png`), starting with [logo.jpg](../../brand/pencil/logo.jpg). [pencil_masks.py](../../scripts/pencil_masks.py) writes its two masks, cropped to the drawing, to `web/design/assets/`, where the app and the mockups read them; `--check` fails in CI when one is missing, stale or orphaned, and the pre-commit hook writes them. `PencilImage` ([pencil-image.tsx](../../web/src/components/pencil-image.tsx)) stacks two elements masked by them, filled with `--accent` and `--ink`. The code comes from fact; for Jess it has one output folder and fills the accent with `--accent`, and `ACCENT_SPAN` is 0.5, so a pale green leaves no blotches.
 
 The prompts are in [image-prompts.md](../brand/image-prompts.md).
 

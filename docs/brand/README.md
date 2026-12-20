@@ -9,7 +9,7 @@ Who Jess is, how it talks and how it should look.
 | [modules/90_SYNTHESIS.md](modules/90_SYNTHESIS.md) | The brandbook, including the brief for the logo and the color |
 | [image-prompts.md](image-prompts.md) | The prompts for the pencil images, starting with the logo |
 | [mockups/header.html](mockups/header.html) | Logo and accent mockup: open it in a browser, switch accent and theme |
-| [mockups/logomark.jpg](mockups/logomark.jpg) | The logo as generated, in sage; never shown as is ([DESIGN.md](../design/DESIGN.md)) |
+| [brand/pencil/logo.jpg](../../brand/pencil/logo.jpg) | The logo as generated, in sage: the source of its masks, never shown as is ([DESIGN.md](../design/DESIGN.md)) |
 | [mockups/today.png](mockups/today.png) | The picture in the README: the Today mockup |
 | [modules/](modules/) | The discovery interview: the founder's words under Raw, the interpretation under Synthesis |
 | [state.json](state.json) | Where the interview stands |

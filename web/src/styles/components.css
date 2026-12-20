@@ -1,27 +1,18 @@
-/* Jess's components, as the preview shows them. The rules are in docs/design/DESIGN.md. */
-@font-face { font-family: Besley; src: url(../assets/besley.woff2) format("woff2"); font-weight: 400 900; }
-@font-face { font-family: "Source Sans 3"; src: url(../assets/source-sans-3.woff2) format("woff2"); font-weight: 200 900; }
+/*
+ * Jess's components: their look, one readable class each. The rules are in docs/design/DESIGN.md.
+ *
+ * The one source: the app imports it into the `components` layer (index.css), and scripts/design_system.py puts it in
+ * mockups.html as it is. State is in attributes (aria-pressed, aria-current, data-state), so a theme can style it.
+ * Only tokens: no raw color, font or duration (web/tests/rules.test.ts).
+ */
 
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 var(--text-body) var(--font-body); }
-p { margin: 0; }
-
-/* Type */
-h1, h2, h3, .word { font-family: var(--font-heading); font-weight: 600; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
-h1 { font-size: 30px; line-height: 36px; }
-h2 { font-size: 20px; line-height: 28px; }
-h3 { font-size: 17px; line-height: 24px; }
-.word { font-size: 25px; line-height: 32px; }
+/* Text */
+.wordmark { font: 600 25px/32px var(--font-heading); letter-spacing: -0.01em; }
 .small { font-size: 14px; line-height: 20px; }
 .muted { color: var(--ink-muted); }
 .num { font-variant-numeric: tabular-nums; }
 .code { font-family: var(--font-code); font-size: 13px; line-height: 20px; }
-
-/* Layout helpers */
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.col { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.grow { flex: 1; min-width: 0; }
-.rel { position: relative; }
+.label { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ink-muted); }
 .icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* Buttons */
@@ -32,17 +23,17 @@ h3 { font-size: 17px; line-height: 24px; }
 .btn.delete { color: var(--status-failed); border-color: color-mix(in oklab, var(--status-failed) 45%, transparent); }
 .btn.final { background: var(--status-failed); color: var(--on-failed); border-color: transparent; }
 .btn.sm { height: var(--control-small); padding: 0 10px; font-size: 14px; }
-.btn, .opt, .check { transition: background var(--motion-color), border-color var(--motion-color), transform 280ms var(--ease-spring); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn, .opt, .check { transition: background var(--motion-color), border-color var(--motion-color), transform var(--motion-press) var(--ease-spring); }
 .btn:active, .opt:active { transform: scale(0.96); }
 .check:active { transform: scale(0.8); }
-:focus-visible { outline: 3px solid color-mix(in oklab, var(--accent) 50%, transparent); outline-offset: 1px; }
 
 /* Fields */
 .field { position: relative; height: var(--control); border: 1px solid var(--line); background: var(--paper-sunken); border-radius: var(--radius); padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--ink-muted); min-width: 0; }
 .field input { font: inherit; color: var(--ink); background: none; border: 0; outline: 0; flex: 1; min-width: 0; padding: 0; height: 100%; }
 .field input::placeholder { color: var(--ink-muted); opacity: 1; }
 .field:focus-within { background: var(--paper-raised); border-color: var(--ink-muted); }
-.label { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ink-muted); }
+.field.secret { padding-right: 4px; }
 
 /* Surfaces */
 .card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
@@ -58,9 +49,10 @@ h3 { font-size: 17px; line-height: 24px; }
 .count { font-weight: 700; font-size: 13px; line-height: 20px; min-width: 20px; padding: 0 5px; border-radius: var(--radius); text-align: center; display: inline-block; margin-left: 6px; background: color-mix(in oklab, var(--status-soon) 42%, var(--paper)); color: var(--ink); }
 .seg { display: inline-flex; flex-wrap: wrap; background: var(--paper-sunken); border-radius: var(--radius); padding: 3px; gap: 2px; }
 .seg button { font: 500 14px/1 var(--font-body); border: 0; background: none; color: var(--ink-muted); border-radius: var(--radius-mark); height: 28px; padding: 0 10px; cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--paper-raised); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
+.seg button[aria-pressed="true"] { background: var(--paper-raised); color: var(--ink); box-shadow: var(--shadow-pressed); }
 .meter { height: 8px; border-radius: 4px; background: var(--paper-sunken); overflow: hidden; border: 1px solid var(--line); }
 .meter i { display: block; height: 100%; background: var(--ink-muted); }
+.empty { text-align: center; display: grid; justify-items: center; gap: 8px; padding: 24px 0; }
 
 /* Decisions: an option is a choice, not a button. The one primary button is the answer bar's. */
 .opts { display: grid; gap: 8px; }
@@ -74,10 +66,10 @@ h3 { font-size: 17px; line-height: 24px; }
 .undo-line { display: flex; gap: 12px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 8px 8px 8px 16px; }
 
 /* After a press, for one beat: the pressed one is marked, the others step back. */
-.picked > :not(.chosen) { opacity: 0.4; }
-.btn.chosen { background: var(--accent-soft); border-color: var(--accent-ink); color: var(--ink); }
+[data-answering] > :not([data-chosen]) { opacity: 0.4; }
+.btn[data-chosen] { background: var(--accent-soft); border-color: var(--accent-ink); color: var(--ink); }
 
-/* Approval: this frame is reserved. Nothing that renders model text or outside content may use it. */
+/* Approval: this frame is reserved. Nothing that renders model text or outside content may use it. No pencil, no bounce. */
 .approval { background: var(--paper-raised); border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
 .approval > * { padding: 12px 16px; }
 .approval .title { display: flex; gap: 8px; align-items: center; background: var(--ink); color: var(--paper); padding-block: 8px; font-weight: 600; }
@@ -86,39 +78,56 @@ h3 { font-size: 17px; line-height: 24px; }
 .approval dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .approval .warn { display: flex; gap: 10px; background: color-mix(in oklab, var(--status-soon) 15%, var(--paper-raised)); border-block: 1px solid color-mix(in oklab, var(--status-soon) 50%, transparent); }
 .approval .warn .icon { margin-top: 4px; }
-.approval .opt, .approval .opt:active { transform: none; transition: none; }
+.approval .quoted { background: var(--paper-sunken); border-radius: var(--radius); padding: 8px 12px; white-space: pre-line; }
+.approval .opt, .approval .opt:active, .approval .btn, .approval .btn:active { transform: none; transition: none; }
 .approval .opt[aria-pressed="true"] i { border: 5px solid var(--accent); }
 
 /* Items */
 .item { position: relative; display: grid; grid-template-columns: 24px 46px 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); min-height: var(--control); }
 .item:first-child { border-top: 0; }
-.item .name { transition: color 400ms; }
-.item.done .name { color: var(--ink-muted); }
+.item .name { transition: color var(--motion-fade); }
+.item[data-state="done"] .name { color: var(--ink-muted); }
 .check { width: 24px; height: 24px; border: 0; background: none; padding: 0; cursor: pointer; position: relative; border-radius: var(--radius-mark); z-index: 1; }
 .check::before { content: ""; position: absolute; inset: 4px; border: 1.5px solid var(--ink-muted); border-radius: var(--radius-mark); }
 .check::after { content: ""; position: absolute; inset: -10px; }
 .item:hover .check::before { border-color: var(--accent); border-width: 2px; }
 .travel { display: flex; gap: 12px; align-items: center; padding: 6px 10px 6px 36px; border-radius: var(--radius); }
-.hatch { background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--ink-muted) 26%, transparent) 0 1.5px, transparent 1.5px 7px); }
+.hatch { background-image: repeating-linear-gradient( 135deg, color-mix(in oklab, var(--ink-muted) 26%, transparent) 0 1.5px, transparent 1.5px 7px ); }
 .sure { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--ink-muted); }
 .sure.inferred { text-decoration-style: dashed; }
 .sure.claimed { text-decoration-style: dotted; }
 .sure.stated { text-decoration: none; }
 
-/* Pencil: strokes drawn by pencil.js */
+/* Chat: your message on sunken paper, Jess's as plain text, "Show work" closed */
+.me { justify-self: end; max-width: 80%; background: var(--paper-sunken); border-radius: var(--radius); padding: 10px 14px; }
+.work > summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
+
+/* Pencil: strokes drawn by the pencil's code */
 .pencil { position: absolute; overflow: visible; pointer-events: none; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; filter: url(#graphite); }
+.pencil.in-flow { position: static; }
 .dust { position: absolute; left: 0; top: 0; width: 3px; height: 3px; border-radius: 50%; background: var(--ink); pointer-events: none; z-index: 5; }
 .tally { position: relative; height: 24px; flex: none; }
 
-/* Header, tabs and logo */
+/* Header, tabs, the phone's navigation and the logo */
 .header { display: flex; background: var(--paper-raised); border-bottom: 1px solid var(--line); height: 88px; }
 .header .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 0 0 24px; }
+.header .top { display: flex; gap: 16px; align-items: center; padding-right: 24px; }
+.header .top .field { width: 380px; max-width: 50%; height: 36px; margin-left: auto; }
+.jess-menu { border: 0; background: none; padding: 0; cursor: pointer; display: block; border-radius: 50%; }
 .tabs { display: flex; gap: 24px; }
 .tabs a { position: relative; padding: 4px 0 10px; color: var(--ink-muted); white-space: nowrap; }
-.tabs a.on { color: var(--ink); font-weight: 600; }
+.tabs a[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.phone-nav { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--paper-raised); border-top: 1px solid var(--line); font-size: 13px; line-height: 16px; text-align: center; }
+.phone-nav a { padding: 8px 0 10px; color: var(--ink-muted); display: grid; justify-items: center; gap: 4px; }
+.phone-nav a[aria-current="page"] { color: var(--accent-ink); font-weight: 600; }
+.phone-nav .icon { width: 20px; height: 20px; }
 .logo { position: relative; flex: none; width: 72px; height: 72px; }
-.logo::before, .logo::after { content: ""; position: absolute; inset: 0; mask: url(../assets/logo-accent.webp) center / contain no-repeat; background: var(--accent); }
-.logo::after { mask-image: url(../assets/logo-line.webp); background: var(--ink); }
+.logo::before, .logo::after { content: ""; position: absolute; inset: 0; mask: url("../../design/assets/logo-accent.webp") center / contain no-repeat; background: var(--accent); }
+.logo::after { mask-image: url("../../design/assets/logo-line.webp"); background: var(--ink); }
+.pencil-image { position: relative; display: inline-block; flex: none; aspect-ratio: 1; user-select: none; }
+.pencil-image > span { position: absolute; inset: 0; mask: var(--mask) center / contain no-repeat; }
+.pencil-image > [data-layer="accent"] { background: var(--accent); }
+.pencil-image > [data-layer="line"] { background: var(--ink); }
 
 /* Week */
 .week { display: grid; grid-template-columns: 56px repeat(5, minmax(0, 1fr)); font-size: 14px; line-height: 18px; }
@@ -134,5 +143,3 @@ h3 { font-size: 17px; line-height: 24px; }
 .off { position: absolute; inset: 0; background: var(--paper-sunken); display: grid; place-content: center; text-align: center; color: var(--ink-muted); }
 .slack { height: 6px; background: var(--paper-sunken); border-radius: 3px; overflow: hidden; margin-top: 6px; }
 .slack i { display: block; height: 100%; background: var(--ink-muted); }
-
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

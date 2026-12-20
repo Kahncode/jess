@@ -20,7 +20,7 @@ What differs from the attached one: a larger round port at the ear, and thin cab
 The neck fades out in loose pencil lines. Nothing below it: no shoulders, no clothes. No real hair. Square image, no text.
 ```
 
-The result is [logomark.jpg](mockups/logomark.jpg).
+The result is [logo.jpg](../../brand/pencil/logo.jpg), the source of the logo's masks.
 
 ## Any other image
 

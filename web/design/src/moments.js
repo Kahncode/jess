@@ -1,8 +1,9 @@
-// What happens on each action, built from pencil.js. The list and its rules are in docs/design/DESIGN.md, Motion.
+// What happens on each action in the mockups, built from pencil.js. The app's own is web/src/pencil/moments.ts.
 
 /** Done: tick, strike, dust. Again: rubbed out. */
 function toggleDone(item) {
-  const check = item.querySelector('.check'), done = item.classList.toggle('done');
+  const check = item.querySelector('.check'), done = item.dataset.state !== 'done';
+  if (done) item.dataset.state = 'done'; else delete item.dataset.state;
   check.setAttribute('aria-pressed', done);
   if (!done) return rub(item, item.querySelectorAll('.pencil'));
   item.querySelectorAll('.next').forEach(n => n.remove());
@@ -36,12 +37,12 @@ function choose(option) {
 /** The beat of every answer, option or button alike: what you pressed is marked, then the question moves on. */
 async function answerBeat(pressed, ...leaving) {
   const group = pressed.closest('.opts') || pressed.parentNode;
-  group.classList.add('picked');
-  pressed.classList.add('chosen');
+  group.dataset.answering = '';
+  pressed.dataset.chosen = '';
   await wait(ms('answer-mark'));
   await Promise.all(leaving.filter(Boolean).map(e => animate(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: ms('answer-move'), easing: 'ease-in', fill: 'none' }).finished));
-  group.classList.remove('picked');
-  pressed.classList.remove('chosen');
+  delete group.dataset.answering;
+  delete pressed.dataset.chosen;
 }
 
 const arrive = element => animate(element, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: ms('answer-move'), easing: 'ease-out', fill: 'none' });
@@ -105,7 +106,7 @@ async function moveTime(host, from, gap, to) {
 
 /** Next up: the time of the next open task is circled. */
 function circleNext(list) {
-  const next = list.querySelector('.item:not(.done)'), old = list.querySelector('.next');
+  const next = list.querySelector('.item:not([data-state="done"])'), old = list.querySelector('.next');
   if (old && old.parentNode === next) return;
   if (old) rub(old.parentNode, [old]);
   if (next) circle(next, next.querySelector('.time'), 'next');

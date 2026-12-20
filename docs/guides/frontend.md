@@ -21,15 +21,19 @@ CI runs lint, typecheck, test and build in the `web` job, behind `ci-ok`.
 
 | Path | What it is |
 | --- | --- |
-| `web/design/` | The design system: `tokens.json` (the source), `tokens.css` (generated), the fonts and logo masks in `assets/`, the app icons in `icons/`. Written by `scripts/design_system.py` and `scripts/app_icons.py`, never by hand. ESLint and Prettier skip it |
+| `web/design/` | The design system: `tokens.json` (the source), `tokens.css` (generated), the fonts and pencil masks in `assets/`, the app icons in `icons/`, and `mockups.html` with its sources in `src/`. Written by `scripts/design_system.py`, `scripts/pencil_masks.py` and `scripts/app_icons.py`. ESLint and Prettier skip it |
 | `web/index.html` | The page. It loads `/mode.js` first, then the app |
 | `web/public/` | Copied to the build as it is: `mode.js` only |
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
 | `web/src/router.ts` | Every route, and the not-found screen |
 | `web/src/routes/` | One file per screen |
+| `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
+| `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
+| `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
 | `web/src/lib/` | Code with no UI, such as reading the API's readiness |
-| `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base and component styles |
-| `web/tests/` | Tests of the build and the page, not of one module: the built CSS, `mode.js` |
+| `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
+| `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
+| `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources |
 | `web/vite.config.ts` | Vite, the dev server's proxy, the manifest and the service worker, and Vitest |
 
 Imports use the `@/` alias for `web/src/`.
@@ -56,7 +60,7 @@ All of Jess's CSS is in cascade layers, so a user's theme, in none, overrides it
 | `tokens` | `web/design/tokens.css`, imported, never copied |
 | `theme` | Tailwind's theme variables (nearly empty: see below) |
 | `base` | Tailwind's preflight, then the body, headings, focus ring, and the reduced-motion rule |
-| `components` | A component's look, in a readable class: `.logo`, `.wordmark`, later `.btn`, `.approval` (D51) |
+| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51) |
 | `utilities` | Tailwind's utilities, for layout inside a page |
 
 Outside any layer: `@font-face` (a layer doesn't apply to it) and Tailwind's `@property` rules. `web/tests/styles.test.ts` builds the stylesheet and fails on any other rule outside a layer.
@@ -95,3 +99,12 @@ The testing rules of the run apply: a test earns its place. Vitest, with jsdom f
 - Logic with branches gets its own table of cases, beside its file: `src/lib/readiness.test.ts`.
 - Rules about the built output (layers, tokens) build it in the test: `web/tests/styles.test.ts`.
 - What serves the app is tested in Python: `tests/test_web_app.py`. CI also starts the image and fetches `/`, an app address and an unknown API address.
+
+## Components
+
+- **One look, one source.** A component's look is a readable class in `components.css`, state is in attributes (`aria-pressed`, `aria-current`, `data-state`), and Tailwind's utilities only lay things out. `mockups.html` is built from the same file.
+- **Data in, callbacks out.** A component takes typed, already formatted data and callbacks, and fetches nothing. A button is told its `action`, which gives its icon.
+- **The state first, the drawing after.** A tap changes the state at once; the pencil draws afterwards from `useDrawn`, and the next tap never waits. A component's `Marks` stops its timers and animations and removes its marks when it unmounts.
+- **Only tokens.** No raw color, font, duration or easing in `components.css`, `src/components/` or `src/pencil/`: a new value is a token first. `web/tests/rules.test.ts` checks it, and that only `ApprovalCard` uses the approval frame (D44).
+- **The gallery** (`/gallery`, development only) shows every component and state, every pencil moment, the colors, type and contrast, with switches for the mode, the phone's width and reduced motion. A new component or variant goes into it in the same change. `web/tests/build.test.ts` checks it isn't in a production build.
+- **Themes.** `web/tests/styles.test.ts` checks that an unlayered theme (`web/tests/fixtures/theme.css`) can change the colors and fonts, hide the pencil and animate a done item.

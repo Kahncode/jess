@@ -1,0 +1,83 @@
+// @vitest-environment node
+// Rules a reviewer can't keep by reading: the approval frame is the approval card's alone (D44), and the components'
+// CSS and code use only tokens for colors, fonts and durations, so a theme can change them (DESIGN.md, Themes).
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+const src = join(import.meta.dirname, "../src");
+
+function files(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) return files(path);
+    return /\.(tsx?|css)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
+  });
+}
+
+const name = (path: string) => relative(src, path).replaceAll("\\", "/");
+const read = (path: string) => readFileSync(path, "utf8");
+// Without comments and module paths: `import … from "@/components/approval"` names a file, not a class
+const code = (text: string) =>
+  text.replace(
+    /\/\*[\s\S]*?\*\/|^\s*\/\/.*$|\s\/\/ .*$|\bfrom\s+"[^"]*"|\bimport\("[^"]*"\)/gm,
+    "",
+  );
+
+describe("the approval frame", () => {
+  // The class as a word in any string, a selector or a class list: "approval", "card approval", `approval ${x}`
+  const uses = /(?<![\w-])approval(?![\w-])/;
+  const strings = /"[^"\n]*"|'[^'\n]*'|`[^`]*`/g;
+
+  it("is used by the approval card alone", () => {
+    const users = files(src)
+      .filter((path) => !path.endsWith(".css"))
+      .filter((path) => (code(read(path)).match(strings) ?? []).some((text) => uses.test(text)));
+    expect(users.map(name)).toEqual(["components/approval.tsx"]);
+  });
+
+  it("is styled in components.css only", () => {
+    const styled = files(src).filter(
+      (path) => path.endsWith(".css") && /\.approval(?![\w-])/.test(read(path)),
+    );
+    expect(styled.map(name)).toEqual(["styles/components.css"]);
+  });
+});
+
+// The components' own code: not the gallery, whose invented data has a calendar's own colors
+const COMPONENTS = files(src).filter((path) =>
+  /^(components|pencil)\/|^styles\/components\.css$/.test(name(path)),
+);
+
+const RAW: [string, RegExp][] = [
+  [
+    "a color",
+    /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab|lab|lch)\(|\b(white|black|red|green|blue|gray|grey)\b(?![\w-])/i,
+  ],
+  ["a duration", /\b\d+(\.\d+)?m?s\b(?![\w-])|\b(duration|delay)\s*:\s*\d/],
+  ["a timer's raw length", /setTimeout\([^,]+,\s*\d/],
+  ["an easing", /\b(ease|ease-in|ease-out|ease-in-out|linear)\b(?![\w-])|cubic-bezier\(/],
+];
+
+describe("the components' CSS and code", () => {
+  it.each(RAW)("hold no raw value for %s", (_, pattern) => {
+    const found = COMPONENTS.flatMap((path) =>
+      code(read(path))
+        .split("\n")
+        .filter((line) => pattern.test(line.replace(/var\(--[\w-]+\)/g, "")))
+        .map((line) => `${name(path)}: ${line.trim()}`),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("set fonts with their tokens only", () => {
+    const fonts = COMPONENTS.filter((path) => path.endsWith(".css")).flatMap((path) =>
+      [...read(path).matchAll(/font(-family)?\s*:\s*([^;]+);/g)]
+        .map((match) => match[2] ?? "")
+        .filter((value) => value !== "inherit" && !/var\(--font-[\w-]+\)$/.test(value.trim()))
+        .map((value) => `${name(path)}: ${value}`),
+    );
+    expect(fonts).toEqual([]);
+  });
+});

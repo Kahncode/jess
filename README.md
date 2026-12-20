@@ -36,7 +36,7 @@ If you can run a server and have more going on in life than work, fork it and ma
 - [How it will be built](docs/spec/technical/00-overview.md), with a glossary
 - [Why it is designed this way](docs/spec/decisions.md), and what was rejected
 - [What gets built when](docs/plan/00-implementation-plan.md)
-- [How it looks](docs/design/DESIGN.md) and [how it talks](docs/brand/voice.md). To click through the screens, download [mockups.html](web/design/mockups.html) and open it in a browser
+- [How it looks](docs/design/DESIGN.md) and [how it talks](docs/brand/voice.md). To click through the screens, download [mockups.html](web/design/mockups.html) and open it in a browser; every component and pencil moment is in the gallery, at `/gallery` of the web app in development
 - [Everything else](docs/README.md)
 
 ## License

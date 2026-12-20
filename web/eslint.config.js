@@ -38,6 +38,11 @@ export default defineConfig([
     rules: { "react/no-unstable-nested-components": "error" },
   },
   {
+    // The pencil builds SVG paths and CSS values from numbers: a number in a template is what it means there
+    files: ["src/pencil/**/*.ts"],
+    rules: { "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }] },
+  },
+  {
     files: ["eslint.config.js"],
     extends: [js.configs.recommended, prettier],
     languageOptions: { globals: globals.node },

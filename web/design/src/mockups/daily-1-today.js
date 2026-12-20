@@ -60,7 +60,7 @@
     const heading = host.querySelector('h2');
     let finished = false;
     const update = () => {
-      const items = host.querySelectorAll('.item').length, done = host.querySelectorAll('.item.done').length;
+      const items = host.querySelectorAll('.item').length, done = host.querySelectorAll('.item[data-state="done"]').length;
       host.querySelector('[data-count]').textContent = `${done} of ${items} done`;
       tally(host.querySelector('.tally'), done, items);
       circleNext(host);

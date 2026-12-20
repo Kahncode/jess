@@ -11,13 +11,10 @@
 .mock-stage { display: grid; gap: 32px; }
 .mock-stage[data-view="desktop"] .phone, .mock-stage[data-view="phone"] .app { display: none; }
 .app { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; max-width: 1440px; min-height: 800px; background: var(--paper); position: relative; }
-.app .header .top { display: flex; gap: 16px; align-items: center; padding-right: 24px; }
-.app .header .top .field { width: 380px; max-width: 50%; height: 36px; margin-left: auto; }
 .app > .body { padding: 24px; display: grid; gap: 24px; align-content: start; }
 .app > .body.narrow { max-width: 808px; margin: 0 auto; }
 .app > .body.full { padding: 0; }
 .phone .inside { position: relative; }
-.jess-menu { border: 0; background: none; padding: 0; cursor: pointer; display: block; border-radius: 50%; }
 .popover { position: absolute; z-index: var(--layer-dropdown); background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 6px; display: grid; min-width: 200px; }
 .popover a { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 10px; border-radius: var(--radius-mark); cursor: pointer; color: var(--ink); text-decoration: none; }
 .popover a:hover { background: var(--paper-sunken); }

@@ -35,7 +35,7 @@
   const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${names[i + 1]}">${step.skip || 'Skip for now'}</button>`);
   function page(state) {
     const i = names.indexOf(state), step = STEPS[i][1], next = names[i + 1];
-    return `<div class="j-setup ${step.wide ? 'wide' : ''}"><div class="row" style="gap:16px"><span class="word grow">jess</span><div class="tally" data-done="${i}" aria-hidden="true"></div><span class="small muted num">${i + 1} of ${names.length}</span></div>${step.html}
+    return `<div class="j-setup ${step.wide ? 'wide' : ''}"><div class="row" style="gap:16px"><span class="wordmark grow">jess</span><div class="tally" data-done="${i}" aria-hidden="true"></div><span class="small muted num">${i + 1} of ${names.length}</span></div>${step.html}
       <div class="j-end"><button class="btn primary" data-go="${next ? `onboarding:${next}` : 'today'}">${step.go}</button>${skipFor(step, i)}${step.skipNote ? `<span class="small muted">${step.skipNote}</span>` : ''}<span class="grow"></span>${i ? J.link('Back', `onboarding:${names[i - 1]}`) : ''}</div></div>`;
   }
   screen({
