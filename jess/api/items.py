@@ -157,7 +157,7 @@ async def change_parent(session: Session, item_id: UUID, body: Parent) -> Writte
 
 @router.put("/{item_id}/space", responses=REFUSED)
 async def move_to_space(session: Session, item_id: UUID, body: SpaceMove) -> Written[ItemView]:
-    """Refused with 409 `inside_parent` for an item with a parent: it stays in its parent's space."""
+    """Moves the item out of its parent, if it has one, in the same change set."""
     return await run(session, MoveToSpace(item_id=item_id, space_id=body.space_id))
 
 

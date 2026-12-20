@@ -163,11 +163,9 @@ export function MovePanel({ item, more }: { item: Detail; more: More }) {
       )
     : [];
   const alone = spaces.filter((s) => item.parent !== null || s.id !== item.space_id);
+  // One write, so one Undo: moving to a space takes the item out of its parent too
   const toSpace = (spaceId: string) => {
-    more.run(async (w) => {
-      if (item.parent !== null) await w.parent(item.id, null);
-      if (spaceId !== item.space_id) await w.space(item.id, spaceId);
-    });
+    more.run((w) => w.space(item.id, spaceId));
   };
   return (
     <div>

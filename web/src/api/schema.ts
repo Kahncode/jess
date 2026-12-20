@@ -361,7 +361,7 @@ export interface paths {
         get?: never;
         /**
          * Move To Space
-         * @description Refused with 409 `inside_parent` for an item with a parent: it stays in its parent's space.
+         * @description Moves the item out of its parent, if it has one, in the same change set.
          */
         put: operations["move_to_space_api_items__item_id__space_put"];
         post?: never;
