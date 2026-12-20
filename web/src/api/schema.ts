@@ -130,6 +130,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign Out Device
+         * @description Sign out a device, this one or another: its session ends at once, on the server.
+         */
+        delete: operations["sign_out_device_api_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -397,7 +417,7 @@ export interface paths {
         };
         /**
          * Get Labels
-         * @description Every label, in use, suggested or declined, by name.
+         * @description Every label, in use, suggested or declined, by name, with how many items carry it.
          */
         get: operations["get_labels_api_labels_get"];
         put?: never;
@@ -707,7 +727,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Spaces */
+        /**
+         * Get Spaces
+         * @description Every space, oldest first, with how many items of each kind it holds.
+         */
         get: operations["get_spaces_api_spaces_get"];
         put?: never;
         /** Create Space */
@@ -730,7 +753,9 @@ export interface paths {
         post?: never;
         /**
          * Remove Space
-         * @description Refused with 409 `space_not_empty` while anything is in the space.
+         * @description Remove a space; with `move_to`, after moving every item in it to that space, in one change set.
+         *
+         *     Refused with 409 `space_not_empty` while anything is still in it, and 409 `last_space` for the only one.
          */
         delete: operations["remove_space_api_spaces__space_id__delete"];
         options?: never;
@@ -1008,8 +1033,15 @@ export interface components {
             home_place?: string | null;
             /** Home Time Zone */
             home_time_zone?: string | null;
+            /**
+             * Keys Shown
+             * @default true
+             */
+            keys_shown: boolean;
             /** Locale */
             locale?: string | null;
+            /** Name */
+            name?: string | null;
             /** Region Override */
             region_override?: string | null;
             /** Shortcuts */
@@ -1318,6 +1350,32 @@ export interface components {
             version: string;
         };
         /**
+         * Holds
+         * @description How many items a space holds, by preset, finished and dropped ones included: what removing it would move.
+         */
+        Holds: {
+            /**
+             * Goals
+             * @default 0
+             */
+            goals: number;
+            /**
+             * Objectives
+             * @default 0
+             */
+            objectives: number;
+            /**
+             * Projects
+             * @default 0
+             */
+            projects: number;
+            /**
+             * Tasks
+             * @default 0
+             */
+            tasks: number;
+        };
+        /**
          * Inbox
          * @description The open cards by when they are needed, in the user's home time zone; the soonest first.
          */
@@ -1584,6 +1642,24 @@ export interface components {
              * Format: date-time
              */
             kept_at: string;
+        };
+        /** LabelListed */
+        LabelListed: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: number;
+            /** Name */
+            name: string;
+            state: components["schemas"]["LabelState"];
         };
         /**
          * LabelState
@@ -1906,8 +1982,15 @@ export interface components {
             home_place?: string | null;
             /** Home Time Zone */
             home_time_zone?: string | null;
+            /**
+             * Keys Shown
+             * @default true
+             */
+            keys_shown: boolean;
             /** Locale */
             locale?: string | null;
+            /** Name */
+            name?: string | null;
             /** Region Override */
             region_override?: string | null;
             /** Shortcuts */
@@ -1951,6 +2034,22 @@ export interface components {
          * @enum {string}
          */
         Sort: "created" | "due" | "priority" | "title";
+        /** SpaceListed */
+        SpaceListed: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            holds: components["schemas"]["Holds"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** SpaceMove */
         SpaceMove: {
             /**
@@ -2462,6 +2561,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceView"][];
+                };
+            };
+        };
+    };
+    sign_out_device_api_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3219,7 +3356,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LabelView"][];
+                    "application/json": components["schemas"]["LabelListed"][];
                 };
             };
         };
@@ -3926,7 +4063,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpaceView"][];
+                    "application/json": components["schemas"]["SpaceListed"][];
                 };
             };
         };
@@ -3980,7 +4117,9 @@ export interface operations {
     };
     remove_space_api_spaces__space_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                move_to?: string | null;
+            };
             header?: never;
             path: {
                 space_id: string;

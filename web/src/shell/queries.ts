@@ -12,7 +12,8 @@ export const settingsQuery = liveQuery({
 export const spacesQuery = liveQuery({
   queryKey: ["spaces"],
   queryFn: async () => dataOf(await api.GET("/api/spaces")),
-  tables: ["spaces"],
+  // What each holds changes with its items
+  tables: ["spaces", "items"],
 });
 
 // The theme's files are on disk, not in a table: every Keep writes a change set, which another device sees

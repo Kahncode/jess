@@ -5,8 +5,8 @@ Updates that ask first: the versions the updater offered, the results it reporte
 result and never changed: the app account only adds and reads rows. `jess_instance_user()` gives the admin API, which
 no sign-in session opens, the one user it acts for.
 
-Revision ID: 0009
-Revises: 0008
+Revision ID: 0010
+Revises: 0009
 Create Date: 2026-12-20
 """
 
@@ -25,8 +25,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0009"
-down_revision: str | None = "0008"
+revision: str = "0010"
+down_revision: str | None = "0009"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

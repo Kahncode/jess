@@ -12,6 +12,7 @@ import { PencilImage } from "@/components/pencil-image";
 import { Segmented } from "@/components/segmented";
 import { StopControls } from "@/components/stop";
 import { Chip, Command, Line, Lines, Meter, Warning } from "@/components/surfaces";
+import { Switch } from "@/components/switch";
 import { TimelineGraph } from "@/components/timeline";
 import { Week } from "@/components/week";
 import { CAPTURED, CONNECTIONS, DAY, STEPS, TABS, WEEK } from "@/gallery/data";
@@ -106,6 +107,7 @@ export function Lists() {
 /** Meters, notifications, statuses and the timeline. */
 export function States() {
   const [space, setSpace] = useState("all");
+  const [shown, setShown] = useState(true);
   return (
     <>
       <Part name="Budget meter">
@@ -144,7 +146,7 @@ export function States() {
           </div>
         </div>
       </Part>
-      <Part name="Warning, a command to run, lines and a link">
+      <Part name="Warning, a command to run, lines, square buttons, a switch and a link">
         <div className="card">
           <Warning>
             Five wrong codes, so that one no longer works. Run the command again for a new one.
@@ -161,6 +163,21 @@ export function States() {
               }
             />
             <Line main="Security key" note="Added 02/12/26, never used" />
+            <Line
+              main="Home"
+              end={
+                <>
+                  <span className="small muted num">6</span>
+                  <Button action="edit" small square aria-label="Rename Home" />
+                  <Button action="delete" small square aria-label="Remove Home" />
+                </>
+              }
+            />
+            <Line
+              main="Show keys on buttons"
+              note="On a computer only"
+              end={<Switch label="Show keys on buttons" on={shown} onChange={setShown} />}
+            />
           </Lines>
           <span>
             <LinkButton>Back</LinkButton>

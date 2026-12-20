@@ -136,6 +136,7 @@ class UserSettings(Base):
 
     __tablename__ = "settings"
     __table_args__ = (
+        CheckConstraint("name = btrim(name) AND length(name) BETWEEN 1 AND 100", name="name"),
         CheckConstraint("length(home_place) BETWEEN 1 AND 500", name="home_place"),
         CheckConstraint("length(home_time_zone) BETWEEN 1 AND 64", name="home_time_zone"),
         CheckConstraint("length(locale) BETWEEN 2 AND 35", name="locale"),
@@ -145,6 +146,7 @@ class UserSettings(Base):
     )
 
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
+    name: Mapped[str | None] = mapped_column(Text)
     home_place: Mapped[str | None] = mapped_column(Text)
     home_time_zone: Mapped[str | None] = mapped_column(Text)
     # The browser's language and the device's time zone, as the app last reported them
@@ -153,6 +155,8 @@ class UserSettings(Base):
     region_override: Mapped[str | None] = mapped_column(Text)
     theme_enabled: Mapped[bool] = mapped_column(Boolean)
     update_mode: Mapped[str] = mapped_column(Text)
+    # Keys shown on buttons, on a computer
+    keys_shown: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
 
 class Shortcut(Base):

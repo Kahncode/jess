@@ -70,7 +70,7 @@ The mockups decide the layout of each screen. Tabs: Today, Inbox, Week, Projects
 
 **A list beside a pane.** Inbox, Projects, Chats, Automations, Brain, Activity and Settings fill the window: a list on the left, the opened item beside it, each scrolling on its own. Something is always open, so nothing is a modal or a page to come back from. `j` and `k` move. Questions answer with `1` `2` `3`, approvals with `y` `e` `n`, so going fast through questions can't approve anything.
 
-**Keys work on every keyboard.** A letter is the one printed on the key. The digit row counts as digits even where digits need Shift, as on AZERTY. Every shortcut can be changed in Settings, Keys and formats; two actions can't share a key, so an approval can never take a question's key. Keys are shown on buttons on a computer, not on a phone.
+**Keys work on every keyboard.** A letter is the one printed on the key. The digit row counts as digits even where digits need Shift, as on AZERTY. Every shortcut can be changed in Settings, Keys and formats; two actions can't share a key, so an approval can never take a question's key. Keys are shown on buttons on a computer, not on a phone, unless Settings turns them off.
 
 **Dates, times and amounts are never written by hand.** One formatter writes them, in the browser's locale (D49).
 

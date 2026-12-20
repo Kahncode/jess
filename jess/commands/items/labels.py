@@ -41,6 +41,11 @@ class LabelView(BaseModel):
     created_at: datetime
 
 
+class LabelListed(LabelView):
+    # How many items carry it, finished and dropped ones included
+    items: int
+
+
 class LabelNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such label")
@@ -76,9 +81,15 @@ async def label_named(session: AsyncSession, name: str) -> Label:
     return (await session.execute(insert(Label).values(**values).returning(Label))).scalar_one()
 
 
-async def list_labels(session: AsyncSession) -> list[LabelView]:
-    rows = await session.execute(select(Label).order_by(func.lower(Label.name)))
-    return [_label_view(label) for label in rows.scalars()]
+async def list_labels(session: AsyncSession) -> list[LabelListed]:
+    counts = select(ItemLabel.label_id, func.count().label("number")).group_by(ItemLabel.label_id).subquery()
+    query = (
+        select(Label, func.coalesce(counts.c.number, 0))
+        .outerjoin(counts, counts.c.label_id == Label.id)
+        .order_by(func.lower(Label.name))
+    )
+    rows = await session.execute(query)
+    return [LabelListed(**_label_view(label).model_dump(), items=items) for label, items in rows.all()]
 
 
 class CreateLabel(Command[LabelView]):

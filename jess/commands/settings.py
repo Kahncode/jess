@@ -35,6 +35,7 @@ def _known_time_zone(value: str) -> str:
     return value
 
 
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 HomePlace = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 TimeZone = Annotated[str, AfterValidator(_known_time_zone)]
 # A BCP 47 language tag, as the browser reports it (`navigator.language`)
@@ -44,6 +45,7 @@ Action = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")]
 Key = Annotated[str, StringConstraints(min_length=1, max_length=32)]
 
 _LABELS = {
+    "name": "name",
     "home_place": "home place",
     "home_time_zone": "home time zone",
     "locale": "locale",
@@ -51,12 +53,14 @@ _LABELS = {
     "theme_enabled": "theme",
     "update_mode": "updates",
     "shortcuts": "shortcuts",
+    "keys_shown": "keys on buttons",
 }
 
 
 class SettingsView(BaseModel):
     """Every setting, with its default while the user never changed it. Off and asking are the safe positions."""
 
+    name: str | None = None
     home_place: str | None = None
     home_time_zone: str | None = None
     locale: str | None = None
@@ -66,6 +70,8 @@ class SettingsView(BaseModel):
     theme_enabled: bool = False
     update_mode: UpdateMode = UpdateMode.AUTO
     shortcuts: dict[str, str] = Field(default_factory=dict)
+    # Keys shown on buttons, on a computer
+    keys_shown: bool = True
 
 
 async def read_settings(session: AsyncSession) -> SettingsView:
@@ -81,6 +87,7 @@ class ChangeSettings(Command[SettingsView]):
     """Change the settings given; the others stay. `shortcuts`, when given, is the whole list of action → key."""
 
     command = "settings.change"
+    name: Name | None = None
     home_place: HomePlace | None = None
     home_time_zone: TimeZone | None = None
     locale: Locale | None = None
@@ -88,6 +95,7 @@ class ChangeSettings(Command[SettingsView]):
     theme_enabled: bool = False
     update_mode: UpdateMode = UpdateMode.AUTO
     shortcuts: dict[Action, Key] = Field(default_factory=dict)
+    keys_shown: bool = True
 
     @field_validator("shortcuts")
     @classmethod
@@ -114,12 +122,14 @@ class ChangeSettings(Command[SettingsView]):
             session, cls(theme_enabled=True, shortcuts={"items.new": "n", "inbox.open": "i"}), actor=Actor.YOU
         )
         return cls(
+            name="Alex",
             home_place="1 Example Street, Exampleton",
             home_time_zone="Europe/Paris",
             locale="fr-FR",
             region_override="FR",
             theme_enabled=False,
             update_mode=UpdateMode.ASK,
+            keys_shown=False,
             # inbox.open goes, items.new takes its key, items.done is new
             shortcuts={"items.new": "i", "items.done": "d"},
         )

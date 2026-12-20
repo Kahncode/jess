@@ -53,7 +53,7 @@ Jess's behaviour follows facets, not type names: measure → tracked (script whe
 
 - **A space separates accounts and rules**, nothing more. Realistically two: **Work** and **Personal**. A space has its own connected accounts (work Google vs personal Gmail, your Slack), its own windows and its own trust settings.
 - **Spaces keep things tidy, they are not walls.** Jess sees everything across spaces: one briefing, one plan, one search, one brain. Personal items are planned with personal accounts and rules, work items with work ones; views filter by space.
-- **A task is always in its project's space.** Moving a project to another space moves everything in it. Links such as "blocks" work across spaces. A space can be removed only once it's empty; Remove offers to move everything in it to another space, finished and dropped items included.
+- **A task is always in its project's space.** Moving a project to another space moves everything in it. Links such as "blocks" work across spaces. A space can be removed only once it's empty, and never the last one; Remove offers to move everything in it to another space, finished and dropped items included, and one undo brings back the space and what it held.
 - **Clients are projects** inside Work, not spaces. **Life areas** (home, couple, health, fashion) are **labels**.
 - **Labels come from you, or from Jess with your yes.** There is no list to fill in first:
   - **You** add a label on any item, by picking one or typing a new name. The life areas picked in onboarding are the first ones.

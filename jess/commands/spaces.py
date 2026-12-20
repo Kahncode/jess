@@ -1,4 +1,9 @@
-"""Spaces (features §4): create, rename, and remove one only once it is empty."""
+"""
+Spaces (features §4): create, rename, and remove one only once it is empty, and never the last.
+
+Removing one can first move everything in it to another space, in the same change set, so one undo brings back the
+space and what it held.
+"""
 
 import uuid
 from datetime import datetime
@@ -7,12 +12,12 @@ from uuid import UUID
 
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from pydantic import BaseModel, StringConstraints
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
-from jess.db.models import Space
+from jess.db.models import Item, Space
 from jess.db.user import require_user
 
 SpaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -32,6 +37,19 @@ class SpaceNameTakenError(CommandError):
         super().__init__(f'There is a space named "{name}" already')
 
 
+class Holds(BaseModel):
+    """How many items a space holds, by preset, finished and dropped ones included: what removing it would move."""
+
+    tasks: int = 0
+    projects: int = 0
+    goals: int = 0
+    objectives: int = 0
+
+
+class SpaceListed(SpaceView):
+    holds: Holds
+
+
 class SpaceNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such space")
@@ -44,13 +62,33 @@ class SpaceNotEmptyError(CommandError):
         super().__init__(f'The space "{name}" still holds something: move it to another space first')
 
 
+class LastSpaceError(CommandError):
+    code = "last_space"
+
+    def __init__(self) -> None:
+        super().__init__("This is your only space, so it stays")
+
+
 def _name_taken(error: IntegrityError) -> bool:
     return isinstance(error.orig, UniqueViolation) and error.orig.diag.constraint_name == _UNIQUE_NAME
 
 
-async def list_spaces(session: AsyncSession) -> list[SpaceView]:
+async def list_spaces(session: AsyncSession) -> list[SpaceListed]:
+    """Every space, oldest first, with what it holds."""
     rows = await session.execute(select(Space).order_by(Space.created_at, Space.id))
-    return [SpaceView.model_validate(space, from_attributes=True) for space in rows.scalars()]
+    counts = await session.execute(
+        select(Item.space_id, Item.preset, func.count()).group_by(Item.space_id, Item.preset)
+    )
+    holds: dict[UUID, dict[str, int]] = {}
+    for space_id, preset, number in counts.all():
+        holds.setdefault(space_id, {})[f"{preset}s"] = number
+    return [
+        SpaceListed(
+            **SpaceView.model_validate(space, from_attributes=True).model_dump(),
+            holds=Holds.model_validate(holds.get(space.id, {})),
+        )
+        for space in rows.scalars()
+    ]
 
 
 class CreateSpace(Command[SpaceView]):
@@ -99,15 +137,34 @@ class RenameSpace(Command[SpaceView]):
 
 
 class RemoveSpace(Command[None]):
-    """Remove a space, refused while anything is in it: every table that holds a space's rows refers to it."""
+    """
+    Remove a space: refused for the last one, and while anything is in it.
+
+    Every table that holds a space's rows refers to it. `move_to_space_id` moves every item in it to that space first,
+    finished and dropped ones included.
+    """
 
     command = "spaces.remove"
     space_id: UUID
+    move_to_space_id: UUID | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        name = (await session.execute(select(Space.name).where(Space.id == self.space_id))).scalar_one_or_none()
+        spaces = dict((await session.execute(select(Space.id, Space.name).with_for_update())).all())
+        name = spaces.get(self.space_id)
         if name is None:
             raise SpaceNotFoundError
+        if len(spaces) == 1:
+            raise LastSpaceError
+        if self.move_to_space_id is None:
+            return await self._remove(session, name, "")
+        target = spaces.get(self.move_to_space_id)
+        if target is None or self.move_to_space_id == self.space_id:
+            raise SpaceNotFoundError
+        moved = update(Item).where(Item.space_id == self.space_id).values(space_id=self.move_to_space_id)
+        await session.execute(moved)
+        return await self._remove(session, name, f', after moving everything in it to "{target}"')
+
+    async def _remove(self, session: AsyncSession, name: str, after: str) -> Done[None]:
         try:
             await session.execute(delete(Space).where(Space.id == self.space_id))
             await session.flush()
@@ -115,9 +172,10 @@ class RemoveSpace(Command[None]):
             if isinstance(error.orig, ForeignKeyViolation):
                 raise SpaceNotEmptyError(name) from error
             raise
-        return Done(f'Removed the space "{name}"', None, space_id=self.space_id)
+        return Done(f'Removed the space "{name}"{after}', None, space_id=self.space_id)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         created = await execute(session, CreateSpace(name="Doomed"), actor=Actor.YOU)
+        await execute(session, CreateSpace(name="Kept"), actor=Actor.YOU)
         return cls(space_id=created.value.id)
