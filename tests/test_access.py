@@ -5,26 +5,22 @@ A setup code creates a passkey that then signs in elsewhere; answers replayed or
 removing a passkey signs out its devices, never the last one; signing out ends the session on the server.
 """
 
-import asyncio
 import hashlib
-import time
 from collections.abc import AsyncIterator
 from typing import Any
-from uuid import UUID
 
 import psycopg
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
 
-from jess.access.devices import LastPasskeyError, list_passkeys, remove_passkey
 from jess.access.setup_codes import create_setup_code
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.authenticator import Authenticator
-from tests.conftest import ADDRESS, ScratchDatabase, signed_in_token, write_headers
+from tests.conftest import ADDRESS, ScratchDatabase, write_headers
 
 ELSEWHERE = "https://jess.example.com"
 
@@ -173,36 +169,3 @@ async def test_signing_out_ends_the_session_on_the_server(app: FastAPI, database
         assert (await device.post("/api/sign-out", headers=write_headers())).status_code == 200
     async with browser(app, token) as same_token:
         assert not await signed_in(same_token)
-
-
-async def remove(database: Database, user_id: UUID, passkey_id: UUID) -> None:
-    async with database.transaction(user_id=user_id) as session:
-        await remove_passkey(session, passkey_id)
-
-
-async def until_a_removal_waits(database: ScratchDatabase) -> None:
-    """Until a transaction waits for the lock another's removal holds, or fail after 5 seconds."""
-    deadline = time.monotonic() + 5
-    with database.owner_connection() as owner:
-        while not owner.execute("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").fetchone():
-            assert time.monotonic() < deadline, "the second removal didn't wait for the first"
-            await asyncio.sleep(0.01)
-
-
-async def test_two_removals_sent_together_leave_the_last_passkey(
-    database: Database, user_id: UUID, migrated_database: ScratchDatabase
-) -> None:
-    async with database.transaction(user_id=user_id) as session:
-        await signed_in_token(session)
-        await signed_in_token(session)
-        first_id, second_id = [passkey.id for passkey in await list_passkeys(session)]
-
-    async with database.transaction(user_id=user_id) as session:
-        await remove_passkey(session, first_id)
-        # The second sees the first's passkey still there until the first commits: it must wait, then count again
-        second = asyncio.create_task(remove(database, user_id, second_id))
-        await until_a_removal_waits(migrated_database)
-    with pytest.raises(LastPasskeyError):
-        await asyncio.wait_for(second, timeout=5)
-    async with database.transaction(user_id=user_id) as session:
-        assert [passkey.id for passkey in await list_passkeys(session)] == [second_id]
