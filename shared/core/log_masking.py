@@ -23,6 +23,8 @@ _SECRET_PARTS = (
     "privatekey",
     "pwd",
     "secret",
+    # The setup code that creates a passkey (tech §1.9)
+    "setupcode",
     "signature",
     "token",
 )

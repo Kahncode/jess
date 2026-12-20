@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Button } from "@/components/button";
+import { Button, LinkButton } from "@/components/button";
 import { CaptureReview } from "@/components/capture";
 import { Message, ShowWork } from "@/components/chat";
 import { ConfirmDialog } from "@/components/confirm";
@@ -11,7 +11,7 @@ import { Notification } from "@/components/notification";
 import { PencilImage } from "@/components/pencil-image";
 import { Segmented } from "@/components/segmented";
 import { StopControls } from "@/components/stop";
-import { Chip, Meter } from "@/components/surfaces";
+import { Chip, Command, Line, Lines, Meter, Warning } from "@/components/surfaces";
 import { TimelineGraph } from "@/components/timeline";
 import { Week } from "@/components/week";
 import { CAPTURED, CONNECTIONS, DAY, STEPS, TABS, WEEK } from "@/gallery/data";
@@ -142,6 +142,29 @@ export function States() {
             <Chip status="failed">Failed</Chip>
             <Chip>Home</Chip>
           </div>
+        </div>
+      </Part>
+      <Part name="Warning, a command to run, lines and a link">
+        <div className="card">
+          <Warning>
+            Five wrong codes, so that one no longer works. Run the command again for a new one.
+          </Warning>
+          <Command>jess setup-code</Command>
+          <Lines>
+            <Line
+              main="Use your phone, or another device"
+              note="Your browser shows a code to scan"
+              end={
+                <Button action="forward" small>
+                  Use another
+                </Button>
+              }
+            />
+            <Line main="Security key" note="Added 02/12/26, never used" />
+          </Lines>
+          <span>
+            <LinkButton>Back</LinkButton>
+          </span>
         </div>
       </Part>
       <Part name="Timeline graph">

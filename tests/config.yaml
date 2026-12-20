@@ -6,3 +6,6 @@ log_level: "debug"
 
 database:
   url: "postgresql://jess_app@localhost:1/unused"
+
+web:
+  address: "https://jess.test"

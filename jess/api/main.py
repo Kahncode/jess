@@ -7,6 +7,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 from starlette.responses import JSONResponse
 
+from jess.api.access import router as access_router
 from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
 from jess.api.errors import command_refused
@@ -42,11 +43,12 @@ async def _updating(_request: Request, _error: Exception) -> JSONResponse:
     return _updating_response()
 
 
-def _add_routes(app: FastAPI) -> None:
+def add_routes(app: FastAPI) -> None:
+    """Every route of the API. `python -m jess routes` lists those under /api from here (`jess.api.listing`)."""
     app.include_router(health_router)
     # Under /api, behind the guard (jess.api.guard). A refused command answers its own status
     app.add_exception_handler(CommandError, command_refused)
-    for router in (spaces_router, settings_router, activity_router, items_router, labels_router):
+    for router in (access_router, spaces_router, settings_router, activity_router, items_router, labels_router):
         app.include_router(router, prefix=API_PREFIX)
 
 
@@ -81,7 +83,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     app.add_exception_handler(JessIsUpdatingError, _updating)
 
     # Middlewares, from innermost to outermost. The guard: sign-in, CSRF and idempotency keys under /api
-    app.add_middleware(ApiGuard, updating=_updating_response)
+    app.add_middleware(ApiGuard, origin=settings.web.origin(), updating=_updating_response)
     app.add_middleware(CatchExceptionMiddleware, show_errors=dev)
     app.add_middleware(RequestIDLoggerMiddleware)
     app.add_middleware(RequestContextMiddleware)
@@ -90,7 +92,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     if settings.redirect_https:
         app.add_middleware(HTTPSRedirectMiddleware)
 
-    _add_routes(app)
+    add_routes(app)
     # Last: the app answers only what no route does
     if settings.web.dist:
         serve_web_app(app, settings.web.dist)

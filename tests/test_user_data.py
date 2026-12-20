@@ -18,7 +18,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api import idempotency
-from jess.api.sessions import create_session
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
@@ -29,7 +28,7 @@ from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user
 from jess.jobs import defer, job
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
-from tests.conftest import ScratchDatabase
+from tests.conftest import ScratchDatabase, signed_in_token
 
 USER_TABLES: LiteralString = """
     SELECT table_name::text FROM information_schema.columns
@@ -68,7 +67,7 @@ async def fill(session: AsyncSession) -> None:
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_planning_tables(session, item.id)
-    await create_session(session)
+    await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)
 

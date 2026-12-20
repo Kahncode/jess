@@ -15,6 +15,7 @@ from jess.commands.items.lifecycle import Complete, Drop
 from jess.commands.items.links import Link, LinkKind
 from jess.commands.items.lists import ItemFilter, list_items
 from jess.db.database import Database
+from tests.conftest import write_headers
 from tests.items import big_project, item, run, space
 
 type Ids = dict[str, UUID]
@@ -83,9 +84,8 @@ async def test_pages_follow_each_other(api: AsyncClient, ids: Ids) -> None:
 
 
 async def test_a_project_shows_its_progress_from_its_known_work(api: AsyncClient, ids: Ids) -> None:
-    await api.post(
-        f"/api/items/{ids['Outline']}/complete", json={}, headers={"X-Jess-CSRF": "1", "Idempotency-Key": "k"}
-    )
+    completed = await api.post(f"/api/items/{ids['Outline']}/complete", json={}, headers=write_headers())
+    assert completed.status_code == 200, completed.text
     workshop = (await api.get(f"/api/items/{ids['Workshop']}")).json()
     # Its known work is what has nothing under it: the outline, and the printing under the handouts
     assert {k: workshop["progress"][k] for k in ("done", "total", "open")} == {"done": 1, "total": 2, "open": 2}

@@ -3,15 +3,26 @@
 import ipaddress
 import json
 import subprocess
+import urllib.error
+import urllib.request
 from functools import cache
 from pathlib import Path
 from typing import Any
 
-from jess_host.doctor.facts import Container, FactUnavailableError, Listener, PathInfo, PublishedPort
+from jess_host.doctor.facts import ApiRoute, Container, FactUnavailableError, Listener, PathInfo, PublishedPort
 
 _PROC_NET = (Path("/proc/net/tcp"), Path("/proc/net/tcp6"))
 _LISTEN = "0A"
 _DOCKER_TIMEOUT_SECONDS = 30
+_HTTP_TIMEOUT_SECONDS = 10
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_args: Any, **_kwargs: Any) -> None:  # noqa: ANN401
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 class SystemHost:
@@ -57,6 +68,30 @@ class SystemHost:
         if not ids:
             return []
         return parse_inspect(json.loads(_docker("inspect", *ids)))
+
+    def api_routes(self, container: str) -> list[ApiRoute]:
+        return parse_routes(_docker("exec", container, "python", "-m", "jess", "routes"))
+
+    def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
+        request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310 - our own URL
+        try:
+            with _OPENER.open(request, timeout=_HTTP_TIMEOUT_SECONDS) as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            return error.code
+        except (urllib.error.URLError, OSError) as error:
+            msg = f"the API didn't answer {method} {url}: {error}"
+            raise FactUnavailableError(msg) from error
+
+
+def parse_routes(text: str) -> list[ApiRoute]:
+    """The routes `python -m jess routes` prints, as JSON on its last line."""
+    lines = text.strip().splitlines()
+    try:
+        return [ApiRoute(item["method"], item["path"], bool(item["public"])) for item in json.loads(lines[-1])]
+    except (IndexError, ValueError, KeyError, TypeError) as error:
+        msg = "the API didn't list its routes"
+        raise FactUnavailableError(msg) from error
 
 
 def parse_proc_net(text: str) -> list[tuple[str, int, str]]:

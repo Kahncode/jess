@@ -1,4 +1,4 @@
-"""The models' base, with fixed constraint names, and the columns every table of user data shares."""
+"""The models' base: fixed constraint names, and the columns most tables share."""
 
 from datetime import datetime
 from uuid import UUID

@@ -6,7 +6,7 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 
 | Folder | What it is | May import |
 | --- | --- | --- |
-| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
+| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
 | `shared/` | The library under the app: settings, logging, request IDs, the event loop. | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
 
@@ -20,6 +20,8 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess worker` | the job worker, and its tick |
 | `python -m jess migrate <alembic command>` | the migrations, as the owner account |
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
+| `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
+| `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
 In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses).
 
@@ -110,7 +112,8 @@ done.change_set_id, done.value  # the change set, None if nothing changed; what 
 
 Every route under `/api` is behind `jess.api.guard.ApiGuard`, with nothing to add to the route:
 
-- **Sign-in:** a route needs a session unless declared public with `@public`, under its route decorator; otherwise it answers `401`. The session is the cookie `__Host-jess_session` (httpOnly, Secure, SameSite=Strict), stored only as its token's SHA-256 (`jess.api.sessions`), and ends after 90 days without use.
+- **Sign-in:** a route needs a session unless declared public with `@public`, under its route decorator; otherwise it answers `401`. The session is the cookie `__Host-jess_session` (httpOnly, Secure, SameSite=Strict), stored only as its token's SHA-256 (`jess.api.sessions`), opened by a passkey, and ends after 90 days without use or when that passkey is removed. Only the four routes of signing in are public; `jess doctor --security` fails on any other, and on a route that answers without a session.
+- **Origin:** every write needs the `Origin` header browsers send, equal to Jess's address (`web.address`), or answers `403` `origin`; public routes included.
 - **CSRF:** every write (any method but `GET`, `HEAD`, `OPTIONS`) needs the header `X-Jess-CSRF: 1`, or answers `403`.
 - **Idempotency:** every signed-in write needs an `Idempotency-Key` header, or answers `400`. The guard opens the write's transaction, which the route's `Session` shares, and stores the key, a hash of the request and the response in it. A repeat gets the first response; the same key with another request answers `422`; requests with one key wait for each other. Only a success is stored, and an answer of 400 or more rolls the transaction back. Keys are kept 30 days.
 - **Answers:** a write answers `Written`: the `change_set_id` it recorded, which Activity and `POST /api/activity/{id}/undo` take, and its `value`.
@@ -184,3 +187,4 @@ psycopg's async mode doesn't support Windows' default event loop. Every process 
 - The server is a throwaway one the tests start from the installed PostgreSQL binaries (`pg_ctl`, found through `pg_config`, `PATH` or the Windows install folder), so no Docker is needed. With `JESS_TEST_DATABASE_URL` set to a superuser URL, the tests use that server instead, such as the one of `compose.dev.yaml` (`postgresql://postgres:postgres@localhost:5432/postgres`); CI does this with a PostgreSQL 18 service.
 - The worker is tested for real: `run_worker(settings, wait=False, install_signal_handlers=False)` runs the jobs already queued, then returns.
 - The quality gates of [AGENTS.md](../../AGENTS.md) apply: anything the security model depends on has a security test, such as the app account's refused statements in `tests/test_migrations.py`.
+- A signed-in client: the `api` fixture, or `signed_in_token(session)` for a session opened by a stored passkey. Writes carry `write_headers()`: Jess's test address (`https://jess.test`) as `Origin`, the CSRF header and an idempotency key. Passkey ceremonies use the virtual authenticator of `tests/authenticator.py`.

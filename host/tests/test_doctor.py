@@ -6,12 +6,19 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import pytest
-from jess_host.doctor.facts import Container, Listener, PathInfo, PublishedPort
+from jess_host.doctor.checks.access import PUBLIC_ROUTES
+from jess_host.doctor.facts import ApiRoute, Container, Listener, PathInfo, PublishedPort
 from jess_host.doctor.run import doctor
 
 ROOT = Path("/srv/jess é")
 UID, GID = 1001, 1002
 SECRET = "s3cret-database-password"  # noqa: S105 - invented
+ADDRESS = "https://jess.example.ts.net"
+ROUTES = [
+    *(ApiRoute(method, path, public=True) for method, path in sorted(PUBLIC_ROUTES)),
+    ApiRoute("GET", "/api/spaces", public=False),
+    ApiRoute("DELETE", "/api/spaces/{space_id}", public=False),
+]
 
 
 @dataclass
@@ -20,6 +27,10 @@ class FakeHost:
     files: dict[Path, str] = field(default_factory=dict)
     sockets: list[Listener] = field(default_factory=list)
     running: list[Container] = field(default_factory=list)
+    routes: list[ApiRoute] = field(default_factory=list)
+    # What each route answers without a session, by "METHOD URL": 401 unless set
+    answers: dict[str, int] = field(default_factory=dict)
+    asked: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
 
     def path_info(self, path: Path) -> PathInfo | None:
         return self.paths.get(path)
@@ -36,6 +47,14 @@ class FakeHost:
     def containers(self, project: str) -> list[Container]:  # noqa: ARG002
         return self.running
 
+    def api_routes(self, container: str) -> list[ApiRoute]:
+        assert container == "jess-api-1"
+        return self.routes
+
+    def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:  # noqa: ARG002
+        self.asked.append((method, url, headers))
+        return self.answers.get(f"{method} {url}", 401)
+
 
 def safe_host() -> FakeHost:
     """A server set up as the shipped Compose file and the installer set it up."""
@@ -43,7 +62,7 @@ def safe_host() -> FakeHost:
     return FakeHost(
         paths={ROOT / name: folder for name in ("data", "backups", "workspaces")},
         files={
-            ROOT / "config" / ".env": f"JESS_ROOT={ROOT}\nJESS_UID={UID}\nJESS_GID={GID}\n",
+            ROOT / "config" / ".env": f"JESS_ROOT={ROOT}\nJESS_UID={UID}\nJESS_GID={GID}\nJESS_ADDRESS={ADDRESS}\n",
             ROOT / "config" / "secrets" / "db_app_password": SECRET + "\n",
         },
         sockets=[Listener("127.0.0.1", 8080, "docker-proxy"), Listener("100.101.102.103", 443, "tailscaled")],
@@ -57,6 +76,7 @@ def safe_host() -> FakeHost:
                 "jess-postgres-1", {"PGDATA": "/var/lib/postgresql/18/docker", "POSTGRES_HOST_AUTH_METHOD": "trust"}
             ),
         ],
+        routes=list(ROUTES),
     )
 
 
@@ -71,9 +91,49 @@ def statuses(results: dict[str, dict[str, str]]) -> dict[str, str]:
 
 
 def test_a_safe_server_passes() -> None:
-    code, results = run(safe_host())
+    host = safe_host()
+    code, results = run(host)
     assert code == 0
     assert set(statuses(results).values()) == {"pass"}
+    # Each route that needs a session was called without one, a write with what a browser's write carries
+    assert [(method, url) for method, url, _ in host.asked] == [
+        ("GET", "http://127.0.0.1:8080/api/spaces"),
+        ("DELETE", "http://127.0.0.1:8080/api/spaces/00000000-0000-0000-0000-000000000000"),
+    ]
+    write = host.asked[1][2]
+    assert (write["Origin"], write["X-Jess-CSRF"], "Cookie" in write) == (ADDRESS, "1", False)
+    assert write["Idempotency-Key"]
+
+
+@pytest.mark.parametrize("line", ["", "JESS_ADDRESS=http://jess.example.ts.net\n", "JESS_ADDRESS=https://\n"])
+def test_an_address_that_isnt_https_fails(line: str) -> None:
+    host = safe_host()
+    env = ROOT / "config" / ".env"
+    host.files[env] = host.files[env].replace(f"JESS_ADDRESS={ADDRESS}\n", line)
+    code, results = run(host)
+    assert code == 1
+    assert results["address"]["status"] == "failure"
+
+
+@pytest.mark.parametrize(
+    ("route", "answer"),
+    [
+        (ApiRoute("GET", "/api/spaces", public=False), 200),
+        (ApiRoute("DELETE", "/api/spaces/{space_id}", public=False), 404),
+        (ApiRoute("GET", "/api/brain", public=True), None),
+    ],
+)
+def test_an_api_route_open_without_a_session_fails(route: ApiRoute, answer: int | None) -> None:
+    host = safe_host()
+    host.routes = [r for r in host.routes if r.path != route.path] + [route]
+    if answer is not None:
+        host.answers[
+            f"{route.method} http://127.0.0.1:8080{route.path.replace('{space_id}', '0' * 8 + '-0000' * 3 + '-' + '0' * 12)}"
+        ] = answer
+    code, results = run(host)
+    assert code == 1
+    assert results[f"api-sessions:{route.method} {route.path}"]["status"] == "failure"
+    assert "api-sessions" not in results
 
 
 def test_a_jess_port_on_all_interfaces_fails() -> None:
@@ -163,4 +223,6 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "shared-folders": "failure",
         "listeners": "failure",
         "environment-secrets": "failure",
+        "address": "failure",
+        "api-sessions": "failure",
     }

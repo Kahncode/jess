@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Icon } from "@/components/icon";
+
 /** A status. Its color always comes with its word. */
 export type Status = "idle" | "soon" | "failed" | "done" | "active";
 
@@ -88,6 +90,52 @@ export function Meter({ label, value, share, note }: MeterProps) {
         <i style={{ width: `${String(percent)}%` }} />
       </div>
       {note && <span className="small muted">{note}</span>}
+    </div>
+  );
+}
+
+/** Something to look at now, such as why signing in didn't work: amber, with its icon, read out when it appears. */
+export function Warning({ children }: { children: ReactNode }) {
+  return (
+    <div className="warning" role="alert">
+      <Icon name="warn" />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+/** A command to run on the server, as it is typed. */
+export function Command({ children }: { children: string }) {
+  return <pre className="command">{children}</pre>;
+}
+
+/** Rows one under the other, each with a line between. */
+export function Lines({ children }: { children: ReactNode }) {
+  return <div className="lines">{children}</div>;
+}
+
+export interface LineProps {
+  /** What the row is, then a note under it. */
+  main: ReactNode;
+  note?: ReactNode | undefined;
+  /** A control or a value at its end. */
+  end?: ReactNode | undefined;
+}
+
+/** One row of `Lines`. */
+export function Line({ main, note, end }: LineProps) {
+  return (
+    <div className="line">
+      <span>
+        {main}
+        {note && (
+          <>
+            <br />
+            <span className="small muted">{note}</span>
+          </>
+        )}
+      </span>
+      <span className="flex items-center gap-2">{end}</span>
     </div>
   );
 }

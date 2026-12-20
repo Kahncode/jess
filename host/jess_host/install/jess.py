@@ -25,7 +25,7 @@ def prepare(session: Session) -> list[Action]:
     return [*account, *layout.folders(machine, root, ids), *layout.secrets(machine, root, ids)]
 
 
-def install_jess(session: Session) -> None:
+def install_jess(session: Session, address: str) -> None:
     options, machine, root = session.options, session.machine, session.options.root
     session.say(f"Installing Jess {options.version} in {root}.")
     first = prepare(session)
@@ -42,7 +42,7 @@ def install_jess(session: Session) -> None:
     session.say(f"  - {image} is signed by Jess's release workflow.")
     with release.image_files(machine, image) as files:
         session.apply(stack.files(machine, root, files / "deploy"))
-        session.apply(layout.env_file(machine, root, _env(ids, root, image)))
+        session.apply(layout.env_file(machine, root, _env(ids, root, image, address)))
         session.apply(host_tools.install(machine, options.version, files))
     session.apply(host_tools.link(machine, options.version))
     if session.changes or not stack.running(machine, root):
@@ -51,12 +51,26 @@ def install_jess(session: Session) -> None:
     session.apply(timer.actions(machine, root, layout.env_values(machine, root).get(timer.SETTING)))
 
 
-def _env(ids: layout.Ids, root: Path, image: str) -> dict[str, str]:
+def address(facts: Facts) -> str:
+    """Jess's address: the server's name on the tailnet, over HTTPS. Passkeys are bound to it (tech §1.9)."""
+    if not facts.tailscale.dns_name:
+        msg = "Tailscale gives this server no name: turn on MagicDNS for the tailnet, then run the installer again"
+        raise InstallError(msg)
+    return f"https://{facts.tailscale.dns_name}"
+
+
+def _env(ids: layout.Ids, root: Path, image: str, address: str) -> dict[str, str]:
     uid, gid = ids.uid(layout.USER), ids.gid(layout.GROUP)
     if uid is None or gid is None:
         msg = f"The {layout.USER} user or group is missing"
         raise InstallError(msg)
-    return {"JESS_ROOT": str(root), "JESS_UID": str(uid), "JESS_GID": str(gid), "JESS_IMAGE": image}
+    return {
+        "JESS_ROOT": str(root),
+        "JESS_UID": str(uid),
+        "JESS_GID": str(gid),
+        "JESS_IMAGE": image,
+        "JESS_ADDRESS": address,
+    }
 
 
 def _serve(session: Session) -> None:
@@ -86,11 +100,17 @@ def finish(session: Session, facts: Facts) -> int:
     )
     if not session.changes:
         session.say(f"\nNothing changed: Jess {session.options.version} was already installed as it should be.")
-    session.say(f"\nJess is at https://{facts.tailscale.dns_name}, from your devices on the tailnet.")
+    session.say(f"\nJess is at {address(facts)}, from your devices on the tailnet.")
+    # Printed by the command straight to the terminal: the installer never holds the code
+    code = session.machine.run(
+        [str(host_tools.COMMAND), "setup-code", "--root", str(session.options.root)], interactive=True
+    )
+    if code.code != 0:
+        session.say("No setup code: run `sudo jess setup-code` once Jess runs.")
     if checked.code != 0:
         session.say("The self-check found a failure: fix it as it says, then run `sudo jess doctor --security`.")
         return 1
-    return 0
+    return 0 if code.code == 0 else 1
 
 
 def dry_run(session: Session, facts: Facts) -> int:

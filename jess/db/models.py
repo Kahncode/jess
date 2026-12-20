@@ -29,6 +29,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+# The tables of signing in are in their own module; imported here, so `Base.metadata` holds every table
+from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 from jess.db.planning_models import ItemWindow, Measure, MeasureReading, PlannedBlock
@@ -48,7 +50,10 @@ __all__ = [
     "Label",
     "Measure",
     "MeasureReading",
+    "Passkey",
+    "PasskeyChallenge",
     "PlannedBlock",
+    "SetupCode",
     "Shortcut",
     "SignInSession",
     "Space",
@@ -155,18 +160,6 @@ class Shortcut(Base):
     user_id: Mapped[UUID] = user_id_column()
     action: Mapped[str] = mapped_column(Text)
     key: Mapped[str] = mapped_column(Text)
-
-
-class SignInSession(Base):
-    """A signed-in device (tech §1.9). Only the token's SHA-256 is stored, never the token."""
-
-    __tablename__ = "sessions"
-
-    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = user_id_column()
-    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
-    created_at: Mapped[datetime] = created_at_column()
-    last_used_at: Mapped[datetime] = created_at_column()
 
 
 class IdempotencyKey(Base):
