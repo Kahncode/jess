@@ -1,0 +1,131 @@
+// The one formatter of dates, times and amounts (D49, tech §1.16): the API sends ISO dates and plain numbers, and only
+// this module writes them for people, with `Intl`, in the browser's locale or `en-<region>` when Settings overrides the
+// region. ESLint refuses `Intl` and `toLocale…String` anywhere else (eslint.config.js). The words around them ("Today",
+// "min ago") are Jess's, in English; the order of day and month, the clock and the currency's place follow the locale.
+
+/** The locale formats follow: `en-<region>` with the override, else the browser's language. */
+export function formatLocale(regionOverride?: string | null): string {
+  return regionOverride ? `en-${regionOverride}` : navigator.language;
+}
+
+/** The device's time zone, as the app reports it to the server. */
+export function deviceTimeZone(): string {
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+interface WeekInfo {
+  firstDay: number;
+}
+
+export class Formatter {
+  readonly locale: string;
+  readonly timeZone: string | undefined;
+  private readonly dayKeys: Intl.DateTimeFormat;
+  private readonly times: Intl.DateTimeFormat;
+  private readonly dates: Intl.DateTimeFormat;
+  private readonly listDays: Intl.DateTimeFormat;
+  private readonly weekdays: Intl.DateTimeFormat;
+
+  /** `timeZone`: the device's when left out. */
+  constructor(locale: string, timeZone?: string) {
+    this.locale = locale;
+    this.timeZone = timeZone;
+    const zone = timeZone ? { timeZone } : {};
+    // A calendar day in the time zone, to compare days: never shown
+    this.dayKeys = new Intl.DateTimeFormat("en-CA", {
+      ...zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    this.times = new Intl.DateTimeFormat(locale, { ...zone, hour: "2-digit", minute: "2-digit" });
+    this.dates = new Intl.DateTimeFormat(locale, {
+      ...zone,
+      day: "2-digit",
+      month: "2-digit",
+      year: "2-digit",
+    });
+    this.listDays = new Intl.DateTimeFormat(locale, {
+      ...zone,
+      weekday: "short",
+      day: "2-digit",
+      month: "2-digit",
+    });
+    this.weekdays = new Intl.DateTimeFormat(locale, { ...zone, weekday: "long" });
+  }
+
+  /** 09:00, or 9:00 AM. */
+  time(at: Date | string): string {
+    return this.times.format(new Date(at));
+  }
+
+  /** 14/01/27: a date with its year. */
+  date(at: Date | string): string {
+    return this.dates.format(new Date(at));
+  }
+
+  /**
+   * The day, as a reader takes it in, from `now`: Today, Yesterday, Tomorrow, the weekday within the next six days,
+   * Tue 22/12 within the year, 14/01/27 in another.
+   */
+  day(at: Date | string, now: Date = new Date()): string {
+    const when = new Date(at);
+    const days = this.daysBetween(now, when);
+    if (days === 0) return "Today";
+    if (days === -1) return "Yesterday";
+    if (days === 1) return "Tomorrow";
+    if (days > 1 && days < 7) return this.weekdays.format(when);
+    return this.year(when) === this.year(now) ? this.listDays.format(when) : this.date(when);
+  }
+
+  /** The day and the time: Today 18:00, Thursday 16:30, Tue 22/12 09:00. */
+  when(at: Date | string, now: Date = new Date()): string {
+    return `${this.day(at, now)} ${this.time(at)}`;
+  }
+
+  /** In the past: 2 min ago, 3 h ago, then the day and time. */
+  ago(at: Date | string, now: Date = new Date()): string {
+    const elapsed = now.getTime() - new Date(at).getTime();
+    if (elapsed < MINUTE) return "Just now";
+    if (elapsed < HOUR) return `${String(Math.floor(elapsed / MINUTE))} min ago`;
+    if (elapsed < 12 * HOUR) return `${String(Math.floor(elapsed / HOUR))} h ago`;
+    return this.when(at, now);
+  }
+
+  /** €30, €11.40, €1,470: no cents on a whole amount. */
+  amount(value: number, currency: string): string {
+    const whole = Number.isInteger(value);
+    return new Intl.NumberFormat(this.locale, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: whole ? 0 : 2,
+      maximumFractionDigits: whole ? 0 : 2,
+    }).format(value);
+  }
+
+  /** The first day of the week in this locale: 1 is Monday, 7 Sunday. */
+  firstDayOfWeek(): number {
+    const locale = new Intl.Locale(this.locale) as Intl.Locale & {
+      getWeekInfo?: () => WeekInfo;
+      weekInfo?: WeekInfo;
+    };
+    return (locale.getWeekInfo?.() ?? locale.weekInfo ?? { firstDay: 1 }).firstDay;
+  }
+
+  /** The calendar day of `at` in the time zone, as YYYY-MM-DD, to group by day. */
+  dayKey(at: Date | string): string {
+    return this.dayKeys.format(new Date(at));
+  }
+
+  private year(at: Date): string {
+    return this.dayKey(at).slice(0, 4);
+  }
+
+  private daysBetween(from: Date, to: Date): number {
+    const midnight = (key: string) => Date.parse(`${key}T00:00:00Z`);
+    return Math.round((midnight(this.dayKey(to)) - midnight(this.dayKey(from))) / (24 * HOUR));
+  }
+}

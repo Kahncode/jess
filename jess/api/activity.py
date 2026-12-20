@@ -7,11 +7,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
+from sqlalchemy import select
 
 from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor, undo
 from jess.commands.activity import ActivityFilter, Entry, UndoState, read_activity
+from jess.db.models import ChangeSet
 
 router = APIRouter(prefix="/activity", tags=["activity"])
 
@@ -19,6 +21,8 @@ router = APIRouter(prefix="/activity", tags=["activity"])
 class ChangeOut(BaseModel):
     table: str
     row_id: UUID
+    # The row's name (a task's title, a space's name), as it is now or as it last was; None for a row without one
+    name: str | None
     kind: Literal["added", "changed", "removed"]
     # The values before and after: all of a row added or removed, only those that changed otherwise
     before: dict[str, Any] | None
@@ -63,7 +67,14 @@ def _entry(entry: Entry) -> EntryOut:
         failure=entry.failure,
         undoes=entry.undoes,
         changes=[
-            ChangeOut(table=c.table_name, row_id=c.row_id, kind=c.kind, before=c.before, after=c.after)
+            ChangeOut(
+                table=c.table_name,
+                row_id=c.row_id,
+                name=entry.names.get(c.row_id),
+                kind=c.kind,
+                before=c.before,
+                after=c.after,
+            )
             for c in entry.changes
         ],
         undo=entry.undo,
@@ -78,14 +89,15 @@ def _entry(entry: Entry) -> EntryOut:
 async def get_activity(  # noqa: PLR0913 - the filters
     session: Session,
     *,
-    actor: Actor | None = None,
+    actor: Annotated[list[Actor] | None, Query()] = None,
     space_id: UUID | None = None,
     failed: bool | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     before: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> ActivityPage:
-    where = ActivityFilter(actor=actor, space_id=space_id, failed=failed, search=q)
+    """Newest first. `actor` may be given several times: any of them."""
+    where = ActivityFilter(actors=frozenset(actor) if actor else None, space_id=space_id, failed=failed, search=q)
     page = await read_activity(session, where, before=before, limit=limit)
     return ActivityPage(entries=[_entry(e) for e in page.entries], next_before=page.next_before)
 
@@ -96,4 +108,6 @@ async def get_activity(  # noqa: PLR0913 - the filters
 )
 async def undo_change_set(session: Session, change_set_id: UUID) -> Written[None]:
     """Refused with 409 `changed_since`, naming what changed, once anything it wrote changed since."""
-    return Written(change_set_id=await undo(session, change_set_id, actor=Actor.YOU), value=None)
+    undone = await undo(session, change_set_id, actor=Actor.YOU)
+    summary = (await session.execute(select(ChangeSet.summary).where(ChangeSet.id == undone))).scalar_one()
+    return Written(change_set_id=undone, summary=summary, value=None)

@@ -1,0 +1,53 @@
+// One Activity entry, open in the pane (jess-activity.js): what happened and when, Undo or why not, and what it
+// touched. "Why I could", its cost and "How I did it" come with runs (M6).
+
+import { Button } from "@/components/button";
+import { Line, Lines } from "@/components/surfaces";
+import { changedSince, type Entry, touched } from "@/routes/activity/data";
+import { useFormat } from "@/shell/format";
+import { useUndo } from "@/shell/undo-context";
+
+function UndoOrWhy({ entry }: { entry: Entry }) {
+  const undo = useUndo();
+  if (entry.undo === "available")
+    return (
+      <Button action="undo" onClick={() => void undo(entry.id)}>
+        Undo
+      </Button>
+    );
+  if (entry.undo === "changed_since")
+    return (
+      <div className="say">
+        <b>Changed since</b>
+        <p>{changedSince(entry)}</p>
+      </div>
+    );
+  if (entry.undo === "undone") return <p className="muted">This was undone.</p>;
+  return null;
+}
+
+export function EntryPane({ entry, now }: { entry: Entry; now: Date }) {
+  const format = useFormat();
+  const lines = touched(entry);
+  return (
+    <section aria-label={entry.summary}>
+      <div>
+        <h2>{entry.summary}</h2>
+        <p className="muted num">{format.when(entry.created_at, now)}</p>
+      </div>
+      <div className="row">
+        <UndoOrWhy entry={entry} />
+      </div>
+      <div className="page">
+        {entry.failure && <p className="read">{entry.failure}</p>}
+        {lines.length > 0 && (
+          <Lines>
+            {lines.map((line) => (
+              <Line key={line.key} main={line.name} note={line.note} />
+            ))}
+          </Lines>
+        )}
+      </div>
+    </section>
+  );
+}

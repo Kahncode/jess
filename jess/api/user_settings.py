@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor, execute
-from jess.commands.settings import ChangeSettings, SettingsView, read_settings
+from jess.commands.settings import ChangeSettings, ReportDevice, SettingsView, read_settings
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -18,4 +18,11 @@ async def get_settings(session: Session) -> SettingsView:
 @router.patch("")
 async def change_settings(session: Session, body: ChangeSettings) -> Written[SettingsView]:
     done = await execute(session, body, actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=done.value)
+    return Written.of(done)
+
+
+@router.put("/device")
+async def report_device(session: Session, body: ReportDevice) -> Written[SettingsView]:
+    """The app's language and time zone, as the device has them: recorded only when they change."""
+    done = await execute(session, body, actor=Actor.SYSTEM)
+    return Written.of(done)

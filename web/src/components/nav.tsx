@@ -52,11 +52,13 @@ export interface HeaderProps {
   current: string;
   /** Beside the wordmark: the Jess bar. */
   bar?: ReactNode | undefined;
-  onMenu: () => void;
+  /** The id of the popover the android opens: Jess's menu. */
+  menu?: string | undefined;
+  onMenu?: (() => void) | undefined;
 }
 
 /** The desktop's header: the wordmark with the tabs under it, the android top right, looking at the content. */
-export function Header({ tabs, current, bar, onMenu }: HeaderProps) {
+export function Header({ tabs, current, bar, menu, onMenu }: HeaderProps) {
   return (
     <header className="header">
       <div className="rows">
@@ -67,11 +69,32 @@ export function Header({ tabs, current, bar, onMenu }: HeaderProps) {
         <Tabs tabs={tabs} current={current} />
       </div>
       <div className="pt-2 pr-6">
-        <button type="button" className="jess-menu" aria-label="Jess's menu" onClick={onMenu}>
-          <Logo />
-        </button>
+        <MenuButton size={72} menu={menu} onMenu={onMenu} />
       </div>
     </header>
+  );
+}
+
+/** The android, which opens Jess's menu. */
+export function MenuButton({
+  size,
+  menu,
+  onMenu,
+}: {
+  size: number;
+  menu?: string | undefined;
+  onMenu?: (() => void) | undefined;
+}) {
+  return (
+    <button
+      type="button"
+      className="jess-menu"
+      aria-label="Jess's menu"
+      popoverTarget={menu}
+      onClick={onMenu}
+    >
+      <Logo size={size} />
+    </button>
   );
 }
 

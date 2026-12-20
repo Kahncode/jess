@@ -34,7 +34,7 @@ async def spaces(api: AsyncClient, database: Database, user_id: UUID) -> dict[st
     return {"work": work, "home": home}
 
 
-async def summaries(api: AsyncClient, **params: str) -> list[str]:
+async def summaries(api: AsyncClient, **params: str | list[str]) -> list[str]:
     response = await api.get("/api/activity", params=params)
     assert response.status_code == 200, response.text
     return [entry["summary"] for entry in response.json()["entries"]]
@@ -49,6 +49,7 @@ async def test_activity_filters_and_searches(api: AsyncClient, spaces: dict[str,
         'Added the space "Work"',
     ]
     assert await summaries(api, actor="jess") == ["Changed settings: theme", "Couldn't read the calendar"]
+    assert await summaries(api, actor=["jess", "system"]) == await summaries(api, actor="jess")
     assert await summaries(api, space_id=spaces["home"]) == ["Couldn't read the calendar", 'Added the space "Home"']
     assert await summaries(api, failed="true") == ["Couldn't read the calendar"]
     assert await summaries(api, q="OFFICE") == ['Renamed the space "Work" to "Office"']
@@ -80,6 +81,9 @@ async def test_activity_shows_what_changed_since_and_undoes(api: AsyncClient, sp
     assert states['Added the space "Work"'] == ("changed_since", changed)
     assert states['Renamed the space "Work" to "Office"'] == ("available", [])
     assert states["Couldn't read the calendar"] == ("not_undoable", [])
+    entries = (await api.get("/api/activity")).json()["entries"]
+    # What an entry touched is named as it is now
+    assert [c["name"] for e in entries if e["summary"] == 'Added the space "Work"' for c in e["changes"]] == ["Office"]
 
     rename = next(e for e in (await api.get("/api/activity")).json()["entries"] if e["summary"].startswith("Renamed"))
     await post(api, f"/api/activity/{rename['id']}/undo")

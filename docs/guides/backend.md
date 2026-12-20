@@ -139,7 +139,12 @@ Every route under `/api` is behind `jess.api.guard.ApiGuard`, with nothing to ad
 - **Origin:** every write needs the `Origin` header browsers send, equal to Jess's address (`web.address`), or answers `403` `origin`; public routes included.
 - **CSRF:** every write (any method but `GET`, `HEAD`, `OPTIONS`) needs the header `X-Jess-CSRF: 1`, or answers `403`.
 - **Idempotency:** every signed-in write needs an `Idempotency-Key` header, or answers `400`. The guard opens the write's transaction, which the route's `Session` shares, and stores the key, a hash of the request and the response in it. A repeat gets the first response; the same key with another request answers `422`; requests with one key wait for each other. Only a success is stored, and an answer of 400 or more rolls the transaction back. Keys are kept 30 days.
-- **Answers:** a write answers `Written`: the `change_set_id` it recorded, which Activity and `POST /api/activity/{id}/undo` take, and its `value`.
+- **Answers:** a write answers `Written`: the `change_set_id` it recorded, which Activity and `POST /api/activity/{id}/undo` take, its `summary`, which the app's undo line shows, and its `value`. `Written.of(done)` builds it from what `execute` returned.
+- **The app's types** are generated from the routes and their models: after changing either, run `uv run scripts/api_client.py` ([front-end guide](frontend.md#the-api)). CI fails when they differ.
+
+## Live updates
+
+The app keeps one stream open, `GET /api/events` (tech §1.16): every change set writes an event in its own transaction, through a database trigger, so a change from a route, a job or an undo reaches every open app with nothing to add to the command or the job. The event names the tables the change set wrote; the app refetches what reads them. A stream replays what a client missed from its `Last-Event-ID`, and says `reset` when it can't. The [as-built backend](../as-built/backend.md#live-updates) has the details.
 
 ## Migrations
 

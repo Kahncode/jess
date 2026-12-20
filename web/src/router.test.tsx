@@ -1,20 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createAppRouter } from "@/router";
+import { MENU_ID } from "@/shell/menu";
+import { renderAt as render } from "@/test/app";
+import { fakeEventSource, serve } from "@/test/fakes";
 
-// The API's answers, by "METHOD path"; anything else is a 404
-function serve(answers: Record<string, () => Response>) {
-  const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof Request ? input.url : input.toString();
-    const answer = answers[`${init?.method ?? "GET"} ${url}`];
-    return Promise.resolve(answer ? answer() : new Response(null, { status: 404 }));
-  });
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
+const renderAt = (path: string) => render(path).router;
 
 const SIGNED_OUT = {
   "GET /api/session": () => Response.json({ error: "signed_out" }, { status: 401 }),
@@ -41,31 +32,28 @@ const ASSERTION = {
   },
 };
 
-function renderAt(path: string) {
-  // One client, as main.tsx has: the router's session check reads what signing in wrote
-  const queryClient = new QueryClient();
-  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return router;
-}
+beforeEach(() => {
+  fakeEventSource();
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("the app", () => {
-  it("shows the wordmark and the API's readiness at /", async () => {
+  it("opens on the first screen there is, and lists only the screens that exist", async () => {
     serve({
       "GET /api/session": () => Response.json({ id: "s1" }),
-      "GET /ready": () => Response.json({ database: "ok", worker: "ok" }),
+      "GET /api/activity": () => Response.json({ entries: [], next_before: null }),
     });
-    renderAt("/");
-    expect(await screen.findByText("jess")).toBeInTheDocument();
-    expect(await screen.findByText("Ready.")).toBeInTheDocument();
+    const router = renderAt("/");
+
+    expect(await screen.findByRole("heading", { name: "Activity", level: 1 })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/activity");
+    // A closed popover has no name to find it by
+    const menu = [...document.querySelectorAll(`#${MENU_ID} a`)].map((link) => link.textContent);
+    expect(menu).toEqual(["Activity"]);
+    expect(screen.getByRole("navigation", { name: "Screens" })).toBeEmptyDOMElement();
   });
 
   it("shows the not-found screen at an unknown address", async () => {

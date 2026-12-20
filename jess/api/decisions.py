@@ -52,10 +52,10 @@ async def get_decision(session: Session, decision_id: UUID) -> DecisionView:
 async def answer_decision(session: Session, decision_id: UUID, body: AnswerIn) -> Written[Answered]:
     command = AnswerDecision(decision_id=decision_id, version=body.version, answer=body.answer)
     done = await execute(session, command, actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=done.value)
+    return Written.of(done)
 
 
 @router.post("/{decision_id}/dismiss", responses=_REFUSED)
 async def dismiss_decision(session: Session, decision_id: UUID, body: DismissIn) -> Written[DecisionView]:
     done = await execute(session, DismissDecision(decision_id=decision_id, version=body.version), actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=done.value)
+    return Written.of(done)

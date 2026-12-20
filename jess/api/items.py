@@ -32,7 +32,7 @@ MAX_PAGE = 2000
 
 async def run[T](session: Session, command: Command[T]) -> Written[T]:
     done = await execute(session, command, actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=done.value)
+    return Written.of(done)
 
 
 class ItemPageOut(BaseModel):
@@ -165,4 +165,4 @@ async def move_to_space(session: Session, item_id: UUID, body: SpaceMove) -> Wri
 async def add_to_log(session: Session, item_id: UUID, body: LogEntry) -> Written[EventView]:
     """A note or a comment, in Activity too, never undone: the update log is append-only."""
     done = await write_to_log(session, item_id, body.kind, body.text, actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=done.value)
+    return Written.of(done)

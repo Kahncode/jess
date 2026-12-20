@@ -1,0 +1,40 @@
+// What a screen and a settings page give to be listed: the navigation is built from src/screens.ts, so nothing is
+// listed before its screen exists (docs/guides/frontend.md, Adding a screen).
+
+import type { AnyRoute } from "@tanstack/react-router";
+import type { ComponentType } from "react";
+
+import type { IconName } from "@/components/actions";
+
+export interface ScreenEntry {
+  label: string;
+  /** Its address, which the router answers. */
+  to: string;
+  icon: IconName;
+  /** A tab (Today, Inbox, Week, Projects), or an entry of Jess's menu under the logo. */
+  place: "tab" | "menu";
+  /**
+   * Its rank among the others of its place, as DESIGN.md orders them. Tabs: Today 10, Inbox 20, Week 30, Projects 40.
+   * The menu: Chats 10, Automations 20, Brain 30, Activity 40; Settings comes last, after a line.
+   */
+  order: number;
+}
+
+export interface Screen {
+  entry: ScreenEntry;
+  /** Its route, a child of `frameRoute` (src/shell/frame-route.ts). */
+  route: AnyRoute;
+}
+
+export interface SettingsPage {
+  /** Its address: /settings/<id>. */
+  id: string;
+  title: string;
+  /** One line under its title in the phone's list. */
+  about: string;
+  component: ComponentType;
+}
+
+export function inOrder<T extends { order: number }>(entries: readonly T[]): T[] {
+  return [...entries].sort((a, b) => a.order - b.order);
+}

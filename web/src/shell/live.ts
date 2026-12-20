@@ -1,0 +1,87 @@
+// Live data (tech §1.16): one stream per open app, `GET /api/events`. Each change names the tables it wrote; the app
+// refetches the queries that read one of them, as each declares in `meta.tables` (liveQuery). After a gap, it refetches
+// everything: when the server says `reset` (its log no longer reaches back to where the app was), and when the app
+// opens a new stream itself after the old one stopped. A stream refused (signed out) sends the app to sign in.
+
+import { type QueryClient, queryOptions, type QueryKey } from "@tanstack/react-query";
+
+import { updatingEnded } from "@/lib/updating";
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    queryMeta: {
+      /** The tables the query reads: a change to one of them refetches it. `*`: any change. */
+      tables?: readonly string[];
+    };
+  }
+}
+
+export const EVENTS_URL = "/api/events";
+// After the stream stopped, before a new one
+const RECONNECT_MS = 5000;
+
+/** A query that follows the data live: it reads `tables`, and is refetched when one changes. */
+export function liveQuery<T, K extends QueryKey>(options: {
+  queryKey: K;
+  queryFn: () => Promise<T>;
+  tables: readonly string[];
+}) {
+  return queryOptions({
+    queryKey: options.queryKey,
+    queryFn: options.queryFn,
+    meta: { tables: options.tables },
+  });
+}
+
+function refetchChanged(client: QueryClient, changed: readonly string[]) {
+  void client.invalidateQueries({
+    predicate: (query) => {
+      const tables = query.meta?.tables ?? [];
+      return tables.includes("*") || tables.some((table) => changed.includes(table));
+    },
+  });
+}
+
+export interface LiveOptions {
+  /** The stream was refused: the app checks whether it is still signed in. */
+  onRefused: () => void;
+}
+
+/** Open the stream and keep it open; returns what closes it. */
+export function connectLive(client: QueryClient, { onRefused }: LiveOptions): () => void {
+  let source: EventSource | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+
+  const open = (afterGap: boolean) => {
+    const stream = new EventSource(EVENTS_URL);
+    source = stream;
+    stream.addEventListener("ready", () => {
+      updatingEnded();
+      if (afterGap) void client.invalidateQueries();
+    });
+    stream.addEventListener("reset", () => {
+      updatingEnded();
+      void client.invalidateQueries();
+    });
+    stream.addEventListener("changed", (event) => {
+      const { tables } = JSON.parse((event as MessageEvent<string>).data) as { tables: string[] };
+      refetchChanged(client, tables);
+    });
+    stream.addEventListener("error", () => {
+      // The browser reconnects by itself, with the last id, unless the server refused the stream
+      if (stream.readyState !== EventSource.CLOSED || stopped) return;
+      onRefused();
+      retry = setTimeout(() => {
+        open(true);
+      }, RECONNECT_MS);
+    });
+  };
+
+  open(false);
+  return () => {
+    stopped = true;
+    clearTimeout(retry);
+    source?.close();
+  };
+}
