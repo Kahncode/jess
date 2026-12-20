@@ -1,0 +1,54 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { formatLocale, Formatter } from "@/lib/format";
+
+// Thursday 17/12/26, 14:30 in Paris
+const AT = "2026-12-17T13:30:00Z";
+const ZONE = "Europe/Paris";
+// Intl puts narrow and non-breaking spaces where a locale wants them
+const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
+
+describe("the formatter", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["en-US", "02:30 PM", "12/17/26", "€1,470.50", "€30", 7],
+    ["en-GB", "14:30", "17/12/26", "€1,470.50", "€30", 1],
+    ["fr-FR", "14:30", "17/12/26", "1 470,50 €", "30 €", 1],
+    ["de-DE", "14:30", "17.12.26", "1.470,50 €", "30 €", 1],
+  ])("writes as %s does", (locale, time, date, amount, whole, firstDay) => {
+    const format = new Formatter(locale, ZONE);
+    expect([
+      format.time(AT),
+      format.date(AT),
+      plain(format.amount(1470.5, "EUR")),
+      plain(format.amount(30, "EUR")),
+      format.firstDayOfWeek(),
+    ]).toEqual([time, date, amount, whole, firstDay]);
+  });
+
+  it("names the day from the reader's today, in its time zone", () => {
+    const format = new Formatter("en-GB", ZONE);
+    const now = new Date("2026-12-17T22:30:00Z"); // 23:30 in Paris, still Thursday
+    expect(
+      [
+        "2026-12-17T06:00:00Z",
+        "2026-12-16T23:00:00Z", // midnight in Paris
+        "2026-12-18T09:00:00Z",
+        "2026-12-21T09:00:00Z",
+        "2026-12-02T09:00:00Z",
+        "2027-01-14T09:00:00Z",
+      ].map((at) => format.day(at, now)),
+    ).toEqual(["Today", "Today", "Tomorrow", "Monday", "Wed 02/12", "14/01/27"]);
+    expect(format.day("2026-12-16T22:00:00Z", now)).toBe("Yesterday");
+    expect(format.ago("2026-12-17T22:28:00Z", now)).toBe("2 min ago");
+    expect(format.ago("2026-12-17T19:00:00Z", now)).toBe("3 h ago");
+  });
+
+  it("follows the browser's language, or the region set in Settings", () => {
+    vi.stubGlobal("navigator", { language: "fr-FR" });
+    expect([formatLocale(null), formatLocale("US")]).toEqual(["fr-FR", "en-US"]);
+  });
+});

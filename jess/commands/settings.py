@@ -4,7 +4,7 @@ import uuid
 import zoneinfo
 from enum import StrEnum
 from functools import cache
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy import delete, insert, select
@@ -60,6 +60,8 @@ class SettingsView(BaseModel):
     home_place: str | None = None
     home_time_zone: str | None = None
     locale: str | None = None
+    # The device's time zone, as the app last reported it (tech §3.10)
+    time_zone: str | None = None
     region_override: str | None = None
     theme_enabled: bool = False
     update_mode: UpdateMode = UpdateMode.AUTO
@@ -100,9 +102,7 @@ class ChangeSettings(Command[SettingsView]):
         current = await read_settings(session)
         given = self.model_dump(include=self.model_fields_set)
         changed = [name for name in _LABELS if name in given and given[name] != getattr(current, name)]
-        values = current.model_dump(exclude={"shortcuts"}) | {k: v for k, v in given.items() if k != "shortcuts"}
-        statement = upsert(UserSettings).values(user_id=user_id, **values)
-        await session.execute(statement.on_conflict_do_update(index_elements=["user_id"], set_=values))
+        await _write(session, user_id, current, {k: v for k, v in given.items() if k != "shortcuts"})
         if "shortcuts" in given:
             await _replace_shortcuts(session, user_id, current.shortcuts, self.shortcuts)
         summary = f"Changed settings: {', '.join(_LABELS[name] for name in changed)}" if changed else "Changed settings"
@@ -123,6 +123,38 @@ class ChangeSettings(Command[SettingsView]):
             # inbox.open goes, items.new takes its key, items.done is new
             shortcuts={"items.new": "i", "items.done": "d"},
         )
+
+
+async def _write(session: AsyncSession, user_id: uuid.UUID, current: SettingsView, given: dict[str, Any]) -> None:
+    values = current.model_dump(exclude={"shortcuts"}) | given
+    statement = upsert(UserSettings).values(user_id=user_id, **values)
+    await session.execute(statement.on_conflict_do_update(index_elements=["user_id"], set_=values))
+
+
+class ReportDevice(Command[SettingsView]):
+    """
+    The language and time zone of the device the app runs on, as it reports them (tech §1.16, §3.10).
+
+    Changes nothing, so records nothing, while they are the ones already known.
+    """
+
+    command = "settings.report_device"
+    locale: Locale
+    time_zone: TimeZone
+
+    async def apply(self, session: AsyncSession) -> Done[SettingsView]:
+        user_id = await require_user(session)
+        await _write(
+            session, user_id, await read_settings(session), {"locale": self.locale, "time_zone": self.time_zone}
+        )
+        return Done(
+            f"Noted this device's language and time zone: {self.locale}, {self.time_zone}", await read_settings(session)
+        )
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        await execute(session, cls(locale="en-GB", time_zone="Europe/London"), actor=Actor.SYSTEM)
+        return cls(locale="fr-FR", time_zone="Europe/Paris")
 
 
 async def _replace_shortcuts(

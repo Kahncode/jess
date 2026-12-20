@@ -32,6 +32,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 # The tables of signing in are in their own module; imported here, so `Base.metadata` holds every table
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
+from jess.db.event_models import Event
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 from jess.db.planning_models import ItemWindow, Measure, MeasureReading, PlannedBlock
 
@@ -41,6 +42,7 @@ __all__ = [
     "BodyRevision",
     "Change",
     "ChangeSet",
+    "Event",
     "IdempotencyKey",
     "Item",
     "ItemEvent",
@@ -132,6 +134,7 @@ class UserSettings(Base):
         CheckConstraint("length(home_place) BETWEEN 1 AND 500", name="home_place"),
         CheckConstraint("length(home_time_zone) BETWEEN 1 AND 64", name="home_time_zone"),
         CheckConstraint("length(locale) BETWEEN 2 AND 35", name="locale"),
+        CheckConstraint("length(time_zone) BETWEEN 1 AND 64", name="time_zone"),
         CheckConstraint("region_override ~ '^[A-Z]{2}$'", name="region_override"),
         CheckConstraint("update_mode IN ('auto', 'ask')", name="update_mode"),
     )
@@ -139,7 +142,9 @@ class UserSettings(Base):
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
     home_place: Mapped[str | None] = mapped_column(Text)
     home_time_zone: Mapped[str | None] = mapped_column(Text)
+    # The browser's language and the device's time zone, as the app last reported them
     locale: Mapped[str | None] = mapped_column(Text)
+    time_zone: Mapped[str | None] = mapped_column(Text)
     region_override: Mapped[str | None] = mapped_column(Text)
     theme_enabled: Mapped[bool] = mapped_column(Boolean)
     update_mode: Mapped[str] = mapped_column(Text)

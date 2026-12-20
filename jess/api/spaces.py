@@ -36,13 +36,13 @@ async def get_spaces(session: Session) -> list[SpaceView]:
 @router.post("", responses=_REFUSED)
 async def create_space(session: Session, body: SpaceName_) -> Written[SpaceView]:
     done = await execute(session, CreateSpace(name=body.name), actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=done.value)
+    return Written.of(done)
 
 
 @router.patch("/{space_id}", responses=_REFUSED)
 async def rename_space(session: Session, space_id: UUID, body: SpaceName_) -> Written[SpaceView]:
     done = await execute(session, RenameSpace(space_id=space_id, name=body.name), actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=done.value)
+    return Written.of(done)
 
 
 @router.post("/{space_id}/move-everything", responses=_REFUSED)
@@ -50,11 +50,11 @@ async def move_everything(session: Session, space_id: UUID, body: Destination) -
     """Move every item of the space, finished and dropped ones included, to another: how many moved."""
     command = MoveSpaceContents(from_space_id=space_id, to_space_id=body.to_space_id)
     done = await execute(session, command, actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=done.value)
+    return Written.of(done)
 
 
 @router.delete("/{space_id}", responses=_REFUSED)
 async def remove_space(session: Session, space_id: UUID) -> Written[None]:
     """Refused with 409 `space_not_empty` while anything is in the space."""
     done = await execute(session, RemoveSpace(space_id=space_id), actor=Actor.YOU)
-    return Written(change_set_id=done.change_set_id, value=None)
+    return Written(change_set_id=done.change_set_id, summary=done.summary, value=None)

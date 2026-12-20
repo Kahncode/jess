@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
 import {
-  createRootRouteWithContext,
   createRoute,
   createRouter,
   lazyRouteComponent,
@@ -9,37 +8,24 @@ import {
 } from "@tanstack/react-router";
 import { createElement } from "react";
 
-import { fetchSignedIn, SESSION_QUERY_KEY } from "@/lib/session";
-import { HomePage } from "@/routes/home";
-import { NotFoundPage } from "@/routes/not-found";
-import { AppRoot } from "@/routes/root";
 import { SignInPage } from "@/routes/sign-in";
+import { NAVIGATION, SCREENS } from "@/screens";
+import { AppFrame } from "@/shell/frame";
+import { frameRoute, rootRoute, SIGN_IN } from "@/shell/frame-route";
+import { settingsPageRoute, settingsRoute } from "@/shell/settings-routes";
 
-export interface RouterContext {
-  queryClient: QueryClient;
-}
+export type { RouterContext } from "@/shell/frame-route";
 
-const SIGN_IN = "/sign-in";
-// Open without a session: signing in, and the gallery of invented data in development
-const OPEN = new Set([SIGN_IN, ...(import.meta.env.DEV ? ["/gallery"] : [])]);
+frameRoute.update({ component: AppFrame });
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: AppRoot,
-  notFoundComponent: NotFoundPage,
-  // Anyone without a session signs in first, then goes on to the address asked for
-  beforeLoad: async ({ context, location }) => {
-    if (OPEN.has(location.pathname)) return;
-    // Asked once; signing in, and later signing out, write the answer
-    const signedIn = await context.queryClient.query({
-      queryKey: SESSION_QUERY_KEY,
-      queryFn: fetchSignedIn,
-      staleTime: "static",
-    });
-    if (!signedIn) redirect({ to: SIGN_IN, search: { next: location.href }, throw: true });
+// The app opens on its first tab, else the first screen of Jess's menu
+const homeRoute = createRoute({
+  getParentRoute: () => frameRoute,
+  path: "/",
+  beforeLoad: () => {
+    redirect({ to: NAVIGATION.home, throw: true });
   },
 });
-
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomePage });
 
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -63,7 +49,18 @@ const devRoutes = import.meta.env.DEV
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([homeRoute, signInRoute, ...devRoutes]);
+const screenRoutes = [
+  homeRoute,
+  ...SCREENS.map((screen) => screen.route),
+  settingsRoute,
+  settingsPageRoute,
+];
+
+const routeTree = rootRoute.addChildren([
+  frameRoute.addChildren(screenRoutes),
+  signInRoute,
+  ...devRoutes,
+]);
 
 // The browser's history by default; tests pass a memory history
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {

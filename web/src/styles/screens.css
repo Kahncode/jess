@@ -1,0 +1,81 @@
+/*
+ * The app's frame and the patterns its screens share, from the mockups' shell.css and jess.css: Jess's menu, a list
+ * beside its pane, the Settings frame, the undo line's place. Plain CSS in readable classes, like components.css, in
+ * the components layer (index.css); only tokens (web/tests/rules.test.ts). The mockups draw a phone in a box; here it
+ * is the window's width.
+ */
+
+/* The frame: the header, the screen filling the rest of the window, the tabs at the bottom on a phone */
+.frame { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100dvh; }
+.frame > .phone-bar { display: none; }
+.frame-body { min-height: 0; overflow: hidden; display: grid; }
+.frame > .updating { margin: 12px 24px 0; }
+.menu { position: fixed; inset: 84px 16px auto auto; margin: 0; z-index: var(--layer-dropdown); background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 6px; min-width: 200px; color: var(--ink); }
+.menu:popover-open { display: grid; }
+.menu a { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 10px; border-radius: var(--radius-mark); color: var(--ink); text-decoration: none; }
+.menu a:hover, .menu a[aria-current="page"] { background: var(--paper-sunken); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
+.undo-dock { position: fixed; z-index: var(--layer-dropdown); left: 50%; bottom: 24px; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); }
+
+/* A screen: its title and search on top, then a list beside its pane, each scrolling on its own */
+.screen { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.screen-top { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+.screen-top .field.search { width: 280px; height: 36px; }
+.field input[type="search"]::-webkit-search-cancel-button { display: none; }
+.panes { display: grid; grid-template-columns: 440px minmax(0, 1fr); min-height: 0; }
+.pane-list, .pane { overflow: auto; min-height: 0; padding: 16px 24px 32px; }
+.pane-list { padding-inline: 14px; border-right: 1px solid var(--line); display: grid; gap: 16px; align-content: start; }
+.pane { padding-top: 24px; }
+.pane > section { display: grid; gap: 24px; align-content: start; }
+.pane > .back { display: none; }
+.day { display: grid; }
+.day > .label { padding: 0 10px 4px; }
+.none { padding: 0 10px; }
+.list-row { font: inherit; color: inherit; text-align: left; border: 0; background: none; cursor: pointer; border-radius: var(--radius); padding: 7px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: start; min-height: 36px; width: 100%; }
+.list-row > .num { line-height: 24px; text-align: right; }
+.list-row > .num .row { line-height: 26px; }
+.list-row:hover { background: var(--paper-sunken); }
+.list-row[aria-current] { background: var(--accent-soft); }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 10px; }
+.filters .seg button { padding-inline: 8px; }
+.pick { font: inherit; color: inherit; cursor: pointer; min-height: 36px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-raised); padding: 0 12px; }
+.pick[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-ink); }
+.page { display: grid; gap: 32px; align-content: start; min-width: 0; }
+.read { max-width: 64ch; }
+.say { display: grid; gap: 8px; max-width: 60ch; }
+.back { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; min-height: 32px; justify-self: start; }
+
+/* Settings: the list of pages beside the one open */
+.settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 0; }
+.settings-nav { display: grid; gap: 2px; align-content: start; padding: 24px 14px; border-right: 1px solid var(--line); overflow: auto; }
+.settings-nav h1 { padding: 0 10px 12px; }
+.settings-nav a { display: flex; align-items: center; color: var(--ink); text-decoration: none; min-height: 36px; padding: 0 10px; border-radius: var(--radius); }
+.settings-nav a:hover { background: var(--paper-sunken); }
+.settings-nav a[aria-current="page"] { background: var(--accent-soft); font-weight: 600; }
+.settings-body { overflow: auto; padding: 24px; min-width: 0; min-height: 0; }
+.settings-list, .settings-body > .phone-head { display: none; }
+.settings-list a.line { color: inherit; text-decoration: none; }
+
+/* On a phone: one column, the tabs at the bottom, and an open entry or page in place of its list */
+@media (max-width: 760px) {
+  .frame > .header { display: none; }
+  .frame > .phone-bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; background: var(--paper-raised); border-bottom: 1px solid var(--line); }
+  .frame > .updating { margin: 12px 16px 0; }
+  .frame-body { overflow: auto; padding: 16px; display: block; }
+  .menu { inset: 68px 16px auto auto; }
+  .undo-dock { bottom: 72px; }
+  .screen, .panes, .settings { display: block; }
+  .pane-list, .pane, .screen-top { padding: 0; border: 0; overflow: visible; }
+  .screen-top { margin-bottom: 16px; }
+  .screen-top > .grow { flex: 1 0 100%; }
+  .screen-top .field.search { width: 100%; }
+  .pane-list { margin-inline: -10px; }
+  .panes[data-open="list"] > .pane, .panes[data-open="entry"] > .pane-list, .screen:has(.panes[data-open="entry"]) > .screen-top { display: none; }
+  .pane > .back { display: inline-flex; margin-bottom: 8px; min-height: 44px; }
+  .list-row { min-height: 44px; }
+  .settings-nav { display: none; }
+  .settings[data-chosen="list"] > .settings-list { display: grid; gap: 16px; }
+  .settings[data-chosen="list"] > .settings-body { display: none; }
+  .settings-body { padding: 0; overflow: visible; }
+  .settings-body > .phone-head { display: grid; gap: 8px; margin-bottom: 16px; }
+}

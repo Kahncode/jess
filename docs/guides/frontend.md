@@ -25,12 +25,15 @@ CI runs lint, typecheck, test and build in the `web` job, behind `ci-ok`.
 | `web/index.html` | The page. It loads `/mode.js` first, then the app |
 | `web/public/` | Copied to the build as it is: `mode.js` only |
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
-| `web/src/router.ts` | Every route, and the not-found screen |
-| `web/src/routes/` | One file per screen |
+| `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
+| `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
+| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each |
+| `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the space switcher, the formatter's context |
+| `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
-| `web/src/lib/` | Code with no UI: the API's writes (`api.ts`, with the CSRF header and an idempotency key), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session (`session.ts`), where signing in goes on to (`return-to.ts`), the API's readiness |
+| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session (`session.ts`), where signing in goes on to (`return-to.ts`) |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources |
@@ -49,7 +52,56 @@ The app and the API share one origin. The API owns `/api/...` (every future rout
 
 ## Signing in
 
-Every address but `/sign-in` (and `/gallery` in development) needs a session: the root route's `beforeLoad` asks `GET /api/session` once, through TanStack Query (`SESSION_QUERY_KEY`), and sends anyone without one to `/sign-in?next=<the address>`. Signing in writes `true` there, then goes on to `next` only if it is an address of this site (`returnTo`). The router gets the app's `QueryClient` as its context: `createAppRouter(queryClient, history?)`. In development, Jess's address is `http://localhost:5173`, Vite's: passkeys made there work only there.
+Every address but `/sign-in` (and `/gallery` in development) needs a session: the root route's `beforeLoad` (`web/src/shell/frame-route.ts`) asks `GET /api/session` once, through TanStack Query (`SESSION_QUERY_KEY`), and sends anyone without one to `/sign-in?next=<the address>`. When the live stream is refused, the frame asks again, and goes to sign in once the session has ended. Signing in writes `true` there, then goes on to `next` only if it is an address of this site (`returnTo`). The router gets the app's `QueryClient` as its context: `createAppRouter(queryClient, history?)`. In development, Jess's address is `http://localhost:5173`, Vite's: passkeys made there work only there.
+
+## The API
+
+The types of the API are generated from its OpenAPI document: `uv run scripts/api_client.py` writes `web/src/api/schema.ts` (with `openapi-typescript`, from `pnpm --dir web install`). Run it after changing a route or a model the API answers; CI's `web` job fails when the file doesn't match (`--check`). Never edit it.
+
+- **Reads:** `api.GET("/api/spaces")` from `web/src/api/client.ts`, typed by the path; `dataOf` gives the data or throws an `ApiError` with the status and the `error` code.
+- **Writes:** in a screen, `useWrite()` (`web/src/shell/undo-context.ts`): `await write((init) => api.POST("/api/spaces", { body, ...init }))`. `init` carries the CSRF header and an idempotency key, the same each time the write is sent again after the network failed (`withKey`, `web/src/lib/api.ts`); the undo line then shows the change's summary, with Undo. A refusal throws an `ApiError`. Outside a screen (signing in), `write(path, body)` of `web/src/lib/api.ts`.
+- **During an update** the API refuses writes with 503 `updating`: every write's answer passes `noteAnswer`, and the frame says "I'm updating" (`web/src/lib/updating.ts`). A screen does nothing of its own.
+
+## Adding a screen
+
+The navigation is built from `web/src/screens.ts`, so a screen is listed only once it exists, and never before (the plan, First use).
+
+1. Write it in `web/src/routes/<screen>/`, from its approved mockup. Its route is a child of `frameRoute` (`web/src/shell/frame-route.ts`), so it is in the frame and needs a session.
+2. Export it as a `Screen` (`web/src/shell/registry.ts`): the route, and its entry: the label, the address, the icon, a tab or Jess's menu, and its `order` among them (the comment of `ScreenEntry` gives each screen's).
+3. Add it to `SCREENS` in `web/src/screens.ts`. The router adds its route, the header and the phone show its tab or menu entry, and `/` opens the first tab.
+
+`web/src/routes/activity/screen.tsx` is the example. Test the screen through the router (`renderAt` of `web/src/test/app.tsx`, with `serve` and `fakeEventSource` of `web/src/test/fakes.ts`).
+
+## Adding a settings page
+
+A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. Settings joins Jess's menu with its first page.
+
+## Shortcuts
+
+Screens name actions, never keys: `useShortcut("next", () => …)` (`web/src/shell/shortcut-registry.ts`) runs while the component is shown; the newest registration of an action wins. The actions and their default keys are `DEFAULT_KEYS` in `web/src/shell/keys.ts`; a new action gets its default there, unique. The user's own keys come from the settings (`shortcuts`) and win over the defaults. A letter matches the key's printed letter, a digit the digit row's place (so `1` needs no Shift on AZERTY), and a letter of another script falls back to the key's place. Nothing fires while typing in a field or with Ctrl, Alt or Cmd.
+
+## Live queries
+
+The app keeps one stream open, `/api/events` (`web/src/shell/live.ts`). A change names the tables it wrote; the app refetches every query that reads one of them. So a query that shows data from the API declares its tables:
+
+```ts
+export const spacesQuery = liveQuery({
+  queryKey: ["spaces"],
+  queryFn: async () => dataOf(await api.GET("/api/spaces")),
+  tables: ["spaces"],
+});
+```
+
+Every change writes `change_sets` too, so a query on Activity says `["change_sets"]`; `*` refetches on any change. After a gap the stream can't replay, everything is refetched. Nothing else to do: a change made in another tab, or by the worker, shows without a reload.
+
+## Formats
+
+The formatter, `web/src/lib/format.ts`, is the only code that writes a date, time or amount (D49): ESLint refuses `Intl` and `toLocale…String` anywhere else. In a screen, `useFormat()` (`web/src/shell/format.tsx`) gives it in the browser's language, or `en-<region>` with the region override: `format.time(at)`, `format.day(at)` (Today, Yesterday, the weekday, `Tue 22/12`, `14/01/27`), `format.when(at)`, `format.ago(at)`, `format.amount(value, "EUR")`, `format.firstDayOfWeek()`. The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
+
+## The undo line and the space switcher
+
+- **Undo line:** the last write sent through `useWrite` shows its summary with Undo, and its key, `z` by default, for 10 seconds; it acts on the last action only (D53). Activity undoes older ones with `useUndo()`.
+- **Space switcher:** `<SpaceSwitcher />` (`web/src/shell/space-switcher.tsx`) in a list's filters, and `useSpace()` (`web/src/shell/space.ts`): the space chosen on this device, or null for all. Every list filters by it.
 
 ## Styles and layers
 
@@ -64,7 +116,7 @@ All of Jess's CSS is in cascade layers, so a user's theme, in none, overrides it
 | `tokens` | `web/design/tokens.css`, imported, never copied |
 | `theme` | Tailwind's theme variables (nearly empty: see below) |
 | `base` | Tailwind's preflight, then the body, headings, focus ring, and the reduced-motion rule |
-| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51) |
+| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51); then `screens.css`: the frame's and the screens' shared patterns (`.frame`, `.menu`, `.panes`, `.list-row`, `.settings`), from the mockups' `shell.css` and `jess.css`, for the window's width rather than a drawn phone |
 | `utilities` | Tailwind's utilities, for layout inside a page |
 
 Outside any layer: `@font-face` (a layer doesn't apply to it) and Tailwind's `@property` rules. `web/tests/styles.test.ts` builds the stylesheet and fails on any other rule outside a layer.
@@ -99,8 +151,8 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 
 The testing rules of the run apply: a test earns its place. Vitest, with jsdom for the app and Node for the build tests (`// @vitest-environment node` at the top of the file).
 
-- Screens are tested through the router (`createAppRouter` with a memory history), with `fetch` stubbed: `src/router.test.tsx`.
-- Logic with branches gets its own table of cases, beside its file: `src/lib/readiness.test.ts`.
+- Screens are tested through the router (`renderAt` of `src/test/app.tsx`, a memory history), with the API and the live stream faked (`serve` and `fakeEventSource` of `src/test/fakes.ts`): `src/router.test.tsx`, `src/routes/activity/activity.test.tsx`.
+- Logic with branches gets its own table of cases, beside its file: `src/lib/format.test.ts`, `src/shell/keys.test.ts`.
 - Rules about the built output (layers, tokens) build it in the test: `web/tests/styles.test.ts`.
 - What serves the app is tested in Python: `tests/test_web_app.py`. CI also starts the image and fetches `/`, an app address and an unknown API address.
 

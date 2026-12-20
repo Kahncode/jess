@@ -7,9 +7,14 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+// D49: dates, times and amounts are written by one formatter, src/lib/format.ts, and nowhere else
+const FORMATTER =
+  "Dates, times and amounts are written by the formatter only: use src/lib/format.ts";
+
 export default defineConfig([
-  // design/ is the design system's own (scripts/design_system.py); public/ is copied as it is
-  globalIgnores(["dist", "design", "public"]),
+  // design/ is the design system's own (scripts/design_system.py); public/ is copied as it is; the API's types are
+  // generated (scripts/api_client.py)
+  globalIgnores(["dist", "design", "public", "src/api/schema.ts"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
@@ -27,6 +32,20 @@ export default defineConfig([
         tsconfigRootDir: import.meta.dirname,
       },
     },
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "MemberExpression[object.name='Intl']", message: FORMATTER },
+        {
+          selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]",
+          message: FORMATTER,
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/lib/format.ts"],
+    rules: { "no-restricted-syntax": "off" },
   },
   {
     // A component defined inside another is a new type at each render: React remounts it, losing its state. Define

@@ -11,6 +11,7 @@ from jess.api.access import router as access_router
 from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
 from jess.api.errors import command_refused
+from jess.api.events import router as events_router
 from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
 from jess.api.items import router as items_router
@@ -48,7 +49,16 @@ def add_routes(app: FastAPI) -> None:
     app.include_router(health_router)
     # Under /api, behind the guard (jess.api.guard). A refused command answers its own status
     app.add_exception_handler(CommandError, command_refused)
-    for router in (access_router, spaces_router, settings_router, activity_router, items_router, labels_router):
+    routers = (
+        access_router,
+        spaces_router,
+        settings_router,
+        activity_router,
+        events_router,
+        items_router,
+        labels_router,
+    )
+    for router in routers:
         app.include_router(router, prefix=API_PREFIX)
 
 

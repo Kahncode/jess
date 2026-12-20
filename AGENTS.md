@@ -102,6 +102,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `sudo jess update [--rollback]` and `sudo jess status`: on a server, install the newest release now (held until healthy, rolled back with the snapshot otherwise), and show the release, the last update and the pause ([docs/as-built/updater.md](docs/as-built/updater.md)). A systemd timer runs `jess update` nightly. Linux only, as root.
 - `pnpm --dir web dev`: the web app on <http://localhost:5173>, reloading on change, with the API's addresses forwarded to the API on port 8080. The component gallery is at <http://localhost:5173/gallery>.
 - `pnpm --dir web build`: type check and build the web app into `web/dist/`, as the image does.
+- `uv run scripts/api_client.py`: generate the web app's API types (`web/src/api/schema.ts`) from the API's routes and models, after changing either; `--check` verifies them.
 
 **Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
 

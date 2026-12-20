@@ -1,0 +1,67 @@
+// Stand-ins for what jsdom lacks or the tests must not reach: the API, and the live stream's EventSource.
+
+import { vi } from "vitest";
+
+export interface Sent {
+  method: string;
+  headers: Headers;
+  /** The JSON body, parsed. */
+  body: unknown;
+}
+
+export type Answer = (url: URL, sent: Sent) => Response | Promise<Response>;
+
+/** The API's answers by "METHOD /path", query left out; anything else is a 404. Returns the fetch mock. */
+export function serve(answers: Record<string, Answer>) {
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request =
+      input instanceof Request ? input : new Request(new URL(input, location.origin), init);
+    const url = new URL(request.url);
+    const answer = answers[`${request.method} ${url.pathname}`];
+    const text = request.method === "GET" ? "" : await request.text();
+    const body: unknown = text ? JSON.parse(text) : undefined;
+    return answer
+      ? answer(url, { method: request.method, headers: request.headers, body })
+      : new Response(null, { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+/** An EventSource the test drives: `emit` sends a message, `refuse` closes it as a refused stream does. */
+export class FakeEventSource extends EventTarget {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 2;
+  static opened: FakeEventSource[] = [];
+  readyState = FakeEventSource.OPEN;
+
+  constructor(readonly url: string) {
+    super();
+    FakeEventSource.opened.push(this);
+  }
+
+  static latest(): FakeEventSource {
+    const source = FakeEventSource.opened.at(-1);
+    if (!source) throw new Error("No stream was opened");
+    return source;
+  }
+
+  emit(type: string, data: unknown = {}) {
+    this.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) }));
+  }
+
+  refuse() {
+    this.readyState = FakeEventSource.CLOSED;
+    this.dispatchEvent(new Event("error"));
+  }
+
+  close() {
+    this.readyState = FakeEventSource.CLOSED;
+  }
+}
+
+export function fakeEventSource() {
+  FakeEventSource.opened = [];
+  vi.stubGlobal("EventSource", FakeEventSource);
+}

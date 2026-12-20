@@ -88,10 +88,11 @@ class Done[T]:
 
 @dataclass(frozen=True)
 class Executed[T]:
-    """The recorded change set, None when the command changed nothing, and the command's value."""
+    """The recorded change set and its summary, None when the command changed nothing, and the command's value."""
 
     change_set_id: UUID | None
     value: T
+    summary: str | None = None
 
 
 COMMANDS: dict[str, type[Command[Any]]] = {}
@@ -218,7 +219,9 @@ async def execute[T](session: AsyncSession, command: Command[T], *, actor: Actor
         done = await command.apply(session)
         # Known once the command ran: the change set is written after it
         row.summary, row.space_id = done.summary, done.space_id
-    return Executed(change_set_id=row.id if row.recorded else None, value=done.value)
+    if not row.recorded:
+        return Executed(change_set_id=None, value=done.value)
+    return Executed(change_set_id=row.id, value=done.value, summary=row.summary[:SUMMARY_MAX_LENGTH])
 
 
 async def record_failure(

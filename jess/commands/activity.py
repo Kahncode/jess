@@ -4,6 +4,7 @@ Activity (features §9, tech §2.7): change sets newest first, paged, filtered a
 Each entry says whether it can be undone, and when it can't because something it wrote changed since, what changed.
 """
 
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -15,14 +16,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes
 from jess.commands.layer import Actor
-from jess.db.models import ChangeSet
+from jess.db.models import Base, ChangeSet
+
+# The column that names a row, in the tables that have one
+_NAME_COLUMNS = {"items": "title", "spaces": "name", "labels": "name", "measures": "name"}
 
 type UndoState = Literal["available", "changed_since", "undone", "not_undoable"]
 
 
 @dataclass(frozen=True)
 class ActivityFilter:
-    actor: Actor | None = None
+    # Any of these actors; None: every one
+    actors: frozenset[Actor] | None = None
     space_id: UUID | None = None
     # True: only failures; False: no failures; None: both
     failed: bool | None = None
@@ -41,6 +46,8 @@ class Entry:
     changes: list[RecordedChange]
     undo: UndoState
     changed_since: list[ChangedSince]
+    # The name of each row it touched that has one (a task's title, a space's name), as it is now or as it last was
+    names: dict[UUID, str]
 
 
 @dataclass(frozen=True)
@@ -60,8 +67,8 @@ def _query(where: ActivityFilter, before: UUID | None, limit: int) -> Select[Cha
     query = select(ChangeSet).order_by(ChangeSet.id.desc()).limit(limit + 1)
     if before is not None:
         query = query.where(ChangeSet.id < before)
-    if where.actor is not None:
-        query = query.where(ChangeSet.actor == where.actor.value)
+    if where.actors is not None:
+        query = query.where(ChangeSet.actor.in_([actor.value for actor in where.actors]))
     if where.space_id is not None:
         query = query.where(ChangeSet.space_id == where.space_id)
     if where.failed is not None:
@@ -77,6 +84,24 @@ def _query(where: ActivityFilter, before: UUID | None, limit: int) -> Select[Cha
 async def _undone(session: AsyncSession, ids: Sequence[UUID]) -> set[UUID]:
     rows = await session.execute(select(ChangeSet.undoes).where(ChangeSet.undoes.in_(ids)))
     return {undone for undone in rows.scalars() if undone is not None}
+
+
+async def _names(session: AsyncSession, changes: Sequence[RecordedChange]) -> dict[UUID, str]:
+    """Each row's name: as the row is now, else as the change set left it, else as it found it."""
+    named: dict[str, set[UUID]] = defaultdict(set)
+    names: dict[UUID, str] = {}
+    for change in reversed(changes):
+        if (column := _NAME_COLUMNS.get(change.table_name)) is None:
+            continue
+        named[change.table_name].add(change.row_id)
+        for values in (change.before, change.after):
+            if values and isinstance(values.get(column), str):
+                names[change.row_id] = values[column]
+    for table_name, row_ids in named.items():
+        table = Base.metadata.tables[table_name]
+        query = select(table.c.id, table.c[_NAME_COLUMNS[table_name]]).where(table.c.id.in_(row_ids))
+        names.update(dict((await session.execute(query)).all()))
+    return names
 
 
 async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[RecordedChange], *, undone: bool) -> Entry:
@@ -100,6 +125,7 @@ async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[Rec
         changes=changes,
         undo=state,
         changed_since=since,
+        names=await _names(session, changes),
     )
 
 
