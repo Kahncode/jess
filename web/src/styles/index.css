@@ -2,6 +2,7 @@
  * Jess's styles. Every rule is in a cascade layer, so a user's theme, in none, overrides any of them (tech §1.19,
  * docs/guides/frontend.md). Only @font-face is outside: a layer doesn't apply to it.
  *
+ * The components' look is components.css, plain CSS, also built into web/design/mockups.html: imported, never copied.
  * The tokens are web/design/tokens.css, generated from tokens.json by scripts/design_system.py: imported, never copied.
  * Tailwind's theme names them, inline, so a utility is the token's own variable (`bg-accent` is
  * `background-color: var(--accent)`): changing the variable, in a mode or in a theme, changes the utility.
@@ -11,6 +12,7 @@
 @import "../../design/tokens.css" layer(tokens);
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
+@import "./components.css" layer(components);
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
 
 @font-face {
@@ -102,7 +104,10 @@
     outline-offset: 1px;
   }
 
-  /* The device's setting wins over every animation, a theme's included: !important is stronger in a layer (§1.19) */
+  /*
+   * The device's setting wins over every animation, a theme's included: !important is stronger in a layer (§1.19).
+   * `data-motion="reduced"` on the root does the same in one page (the gallery's switch); the pencil's code checks both.
+   */
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
@@ -113,33 +118,13 @@
       scroll-behavior: auto !important;
     }
   }
-}
 
-@layer components {
-  /* The android: its two masks, filled with the accent and the ink, so it follows the mode and the theme */
-  .logo {
-    position: relative;
-    flex: none;
-    width: 72px;
-    height: 72px;
-  }
-
-  .logo::before,
-  .logo::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    mask: url("../../design/assets/logo-accent.webp") center / contain no-repeat;
-    background: var(--accent);
-  }
-
-  .logo::after {
-    mask-image: url("../../design/assets/logo-line.webp");
-    background: var(--ink);
-  }
-
-  .wordmark {
-    font: 600 25px/32px var(--font-heading);
-    letter-spacing: -0.01em;
+  :root[data-motion="reduced"] *,
+  :root[data-motion="reduced"] ::before,
+  :root[data-motion="reduced"] ::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
   }
 }

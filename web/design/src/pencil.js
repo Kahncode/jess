@@ -1,4 +1,4 @@
-// The pencil: every hand-drawn stroke in Jess. Reference for the front end's own component.
+// The pencil of the mockups: every hand-drawn stroke. The app's own is web/src/pencil/, in TypeScript.
 // Paths are built in pixels for the element they mark, then drawn with an animated dash.
 const SVG = 'http://www.w3.org/2000/svg';
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

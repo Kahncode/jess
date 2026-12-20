@@ -1,21 +1,26 @@
 """
-Build the design system's CSS and preview page from `web/design/tokens.json`.
+Build the design tokens' CSS and the mockups page from `web/design/tokens.json`.
 
-`uv run scripts/design_system.py` writes `web/design/tokens.css` (every token, light and dark),
-`web/design/index.html` (the preview of the system) and `web/design/mockups.html` (the screens). Both pages are
-self-contained, made from `src/`, `assets/` and `icons/`.
-`--check` writes nothing and exits 1 when a file is out of date. Both fail when a contrast pair is too low.
+`uv run scripts/design_system.py` writes `web/design/tokens.css` (every token, light and dark) and
+`web/design/mockups.html` (the screens). The page is self-contained, made from the app's components
+(`web/src/styles/components.css`) and icons (`web/src/components/icons.svg`), and from `web/design/src/`, `assets/` and
+`icons/`. `--check` writes nothing and exits 1 when a file is out of date. Both fail when a contrast pair is too low.
 """
 
 import argparse
 import base64
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN = ROOT / "web" / "design"
 SOURCE = DESIGN / "src"
+# The app's components: their look and their icons, the one source for the app and the mockups
+COMPONENTS = ROOT / "web" / "src" / "styles" / "components.css"
+SYMBOLS = ROOT / "web" / "src" / "components" / "icons.svg"
+URL = re.compile(r"""url\((["']?)([^)"']+)\1\)""")
 MODES = ("light", "dark")
 MIME = {".woff2": "font/woff2", ".webp": "image/webp", ".png": "image/png"}
 
@@ -58,20 +63,21 @@ def data_uri(path: Path) -> str:
     return f"data:{MIME[path.suffix]};base64,{base64.b64encode(path.read_bytes()).decode()}"
 
 
-def inline(styles: str) -> str:
-    """Replace every asset and icon URL with its data."""
-    for asset in (*(DESIGN / "assets").iterdir(), *(DESIGN / "icons").iterdir()):
-        url = f"../{asset.parent.name}/{asset.name}"
-        if url in styles:
-            styles = styles.replace(url, data_uri(asset))
-    return styles
+def inline(path: Path) -> str:
+    """A stylesheet with every URL of a file (a font, an image) replaced by its data, resolved from where it is."""
+
+    def data(match: re.Match[str]) -> str:
+        target = (path.parent / match.group(2)).resolve()
+        return f"url({data_uri(target)})" if target.suffix in MIME and target.is_file() else match.group(0)
+
+    return URL.sub(data, path.read_text(encoding="utf-8"))
 
 
 def build_page(template: Path, tokens: dict, styles: list[str], scripts: list[Path]) -> str:
     """Fill a page template. Each script gets its own tag, so one broken mockup file doesn't stop the others."""
     parts = {
-        "symbols": (SOURCE / "symbols.html").read_text(encoding="utf-8").strip(),
-        "styles": inline("".join(styles)),
+        "symbols": SYMBOLS.read_text(encoding="utf-8").strip(),
+        "styles": "".join(styles),
         "tokens": json.dumps(tokens, ensure_ascii=False).replace("</", "<\\/"),
         "scripts": "\n".join(f"<script>\n{path.read_text(encoding='utf-8')}</script>" for path in scripts),
     }
@@ -83,16 +89,15 @@ def build_page(template: Path, tokens: dict, styles: list[str], scripts: list[Pa
 
 def build_files(tokens: dict) -> dict[Path, str]:
     css = build_css(tokens)
-    base = [css, *((SOURCE / name).read_text(encoding="utf-8") for name in ("components.css", "page.css"))]
-    shared = [SOURCE / name for name in ("actions.js", "pencil.js", "moments.js", "screens.js")]
     mockups = SOURCE / "mockups"
+    sheets = [SOURCE / "base.css", COMPONENTS, SOURCE / "page.css", *sorted(mockups.glob("*.css"))]
+    shared = [SOURCE / name for name in ("actions.js", "pencil.js", "moments.js", "screens.js")]
     groups = sorted(path for path in mockups.glob("*.js") if path.name not in ("shell.js", "start.js"))
-    mockup_styles = [path.read_text(encoding="utf-8") for path in sorted(mockups.glob("*.css"))]
-    mockup_scripts = [*shared, mockups / "shell.js", *groups, mockups / "start.js"]
+    scripts = [*shared, mockups / "shell.js", *groups, mockups / "start.js"]
+    styles = [css, *(inline(sheet) for sheet in sheets)]
     return {
         DESIGN / "tokens.css": css,
-        DESIGN / "index.html": build_page(SOURCE / "page.html", tokens, base, [*shared, SOURCE / "page.js"]),
-        DESIGN / "mockups.html": build_page(mockups / "page.html", tokens, [*base, *mockup_styles], mockup_scripts),
+        DESIGN / "mockups.html": build_page(mockups / "page.html", tokens, styles, scripts),
     }
 
 

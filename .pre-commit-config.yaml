@@ -40,3 +40,10 @@ repos:
         entry: uv run actionlint
         language: system
         files: ^\.github/workflows/
+      # Brings the pencil images' masks in line with their sources, and fails once when it wrote one
+      - id: pencil-masks
+        name: pencil masks
+        entry: uv run scripts/pencil_masks.py --hook
+        language: system
+        files: ^(brand/pencil/|web/design/assets/|scripts/pencil_masks\.py$)
+        pass_filenames: false

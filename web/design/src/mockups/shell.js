@@ -18,11 +18,11 @@ const addIcons = symbols => document.querySelector('svg defs').insertAdjacentHTM
 const MENU = [['chats', 'chat', 'Chats'], ['automations', 'repeat', 'Automations'], ['brain', 'book', 'Brain'], ['activity', 'history', 'Activity'], null, ['settings', 'sliders', 'Settings']];
 const jessMenu = size => `<button class="jess-menu" aria-label="Jess's menu" aria-expanded="false"><div class="logo" style="width:${size}px;height:${size}px"></div></button>`;
 
-const appHeader = on => `<div class="header"><div class="rows"><div class="top"><span class="word">jess</span>${jessBar}</div>${tabs(on)}</div><div style="padding:8px 20px 0 0">${jessMenu(72)}</div></div>`;
+const appHeader = on => `<div class="header"><div class="rows"><div class="top"><span class="wordmark">jess</span>${jessBar}</div>${tabs(on)}</div><div style="padding:8px 20px 0 0">${jessMenu(72)}</div></div>`;
 const desktopFrame = (s, state) => `<div class="app">${s.bare ? '' : appHeader(s.tab)}${s.desktop(state)}</div>`;
 const phoneFrame = (s, state) => {
   if (s.bare) return `<div class="phone"><div class="inside">${s.phone(state)}</div></div>`;
-  const bar = `<div class="row" style="padding:8px 16px;background:var(--paper-raised);border-bottom:1px solid var(--line)"><span class="word grow">jess</span>${jessMenu(48)}</div>`;
+  const bar = `<div class="row" style="padding:8px 16px;background:var(--paper-raised);border-bottom:1px solid var(--line)"><span class="wordmark grow">jess</span>${jessMenu(48)}</div>`;
   return `<div class="phone">${bar}<div class="inside">${s.phone(state)}</div><div style="padding:8px 12px;background:var(--paper-raised);border-top:1px solid var(--line)">${jessBar}</div>${phoneNav(s.tab)}</div>`;
 };
 
@@ -38,7 +38,7 @@ function show(id, state) {
   $('#mock-states').innerHTML = (current.states || []).map(s => `<button value="${s}" aria-pressed="${s === currentState}">${s}</button>`).join('');
   $('#mock-states').style.display = current.states ? '' : 'none';
   stage().innerHTML = desktopFrame(current, currentState) + phoneFrame(current, currentState);
-  stage().querySelectorAll('.tabs a.on').forEach(tab => { if (tab.offsetWidth) underline(tab, tab.querySelector('span'), { gap: -1, width: 3 }); });
+  stage().querySelectorAll('.tabs a[aria-current="page"]').forEach(tab => { if (tab.offsetWidth) underline(tab, tab.querySelector('span'), { gap: -1, width: 3 }); });
   stage().querySelectorAll('.tabs .count').forEach(c => { c.textContent = DAILY.INBOX.ITEMS.length; });
   if (current.ready) current.ready(stage(), currentState);
 }

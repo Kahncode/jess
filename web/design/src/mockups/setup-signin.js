@@ -16,7 +16,7 @@
     'With a code': code(''),
     'Too many wrong codes': code(warn('Five wrong codes, so that one no longer works. Run the command again for a new one.')),
   };
-  const page = state => `<div class="j-setup j-signin" data-from="fixed"><div class="j-brand"><div class="logo" style="width:120px;height:120px"></div><span class="word">jess</span></div>${STATES[state]}</div>`;
+  const page = state => `<div class="j-setup j-signin" data-from="fixed"><div class="j-brand"><div class="logo" style="width:120px;height:120px"></div><span class="wordmark">jess</span></div>${STATES[state]}</div>`;
   screen({
     id: 'signin', group: 'Set up', name: 'Sign in', tab: null, bare: true,
     note: 'Once on each device. Jess asks again after 90 days without use.',
