@@ -60,6 +60,7 @@ class FakeInstance:
     fail: dict[str, str] = field(default_factory=dict)  # method → the error it raises
     corrupt_dump: bool = False
     kill_at: int | None = None
+    booting: int = 0  # health polls before the stack Docker restarts at boot answers
     calls: int = 0
     journal_lines: list[str] = field(default_factory=list)
     trace: list[tuple[str, str]] = field(default_factory=list)  # each call, with the pause in the database then
@@ -80,7 +81,7 @@ class FakeInstance:
             raise UpdateError(self.fail[name])
 
     def _api(self) -> None:
-        if self.running is None:
+        if self.running is None or self.booting:
             msg = "the admin API doesn't answer"
             raise UpdateError(msg)
 
@@ -180,7 +181,7 @@ class FakeInstance:
 
     def start(self) -> None:
         self._step("start")
-        self.database_up = True
+        self.database_up, self.booting = True, 0
         image, schema = self.registry[self.configured], str(self.database["schema"])
         if _key(schema) > _key(image.version) and self.registry[schema].breaks_previous:
             self.running = None
@@ -208,6 +209,9 @@ class FakeInstance:
         self.database_up = False
 
     def health(self) -> Health:
+        if self.booting:
+            self.booting -= 1
+            return Health(None, ready=False, seconds_since_tick=None)
         if self.running is None:
             return Health(None, ready=False, seconds_since_tick=None)
         ready = self.registry[self.running].ready

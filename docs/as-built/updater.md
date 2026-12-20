@@ -29,13 +29,15 @@ The state file names the phase before its first change, so a crash or reboot at 
 
 | Phase | At the next start |
 | --- | --- |
-| `pausing`, `snapshot` | the partial snapshot deleted, the pause lifted; the update is tried again |
+| `pausing`, `snapshot` | once the previous release is healthy again, the partial snapshot deleted and the pause lifted; the update is tried again |
 | `switching` | the new release installed and started again, then checked: finished if healthy, rolled back otherwise |
-| `finishing` | the host tools linked and the pause lifted again |
+| `finishing` | once the new release is healthy again, the host tools linked and the pause lifted |
 | `rolling_back` | the rollback run again from its start |
 | `rollback_failed` | nothing: Jess stays stopped until `jess update --rollback` |
 
-`host/tests/test_update.py` kills the updater at every call it makes, for a healthy release and for one whose migration breaks the previous image, and checks that the next start leaves Jess running one of the two, whole, with its data and unpaused.
+`host/tests/test_update.py` kills the updater at every call it makes, for a healthy release and for one whose migration breaks the previous image, and checks that the next start leaves Jess running one of the two, whole, with its data and unpaused, even when, as after a reboot, Docker is still starting the stack.
+
+After a reboot the service runs while Docker restarts the containers, so before lifting the pause without restarting the stack (`pausing`, `snapshot`, `finishing`) the updater waits up to 5 minutes for the running release to be healthy. If it isn't, the phase stays and the next run tries again.
 
 ## Cleanup
 

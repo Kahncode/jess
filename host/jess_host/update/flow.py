@@ -53,14 +53,32 @@ def recover(context: Context, *, retry_rollback: bool) -> int | None:
     context.record(Kind.INFO, f"Recovering the update to {context.attempt.target.version}, interrupted ({state.phase})")
     match state.phase:
         case Phase.PAUSING | Phase.SNAPSHOT:
-            give_up(context, "it was interrupted before the snapshot was complete")
-            return None if state.phase is Phase.IDLE else 1
+            return _give_up_interrupted(context)
         case Phase.SWITCHING:
             return switch(context)
         case Phase.FINISHING:
-            return finish(context)
+            return finish(context) if _wait_running(context, context.attempt.target.version) else 1
         case _:
             return rollback(context)
+
+
+def _give_up_interrupted(context: Context) -> int | None:
+    if not _wait_running(context, context.attempt.previous.version):
+        return 1
+    give_up(context, "it was interrupted before the snapshot was complete")
+    return None if context.state.phase is Phase.IDLE else 1
+
+
+def _wait_running(context: Context, version: str) -> bool:
+    """After a reboot, Docker may still be starting the stack: lift the pause only once it is healthy again."""
+    instance = context.instance
+    try:
+        health.wait_healthy(instance, version, instance.now())
+    except UpdateError as error:
+        # The phase stays, so the next start tries again
+        context.record(Kind.FAILURE, f"Can't lift the pause yet: {error}", error=True)
+        return False
+    return True
 
 
 def _after_rollback_failed(context: Context, *, retry_rollback: bool) -> int | None:

@@ -177,6 +177,8 @@ def test_an_update_killed_at_any_step_recovers_at_the_next_start(tmp_path: Path,
         with pytest.raises(KilledError):
             run(instance)
         instance.kill_at = None
+        if Store(updates_folder(root), root / "status.json").load().phase is not Phase.IDLE:
+            instance.booting = 3  # rebooted: Docker is still starting the stack when the updater recovers
 
         run(instance)
 
