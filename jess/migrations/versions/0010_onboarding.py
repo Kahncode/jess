@@ -12,6 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 from jess.migrations.user_data import (
+    APP_ROLE,
     created_at_column,
     protect_user_rows,
     record_changes,
@@ -25,6 +26,14 @@ down_revision: str | None = "0009"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+# Whether the instance has its user yet, asked before any is set: a fresh Jess opens the onboarding's first step
+FRESH = f"""
+    CREATE FUNCTION jess_instance_fresh() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
+    RETURN NOT EXISTS (SELECT 1 FROM users);
+    REVOKE ALL ON FUNCTION jess_instance_fresh() FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION jess_instance_fresh() TO {APP_ROLE};
+"""
 KEY = r"key ~ '^(feature:)?[a-z][a-z0-9-]{0,39}$'"
 
 
@@ -53,9 +62,11 @@ def upgrade() -> None:
         + record_changes("onboarding", key="user_id")
         + protect_user_rows("onboarding_marks")
         + record_changes("onboarding_marks")
+        + FRESH
     )
 
 
 def downgrade() -> None:
+    run_sql_script("DROP FUNCTION jess_instance_fresh();")
     op.drop_table("onboarding_marks")
     op.drop_table("onboarding")

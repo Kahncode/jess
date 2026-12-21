@@ -90,6 +90,8 @@ export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
       jess.signedIn
         ? Response.json({ id: "d1" })
         : Response.json({ error: "signed_out" }, { status: 401 }),
+    // Fresh until a setup code made the user: this fake's Jess always has its user once signed in
+    "GET /api/setup": () => Response.json({ fresh: !jess.signedIn }),
     "POST /api/setup/options": () =>
       Response.json({
         challenge_id: "c1",

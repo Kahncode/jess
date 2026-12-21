@@ -1,7 +1,8 @@
 """
 Signing in (tech §1.9, §1.18): Jess's address is HTTPS, and only the routes of signing in answer without a session.
 
-Those are the four that come before a session: the options and the answer of signing in and of a setup code.
+Those are the five that come before a session: the options and the answer of signing in and of a setup code, and
+whether the instance is fresh, so the app opens the onboarding's first step.
 
 Each route the app lists is called on the published port without a session, with the headers a browser's write has
 (the address as its `Origin`, the CSRF header, an idempotency key), so only the missing session can refuse it: anything
@@ -15,9 +16,11 @@ from urllib.parse import urlsplit
 from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import ApiRoute, Container, Context, FactUnavailableError, is_loopback
 
-# The only routes open without a session: the options and the answer of signing in and of a setup code
+# The only routes open without a session: the options and the answer of signing in and of a setup code, and whether
+# the instance is fresh
 PUBLIC_ROUTES = frozenset(
     {
+        ("GET", "/api/setup"),
         ("POST", "/api/sign-in/options"),
         ("POST", "/api/sign-in"),
         ("POST", "/api/setup/options"),

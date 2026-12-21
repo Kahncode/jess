@@ -66,3 +66,8 @@ async def redeem(session: AsyncSession, typed: str) -> tuple[Redeemed, UUID | No
         )
     ).one()
     return Redeemed(row.outcome), row.user_id
+
+
+async def instance_is_fresh(session: AsyncSession) -> bool:
+    """Whether no setup code has created the instance's user yet: a fresh Jess opens the onboarding's first step."""
+    return bool((await session.execute(text("SELECT jess_instance_fresh()"))).scalar_one())

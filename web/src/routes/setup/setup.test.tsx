@@ -26,9 +26,10 @@ const press = (name: string) => {
 
 it("leads a fresh Jess from the setup code through each step to the Inbox", async () => {
   const jess = fakeOnboarding({ signedIn: false });
-  const { router } = renderAt("/setup/sign-in");
+  const { router } = renderAt("/");
 
   expect(await screen.findByText("1 of 3")).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/setup/sign-in");
   fireEvent.change(screen.getByRole("textbox", { name: "Setup code" }), {
     target: { value: "4F7K-29QM" },
   });

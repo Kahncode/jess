@@ -4,8 +4,8 @@ Signing in (tech §1.9): a setup code or a passkey signs in; a signed-in device 
 A setup code creates a passkey, a passkey signs in, and a signed-in device lists its devices and passkeys, signs out
 any of them, adds a passkey, removes one, and signs out.
 
-Only the four routes that come before a session are `@public`: the options and the answer of signing in and of a
-setup code. They answer a refusal without raising, so what they wrote still commits: the challenge they used, and a
+Only the five routes that come before a session are `@public`: the options and the answer of signing in and of a
+setup code, and whether the instance is fresh, so the app opens the onboarding's first step. They answer a refusal without raising, so what they wrote still commits: the challenge they used, and a
 wrong setup code's try. Registering the first passkey creates the instance's user.
 """
 
@@ -21,7 +21,7 @@ from starlette.responses import JSONResponse, Response
 from jess.access import devices, passkeys
 from jess.access.devices import DeviceView, PasskeyView
 from jess.access.passkeys import Ceremony, Purpose, RelyingParty
-from jess.access.setup_codes import Redeemed, redeem
+from jess.access.setup_codes import Redeemed, instance_is_fresh, redeem
 from jess.api.dependencies import Session
 from jess.api.guard import public
 from jess.api.sessions import (
@@ -65,6 +65,11 @@ class PasskeyAnswer(BaseModel):
 
 class SetupAnswer(PasskeyAnswer):
     setup_code: SetupCodeText
+
+
+class SetupState(BaseModel):
+    # No setup code has created the instance's user yet
+    fresh: bool
 
 
 class PasskeyRefusedError(CommandError):
@@ -119,6 +124,13 @@ async def sign_in(session: Session, request: Request, body: PasskeyAnswer) -> Re
     if passkey_id is None:
         return _refused(HTTPStatus.UNAUTHORIZED, "passkey_refused", "I couldn't sign you in with that passkey")
     return await _signed_in(session, request, passkey_id)
+
+
+@router.get("/setup")
+@public
+async def get_setup(session: Session) -> SetupState:
+    """Whether the instance is fresh: then signing in is the onboarding's first step, with the setup code."""
+    return SetupState(fresh=await instance_is_fresh(session))
 
 
 @router.post("/setup/options")

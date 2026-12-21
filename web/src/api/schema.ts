@@ -727,7 +727,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Setup
+         * @description Whether the instance is fresh: then signing in is the onboarding's first step, with the setup code.
+         */
+        get: operations["get_setup_api_setup_get"];
         put?: never;
         /**
          * Set Up
@@ -2124,6 +2128,11 @@ export interface components {
             };
             /** Setup Code */
             setup_code: string;
+        };
+        /** SetupState */
+        SetupState: {
+            /** Fresh */
+            fresh: boolean;
         };
         /** SignInRequest */
         SignInRequest: {
@@ -4126,6 +4135,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_setup_api_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupState"];
                 };
             };
         };
