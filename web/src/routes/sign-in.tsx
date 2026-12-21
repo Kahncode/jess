@@ -1,7 +1,6 @@
 // Sign in (web/design/src/mockups/setup-signin.js): a passkey, or a code from the server when no device has one. Four
-// states: Sign in, It didn't work, With a code, Too many wrong codes. Anyone without a session lands here (router.ts), but on a fresh Jess,
-// which opens the onboarding's first step,
-// then goes on to the address they asked for.
+// states: Sign in, It didn't work, With a code, Too many wrong codes. Anyone without a session lands here (router.ts),
+// then goes on to the address they asked for; on a fresh Jess, the onboarding's first step opens instead.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
