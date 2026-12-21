@@ -215,9 +215,31 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* trusting the tailnet with no sign-in; a password; recovery codes.
 *Became:* [tech §1.9].
 
+## Time (20/12/26)
+
+**D55. Something repeats on a schedule or some time after it was last done.** A car's inspection is due every 2 years from its date, however late the last one was; an oil change is due 12 months after the last one.
+*Why:* upkeep (oil, filters, a haircut, the dentist) counts from when it was done, and a calendar rule gets it wrong whenever one is late. The two compute the next date differently, so the kind is part of the series from the start.
+*Rejected:* calendar rules only (RFC 5545); repeating by a reading such as a car's mileage, which Jess can't know.
+*Became:* [features §3], [tech §3.2].
+
+**D56. A missed occurrence of your task stays until done, unless you said it can be skipped.** The choice is made once per task, when it starts repeating; "still needed" is the default.
+*Why:* some things must be done even late (an inspection), others are pointless once missed (watering last Sunday). No single rule fits both, and asking each time would be a question every week. Defaulting to "still needed" means nothing is dropped without your say.
+*Rejected:* always replacing a missed one with the next; always keeping every missed one; asking about each missed one; a late one moving the next date of a schedule.
+*Became:* [features §3], [tech §3.2].
+
+**D57. A reminder always arrives, however late.** If Jess was offline at its time, it arrives when Jess is back, saying so.
+*Why:* a reminder is something you asked for, and "run now or skip" on it would be one more step for the same result. The 1-hour late limit for reminders is removed.
+*Rejected:* a late limit for reminders, with a missed card past it.
+*Became:* [features §3, §8], [tech §3.4].
+
+**D58. Recurrence rules are computed with `python-dateutil`.** Jess's own code adds the time-zone modes, month ends and summer-time rules on top (tech §3.2).
+*Why:* it is the standard Python implementation of RFC 5545, mature and small. Writing the rules ourselves would repeat its bugs.
+*Rejected:* our own recurrence code; a calendar library that stores events, which Jess doesn't need.
+*Became:* [tech §3.2].
+
 ## Updates that ask first (20/12/26)
 
-**D55. A yes to an update is for one image, and its notes come from that image.** The release notes travel inside the signed image; the card and the history show them as plain text.
+**D59. A yes to an update is for one image, and its notes come from that image.** The release notes travel inside the signed image; the card and the history show them as plain text.
 *Why:* the card is built by code from what was verified, so nothing on it comes from the network unsigned, and a tag moved to another image after the yes never rides on it.
 *Rejected:* a yes for a version number; reading the notes from the GitHub release.
 *Became:* [tech §1.10].

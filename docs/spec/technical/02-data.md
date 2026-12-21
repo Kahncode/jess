@@ -45,7 +45,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 
 | Table | Holds |
 |---|---|
-| `runs` | Every model call or agent run: kind, grants, network policy, tainted, status, cost, parent run, linked item or chat, lease expiry and current fence token, stored state for parked runs (§1.8) |
+| `runs` | Every run: a wake's script (from M2), a model call or an agent run (§3.1). Kind, result and output, grants, network policy, tainted, status, cost, parent run, linked item or chat, lease expiry and current fence token, stored state for parked runs (§1.8) |
 | `run_events` | Ordered event log per run (tokens, tool calls, status), replayed by the SSE streams (§1.16) |
 | `run_sources` | Provenance: which items, brain pages, threads and files each run loaded (confidentiality check, §1.5) |
 | `tool_calls` | Each tool call: arguments and result summary |

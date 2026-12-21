@@ -7,19 +7,26 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ### 3.1 Wakes
 - **One `wakes` table:** each row is the next time something needs attention: a routine occurrence, a condition check, a nudge, a decide-by, a joint session, a reminder.
 - A loop in the worker claims due wakes (`FOR UPDATE SKIP LOCKED`), then sleeps until the next one (at most 60 s). When a nearer wake is inserted, Postgres `LISTEN/NOTIFY` wakes the loop at once. No cron jobs, no LLM heartbeat [features §8].
-- **Each wake runs the lowest rung that works** [features §2]: a script, a script plus one narrow AI decision, or an agent run. It ends with a typed result: `deliver`, `silent`, `progress`, `failed`, `needs_you`.
+- **Claimed once:** claiming a wake records its run in `runs` (§2.4) and queues the run's job in the same transaction, so two workers or two passes of the loop can't both take it. While the update pause is on (§1.10), no wake is claimed.
+- **A run that doesn't finish runs again.** A run interrupted by an update, a crash or a stopped worker never records a result: its wake becomes due again and follows §3.4. A run's database writes commit with its result, so they apply once; an effect outside Jess is never run twice: the side-effect journal (§1.5) marks one cut short as uncertain.
+- **Each wake runs the lowest rung that works** [features §2]: a script, a script plus one narrow AI decision, or an agent run. It ends with a typed result: `deliver`, `silent`, `progress`, `failed`, `needs_you`. Every run, a script's included, is a row of `runs` with its result and output.
 - **Registration:** a routine exists only once it's in the database and has been test-fired [user-c §4].
 - **Preflight before any model call:** keys, connections, the routine's scripts and skills present. A failed preflight marks the routine blocked and raises one alert, not one per tick.
 - **Skip when nothing changed:** an agent-rung routine whose sources all carry a change marker (Gmail history id, Calendar sync token, a condition's saved state) is skipped with no model call when every marker is unchanged and its last run succeeded (nod). Sources with no change marker can't use this skip.
 - **Failure policy:**
-  - Transient failures retry with backoff: 30 s → 1 min → 5 min → 15 min → 60 min (OpenClaw).
-  - **One alert per incident:** failures are grouped by a normalised error signature; one notification per incident, a reminder if it lasts (e.g. after 6 h), and silence once you acknowledge it (Hermes).
+  - Transient failures retry with backoff: 30 s → 1 min → 5 min → 15 min → 60 min (OpenClaw). After the last retry, the routine waits for its next time.
+  - **One alert per incident:** failures are grouped by a normalised error signature; one alert per incident, raised when a second run in a row fails (a single failure that the retry fixes says nothing), a reminder once a day while it lasts, and silence once you acknowledge it, until a run succeeds or fails differently (Hermes). The alert is an Inbox card whose matter key is the signature (`decisions`, §2.4), and a failure notification (§3.12).
   - `needs_you` and blocked results **stay flagged** in the inbox across later quiet runs until a run reports progress or success.
 - **After a restart:** late wakes follow §3.4; agent wakes start about 2 minutes after the worker is up, and only a few catch-ups run at once, so a nightly update doesn't trigger a burst of model calls.
 
 ### 3.2 Recurring series
-- Standard calendar recurrence rules (RFC 5545 RRULE), stored with local time and a time-zone mode (§3.10) so summer time and travel are handled correctly.
-- **Per-occurrence exceptions** (moved, skipped, changed) in their own table: skip or move just this one.
+- **Two kinds of series (D55):**
+  - **On a schedule:** standard calendar recurrence rules (RFC 5545 RRULE, computed with `python-dateutil`, D58), stored with local time and a time-zone mode (§3.10) so summer time and travel are handled correctly.
+  - **After it was last done:** an interval (days, weeks, months or years) counted from the date the last occurrence was done. At most one occurrence is open; the next is created when it's done.
+- **Month ends:** a monthly or yearly date that a month doesn't have falls on that month's last day (the 31st is 30/04, 29/02 is 28/02 in other years). RFC 5545 skips such months; Jess never does.
+- **Summer time:** a local time that doesn't exist that day moves forward by the gap (02:30 becomes 03:30); a local time that happens twice is the first one.
+- **`occurrences`:** one row per occurrence created, with its due time, its window, its status (open, done, missed, skipped) and its exception (moved, changed). An occurrence is not an item: the item shows its oldest open occurrence, and ticking the item finishes that one. Skip or move just this one changes only its row.
+- **Missed occurrences of your tasks (D56):** each series on a schedule says what a missed one does. **Still needed** (the default): it stays open after its time, until done; the next is created on its own date all the same. **Skip if missed:** when the next one is created, an earlier one still open becomes missed. Routines that Jess runs follow §3.4 instead.
 - Occurrences are created a few weeks ahead, as needed, not forever.
 - **Flexible windows:** an occurrence can have earliest, ideal and latest times. If it needs your time, the solver places it; if it's Jess-only work, it runs at the ideal time when budget allows.
 
@@ -27,15 +34,17 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - Small checks registered in code: a reply arrived on a thread, an event ended, an item changed status, a page changed, a parcel status. Each has a polling interval and an optional deadline ("when Bob replies, or Friday, whichever comes first").
 - **Each condition keeps a small saved state** (a few KB: the last value it saw, a hash, a status), so "the page changed" or "the parcel status changed" is decided by comparing in code. A condition returns `{fire, state}` (OpenClaw's trigger scripts).
 - The AI is called only when a check comes back true [user-c §10.7].
+- A **follow-up** is an item whose wake is a condition with a deadline; a reminder on a condition is one too. It fires once, on whichever comes first.
 
 ### 3.4 Late wakes
 If the server was down when something should have fired (during an update, a crash, a reboot):
-- Each kind of wake has a **late limit**: how long after its time it's still useful. Defaults: morning brief until noon, a reminder 1 hour, a weekly-review prep until the review starts, condition checks always.
+- Each kind of wake has a **late limit**: how long after its time it's still useful. Defaults: morning brief until noon, a weekly-review prep until the review starts, condition checks always.
+- **Reminders have no late limit (D57):** a late one always arrives, saying the time it was for and that Jess was offline. It never goes in a missed card.
 - Within the limit it runs once, late.
 - **Past the limit, nothing is skipped silently.** It becomes an inbox card: "Missed while I was offline: morning brief at 07:00. Run now / skip". Several missed wakes are grouped into one card. Unanswered, it expires to skip. You never have to remember that something was missed.
 - It never runs several catch-ups of the same thing.
 - Late limits are adjustable per routine, but the defaults should mean you never need to.
-- Routines paused by time off (§3.11) are skipped by design and don't produce missed cards.
+- Routines paused by time off (§3.11), by you (pause until, a paused space) or skipped once are skipped by design and don't produce missed cards.
 
 ### 3.5 Planning horizon and weekly focus
 - **Week by week by default** (the horizon is a user setting). Detailed blocks only for the current week; the next week is placed at the weekly review. Planning tasks finely further ahead rarely holds.
