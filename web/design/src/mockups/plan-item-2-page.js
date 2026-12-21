@@ -36,6 +36,7 @@
   const edit = '<button class="btn sm">Edit</button>';
   const rows = list => `<div class="p-sources">${list.map(source).join('')}</div>`;
   const PARTS = {
+    times: it => Plan.times(it),
     doc: it => (it.conflict ? Plan.conflict() : it.doc ? section('Notes', 'jess', `<div class="p-doc">${Plan.markdown(it.doc)}</div>`, `<span class="small muted">${it.docBy}</span>${edit}`) : '<button class="p-adddoc" data-from="fixed">Write a note, or ask me to</button>'),
     progress: ({ progress: p }) => (p ? `<section class="p-section" data-from="fixed"><div class="p-big"><span class="meter"><i style="width:${p.part}%"></i></span><span class="num">${p.text}</span></div><p class="small muted">${p.note}</p></section>` : ''),
     chart: it => (it.chart ? section('Progress', 'fixed', chart(it.chart)) : ''),
@@ -92,8 +93,8 @@
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop' };
-  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -103,8 +104,9 @@
     ready(root, state) {
       const store = Plan.items();
       if (state === 'Jess paused') store[PAGES[state]].jess.paused = true;
-      store[PAGES[state]].more = MORE[state];
-      store[PAGES[state]].conflict = state === 'Notes changed elsewhere';
+      const it = Plan.find(PAGES[state], store);
+      it.more = MORE[state];
+      it.conflict = state === 'Notes changed elsewhere';
       Plan.pages(root, store);
     },
   });

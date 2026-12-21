@@ -15,7 +15,8 @@ Everything is an **item**. Items connect by **contains** (parent/child), **block
 | due date | a real deadline (external, never invented) |
 | estimate | expected effort in minutes; sets block length |
 | slot | when it's planned: a timed block or a date-only "sometime that day" |
-| recurrence / wake condition | repeats, or wakes when something happens |
+| recurrence / wake condition | repeats on a schedule or some time after it was last done, or wakes when something happens |
+| reminder | a time, or a condition, at which Jess reminds you of it |
 | place | where it happens, if somewhere physical; drives travel time |
 | mode | what kind of slot it needs: deep, quick, call, email, errand, admin, social… |
 | flags | splittable, fixed (never moved by the solver), time window (e.g. mornings only) |
@@ -32,12 +33,20 @@ Body holds substance (research, drafts, links); comments hold the shared log bet
 - **Project**: has children; finite (a trip) or ongoing (Jess itself). Ideas are projects not started. Occasions (birthday, wedding) are projects. Each client is a project.
 - **Goal**: a measure (sometimes qualitative), serves-links, review rhythm. A lens across projects, not a level in the hierarchy.
 - **Objective (OKR)**: a goal with a time box. Key results are child items with measures. Initiatives are projects that serve it.
-- **Routine**: an item with recurrence.
-- **Follow-up**: an item with a wake condition.
+- **Routine**: an item with recurrence that Jess runs (the morning brief, sorting mail). A task of yours can repeat too (an oil change); it stays a task, in your lists.
+- **Follow-up**: an item with a wake condition ("when the room is booked, or Friday").
 
 Jess's behaviour follows facets, not type names: measure → tracked (script where possible, derived from tasks, or asked in review); review rhythm → appears in that review; when → scheduler; children → progress rolls up. UX can still show each type its own way.
 
 **Waiting** is a status, never an owner. It comes with who you're waiting on, for what, and when to chase. The owner stays who it was, so when the wait ends it's clear who continues.
+
+**Repeating (D55, D56).** Something repeats in one of two ways:
+- **On a schedule:** every 2 years from a date (the car's inspection), every Monday, the 1st of each month. Doing one late doesn't move the next.
+- **After you last did it:** 12 months after the last oil change. The next date counts from the day you did it, so there is only ever one open.
+
+Each time it comes is an **occurrence**, which can be moved, skipped or changed alone. Ticking it finishes that occurrence; the item stays, with the next one. For a schedule, you choose once what a missed one does: **still needed** (the default) keeps it open, marked late, until you do it, while the next comes on its own date; **skip if missed** records it as missed when the next one comes, so a chore like watering never piles up. Jess doesn't ask about each missed one. Times follow you when you travel (§7b), unless you fix their time zone.
+
+**Reminders.** Any item can carry a reminder: at a time ("at 14:30", "a week before it's due"), or when something happens ("when the room is booked, or Friday at the latest"). It arrives as a card in your Inbox, with Done (which finishes the item, or this occurrence of a repeating one), In an hour and Tomorrow. A reminder always arrives, however late: if Jess was offline at that time, it says so (§8).
 
 **Dropping.** Drop is the only way to get rid of an item; there is no delete. A dropped item leaves your lists with everything under it, and can be brought back.
 

@@ -642,6 +642,9 @@ a.btn { text-decoration: none; }
 .p-menu { top: -8px; left: 0; min-width: 240px; }
 .p-field { display: grid; gap: 4px; }
 .p-field.short { max-width: 160px; }
+/* Fields side by side line up on their boxes, whether or not each has a label */
+.p-fields { align-items: end; }
+.p-unit { line-height: var(--control); }
 .p-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .p-versions .card { align-content: start; }
 .p-versions ins { text-decoration: none; background: var(--accent-soft); padding: 1px 4px; border-radius: var(--radius-mark); }
@@ -1543,6 +1546,38 @@ DAILY.INBOX = (() => {
 })();
 </script>
 <script>
+// Every day: what the time engine puts in the Inbox. A reminder, on time or late; what was missed while offline; a
+// routine that keeps failing. Each is the first entry of its own state.
+(() => {
+  const { question, facts, work } = DAILY;
+  const { MOMENTS, LINES } = DAILY.INBOX;
+  const part = (title, html) => `<section class="d-sec"><h3>${title}</h3>${html}</section>`;
+  const list = rows => `<div class="d-list" data-from="setup">${rows.map(([a, b]) => `<div class="d-row d-plain"><span>${a}</span><span class="small muted num">${b}</span></div>`).join('')}</div>`;
+  const remind = why => question({ q: 'Call the bank about the rate', why, options: ['Done', 'In an hour', 'Tomorrow'], by: 'You asked for today 14:30' });
+  const bank = part('The task', facts([['Number', '+34 900 000 000'], ['Takes', '20 min'], ['Project', 'On its own']]));
+
+  /** A routine that failed twice in a row: one alert per problem, however often it fails (tech §3.1). */
+  const failed = `<div class="card"><div class="row"><span class="dot failed"></span><h3>The invoice check failed twice</h3></div><p data-from="fixed">I'll try again at 14:00. Until it works, new invoices aren't saved to Taxes 2026.</p><div class="row"><button class="btn" data-answer="Try it now">Try it now</button><button class="btn" data-answer="Stop reminding me">Stop reminding me</button></div></div>`;
+  const missed = question({ q: 'Missed 2 things while I was offline', why: 'From 06:10 to 09:20, during an update.', options: ['Run them now', 'Skip them'], by: 'No answer means I skip them, at 12:00' });
+
+  Object.assign(MOMENTS, {
+    'A reminder': { key: 'reminder', group: 'Today', ic: 'bell', title: 'Call the bank about the rate', gist: 'They close at 16:00', right: '14:30', soon: true, main: remind('You asked for 14:30. They close at 16:00.'),
+      context: bank + '<p class="small muted" data-from="fixed">You set this reminder on Mon 14/12. <a class="d-link" href="#item">Change it</a></p>' },
+    'A late reminder': { key: 'late', group: 'Today', ic: 'bell', title: 'Call the bank about the rate', gist: 'For 14:30. I was offline', right: '14:30', soon: true, main: remind('You asked for 14:30. I was offline until 16:05, during an update.'),
+      context: bank + part('Why it is late', facts([['Due', 'Today 14:30'], ['I was offline', '14:10 to 16:05, updating to 0.15.0']])) },
+    'Missed while offline': { key: 'missed', group: 'Today', ic: 'history', title: 'Missed 2 things while I was offline', gist: 'Morning brief, invoice check', right: '12:00', main: missed,
+      context: part('What was missed', list([['Morning brief', 'Due 07:00'], ['Check for new invoices', 'Due 09:00']])) + part('Not here', '<p class="muted" data-from="fixed">Your reminder for 08:30 came when I was back. Reminders always come, however late.</p>') },
+    'A routine failed': { key: 'failed', group: 'Today', ic: 'warn', title: 'The invoice check failed twice', gist: 'Next try at 14:00', right: '14:00', main: failed,
+      context: part('What happened', facts([['Failing since', 'Today 09:00'], ['Tried', '2 times, last at 10:05'], ['Next try', '14:00, then at each time it is due']])) + part('What waits', list([['Save new invoices', 'Taxes 2026']])) + work('invoice-check.py exited with 1<br>mail folder "Invoices" not found') },
+  });
+  Object.assign(LINES, {
+    Done: ['Done: call the bank about the rate'], 'In an hour': ["I'll remind you at 15:30"], Tomorrow: ["I'll remind you tomorrow at 09:00"],
+    'Run them now': ['Running the morning brief and the invoice check'], 'Skip them': ['Skipped. Both run again at their next time.'],
+    'Try it now': ['Trying the invoice check now'], 'Stop reminding me': ["I won't remind you about this until it works, or fails another way."],
+  });
+})();
+</script>
+<script>
 // Every day: Today.
 (() => {
   const { row, section, question, dentist, empty, count, answers, frames, INBOX } = DAILY;
@@ -1778,7 +1813,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -2063,66 +2098,84 @@ const J = (() => {
 <script>
 // Jess: Automations. Everything Jess does by itself: running now, scheduled, waiting for something, or paused.
 (() => {
-  const KIND = { Routine: 'repeat', Condition: 'bell', 'Follow-up': 'clock', Task: 'check', Import: 'mail' };
+  const KIND = { Routine: 'repeat', Condition: 'eye', 'Follow-up': 'clock', Reminder: 'bell', Task: 'check', Import: 'mail' };
   const link = (text, state) => J.link(text, `brain:${state}`);
   const A = [
     { g: 'Running now', id: 'skis', name: 'Compare 3 ski rentals', kind: 'Task', space: 'Personal', right: '10:31', sub: 'You asked in a chat', what: 'Finds skis to rent for ski week, for two, near the hotel, and puts the comparison in the task.', when: 'Now, then it ends', uses: 'Web search', cost: '€0.04 so far', runs: [['10:31', 'Started. 2 of 3 shops read', '€0.04']], live: true },
     { g: 'Running now', id: 'mail', name: 'Sort new mail', kind: 'Routine', space: 'Work', right: '10:40', sub: 'Every 15 minutes', what: 'Files what needs no reply, drafts what does, and adds a task when someone asks you for something.', when: 'Every 15 minutes, 07:00 to 21:30', uses: link('Sort mail, a script', 'A script'), cost: '€1.20 this month', runs: [['10:40', 'Reading 2 new emails', ''], ['10:25', 'Nothing new', '€0'], ['10:10', '1 filed', '€0.01'], ['09:55', '1 draft for Marta', '€0.02']], live: true },
     { g: 'Failed', id: 'slack', name: 'Read Contoso on Slack', kind: 'Import', space: 'Work', failed: true, right: '', sub: 'The sign-in has expired', what: "Reads Contoso's channels, so your brief knows what they said.", when: 'Every hour. Next try 14:10', uses: 'Slack, Contoso', cost: '€0.30 this month', runs: [['10:10', 'Sign-in refused', ''], ['07:10', 'Sign-in refused', ''], ['06:25', 'Sign-in refused', ''], ['06:10', 'Sign-in refused. One alert sent', ''], ['Yesterday 18:00', '4 messages read', '€0.01']] },
     { g: 'Today', id: 'invoices', name: 'Check for new invoices', kind: 'Routine', space: 'Work', right: '14:00', sub: 'Weekdays', what: 'Looks for invoices in your mail, saves them to Taxes 2026, and tells you about one that is due within a week.', when: 'Weekdays 14:00', uses: link('Invoice check, a script', 'A script'), cost: '€0', runs: [['Yesterday', '1 saved', '€0'], ['Fri 11/12', 'Nothing new', '€0'], ['Thu 10/12', 'Nothing new', '€0']] },
+    { g: 'Today', id: 'bank', name: 'Call the bank about the rate', kind: 'Reminder', space: 'Personal', right: '14:30', sub: 'You asked on Mon 14/12', what: "Puts the call in your Inbox at 14:30, with the bank's number.", when: 'Today 14:30. It comes even if I was offline then', uses: 'Built in', cost: '€0', runs: [], reminder: true },
     { g: 'Today', id: 'examples', name: 'Find three workshop examples', kind: 'Task', space: 'Work', right: '16:00', sub: 'Northwind workshop, my part', what: 'One example is still missing. I look again this afternoon, and put it in the workshop plan.', when: 'Today 16:00, then it ends', uses: 'Web search', cost: '€0.11', runs: [['10:31', 'Found 2 of 3', '€0.11']], task: true },
     { g: 'Today', id: 'wrap', name: 'Evening wrap', kind: 'Routine', space: 'Both', right: '18:00', sub: 'Every day', what: 'Says what got done, what slipped with new times, and what is first tomorrow.', when: 'Every day 18:00', uses: link('Wrap up the day, a skill', 'A skill'), cost: '€0.70 this month', runs: [['Yesterday', '5 done, 1 moved', '€0.05'], ['Sun 13/12', '2 done', '€0.04']] },
     { g: 'Later', id: 'backup', name: 'Back up everything', kind: 'Routine', space: 'Both', right: 'Tonight 03:00', sub: 'Every night', what: 'Copies your tasks, brain and vault to your storage, still encrypted.', when: 'Every night 03:00', uses: 'Built in', cost: '€0', runs: [['Today', 'Done and checked', '€0'], ['Yesterday', 'Done and checked', '€0']], fixed: true },
     { g: 'Later', id: 'brief', name: 'Morning brief', kind: 'Routine', space: 'Both', right: 'Tomorrow 07:00', sub: 'Every day', what: 'Today, what changed overnight, what needs you, and who owes you something.', when: 'Every day 07:00, where you are', uses: link('Morning brief, a script', 'A script'), cost: '€0.90 this month', runs: [['Today', 'Ready at 07:00', '€0.06'], ['Yesterday', 'Ready at 07:00', '€0.06']] },
     { g: 'Later', id: 'session', name: 'Session with you', kind: 'Routine', space: 'Both', right: 'Wed 17:00', sub: 'Weekly, 5 suggestions so far', what: 'My questions and ideas that can wait, all at once.', when: 'Wednesdays 17:00, about 20 min', uses: link('Prepare a session, a skill', 'A skill'), cost: '€0.10 a week', runs: [['Wed 09/12', '6 decided in 18 min', '€0.09']] },
     { g: 'Later', id: 'marta', name: 'Chase Marta for the invoice', kind: 'Follow-up', space: 'Work', right: 'Thu 17/12', sub: 'Only without a reply', what: 'Drafts a short reminder if the November invoice is not here by then. Sending it asks you.', when: 'Thu 17/12 09:30. Ends at once if a reply comes', uses: link('Write a short email, a skill', 'A skill'), cost: '€0', runs: [['Thu 10/12', 'Reminder sent. You approved it', '€0.01']] },
-    { g: 'Later', id: 'brandt', name: 'Chase Mr. Brandt for boiler access', kind: 'Follow-up', space: 'Personal', right: 'Fri 18/12', sub: 'Only without a reply', what: 'Writes a message for you to send.', when: 'Fri 18/12 19:00. Ends at once if a reply comes', uses: link('Write a short message, a skill', 'A skill'), cost: '€0', runs: [] },
-    { g: 'Later', id: 'review', name: 'Weekly review', kind: 'Routine', space: 'Both', right: 'Mon 21/12', sub: 'Moved from Friday, your day off', what: 'I prepare the numbers and the list. You answer the questions, then I plan the week.', when: 'Fridays 16:00', uses: link('Weekly review, a skill', 'A skill'), cost: '€0.40 a week', runs: [['Fri 11/12', 'Done in 25 min', '€0.38']] },
+    { g: 'Later', id: 'guests', name: 'Invite the last guests', kind: 'Reminder', space: 'Work', right: 'Fri 18/12', sub: 'When Book the room is done', what: 'Puts the task in your Inbox once the room is booked.', when: 'When Book the room is done, or Fri 18/12 at the latest', uses: 'Built in', cost: '€0', runs: [], reminder: true },
+    { g: 'Later', id: 'review', name: 'Weekly review', kind: 'Routine', space: 'Both', right: 'Mon 21/12', sub: 'Moved from Friday, your day off', what: 'I prepare the numbers and the list. You answer the questions, then I plan the week.', when: 'Fridays 16:00. The next one moved to Mon 21/12 09:00', uses: link('Weekly review, a skill', 'A skill'), cost: '€0.40 a week', runs: [['Fri 11/12', 'Done in 25 min', '€0.38']] },
     { g: 'When something happens', id: 'parcel', name: 'When the parcel ships', kind: 'Condition', space: 'Personal', sub: 'Last seen: being packed', what: 'Tells you when the desk lamp leaves the shop, and adds the pickup to your day.', when: 'Looks every hour, until it ships', uses: link('Parcel tracker, a script', 'A script'), cost: '€0', runs: [['10:00', 'No change', '€0'], ['09:00', 'No change', '€0']] },
     { g: 'When something happens', id: 'notes', name: 'After every Northwind call', kind: 'Import', space: 'Work', sub: 'Last on Mon 14/12', what: 'Reads the transcript and puts what came out of it in your inbox.', when: 'When a transcript appears', uses: link('Read a meeting, a skill', 'A skill'), cost: '€0.12 a call', runs: [['Mon 14/12', '5 things found', '€0.12'], ['Mon 07/12', '3 things found', '€0.10']] },
     { g: 'When something happens', id: 'flight', name: 'If a Lisbon flight changes', kind: 'Condition', space: 'Personal', sub: 'Both on time', what: 'Tells you at once, and moves what is planned around the flight.', when: 'Looks twice a day, every 15 min on the day', uses: link('Flight watch, a script', 'A script'), cost: '€0', runs: [['08:00', 'No change', '€0']] },
-    { g: 'Paused', id: 'prices', name: 'Watch the price of a ski jacket', kind: 'Condition', space: 'Personal', sub: 'You paused it on 02/12', what: 'Tells you when it goes under €180.', when: 'Every morning', uses: link('Price watch, a script', 'A script'), cost: '€0', runs: [['Wed 02/12', '€219', '€0']], paused: true },
+    { g: 'Not on yet', id: 'newsletter', name: "Read the building's newsletter", kind: 'Routine', space: 'Personal', sub: 'Try it once to turn it on', what: 'Reads the newsletter when it arrives, and adds what concerns you to Home repairs.', when: 'Every month, when it arrives', uses: link('Read a newsletter, a script', 'A script'), cost: '€0', runs: [], fresh: true },
+    { g: 'Paused', id: 'prices', name: 'Watch the price of a ski jacket', kind: 'Condition', space: 'Personal', sub: 'Until Mon 04/01', what: 'Tells you when it goes under €180.', when: 'Every morning. Paused until Mon 04/01, and nothing is caught up', uses: link('Price watch, a script', 'A script'), cost: '€0', runs: [['Wed 02/12', '€219', '€0']], paused: true },
   ];
-  const GROUPS = ['Running now', 'Failed', 'Today', 'Later', 'When something happens', 'Paused'];
+  const GROUPS = ['Running now', 'Failed', 'Today', 'Later', 'When something happens', 'Not on yet', 'Paused'];
   const FAILED = '<span class="row small"><span class="dot failed"></span>Failed</span>';
+  const AWAY = 'A space paused';
 
-  const filters = `<div class="j-filters" data-from="fixed"><span class="seg">${['All', 'Work', 'Personal'].map((s, i) => `<button data-filter="space:${i ? s : ''}" aria-pressed="${!i}">${s}</button>`).join('')}</span>
-    <span class="seg">${[['Any', ''], ['Routines', 'Routine'], ['Conditions', 'Condition'], ['Follow-ups', 'Follow-up'], ['Tasks', 'Task']].map(([n, k], i) => `<button data-filter="kind:${k}" aria-pressed="${!i}">${n}</button>`).join('')}</span></div>`;
-  const right = (a, frozen) => (a.failed ? FAILED : frozen && a.right ? 'Held' : a.right);
-  const rowOf = (a, on, frozen) => J.row({ ...a, ic: KIND[a.kind], right: right(a, frozen), attrs: `data-space="${a.space}" data-kind="${a.kind}"` }, on);
-  const list = (on, frozen) => `${filters}${GROUPS.map(g => `<div class="j-group" data-from="setup"><span class="label">${frozen && g === 'Running now' ? 'Stopped at 10:41' : g}</span>${A.filter(a => a.g === g).map(a => rowOf(a, on, frozen)).join('')}</div>`).join('')}<p class="muted j-none" style="padding:0 10px" hidden>Nothing matches.</p>`;
+  const filters = state => `<div class="j-filters" data-from="fixed"><span class="seg">${['All', 'Work', 'Personal'].map((s, i) => `<button data-filter="space:${i ? s : ''}" aria-pressed="${state === AWAY ? s === 'Personal' : !i}">${s}</button>`).join('')}</span>
+    <span class="seg">${[['Any', ''], ['Routines', 'Routine'], ['Conditions', 'Condition'], ['Follow-ups', 'Follow-up'], ['Reminders', 'Reminder'], ['Tasks', 'Task']].map(([n, k], i) => `<button data-filter="kind:${k}" aria-pressed="${!i}">${n}</button>`).join('')}</span></div>`;
+  const awayRight = a => (a.space === 'Personal' && !a.reminder && !a.fixed && !a.failed && !a.live ? 'Paused' : a.right);
+  const right = (a, state) => (a.failed ? FAILED : state === 'Frozen' && a.right ? 'Held' : state === AWAY ? awayRight(a) : a.right);
+  const rowOf = (a, on, state) => J.row({ ...a, ic: KIND[a.kind], right: right(a, state), attrs: `data-space="${a.space}" data-kind="${a.kind}"` }, on);
+  const shown = (state, g) => A.filter(a => a.g === g && (state !== AWAY || ['Personal', 'Both'].includes(a.space)));
+  const list = (on, state) => `${filters(state)}${GROUPS.map(g => [g, shown(state, g)]).filter(([, rows]) => rows.length).map(([g, rows]) => `<div class="j-group" data-from="setup"><span class="label">${state === 'Frozen' && g === 'Running now' ? 'Stopped at 10:41' : g}</span>${rows.map(a => rowOf(a, on, state)).join('')}</div>`).join('')}<p class="muted j-none" style="padding:0 10px" hidden>Nothing matches.</p>`;
 
-  const acts = a => {
-    if (a.live) return `<button class="btn">${icon('close')}Stop this</button>${a.kind === 'Routine' ? `<button class="btn">${icon('pause')}Pause</button>` : ''}`;
+  const pauseBtn = `<button class="btn" data-go="automations:Pausing">${icon('pause')}Pause</button>`;
+  const routineActs = a => `<button class="btn">Run now</button>${a.fixed ? '' : `<button class="btn">Skip next</button><button class="btn" data-go="automations:Moving one">Move the next one</button>${pauseBtn}`}`;
+  function acts(a) {
+    if (a.live) return `<button class="btn">${icon('close')}Stop this</button>${a.kind === 'Routine' ? pauseBtn : ''}`;
     if (a.paused) return '<button class="btn primary">Resume</button><button class="btn delete">Delete</button>';
-    const first = a.failed ? '<button class="btn primary" data-go="settings:Connections">Reconnect Slack</button>' : '<button class="btn">Run now</button>';
-    const second = a.task ? '<button class="btn">I\'ll do it myself</button>' : a.kind === 'Routine' && !a.fixed ? '<button class="btn">Skip next</button>' : '';
-    return `${first}${second}${a.fixed ? '' : `<button class="btn">${icon('pause')}Pause</button>`}`;
+    if (a.fresh) return '<button class="btn primary">Try it now</button><button class="btn delete">Delete</button>';
+    if (a.reminder) return '<button class="btn">Open the task</button><button class="btn delete">Remove the reminder</button>';
+    if (a.failed) return `<button class="btn primary" data-go="settings:Connections">Reconnect Slack</button>${pauseBtn}`;
+    if (a.task) return `<button class="btn">Run now</button><button class="btn">I'll do it myself</button>${pauseBtn}`;
+    return a.kind === 'Routine' ? routineActs(a) : `<button class="btn">Run now</button>${pauseBtn}`;
+  }
+  const field = (label, value) => `<label class="p-field short"><span class="label">${label}</span><span class="field"><input value="${value}"></span></label>`;
+  const leave = '<button class="btn" data-go="automations:One open">Leave it</button>';
+  /** What opens under the buttons: pausing one, or moving its next time. The others keep their times. */
+  const OPENS = {
+    Pausing: `<div class="card" data-from="fixed"><h3>Pause the invoice check</h3><div class="row"><button class="btn">Skip the next one</button><button class="btn">Until I resume</button></div><div class="row">${field('Or until', '04/01/27')}<button class="btn" style="align-self:end">${icon('pause')}Pause until then</button></div><p class="small muted">What it would have done meanwhile is skipped, not caught up.</p><div class="row">${leave}</div></div>`,
+    'Moving one': `<div class="card" data-from="fixed"><h3>Move the next one</h3><p class="muted">Fri 18/12, 16:00. The others stay on Fridays.</p><div class="row">${field('Day', '21/12/26')}${field('Time', '09:00')}</div><div class="row"><button class="btn">${icon('cal')}Move it</button>${leave}</div></div>`,
   };
-  const runs = a => (a.runs.length ? `<div class="j-runs num">${a.runs.map(([t, r, c]) => `<span class="muted">${t}</span><span>${r}</span><span class="muted">${c}</span>`).join('')}</div>` : '<p class="muted">Not yet. This is the first time.</p>');
+  const runs = a => (a.runs.length ? `<div class="j-runs num">${a.runs.map(([t, r, c]) => `<span class="muted">${t}</span><span>${r}</span><span class="muted">${c}</span>`).join('')}</div>` : `<p class="muted">${a.fresh ? "Not yet. It stays off until it has run once and you've seen what it does." : 'Not yet. This is the first time.'}</p>`);
   const trouble = '<p class="j-read">The sign-in has expired. Contoso\'s messages since yesterday 18:00 are missing from your brief. Nothing else is affected.</p>';
-  const facts = a => [['When', a.when], ['Uses', a.uses], ['May do alone', a.fixed ? 'Always on' : J.link('See what asks', 'settings:What I can do alone')], ['Cost', a.cost]];
-  const pane = a => `<div><h2>${a.name}</h2><p class="muted">${a.kind} · ${a.space === 'Both' ? 'Work and Personal' : a.space}</p></div>
-    ${a.failed ? trouble : ''}<div class="row" data-from="fixed">${acts(a)}</div>
+  const facts = a => [['When', a.when], ['Uses', a.uses], ['May do alone', a.fixed || a.reminder ? 'Always on' : J.link('See what asks', 'settings:What I can do alone')], ['Cost', a.cost]];
+  const pane = (a, state) => `<div><h2>${a.name}</h2><p class="muted">${a.kind} · ${a.space === 'Both' ? 'Work and Personal' : a.space}</p></div>
+    ${a.failed ? trouble : ''}<div class="row" data-from="fixed">${acts(a)}</div>${OPENS[state] || ''}
     <div class="j-aside"><div class="j-page">${J.from('jess', `<p class="j-read">${a.what}</p>`)}
       ${a.fixed ? '' : `<div class="field"><input aria-label="Change it" placeholder="Change it: say what should be different">${icon('mic')}</div>`}
       ${J.section('What happened', J.from('setup', runs(a)))}</div>
     <dl class="j-facts one" data-from="setup">${facts(a).map(([k, v]) => `<dt class="small">${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
-  const items = Object.fromEntries(A.map(a => [a.id, pane(a)]));
+  const items = state => Object.fromEntries(A.map(a => [a.id, pane(a, state)]));
 
-  const top_ = `<div class="j-top"><div class="grow"><h1>Automations</h1><p class="small muted" data-from="setup">2 running, 12 waiting, 1 failed. €3.90 this month.</p></div><div class="row" data-from="fixed"><button class="btn">${icon('close')}Stop current work</button><button class="btn delete" data-go="automations:Frozen">${icon('lock')}Freeze Jess</button></div></div>`;
+  const top_ = `<div class="j-top"><div class="grow"><h1>Automations</h1><p class="small muted" data-from="setup">2 running, 14 waiting, 1 failed. €3.90 this month.</p></div><div class="row" data-from="fixed"><button class="btn" data-go="automations:Pausing a space">${icon('pause')}Pause a space</button><button class="btn">${icon('close')}Stop current work</button><button class="btn delete" data-go="automations:Frozen">${icon('lock')}Freeze Jess</button></div></div>`;
   const frozen = '<div class="j-top"><div class="grow"><h1>Jess is frozen</h1><p class="muted">Since 10:41. Nothing is sent, booked or changed, and nothing starts. Reminders you set still arrive.</p></div><button class="btn primary" data-go="automations:All">Unfreeze Jess</button></div>';
-  const OPEN = { All: 'skis', 'One open': 'mail', 'A failed one': 'slack', Frozen: 'skis' };
+  const away = `<div class="j-top"><div class="grow"><h1>Personal is paused</h1><p class="muted">Until Mon 04/01. Its routines skip their times and catch nothing up. Your reminders still come.</p></div><button class="btn primary" data-go="automations:All">Resume Personal</button></div>`;
+  const spaces = `<div class="j-top" data-from="fixed"><div class="card grow"><h3>Pause everything in a space</h3><div class="row"><span class="seg"><button aria-pressed="false">Work</button><button aria-pressed="true">Personal</button></span><button class="btn">Until I resume</button>${field('Or until', '04/01/27')}</div><p class="small muted">Your reminders still come. Work goes on as usual.</p><div class="row"><button class="btn" data-go="automations:${AWAY}">${icon('pause')}Pause Personal</button><button class="btn" data-go="automations:All">Leave it</button></div></div></div>`;
+  const HEAD = { Frozen: frozen, [AWAY]: away, 'Pausing a space': top_ + spaces };
+  const OPEN = { All: 'skis', 'One open': 'invoices', 'A failed one': 'slack', Frozen: 'skis', 'A reminder': 'bank', 'Not on yet': 'newsletter', Pausing: 'invoices', 'Moving one': 'review', [AWAY]: 'prices', 'Pausing a space': 'skis' };
   function whole(state, on) {
-    const held = state === 'Frozen';
-    return `<div class="j-screen">${held ? frozen : top_}${J.panes({ list: list(on, held), items, on, cls: held ? 'j-held' : '', back: 'Automations' })}</div>`;
+    return `<div class="j-screen"><div>${HEAD[state] || top_}</div>${J.panes({ list: list(on, state), items: items(state), on, cls: state === 'Frozen' ? 'j-held' : '', back: 'Automations' })}</div>`;
   }
   screen({
     id: 'automations', group: 'Jess', name: 'Automations', tab: null,
-    note: 'Everything Jess does by itself, from one task to every morning, and the two buttons that stop it.',
-    states: ['All', 'One open', 'Frozen', 'A failed one'],
+    note: 'Everything Jess does by itself, from one task to every morning, and what stops it: pause one, pause a space, stop current work, freeze. Reminders you set always come.',
+    states: ['All', 'One open', 'Moving one', 'Pausing', 'A reminder', 'Not on yet', 'Pausing a space', AWAY, 'Frozen', 'A failed one'],
     desktop: state => `<div class="body full">${whole(state, OPEN[state])}</div>`,
-    phone: state => whole(state, ['All', 'Frozen'].includes(state) ? '' : OPEN[state]),
+    phone: state => whole(state, ['All', 'Frozen', 'Pausing a space'].includes(state) ? '' : OPEN[state]),
   });
 })();
 </script>
@@ -2381,8 +2434,8 @@ const Plan = (() => {
 // Plan: what opens on a page. The More menu, waiting on someone, notes that changed elsewhere, finishing a project.
 (() => {
   const MENU = {
-    task: [['clock', 'Wait for someone', 'wait'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
-    project: [['check', 'Finish the project', 'finish'], ['clock', 'Wait for someone', 'wait'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    task: [['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['bell', 'Remind me', 'remind'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    project: [['check', 'Finish the project', 'finish'], ['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
     goal: [['check', 'Finish the goal'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
   };
   const field = (label, value, short) => `<label class="p-field ${short ? 'short' : ''}"><span class="label">${label}</span><span class="field"><input value="${value}"></span></label>`;
@@ -2415,6 +2468,8 @@ const Plan = (() => {
     if (on === 'labels') return labels(it);
     if (on === 'wait') return wait();
     if (on === 'finish') return finish(it);
+    if (Plan.repeatForms[on]) return Plan.repeatForms[on](it);
+    if (Plan.repeatLines[on]) return said(Plan.repeatLines[on]);
     return LINES[on] ? said(LINES[on](it)) : '';
   };
 
@@ -2426,6 +2481,77 @@ const Plan = (() => {
       ${version('Saved by Jess', 'Today 10:32', 'Two quotes are in. <ins>The first one now includes taking the old boiler away.</ins>\n\n**First step:** decide whether the longer guarantee is worth <ins>€450</ins>.', 'Keep this one')}</div>
       <div><button class="btn" data-more="kept">${icon('edit')}Edit both together</button></div></section>`;
   };
+})();
+</script>
+<script>
+// Plan: repeating and reminding. The Repeat and Remind me forms, a page's past and next times, moving one of them.
+(() => {
+  const field = (label, value, short) => `<label class="p-field ${short ? 'short' : ''}"><span class="label">${label}</span><span class="field"><input value="${value}"></span></label>`;
+  const pick = (label, value) => `<label class="p-field">${label ? `<span class="label">${label}</span>` : ''}<button class="btn">${value}${icon('down')}</button></label>`;
+  const seg = (options, on) => `<div class="row"><span class="seg">${options.map(([name, more]) => `<button ${name === on ? 'aria-pressed="true"' : `aria-pressed="false" data-more="${more}"`}>${name}</button>`).join('')}</span></div>`;
+  const buttons = (yes, act) => `<div class="row"><button class="btn" data-more="${act}">${icon(yes === 'Remind me' ? 'bell' : 'repeat')}${yes}</button><button class="btn" data-more="close">Leave it</button></div>`;
+  const kinds = on => seg([['On a schedule', 'repeat'], ['After I last did it', 'repeat-after']], on);
+
+  /** Repeat: on a schedule, or some time after it was last done (D55). A schedule says what a missed one does (D56). */
+  Plan.repeatForm = (it, skip) => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('On a schedule')}
+    <div class="row p-fields">${field('Every', '2', true)}${pick('', 'years')}${field('From', '14/12/24', true)}</div>
+    <div class="p-field"><span class="label">If one is missed</span>${seg([['Still needed', 'repeat'], ['Skip it', 'repeat-skip']], skip ? 'Skip it' : 'Still needed')}<span class="small muted">${skip ? 'When the next one comes, a missed one is skipped.' : 'It stays, marked late, until you do it. The next one keeps its date.'}</span></div>
+    <p class="small muted">Next: Mon 14/12/26, then 14/12/28. Times are where you are. <button class="d-link">Use one time zone</button></p>${buttons('Repeat', 'repeating')}</div>`;
+  Plan.repeatAfter = it => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('After I last did it')}
+    <div class="row p-fields">${field('Every', '12', true)}${pick('', 'months')}<span class="p-unit muted">after you last did it</span></div>
+    <p class="small muted">Last done 05/10/26, so the next is about 05/10/27. There is only ever one: the next counts from the day you tick it.</p>${buttons('Repeat', 'repeating-after')}</div>`;
+
+  /** Remind me: at a time, or when something happens, with a latest date. */
+  const when = on => seg([['At a time', 'remind'], ['When something happens', 'remind-when']], on);
+  Plan.remindForm = it => `<div class="card" data-from="fixed"><h3>Remind me</h3>${when('At a time')}
+    <div class="row">${['Tomorrow 09:00', 'In an hour', 'A day before it\'s due'].map(t => `<button class="btn sm">${t}</button>`).join('')}</div>
+    <div class="row p-fields">${field('Day', '17/12/26', true)}${field('Time', '14:30', true)}</div><p class="small muted">It comes in your Inbox, even if I was offline at that time.</p>${buttons('Remind me', 'reminding')}</div>`;
+  Plan.remindWhen = it => `<div class="card" data-from="fixed"><h3>Remind me</h3>${when('When something happens')}
+    <div class="row p-fields">${pick('When', 'Book the room is done')}${field('Or at the latest', '18/12/26', true)}</div><p class="small muted">Whichever comes first. It comes in your Inbox.</p>${buttons('Remind me', 'reminding-when')}</div>`;
+
+  /** Moving one time: the others keep their dates. */
+  Plan.moveOne = it => `<div class="card" data-from="fixed"><h3>Move this one</h3><p class="muted">Sun 20/12, 10:00. The others stay on Sundays.</p>
+    <div class="row p-fields">${field('Day', '19/12/26', true)}${field('Time', '10:00', true)}</div><div class="row"><button class="btn" data-more="moved-one">${icon('cal')}Move it</button><button class="btn" data-more="close">Leave it</button></div></div>`;
+
+  Plan.repeatLines = {
+    repeating: "Every 2 years, from 14/12/24. Next: 14/12/28. If it's missed, it stays until done.", 'repeating-after': 'Every 12 months after you last did it. Next: about 05/10/27.',
+    reminding: "I'll remind you Thu 17/12 at 14:30", 'reminding-when': "I'll remind you when Book the room is done, or Fri 18/12 at the latest",
+    'moved-one': 'This one moved to Sat 19/12 10:00. The others stay', 'skipped-one': 'Skipped Sun 20/12. Next: Sun 27/12',
+  };
+  Plan.repeatForms = { repeat: Plan.repeatForm, 'repeat-skip': it => Plan.repeatForm(it, true), 'repeat-after': Plan.repeatAfter, remind: Plan.remindForm, 'remind-when': Plan.remindWhen, 'move-one': Plan.moveOne };
+
+  /** The past and next times of a repeating item: [when, what, open]. Open ones can be moved or skipped alone. */
+  Plan.times = it => {
+    if (!it.times) return '';
+    const act = open => (open ? `<span class="row"><button class="btn sm" data-more="move-one">Move this one</button><button class="btn sm" data-more="skipped-one">Skip this one</button></span>` : '');
+    const note = what => (/^Late/.test(what) ? `<span class="row small"><span class="dot soon"></span>${what}</span>` : `<span class="small muted">${what}</span>`);
+    const rows = it.times.map(([at, what, open]) => `<div class="p-next"><span><span class="num">${at}</span><br>${note(what)}</span>${act(open)}</div>`).join('');
+    return `<section class="p-section" data-from="setup"><div class="row"><h2 class="grow">Times</h2><span class="small muted">${it.repeats}</span></div><div>${rows}</div></section>`;
+  };
+
+  const base = Plan.items;
+  Plan.items = () => ({
+    ...base(),
+    'Car inspection': {
+      kind: 'task', parent: 'Personal', state: ['soon', 'Late since Mon 14/12. Still needed'], owner: 'You', repeats: 'Every 2 years',
+      facts: [['Repeats', 'Every 2 years, from 14/12/24'], ['If missed', 'Still needed'], ['Takes', '1 h'], ['Where', 'Inspection centre, Rue Haute']],
+      times: [['Mon 14/12/26', 'Late. It stays until you do it', true], ['14/12/28', 'The next one, on its own date', true], ['14/12/24', 'Done on 20/12/24']],
+      jess: { next: [['Today, 18:00', 'Remind you, with the centre\'s hours']] },
+      log: [['You', 'Mon 14/12', 'Booked for Saturday, they had nothing sooner.']],
+    },
+    'Oil change': {
+      kind: 'task', parent: 'Personal', state: ['', 'Next about 05/10/27'], owner: 'You', repeats: '12 months after the last',
+      facts: [['Repeats', '12 months after you last did it'], ['Last done', '05/10/26'], ['Takes', '1 h 30'], ['Where', 'The garage']],
+      times: [['About 05/10/27', 'Counted from 05/10/26'], ['05/10/26', 'Done, 3 months after it was due'], ['08/07/25', 'Done']],
+      jess: { next: [['28/09/27', 'Remind you, a week before']] },
+    },
+    'Water the plants': {
+      kind: 'task', parent: 'Home repairs', state: ['', 'Sun 20/12, 10:00'], owner: 'You', repeats: 'Every Sunday',
+      facts: [['Repeats', 'Every Sunday at 10:00'], ['If missed', 'Skipped'], ['Takes', '10 min'], ['Label', 'Home']],
+      times: [['Sun 20/12, 10:00', 'Next', true], ['Sun 27/12, 10:00', '', true], ['Sun 13/12', 'Missed'], ['Sun 06/12', 'Done']],
+      jess: { next: [] },
+    },
+  });
 })();
 </script>
 <script>
@@ -2467,6 +2593,7 @@ const Plan = (() => {
   const edit = '<button class="btn sm">Edit</button>';
   const rows = list => `<div class="p-sources">${list.map(source).join('')}</div>`;
   const PARTS = {
+    times: it => Plan.times(it),
     doc: it => (it.conflict ? Plan.conflict() : it.doc ? section('Notes', 'jess', `<div class="p-doc">${Plan.markdown(it.doc)}</div>`, `<span class="small muted">${it.docBy}</span>${edit}`) : '<button class="p-adddoc" data-from="fixed">Write a note, or ask me to</button>'),
     progress: ({ progress: p }) => (p ? `<section class="p-section" data-from="fixed"><div class="p-big"><span class="meter"><i style="width:${p.part}%"></i></span><span class="num">${p.text}</span></div><p class="small muted">${p.note}</p></section>` : ''),
     chart: it => (it.chart ? section('Progress', 'fixed', chart(it.chart)) : ''),
@@ -2523,8 +2650,8 @@ const Plan = (() => {
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop' };
-  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -2534,8 +2661,9 @@ const Plan = (() => {
     ready(root, state) {
       const store = Plan.items();
       if (state === 'Jess paused') store[PAGES[state]].jess.paused = true;
-      store[PAGES[state]].more = MORE[state];
-      store[PAGES[state]].conflict = state === 'Notes changed elsewhere';
+      const it = Plan.find(PAGES[state], store);
+      it.more = MORE[state];
+      it.conflict = state === 'Notes changed elsewhere';
       Plan.pages(root, store);
     },
   });
