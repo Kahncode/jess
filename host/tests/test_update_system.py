@@ -12,11 +12,13 @@ from jess_host.install import layout
 from jess_host.install.machine import InstallError
 from jess_host.update import api, registry, timer
 from jess_host.update.folders import repair
-from jess_host.update.ports import Pause, UpdateError
+from jess_host.update.ports import Answer, Mode, Pause, Release, UpdateError
 from jess_host.update.system import parse_images
 
 TOKEN = "an-updater-token-of-the-test"  # noqa: S105 - invented
 PULL_TOKEN = "a-pull-token"  # noqa: S105 - invented
+# What the admin API received for updates: method, path and JSON body
+RECEIVED: list[tuple[str, str, object]] = []
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -51,6 +53,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if self.headers.get("Authorization") != f"Bearer {TOKEN}":
             self._answer(401, {"detail": "The updater's token is required"})
+        elif self.path.startswith("/admin/updates/"):
+            length = int(self.headers.get("Content-Length") or 0)
+            RECEIVED.append((self.command, self.path, json.loads(self.rfile.read(length)) if length else None))
+            self._answer(200, {"mode": "ask", "answer": "install", "recorded": True})
         else:
             self._answer(200, {"pause": "read_only", "changed_at": "2026-12-19T03:00:00Z", "running_jobs": 0})
 
@@ -81,6 +87,31 @@ def test_the_admin_api_gets_the_token_and_a_refusal_never_shows_it(port: int, tm
         api.Admin(port, token_file).call("POST", "/resume")
     assert "401" in str(refused.value)
     assert "a-wrong-token" not in str(refused.value)
+
+
+def test_updates_that_ask_first_go_through_the_admin_api_with_the_token(port: int, tmp_path: Path) -> None:
+    token_file = tmp_path / "secrets é" / "updater_token"
+    token_file.parent.mkdir()
+    token_file.write_text(f"{TOKEN}\n", encoding="utf-8")
+    updates = api.Updates(api.Admin(port, token_file))
+    target = Release("0.2.0", f"ghcr.io/kahncode/jess@sha256:{'2' * 64}")
+    result: dict[str, str | None] = {"id": "an id", "outcome": "updated", "version": "0.2.0", "reason": None}
+
+    assert updates.mode() is Mode.ASK
+    updates.offer(target, "0.1.0", "Features\n- faster")
+    assert updates.answer(target) is Answer.INSTALL
+    updates.report(result)
+
+    assert RECEIVED[-4:] == [
+        ("GET", "/admin/updates/mode", None),
+        (
+            "POST",
+            "/admin/updates/offers",
+            {"version": "0.2.0", "image": target.image, "running_version": "0.1.0", "notes": "Features\n- faster"},
+        ),
+        ("GET", f"/admin/updates/offers/0.2.0?image=ghcr.io%2Fkahncode%2Fjess%40sha256%3A{'2' * 64}", None),
+        ("POST", "/admin/updates/results", result),
+    ]
 
 
 @pytest.mark.parametrize(

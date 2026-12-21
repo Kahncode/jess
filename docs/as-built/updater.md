@@ -4,16 +4,17 @@ What `jess update` and `jess status` do today. The target: [tech §1.10, §1.14,
 
 ## When it runs
 
-- `jess-update.service` runs `jess update --root /srv/jess`, at every boot and from `jess-update.timer`: nightly by default, or every `JESS_UPDATE_EVERY` (`30m`, `2h`; 5 minutes at least) from `config/.env`. The installer writes and turns on both units; each run of `jess update` rewrites them when the setting changed ([timer.py](../../host/jess_host/update/timer.py)).
+- `jess-update.service` runs `jess update --scheduled --root /srv/jess`, at every boot and from `jess-update.timer`: nightly by default, or every `JESS_UPDATE_EVERY` (`30m`, `2h`; 5 minutes at least) from `config/.env`. The installer writes and turns on both units; each run of `jess update` rewrites them when the setting changed ([timer.py](../../host/jess_host/update/timer.py)).
 - One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1.
+- Three ways to run it: by hand, `jess update` installs the newest release at once, without asking, a skipped version included; `--scheduled`, the timer's, follows the update mode set in Jess ([Asking first](#asking-first)); `--check` does what the timer would up to the install, offering the release in ask mode, and installs nothing. `--check` neither repairs, recovers nor runs the self-check: while an update is under way it says so and exits 1.
 
 ## A run, in order
 
 1. **Repair the folders.** Each folder of the installer's layout gets back its owner, group and mode; each repair is recorded (tech §1.14).
 2. **Recover.** If the state file names an update under way, the interrupted run is finished or rolled back (below), and this run ends there; only an update stopped before its snapshot was complete goes on to the next steps.
 3. **Self-check.** `jess doctor --security --json` of the current host tools. Its failures are recorded, and kept as the baseline: after the update, only a failure not among them counts. A self-check that can't run stops the update.
-4. **Find a newer release.** The tags of the image's repository (from `JESS_IMAGE`), read from the registry's API, anonymously. Only the highest stable version (`X.Y.Z`, never a pre-release) above the running one is a candidate; if it failed here before, nothing is installed until a newer one appears.
-5. **Before anything changes:** free disk space (2 GB for Docker; the database's size plus 2 GB for the snapshot), the image pulled, its signature verified (D41), its Compose file copied out to `updates/releases/<version>/` and its host tools installed in `/opt/jess/<version>/`. A failure here stops the update; Jess was never paused.
+4. **Find a newer release.** By the timer and `--check`, the update mode first, from the admin API; when it can't be read, nothing is installed and the failure is recorded. The tags of the image's repository (from `JESS_IMAGE`), read from the registry's API, anonymously. Only the highest stable version (`X.Y.Z`, never a pre-release) above the running one is a candidate; if it failed here before, or, by the timer, you skipped it, nothing is installed until a newer one appears.
+5. **Before anything changes:** free disk space (2 GB for Docker; the database's size plus 2 GB for the snapshot), the image pulled and its signature verified (D41), and its release notes read from it (`/app/release-notes.md`, as plain text). In ask mode, only now is it offered and its answer read ([Asking first](#asking-first)). Then its Compose file is copied out to `updates/releases/<version>/` and its host tools installed in `/opt/jess/<version>/`. A failure here stops the update; Jess was never paused.
 6. **Pause.** `POST /admin/drain`, then `GET /admin/drain-status` every 5 seconds until no job runs. After 10 minutes, `POST /admin/interrupt`, and 2 more minutes for the jobs to end. Then `POST /admin/read-only`.
 7. **Snapshot**, in `updates/snapshots/<time>-<from>-to-<to>/`: `database.dump` (`pg_dump --format custom --create`, run inside the PostgreSQL container as its superuser, then listed back with `pg_restore --list`, which must show Jess's tables), `config/` copied with its owners and modes, and `manifest.json` last, naming the release that ran by digest and its host tools. A snapshot without its manifest is incomplete and never restored. A failure here deletes the partial snapshot and lifts the pause.
 8. **Switch.** The staged Compose file into `config/`, the new image into `config/.env`, then `docker compose up --wait`. Healthy means, within 5 minutes: `/health` answers with the new version, `/ready` answers 200 with a worker tick newer than the start, and the new host tools' self-check has no failure missing from the baseline. The pause stays all along (D40).
@@ -22,6 +23,23 @@ What `jess update` and `jess status` do today. The target: [tech §1.10, §1.14,
 11. **If the rollback fails too,** the stack is taken down and stays down, the snapshot is kept, and the state records the recovery steps. Every later run does nothing but say so, until a person runs `jess update --rollback`, which tries the rollback again.
 
 The vault and the data repository join the snapshot in M3; no snapshot holds the vault's master key. PostgreSQL's major upgrades are never automatic.
+
+## Asking first
+
+In ask mode (Settings, Updates, "Ask me first"; `auto` is the default), the timer's run offers the verified release to Jess, by its exact image (`repository@sha256:…`), with its notes: `POST /admin/updates/offers`. Jess raises one approval card, written by code from the offer: "Install it tonight" or "Skip this version". Then the run reads the answer to that offer, `GET /admin/updates/offers/<version>?image=…`:
+
+| Answer | The run |
+| --- | --- |
+| none yet | installs nothing, exit 0: the version waits, at every run, until it is answered or a newer one replaces it |
+| `install` | installs that image now, as above |
+| `skip` | adds it to `skipped` in the state, installs nothing, and never offers it again; the next version is offered |
+| can't be read, Jess down | installs nothing, exit 1, and records why |
+
+A yes is for one offer: a version and one image. When the tag points to another image, that image is a new offer, asked about again; a newer version takes the open card's place, and an earlier yes stays with its own offer. Undoing the yes in Activity before the window clears it. A card that expires (after a year) answers nothing, so the version still waits. The routes are in [jess/api/admin_updates.py](../../jess/api/admin_updates.py), the card in [jess/commands/updates/](../../jess/commands/updates/).
+
+## Results for Jess
+
+Each outcome (`updated`, `rolled_back`, `rollback_failed`, `stopped`) and each release that couldn't be installed before any pause (`failed`, once per release) is a result for Jess: an id, the versions, the target's release notes as plain text, the reason and when. The results wait in the state (the last 50) and are sent at the end of each run, `POST /admin/updates/results`, until Jess has them; Jess records each once, by its id, as one line in Activity and a row of the Updates history. A run after a failed rollback sends nothing, as it does nothing else; the next run after the recovery does.
 
 ## Interruptions
 
@@ -45,13 +63,13 @@ After each healthy update: the images of Jess's repository other than the curren
 
 ## Status and journal
 
-- `updates/state.json` (root's alone) holds the phase, the update under way, the releases, the failed ones and the last 50 events. `status.json`, at the instance's root (`root:jess`, `640`), is the part that people and Activity (M1) read: the phase, the current and previous releases, the release being installed, the failed ones, the last update with its outcome (`updated`, `rolled_back`, `rollback_failed`, `stopped`) and reason, the recovery steps and the events (`update`, `rollback`, `repair`, `failure`, `info`).
+- `updates/state.json` (root's alone) holds the phase, the update under way, the releases, the failed and skipped ones, the results Jess hasn't had and the last 50 events. `status.json`, at the instance's root (`root:jess`, `640`), is the part that people read: the phase, the current and previous releases, the release being installed, the failed and skipped ones, the last update with its outcome (`updated`, `rolled_back`, `rollback_failed`, `stopped`) and reason, the recovery steps and the events (`update`, `rollback`, `repair`, `failure`, `info`).
 - Every line goes to the system journal as `jess-update`: through the service's output under systemd, with failures at the error priority, or through syslog when run by hand.
 - Neither holds a secret: the updater's token is read from its file for each call to the admin API and sent only as a header.
 - `jess status` shows the running release (from `config/.env` and the image's label), the previous one, the pause (from the admin API, or why it can't be read), the last update, the failed releases and the last 5 events; after a failed rollback, the recovery steps, with exit code 1.
 
 ## How it is built and tested
 
-The decisions (the order, what counts as healthy, what to keep) are in `flow.py`, `switch.py`, `pause.py`, `snapshot.py`, `health.py`, `cleanup.py` and `versions.py`; they call only the `Instance` of `ports.py`. `system.py` is the real one, with `api.py` (the admin API and health), `registry.py` (the tags), `database.py` (dump, check, restore) and `folders.py` (repairs). The tests run the flow against a stateful fake (`host/tests/update_fakes.py`): each acceptance case, each failure, and the kill at every step. The adapters' HTTP calls are tested against a local fake server.
+The decisions (the order, what counts as healthy, what to keep) are in `flow.py`, `switch.py`, `pause.py`, `snapshot.py`, `health.py`, `cleanup.py` and `versions.py`; they call only the `Instance` of `ports.py`; `asking.py` reads the mode and the answer, `results.py` sends the results. `system.py` is the real one, with `api.py` (the admin API and health), `registry.py` (the tags), `database.py` (dump, check, restore) and `folders.py` (repairs). The tests run the flow against a stateful fake (`host/tests/update_fakes.py`): each acceptance case, each failure, and the kill at every step; `test_update_asking.py` the modes, the answers and the results. The adapters' HTTP calls are tested against a local fake server.
 
 CI's `update` job runs it for real: releases built from the change (`tests/host/publish_release.py`), published one at a time to a local registry with faked signatures. 0.1.0 is installed with data; 0.2.0 is installed with its Compose file and host tools and the data kept; 0.3.0, whose migration breaks it and the previous image, is rolled back with the snapshot and not tried again; an unsigned 0.4.0 is refused before Jess is paused; after 0.5.0, only the 0.2.0 and 0.5.0 images and host tools remain and the unrelated container is untouched; `jess status`, the status file and the journal say what happened, without a secret.

@@ -144,6 +144,13 @@ jobs:
             if [ "$PRERELEASE" = false ]; then echo "$IMAGE:latest"; fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
+      # The notes go inside the image too, where the updater reads them from the verified digest (jess/Dockerfile)
+      - name: Notes for the image
+        env:
+          NOTES: ${{ needs.plan.outputs.notes }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-notes"
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes/notes.md"
       # No cache: a release is built from its sources alone
       - id: build
         uses: docker/build-push-action@v7
@@ -155,6 +162,7 @@ jobs:
           no-cache: true
           pull: true
           tags: ${{ steps.tags.outputs.list }}
+          build-contexts: release-notes=${{ runner.temp }}/release-notes
           build-args: |
             VERSION=${{ needs.plan.outputs.version }}
             COMMIT=${{ needs.plan.outputs.sha }}

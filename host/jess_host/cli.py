@@ -54,8 +54,19 @@ def _add_update(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -
         "snapshotted first; a release that isn't healthy is rolled back with the snapshot, and never tried again.",
     )
     update.add_argument("--root", **root)
-    update.add_argument(
+    how = update.add_mutually_exclusive_group()
+    how.add_argument(
         "--rollback", action="store_true", help="after a failed rollback, once its cause is fixed: try it again"
+    )
+    how.add_argument(
+        "--check",
+        action="store_true",
+        help="look for a newer release now and, if Jess asks first, offer it on its card; install nothing",
+    )
+    how.add_argument(
+        "--scheduled",
+        action="store_true",
+        help="as the updater's timer runs it: install only as Jess's update mode allows (automatic, or after a yes)",
     )
     status = commands.add_parser("status", help="the release that runs, the last update and the pause")
     status.add_argument("--root", **root)
@@ -107,7 +118,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         if args.command == "status":
             return run_status(args.root, sys.stdout)
-        return run_update(args.root, retry_rollback=args.rollback, out=sys.stdout)
+        from jess_host.update.flow import How  # noqa: PLC0415
+
+        how = How.CHECK if args.check else How.SCHEDULED if args.scheduled else How.BY_HAND
+        return run_update(args.root, retry_rollback=args.rollback, out=sys.stdout, how=how)
     parser.print_help()
     return 0
 

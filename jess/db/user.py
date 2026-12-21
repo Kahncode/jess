@@ -20,11 +20,21 @@ from jess.db.models import User
 USER_SETTING = "jess.user_id"
 
 # Tables with a `user_id` that commands don't write, so the command layer doesn't record them: its own history and the
-# event log it writes for each change set, the items' update log (history too, append-only), and what sign-in and
-# idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
+# event log it writes for each change set, the items' update log and the updates' results (history too, append-only),
+# and what sign-in and idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
 # `user_id` is recorded (tests/test_user_data.py)
 BOOKKEEPING_TABLES = frozenset(
-    {"users", "change_sets", "changes", "events", "item_events", "sessions", "passkeys", "idempotency_keys"}
+    {
+        "users",
+        "change_sets",
+        "changes",
+        "events",
+        "item_events",
+        "sessions",
+        "passkeys",
+        "idempotency_keys",
+        "update_results",
+    }
 )
 
 
@@ -54,6 +64,20 @@ async def current_user(session: AsyncSession) -> UUID | None:
 async def require_user(session: AsyncSession) -> UUID:
     if (user_id := await current_user(session)) is None:
         raise NoUserError
+    return user_id
+
+
+async def act_for_instance_user(session: AsyncSession) -> UUID | None:
+    """
+    Act for the instance's one user, for the admin API alone: the updater's token is what gives it.
+
+    None before the user exists, with the first passkey.
+    """
+    user_id = (await session.execute(text("SELECT jess_instance_user()"))).scalar_one()
+    if user_id is None:
+        return None
+    user_id = user_id if isinstance(user_id, UUID) else UUID(str(user_id))
+    await set_user(session, user_id)
     return user_id
 
 

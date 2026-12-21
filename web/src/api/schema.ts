@@ -960,6 +960,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Updates */
+        get: operations["get_updates_api_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1425,6 +1442,25 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HistoryEntry
+         * @description A row of the Updates history: a result, or a version you skipped.
+         */
+        HistoryEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** From Version */
+            from_version: string | null;
+            /** Notes */
+            notes: string;
+            /** Outcome */
+            outcome: components["schemas"]["Outcome"] | "skipped";
+            /** Version */
+            version: string;
         };
         /**
          * Holds
@@ -1961,6 +1997,8 @@ export interface components {
          * @enum {string}
          */
         OriginKind: "you" | "jess_breakdown" | "extracted" | "import";
+        /** @enum {string} */
+        Outcome: "updated" | "rolled_back" | "rollback_failed" | "stopped" | "failed";
         /**
          * Owner
          * @enum {string}
@@ -2230,11 +2268,27 @@ export interface components {
         /** @enum {string} */
         UndoState: "available" | "changed_since" | "undone" | "not_undoable";
         /**
+         * UpdateAnswer
+         * @enum {string}
+         */
+        UpdateAnswer: "install" | "skip";
+        /**
          * UpdateMode
          * @description Whether a new release installs by itself, or after a yes on its card (tech §1.10).
          * @enum {string}
          */
         UpdateMode: "auto" | "ask";
+        /** UpdatesView */
+        UpdatesView: {
+            /** History */
+            history: components["schemas"]["HistoryEntry"][];
+            /** Installed At */
+            installed_at: string | null;
+            mode: components["schemas"]["UpdateMode"];
+            /** Version */
+            version: string;
+            waiting: components["schemas"]["WaitingVersion"] | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -2283,6 +2337,17 @@ export interface components {
             what: string;
             /** Who */
             who: string;
+        };
+        /**
+         * WaitingVersion
+         * @description A newer version offered and not skipped: waiting for your answer, or to install in the next window.
+         */
+        WaitingVersion: {
+            answer: components["schemas"]["UpdateAnswer"] | null;
+            /** Notes */
+            notes: string;
+            /** Version */
+            version: string;
         };
         /** Written[Answered] */
         Written_Answered_: {
@@ -4735,6 +4800,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_updates_api_updates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesView"];
+                };
             };
         };
     };

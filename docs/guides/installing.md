@@ -114,14 +114,15 @@ Run the same command again at any time: it reviews the server, offers the fixes 
 
 ## Updates
 
-The instance updates itself: `jess-update.timer` runs `jess update` nightly (03:00, within an hour), and the service also runs at every boot, so an update a reboot interrupted is finished or rolled back. To check more often, set `JESS_UPDATE_EVERY` in `config/.env`, then run `sudo jess update` once to apply it:
+The instance updates itself: `jess-update.timer` runs `jess update --scheduled` nightly (03:00, within an hour), and the service also runs at every boot, so an update a reboot interrupted is finished or rolled back. That run follows the mode chosen in Jess, under Settings, Updates: **Install it at night** (the default) installs the newest signed release; **Ask me first** offers it on a card in the Inbox, and installs it in a later run only after "Install it tonight" for that exact version and image. When Jess can't be reached, or its mode or answer can't be read, the timer installs nothing and records why. To check more often, set `JESS_UPDATE_EVERY` in `config/.env`, then run `sudo jess update` once to apply it:
 
 | `JESS_UPDATE_EVERY` | The timer |
 | --- | --- |
 | `nightly`, or no line | nightly, the default |
 | `30m`, `2h` | that long after each run; 5 minutes at least |
 
-- `sudo jess update` installs the newest signed release at once, with the same checks. Only one update runs at a time.
+- `sudo jess update` installs the newest signed release at once, with the same checks, without asking, a skipped version included. Only one update runs at a time.
+- `sudo jess update --check` runs the timer's check now and installs nothing: it looks for a newer release, pulls it and checks its signature, and in ask mode offers it on its card at once, so you can answer before the night. The next run of the timer installs it if you said yes.
 - `sudo jess status` shows the release that runs, the previous one, the pause, the last update and the recent events. Its exit code is `1` while a failed rollback leaves Jess stopped, and it then lists the recovery steps.
 - `sudo journalctl -t jess-update` shows every update, rollback, repair and failure.
 - After a failed rollback, fix what `jess status` and the journal show, then run `sudo jess update --rollback`.

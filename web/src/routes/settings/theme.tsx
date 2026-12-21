@@ -2,12 +2,13 @@
 // Preview, Keep, and on or off. Light or dark is this device's, under the key public/mode.js reads.
 
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
 import { Segmented } from "@/components/segmented";
 import { Command, Line, Lines } from "@/components/surfaces";
 import { previewTheme, useThemeState } from "@/lib/theme";
+import { Section } from "@/routes/settings/section";
 import { DraftFiles } from "@/routes/settings/theme-files";
 import { useFormat } from "@/shell/format";
 import { settingsQuery, themeQuery } from "@/shell/queries";
@@ -17,26 +18,6 @@ import { useWrite } from "@/shell/undo-context";
 const MODE_KEY = "jess-mode";
 const YOURS =
   "Your own look, in CSS. It can change anything you see, so how readable it is is up to you.";
-
-function Section({
-  title,
-  about,
-  children,
-}: {
-  title: string;
-  about?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="sec">
-      <div>
-        <h2>{title}</h2>
-        {about && <p className="muted">{about}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function Mode() {
   const [mode, setMode] = useState(document.documentElement.dataset.mode ?? "light");

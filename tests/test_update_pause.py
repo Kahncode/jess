@@ -28,6 +28,18 @@ from tests.conftest import ADDRESS, ScratchDatabase, signed_in_token, write_head
 TOKEN = "updater token, not a real one"  # noqa: S105
 AUTHORIZED = {"Authorization": f"Bearer {TOKEN}"}
 WAIT_SECONDS = 10
+# Every route of the admin API: each needs the token, and none is on the app's port
+ADMIN_ROUTES = [
+    ("POST", "/admin/drain"),
+    ("GET", "/admin/drain-status"),
+    ("POST", "/admin/interrupt"),
+    ("POST", "/admin/read-only"),
+    ("POST", "/admin/resume"),
+    ("GET", "/admin/updates/mode"),
+    ("POST", "/admin/updates/offers"),
+    ("GET", f"/admin/updates/offers/0.2.0?image=ghcr.io/kahncode/jess@sha256:{'2' * 64}"),
+    ("POST", "/admin/updates/results"),
+]
 
 
 class Gate:
@@ -166,8 +178,8 @@ async def test_admin_refuses_requests_without_the_updater_token(
     settings = paused_settings.model_copy(update={"admin": AdminSettings(token_file=token_file)})
     database = Database(settings.database)
     async with client(create_admin_app(settings, database)) as admin:
-        for method, path in [("POST", "/admin/drain"), ("GET", "/admin/drain-status"), ("POST", "/admin/resume")]:
-            assert (await admin.request(method, path, headers=headers)).status_code == 401
+        for method, path in ADMIN_ROUTES:
+            assert (await admin.request(method, path, headers=headers)).status_code == 401, path
     await database.close()
 
 
@@ -177,8 +189,8 @@ async def test_the_admin_api_has_its_own_port(paused_settings: JessSettings) -> 
         host, port = app.state.admin_address
         async with AsyncClient(base_url=f"http://{host}:{port}", headers=AUTHORIZED) as admin:
             assert (await admin.get("/admin/drain-status")).json()["pause"] == "none"
-        assert (await app_client.post("/admin/drain", headers=AUTHORIZED)).status_code == 404
-        assert (await app_client.get("/admin/drain-status", headers=AUTHORIZED)).status_code == 404
+        for method, path in ADMIN_ROUTES:
+            assert (await app_client.request(method, path, headers=AUTHORIZED)).status_code == 404, path
 
 
 async def test_drain_is_harmless_twice_and_never_loosens_read_only(admin: AsyncClient) -> None:

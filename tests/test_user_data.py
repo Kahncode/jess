@@ -7,6 +7,7 @@ first test, so it can't go untested.
 
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import LiteralString
 from uuid import UUID
 
@@ -23,6 +24,7 @@ from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
 from jess.commands.spaces import CreateSpace, list_spaces
+from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.database import Database
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user
 from jess.jobs import defer, job
@@ -70,6 +72,13 @@ async def fill(session: AsyncSession) -> None:
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)
+    happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
+    await record_result(
+        session,
+        ReportedResult(
+            id=uuid.uuid7(), outcome="updated", version="0.2.0", from_version="0.1.0", happened_at=happened_at
+        ),
+    )
 
 
 async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:
