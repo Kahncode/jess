@@ -1,0 +1,97 @@
+// What the onboarding reads: its progress, whether each step is done, where the wizard continues, and what a release
+// added since you finished.
+
+import { useQueries } from "@tanstack/react-query";
+
+import { api, dataOf, type Schemas } from "@/api/client";
+import { FEATURES, SETUP_STEPS } from "@/routes/setup/steps";
+import type { SetupStep } from "@/routes/setup/step";
+import { inOrder } from "@/shell/registry";
+import { liveQuery } from "@/shell/live";
+
+export type Progress = Schemas["OnboardingView"];
+export type News = Schemas["News"];
+
+export const onboardingQuery = liveQuery({
+  queryKey: ["onboarding"],
+  queryFn: async () => dataOf(await api.GET("/api/onboarding")),
+  tables: ["onboarding", "onboarding_marks"],
+});
+
+/** The steps, in order: read when asked, so a step added in a test is in them. */
+export function setupSteps(): SetupStep[] {
+  return inOrder(SETUP_STEPS);
+}
+
+/** Every step's and feature's key: what finishing marks as met. */
+export function setupKeys(): string[] {
+  return [...setupSteps().map((step) => step.id), ...FEATURES.map((f) => `feature:${f.id}`)];
+}
+
+/** Whether each step is done, in their order: undefined while its data is read. */
+export function useStepsDone(steps: SetupStep[]): (boolean | undefined)[] {
+  const checks = steps.flatMap((step) => (step.done ? [step.done] : []));
+  const results = useQueries({ queries: checks.map((check) => check.query) });
+  return steps.map((step) => {
+    if (!step.done) return true;
+    const data = results[checks.indexOf(step.done)]?.data;
+    return data === undefined ? undefined : step.done.is(data);
+  });
+}
+
+/**
+ * Where the wizard continues: the first step neither done nor skipped, else the last, whose button finishes it. Null
+ * while something is still read.
+ */
+export function placeOf(
+  steps: SetupStep[],
+  done: (boolean | undefined)[],
+  progress: Progress | undefined,
+): SetupStep | null {
+  if (!progress || done.includes(undefined)) return null;
+  const open = steps.find((step, i) => !done[i] && progress.marks[step.id] !== "skipped");
+  return open ?? steps.at(-1) ?? null;
+}
+
+/** Once you finished: a card for each step not done and each feature you never met, with its words. */
+export function newsOf(
+  steps: SetupStep[],
+  done: (boolean | undefined)[],
+  progress: Progress | undefined,
+): News[] | null {
+  if (!progress?.finished_at || done.includes(undefined)) return null;
+  const unmet = (key: string) => !(key in progress.marks);
+  const fromSteps = steps
+    .filter((step, i) => !done[i] && unmet(step.id))
+    .map((step) => ({
+      key: step.id,
+      title: step.news?.title ?? step.title,
+      line: step.news?.line ?? null,
+    }));
+  const fromFeatures = FEATURES.filter((f) => unmet(`feature:${f.id}`)).map((f) => ({
+    key: `feature:${f.id}`,
+    title: f.title,
+    line: f.line ?? null,
+  }));
+  return [...fromSteps, ...fromFeatures];
+}
+
+// The kind of the card of something new, and its answer that opens the step (jess/commands/onboarding/news.py)
+const NEW_SETUP = "onboarding.new";
+const SET_UP = "set-up";
+
+/** The step "Set it up" on a card about something new opens: its own, or its feature's; null for any other answer. */
+export function opensStep(
+  card: { kind: string; matter_key: string },
+  answer: { template: string; option?: string },
+): string | null {
+  if (card.kind !== NEW_SETUP || answer.option !== SET_UP) return null;
+  const key = card.matter_key.replace(/^onboarding:/, "");
+  const feature = FEATURES.find((f) => `feature:${f.id}` === key);
+  return feature ? feature.step : key;
+}
+
+/** The step's address in the wizard; with `then`, that step alone, then back there. */
+export function stepAddress(id: string, then?: string): string {
+  return then ? `/setup/${id}?then=${encodeURIComponent(then)}` : `/setup/${id}`;
+}

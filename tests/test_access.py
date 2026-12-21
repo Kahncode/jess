@@ -75,9 +75,12 @@ async def test_a_setup_code_creates_a_passkey_that_signs_in_on_a_second_device(
 ) -> None:
     phone = Authenticator()
     async with browser(app) as first, browser(app) as second:
+        # A fresh instance says so before any session, so the app opens the onboarding's first step
+        assert (await second.get("/api/setup")).json() == {"fresh": True}
         created = await set_up(first, phone, await new_code(database))
         assert created.status_code == 200, created.text
         assert await signed_in(first)
+        assert (await second.get("/api/setup")).json() == {"fresh": False}
 
         await sign_in(second, phone)
         assert await signed_in(second)

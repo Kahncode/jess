@@ -507,6 +507,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Onboarding */
+        get: operations["get_onboarding_api_onboarding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish
+         * @description The last step passed, with every step and feature the app has: none of them comes as a card later.
+         */
+        post: operations["finish_api_onboarding_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Help
+         * @description Your spaces and labels as chosen: what is new is added, what you no longer chose removed, nothing twice.
+         */
+        put: operations["choose_help_api_onboarding_help_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Raise News
+         * @description Once you finished, one card for each step and feature you never met, raised once: how many were raised.
+         */
+        post: operations["raise_news_api_onboarding_news_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Step
+         * @description Skip a step for now: Settings, You lists it until it is done.
+         */
+        post: operations["skip_step_api_onboarding_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/passkeys": {
         parameters: {
             query?: never;
@@ -630,7 +727,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Setup
+         * @description Whether the instance is fresh: then signing in is the onboarding's first step, with the setup code.
+         */
+        get: operations["get_setup_api_setup_get"];
         put?: never;
         /**
          * Set Up
@@ -1084,6 +1185,16 @@ export interface components {
             template: "choose";
         };
         /**
+         * ChooseHelp
+         * @description Your spaces and labels as chosen: at least one space.
+         */
+        ChooseHelp: {
+            /** Labels */
+            labels: string[];
+            /** Spaces */
+            spaces: string[];
+        };
+        /**
          * ChoosePayload
          * @description A question with two to four options, each a full answer; one may be suggested.
          */
@@ -1157,6 +1268,8 @@ export interface components {
             item_id: string | null;
             /** Kind */
             kind: string;
+            /** Matter Key */
+            matter_key: string;
             payload: components["schemas"]["Payload"];
             state: components["schemas"]["DecisionState"];
             /** Version */
@@ -1643,6 +1756,11 @@ export interface components {
              */
             kept_at: string;
         };
+        /** Keys */
+        Keys: {
+            /** Keys */
+            keys: string[];
+        };
         /** LabelListed */
         LabelListed: {
             /**
@@ -1766,6 +1884,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * MarkState
+         * @enum {string}
+         */
+        MarkState: "met" | "skipped";
         /** Merge */
         Merge: {
             /**
@@ -1823,6 +1946,24 @@ export interface components {
             time_box_start?: string | null;
             /** Title */
             title: string;
+        };
+        /** News */
+        News: {
+            /** Key */
+            key: string;
+            /** Line */
+            line?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** OnboardingView */
+        OnboardingView: {
+            /** Finished At */
+            finished_at: string | null;
+            /** Marks */
+            marks: {
+                [key: string]: components["schemas"]["MarkState"];
+            };
         };
         /**
          * OpenWait
@@ -1956,6 +2097,11 @@ export interface components {
              */
             worker: "ok" | "stale" | "unknown";
         };
+        /** Release */
+        Release: {
+            /** News */
+            news: components["schemas"]["News"][];
+        };
         /**
          * ReportDevice
          * @description The language and time zone of the device the app runs on, as it reports them (tech §1.16, §3.10).
@@ -2021,6 +2167,11 @@ export interface components {
             /** Setup Code */
             setup_code: string;
         };
+        /** SetupState */
+        SetupState: {
+            /** Fresh */
+            fresh: boolean;
+        };
         /** SignInRequest */
         SignInRequest: {
             /**
@@ -2083,6 +2234,11 @@ export interface components {
          * @enum {string}
          */
         Status: "not_started" | "planned" | "in_progress" | "waiting" | "done" | "paused" | "dropped";
+        /** Step */
+        Step: {
+            /** Key */
+            key: string;
+        };
         /** ThemeFileView */
         ThemeFileView: {
             /** Name */
@@ -2257,6 +2413,14 @@ export interface components {
             summary?: string | null;
             /** Value */
             value: null;
+        };
+        /** Written[OnboardingView] */
+        Written_OnboardingView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["OnboardingView"];
         };
         /** Written[SettingsView] */
         Written_SettingsView_: {
@@ -3643,6 +3807,165 @@ export interface operations {
             };
         };
     };
+    get_onboarding_api_onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingView"];
+                };
+            };
+        };
+    };
+    finish_api_onboarding_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Keys"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OnboardingView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_help_api_onboarding_help_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseHelp"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description Refused: `space_not_empty`, `space_name_taken`, `label_name_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    raise_news_api_onboarding_news_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Release"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_int_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_step_api_onboarding_skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Step"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OnboardingView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_passkeys_api_passkeys_get: {
         parameters: {
             query?: never;
@@ -3877,6 +4200,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_setup_api_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupState"];
                 };
             };
         };

@@ -8,22 +8,52 @@ import {
 } from "@tanstack/react-router";
 import { createElement } from "react";
 
+import { onboardingQuery } from "@/routes/setup/data";
+import { OpenStep, SetupPlace, WizardStep } from "@/routes/setup/wizard";
 import { SignInPage } from "@/routes/sign-in";
 import { NAVIGATION, SCREENS } from "@/screens";
 import { AppFrame } from "@/shell/frame";
-import { frameRoute, rootRoute, SIGN_IN } from "@/shell/frame-route";
+import { frameRoute, rootRoute, SETUP_SIGN_IN, SIGN_IN } from "@/shell/frame-route";
 import { settingsPageRoute, settingsRoute } from "@/shell/settings-routes";
 
 export type { RouterContext } from "@/shell/frame-route";
 
 frameRoute.update({ component: AppFrame });
 
-// The app opens on its first tab, else the first screen of Jess's menu
+// The app opens on its first tab, else the first screen of Jess's menu; before you finished the onboarding, on its step
+// where you stopped. When Jess can't be reached, the app opens as it is.
 const homeRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: "/",
-  beforeLoad: () => {
-    redirect({ to: NAVIGATION.home, throw: true });
+  beforeLoad: async ({ context }) => {
+    const progress = await context.queryClient
+      .query({ ...onboardingQuery, networkMode: "always" })
+      .catch(() => null);
+    redirect({ to: progress && !progress.finished_at ? "/setup" : NAVIGATION.home, throw: true });
+  },
+});
+
+// The onboarding (features §4b): its first step without a session, the others in the frame, bare
+const setupSignInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: SETUP_SIGN_IN,
+  component: OpenStep,
+});
+
+const setupRoute = createRoute({
+  getParentRoute: () => frameRoute,
+  path: "/setup",
+  component: SetupPlace,
+});
+
+const setupStepRoute = createRoute({
+  getParentRoute: () => frameRoute,
+  path: "/setup/$step",
+  validateSearch: (search: Record<string, unknown>): { then?: string } =>
+    typeof search.then === "string" ? { then: search.then } : {},
+  component: function SetupStepPage() {
+    const { step } = setupStepRoute.useParams();
+    return createElement(WizardStep, { id: step, then: setupStepRoute.useSearch().then });
   },
 });
 
@@ -55,11 +85,14 @@ const screenRoutes = [
   ...SCREENS.flatMap((screen) => ("more" in screen ? screen.more : [])),
   settingsRoute,
   settingsPageRoute,
+  setupRoute,
+  setupStepRoute,
 ];
 
 const routeTree = rootRoute.addChildren([
   frameRoute.addChildren(screenRoutes),
   signInRoute,
+  setupSignInRoute,
   ...devRoutes,
 ]);
 

@@ -1,8 +1,9 @@
 """
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
-Items and their side tables are in `jess.db.item_models`, decision cards in `jess.db.decision_models`, the tables
-later milestones fill in `jess.db.planning_models`, updates in `jess.db.update_models`.
+Items and their side tables are in `jess.db.item_models`, decision cards in `jess.db.decision_models`, the
+onboarding's progress in `jess.db.onboarding_models`, the tables later milestones fill in `jess.db.planning_models`,
+updates in `jess.db.update_models`.
 Every table of user data has a `user_id`, protected by row-level security (`jess.db.user`). The ones commands write are
 recorded by the command layer's trigger (`jess.commands`); the rest are listed in `jess.db.user.BOOKKEEPING_TABLES`.
 """
@@ -35,6 +36,7 @@ from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_col
 from jess.db.decision_models import Decision
 from jess.db.event_models import Event
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
+from jess.db.onboarding_models import Onboarding, OnboardingMark
 from jess.db.planning_models import ItemWindow, Measure, MeasureReading, PlannedBlock
 from jess.db.update_models import UpdateOffer, UpdateResult
 
@@ -55,6 +57,8 @@ __all__ = [
     "Label",
     "Measure",
     "MeasureReading",
+    "Onboarding",
+    "OnboardingMark",
     "Passkey",
     "PasskeyChallenge",
     "PlannedBlock",

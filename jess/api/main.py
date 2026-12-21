@@ -17,6 +17,7 @@ from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
+from jess.api.onboarding import router as onboarding_router
 from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
 from jess.api.updates import router as updates_router
@@ -61,6 +62,7 @@ def add_routes(app: FastAPI) -> None:
         items_router,
         labels_router,
         decisions_router,
+        onboarding_router,
         theme_router,
         updates_router,
     )

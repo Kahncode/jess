@@ -3,6 +3,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 
+import type { Schemas } from "@/api/client";
 import { clearOffline } from "@/lib/offline";
 import { forgetTheme } from "@/lib/theme";
 
@@ -14,6 +15,20 @@ export async function fetchSignedIn(): Promise<boolean> {
     return response.status !== 401;
   } catch {
     return true;
+  }
+}
+
+/**
+ * Whether no setup code has made this Jess's user yet: signing in is then the onboarding's first step. When the server
+ * can't say, it isn't: the sign-in page also takes the code.
+ */
+export async function fetchFresh(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/setup", { headers: { Accept: "application/json" } });
+    if (!response.ok) return false;
+    return ((await response.json()) as Schemas["SetupState"]).fresh;
+  } catch {
+    return false;
   }
 }
 

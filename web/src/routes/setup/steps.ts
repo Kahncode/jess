@@ -1,0 +1,46 @@
+// The onboarding's steps and the features worth trying, fixed in each release (features §4b). A milestone adds its step
+// here, and nothing else changes: the wizard, its count, Settings, You and the Inbox's card read this list
+// (docs/guides/frontend.md, Adding an onboarding step).
+
+import { AboutYouStep } from "@/routes/setup/about-you-step";
+import { HelpStep } from "@/routes/setup/help-step";
+import { SignInStep } from "@/routes/setup/sign-in-step";
+import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
+import { settingsQuery, spacesQuery } from "@/shell/queries";
+
+export const SETUP_STEPS: SetupStep[] = [
+  {
+    id: "sign-in",
+    order: 10,
+    title: "Sign in",
+    // Done for anyone who sees the others
+    done: null,
+    skip: false,
+    screen: SignInStep,
+    open: true,
+  },
+  {
+    id: "you",
+    order: 20,
+    title: "About you",
+    done: doneWhen(settingsQuery, (s) => Boolean(s.name && s.home_time_zone)),
+    skip: {},
+    screen: AboutYouStep,
+    news: { title: "What should I call you?", line: "Your name, home and time zone." },
+  },
+  {
+    id: "help",
+    order: 40,
+    title: "What to help with",
+    done: doneWhen(spacesQuery, (spaces) => spaces.length > 0),
+    skip: {},
+    screen: HelpStep,
+    news: {
+      title: "What should I help with?",
+      line: "Your spaces, and the parts of your life to make room for.",
+    },
+  },
+];
+
+// None in this release
+export const FEATURES: Feature[] = [];
