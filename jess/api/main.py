@@ -19,6 +19,7 @@ from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
 from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
+from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
 from jess.commands import CommandError
@@ -61,6 +62,7 @@ def add_routes(app: FastAPI) -> None:
         labels_router,
         decisions_router,
         theme_router,
+        updates_router,
     )
     for router in routers:
         app.include_router(router, prefix=API_PREFIX)

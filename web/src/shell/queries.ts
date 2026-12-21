@@ -22,3 +22,10 @@ export const themeQuery = liveQuery({
   queryFn: async () => dataOf(await api.GET("/api/theme")),
   tables: ["change_sets"],
 });
+
+// Updates: the version running, the one waiting for an answer, and what happened to each before
+export const updatesQuery = liveQuery({
+  queryKey: ["updates"],
+  queryFn: async () => dataOf(await api.GET("/api/updates")),
+  tables: ["update_offers", "update_results", "settings", "decisions"],
+});

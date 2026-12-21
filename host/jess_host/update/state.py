@@ -1,5 +1,5 @@
 """
-The updater's state, and the status file that `jess status`, and Activity from M1, read.
+The updater's state, and the status file that `jess status` reads. Jess hears of each result through the admin API.
 
 The state is written before each step, so that an interrupted update is finished or rolled back at the next start
 (tech §1.10).
@@ -60,6 +60,7 @@ class Attempt:
     baseline: list[str] = field(default_factory=list)
     snapshot: str | None = None
     reason: str | None = None  # why it is being rolled back
+    notes: str = ""  # the target's release notes, as plain text, for the result Jess is told
 
 
 @dataclass
@@ -72,6 +73,11 @@ class State:
     last_update: dict[str, str] | None = None
     events: list[Event] = field(default_factory=list)
     recovery: list[str] = field(default_factory=list)  # what a person does after a failed rollback
+    skipped: list[str] = field(default_factory=list)  # releases skipped on their card: never offered again
+    # Results Jess hasn't confirmed yet, sent again at each run until it has: it records each once, by its id
+    unreported: list[dict[str, str | None]] = field(default_factory=list)
+    # The release whose failure to install, before any pause, Jess was told of: told once, not every night
+    reported_failure: str | None = None
 
     def record(self, kind: Kind, message: str, at: float) -> Event:
         event = Event(timestamp(at), kind, message)
@@ -102,6 +108,7 @@ def from_json(text: str) -> State:
             baseline=list(attempt["baseline"]),
             snapshot=attempt["snapshot"],
             reason=attempt["reason"],
+            notes=attempt.get("notes", ""),
         )
         if attempt
         else None,
@@ -111,6 +118,9 @@ def from_json(text: str) -> State:
         last_update=data.get("last_update"),
         events=[Event(event["at"], Kind(event["kind"]), event["message"]) for event in data.get("events", [])],
         recovery=list(data.get("recovery", [])),
+        skipped=list(data.get("skipped", [])),
+        unreported=list(data.get("unreported", [])),
+        reported_failure=data.get("reported_failure"),
     )
 
 
@@ -119,7 +129,7 @@ def to_json(state: State) -> str:
 
 
 def status(state: State) -> str:
-    """The status file: what `jess status` shows, and what Activity will read (M1)."""
+    """The status file: what `jess status` shows."""
     data = asdict(state)
     summary = {
         "format": FORMAT,
@@ -128,6 +138,7 @@ def status(state: State) -> str:
         "previous": data["previous"],
         "updating_to": data["attempt"]["target"] if state.attempt else None,
         "failed_releases": data["failed"],
+        "skipped_releases": data["skipped"],
         "last_update": data["last_update"],
         "recovery": data["recovery"],
         "events": data["events"],
@@ -152,7 +163,7 @@ class Store:
 
     def save(self, state: State) -> None:
         _write(self.path, to_json(state), 0o600, None)
-        # Readable by the jess group: the owner, and Jess's Activity from M1
+        # Readable by the jess group: the owner
         _write(self.status_path, status(state), 0o640, self.status_group)
 
 

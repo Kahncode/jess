@@ -13,6 +13,11 @@ import { liveQuery } from "@/shell/live";
 export type Card = Schemas["DecisionView"];
 export type Group = keyof Schemas["Inbox"];
 
+/** The card asking before an update installs (tech §1.10). */
+export function isUpdate(card: Card): boolean {
+  return card.kind === "updates.install";
+}
+
 export const GROUPS: readonly { id: Group; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "this_week", label: "This week" },

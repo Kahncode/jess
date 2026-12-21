@@ -9,7 +9,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from jess_host.update.ports import Disk, Health, LocalImage, Pause, PauseStatus, Release, UpdateError
+from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, Pause, PauseStatus, Release, UpdateError
 
 REPOSITORY = "ghcr.io/kahncode/jess"
 PASSING = {"shared-folders:data": "pass", "listeners": "pass"}
@@ -27,10 +27,15 @@ class Image:
     ready: bool = True  # /ready: the worker ticks
     breaks_previous: bool = False  # its migration leaves a database the previous image can't start on
     doctor_failures: tuple[str, ...] = ()
+    build: int = 0  # another build of the same version: the tag now points to another image
 
     @property
     def digest(self) -> str:
-        return "sha256:" + self.version.replace(".", "").rjust(64, "0")
+        return "sha256:" + f"{self.build}{self.version.replace('.', '')}".rjust(64, "0")
+
+    @property
+    def notes(self) -> str:
+        return f"## Features\n\n- **web:** what {self.version} brings (abc1234)\n"
 
     @property
     def image(self) -> str:
@@ -64,6 +69,11 @@ class FakeInstance:
     calls: int = 0
     journal_lines: list[str] = field(default_factory=list)
     trace: list[tuple[str, str]] = field(default_factory=list)  # each call, with the pause in the database then
+    # Jess's side of updates that ask first: the mode, what was offered, the answers by image, the results it has
+    mode: Mode = Mode.AUTO
+    offered: list[str] = field(default_factory=list)  # images, in order
+    answers: dict[str, Answer] = field(default_factory=dict)
+    reported: dict[str, dict[str, str | None]] = field(default_factory=dict)  # by id
 
     def __post_init__(self) -> None:
         self.running = self.running or self.configured
@@ -110,6 +120,10 @@ class FakeInstance:
         (self.root / "updates" / "releases" / target.version).mkdir(parents=True, exist_ok=True)
         self.tools.add(target.version)
 
+    def notes(self, target: Release) -> str:
+        self._step("notes")
+        return self.registry[target.version].notes
+
     def disk(self) -> Disk:
         return Disk(snapshot_free=self.free, docker_free=self.free, database_size=1024**3)
 
@@ -151,6 +165,31 @@ class FakeInstance:
         self._step("resume")
         self._api()
         self.database["pause"] = "none"
+
+    # Updates that ask first, and the results
+    def update_mode(self) -> Mode:
+        self._step("update_mode")
+        self._api()
+        return self.mode
+
+    def offer(self, target: Release, running: str, notes: str) -> None:
+        self._step("offer")
+        self._api()
+        assert running == self.configured
+        assert notes
+        if target.image not in self.offered:
+            self.offered.append(target.image)
+
+    def answer(self, target: Release) -> Answer | None:
+        self._step("answer")
+        self._api()
+        assert target.image in self.offered
+        return self.answers.get(target.image)
+
+    def report(self, result: dict[str, str | None]) -> None:
+        self._step("report")
+        self._api()
+        self.reported.setdefault(str(result["id"]), result)
 
     # The snapshot
     def dump_database(self, path: Path) -> None:

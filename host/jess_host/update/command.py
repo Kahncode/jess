@@ -12,7 +12,7 @@ from jess_host.install.actions import apply_all
 from jess_host.install.machine import InstallError
 from jess_host.update import timer
 from jess_host.update.context import Context, updates_folder
-from jess_host.update.flow import update
+from jess_host.update.flow import How, update
 from jess_host.update.state import STATUS_FILE, Store
 from jess_host.update.status import render
 from jess_host.update.system import SystemInstance
@@ -38,7 +38,7 @@ def store(instance: SystemInstance) -> Store:
     return Store(updates_folder(instance.root), instance.root / STATUS_FILE, group)
 
 
-def run_update(root: Path, *, retry_rollback: bool, out: TextIO) -> int:
+def run_update(root: Path, *, retry_rollback: bool, out: TextIO, how: How = How.BY_HAND) -> int:
     if os.geteuid() != 0:
         out.write("jess update: run it as root, with sudo\n")
         return 1
@@ -48,7 +48,7 @@ def run_update(root: Path, *, retry_rollback: bool, out: TextIO) -> int:
             instance.journal("Another update is running: this one does nothing", error=True)
             return 1
         _schedule(instance)
-        return update(Context.open(instance, store(instance)), retry_rollback=retry_rollback)
+        return update(Context.open(instance, store(instance)), retry_rollback=retry_rollback, how=how)
 
 
 def _schedule(instance: SystemInstance) -> None:

@@ -1,8 +1,10 @@
 """
-The systemd service that runs `jess update`, and its timer.
+The systemd service that runs `jess update --scheduled`, and its timer: the update window.
 
-Nightly by default, or every few minutes with `JESS_UPDATE_EVERY` in config/.env (`nightly`, `30m`, `2h`; at least 5 minutes). The service also runs at every
-boot, so an update a reboot interrupted is finished or rolled back (tech §1.10).
+In the window, a newer release installs as Jess's update mode allows: by itself, or after a yes on its card. Nightly
+by default, or every few minutes with `JESS_UPDATE_EVERY` in config/.env (`nightly`, `30m`, `2h`; at least 5
+minutes). The service also runs at every boot, so an update a reboot interrupted is finished or rolled back (tech
+§1.10).
 """
 
 import re
@@ -37,13 +39,13 @@ def minutes(value: str | None) -> int | None:
 def service_unit(root: Path) -> str:
     return f"""# Written by `jess install` and `jess update`
 [Unit]
-Description=Jess's updater: recovers an interrupted update, repairs the folders, runs the self-check, installs a newer release
+Description=Jess's updater: recovers an interrupted update, repairs the folders, runs the self-check, installs a newer release as Jess's update mode allows
 Wants=network-online.target
 After=network-online.target docker.service
 
 [Service]
 Type=oneshot
-ExecStart={COMMAND} update --root "{root}"
+ExecStart={COMMAND} update --scheduled --root "{root}"
 # Docker, cosign and uv keep their configuration and caches in root's home, which systemd doesn't set
 Environment=HOME=/root
 SyslogIdentifier=jess-update

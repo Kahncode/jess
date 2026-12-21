@@ -6,7 +6,7 @@ import { ApprovalCard } from "@/components/approval";
 import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/decision";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
-import type { Card } from "@/routes/inbox/data";
+import { type Card, isUpdate } from "@/routes/inbox/data";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
 
@@ -113,9 +113,11 @@ function Approve({ card, ...on }: { card: Card } & Answering) {
     { id: "yes", label: payload.yes_label, action: "confirm", shortcut: keys.yes },
     { id: "no", label: payload.no_label, action: "close", shortcut: keys.no },
   ];
-  const foot = card.expires_at
-    ? `Expires ${format.when(card.expires_at)}. No answer means no.`
-    : "Nothing happens without your yes.";
+  const foot = isUpdate(card)
+    ? "No answer means it waits. The next version asks again."
+    : card.expires_at
+      ? `Expires ${format.when(card.expires_at)}. No answer means no.`
+      : "Nothing happens without your yes.";
   return (
     <ApprovalCard
       title={payload.title}

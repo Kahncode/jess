@@ -9,6 +9,7 @@ import { useUpdatingBackInS } from "@/lib/updating";
 import { InboxCard } from "@/routes/inbox/card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop, Refused } from "@/routes/inbox/parts";
+import { UpdateAside } from "@/routes/inbox/update-card";
 import { useAnswers } from "@/shell/answers-context";
 import type { ShortcutAction } from "@/shell/keys";
 import { KeysContext, useShortcut } from "@/shell/shortcut-registry";
@@ -167,6 +168,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
           />
         )}
       </div>
+      {!closed && <UpdateAside card={card} />}
     </div>
   );
 }

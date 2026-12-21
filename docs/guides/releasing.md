@@ -40,6 +40,7 @@ uv run --no-project scripts/release.py --prerelease --version 1.0.0-rc.1
 | One image for `linux/amd64` and `linux/arm64`, under one digest | `ghcr.io/kahncode/jess` |
 | Its tags: the version (`X.Y.Z`), the full commit, and `latest` unless it is a pre-release | the same |
 | The version and commit, as labels (`org.opencontainers.image.version`, `.revision`) and in `GET /health` | in the image |
+| The release notes, which the updater shows on the update card and in the history (the build context `release-notes`) | in the image, `/app/release-notes.md` |
 | A keyless cosign signature of the image and of each platform's image | next to the image, and in Sigstore's transparency log |
 
 ## Who does what

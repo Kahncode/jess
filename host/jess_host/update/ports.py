@@ -23,6 +23,20 @@ class Pause(StrEnum):
     READ_ONLY = "read_only"
 
 
+class Mode(StrEnum):
+    """How a new release installs, as Jess's settings say (tech §1.10): by itself, or after a yes on its card."""
+
+    AUTO = "auto"
+    ASK = "ask"
+
+
+class Answer(StrEnum):
+    """The answer to a version offered in ask mode. No answer yet: it waits."""
+
+    INSTALL = "install"
+    SKIP = "skip"
+
+
 @dataclass(frozen=True)
 class PauseStatus:
     pause: Pause
@@ -88,6 +102,10 @@ class Instance(Protocol):
 
     def disk(self) -> Disk: ...
 
+    def notes(self, target: Release) -> str:
+        """The release notes the verified image carries, as Markdown."""
+        ...
+
     # The instance's folders and its self-check
     def repair_folders(self) -> list[str]:
         """Fix the owner, group and mode of the instance's folders; say what was fixed."""
@@ -107,6 +125,21 @@ class Instance(Protocol):
     def read_only(self) -> None: ...
 
     def resume(self) -> None: ...
+
+    # Updates that ask first, and the results, through the admin API
+    def update_mode(self) -> Mode: ...
+
+    def offer(self, target: Release, running: str, notes: str) -> None:
+        """Offer this verified release, by its exact image: Jess asks about it on a card."""
+        ...
+
+    def answer(self, target: Release) -> Answer | None:
+        """The answer to the offer of this release, by its exact image; None while it waits."""
+        ...
+
+    def report(self, result: dict[str, str | None]) -> None:
+        """Tell Jess what an update did: recorded once by its id, in Activity and the history."""
+        ...
 
     # The snapshot
     def dump_database(self, path: Path) -> None: ...

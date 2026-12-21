@@ -19,6 +19,8 @@ from jess_host.install.machine import InstallError, Machine
 VERSION = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 # Where the image keeps what the server needs: the Compose file, the host tools' sources and lock, the Python version
 IMAGE_FILES = ("deploy", "host", "pyproject.toml", "uv.lock", ".python-version")
+# The release's notes, as the Release workflow wrote them into the image (jess/Dockerfile)
+NOTES_FILE = "release-notes.md"
 
 Verify = Callable[[str, str], None]  # (repository, digest): returns, or raises UntrustedImageError
 
@@ -88,8 +90,8 @@ def verified(repository: str, digest: str, verify: Verify) -> str:
 
 
 @contextmanager
-def image_files(machine: Machine, image: str) -> Iterator[Path]:
-    """A private folder with IMAGE_FILES copied out of the verified image, from a container that never starts."""
+def image_files(machine: Machine, image: str, names: tuple[str, ...] = IMAGE_FILES) -> Iterator[Path]:
+    """A private folder with these files copied out of the verified image, from a container that never starts."""
     with machine.private_folder() as folder:
         created = machine.run(["docker", "create", "--network", "none", image])
         if created.code != 0:
@@ -97,7 +99,7 @@ def image_files(machine: Machine, image: str) -> Iterator[Path]:
             raise InstallError(msg)
         container = created.stdout.strip()
         try:
-            for name in IMAGE_FILES:
+            for name in names:
                 copied = machine.run(["docker", "cp", f"{container}:/app/{name}", str(folder / name)])
                 if copied.code != 0:
                     msg = f"The image {image} has no /app/{name}: it isn't a Jess release"
