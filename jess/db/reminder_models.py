@@ -15,7 +15,7 @@ Conditions and reminders (tech §3.3, §3.4; features §3, §8).
 from datetime import datetime, time
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, SmallInteger, Text, Time, Uuid
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, SmallInteger, Text, Time, Uuid, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -31,6 +31,7 @@ CONDITION_CHECKS = {
     "status": f"status IN {STATUSES}",
     "fired": "(fired_at IS NULL) = (fired_by IS NULL) AND (fired_at IS NULL) = (fired_for IS NULL)",
     "fired_by": "fired_by IN ('check', 'deadline') AND (fired_by <> 'deadline' OR deadline IS NOT NULL)",
+    "paused": "paused OR paused_until IS NULL",
 }
 STATE_LENGTH = 4096
 REMINDER_CHECKS = {
@@ -68,6 +69,9 @@ class Condition(Base):
     fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fired_by: Mapped[str | None] = mapped_column(Text)
     fired_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Not checked until that moment, or until resumed when `paused_until` is None
+    paused: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 
 

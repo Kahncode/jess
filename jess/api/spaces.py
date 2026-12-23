@@ -1,5 +1,6 @@
-"""`/api/spaces`: list, create, rename and remove spaces (features §4)."""
+"""`/api/spaces`: list, create, rename, pause and remove spaces (features §4, §9)."""
 
+from datetime import date
 from http import HTTPStatus
 from typing import Any
 from uuid import UUID
@@ -11,6 +12,7 @@ from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.items.structure import MoveSpaceContents
+from jess.commands.pauses import PauseSpace, ResumeSpace
 from jess.commands.spaces import (
     CreateSpace,
     RemoveSpace,
@@ -34,6 +36,11 @@ class SpaceName_(BaseModel):
 
 class Destination(BaseModel):
     to_space_id: UUID
+
+
+class Until(BaseModel):
+    # Paused until this day starts at home; None: until resumed
+    until: date | None = None
 
 
 @router.get("")
@@ -60,6 +67,17 @@ async def move_everything(session: Session, space_id: UUID, body: Destination) -
     command = MoveSpaceContents(from_space_id=space_id, to_space_id=body.to_space_id)
     done = await execute(session, command, actor=Actor.YOU)
     return Written.of(done)
+
+
+@router.post("/{space_id}/pause", responses=_REFUSED)
+async def pause_space(session: Session, space_id: UUID, body: Until) -> Written[None]:
+    """Pause its routines, conditions and follow-ups, until a day or until resumed. Your reminders still come."""
+    return Written.of(await execute(session, PauseSpace(space_id=space_id, until=body.until), actor=Actor.YOU))
+
+
+@router.post("/{space_id}/resume", responses=_REFUSED)
+async def resume_space(session: Session, space_id: UUID) -> Written[None]:
+    return Written.of(await execute(session, ResumeSpace(space_id=space_id), actor=Actor.YOU))
 
 
 @router.delete("/{space_id}", responses=_REFUSED)

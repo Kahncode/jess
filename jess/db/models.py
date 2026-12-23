@@ -24,6 +24,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     func,
     text,
     true,
@@ -137,11 +138,15 @@ class Space(Base):
     __table_args__ = (
         CheckConstraint("name = btrim(name) AND length(name) BETWEEN 1 AND 60", name="name"),
         Index("uq_spaces_user_id_lower_name", "user_id", text("lower(name)"), unique=True),
+        CheckConstraint("paused OR paused_until IS NULL", name="paused"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
     name: Mapped[str] = mapped_column(Text)
+    # Its routines, conditions and follow-ups paused until that moment, or until resumed; your reminders still come
+    paused: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 
 

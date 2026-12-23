@@ -14,7 +14,7 @@ from pydantic import Field
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
+from jess.commands.layer import Actor, Command, CommandError, Done, Executed, NotFoundError, execute, record_entry
 from jess.commands.runs.registry import ROUTINES, Outcome, Routine, RoutineName, RunResult, register_routine
 from jess.db.time_models import Routine as RoutineRow
 from jess.db.time_models import Run, Wake
@@ -152,6 +152,22 @@ class RunRoutineNow(Command[None]):
         if not await is_on(session, EXAMPLE.name):
             await execute(session, await TurnOnRoutine.example(session), actor=Actor.JESS)
         return cls(name=EXAMPLE.name)
+
+
+async def run_or_try(session: AsyncSession, name: str) -> Executed[None]:
+    """
+    Run a routine now: one that is on, from its wake; one never on, as its test-fire, which turns it on once it works.
+
+    A test-fire changes nothing of yours until it worked, so it is only an entry in Activity, never undone.
+    """
+    if await is_on(session, name):
+        return await execute(session, RunRoutineNow(name=name), actor=Actor.YOU)
+    from jess.commands.runs.starting import try_routine  # noqa: PLC0415 - starting runs routines
+
+    await try_routine(session, name)
+    summary = f"Trying {label(name, capital=False)} once. It goes on if it works"
+    await record_entry(session, actor=Actor.YOU, summary=summary)
+    return Executed(change_set_id=None, value=None, summary=summary)
 
 
 # Up to a week after its time
