@@ -163,8 +163,8 @@ def inbox_group(decide_by: datetime | None, now: datetime, zone: ZoneInfo) -> Gr
     return "no_rush"
 
 
-async def read_inbox(session: AsyncSession, standing: Collection[str] = ()) -> Inbox:
-    """The open cards, by when they are needed; those of the `standing` kinds, this week, after the others."""
+async def read_inbox(session: AsyncSession, this_week: Collection[str] = ()) -> Inbox:
+    """The open cards, by when they are needed; those of the `this_week` kinds, this week, after the others."""
     now = await database_now(session)
     zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
     statement = (
@@ -174,6 +174,6 @@ async def read_inbox(session: AsyncSession, standing: Collection[str] = ()) -> I
     )
     groups: dict[Group, list[DecisionView]] = {"today": [], "this_week": [], "no_rush": []}
     for row in (await session.execute(statement)).scalars():
-        group = "this_week" if row.kind in standing else inbox_group(row.decide_by, now, zone)
+        group = "this_week" if row.kind in this_week else inbox_group(row.decide_by, now, zone)
         groups[group].append(card_view(row, now))
     return Inbox(**groups)

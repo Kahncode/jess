@@ -20,9 +20,12 @@ from shared.secrets_contract import (
     BucketTest,
     BucketView,
     CheckCode,
+    Cleanup,
+    CleanupView,
     ForwardRequest,
     ForwardResponse,
     Held,
+    OldBackups,
     OpenBucket,
     OpenedField,
     OpenField,
@@ -193,6 +196,16 @@ class SecretsClient:
         """Have `secrets` copy the local backups that changed. A long copy goes on after the answer."""
         path = f"/bucket/copy?user={user}"
         return BucketView.model_validate_json(await self._call("POST", path, wait=_BUCKET_TIMEOUT_SECONDS))
+
+    async def old_backups(self, asked: Cleanup) -> OldBackups:
+        """What this cleanup would delete in the bucket: nothing is. SecretNotFoundError: another bucket took its place."""
+        answer = await self._call("POST", "/bucket/old", body=asked.model_dump_json(), wait=_BUCKET_TIMEOUT_SECONDS)
+        return OldBackups.model_validate_json(answer)
+
+    async def delete_old_backups(self, asked: Cleanup) -> CleanupView:
+        """Have `secrets` delete them, after a yes only. A long cleanup goes on after the answer: ask again."""
+        answer = await self._call("POST", "/bucket/cleanup", body=asked.model_dump_json(), wait=_BUCKET_TIMEOUT_SECONDS)
+        return CleanupView.model_validate_json(answer)
 
     async def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it is saved: the kit itself never leaves `secrets` but to the host (D62)."""

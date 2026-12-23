@@ -332,6 +332,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* a second, account-wide key for the test only; saving an account-wide key; dropping R2; asking you to confirm what can't be read.
 *Became:* [tech §2.8], [tech §1.18], the plan's M3.
 
+## Old backups in the bucket (23/12/26)
+
+**D75. Old backups are deleted in the bucket only after a yes, by `secrets`, which checks the request again.** `jess` proposes and records the yes; `secrets` holds the key and refuses to delete anything from the last 30 days, or in another bucket than the one on the card. `secrets` also keeps the last whole full backup before the kept period, with its change files, since the period's first days are restored from it, and any file it doesn't recognize.
+*Why:* `jess` meets untrusted content, so its word alone must not be able to delete the backups that would undo the damage.
+*Rejected:* an expiry rule in the bucket (it deletes without a yes, and can leave change files without their full backup); wal-g's own delete (it needs the bucket's key outside `secrets`, D63).
+*Became:* [tech §2.8].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

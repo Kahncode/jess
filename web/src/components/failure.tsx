@@ -10,7 +10,7 @@ export interface FailureProps {
   title: string;
   /** What it means for you and what happens next: text, or Jess's Markdown already made into elements. */
   why?: ReactNode;
-  /** The answers, plain buttons: "Try it now", "Stop reminding me". */
+  /** The answers, plain buttons: "Try it now", "Stop reminding me", each with its icon. */
   answers: ButtonAnswer[];
   /** Runs on the press: the answer counts at once. */
   onAnswer: (answer: string) => void;

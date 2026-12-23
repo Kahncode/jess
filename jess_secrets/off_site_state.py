@@ -20,7 +20,8 @@ _SCHEMA = (
         bucket TEXT NOT NULL,
         size INTEGER,
         copied_at TEXT,
-        problem TEXT
+        problem TEXT,
+        detail TEXT
     )""",
     # The local files as they were when they reached the bucket
     "CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, size INTEGER NOT NULL, changed INTEGER NOT NULL)",
@@ -33,6 +34,7 @@ class Progress:
     size: int | None = None
     copied_at: datetime | None = None
     problem: CopyProblem | None = None
+    detail: str | None = None
 
 
 class State:
@@ -62,22 +64,29 @@ class State:
             return Progress()
         try:
             with self._open() as db:
-                query = "SELECT size, copied_at, problem FROM copy WHERE bucket = ?"
+                query = "SELECT size, copied_at, problem, detail FROM copy WHERE bucket = ?"
                 found = db.execute(query, (self._bucket,)).fetchone()
         except sqlite3.DatabaseError:
             return Progress()
         if found is None:
             return Progress()
-        size, copied_at, problem = found
+        size, copied_at, problem, detail = found
         at = datetime.fromisoformat(copied_at) if copied_at else None
-        return Progress(size, at, CopyProblem(problem) if problem else None)
+        return Progress(size, at, CopyProblem(problem) if problem else None, detail)
 
     def set_size(self, size: int) -> None:
         with self._open() as db:
             db.execute("UPDATE copy SET size = ?", (size,))
 
-    def add(self, path: str, size: int, changed: int, *, sent: bool) -> None:
+    def freed(self, size: int) -> None:
+        """A cleanup deleted this much there."""
         with self._open() as db:
+            db.execute("UPDATE copy SET size = max(size - ?, 0)", (size,))
+
+    def add(self, path: str, size: int, changed: int, *, sent: bool) -> None:
+        """The file is there: what stopped the last copy is over."""
+        with self._open() as db:
+            db.execute("UPDATE copy SET problem = NULL, detail = NULL")
             db.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?)", (path, size, changed))
             if sent:
                 db.execute("UPDATE copy SET size = size + ?", (size,))
@@ -89,11 +98,11 @@ class State:
 
     def done(self, at: datetime) -> None:
         with self._open() as db:
-            db.execute("UPDATE copy SET copied_at = ?, problem = NULL", (at.isoformat(),))
+            db.execute("UPDATE copy SET copied_at = ?, problem = NULL, detail = NULL", (at.isoformat(),))
 
-    def failed(self, problem: CopyProblem) -> None:
+    def failed(self, problem: CopyProblem, detail: str) -> None:
         with self._open() as db:
-            db.execute("UPDATE copy SET problem = ?", (problem,))
+            db.execute("UPDATE copy SET problem = ?, detail = ?", (problem, detail))
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:

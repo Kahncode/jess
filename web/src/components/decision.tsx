@@ -23,10 +23,12 @@ export interface Choice {
 export interface ButtonAnswer {
   id: string;
   label: string;
-  /** What it does, which gives its icon; left out on an answer drawn without one ("Try it now"). */
-  action?: Action | undefined;
+  /** What it does, which gives its icon. */
+  action: Action;
   /** Its key, shown after its label on a computer: "y". */
   shortcut?: string | undefined;
+  /** It answers nothing: it opens something, such as "Change it", and the card stays. */
+  onOpen?: (() => void) | undefined;
 }
 
 /** The templates: choose an option, confirm with a button, or fill in a value. */

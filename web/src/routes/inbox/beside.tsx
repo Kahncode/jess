@@ -2,18 +2,20 @@
 // what was missed while Jess was offline, and the reminders that came anyway; what happened to a routine that keeps
 // failing, with its technical reason behind "Show work".
 
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { ShowWork } from "@/components/chat";
 import { Line, Lines } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
-import type { Card } from "@/routes/inbox/data";
+import { type Card, isBackupFailure } from "@/routes/inbox/data";
 import { length } from "@/routes/projects/words";
 import { besideOf, type BesideOf, timeOrWhen } from "@/routes/inbox/time-words";
+import { backupsQuery, everyText } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+export function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="sec">
       <h3>{title}</h3>
@@ -22,7 +24,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Facts({ rows }: { rows: [string, string][] }) {
+export function Facts({ rows }: { rows: [string, string][] }) {
   return (
     <dl className="facts">
       {rows.map(([name, value]) => [
@@ -97,10 +99,23 @@ function Missed({ beside, format }: { beside: BesideOf<"missed">; format: Format
   );
 }
 
-function Failure({ beside, format }: { beside: BesideOf<"failure">; format: Formatter }) {
+function Failure({
+  beside,
+  format,
+  backups,
+}: {
+  beside: BesideOf<"failure">;
+  format: Formatter;
+  /** It is the backups' copy to the bucket: how often, in words. */
+  backups: string | undefined;
+}) {
   const next = beside.next_at
-    ? `${timeOrWhen(format, beside.next_at)}, then at each time it is due`
+    ? `${timeOrWhen(format, beside.next_at)}, then ${backups ?? "at each time it is due"}`
     : "It has no next time";
+  const last: [string, string][] =
+    backups && beside.last_worked_at
+      ? [["Last one there", format.when(beside.last_worked_at)]]
+      : [];
   const tried = `${String(beside.tries)} times, last at ${timeOrWhen(format, beside.last_at)}`;
   return (
     <>
@@ -109,6 +124,7 @@ function Failure({ beside, format }: { beside: BesideOf<"failure">; format: Form
           rows={[
             ["Failing since", format.when(beside.since)],
             ["Tried", tried],
+            ...last,
             ["Next try", next],
           ]}
         />
@@ -124,12 +140,17 @@ export function TimeAside({ card }: { card: Card }) {
   const reminder = besideOf(card, "reminder");
   const missed = besideOf(card, "missed");
   const failure = besideOf(card, "failure");
+  const ofBackups = isBackupFailure(card);
+  const { data: backups } = useQuery({ ...backupsQuery, enabled: ofBackups });
+  const every = everyText(backups?.off_site_every_minutes ?? 60).toLowerCase();
   if (!reminder && !missed && !failure) return null;
   return (
     <aside className="inbox-aside">
       {reminder && <Reminder beside={reminder} format={format} />}
       {missed && <Missed beside={missed} format={format} />}
-      {failure && <Failure beside={failure} format={format} />}
+      {failure && (
+        <Failure beside={failure} format={format} backups={ofBackups ? every : undefined} />
+      )}
     </aside>
   );
 }

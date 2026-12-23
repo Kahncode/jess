@@ -153,6 +153,8 @@ class SecretEvent(_Data):
 
 
 CODE_LENGTH = 6
+# The bucket's lock the setup's guide asks for: `secrets` deletes no backup there younger than this (tech §2.8)
+LOCK_DAYS = 30
 
 
 class Bucket(_Data):
@@ -222,7 +224,33 @@ class BucketView(_Data):
     size_bytes: int
     # The copy is under way
     copying: bool
-    # The last copy's, None once one worked
+    # The last copy's, None once something reached the bucket since
+    problem: CopyProblem | None
+    # The request that failed and what the bucket answered, for Show work
+    problem_detail: str | None
+
+
+class Cleanup(_Data):
+    """The backups in this bucket from before a moment: to count them, or to delete them after a yes."""
+
+    user: UUID
+    # The bucket asked about: once it is replaced, nothing is deleted in the new one
+    secret_id: UUID
+    before: AwareDatetime
+
+
+class OldBackups(_Data):
+    """What a cleanup would delete, and by how much what is there grows in a week."""
+
+    count: int
+    size_bytes: int
+    weekly_bytes: int
+
+
+class CleanupView(_Data):
+    # Still deleting: ask again later
+    running: bool
+    # Why it stopped; None once all are gone
     problem: CopyProblem | None
 
 

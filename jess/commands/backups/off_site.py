@@ -2,7 +2,8 @@
 Every hour: what changed in the local backups, copied to your bucket (tech §2.8, D63).
 
 `secrets` does the copy, as it alone holds the bucket's key: this asks for it and reads how it went, so a copy that
-fails shows in Automations and in the Inbox like any failed routine. The worker turns it on once there is a bucket.
+fails shows in Automations, and in the Inbox as one card, whatever stops it. The worker turns it on once there is a
+bucket. After each copy that worked, the size there is watched (`size_watch`).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -10,22 +11,30 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.backups.size_watch import watch_size
+from jess.commands.decisions.templates import ChoosePayload, Option
 from jess.commands.layer import CommandError
-from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
+from jess.commands.runs.cards import TRY_NOW, as_markdown, day, when
+from jess.commands.runs.failing import last_worked
+from jess.commands.runs.registry import Failing, Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
 from jess.commands.secrets.inventory import SecretView
 from jess.commands.secrets.reconnect import needs_secret, register_test
 from jess.db.user import require_user
 from jess.settings import get_settings
-from shared.secrets_contract import CopyProblem
+from shared.core.logging import get_logger
+from shared.secrets_contract import BucketView, CopyProblem
 
 # The connection of the bucket's key, as `secrets` saves it (`jess_secrets.bucket`)
 CONNECTION = "backups"
+NAME = "backups.off_site"
+# The answer that opens the bucket's setup, for a new key (web/src/routes/inbox/backup-cards.tsx)
+REPLACE_KEY = "replace_key"
 BUCKET = needs_secret(CONNECTION, "the backup bucket")
 _WHY = {
-    CopyProblem.REFUSED: "The bucket refuses my key, or what I send",
+    CopyProblem.REFUSED: "The bucket refuses my key",
     CopyProblem.NO_ANSWER: "The bucket doesn't answer",
-    CopyProblem.LOCAL: "I can't read the backups on this server: see the log of the secrets container",
+    CopyProblem.LOCAL: "I can't read the backups on this server",
 }
 
 
@@ -51,12 +60,40 @@ async def copy_off_site(session: AsyncSession, secrets: SecretsClient) -> Outcom
     try:
         bucket = await secrets.copy_to_bucket(await require_user(session))
     except CommandError as error:
-        return Outcome(result=RunResult.FAILED, output=f"The backups could not be copied to your bucket: {error}")
-    if bucket.copying:
-        return Outcome(result=RunResult.SILENT, output="Still copying the backups to your bucket")
+        return Outcome(result=RunResult.FAILED, output=f"My vault doesn't answer\n{error}")
+    # Even while it tries again: until something reaches the bucket, what stopped the last copy still does
     if bucket.problem is not None:
-        return Outcome(result=RunResult.FAILED, output=_WHY[bucket.problem])
+        return Outcome(result=RunResult.FAILED, output=f"{_WHY[bucket.problem]}\n{bucket.problem_detail or ''}".strip())
+    if bucket.copying:
+        return Outcome(result=RunResult.PROGRESS, output="Still copying the backups to your bucket")
+    await _watch_size(session, secrets, bucket)
     return Outcome(result=RunResult.SILENT, output="Your bucket has every backup")
+
+
+async def _watch_size(session: AsyncSession, secrets: SecretsClient, bucket: BucketView) -> None:
+    """The copy worked whatever becomes of this: it is tried again after the next one."""
+    try:
+        async with session.begin_nested():
+            await watch_size(session, secrets, bucket)
+    except CommandError as error:
+        get_logger().warning("The size of the backups could not be watched", error=str(error))
+
+
+async def failure_card(session: AsyncSession, failing: Failing) -> ChoosePayload:
+    """What stops the copies, and what would be lost with the server. Replace the key opens the bucket's setup."""
+    title = "Backups to your bucket "
+    if failing.how == "lasting":
+        title += f"have failed since {await day(session, failing.since)}"
+    else:
+        title += f"failed {failing.how}"
+    why = failing.output.partition("\n")[0]
+    copied_at = await last_worked(session, NAME)
+    lost = f"what changed since {await when(session, copied_at)}" if copied_at else "everything on it"
+    here = "" if why == _WHY[CopyProblem.LOCAL] else "Backups on this server go on. "
+    since = await when(session, failing.since)
+    line = f"{why} since {since}. {here}If the server were lost now, you'd lose {lost}."
+    options = [Option(key=TRY_NOW, label="Try it now"), Option(key=REPLACE_KEY, label="Replace the key")]
+    return ChoosePayload(title=title, line=as_markdown(line), options=options)
 
 
 async def _script(session: AsyncSession) -> Outcome:
@@ -69,10 +106,11 @@ async def _script(session: AsyncSession) -> Outcome:
 
 ROUTINE = register_routine(
     Routine(
-        name="backups.off_site",
+        name=NAME,
         label="the copy of your backups to your bucket",
         script=_script,
         next_time=next_copy,
         needs=(BUCKET,),
+        failure_card=failure_card,
     )
 )

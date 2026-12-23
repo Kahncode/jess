@@ -2,14 +2,20 @@
 // approve in the approval frame alone (D44). A template this app doesn't know says so and takes no answer. Every text
 // of a card is shown as text, or as Markdown made into elements: never as HTML.
 
+import { useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+
+import type { Action } from "@/components/actions";
 import { ApprovalCard } from "@/components/approval";
 import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/decision";
 import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
-import { type Card, isKit, isUpdate } from "@/routes/inbox/data";
+import { ChangeKept } from "@/routes/inbox/backup-cards";
+import { type Card, isCleanup, isKit, isUpdate } from "@/routes/inbox/data";
 import { KitCard } from "@/routes/inbox/kit-card";
 import { FAILED, footOf } from "@/routes/inbox/time-words";
+import { BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
 import { useAssistant } from "@/lib/theme";
@@ -27,7 +33,8 @@ export interface Answering {
 /** The keys of a question's answers, in order, and of an approval's: they never share one. */
 function useKeys() {
   const question = [useShortcutKey("one"), useShortcutKey("two"), useShortcutKey("three")];
-  return { question, yes: useShortcutKey("yes"), no: useShortcutKey("no") };
+  const change = useShortcutKey("change");
+  return { question, yes: useShortcutKey("yes"), change, no: useShortcutKey("no") };
 }
 
 function decideBy(card: Card, soon: boolean, format: Formatter) {
@@ -111,13 +118,30 @@ function Question({ card, soon, ...on }: { card: Card; soon: boolean } & Answeri
   );
 }
 
-function Approve({ card, ...on }: { card: Card } & Answering) {
+/** What an approval's kind draws its own way. */
+interface Own {
+  yes: Action;
+  onChange: () => void;
+}
+
+function Approve({ card, own, ...on }: { card: Card; own?: Own } & Answering) {
   const keys = useKeys();
   const format = useFormat();
   const payload = card.payload;
   if (payload.template !== "approve") return null;
   const answers: ButtonAnswer[] = [
-    { id: "yes", label: payload.yes_label, action: "confirm", shortcut: keys.yes },
+    { id: "yes", label: payload.yes_label, action: own?.yes ?? "confirm", shortcut: keys.yes },
+    ...(own
+      ? [
+          {
+            id: "change",
+            label: "Change it",
+            action: "edit" as const,
+            shortcut: keys.change,
+            onOpen: own.onChange,
+          },
+        ]
+      : []),
     { id: "no", label: payload.no_label, action: "close", shortcut: keys.no },
   ];
   const foot = isUpdate(card)
@@ -131,7 +155,7 @@ function Approve({ card, ...on }: { card: Card } & Answering) {
       facts={payload.facts.map((fact) => ({ name: fact.label, value: fact.value }))}
       warning={payload.warning ? <Markdown text={payload.warning} /> : undefined}
       answers={answers}
-      foot={foot}
+      foot={footOf(card, false, format)?.text ?? foot}
       armed={on.armed}
       onAnswer={(id) => {
         const yes = id === "yes";
@@ -145,15 +169,44 @@ function Approve({ card, ...on }: { card: Card } & Answering) {
   );
 }
 
+/** Deleting old backups: Change it opens how much to keep, under the card. */
+function Cleanup({ card, ...on }: { card: Card } & Answering) {
+  const [changing, setChanging] = useState(false);
+  const own: Own = {
+    yes: "delete",
+    onChange: () => {
+      setChanging(true);
+    },
+  };
+  return (
+    <>
+      <Approve card={card} own={own} {...on} />
+      {changing && <ChangeKept card={card} />}
+    </>
+  );
+}
+
+/** The answers of a failure's card (jess/commands/runs/cards.py, jess/commands/backups/off_site.py). */
+const FAILURE_ACTIONS: Record<string, Action> = {
+  try_now: "run",
+  stop: "close",
+  replace_key: "connect",
+};
+
 /** A routine that keeps failing: its failed mark, what that means, and its answers as plain buttons. */
 function Failed({ card, ...on }: { card: Card } & Answering) {
   const keys = useKeys();
+  const router = useRouter();
   const payload = card.payload;
   if (payload.template !== "choose") return null;
   const answers: ButtonAnswer[] = payload.options.map((option, i) => ({
     id: option.key,
     label: option.label,
+    action: FAILURE_ACTIONS[option.key] ?? "confirm",
     shortcut: keys.question[i],
+    // The card stays until a copy works: a new key is only the way there
+    onOpen:
+      option.key === "replace_key" ? () => void router.navigate({ href: BUCKET_SETUP }) : undefined,
   }));
   const label = (id: string) => answers.find((answer) => answer.id === id)?.label ?? id;
   return (
@@ -178,6 +231,7 @@ export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } &
     const title = (card.payload as { title?: unknown }).title;
     return <Unknown title={typeof title === "string" ? title : undefined} />;
   }
+  if (isCleanup(card)) return <Cleanup card={card} {...on} />;
   if (template === "approve") return <Approve card={card} {...on} />;
   if (isKit(card)) return <KitCard card={card} />;
   if (card.kind === FAILED) return <Failed card={card} {...on} />;

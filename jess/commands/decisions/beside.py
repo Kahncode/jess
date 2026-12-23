@@ -2,7 +2,7 @@
 What the Inbox shows beside a card (features §9b): the facts its kind keeps elsewhere, read with the card.
 
 Data only, never text to show: the app writes the words (voice: Repeats and reminders, Offline and late, Failures).
-Only the cards the time engine raises have one, each kind its own (`DecisionKind.beside`).
+Only some cards have one, each kind its own (`DecisionKind.beside`).
 """
 
 from datetime import datetime
@@ -55,8 +55,23 @@ class FailureBeside(_Beside):
     last_at: datetime
     # None: it has no next time
     next_at: datetime | None
+    # When it last worked, None: not once
+    last_worked_at: datetime | None
     # The last failed run's output, behind "Show work"
     work: str | None
 
 
-type Beside = Annotated[ReminderBeside | MissedBeside | FailureBeside, Field(discriminator="kind")]
+class CleanupBeside(_Beside):
+    """The backups in your bucket near the limit: their size when asked, and when a no is asked about again."""
+
+    kind: Literal["cleanup"] = "cleanup"
+    size_bytes: int
+    limit_gb: int
+    ask_again_bytes: int
+    # By how much they grow in a week
+    weekly_bytes: int
+    # How many months it proposes to keep
+    months: int
+
+
+type Beside = Annotated[ReminderBeside | MissedBeside | FailureBeside | CleanupBeside, Field(discriminator="kind")]
