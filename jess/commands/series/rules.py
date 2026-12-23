@@ -49,6 +49,10 @@ def _parts(rule: str) -> dict[str, str]:
     if parts.get("FREQ") not in _FREQUENCIES:
         msg = "The rule repeats daily, weekly, monthly or yearly: its time of day is set apart"
         raise RuleError(msg)
+    if "BYMONTHDAY" in parts and parts["FREQ"] in {"DAILY", "WEEKLY"}:
+        # RFC 5545 would skip the months without the day: a monthly rule falls on their last day instead
+        msg = "A rule on days of the month repeats monthly or yearly"
+        raise RuleError(msg)
     if "COUNT" in parts and "UNTIL" in parts:
         msg = "The rule ends after a number of times or on a date, not both"
         raise RuleError(msg)

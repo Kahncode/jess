@@ -62,6 +62,8 @@ def test_after_it_was_last_done_a_month_end_falls_on_the_last_day() -> None:
         "FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1",
         "FREQ=WEEKLY;COUNT=3;UNTIL=20270101",
         "FREQ=MONTHLY;BYMONTHDAY=40",
+        "FREQ=DAILY;BYMONTHDAY=31",
+        "FREQ=WEEKLY;BYMONTHDAY=31",
         "FREQ=WEEKLY;BYDAY=XX",
         "FREQ=WEEKLY;FREQ=DAILY",
     ],
