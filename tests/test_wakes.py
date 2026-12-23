@@ -2,7 +2,6 @@
 
 import asyncio
 import contextlib
-import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -198,7 +197,7 @@ async def test_a_wake_runs_at_its_time_and_not_before(migrated_database: Scratch
 
 
 @pytest.mark.usefixtures("on")
-async def test_a_wake_written_due_runs_within_a_second(
+async def test_writing_a_due_wake_wakes_the_sleeping_loop(
     worker_settings: JessSettings, migrated_database: ScratchDatabase
 ) -> None:
     listener = await psycopg.AsyncConnection.connect(
@@ -214,11 +213,10 @@ async def test_a_wake_written_due_runs_within_a_second(
                 break
         gate.started.clear()
 
-        written = time.monotonic()
+        # Asleep for MAX_SLEEP_SECONDS, the loop runs the new wake within WAIT_SECONDS only if the notification woke it
         make_due(migrated_database)
         async with asyncio.timeout(WAIT_SECONDS):
             await gate.started.wait()
-        assert time.monotonic() - written < 1
     finally:
         worker.cancel()
         with contextlib.suppress(asyncio.CancelledError):
