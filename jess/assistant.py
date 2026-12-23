@@ -1,5 +1,5 @@
 """
-The assistant's name and look as its user sees them (features §23, tech §1.19, D60).
+The assistant's name and look as its user sees them (features §23, tech §1.19, D61).
 
 The live theme's `theme.json` while the theme is on, else Jess's own. `assistant_name` is the one place the backend
 takes the name from: the web app's manifest now, and Web Push titles and the prompts once they are built.

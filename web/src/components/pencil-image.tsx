@@ -8,7 +8,7 @@ import { useAssistant } from "@/lib/theme";
  * stacked, the accent filled with `--accent` and the pencil over it with `--ink`. The tokens color it, so it follows the
  * mode and a user's theme, with no square behind it. Each mask is fitted whole in its box and centered. With `alt` it
  * is an image of that name; without, it is decorative and hidden from assistive technology. The logo is a theme's own
- * logo (D60) when it has one: a plain image, never inlined.
+ * logo (D61) when it has one: a plain image, never inlined.
  */
 export function PencilImage({ name, alt, size }: { name: PencilName; alt?: string; size: number }) {
   const { logo } = useAssistant();

@@ -1,4 +1,4 @@
-"""A theme's theme.json (tech §1.19, D60): validated at upload, and the assistant's name and icon wherever they show."""
+"""A theme's theme.json (tech §1.19, D61): validated at upload, and the assistant's name and icon wherever they show."""
 
 import asyncio
 import json

@@ -8,7 +8,7 @@ import { drawn, rub, underline } from "@/pencil/draw";
 import { useDrawn } from "@/pencil/use-marks";
 
 /**
- * The android: the logo's two masks, filled with the accent and the ink. It never animates. A theme's own logo (D60)
+ * The android: the logo's two masks, filled with the accent and the ink. It never animates. A theme's own logo (D61)
  * takes its place, the same size, as a plain image: an SVG one is never inlined, so no script in it runs.
  */
 export function Logo({ size, label }: { size?: number; label?: string }) {

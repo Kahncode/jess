@@ -6,7 +6,7 @@
 // - A preview shows the draft in this tab alone, and goes back after 15 seconds unless kept. Its timer is a plain
 //   timeout of this module, which a stylesheet can't reach; a reload forgets the preview.
 // - `?theme=off` leaves the theme out in this tab until it is closed: the tab's sessionStorage keeps it.
-// - The assistant's name, logo and app icon come with the theme, from its theme.json (D60): the live one's while it
+// - The assistant's name, logo and app icon come with the theme, from its theme.json (D61): the live one's while it
 //   shows, the draft's name and logo during a preview, Jess's own otherwise. The page's title and icons follow them.
 
 import { useSyncExternalStore } from "react";

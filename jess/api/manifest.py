@@ -1,5 +1,5 @@
 """
-`/api/manifest.webmanifest`: the installed app's name and icon (features §23, tech §1.19, D60).
+`/api/manifest.webmanifest`: the installed app's name and icon (features §23, tech §1.19, D61).
 
 Jess's own manifest is the built app's (`manifest.webmanifest` in `web.dist`, from `web/vite.config.ts`). To a signed-in
 session whose theme is on, the live theme's name and icon replace Jess's; to anyone else, and before sign-in, it is

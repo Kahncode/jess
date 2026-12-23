@@ -82,7 +82,7 @@ describe("the components' CSS and code", () => {
   });
 });
 
-// The assistant's name is the theme's (D60): copy takes it from `useAssistant`, and only Jess's own default and the
+// The assistant's name is the theme's (D61): copy takes it from `useAssistant`, and only Jess's own default and the
 // screens shown before sign-in, which never load a theme, spell "Jess"
 describe("the assistant's name", () => {
   const BEFORE_SIGN_IN = ["lib/theme.ts", "routes/setup/sign-in-step.tsx", "routes/sign-in.tsx"];

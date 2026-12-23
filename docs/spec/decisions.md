@@ -244,9 +244,16 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* a yes for a version number; reading the notes from the GitHub release.
 *Became:* [tech §1.10].
 
+## Release tags (23/12/26)
+
+**D60. Version tags are created with the Release workflow's `GITHUB_TOKEN`, with no app of their own.** The `v*` tag ruleset restricts updates and deletions, not creations.
+*Why:* servers never trust a tag: they install only an image signed by the Release workflow on `main` (D41), and the `release` environment's approval already gates the run. On a personal account, a tag ruleset can't let the GitHub Actions identity bypass "Restrict creations", so keeping that rule needed a separate app identity with a private key to keep and rotate, for bookkeeping.
+*Rejected:* a release app installed on the repository, with its own private key; a personal access token.
+*Became:* [tech §1.10].
+
 ## Themes that rename the assistant (23/12/26)
 
-**D60. A theme may rename the assistant and change its logo and app icon, in a `theme.json` validated at upload.** Amends D50. Beside `theme.css`, an optional `theme.json` holds `name` (plain text, 1 to 24 characters), `logo` (an SVG, PNG or WebP file in the theme's folder) and `icon` (a square PNG of at least 512 px there). They are previewed, kept and turned off with the rest of the theme, and `?theme=off` brings back Jess's own. The name reaches everything the user sees once signed in: the app's copy, the page's title, the installed app's name and icon, notifications and the agent's own words. Before sign-in, and in the code, the host command, logs and docs, it stays Jess.
+**D61. A theme may rename the assistant and change its logo and app icon, in a `theme.json` validated at upload.** Amends D50. Beside `theme.css`, an optional `theme.json` holds `name` (plain text, 1 to 24 characters), `logo` (an SVG, PNG or WebP file in the theme's folder) and `icon` (a square PNG of at least 512 px there). They are previewed, kept and turned off with the rest of the theme, and `?theme=off` brings back Jess's own. The name reaches everything the user sees once signed in: the app's copy, the page's title, the installed app's name and icon, notifications and the agent's own words. Before sign-in, and in the code, the host command, logs and docs, it stays Jess.
 *Why:* some people want their assistant to have its own name and face, and the theme is already the one place for how Jess looks to its user. Code acts on these fields (a manifest, a notification's title, a prompt), so unlike the CSS they are typed and checked, and refused with a reason. An SVG logo is only ever an image, never inlined, so a script in it never runs; the theme may now hold SVG files for the same reason.
 *Rejected:* separate settings for the name and logo outside the theme; renaming with CSS alone, which can't reach the title, the manifest or notifications.
 *Became:* [features §23], [tech §1.19], [DESIGN.md](../design/DESIGN.md), Themes.

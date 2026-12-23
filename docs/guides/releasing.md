@@ -49,10 +49,12 @@ uv run --no-project scripts/release.py --prerelease --version 1.0.0-rc.1
 | --- | --- | --- |
 | Check the branch and CI, plan the version | the workflow's `GITHUB_TOKEN` | `contents: read`, `actions: read` |
 | Approve | the owner, the required reviewer of the `release` environment | |
-| Build, push and sign the image | the workflow's `GITHUB_TOKEN`, and its OIDC identity for the signature | `contents: read`, `packages: write`, `id-token: write` |
-| Create the tag and the release | the release GitHub App, its key a secret of the `release` environment | `contents: write` |
+| Build, push and sign the image | the workflow's `GITHUB_TOKEN`, and its OIDC identity for the signature | `packages: write`, `id-token: write` |
+| Create the tag and the release | the workflow's `GITHUB_TOKEN`, in the approved run | `contents: write` |
 
-The tag is created by a GitHub App rather than the `GITHUB_TOKEN` because the `v*` tag ruleset lets only its bypass list create version tags, and on a repository owned by a personal account that list accepts a GitHub App of the owner, not the built-in GitHub Actions identity. The App's key is not used for the signature, which has no key at all.
+The **publish** job has `contents: write` for its last step, and runs only once the owner approved it in the `release` environment. It checks out with `persist-credentials: false`, so the build never sees a token that can write to the repository.
+
+The tag is created with the workflow's own `GITHUB_TOKEN`, with no app, key or secret to keep ([D60](../spec/decisions.md)). It is bookkeeping: servers never trust a git tag. The updater reads the image's tags from the registry and installs only an image signed by this workflow on `main` (below). The `v*` tag ruleset, `version tags`, restricts updates and deletions, not creations, and has no bypass list: on a repository owned by a personal account, a ruleset can't let the GitHub Actions identity bypass a restriction on creations.
 
 ## The signature
 

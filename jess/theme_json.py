@@ -1,5 +1,5 @@
 """
-A theme's `theme.json` (tech §1.19, D60): the assistant's name, logo and app icon, beside its CSS.
+A theme's `theme.json` (tech §1.19, D61): the assistant's name, logo and app icon, beside its CSS.
 
 Code acts on it, so unlike the CSS it is validated, at upload and again at Keep: unknown keys, a name that isn't plain
 text, a file that isn't in the theme's folder or isn't the right kind are refused with a reason. Read back, what no
