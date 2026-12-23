@@ -7,7 +7,7 @@
 
   /** The kit is written on the server only (D62): the card shows the command and takes the check code. */
   const kit = `<div class="card decision"><div data-from="fixed"><h3>Save your recovery kit</h3><p class="muted">Without it, your saved connections and keys can't be restored if the server is lost.</p></div>
-    <pre class="j-code">sudo jess recovery-kit</pre><p class="small muted">Run it on your server, keep the kit in your password manager, then type the code from its last line.</p>
+    ${J.code('sudo jess recovery-kit')}<p class="small muted">Run it on your server, keep the kit in your password manager, then type the code from its last line.</p>
     <label class="d-change" style="gap:4px"><span class="label">Check code</span><div class="d-add"><div class="field"><input placeholder="6 letters" aria-label="Check code"></div><button class="btn primary" data-answer="Check the code">Check the code</button></div></label></div>`;
   const failed = `<div class="card"><div class="row"><span class="dot failed"></span><h3>Backups to your bucket failed twice</h3></div><p data-from="fixed">The bucket refuses my key since 11:00. Backups on this server go on. If the server were lost now, you'd lose what changed since 10:00.</p><div class="row"><button class="btn" data-answer="Try it now">Try it now</button><button class="btn" data-go="settings:Backups">Replace the key</button></div></div>`;
   const prune = approvalCard({

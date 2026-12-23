@@ -3,7 +3,7 @@
   const file = (name, size) => J.line(name, '', `<span class="small muted num">${size}</span><button class="btn sm p-square" aria-label="Remove ${name}">${icon('trash')}</button>`);
   const mode = J.section('Light or dark', `<div data-from="setup">${J.seg(['Light', 'Dark'], 'Light')}</div>`);
   const drop = `<div class="j-drop"><p>Drop CSS files here, with the fonts and images they use</p><button class="btn">Choose files</button></div>`;
-  const help = J.section('If it goes wrong', `<p>A preview goes back by itself after 15 seconds. If a theme you kept hides something you need, add this to Jess's address:</p><pre class="j-code">?theme=off</pre>`);
+  const help = J.section('If it goes wrong', `<p>A preview goes back by itself after 15 seconds. If a theme you kept hides something you need, add this to Jess's address:</p>${J.code('?theme=off')}`);
   const yours = "Your own look, in CSS. It can change anything you see, so how readable it is is up to you.";
   const on = J.section('Your theme', J.from('setup', J.lines([J.line('Use my theme', 'Green ink, kept on 12/12/26', J.onOff(true, 'Use my theme'))])), yours);
   const none = J.section('Your theme', drop, yours);

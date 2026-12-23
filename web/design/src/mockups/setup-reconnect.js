@@ -15,5 +15,5 @@
       back('Backup bucket key', 'For your backups', 'Your storage provider, a key for jess-backups only', enter),
     ])))}
     ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Heartbeat addresses', 'So you hear when I am down')])))}
-    <p class="small muted">After the bucket key, save your new recovery kit: <span class="j-code" style="display:inline;padding:2px 6px">sudo jess recovery-kit</span></p></div>`;
+    <div class="j-sec" style="gap:8px"><p class="small muted">After the bucket key, save your new recovery kit. On your server, run</p>${J.code('sudo jess recovery-kit')}</div></div>`;
 })();

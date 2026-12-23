@@ -1,10 +1,8 @@
 // The setup guide: how every screen helps with something done outside Jess (features §18c). Numbered steps, each with one
-// action and the exact page, then a test. "Help me with this" opens a chat beside it that knows the guide and the step.
+// action and a link to the exact page in its sentence, then a test. "Help me with this" opens a chat beside it that knows the guide and the step.
 J.guide = (() => {
-  const step = (n, title, body, sub = '') => `<section class="j-sec"><div><h3><span class="num">${n}.</span> ${title}</h3>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${body}</section>`;
-  const page = (where = 'Google') => `<div><button class="btn">${icon('external')}Open the page at ${where}</button></div>`;
+  const step = (n, title, body = '', sub = '') => `<section class="j-sec"><div><h3><span class="num">${n}.</span> ${title}</h3>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${body}</section>`;
   const secret = (label, value = '') => `<label class="j-sec" style="gap:4px"><span class="label">${label}</span><span class="field secret">${icon('lock')}<input type="password" ${value ? `value="${value}"` : ''} aria-label="${label}"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>`;
-  const copy = (value, what) => `<pre class="j-code">${value}</pre><p class="small">${J.link(`Copy the ${what}`)}</p>`;
   const help = go => `<p class="small">Stuck, or does the page look different? ${J.link('Help me with this', go)}</p>`;
 
   /* A chat like any other. It has the guide, the step and the last test; never a key. */
@@ -18,5 +16,5 @@ J.guide = (() => {
     <p class="small muted">Keys go in the guide's own fields, never here.</p></section>`;
   /** On the phone the chat covers the guide; Close brings the guide back. */
   const withHelp = (guide, back, phone) => (phone ? chat(back) : `<div class="j-two"><div class="j-page">${guide}</div>${chat(back)}</div>`);
-  return { step, page, secret, copy, help, withHelp };
+  return { step, secret, help, withHelp };
 })();

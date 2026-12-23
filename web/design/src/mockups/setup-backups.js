@@ -5,7 +5,7 @@
   const no = (text, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot failed"></span><span>${text}${J.note(sub)}</span></span></div>`;
   const secret = (label, saved, hint) => `<div class="secret grid gap-1"><span class="label">${label}</span><span class="field secret">${icon('lock')}<span style="flex:1">Saved ${saved}</span><button class="btn sm">Replace</button></span><span class="small muted">${hint}</span></div>`;
   const facts = rows => `<dl class="j-facts" data-from="setup">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
-  const command = (cmd, sub) => `<pre class="j-code">${cmd}</pre><p class="muted">${sub}</p>`;
+  const command = (cmd, sub) => `${J.code(cmd)}<p class="muted">${sub}</p>`;
   const kit = J.section('Recovery kit', `<p data-from="setup">Version <span class="num">3</span>, from Sat 12/12. You checked its code the same day.</p>${command('sudo jess recovery-kit', 'Run this on your server to see it again. It never comes through this app: it holds the key to your vault.')}`);
 
   const working = () => `<div class="j-two"><div class="j-page">
@@ -18,11 +18,11 @@
     ${J.section('If you lose the server', command('sudo jess restore', 'On a new server, with your recovery kit. You are back in about an hour, with up to an hour of changes lost.'))}</div></div>`;
 
   const field = (label, value, placeholder) => J.field(label, value, placeholder);
-  const { step, page, secret: typed, help } = J.guide;
+  const { step, secret: typed, help } = J.guide;
   /* One guide per provider, with its own pages. Another S3 bucket gets the same steps, without the links. */
   const guide = refused => `<div class="j-page"><div>${J.seg(['Cloudflare R2', 'Backblaze B2', 'Another'], 'Cloudflare R2')}</div>
-    ${step(1, 'Make a private bucket', page('Cloudflare'), 'Add a lock rule of 30 days to it, so nobody can delete a recent backup. Leave out any rule that deletes old files.')}
-    ${step(2, 'Make a key for this bucket only', page('Cloudflare'), 'It may read and write there, and nowhere else.')}
+    ${step(1, 'Make a private bucket', '', `Make it in ${J.out('Cloudflare, R2')}. Add a lock rule of 30 days, so nobody can delete a recent backup. Leave out any rule that deletes old files.`)}
+    ${step(2, 'Make a key for this bucket only', '', `Make it in ${J.out('Cloudflare, R2 API tokens')}. It may read and write there, and nowhere else.`)}
     ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn ${refused ? 'primary' : ''}">Test the bucket</button></div>`)}
     ${help()}</div>`;
   const setUp = refused => `<div class="j-two"><div class="j-page">

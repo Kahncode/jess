@@ -14,13 +14,13 @@
   };
   const kit = {
     html: say('Save your recovery kit', "If you ever lose the server, this file brings everything back. Without it, your saved connections and keys can't be opened again, not even by me.")
-      + `<div class="card"><div class="j-sec" style="gap:8px"><span class="label">On your server, run</span><pre class="j-code">sudo jess recovery-kit</pre><p class="small muted">It shows the kit there, never here: it holds the key to your vault. Keep it in your password manager.</p></div>${J.field('Check code, from the last line of the kit', '', '6 letters')}</div>`,
+      + `<div class="card"><div class="j-sec" style="gap:8px"><span class="label">On your server, run</span>${J.code('sudo jess recovery-kit')}<p class="small muted">It shows the kit there, never here: it holds the key to your vault. Keep it in your password manager.</p></div>${J.field('Check code, from the last line of the kit', '', '6 letters')}</div>`,
     go: 'Check the code', skip: 'Later', skipNote: "It stays in your Inbox until it's done.",
   };
-  const { step, page, secret } = J.guide;
+  const { step, secret } = J.guide;
   const models = {
     html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
-      + step(1, 'Make a key at OpenRouter', page('OpenRouter'), 'Add a little credit there first. Which companies may see your data is a setting there too.')
+      + step(1, 'Make a key at OpenRouter', '', `Add a little ${J.out('credit')}, then make a key in ${J.out('Keys')}. Which companies may see your data is in its ${J.out('privacy settings')}.`)
       + step(2, 'Bring it here', secret('Key'))
       + `<div class="card">${J.lines([J.line('Spending limit', 'For my models and searches. I stop when it is reached.', '<button class="btn sm num">€30 a month</button>'), J.line('Models', "Picked from today's list, with prices", '<button class="btn sm">Review</button>')])}</div>`,
     go: 'Check the key', skipNote: "Until then I can't talk, or sort what you tell me.",

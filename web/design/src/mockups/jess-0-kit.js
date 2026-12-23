@@ -2,6 +2,10 @@
 const J = (() => {
   const link = (text, go) => `<button class="j-link" ${go ? `data-go="${go}"` : ''}>${text}</button>`;
   const back = (text, go) => `<button class="j-link j-back" data-go="${go}">${icon('left')}${text}</button>`;
+  /* Text to take elsewhere as it is, with Copy in its corner: the app's Command. */
+  const code = (text, { wrap = false, attrs = '' } = {}) => `<div class="command-box" ${attrs}><pre class="command ${wrap ? 'wrap' : ''}">${text}</pre><button class="copy" aria-label="Copy" title="Copy">${icon('copy')}</button></div>`;
+  /* A page on someone else's site: a link in the sentence that needs it, never a button of its own. */
+  const out = text => `<a class="j-link" href="#" onclick="return false">${text}</a>`;
   const note = text => `<br><span class="small muted">${text}</span>`;
   const line = (main, sub = '', right = '', wrap = false) => `<div class="j-line ${wrap ? 'wrap' : ''}"><span>${main}${sub ? note(sub) : ''}</span><span class="row">${right}</span></div>`;
   const lines = rows => `<div class="j-lines">${rows.join('')}</div>`;
@@ -69,5 +73,5 @@ const J = (() => {
     event.target.closest('[data-scope]').querySelectorAll('[data-word]').forEach(r => { r.hidden = !r.dataset.word.toLowerCase().includes(words); });
   });
   const pages = {};
-  return { applyFilters, from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
+  return { code, out, applyFilters, from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
 })();

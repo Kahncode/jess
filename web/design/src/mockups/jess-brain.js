@@ -14,7 +14,7 @@
   const sides = f => (f.raw ? `<span class="seg" data-from="fixed"><button data-face="page" aria-pressed="true">${isScript(f) ? 'What it does' : 'Page'}</button><button data-face="raw" aria-pressed="false">${isScript(f) ? 'Code' : 'File'}</button></span>` : '');
   const links = f => (f.links && f.links.length ? `<div class="j-group" data-from="setup" style="margin:0 -10px"><span class="label">Linked</span>${f.links.map(id => `<button class="j-row" data-show="${id}"><span>${FILES[id].name}${J.note(FILES[id].path || 'Always in mind')}</span></button>`).join('')}</div>` : '');
   const doc = f => `<div class="j-head" style="align-items:start"><div><p class="small muted">${f.path || 'Always in mind'}</p><h1>${f.name}</h1><p class="small muted">${f.kind}</p></div><div class="row">${sides(f)}<button class="btn">${icon('edit')}Edit</button><button class="btn">${icon('history')}History</button></div></div>
-    <div class="j-aside"><div><div class="j-page" data-side="page">${f.page}</div>${f.raw ? `<pre class="j-code" data-side="raw" hidden>${f.raw}</pre>` : ''}</div>
+    <div class="j-aside"><div><div class="j-page" data-side="page">${f.page}</div>${f.raw ? J.code(f.raw, { attrs: 'data-side="raw" hidden' }) : ''}</div>
     <div class="j-page" style="gap:16px">${links(f)}<p class="small muted">Something wrong? Change it here, or tell me. These files are also on your laptop, as Markdown.</p></div></div>`;
 
   const HITS = [['bank', 'Offered <b>3.1%</b> fixed for ten years'], ['call', '"<b>3.1</b> for ten years, but only until the end of January"'], ['taxes', 'Keep the offer from <b>the bank</b>']];

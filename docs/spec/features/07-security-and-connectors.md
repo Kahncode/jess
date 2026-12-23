@@ -34,7 +34,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 Some things only you can do, on someone else's site: make a Google app, a key, a storage bucket. Jess helps the same way everywhere.
 
 - **Jess does what it can first.** You get steps only for what it can't do itself.
-- **Short written steps, on the page where you need them.** Each has one action, a link to the exact page, what to copy there and what to bring back. They say what to make, not where each button is, so they survive a redesign. No screenshots: they go out of date.
+- **Short written steps, on the page where you need them.** Each has one action, a link to the exact page in its sentence, what to copy there and what to bring back. They say what to make, not where each button is, so they survive a redesign. No screenshots: they go out of date.
 - **Jess tests the result** wherever it can. When something is missing, it names the step to go back to and opens the right page.
 - **"Help me with this"** is on every guide. It opens a chat that knows the guide, your step and what the last test found. Say what you see, or send your own screenshot; Jess explains and tests again. Keys go in the guide's own fields, never in the chat, and Jess reminds you to hide them in a screenshot.
 - Without a model, the written steps stand on their own. That is why models come early in onboarding (§4b).
