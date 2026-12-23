@@ -2598,6 +2598,21 @@ const Plan = (() => {
 })();
 </script>
 <script>
+// Plan: where a task happens. Places come from Google Maps when it has a key; without one, what you type is kept as it is.
+(() => {
+  const found = [['Garage Example, Rue Haute 12', 'Car repair. 1.4 km from home'], ['Garage Example, Avenue du Parc 3', 'Car repair. 6 km from home']];
+  const saved = [['Home', '12 Example Street'], ['Marta, Contoso', 'From your contacts']];
+  const place = ([name, sub]) => `<button class="opt" aria-pressed="false" data-more="placed"><i></i><span>${name}<br><span class="small muted">${sub}</span></span></button>`;
+  const group = (label, rows) => `<div class="p-field"><span class="label">${label}</span><div class="opts">${rows.map(place).join('')}</div></div>`;
+  const form = (typed, body, note, buttons) => `<div class="card" data-from="fixed"><h3>Where is it?</h3><div class="field">${icon('search')}<input aria-label="Place or address" value="${typed}"></div>${body}<p class="small muted">${note}</p><div class="row">${buttons}<button class="btn" data-more="close">Leave it</button></div></div>`;
+  Object.assign(Plan.repeatForms, {
+    place: () => form('garage ex', group('Found', found) + group('Yours', saved), 'Places from Google Maps.', ''),
+    'place-typed': () => form('Garage Example, Rue Haute 12', group('Yours', saved), "I keep the address as you type it. To look places up, I need a Google Maps key. <button class=\"d-link\" data-go=\"settings:Google Maps key\">Set it up</button>", `<button class="btn" data-more="placed">${icon('check')}Use this address</button>`),
+  });
+  Plan.repeatLines.placed = 'Where: Garage Example, Rue Haute 12';
+})();
+</script>
+<script>
 // Plan: the page of one task, project or goal. One template for all; a part with no data is not drawn.
 (() => {
   const section = (title, from, html, extra = '') => `<section class="p-section" data-from="${from}"><div class="row"><h2 class="grow">${title}</h2>${extra}</div>${html}</section>`;
@@ -2693,8 +2708,8 @@ const Plan = (() => {
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests' };
-  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -3122,6 +3137,10 @@ const Plan = (() => {
   J.pages['Google connected'] = () => inSettings('Google, personal account', 'For everything in Personal. Connected just now.', tested + calendars, '<button class="btn primary" data-go="settings:Connections">Done</button>');
   J.pages['Google, a part missing'] = () => inSettings('Google, personal account', 'For everything in Personal. Connected just now.', missing + calendars, '<button class="btn" data-go="settings:Google connected">Test again</button>');
   J.pages['Google blocked'] = () => inSettings('Google, work account', 'For everything in Work. Not connected yet.', blocked, '<button class="btn primary">Try again</button>');
+  const removing = J.section('What happens', J.from('fixed', J.lines([J.line('Its events leave Jess', 'They stay in Google. I stop planning around them'), J.line('The Jess calendar stays in Google', "Delete it there if you don't want it. I'll ask where to make a new one"), J.line('I forget the sign-in and the two codes', 'Connecting again takes about 5 minutes'), J.line('Your tasks stay', 'With the times they have now')])));
+  J.pages['Remove Google'] = () => inSettings('Remove Google, personal account?', 'For everything in Personal.', removing, `<button class="btn final" data-go="settings:Connections">${icon('trash')}Remove it</button><button class="btn" data-go="settings:Google open">Keep it</button>`);
+  const mapsKey = `<label class="j-sec" style="gap:4px"><span class="label">Key</span><span class="field secret">${icon('lock')}<input type="password" aria-label="Key"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>`;
+  J.pages['Google Maps key'] = () => inSettings('Google Maps key', 'So I can look places up and work out travel time. Without it, I keep addresses as you type them.', step(1, 'Make a key at Google', openPage, 'Turn on Places and Routes there. Google asks for a payment card, and charges only above a free amount each month.') + step(2, 'Bring it here', mapsKey), `<button class="btn primary">${icon('check')}Check the key</button>`);
   J.google = { guide, tested, calendars };
 })();
 </script>
@@ -3208,7 +3227,7 @@ const Plan = (() => {
   const google = (name, sub, acts, showCalendars) => `${head(name, sub, acts)}<div class="j-two">
     ${J.section('What I may use', J.from('fixed', J.lines([may('Mail', 'Read all of it, add labels, write drafts'), may('Calendars', 'Read every one, so your whole day counts'), may('Jess calendar', 'Write your planned tasks there'), may('Travel time', 'In your main calendar, marked busy', true), may('Guests', 'Invite people to events, asking each time', true), may('Drive', 'Only files I make, and folders you share with me', true), may('Contacts', 'Read only', true)])))}
     <div class="j-page">${J.section('Sending mail', `<div class="opts" data-from="fixed">${pickOne('Drafts only', 'You press send in Gmail', true)}${pickOne('Drafts and sending', 'Asks before every send. Needs a new sign-in at Google.', false)}</div>`)}
-      ${showCalendars ? J.google.calendars : ''}${J.section('What I asked Google for', '<p>Read mail, write drafts, read calendars, change events, use the files I make, read contacts. Nothing else.</p>')}${alone}<div>${remove}</div></div></div>`;
+      ${showCalendars ? J.google.calendars : ''}${J.section('What I asked Google for', '<p>Read mail, write drafts, read calendars, change events, use the files I make, read contacts. Nothing else.</p>')}${alone}<div>${remove.replace('<button', '<button data-go="settings:Remove Google"')}</div></div></div>`;
   const slack = `${head('Slack, Contoso', 'For Work. Failed since 06:10 today.', reconnect + remove)}<p class="j-read">The sign-in has expired, so I can't read their messages. Contoso is missing from your brief since yesterday 18:00.</p>
     ${J.section('What I may use', J.from('setup', J.lines([may('Read the 3 channels you picked', '', true), may('Post messages', 'Asks each time', true)])))}${alone}`;
   const notion = `${head('Notion', 'For Work. Read 20 min ago.', remove)}${J.section('What I may use', J.from('setup', J.lines([may('Read pages you shared', '', true), may('Create and change pages', 'Asks each time', true), may('Delete pages', 'Asks each time', false)])))}${alone}`;
@@ -3225,7 +3244,7 @@ const Plan = (() => {
 
   const items = {
     gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect, true), slack, notion, add,
-    k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
+    k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k6: key('Google Maps key', 'For places and travel time', '20 min ago', 'maps.googleapis.com'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
     k4: key('Backup bucket key', 'For your backups, every hour', 'today 14:00', 'your bucket at storage.example.com'), k5: key('Heartbeat addresses', 'So you hear when I am down', '3 min ago', 'the heartbeat service'),
   };
   const health = (kind, text) => `<span class="row small" style="flex-wrap:nowrap"><span class="dot ${kind}"></span>${text}</span>`;
@@ -3233,7 +3252,7 @@ const Plan = (() => {
   const list = on => `<div style="padding:0 10px"><button class="btn" data-show="add">${icon('plus')}Add a connection</button></div>
     ${group('Work', [{ id: 'gwork', name: 'Google, work account', right: health('done', 'Working') }, { id: 'slack', name: 'Slack, Contoso', right: health('failed', 'Failed') }, { id: 'notion', name: 'Notion', right: health('done', 'Working') }], on)}
     ${group('Personal', [{ id: 'ghome', name: 'Google, personal account', right: health('soon', 'Ends Fri') }], on)}
-    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }, { id: 'k5', name: 'Heartbeat addresses' }], on)}`;
+    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k6', name: 'Google Maps key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }, { id: 'k5', name: 'Heartbeat addresses' }], on)}`;
   const page = on => J.panes({ list: list(on), items, on, back: 'Connections' });
   J.pages.Connections = phone => page(phone ? '' : 'slack');
   J.pages['Google open'] = () => page('gwork');
@@ -3488,7 +3507,7 @@ KEYS.now = { ...KEYS.defaults };
 (() => {
   const NAV = ['You', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Devices', 'Updates', 'Backups'];
   /* States that show a page at another moment */
-  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Bucket not locked': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Google connected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections' };
+  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Bucket not locked': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Google connected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections', 'Remove Google': 'Connections', 'Google Maps key': 'Connections' };
   const ABOUT = ['Your name, home and time zone', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
   const pageOf = state => (NAV.includes(state) ? state : OF[state] || 'Connections');
   const nav = on => `<nav class="j-nav" aria-label="Settings" data-from="fixed"><h1>Settings</h1>${NAV.map(p => `<button data-go="settings:${p}" ${p === on ? 'aria-current="page"' : ''}>${p}</button>`).join('')}</nav>`;
@@ -3496,7 +3515,7 @@ KEYS.now = { ...KEYS.defaults };
   screen({
     id: 'settings', group: 'Set up', name: 'Settings', tab: null,
     note: 'How Jess plans, what it may do alone, what it is connected to and when it may interrupt. The defaults work without a visit.',
-    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Google connected', 'Google, a part missing', 'Google blocked', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Bucket not locked', 'Go back', 'Reconnect after a restore', 'Phone list'],
+    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Google connected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Bucket not locked', 'Go back', 'Reconnect after a restore', 'Phone list'],
     desktop: state => { const s = state === 'Phone list' ? NAV[0] : state; return `<div class="body full"><div class="j-set">${nav(pageOf(s))}<div class="j-body">${J.pages[s](false)}</div></div></div>`; },
     phone: state => (state === 'Phone list' ? list : `<div class="j-phone-head">${J.back('Settings', 'settings:Phone list')}<h1>${pageOf(state)}</h1></div>${J.pages[state](true)}`),
     ready(root, state) { J.fillChosen(root); J.themePreview(state); },

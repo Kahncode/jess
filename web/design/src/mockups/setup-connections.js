@@ -11,7 +11,7 @@
   const google = (name, sub, acts, showCalendars) => `${head(name, sub, acts)}<div class="j-two">
     ${J.section('What I may use', J.from('fixed', J.lines([may('Mail', 'Read all of it, add labels, write drafts'), may('Calendars', 'Read every one, so your whole day counts'), may('Jess calendar', 'Write your planned tasks there'), may('Travel time', 'In your main calendar, marked busy', true), may('Guests', 'Invite people to events, asking each time', true), may('Drive', 'Only files I make, and folders you share with me', true), may('Contacts', 'Read only', true)])))}
     <div class="j-page">${J.section('Sending mail', `<div class="opts" data-from="fixed">${pickOne('Drafts only', 'You press send in Gmail', true)}${pickOne('Drafts and sending', 'Asks before every send. Needs a new sign-in at Google.', false)}</div>`)}
-      ${showCalendars ? J.google.calendars : ''}${J.section('What I asked Google for', '<p>Read mail, write drafts, read calendars, change events, use the files I make, read contacts. Nothing else.</p>')}${alone}<div>${remove}</div></div></div>`;
+      ${showCalendars ? J.google.calendars : ''}${J.section('What I asked Google for', '<p>Read mail, write drafts, read calendars, change events, use the files I make, read contacts. Nothing else.</p>')}${alone}<div>${remove.replace('<button', '<button data-go="settings:Remove Google"')}</div></div></div>`;
   const slack = `${head('Slack, Contoso', 'For Work. Failed since 06:10 today.', reconnect + remove)}<p class="j-read">The sign-in has expired, so I can't read their messages. Contoso is missing from your brief since yesterday 18:00.</p>
     ${J.section('What I may use', J.from('setup', J.lines([may('Read the 3 channels you picked', '', true), may('Post messages', 'Asks each time', true)])))}${alone}`;
   const notion = `${head('Notion', 'For Work. Read 20 min ago.', remove)}${J.section('What I may use', J.from('setup', J.lines([may('Read pages you shared', '', true), may('Create and change pages', 'Asks each time', true), may('Delete pages', 'Asks each time', false)])))}${alone}`;
@@ -28,7 +28,7 @@
 
   const items = {
     gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect, true), slack, notion, add,
-    k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
+    k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k6: key('Google Maps key', 'For places and travel time', '20 min ago', 'maps.googleapis.com'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
     k4: key('Backup bucket key', 'For your backups, every hour', 'today 14:00', 'your bucket at storage.example.com'), k5: key('Heartbeat addresses', 'So you hear when I am down', '3 min ago', 'the heartbeat service'),
   };
   const health = (kind, text) => `<span class="row small" style="flex-wrap:nowrap"><span class="dot ${kind}"></span>${text}</span>`;
@@ -36,7 +36,7 @@
   const list = on => `<div style="padding:0 10px"><button class="btn" data-show="add">${icon('plus')}Add a connection</button></div>
     ${group('Work', [{ id: 'gwork', name: 'Google, work account', right: health('done', 'Working') }, { id: 'slack', name: 'Slack, Contoso', right: health('failed', 'Failed') }, { id: 'notion', name: 'Notion', right: health('done', 'Working') }], on)}
     ${group('Personal', [{ id: 'ghome', name: 'Google, personal account', right: health('soon', 'Ends Fri') }], on)}
-    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }, { id: 'k5', name: 'Heartbeat addresses' }], on)}`;
+    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k6', name: 'Google Maps key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }, { id: 'k5', name: 'Heartbeat addresses' }], on)}`;
   const page = on => J.panes({ list: list(on), items, on, back: 'Connections' });
   J.pages.Connections = phone => page(phone ? '' : 'slack');
   J.pages['Google open'] = () => page('gwork');

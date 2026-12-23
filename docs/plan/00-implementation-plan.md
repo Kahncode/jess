@@ -166,11 +166,11 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Jess calendar created per instance; writes atomic, refused if the event has changed, read back and compared, with undo; the broker refuses writes outside the Jess calendar and Jess's own events [tech §3.6, §5.1; user-c §10.3].
 - Calendar conditions for the time engine: an event ended, an event changed; Calendar sync tokens as change markers for skipping unchanged routines [tech §3.3, §3.1].
 - Calendar event text written by other people marked untrusted from the start (enforced with taint in M8) [tech §1.3].
-- Contacts (read only) and Places lookups (for item places).
+- Contacts (read only) and Places lookups (for item places), with an optional Maps key; without it, addresses are kept as typed [tech §5.1].
 - Week view (read): Google colours, Jess blocks outlined and clickable; day view by default on the phone [features §19b].
 - Nightly end-to-end suite started: Compose stack against recorded Google responses, Playwright on the PWA [tech §1.17].
 
-**Onboarding and settings:** connect calendar step (Jess calendar created) [features §4b]. Settings → Connections (Google).
+**Onboarding and settings:** connect calendar step (Jess calendar created) [features §4b]. Settings → Connections (Google; the Maps key under Keys and logins).
 **Done when:** two personal accounts and one Workspace account feed one week view; pulling the network to one calendar makes planning refuse with a reason.
 
 ## M5 — Scheduling: windows, rules, solver, travel

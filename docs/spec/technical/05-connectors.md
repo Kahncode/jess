@@ -28,6 +28,10 @@ Built in, because the product depends on it [features §18b], and reached throug
 - **Permissions are asked for when a feature needs them:** calendars and contacts first, mail when you turn it on. You can untick some at Google, so Jess compares what was granted with what it asked for, and names what won't work.
 - Setup walks you through it once per account, with screenshots, and ends with test calls. A Google API that isn't switched on in the project (`SERVICE_DISABLED`) is told apart from a refusal, with a link that opens the right page in the right project.
 
+**Maps key:** places and routes need an API key of the user's own, from a Google project with billing turned on. It is optional, kept in the vault, and usable only for the Maps hosts. Without it, an address is kept as typed and no travel time is worked out.
+
+**Removing an account** deletes its mirrored events, its sign-in and its client from Jess. Its events and the Jess calendar stay in Google. If it held the Jess calendar, Jess asks which account gets a new one.
+
 **Email:**
 - **Jess reads all your mail** without tagging: triage, suggested actions, drafted replies in your voice [features §14].
 - **Labels are for delegation only:** "Jess: manage" (Jess owns the thread and drafts replies; sending follows the trust ladder) and "Jess: follow" (watch for replies, chase when due). An optional "Jess" label turns a thread into a task.
