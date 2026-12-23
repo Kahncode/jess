@@ -30,7 +30,11 @@ Built in, because the product depends on it [features §18b], and reached throug
 
 **Maps key:** places and routes need an API key of the user's own, from a Google project with billing turned on. It is optional, kept in the vault, and usable only for the Maps hosts. Without it, an address is kept as typed and no travel time is worked out.
 
-**Removing an account** deletes its mirrored events, its sign-in and its client from Jess. Its events and the Jess calendar stay in Google. If it held the Jess calendar, Jess asks which account gets a new one.
+**A sign-in that ends deletes nothing.** The connection is marked broken, its mirrored events stay as last read, and planning stops (§2.3). Signing in again continues from the saved sync token, or from a full read compared with the mirror if Google refuses the token. Signing in with another account than the connection's is refused.
+
+**Finding the Jess calendar again:** Jess keeps the calendar's id, also after the account is removed, and writes a marker with the instance's id in the calendar's description. On every connection it looks for the id, then for the marker. The name is never enough, since you can rename the calendar or have another of that name: a calendar only called "Jess", or marked by another instance, is used only after you say so. A new one is created only when none is found.
+
+**Removing an account** is a separate, confirmed action. It deletes the sign-in, the client and the mirrored events, which one read brings back. Tasks, planned times and links to events (by Google's ids) stay, so connecting the account again restores everything. Its events and the Jess calendar stay in Google. If it held the Jess calendar, Jess asks which account gets a new one, or waits for this one to come back.
 
 **Email:**
 - **Jess reads all your mail** without tagging: triage, suggested actions, drafted replies in your voice [features §14].

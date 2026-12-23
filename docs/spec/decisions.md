@@ -288,7 +288,7 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Risk accepted:* from 1 February 2027 Google's AI tools terms ask for MCP where Jess uses REST. The one effect Google documents is being held to the standard quotas, far above Jess's needs. Revisit when Google changes its terms, its REST APIs or its MCP servers.
 *Became:* [tech §5.1], [tech §1.5]. Evidence: [google-setup.md](../research/google-setup.md), section 8.
 
-**D67. The calendar mirror is a rolling copy: 30 days back, 12 months ahead.** Disconnecting an account deletes its rows.
+**D67. The calendar mirror is a rolling copy: 30 days back, 12 months ahead.** Removing an account deletes its rows; a sign-in that ends doesn't.
 *Why:* planning looks ahead. The past serves only recent comparisons of planned and done, and Jess's own records (blocks, runs, time spent) are kept apart.
 *Rejected:* keeping every past event.
 *Became:* [tech §2.3].
