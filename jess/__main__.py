@@ -7,7 +7,7 @@
 - `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
 - `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
-- `secrets [serve|create-key|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
+- `secrets [serve|create-key|recovery-kit|rotate-key|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
   (`jess_secrets.main`).
 """
 
@@ -20,6 +20,7 @@ from collections.abc import Sequence
 UMASK = 0o002
 # The vault and its key stay owner-only (tech §1.14)
 SECRETS_UMASK = 0o077
+SECRETS_ACTIONS = ("serve", "create-key", "recovery-kit", "rotate-key", "healthcheck")
 
 
 def _api(*, reload: bool) -> None:
@@ -63,7 +64,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     commands.add_parser("routes", help="list the API's routes under /api as JSON, for the security self-check")
     commands.add_parser("setup-code", help="print a new setup code, which creates a passkey; it replaces the last one")
     secrets = commands.add_parser("secrets", help="run the secrets container: its vault and its service")
-    secrets.add_argument("action", nargs="?", default="serve", choices=["serve", "create-key", "healthcheck"])
+    secrets.add_argument("action", nargs="?", default="serve", choices=SECRETS_ACTIONS)
     migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
     migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
 

@@ -95,7 +95,7 @@ The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/rou
 | `done` | How it knows it is done, read from what it sets up: `doneWhen(query, (data) => …)`, with a `liveQuery`, so every device agrees |
 | `skip` | `{}` for Skip for now, `{ label, note }` for other words and a note beside it, `false` when it can't be skipped |
 | `screen` | The step's component |
-| `news` | The question and line of its Inbox card, for someone who finished before the release that adds it |
+| `news` | The question and line of its Inbox card, for someone who finished before the release that adds it; `false` for a step whose card Jess raises itself |
 | `wide` | As wide as a week, for a step drawn on one |
 
 A feature worth trying gets a `Feature` in `FEATURES`, beside it: its id, the card's words and the step that sets it up.

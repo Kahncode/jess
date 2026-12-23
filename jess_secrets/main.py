@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | healthcheck]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | healthcheck]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -8,28 +8,42 @@
 - `create-key`: the one-shot step before `serve`, the only one that mounts the key's folder read-write. It writes a
   new master key when there is none and the vault holds no encrypted value: on the first start only. When values
   exist and the key is missing, it never writes one, so a lost key can't silently orphan the vault (tech §6.1).
+- `recovery-kit`: the recovery kit, on the standard output, for `jess recovery-kit` on the host, which gives the last one
+  it wrote on the standard input (`jess_secrets.kit`).
+- `rotate-key`: a new master key, in a one-shot container of its own while `serve` is stopped, for `jess rotate-key`
+  (`jess_secrets.rotation`).
 - `healthcheck`: exit 0 when `/health` answers on the service's port, the container's health check.
 """
 
+import sys
 import urllib.request
 from pathlib import Path
+from typing import TextIO
 
 from pydantic import SecretStr
 
 from jess_secrets.crypto import new_key
-from jess_secrets.errors import State
+from jess_secrets.errors import DamagedSecretError, State, VaultClosedError, VaultError
 from jess_secrets.key_file import KeyFileError, read_key, write_key
+from jess_secrets.rotation import rotate
 from jess_secrets.settings import SecretsSettings
-from jess_secrets.vault import Vault, has_encrypted_values
+from jess_secrets.store import has_encrypted_values, vault_lock
+from jess_secrets.vault import Vault
 from shared.core.logging import configure_logging, get_logger
 
 _HEALTH_TIMEOUT_SECONDS = 3
+_MAX_KIT_CHARACTERS = 64 * 1024
 
 
 def main(command: str) -> int:
     settings = SecretsSettings.load()
     if command == "healthcheck":
         return healthcheck(settings)
+    # These two configure no logging: the first prints the master key where logs would go
+    if command == "recovery-kit":
+        return recovery_kit(settings, sys.stdin, sys.stdout, sys.stderr)
+    if command == "rotate-key":
+        return rotate_key(settings, sys.stderr)
     configure_logging(settings)
     if command == "create-key":
         return create_key(settings)
@@ -55,6 +69,39 @@ def create_key(settings: SecretsSettings) -> int:
     return 0
 
 
+def recovery_kit(settings: SecretsSettings, last: TextIO, out: TextIO, err: TextIO) -> int:
+    given = "" if last.isatty() else last.read(_MAX_KIT_CHARACTERS)
+    try:
+        with vault_lock(settings.vault.file):
+            kit = Vault.open(settings.vault.file, read_key(settings.vault.key_file)).write_kit(given)
+    except (KeyFileError, VaultError, OSError) as error:
+        err.write(f"{_reason(error)}\n")
+        return 1
+    out.write(kit)
+    out.flush()
+    return 0
+
+
+def rotate_key(settings: SecretsSettings, err: TextIO) -> int:
+    try:
+        rotate(settings.vault.file, settings.vault.key_file)
+    except BlockingIOError:
+        err.write("secrets is running: it must be stopped first\n")
+        return 1
+    except (KeyFileError, VaultError, OSError) as error:
+        err.write(f"{_reason(error)}\n")
+        return 1
+    return 0
+
+
+def _reason(error: Exception) -> str:
+    if isinstance(error, VaultClosedError):
+        return f"the vault can't be opened ({error.state})"
+    if isinstance(error, DamagedSecretError):
+        return "a value in the vault is damaged: delete it in Jess, under Settings, Connections, then try again"
+    return str(error) or type(error).__name__
+
+
 def serve(settings: SecretsSettings) -> int:
     import uvicorn  # noqa: PLC0415 - only `serve` runs it
 
@@ -71,11 +118,13 @@ def serve(settings: SecretsSettings) -> int:
     if token is None:
         log.error("No service credential: secrets won't start", token_file=str(settings.service.token_file))
         return 1
-    vault = Vault.open(settings.vault.file, key)
-    if vault.state is not State.OPEN:
-        log.error("The vault can't be opened: secrets runs without it", reason=vault.state)
     service = settings.service
-    uvicorn.run(create_app(vault, token), host=service.host, port=service.port, loop=UVICORN_LOOP, log_config=None)
+    # Held while it runs: no rotation replaces the key it has in memory
+    with vault_lock(settings.vault.file):
+        vault = Vault.open(settings.vault.file, key)
+        if vault.state is not State.OPEN:
+            log.error("The vault can't be opened: secrets runs without it", reason=vault.state)
+        uvicorn.run(create_app(vault, token), host=service.host, port=service.port, loop=UVICORN_LOOP, log_config=None)
     return 0
 
 

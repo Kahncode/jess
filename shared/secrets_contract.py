@@ -142,6 +142,40 @@ class SecretEvent(_Data):
     happened: Happened
 
 
+CODE_LENGTH = 6
+
+
+class Bucket(_Data):
+    """
+    The backup bucket, as the value of its secret (`Kind.BUCKET_KEY`), in JSON: one value goes through a secure field.
+
+    The recovery kit holds it whole: the key alone doesn't say where the backups are.
+    """
+
+    address: Line
+    name: Line
+    key_id: Line
+    key: Line
+
+
+class RecoveryKit(_Data):
+    """The current version of the recovery kit, never what it holds (tech §2.8)."""
+
+    version: int
+    # When what it holds last changed
+    made_at: AwareDatetime
+    # When its check code was typed; None: not saved yet
+    saved_at: AwareDatetime | None
+
+
+# As typed: letters, whatever their case
+Code = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+
+
+class CheckCode(_Data):
+    check_code: Code
+
+
 class ForwardRequest(_Data):
     """A request the broker sends for a connection, with its secret in one header: `<prefix><value>`."""
 

@@ -21,7 +21,7 @@ LOCK_FILE = "lock"
 
 
 @contextmanager
-def _only_one(folder: Path) -> Iterator[bool]:
+def only_one(folder: Path) -> Iterator[bool]:
     """Whether this run holds the updater's lock: released when the process ends, however it ends."""
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (folder / LOCK_FILE).open("a") as file:
@@ -43,7 +43,7 @@ def run_update(root: Path, *, retry_rollback: bool, out: TextIO, how: How = How.
         out.write("jess update: run it as root, with sudo\n")
         return 1
     instance = SystemInstance(root, out)
-    with _only_one(updates_folder(root)) as alone:
+    with only_one(updates_folder(root)) as alone:
         if not alone:
             instance.journal("Another update is running: this one does nothing", error=True)
             return 1

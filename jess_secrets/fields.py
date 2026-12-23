@@ -16,7 +16,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime
 
-from jess_secrets.errors import VaultError
+from jess_secrets.errors import InvalidValueError, VaultError
 from jess_secrets.vault import Vault
 from shared.secrets_contract import MAX_VALUE_BYTES, OpenedField, SecretDetails
 
@@ -27,10 +27,6 @@ _MAX_OPEN = 50
 
 class FieldClosedError(VaultError):
     """No such field: used already, too old, or never opened."""
-
-
-class InvalidValueError(VaultError):
-    """Not a value: empty, too long or not text. The field stays open."""
 
 
 @dataclass(frozen=True)
@@ -76,7 +72,7 @@ class Fields:
         return OpenedField(token=token, seconds=FIELD_SECONDS)
 
     def save(self, token: str, content: bytes) -> UUID:
-        """Put the value in the vault and close the field. Return the secret's id."""
+        """Put the value in the vault and close the field. Return the secret's id. What isn't text leaves it open."""
         value = _text(content)
         # Taken out before the vault writes: of two values sent at once, one is saved
         with self._lock:
