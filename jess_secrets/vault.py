@@ -164,6 +164,16 @@ class Vault:
         with _transaction(self._path) as db:
             events.forget_events(db, up_to)
 
+    def write_snapshot(self, path: Path) -> None:
+        """A copy of the whole vault, still encrypted, as it is at one moment even while values are written (tech §2.8)."""
+        key = self._open_key()
+        os.close(os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, _FILE_MODE))
+        with _connection(self._path) as source, closing(sqlite3.connect(path)) as copy:
+            source.backup(copy)
+        if (state := Vault.open(path, key).state) is not State.OPEN:
+            msg = f"the snapshot can't be opened: {state}"
+            raise sqlite3.DatabaseError(msg)
+
     def check_open(self) -> None:
         self._open_key()
 
@@ -262,22 +272,26 @@ def _transaction(path: Path, *, create: bool = False) -> Iterator[sqlite3.Connec
     if create:
         # Owner-only from the start, whatever the umask; never through a symlink
         os.close(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, _FILE_MODE))
-    elif not os.path.lexists(path):
+    with _connection(path) as db:
+        try:
+            # A deleted value's bytes are overwritten, not left in free pages
+            db.execute("PRAGMA secure_delete = ON")
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+
+
+@contextmanager
+def _connection(path: Path) -> Iterator[sqlite3.Connection]:
+    if not os.path.lexists(path):
         # Gone since the vault was opened: never a new, empty one in its place
         raise VaultClosedError(State.DAMAGED)
-    db = sqlite3.connect(path, timeout=5, isolation_level=None)
-    try:
-        # A deleted value's bytes are overwritten, not left in free pages
-        db.execute("PRAGMA secure_delete = ON")
-        db.execute("BEGIN IMMEDIATE")
+    with closing(sqlite3.connect(path, timeout=5, isolation_level=None)) as db:
         yield db
-        db.execute("COMMIT")
-    except BaseException:
-        if db.in_transaction:
-            db.execute("ROLLBACK")
-        raise
-    finally:
-        db.close()
 
 
 def _now() -> str:

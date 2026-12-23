@@ -12,6 +12,7 @@ from jess.api.access import router as access_router
 from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
 from jess.api.automations import router as automations_router
+from jess.api.backups import router as backups_router
 from jess.api.decisions import router as decisions_router
 from jess.api.errors import command_refused
 from jess.api.events import router as events_router
@@ -78,6 +79,7 @@ def add_routes(app: FastAPI) -> None:
         reminders_router,
         automations_router,
         secrets_router,
+        backups_router,
     )
     for router in routers:
         app.include_router(router, prefix=API_PREFIX)

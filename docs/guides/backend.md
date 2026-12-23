@@ -7,8 +7,9 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 | Folder | What it is | May import |
 | --- | --- | --- |
 | `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
-| `shared/` | The library under the app: settings, logging, request IDs, the event loop, and what `jess` and `secrets` say to each other (`shared/secrets_contract.py`). | nothing of Jess |
+| `shared/` | The library under the app: settings, logging, request IDs, the event loop, what `jess` and `secrets` say to each other (`shared/secrets_contract.py`), and the local backups' files (`shared/backups.py`). | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
+| `jess_backups/` | The `backups` container (tech §2.8): the database's nightly full backup with wal-g, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 | `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault, secure fields, the broker and their service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 
 import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` (`secrets`, later `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
@@ -23,6 +24,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 | `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
 | `python -m jess secrets [create-key\|healthcheck]` | the `secrets` container: its service, its key's one-shot step, its health check ([Secrets](#secrets)) |
+| `python -m jess backups [now\|install-wal-g]` | the `backups` container: its nightly full backup, one now, or the one-shot step that gives PostgreSQL wal-g ([as built](../as-built/backend.md#local-backups)) |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
 In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses).

@@ -31,6 +31,7 @@ class FakeInstance:
     running: str | None = None  # the release whose containers run
     database_up: bool = True
     database: dict[str, object] = field(default_factory=lambda: {"data": ["an item"], "schema": "", "pause": "none"})
+    vault: str = ""  # the release whose format the vault has: an older one can't open it
     folders: dict[str, int] = field(default_factory=dict)
     tools: set[str] = field(default_factory=set)
     link: str = ""
@@ -56,6 +57,7 @@ class FakeInstance:
     def __post_init__(self) -> None:
         self.running = self.running or self.configured
         self.database["schema"] = self.database["schema"] or self.configured
+        self.vault = self.vault or self.configured
         self.tools |= {self.configured}
         self.link = self.link or self.configured
         self.pulled |= {self.configured}
@@ -196,6 +198,11 @@ class FakeInstance:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "release").write_text(self.configured, encoding="utf-8")
 
+    def copy_vault(self, folder: Path) -> None:
+        self._step("copy_vault")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "vault.db").write_text(self.vault, encoding="utf-8")
+
     # The stack
     def install_release(self, target: Release) -> None:
         self._step("install_release")
@@ -204,6 +211,11 @@ class FakeInstance:
     def restore_config(self, folder: Path) -> None:
         self._step("restore_config")
         self.configured = (folder / "release").read_text(encoding="utf-8")
+
+    def restore_vault(self, folder: Path) -> None:
+        self._step("restore_vault")
+        assert self.running is None, "the vault is restored while Jess is stopped"
+        self.vault = (folder / "vault.db").read_text(encoding="utf-8")
 
     def start(self) -> None:
         self._step("start")
@@ -214,6 +226,7 @@ class FakeInstance:
             msg = "migrate exited with code 1"
             raise UpdateError(msg)
         self.database["schema"] = max(schema, image.version, key=_key)
+        self.vault = max(self.vault, image.version, key=_key)
         self.running = image.version
         if not image.layout.items() <= self.folders.items():
             msg = "invalid mount config: bind source path does not exist"

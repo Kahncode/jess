@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # One image: the API and the worker, the migrations' one-shot step, the web app the API serves, and `secrets`
-# (`python -m jess secrets`, which imports nothing of the app). Build from the repository root:
+# and `backups` (`python -m jess secrets` and `backups`, which import nothing of the app). Build from the repository root:
 #   docker build -t jess -f jess/Dockerfile .
 # deploy/compose.yaml runs it as the host's `jess` user, whatever its UID and GID (tech §1.14), with the database
 # passwords in mounted secret files: config.prod.yaml for the API and the worker (`api`, `worker`), and
@@ -27,10 +27,20 @@ RUN pnpm build
 FROM python:3.15-slim AS release-notes
 RUN echo "Built from the sources, not released." > /notes.md
 
+# wal-g, for the database's backups (jess_backups, tech §2.8): its release for the image's platform, checked by digest
+FROM scratch AS wal-g-amd64
+ADD --chmod=755 --checksum=sha256:ef16ca5fc079feab65c79cfdb75d80ce0d84622a3ab25b1fd2c8a3b9f1e0d9e5 \
+    https://github.com/wal-g/wal-g/releases/download/v3.0.10/wal-g-pg-22.04-amd64 /wal-g
+FROM scratch AS wal-g-arm64
+ADD --chmod=755 --checksum=sha256:b137200f2adef0787ac5b460d0c2be56be0284811bbb42f5f8819daa82058223 \
+    https://github.com/wal-g/wal-g/releases/download/v3.0.10/wal-g-pg-22.04-aarch64 /wal-g
+FROM wal-g-$TARGETARCH AS wal-g
+
 FROM python:3.15-slim
 # The data folder is a git repository (jess/data_repo.py)
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
+COPY --from=wal-g /wal-g /usr/local/bin/wal-g
 
 # Nothing is written under /app at run time: bytecode is compiled here, and HOME and the caches are in /tmp, which any
 # UID can write
@@ -55,8 +65,9 @@ RUN uv sync --locked --no-dev --no-install-workspace
 COPY README.md ./
 COPY shared/ shared/
 COPY jess/ jess/
+COPY jess_backups/ jess_backups/
 COPY jess_secrets/ jess_secrets/
-RUN uv sync --locked --no-dev && python -m compileall -q jess jess_secrets shared
+RUN uv sync --locked --no-dev && python -m compileall -q jess jess_backups jess_secrets shared
 
 # Served by the API (`web.dist` in config.prod.yaml)
 COPY --from=web /web/dist/ web/

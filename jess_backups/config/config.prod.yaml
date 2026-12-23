@@ -1,0 +1,13 @@
+# In the image, for `backups` and its one-shot step `wal-g` (deploy/compose.yaml), which set CONFIG_YAML_PATH to it
+app_name: "Jess backups"
+app_version: "0.0.0"
+app_environment: "prod"
+log_level: "info"
+
+wal_g:
+  program: "/usr/local/bin/wal-g"
+  shared_program: "/opt/wal-g/wal-g"
+
+nightly:
+  folder: "/srv/jess/backups/db"
+  postgres_data: "/var/lib/postgresql/18/docker"

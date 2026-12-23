@@ -93,6 +93,9 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | --- | --- | --- | --- |
 | `/srv/jess/` | `jess:jess` | `750` | |
 | `data/`, `backups/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
+| `backups/db/` | `999:jess` | `2750` | the database's backups, written by PostgreSQL's image user and read by the group (tech §2.8) |
+| `backups/vault/` | `jess:jess` | `700` | the vault's nightly snapshots, still encrypted |
+| `backups/data/` | `jess:jess` | `2770` | the nightly bundles of `data/` |
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |
 | `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`; other lines you add are kept |
@@ -109,7 +112,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `status.json` | `root:jess` | `640` | written by the updater: the release, the last update, the recent events and, after a failed rollback, how to recover |
 | `/etc/systemd/system/jess-update.service`, `jess-update.timer` | `root:root` | `644` | the updater, at every boot and on its timer |
 
-Syncthing and the backups come in later milestones.
+Syncthing and the off-site backups come later.
 
 ## Running it again
 

@@ -11,12 +11,13 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Confidentiality is enforced on what goes out**, not on what Jess can see (§1.5).
 
 ### 1.2 Containers
-Six containers, all started by Docker Compose. Nothing is spawned at runtime. **Containers hold no data of their own:** everything that matters lives in folders on the VPS disk that containers mount (§1.13).
+Seven containers, all started by Docker Compose. Nothing is spawned at runtime. **Containers hold no data of their own:** everything that matters lives in folders on the VPS disk that containers mount (§1.13).
 
 | Container | Holds | Can reach |
 |---|---|---|
 | `jess` | API and worker (two processes, one image). Chat turns, agent loops, time engine, solver, checker, readers | `postgres`, `secrets`, `sandbox`, `brain`, the host's Syncthing API |
 | `postgres` | The database engine | Only `jess` |
+| `backups` | wal-g: the database's nightly full backup (§2.8, D72) | Nothing: no network, `postgres` through its socket |
 | `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the heartbeat service |
 | `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (internal policy and placeholder resolution) or the open web (external policy) |
 | `sandbox` | All tool execution: bash, git, downloads, Jess-written scripts, Playwright | Only `egress` |
@@ -193,7 +194,7 @@ Problem seen with Hermes: files written by a container appear owned by the conta
 - **Everything that writes shared folders runs as that UID:GID:** the `jess`, `secrets` and `brain` containers (`user:` in Compose, from `.env`), and Syncthing on the host (§1.2). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
 - **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
 - **Sandbox per-run users never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders.
-- **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`.
+- **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`. `backups/db/` is written by that user too (wal-g), and read by the `jess` group.
 - **On your laptop** the issue doesn't arise: Syncthing writes the synced brain as your own user.
 - **Checks:** the host updater verifies owner, group and mode of the shared folders at every start and repairs them, logging a warning in Activity when it had to. CI has a test that writes a file from each container and asserts it comes out owned by `jess` and group-readable (§1.17).
 

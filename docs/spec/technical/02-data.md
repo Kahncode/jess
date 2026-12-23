@@ -95,7 +95,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | Database | wal-g writes changes locally as they happen (cheap, no network) plus a nightly full backup | The local backup folder is copied up **hourly** (setting: 15 min to daily) |
 | Vault, data repo, source store | Nightly snapshot / git bundle; source files never change, so new ones are simply copied | Included in the copy |
 | Kept | Last 7 nightly full backups and the changes between them, pruned automatically (wal-g's built-in retention) | Everything; **never deleted automatically** |
-| Worst-case data loss | A few seconds | Up to the copy interval (default 1 hour) |
+| Worst-case data loss | None while Postgres still runs (its last changes are saved first); up to a minute if `db/` is lost | Up to the copy interval (default 1 hour) |
 
 **Off-site deletion rules (no code can wipe the backups):**
 - **Bucket lock:** an R2 lock rule on the backup prefix (e.g. 30 days) makes R2 itself refuse to delete recent backups, whatever any code or a stolen key asks.
@@ -104,7 +104,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - Local pruning is fine to automate: the off-site copy keeps everything.
 
 Other rules:
-- **Who does what:** wal-g runs beside Postgres and writes only the local tier, with no network. The off-site copy runs in `secrets`, which holds the bucket key and is the only container that reaches the internet; it mounts `backups/` read-only. `jess` never holds the bucket key (D63).
+- **Who does what:** wal-g runs beside Postgres and writes only the local tier, with no network: Postgres archives its changes with it, and the `backups` container makes the full backups (D72). `jess` bundles the data repo, and `secrets` writes the vault's snapshots, the one folder of `backups/` it may write. The off-site copy runs in `secrets`, which holds the bucket key and is the only container that reaches the internet; it mounts `backups/` read-only. `jess` never holds the bucket key (D63).
 - **Backups use the S3 API only, never a provider's own API or SDK** (D65). Any S3-compatible bucket works; R2 and B2 differ only in the setup instructions written for you. A test fails on a provider-specific client or address in the backup code. What setup checks is checked through S3 calls or their effect: the lock by trying to delete the fresh test object, which must be refused; the expiry rule by reading the bucket's lifecycle configuration. A bucket that can't answer a check is refused, so it never passes by default.
 - Nothing is uploaded when nothing changed.
 - **Off-site target:** Cloudflare R2 by default (free tier covers a personal instance), Backblaze B2 as the alternative; at a different provider from the VPS. The data repo goes there as a git bundle, not to a code host.

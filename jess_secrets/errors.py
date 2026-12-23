@@ -25,6 +25,10 @@ class SecretNotFoundError(VaultError):
     pass
 
 
+class NotBackedUpError(VaultError):
+    """The vault's nightly snapshot couldn't be written: the ones before stay."""
+
+
 class WrongConnectionError(VaultError):
     """A secret asked for by another connection or user than its own: refused before it is decrypted."""
 

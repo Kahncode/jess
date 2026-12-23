@@ -32,10 +32,14 @@ def details(connection: str = "openrouter", kind: Kind = Kind.API_KEY, **given: 
     return SecretDetails.model_validate(values | {"connection": connection, "kind": kind} | given)
 
 
-def service(vault: Vault, outside: Callable[[httpx2.Request], httpx2.Response] | None = None) -> FastAPI:
+def service(
+    vault: Vault,
+    outside: Callable[[httpx2.Request], httpx2.Response] | None = None,
+    backups: Path = Path("no backups folder"),
+) -> FastAPI:
     """`outside` answers what the broker sends; with none, sending fails."""
     transport = httpx2.MockTransport(outside or (lambda _: httpx2.Response(500)))
-    return create_app(vault, SecretStr(TOKEN), httpx2.AsyncClient(transport=transport))
+    return create_app(vault, SecretStr(TOKEN), backups, httpx2.AsyncClient(transport=transport))
 
 
 def client_of(app: FastAPI, folder: Path) -> SecretsClient:

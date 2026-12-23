@@ -56,11 +56,26 @@ def test_only_secrets_mounts_the_vault_and_its_key(services: dict[str, dict[str,
     }
     assert holders == {
         "secrets-key": {("vault", True), ("config/vault-key", False)},
-        "secrets": {("vault", False), ("config/vault-key", True)},
+        "secrets": {("vault", False), ("config/vault-key", True), ("backups/vault", False)},
     }
     assert "networks" not in services["secrets-key"]
     assert services["secrets-key"]["network_mode"] == "none"
     assert services["secrets"]["networks"] == ["secrets", "secrets-internet"]
+
+
+def test_the_database_s_backups_are_made_with_no_network_and_never_written_by_jess(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    writers = {
+        name
+        for name, service in services.items()
+        for mount in _mounts(service)
+        if mount["source"].endswith(("/backups/db", "/backups")) and not mount.get("read_only")
+    }
+    assert writers == {"postgres", "backups"}
+    assert (services["backups"]["network_mode"], services["wal-g"]["network_mode"]) == ("none", "none")
+    [files] = [mount for mount in _mounts(services["backups"]) if mount["source"].endswith("}/db")]
+    assert files["read_only"]
 
 
 def test_the_service_credential_goes_to_jess_and_secrets_only(services: dict[str, dict[str, Any]]) -> None:

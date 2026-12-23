@@ -28,7 +28,7 @@ The wizard's steps are the app's ([front-end guide](../guides/frontend.md#adding
 
 Wakes, the worker's loop over them, and runs (tech §3.1; `jess/commands/runs/`, `jess/worker/wakes.py`, `jess/db/time_models.py`).
 
-- **Routines:** code registers each one with `register_routine(Routine(name=..., label=..., script=..., next_time=..., needs=..., sources=...))`: a script takes the run's session and returns an `Outcome`, one of the five results (`deliver`, `silent`, `progress`, `failed`, `needs_you`) and its output; `next_time(after)` gives the next time after a moment, or none. A routine is off until a test-fire of it worked: `try_routine(session, name)` records a run and queues its job, and a run that ends with any result but `failed` turns it on (`routines.turn_on`, actor Jess), which writes the routine's row in `routines` and its wake at its next time. The command refuses a routine without such a run, and a wake of a routine needs its row, so a routine never tried has no wake and never runs. Undoing it turns the routine off, its wake with it. No routine of Jess's own is registered yet.
+- **Routines:** code registers each one with `register_routine(Routine(name=..., label=..., script=..., next_time=..., needs=..., sources=...))`: a script takes the run's session and returns an `Outcome`, one of the five results (`deliver`, `silent`, `progress`, `failed`, `needs_you`) and its output; `next_time(after)` gives the next time after a moment, or none. A routine is off until a test-fire of it worked: `try_routine(session, name)` records a run and queues its job, and a run that ends with any result but `failed` turns it on (`routines.turn_on`, actor Jess), which writes the routine's row in `routines` and its wake at its next time. The command refuses a routine without such a run, and a wake of a routine needs its row, so a routine never tried has no wake and never runs. Undoing it turns the routine off, its wake with it. Jess's own: the nightly backup ([below](#local-backups)).
 - **Wakes:** `wakes` holds the next time each routine, open occurrence, reminder and condition needs attention, and the run that claimed it while it runs. It is the engine's schedule, rewritten on every claim and run, so the command layer doesn't record it (`BOOKKEEPING_TABLES`); writing a wake that is due notifies `jess_wakes`, and so does lifting the update pause.
 - **The loop:** beside the tick, the worker listens on `jess_wakes` and makes a pass at once, then whenever it is notified, or when the next wake is due, after at most 60 seconds. A pass is one transaction, acting for the instance's one user: under the update pause, it claims nothing (it holds the job-starts lock as a job fetch does, then applies the pause); otherwise it marks the runs cut short interrupted, then claims the due wakes, up to 50 at once (`FOR UPDATE SKIP LOCKED`): each gets its run in `runs` and its `runs.run` job in the same transaction, so two workers or two passes never take one twice. With `wait=False`, the worker makes one pass before it runs the jobs.
 - **Runs:** each run records its kind (`script`), what started it (`wake` or `test_fire`), the routine, its job, and once it ends, its result and output (up to 100,000 characters). The job runs the script in a savepoint of its transaction: the script's writes commit with its result, and a script that raises ends `failed` with its error as output, its writes rolled back. Then the wake moves to the routine's next time, or goes when it has none. A run whose job ended without a result (interrupted through the admin API, or its worker gone) stays `running` until the next pass marks it `interrupted`, without a result, and makes its wake due again. `jess_app` never deletes a run. Conditions and reminders are wakes too ([below](#reminders-and-conditions)). A pause, a skip or a move changes when it runs ([Automations](#automations)).
@@ -112,7 +112,7 @@ The `secrets` container holds every credential (tech §1.2, §6.1), in `jess_sec
 - **Logs:** requests are logged without their bodies, and a refused body (422) is answered with where and what, never its input. Tracebacks never print local variables, in any environment (`shared/core/logging.py`). `tests/test_secrets_api.py` checks that no value reaches a log or an answer.
 - `secrets` runs with umask `077`, so the vault is its user's alone.
 - **Tests:** `tests/test_secrets_vault.py` (values bound to their row, wrong key and damaged data), `tests/test_secrets_key.py` (the key file's checks, never a new key over existing values), `tests/test_secrets_api.py`, `tests/test_secrets_broker.py` (refused hosts and connections, answers without the value) and `tests/test_secret_inventory.py` (rows, Activity, cards, and no value in an answer, a log or the database).
-- **Not yet:** the reconnect checklist, the recovery kit and backups (M3).
+- **Not yet:** the reconnect checklist, the recovery kit and the off-site backups (M3).
 
 ## Data repository
 
@@ -121,9 +121,28 @@ The data folder as one git repository (tech §1.13, §2.8; [`jess/data_repo.py`]
 - **Created** by the API at its start, when missing: an empty first commit (`data: start the history`) and the folders `brain/`, `skills/`, `files/` and `theme/`. An API that can't create it doesn't start.
 - **Commits:** by area, `brain:`, `skill:`, `script:` (both in `skills/`), `files:`, `theme:`; `data:` for the whole repository. The author is always Jess. Only Keep commits so far.
 - **Going back to a time:** every file becomes as it was at the last commit made by then (to the second), and later ones are removed, as a new `data:` commit: the history only grows. What no commit held yet is saved in a `data:` commit just before. A time before the first commit is refused. Nothing calls it yet.
-- **Bundle:** the whole history in one file, which `git clone` restores. It holds what is committed, so not a theme's draft changed since the last Keep. Nothing calls it yet.
+- **Bundle:** the whole history in one file, which `git clone` restores. It holds what is committed, so not a theme's draft changed since the last Keep. The [nightly backup](#local-backups) writes it.
 - **Exact files:** a `.gitignore` or `.gitattributes` among the files changes nothing: every file is stored, byte for byte. The repository's hooks and the machine's git settings are ignored.
 - **One at a time:** a lock on `.git/jess.lock`, which the API and the worker share. Under it, lock files a killed git left are removed.
+
+## Local backups
+
+Everything of the last 7 nights, on the server's own disk (tech §2.8, D63), in `backups/`. Each part is written by the one that may read it.
+
+| Folder | What | Written by |
+| --- | --- | --- |
+| `backups/db/` | the database, by [wal-g](https://github.com/wal-g/wal-g): full backups in `basebackups_005/`, the changes between them in `wal_005/` | PostgreSQL, and `backups` ([`jess_backups/`](../../jess_backups/nightly.py)) |
+| `backups/vault/` | `vault-<day>.db`: the vault, still encrypted, mode `600` | `secrets` |
+| `backups/data/` | `data-<day>.bundle`: the [data repository](#data-repository), which `git clone` restores | the worker |
+
+- **The database's changes:** PostgreSQL's `archive_command` saves each segment of its log as it is finished, at most a minute after a change (`archive_timeout`), and tries again until it could. So the database can go back to any moment since the oldest full backup. While PostgreSQL still runs, `pg_switch_wal()` saves the last minute too. A saved change is never overwritten with another (`WALG_PREVENT_WAL_OVERWRITE`): a new, empty `db/` beside old backups fails to save, and says so, until `backups/db/` is moved away.
+- **The full backup:** the `backups` container makes one at 02:00 UTC, or at its start when last night's is missing, then keeps the last 7 and the changes since the oldest (`wal-g delete retain FULL 7`). A failure is logged and tried again after 5 minutes. `python -m jess backups now` makes one at once, and counts among the 7.
+- **The rest, and the check:** the routine `backups.nightly`, at 03:00 UTC (`jess/commands/backups/nightly.py`), writes the bundle, has `secrets` write the vault's snapshot (`POST /backup`), and checks that the database's changes are being saved and that its last full backup is less than 36 hours old. Each part is tried whatever became of the others; one that fails fails the run, with why, so it is retried and raises a card as any routine's failure. The worker tries it by itself, every 5 minutes, until one worked, which turns it on (`jess/worker/first_backup.py`); turned off or paused after that, it stays so.
+- **One file a night** (`nightly_file` of `shared/backups.py`), named by the day in UTC: a second run in a day replaces it. It is written aside and takes its place whole, then all but the last 7 are deleted, so a night that fails deletes none.
+- **The vault's snapshot** is SQLite's backup, one moment of the file even while a value is written, and is opened with the key before it counts. A vault that can't be opened is never snapshotted, so the good ones stay.
+- **Settings:** `GET /api/backups` gives `on_server_at`, when the last change was saved on this server; none before the first full backup.
+- **In development** there are none: `backups` is set in `config.prod.yaml` only.
+- **Not yet:** the off-site copy, the Backups page and restoring (M3).
 
 ## Theme
 

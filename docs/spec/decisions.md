@@ -313,6 +313,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* models among the last steps, as first planned.
 *Became:* [features §4b].
 
+## Local backups (23/12/26)
+
+**D72. The database's full backups run in a container of their own, `backups`, with no network.** It runs as Postgres's user, reads `db/` read-only and reaches Postgres through its socket. wal-g ships in Jess's image, which also hands it to the official Postgres image at each start. Completes D63.
+*Why:* a full backup reads Postgres's files and acts as its superuser, which `jess`, parsing outside content, must never do. Keeping the official Postgres image leaves one image to sign and verify.
+*Rejected:* a Postgres image of our own with wal-g in it (a second image to release); full backups started by the `jess` worker; a systemd timer on the host (backups would then depend on more than the stack).
+*Became:* [tech §1.2], [tech §2.8].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).
