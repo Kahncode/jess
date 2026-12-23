@@ -19,10 +19,10 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
   - created, last used, expiry if known;
   - **how to get it again**: re-run the sign-in for that connection, or a short instruction and link ("OpenRouter → Keys → Create key"; "Slack app 'Jess Work' → OAuth & Permissions").
 - **What the inventory is for:**
-  - the Connections screen (names, where used, last used, rotate, delete; values never shown) [features §18b, §22];
+  - the Connections screen: each connection's own secrets, and those of no connection under Keys and logins (names, where used, last used, rotate, delete; values never shown) [features §18b, §22];
   - **the reconnect checklist** after a restore where the vault can't be opened (§2.8, level 4), or after you rotate everything following a suspected leak: one card per secret with what it was for and a button that opens the right sign-in or a secure field; Jess ticks each one off with a test call, and anything needing a missing secret waits until it's back;
   - expiry warnings (a token about to expire becomes a "reconnect" card before it breaks).
-- **Rotation:** a script re-encrypts all values with a new master key and asks you to save the new recovery kit.
+- **Rotation:** `sudo jess rotate-key` re-encrypts all values with a new master key inside `secrets`, then asks you to save the new recovery kit.
 - **Audit:** every secret use is recorded (which connection, which run, which effect, which host for placeholder swaps) in Jess's Activity and `effects` journal; values are never shown.
 - **Not chosen:** OpenBao (a full Vault-style service with unsealing, policies and its own upgrades; more than one person needs), Infisical (needs PostgreSQL and Redis), Vaultwarden / Bitwarden as the machine vault (a password manager hands credentials to people, not processes). Bitwarden is an **import source** for website logins.
 - Trade-off accepted: root on the VPS can decrypt the vault, but root on the VPS can already read everything.

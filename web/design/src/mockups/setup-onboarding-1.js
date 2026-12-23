@@ -14,7 +14,7 @@
   };
   const kit = {
     html: say('Save your recovery kit', "If you ever lose the server, this file brings everything back. Without it, your saved connections and keys can't be opened again, not even by me.")
-      + `<div class="card"><div class="j-kit">${icon('file')}<span class="grow">jess-recovery-kit.txt${J.note('Put it in your password manager')}</span><button class="btn">Download</button></div>${J.field('Check code, from the last line of the file', '', '6 letters')}</div>`,
+      + `<div class="card"><div class="j-sec" style="gap:8px"><span class="label">On your server, run</span><pre class="j-code">sudo jess recovery-kit</pre><p class="small muted">It shows the kit there, never here: it holds the key to your vault. Keep it in your password manager.</p></div>${J.field('Check code, from the last line of the kit', '', '6 letters')}</div>`,
     go: 'Check the code', skip: 'Later', skipNote: "It stays in your Inbox until it's done.",
   };
   const help = {
