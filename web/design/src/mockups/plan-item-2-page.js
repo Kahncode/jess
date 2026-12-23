@@ -8,7 +8,7 @@
     const { next = [], working, paused, skipped = [] } = it.jess, title = `Jess on this ${it.kind}`;
     if (paused) {
       const held = next.length ? `<p class="small muted">On hold: ${next.map(n => n[1].replace(/^./, c => c.toLowerCase())).join('; ')}.</p>` : '';
-      return section(title, 'fixed', `<div class="p-paused"><b class="row">${icon('pause')}Paused since 10:41</b><p>I don't work, chase or remind here. Its time in your week stays.</p>${held}</div><div class="row">${button('pause', 'Resume Jess here', 'play')}</div>`);
+      return section(title, 'fixed', `<div class="p-paused"><b class="row">${icon('pause')}Paused since 10:41</b><p>I don't work, chase or remind here. Its time in your week stays.</p>${held}</div><div class="row">${button('pause', 'Resume Jess here', 'run')}</div>`);
     }
     const now = working ? `<div class="p-next now"><svg class="pencil" width="140" height="34"></svg><span>${working}</span></div>` : '';
     const rows = next.map(([when, what], i) => {

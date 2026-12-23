@@ -134,6 +134,7 @@ The names users see. The left column is the only word for that thing, everywhere
 | Show work | What Jess did to get there | Trace, transcript, tool calls, logs |
 | Connection | A linked account or app | Integration, connector, MCP server |
 | Vault, recovery kit | Where keys are kept, and the file that restores them | Secret store, master key |
+| Backup | A saved state of everything, on the server or in the bucket | Copy, snapshot, dump |
 | Models | Only in Settings, Activity and the budget | LLM, AI model, agent |
 | Pause, stop current work, freeze Jess | The three ways to stop | Kill, abort, disable, drain |
 | Offline | Jess was not running | Down, crashed, unavailable |

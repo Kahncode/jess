@@ -64,7 +64,7 @@
   function block(e, d) {
     const top = `<div><h2 class="p-panetitle">${e.name}</h2><p class="muted num">${LONG[d.day]} ${d.date}/12, ${Plan.clock(e.from)} to ${Plan.clock(e.to)}</p></div>`;
     const says = text => `<p class="muted" data-from="fixed">${text}</p>`;
-    if (e.kind === 'google') return `${top}<div class="row" data-from="fixed"><button class="btn">${icon('chat')}Prepare me</button><button class="btn">Open in Google</button></div><div data-from="setup">${Plan.facts([['Who', WHO[e.calendar] || 'You'], ['From', 'Your Google calendar']])}</div>${says('I plan around it and never move it without your yes.')}`;
+    if (e.kind === 'google') return `${top}<div class="row" data-from="fixed"><button class="btn">Prepare me</button><button class="btn">Open in Google</button></div><div data-from="setup">${Plan.facts([['Who', WHO[e.calendar] || 'You'], ['From', 'Your Google calendar']])}</div>${says('I plan around it and never move it without your yes.')}`;
     if (e.kind === 'travel') return top + says('Travel time, by bike. It moves or goes with the event it belongs to.');
     if (e.kind === 'ghost') return top + says('It was here until Marta booked a call. It is now on Thursday 10:30.');
     if (e.kind === 'held') return `${top}${says('Not decided yet. I keep this time free until you answer.')}<div class="row"><a class="btn" href="#inbox">Open the question</a></div>`;
