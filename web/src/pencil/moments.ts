@@ -54,6 +54,12 @@ export function rubOut(marks: Marks, host: Element) {
   rub(marks, host, drawn(host));
 }
 
+/** A repeating one done: its tick and strike go, and its next time arrives in its place. */
+export function nextTakesPlace(marks: Marks, item: Element) {
+  for (const svg of drawn(item)) svg.remove();
+  return arrive(marks, item);
+}
+
 /** Choosing: the circle is colored in. */
 export function colorIn(marks: Marks, option: Element) {
   const ring = part(option, "i");

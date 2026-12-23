@@ -87,11 +87,11 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     [setLine],
   );
   const write = useCallback(
-    async <T extends Written>(call: Call<T>) => {
+    async <T extends Written>(call: Call<T>, said?: (written: T) => string) => {
       const written = await send(call);
       const changeSetId = written.change_set_id;
-      if (changeSetId && written.summary)
-        setLine({ text: written.summary, undo: () => void undo(changeSetId) });
+      const text = said ? said(written) : written.summary;
+      if (changeSetId && text) setLine({ text, undo: () => void undo(changeSetId) });
       return written;
     },
     [setLine, undo],

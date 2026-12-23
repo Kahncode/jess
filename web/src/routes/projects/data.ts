@@ -31,7 +31,7 @@ export const itemsQuery = (withDropped: boolean) =>
   liveQuery({
     queryKey: ["items", { withDropped }],
     queryFn: () => allItems(withDropped),
-    tables: ["items", "item_labels", "labels", "waiting_on"],
+    tables: ["items", "item_labels", "labels", "waiting_on", "series", "occurrences"],
   });
 
 /** One item with its parts. Its log takes comments, which write no row but their change set. */

@@ -3,7 +3,10 @@
 
 import { useState } from "react";
 
+import type { Formatter } from "@/lib/format";
+import { useFormat } from "@/shell/format";
 import { type Item } from "./data";
+import { type Occurrence, onDay } from "./repeats";
 import { openItems, useItemWrites } from "./writes";
 
 export interface Asking {
@@ -14,36 +17,44 @@ export interface Asking {
 
 const FAILED = "That didn't go through. Try again.";
 
+/** A repeating one's line: "Done for Mon 14/12". */
+function doneLine(format: Formatter, current: Occurrence | null) {
+  return current ? () => `Done for ${onDay(format, current.due_on)}` : undefined;
+}
+
 export function useFinish() {
   const writes = useItemWrites();
+  const format = useFormat();
   const [asking, setAsking] = useState<Asking | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
-  /** Finish it; `onAsk` once it asks first. */
-  const finish = async (id: string, onAsk?: () => void) => {
+  /** Finish it, or a repeating one's current time; `onAsk` once it asks first. Whether it went through. */
+  const finish = async (item: Pick<Item, "id" | "occurrence">, onAsk?: () => void) => {
     setFailed(null);
     try {
-      await writes.complete(id);
+      await writes.complete(item.id, false, doneLine(format, item.occurrence));
+      return true;
     } catch (error) {
       const open = openItems(error);
-      if (open === null) {
-        setFailed(FAILED);
-        return;
+      if (open === null) setFailed(FAILED);
+      else {
+        setAsking({ id: item.id, open });
+        onAsk?.();
       }
-      setAsking({ id, open });
-      onAsk?.();
+      return false;
     }
   };
 
-  const toggle = async (item: Pick<Item, "id" | "status">, onAsk?: () => void) => {
-    if (item.status !== "done") {
-      await finish(item.id, onAsk);
-      return;
-    }
+  const toggle = async (item: Pick<Item, "id" | "status" | "occurrence">, onAsk?: () => void) => {
+    if (item.status !== "done") return finish(item, onAsk);
     setFailed(null);
-    await writes.reopen(item.id).catch(() => {
-      setFailed(FAILED);
-    });
+    return writes.reopen(item.id).then(
+      () => true,
+      () => {
+        setFailed(FAILED);
+        return false;
+      },
+    );
   };
 
   /** Finish it, and drop what is open under it. */
@@ -58,7 +69,6 @@ export function useFinish() {
   const keep = () => {
     setAsking(null);
   };
-
   return { asking, failed, finish, toggle, dropThem, keep };
 }
 

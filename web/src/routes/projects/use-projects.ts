@@ -58,6 +58,8 @@ function useRowActions(
   const navigate = useNavigate();
   // Ticked while shown: they stay where they are until the list is left
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  // A repeating one ticked: its time, drawn done until the next takes its place
+  const [ticking, setTicking] = useState<ReadonlyMap<string, string>>(new Map());
   const latest = useRef({ search, setSearch, finish, navigate });
   useEffect(() => {
     latest.current = { search, setSearch, finish, navigate };
@@ -73,14 +75,43 @@ function useRowActions(
       },
       onToggle: (item) => {
         setKept((was) => new Set(was).add(item.id));
-        void latest.current.finish.toggle(item, () => {
-          latest.current.setSearch({ ...latest.current.search, open: item.id });
-        });
+        const current = item.status === "done" ? undefined : item.occurrence?.id;
+        if (current) setTicking((was) => new Map(was).set(item.id, current));
+        void latest.current.finish
+          .toggle(item, () => {
+            latest.current.setSearch({ ...latest.current.search, open: item.id });
+          })
+          .then((went) => {
+            if (!went && current) setTicking((was) => without(was, [item.id]));
+          });
       },
     }),
     [],
   );
-  return { actions, kept };
+  return { actions, kept, ticking, setTicking };
+}
+
+function without<T>(map: ReadonlyMap<string, T>, ids: string[]): ReadonlyMap<string, T> {
+  const left = new Map(map);
+  for (const id of ids) left.delete(id);
+  return left;
+}
+
+/** The repeating rows ticked whose time is still the one ticked; the others are forgotten. */
+function useTicked(
+  items: Item[],
+  ticking: ReadonlyMap<string, string>,
+  setTicking: (change: (was: ReadonlyMap<string, string>) => ReadonlyMap<string, string>) => void,
+): ReadonlySet<string> {
+  const ticked = useMemo(
+    () => new Set(items.filter((i) => ticking.get(i.id) === i.occurrence?.id).map((i) => i.id)),
+    [items, ticking],
+  );
+  useEffect(() => {
+    const gone = [...ticking.keys()].filter((id) => !ticked.has(id));
+    if (gone.length) setTicking((was) => without(was, gone));
+  }, [ticked, ticking, setTicking]);
+  return ticked;
 }
 
 /** Changing the view and the filters: each is a new address. */
@@ -119,7 +150,8 @@ export function useProjects(search: ProjectsSearch) {
   const query = useQuery(itemsQuery(search.status === "dropped"));
   const items = useMemo(() => query.data ?? [], [query.data]);
   const finish = useFinish();
-  const { actions, kept } = useRowActions(search, setSearch, finish);
+  const { actions, kept, ticking, setTicking } = useRowActions(search, setSearch, finish);
+  const ticked = useTicked(items, ticking, setTicking);
   const monthEnd = endOfMonth(format.dayKey(new Date()));
   const arranged = useMemo(
     () => arrange(items, { search, space, monthEnd, kept }),
@@ -137,6 +169,7 @@ export function useProjects(search: ProjectsSearch) {
     opened,
     shown,
     actions,
+    ticked,
     finish,
     ...useFilters(search, setSearch),
   };

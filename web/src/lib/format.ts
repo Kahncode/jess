@@ -91,6 +91,11 @@ export class Formatter {
     return this.listDays.format(new Date(at));
   }
 
+  /** The day of the week, in full: Sunday. */
+  weekday(at: Date | string): string {
+    return this.weekdays.format(new Date(at));
+  }
+
   /** A time zone by its name and a city in it: "Central European Time (Paris)". */
   zoneName(zone: string, at: Date = new Date()): string {
     const parts = new Intl.DateTimeFormat(this.locale, {

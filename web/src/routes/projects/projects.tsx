@@ -143,6 +143,7 @@ function ListPane({ projects, search }: { projects: Projects; search: ProjectsSe
       <ProjectList
         arranged={projects.arranged}
         shown={projects.shown?.id}
+        ticked={projects.ticked}
         actions={projects.actions}
       />
       <Empty projects={projects} search={search} onAdd={add} />

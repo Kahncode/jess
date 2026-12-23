@@ -11,7 +11,7 @@ export type NewItem = Schemas["NewItem"];
 export type Changes = Schemas["ItemChanges"];
 export type Wait = Schemas["Wait"];
 
-type Send = <T extends Written>(call: Call<T>) => Promise<T>;
+type Send = <T extends Written>(call: Call<T>, said?: (written: T) => string) => Promise<T>;
 
 const path = (id: string) => ({ params: { path: { item_id: id } } });
 
@@ -85,13 +85,15 @@ function labelWrites(send: Send) {
 function lifeWrites(send: Send) {
   return {
     /** Refused with `open_items` while items under it are open, unless `dropOpen`. */
-    complete: (id: string, dropOpen = false) =>
-      send((init) =>
-        api.POST("/api/items/{item_id}/complete", {
-          ...path(id),
-          body: { drop_open: dropOpen },
-          ...init,
-        }),
+    complete: (id: string, dropOpen = false, said?: () => string) =>
+      send(
+        (init) =>
+          api.POST("/api/items/{item_id}/complete", {
+            ...path(id),
+            body: { drop_open: dropOpen },
+            ...init,
+          }),
+        said,
       ),
     /** Back to not started: from done, waiting or set aside. */
     reopen: (id: string) =>
@@ -117,8 +119,8 @@ export function useItemWrites() {
   const write = useWrite();
   const queryClient = useQueryClient();
   return useMemo(() => {
-    const send: Send = async (call) => {
-      const done = await write(call);
+    const send: Send = async (call, said) => {
+      const done = await write(call, said);
       void queryClient.invalidateQueries({ queryKey: ["items"] });
       void queryClient.invalidateQueries({ queryKey: ["item"] });
       void queryClient.invalidateQueries({ queryKey: ["labels"] });

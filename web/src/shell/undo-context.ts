@@ -14,7 +14,8 @@ export type Call<T> = (init: {
 }) => Promise<{ data?: T; error?: unknown; response: Response }>;
 
 export interface UndoApi {
-  write: <T extends Written>(call: Call<T>) => Promise<T>;
+  /** `said`: the line's words, from what came back; the change's summary otherwise. */
+  write: <T extends Written>(call: Call<T>, said?: (written: T) => string) => Promise<T>;
   undo: (changeSetId: string) => Promise<void>;
   /** Show a line of what just happened, with Undo when `onUndo` is given. */
   say: (text: string, onUndo?: () => void) => void;

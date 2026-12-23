@@ -94,6 +94,12 @@
 .p-entry:first-child { border-top: 0; }
 .p-entry p { white-space: pre-line; }
 .p-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Jess on this task, and a repeating one's times */
+.p-next { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+.p-next:first-child { border-top: 0; }
+/* Fields side by side line up on their boxes, whether or not each has a label */
+.p-fields { align-items: end; }
+.p-unit { line-height: var(--control); }
 
 /* The notes: Markdown in, a fixed set of elements out */
 .p-doc { display: grid; gap: 12px; max-width: 68ch; overflow-wrap: anywhere; }
