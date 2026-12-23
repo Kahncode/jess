@@ -41,6 +41,8 @@ FROM python:3.15-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 COPY --from=wal-g /wal-g /usr/local/bin/wal-g
+# `backups` runs as PostgreSQL's user (999 in its official image): wal-g stops when its UID has no account in the image
+RUN useradd --uid 999 --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin postgres
 
 # Nothing is written under /app at run time: bytecode is compiled here, and HOME and the caches are in /tmp, which any
 # UID can write
