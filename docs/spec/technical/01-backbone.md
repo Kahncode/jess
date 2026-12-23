@@ -76,7 +76,7 @@ Granted per run, checked three times:
 - **SSRF guard in `egress`:** private, loopback, link-local and cloud-metadata addresses are always refused; the sandbox can't change its proxy or CA settings.
 
 ### 1.5 Effects, credentials, confidentiality and the checker
-- **`secrets` holds every credential, not the logic.** The MCP client lives in `jess`. Its HTTP requests go through `secrets`, which injects the token, refreshes it, and checks the tool name against the connection's allowlist. Google, OpenRouter, search and Composio go the same way. Remote (HTTP) MCP servers are preferred; stdio servers run in the sandbox only as an exception.
+- **`secrets` holds every credential, not the logic.** The MCP client lives in `jess`. Its HTTP requests go through `secrets`, which injects the token, refreshes it, and checks the tool name (for a REST API such as Google's, the method and address) against the connection's allowlist. Google, OpenRouter, search and Composio go the same way. Remote (HTTP) MCP servers are preferred; stdio servers run in the sandbox only as an exception.
 - **Composio is an ordinary connector option** for services without a good official MCP. Its connect card says plainly that traffic and tokens go through Composio's servers; you decide.
 - **Token scopes follow your choice, not a product rule.** When connecting mail, you choose in plain words: drafts only (the default), or drafts and sending. Jess requests the narrowest scopes available for that choice (§5.1).
 - **Send probe:** at connect time, Jess tests whether the token can send. If you chose drafts only and it can, Jess says so; the broker blocks sending either way.

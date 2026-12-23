@@ -20,7 +20,7 @@ Researched 2026-12-16 from documentation only: no Google project was created and
 
 **Two findings outside the questions need a decision before M4:**
 
-- **Google's new terms for AI tools.** From 2027-02-01, AI agents must reach Workspace data through Google's MCP servers or CLI, not the REST APIs §5.1 assumes. How this applies to Jess is unclear: see [section 7](#7-new-google-terms-for-ai-tools).
+- **Google's new terms for AI tools** (settled by D66: REST). From 2027-02-01, AI agents must reach Workspace data through Google's MCP servers or CLI, not the REST APIs §5.1 assumes. How this applies to Jess is unclear: see [section 7](#7-new-google-terms-for-ai-tools).
 - **Calendar write access can send email.** Creating an event with guests notifies non-Google guests by default, so a token that can't send mail can still send data out: see [section 6](#6-narrowest-scopes-for-calendar-drive-and-contacts).
 
 ## 1. Drafting without sending
@@ -255,6 +255,25 @@ Found while checking question 1, and not covered by the spec. This is a reading 
 - **No secondary calendar can be created:** no tool does it.
 - **Guests:** `create_event` and `update_event` take a `notificationLevel` (NONE, EXTERNAL_ONLY, ALL). The default, ALL, emails the guests.
 - **The terms' wording:** MCP is required "where" the tool "is or is driven by" an AI agent, harness or model. Plain code that syncs a calendar isn't addressed.
+
+## 8. REST compared with the MCP servers (read 2026-12-23)
+
+From documentation only; no server was called. It led to D66: REST only.
+
+**The terms.** The [addendum](https://workspace.google.com/terms/ai-tools), last modified 2026-12-21, now requires a Google MCP also where a tool "systematically retrieves user data for indexing, embedding, or querying by an AI model" **[documented]**. That describes the calendar mirror **[inferred]**, so section 7's "plain code isn't addressed" no longer holds. The only exception is certified by a Workspace administrator. For REST, the [usage tiers page](https://developers.google.com/workspace/guides/quota-usage-tiers) documents one effect: standard quotas. No shutdown of REST was found. `gwscli` calls the same MCP servers, so it adds nothing they lack.
+
+| Need | REST | MCP |
+|---|---|---|
+| Calendar changes | [Sync tokens](https://developers.google.com/workspace/calendar/api/guides/sync), deletions included; 410 asks for a full read | A [time range](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events.md.txt) of up to 250 events a page, no filter on last change |
+| Repeating events | `singleEvents` lists each date | Not stated |
+| Safe writes | [`If-Match`](https://developers.google.com/workspace/calendar/api/guides/version-resources) with the event's etag | None |
+| Marking Jess's events | [Private properties](https://developers.google.com/workspace/calendar/api/guides/extended-properties) | None |
+| Calendar colours | [`backgroundColor`](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList) | [None](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_calendars.md.txt) |
+| New mail | [`history.list`](https://developers.google.com/workspace/gmail/api/guides/sync), records kept about a week or more | [Search by day](https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/search_threads.md.txt), each [costing 10](https://developers.google.com/workspace/gmail/api/guides/quotas) of the daily 5,000 |
+| Attachments | `attachments.get` | Name and type only |
+| Limits | Calendar: [600 requests a minute per user](https://developers.google.com/workspace/calendar/api/guides/quota). Gmail: 6,000 units a minute per user, a `history.list` costing 2 | 5,000 requests a day per project and product |
+
+The MCP servers also refuse any OAuth client not marked "Use this client for an AI-powered agent" ([release notes](https://developers.google.com/workspace/calendar/release-notes)). Jess's clients don't need it.
 
 ## Still to test by hand
 

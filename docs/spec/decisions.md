@@ -280,6 +280,19 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* R2's and B2's own APIs for the lock rules; trusting the setup without checking.
 *Became:* [tech §2.8].
 
+## Google (23/12/26)
+
+**D66. Google is reached through its REST APIs only, behind one interface.** No Google MCP server is used. Everything outside the Google adapter calls Jess's own typed calendar, mail, files and contacts interfaces, so changing the path later replaces the adapter and nothing else. Supersedes D38.
+*Why:* the MCP servers lack what the design rests on: incremental sync, writes refused when the event has changed, reading attachments, creating a calendar, calendar colours. They also allow only 5,000 requests a day per project and product. REST has all of it, and one path is simpler than two.
+*Rejected:* MCP only (a weaker calendar and mail); MCP first with REST for the gaps (two paths).
+*Risk accepted:* from 1 February 2027 Google's AI tools terms ask for MCP where Jess uses REST. The one effect Google documents is being held to the standard quotas, far above Jess's needs. Revisit when Google changes its terms, its REST APIs or its MCP servers.
+*Became:* [tech §5.1], [tech §1.5]. Evidence: [google-setup.md](../research/google-setup.md), section 8.
+
+**D67. The calendar mirror is a rolling copy: 30 days back, 12 months ahead.** Disconnecting an account deletes its rows.
+*Why:* planning looks ahead. The past serves only recent comparisons of planned and done, and Jess's own records (blocks, runs, time spent) are kept apart.
+*Rejected:* keeping every past event.
+*Became:* [tech §2.3].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

@@ -5,7 +5,9 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ## 5. Connectors (agreed, first pass)
 
 ### 5.1 Google: the built-in core connector
-Built in, because the product depends on it [features §18b], and reached through **Google's own MCP servers wherever they have a tool for the job** (D38). Jess's code calls them through the broker; the user doesn't add them as a connector. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
+Built in, because the product depends on it [features §18b], and reached through **Google's REST APIs only** (D66). Jess's code calls them through the broker; the user doesn't add them as a connector. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
+
+**One interface, one adapter.** The rest of Jess uses its own typed interfaces for calendars, mail, files and contacts, with its own types. Only the Google adapter knows Google's addresses, fields, sync tokens and errors, and an import rule checked in CI keeps other code from importing its internals. Another provider, or another way to reach Google, is another adapter behind the same interfaces, and the same contract tests run against each.
 
 | Service | Access |
 |---|---|
@@ -32,11 +34,10 @@ Built in, because the product depends on it [features §18b], and reached throug
 
 **Calendar guests (D39):** adding, changing or removing guests is an effect like a send: it needs an approval grant or a standing policy (§1.5), and asks by default. The broker refuses a call that touches guests without one, and every event write states whether guests are emailed, because Google's default is to email them.
 
-**Still open, to settle before M4** (evidence in [google-setup.md](../../research/google-setup.md), section 7). Google's MCP servers lack:
-- **Incremental sync:** no Gmail history or Calendar sync tokens, which §1.9, §2.3 and §3.1 rely on. The choices are re-reading a time range within the limit of 5,000 requests a day per product, or REST for plain sync code.
-- **Creating the Jess calendar:** no tool does it. Either REST once at setup, or the user creates it.
-- **Attachments:** only REST has them.
-- **Keeping a local copy:** whether the terms allow the calendar mirror as designed.
+**Calendar writes:**
+- **Never over your own edit:** a change or deletion carries the event's etag, and Google refuses it if the event has changed since Jess read it. Jess then re-reads and replans.
+- **Marked as Jess's:** each event Jess creates carries its item's id in a private property, so an event whose write was cut short is found at the next sync.
+- **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Google has no permission that narrow (D39 covers guests).
 
 ### 5.2 MCP connectors
 - Pydantic AI's MCP client over streamable HTTP. OAuth handled by the Connections screen; tokens in the vault; the broker injects them.
