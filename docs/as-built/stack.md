@@ -15,7 +15,7 @@ The production Compose file and the first version of `jess doctor --security`. T
 | `api` | the API, on `127.0.0.1:8080`; and the [admin API](backend.md) on `127.0.0.1:8081`, for the host updater | `JESS_UID:JESS_GID` |
 | `worker` | the job worker | `JESS_UID:JESS_GID` |
 | `secrets-key` | `python -m jess secrets create-key`, once per start: writes the vault's master key on the first start only ([backend](backend.md#secrets)) | `JESS_UID:JESS_GID` |
-| `secrets-rotate` | `python -m jess secrets rotate-key`, only when `jess rotate-key` runs it (its Compose profile): a new master key ([backend](backend.md#secrets)) | `JESS_UID:JESS_GID` |
+| `secrets-rotate` | `python -m jess secrets rotate-key`, only when `jess rotate-key` runs it (its Compose profile): a new master key; `jess new-vault` runs it with `secrets new-vault` ([backend](backend.md#secrets)) | `JESS_UID:JESS_GID` |
 | `secrets` | the vault, secure fields and the broker, on the `secrets` network at `http://secrets:8082` ([backend](backend.md#secrets)) | `JESS_UID:JESS_GID` |
 
 - The API and the worker start only once `migrate` exited successfully; a failed migration leaves them stopped. `secrets` starts once `secrets-key` did; the API and the worker don't wait for it, so Jess starts without its secrets.

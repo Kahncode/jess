@@ -82,10 +82,11 @@ class SecretDetails(_Data):
 
 
 class OpenField(_Data):
-    """A secure field for a new secret."""
+    """A secure field for a new secret, or, with its `id`, for one the inventory knows and the vault lost."""
 
     user: UUID
     secret: SecretDetails
+    id: UUID | None = None
 
 
 class OpenReplacement(_Data):
@@ -103,6 +104,13 @@ class OpenedField(_Data):
 
 class Saved(_Data):
     id: UUID
+
+
+class Held(_Data):
+    """A secret the vault holds, and when its value was last saved: how `jess` finds the ones it lost."""
+
+    id: UUID
+    saved_at: AwareDatetime
 
 
 class Added(_Data):

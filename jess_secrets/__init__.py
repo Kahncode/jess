@@ -16,6 +16,7 @@ Why it is a container of its own, and not part of `jess` (tech §1.2, point 3):
 The modules: `crypto` (the encryption and what each value is bound to), `key_file` (the master key's checks),
 `vault` (the store in `vault/`), `events` (what happened to each secret, until `jess` recorded it), `fields` (secure
 fields: a value's one-time way in), `kit` (the recovery kit and its check code), `rotation` (a new master key),
+`fresh` (a new vault in the place of one that can't be opened),
 `store` (the vault's file and its rows), `broker` (requests sent with a secret), `errors`, `api` (the service), `main` (its
 commands). What it says to `jess` and back is typed in `shared.secrets_contract`.
 """

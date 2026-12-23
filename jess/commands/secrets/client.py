@@ -18,6 +18,9 @@ from shared.core.logging import forward_request_id
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
     CheckCode,
+    ForwardRequest,
+    ForwardResponse,
+    Held,
     OpenedField,
     OpenField,
     OpenReplacement,
@@ -28,6 +31,9 @@ from shared.secrets_contract import (
 )
 
 _TIMEOUT_SECONDS = 10
+# Longer than the broker waits for the service
+_FORWARD_SECONDS = 70
+_HELD: TypeAdapter[list[Held]] = TypeAdapter(list[Held])
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
@@ -84,6 +90,14 @@ class WrongCodeError(CommandError):
         super().__init__("This isn't the check code of the current recovery kit")
 
 
+class NoAnswerError(CommandError):
+    status = 502
+    code = "no_answer"
+
+    def __init__(self) -> None:
+        super().__init__("The service this key is for didn't answer")
+
+
 class SecretsClient:
     _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
         "vault_cannot_open": VaultCannotOpenError,
@@ -92,6 +106,7 @@ class SecretsClient:
         "field_closed": FieldClosedError,
         "invalid_value": InvalidValueError,
         "wrong_code": WrongCodeError,
+        "no_answer": NoAnswerError,
     }
 
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
@@ -99,7 +114,6 @@ class SecretsClient:
         self._token_file = settings.token_file
         self._client = httpx2.AsyncClient(
             base_url=str(settings.url or ""),
-            timeout=_TIMEOUT_SECONDS,
             trust_env=False,
             transport=transport,
             event_hooks={"request": [forward_request_id]},
@@ -108,8 +122,9 @@ class SecretsClient:
     async def close(self) -> None:
         await self._client.aclose()
 
-    async def open_field(self, user: UUID, secret: SecretDetails) -> OpenedField:
-        body = OpenField(user=user, secret=secret).model_dump_json()
+    async def open_field(self, user: UUID, secret: SecretDetails, secret_id: UUID | None = None) -> OpenedField:
+        """`secret_id`: of a secret the vault lost, which comes back under it."""
+        body = OpenField(user=user, secret=secret, id=secret_id).model_dump_json()
         return OpenedField.model_validate_json(await self._call("POST", "/fields", body=body))
 
     async def open_replacement(self, user: UUID, secret_id: UUID, expires_at: AwareDatetime | None) -> OpenedField:
@@ -123,6 +138,16 @@ class SecretsClient:
 
     async def delete(self, user: UUID, secret_id: UUID) -> None:
         await self._call("DELETE", f"/secrets/{secret_id}?user={user}")
+
+    async def held(self, user: UUID) -> list[Held]:
+        """Which of the user's secrets the vault holds."""
+        return _HELD.validate_json(await self._call("GET", f"/secrets?user={user}"))
+
+    async def forward(self, request: ForwardRequest) -> ForwardResponse:
+        """Send a request with a secret, through the broker (tech §1.5). The service's answer, whatever its status."""
+        return ForwardResponse.model_validate_json(
+            await self._call("POST", "/forward", body=request.model_dump_json(), wait=_FORWARD_SECONDS)
+        )
 
     async def events(self, after: int) -> list[SecretEvent]:
         return _EVENTS.validate_json(await self._call("GET", f"/events?after={after}"))
@@ -144,11 +169,17 @@ class SecretsClient:
         return RecoveryKit.model_validate_json(await self._call("POST", "/recovery-kit/check", body=body))
 
     async def _call(
-        self, method: str, path: str, *, body: str | bytes | None = None, media_type: str = "application/json"
+        self,
+        method: str,
+        path: str,
+        *,
+        body: str | bytes | None = None,
+        media_type: str = "application/json",
+        wait: float = _TIMEOUT_SECONDS,
     ) -> bytes:
         headers = {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
         try:
-            response = await self._client.request(method, path, content=body, headers=headers)
+            response = await self._client.request(method, path, content=body, headers=headers, timeout=wait)
         except httpx2.RequestError:
             raise SecretsUnavailableError from None
         if response.is_success:

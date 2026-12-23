@@ -6,6 +6,7 @@ follows what `secrets` says (`follow_kit`): the worker compares them every few s
 master key, and a code typed right closes it at once. No answer or dismissal does.
 """
 
+from datetime import UTC, datetime
 from typing import Any, Self
 
 from sqlalchemy import select
@@ -50,7 +51,7 @@ class CloseKitCard(Command[None]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
-        await execute(session, _ask(1), actor=Actor.JESS)
+        await execute(session, _ask(RecoveryKit(version=1, made_at=datetime.now(UTC), saved_at=None)), actor=Actor.JESS)
         return cls(version=1)
 
 
@@ -61,18 +62,20 @@ def saved_line(version: int) -> str:
 async def follow_kit(session: AsyncSession, kit: RecoveryKit, *, actor: Actor = Actor.JESS) -> None:
     """Ask for the current version to be saved, or close its card once it is. Nothing when the card says so already."""
     if kit.saved_at is None:
-        await execute(session, _ask(kit.version), actor=actor)
+        await execute(session, _ask(kit), actor=actor)
     else:
         await execute(session, CloseKitCard(version=kit.version), actor=actor)
 
 
-def _ask(version: int) -> RaiseDecision:
+def _ask(kit: RecoveryKit) -> RaiseDecision:
     payload = FillInPayload(
         title="Save your recovery kit",
         line="Without it, your saved connections and keys can't be restored if the server is lost.",
         field=FillInField(label="Check code", kind="text"),
     )
-    return RaiseDecision(kind=KitNotSaved.name, matter_key=MATTER, material=str(version), payload=payload)
+    # With its date: a new vault counts its versions from 1 again
+    material = f"{kit.version} {kit.made_at.isoformat()}"
+    return RaiseDecision(kind=KitNotSaved.name, matter_key=MATTER, material=material, payload=payload)
 
 
 async def _open_card(session: AsyncSession) -> Decision | None:

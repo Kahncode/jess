@@ -268,7 +268,8 @@ services:
     restart: "no"
 
   # `jess rotate-key` alone runs it, with `secrets` stopped: a new master key, and every value encrypted again with it
-  # (jess_secrets.rotation). Never part of `up`, and it reaches no network
+  # (jess_secrets.rotation). `jess new-vault` too, with the command `secrets new-vault`: a new vault in the place of one
+  # that can't be opened (jess_secrets.fresh). Never part of `up`, and it reaches no network
   secrets-rotate:
     <<: *jess
     profiles: [rotate-key]

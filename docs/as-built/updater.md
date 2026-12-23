@@ -5,7 +5,7 @@ What `jess update`, `jess status` and `jess layout` do today. The target: [tech 
 ## When it runs
 
 - `jess-update.service` runs `jess update --scheduled --root /srv/jess`, at every boot and from `jess-update.timer`: nightly by default, or every `JESS_UPDATE_EVERY` (`30m`, `2h`; 5 minutes at least) from `config/.env`. The installer writes and turns on both units; each run of `jess update` rewrites them when the setting changed ([timer.py](../../host/jess_host/update/timer.py)).
-- One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1. `jess rotate-key` takes the same lock ([backend](backend.md#secrets)).
+- One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1. `jess rotate-key` and `jess new-vault` take the same lock ([backend](backend.md#secrets)).
 - Three ways to run it: by hand, `jess update` installs the newest release at once, without asking, a skipped version included; `--scheduled`, the timer's, follows the update mode set in Jess ([Asking first](#asking-first)); `--check` does what the timer would up to the install, offering the release in ask mode, and installs nothing. `--check` neither repairs, recovers nor runs the self-check: while an update is under way it says so and exits 1.
 
 ## A run, in order
