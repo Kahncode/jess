@@ -183,7 +183,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `updates/` | The host updater's state and its pre-update snapshots (§1.10); root-only | The last 3 snapshots | No |
 
 - **Adding a space needs no setup:** it's a row in the database. Its skills or rules, if any are limited to it, are tagged; everything else is shared.
-- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`, `theme:`) so each history can be filtered.
+- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`, `theme:`; `data:` for the whole repository, such as going back to a time) so each history can be filtered.
 - If data ever has to be erased completely (e.g. after a contract), Jess deletes it and rewrites the repo history on request; rare, not a design driver.
 
 ### 1.14 File ownership on the host

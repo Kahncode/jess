@@ -6,7 +6,7 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 
 | Folder | What it is | May import |
 | --- | --- | --- |
-| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
+| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
 | `shared/` | The library under the app: settings, logging, request IDs, the event loop. | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
 | `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault and its service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
@@ -156,6 +156,18 @@ The app keeps one stream open, `GET /api/events` (tech §1.16): every change set
 - Until first use (the plan, First use), migrations may be rewritten or squashed; from then on, a released migration is never edited. From 1.0, migrations are expand/contract, so the previous image runs on the migrated database (§1.10, D42).
 - procrastinate's schema is copied into `jess/migrations/sql/` at the version the first migration installed. Upgrading procrastinate means a new revision that runs the files of its `sql/migrations/` added since that version.
 - SQL with several statements runs on the driver connection (`run_sql_script` of `jess.migrations.user_data`), so neither SQLAlchemy nor psycopg reads `:name` or `%` in it.
+
+## The data repository
+
+The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it. Code that writes files under `brain/`, `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here blocks:
+
+```python
+await asyncio.to_thread(DataRepo(root).commit, Area.SKILL, "add triage")  # "skill: add triage"
+```
+
+- A commit takes everything that changed in the area's folder; `within=("draft", "live")` limits it to those paths of the folder. With nothing changed there is no commit, and it returns `False`.
+- `go_back(at)` and `write_bundle(path)` work on the whole repository ([as built](../as-built/backend.md#data-repository)).
+- A git command that fails raises `DataRepoError`: put back what the caller changed, or let it fail; never ignore it.
 
 ## Jobs
 

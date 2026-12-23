@@ -28,6 +28,8 @@ FROM python:3.15-slim AS release-notes
 RUN echo "Built from the sources, not released." > /notes.md
 
 FROM python:3.15-slim
+# The data folder is a git repository (jess/data_repo.py)
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 
 # Nothing is written under /app at run time: bytecode is compiled here, and HOME and the caches are in /tmp, which any

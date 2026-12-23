@@ -109,11 +109,22 @@ The `secrets` container holds every credential (tech §1.2, §6.1), in `jess_sec
 - **Tests:** `tests/test_secrets_vault.py` (values bound to their row, wrong key and damaged data), `tests/test_secrets_key.py` (the key file's checks, never a new key over existing values) and `tests/test_secrets_api.py`.
 - **Not yet:** the secret inventory, secure fields and the broker, the recovery kit and backups (M3).
 
+## Data repository
+
+The data folder as one git repository (tech §1.13, §2.8; [`jess/data_repo.py`](../../jess/data_repo.py)). Git is in the image, and needed in development.
+
+- **Created** by the API at its start, when missing: an empty first commit (`data: start the history`) and the folders `brain/`, `skills/`, `files/` and `theme/`. An API that can't create it doesn't start.
+- **Commits:** by area, `brain:`, `skill:`, `script:` (both in `skills/`), `files:`, `theme:`; `data:` for the whole repository. The author is always Jess. Only Keep commits so far.
+- **Going back to a time:** every file becomes as it was at the last commit made by then (to the second), and later ones are removed, as a new `data:` commit: the history only grows. What no commit held yet is saved in a `data:` commit just before. A time before the first commit is refused. Nothing calls it yet.
+- **Bundle:** the whole history in one file, which `git clone` restores. It holds what is committed, so not a theme's draft changed since the last Keep. Nothing calls it yet.
+- **Exact files:** a `.gitignore` or `.gitattributes` among the files changes nothing: every file is stored, byte for byte. The repository's hooks and the machine's git settings are ignored.
+- **One at a time:** a lock on `.git/jess.lock`, which the API and the worker share. Under it, lock files a killed git left are removed.
+
 ## Theme
 
 The user's theme, as files (tech §1.19; `jess/theme.py`, `jess/api/theme.py`), in `theme/` of the data folder (`data.root`: `/srv/jess/data` in the image, `.tmp/jess/data` in development; unset, every theme route answers 503 `no_data_folder`).
 
-- **Folders:** `draft/`, which uploads change, and `live/`, which Keep replaces. Keep copies the draft to `.keeping/`, renames `live/` to `.previous/` and `.keeping/` to `live/`, then deletes `.previous/`: a failure at any step leaves the old theme live, and `.previous/` is served while `live/` is missing. When it was kept is the newest file's time in `live/`. Changes to the folder go one at a time.
+- **Folders:** `draft/`, which uploads change, and `live/`, which Keep replaces. Keep copies the draft to `.keeping/`, renames `live/` to `.previous/` and `.keeping/` to `live/`, then deletes `.previous/`: a failure at any step, the commit included, leaves the old theme live, and `.previous/` is served while `live/` is missing. When it was kept is the newest file's time in `live/`. Changes to the folder go one at a time. Keep makes one `theme:` commit of both folders in the [data repository](#data-repository), none when nothing changed since the last; uploads make none.
 - **Files:** one plain name each (letters, digits, `.`, `_`, `-`, not starting with a dot, up to 100 characters), so never a path; CSS (UTF-8), fonts (`woff2`, `woff`, `ttf`, `otf`), images (`png`, `jpg`, `gif`, `webp`, `avif`, `svg`) and `theme.json`, each checked from its first bytes. No HTML, script or other JSON. 5 MB a file, 20 MB in all. Refusals: 422 `theme_file_name`, 415 `theme_file_type`, 413 `theme_too_large`, 404 `theme_file_not_found`, 409 `theme_css_missing` (Keep without a `theme.css`).
 - **`theme.json`** (D61; `jess/theme_json.py`): `name`, `logo` and `icon`, each optional, as tech §1.19 says. Refused with 422 `theme_json` and why: at upload, when a file it names is replaced by one that no longer fits, and at Keep; removing a file it names is 409 `theme_file_in_use`. `GET /api/theme` gives the draft's (`draft_theme_json`) and the live one's (`live.theme_json`), with any field that no longer holds left out.
 - **The assistant's name:** `jess.assistant.assistant_name(session, data)`, the live theme's name while the theme is on, else "Jess"; `live_theme_json` gives all three. Used by the manifest; Web Push and prompts aren't built yet.

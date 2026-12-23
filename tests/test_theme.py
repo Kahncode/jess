@@ -2,12 +2,14 @@
 
 import asyncio
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 from httpx2 import ASGITransport, AsyncClient
 
 from jess.api.main import create_app
+from jess.data_repo import DataRepo
 from jess.settings import DataSettings, JessSettings
 from jess.theme import BadNameError, ThemeFolder
 from tests.conftest import ADDRESS, ScratchDatabase, write_headers
@@ -30,7 +32,7 @@ async def _put(api: AsyncClient, name: str, content: bytes) -> int:
     return (await api.put(f"/api/theme/draft/{name}", content=content, headers=write_headers())).status_code
 
 
-async def test_a_kept_theme_is_live_on_and_in_activity(api: AsyncClient) -> None:
+async def test_a_kept_theme_is_live_on_and_in_activity(api: AsyncClient, data: Path) -> None:
     assert [await _put(api, "theme.css", CSS), await _put(api, "paper.webp", WEBP)] == [200, 200]
 
     kept = await api.post("/api/theme/keep", headers=write_headers())
@@ -47,6 +49,14 @@ async def test_a_kept_theme_is_live_on_and_in_activity(api: AsyncClient) -> None
     assert served.headers["content-type"] == "text/css; charset=utf-8"
     assert served.headers["x-content-type-options"] == "nosniff"
     assert "sandbox" in served.headers["content-security-policy"]
+    # One commit, though two uploads came before it and the second Keep changed nothing
+    log = ["git", "-C", str(data), "log", "--format=%s", "--name-only"]
+    history = await asyncio.to_thread(subprocess.run, log, check=True, capture_output=True, encoding="utf-8")
+    assert history.stdout.split() == [
+        *("theme:", "keep", "the", "theme"),
+        *("theme/draft/paper.webp", "theme/draft/theme.css", "theme/live/paper.webp", "theme/live/theme.css"),
+        *("data:", "start", "the", "history"),
+    ]
 
 
 async def test_the_draft_changes_nothing_live_until_kept(api: AsyncClient) -> None:
@@ -109,7 +119,7 @@ def test_a_name_never_reaches_outside_the_folder(data: Path, name: str) -> None:
         folder.path("live", name)
 
 
-@pytest.mark.parametrize("failing", ["copy", "rename"])
+@pytest.mark.parametrize("failing", ["copy", "rename", "commit"])
 def test_a_failed_keep_leaves_the_old_theme_live(data: Path, monkeypatch: pytest.MonkeyPatch, failing: str) -> None:
     folder = ThemeFolder.under(data)
     folder.add("theme.css", CSS)
@@ -117,7 +127,7 @@ def test_a_failed_keep_leaves_the_old_theme_live(data: Path, monkeypatch: pytest
     folder.add("theme.css", b"body { display: none }")
     original_rename = Path.rename
 
-    def disk_full(*_: object) -> None:
+    def disk_full(*_: object, **__: object) -> None:
         msg = "disk full"
         raise OSError(msg)
 
@@ -128,6 +138,8 @@ def test_a_failed_keep_leaves_the_old_theme_live(data: Path, monkeypatch: pytest
 
     if failing == "copy":
         monkeypatch.setattr(shutil, "copyfile", disk_full)
+    elif failing == "commit":
+        monkeypatch.setattr(DataRepo, "commit", disk_full)
     else:
         monkeypatch.setattr(Path, "rename", rename_failing_on_the_copy)
 
