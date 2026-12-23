@@ -5,8 +5,9 @@ The secret inventory (tech §6.1, features §18b): what each secret in the vault
 - `recording`: what `secrets` says happened to each secret, recorded once in the inventory and in Activity.
 - `inventory`: the secrets as Settings lists them.
 - `expiring`: the card that asks for a new one before a secret stops working.
+- `recovery_kit`: the card that stays until the current recovery kit is saved.
 """
 
-from jess.commands.secrets import client, expiring, inventory, recording
+from jess.commands.secrets import client, expiring, inventory, recording, recovery_kit
 
-__all__ = ["client", "expiring", "inventory", "recording"]
+__all__ = ["client", "expiring", "inventory", "recording", "recovery_kit"]

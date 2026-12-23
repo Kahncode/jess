@@ -7,7 +7,8 @@ import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/deci
 import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
-import { type Card, isUpdate } from "@/routes/inbox/data";
+import { type Card, isKit, isUpdate } from "@/routes/inbox/data";
+import { KitCard } from "@/routes/inbox/kit-card";
 import { FAILED, footOf } from "@/routes/inbox/time-words";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
@@ -178,6 +179,7 @@ export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } &
     return <Unknown title={typeof title === "string" ? title : undefined} />;
   }
   if (template === "approve") return <Approve card={card} {...on} />;
+  if (isKit(card)) return <KitCard card={card} />;
   if (card.kind === FAILED) return <Failed card={card} {...on} />;
   return <Question card={card} soon={soon} {...on} />;
 }

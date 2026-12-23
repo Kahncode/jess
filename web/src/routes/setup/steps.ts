@@ -4,8 +4,10 @@
 
 import { AboutYouStep } from "@/routes/setup/about-you-step";
 import { HelpStep } from "@/routes/setup/help-step";
+import { KitStep } from "@/routes/setup/kit-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
 import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
+import { kitQuery } from "@/routes/settings/recovery-kit";
 import { settingsQuery, spacesQuery } from "@/shell/queries";
 
 export const SETUP_STEPS: SetupStep[] = [
@@ -27,6 +29,16 @@ export const SETUP_STEPS: SetupStep[] = [
     skip: {},
     screen: AboutYouStep,
     news: { title: "What should I call you?", line: "Your name, home and time zone." },
+  },
+  {
+    id: "recovery-kit",
+    order: 30,
+    title: "Recovery kit",
+    done: doneWhen(kitQuery, (kit) => Boolean(kit?.saved_at)),
+    skip: { label: "Later", note: "It stays in your Inbox until it's done." },
+    screen: KitStep,
+    // Its card is in the Inbox until the kit is saved, whatever you did here
+    news: false,
   },
   {
     id: "help",

@@ -25,6 +25,10 @@ class SecretNotFoundError(VaultError):
     pass
 
 
+class InvalidValueError(VaultError):
+    """Not a value: empty, too long, not text, or not what its kind holds."""
+
+
 class WrongConnectionError(VaultError):
     """A secret asked for by another connection or user than its own: refused before it is decrypted."""
 

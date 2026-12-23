@@ -41,8 +41,11 @@ export interface SetupStep {
   open?: boolean;
   /** As wide as a week, for one drawn on it. */
   wide?: boolean;
-  /** The Inbox card's question and line when a release adds the step after you finished. */
-  news?: { title: string; line?: string };
+  /**
+   * The Inbox card's question and line when a release adds the step after you finished; `false` for a step that has a
+   * card of its own.
+   */
+  news?: false | { title: string; line?: string };
 }
 
 /** A feature worth trying, which a release marks: one Inbox card once you finished, "Set it up" opening its step. */

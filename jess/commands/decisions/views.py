@@ -5,6 +5,7 @@ A card past its expiry reads as expired, and an expired approval or confirmation
 job that marks it (`decisions.expire`) may not have run yet.
 """
 
+from collections.abc import Collection
 from datetime import datetime, time, timedelta
 from enum import StrEnum
 from typing import Any, Literal
@@ -85,6 +86,15 @@ class StaleDecisionError(CommandError):
         return {"reason": self.reason, "current": self.current.model_dump(mode="json")}
 
 
+class StandingDecisionError(CommandError):
+    """An answer to a card that only what it is about closes, or its dismissal."""
+
+    code = "standing_decision"
+
+    def __init__(self) -> None:
+        super().__init__("This card stays until what it asks for is done")
+
+
 class InvalidAnswerError(CommandError):
     status = 422
     code = "invalid_answer"
@@ -153,8 +163,8 @@ def inbox_group(decide_by: datetime | None, now: datetime, zone: ZoneInfo) -> Gr
     return "no_rush"
 
 
-async def read_inbox(session: AsyncSession) -> Inbox:
-    """The open cards, by when they are needed."""
+async def read_inbox(session: AsyncSession, standing: Collection[str] = ()) -> Inbox:
+    """The open cards, by when they are needed; those of the `standing` kinds, this week, after the others."""
     now = await database_now(session)
     zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
     statement = (
@@ -164,5 +174,6 @@ async def read_inbox(session: AsyncSession) -> Inbox:
     )
     groups: dict[Group, list[DecisionView]] = {"today": [], "this_week": [], "no_rush": []}
     for row in (await session.execute(statement)).scalars():
-        groups[inbox_group(row.decide_by, now, zone)].append(card_view(row, now))
+        group = "this_week" if row.kind in standing else inbox_group(row.decide_by, now, zone)
+        groups[group].append(card_view(row, now))
     return Inbox(**groups)

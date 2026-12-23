@@ -6,6 +6,7 @@ import { automationsScreen } from "@/routes/automations/screen";
 import { useInboxCount } from "@/routes/inbox/data";
 import { inboxScreen } from "@/routes/inbox/screen";
 import { projectsScreen } from "@/routes/projects/screen";
+import { backupsPage } from "@/routes/settings/backups-page";
 import { connectionsPage } from "@/routes/settings/connections-page";
 import { devices, keys, spaces, you } from "@/routes/settings/pages";
 import { themePage } from "@/routes/settings/theme-page";
@@ -22,7 +23,7 @@ export const SCREENS = [
 ] as const satisfies readonly Screen[];
 
 // In the order of the Settings list (setup-settings.js): You, Spaces, Schedule rules, What I can do alone,
-// Connections, Notifications, Keys and formats, Theme, Tools and models, Devices, Updates
+// Connections, Notifications, Keys and formats, Theme, Tools and models, Devices, Updates, Backups
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   you,
   spaces,
@@ -31,6 +32,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   themePage,
   devices,
   updatesPage,
+  backupsPage,
 ];
 
 export const NAVIGATION = navigation(SCREENS, SETTINGS_PAGES);

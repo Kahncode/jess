@@ -6,9 +6,11 @@ import { useStep } from "@/routes/setup/step";
 import { SETUP_STEPS } from "@/routes/setup/steps";
 import { renderAt } from "@/test/app";
 import { fakeEventSource } from "@/test/fakes";
+import { kit, KIT_CODE } from "@/test/fake-kit";
 import { fakeOnboarding } from "@/test/fake-onboarding";
 import { space } from "@/test/fake-settings";
 
+const SAVED = kit({ saved_at: "2026-12-12T09:00:00Z" });
 const STEPS = [...SETUP_STEPS];
 
 beforeEach(() => {
@@ -28,7 +30,7 @@ it("leads a fresh Jess from the setup code through each step to the Inbox", asyn
   const jess = fakeOnboarding({ signedIn: false });
   const { router } = renderAt("/");
 
-  expect(await screen.findByText("1 of 3")).toBeInTheDocument();
+  expect(await screen.findByText("1 of 4")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/setup/sign-in");
   fireEvent.change(screen.getByRole("textbox", { name: "Setup code" }), {
     target: { value: "4F7K-29QM" },
@@ -36,12 +38,20 @@ it("leads a fresh Jess from the setup code through each step to the Inbox", asyn
   press("Create a passkey");
 
   const name = await screen.findByRole("textbox", { name: "Name" });
-  expect(screen.getByText("2 of 3")).toBeInTheDocument();
+  expect(screen.getByText("2 of 4")).toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "Time zone, from this device" })).toBeInTheDocument();
   fireEvent.change(name, { target: { value: "Alex" } });
   press("Continue");
 
-  expect(await screen.findByText("3 of 3")).toBeInTheDocument();
+  const code = await screen.findByRole("textbox", { name: /^Check code/ });
+  expect(screen.getByText("sudo jess recovery-kit")).toBeInTheDocument();
+  fireEvent.change(code, { target: { value: "WRONGS" } });
+  press("Check the code");
+  expect(await screen.findByText(/isn't the code of your current kit/)).toBeInTheDocument();
+  fireEvent.change(code, { target: { value: KIT_CODE } });
+  press("Check the code");
+
+  expect(await screen.findByText("4 of 4")).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "Money" }));
   press("Health");
   press("Continue");
@@ -51,47 +61,52 @@ it("leads a fresh Jess from the setup code through each step to the Inbox", asyn
   });
   expect(jess.writes.map(([key, body]) => [key, body])).toEqual([
     ["PATCH /api/settings", expect.objectContaining({ name: "Alex", home_place: null })],
+    ["POST /api/recovery-kit/check", KIT_CODE],
     ["PUT /api/onboarding/help", { spaces: ["Work", "Personal"], labels: ["Home", "Money"] }],
-    ["POST /api/onboarding/finish", { keys: ["sign-in", "you", "help"] }],
+    ["POST /api/onboarding/finish", { keys: ["sign-in", "you", "recovery-kit", "help"] }],
   ]);
 });
 
 it("continues where you stopped, as Jess keeps it, and skips a step for now", async () => {
-  // Another device named you and skipped nothing: this one opens on the next step
-  fakeOnboarding({ settings: { shortcuts: {}, name: "Alex", home_time_zone: "Europe/Paris" } });
+  // Another device named you and saved the kit: this one opens on the next step
+  fakeOnboarding({
+    settings: { shortcuts: {}, name: "Alex", home_time_zone: "Europe/Paris" },
+    kit: SAVED,
+  });
   const { router, unmount } = renderAt("/");
-  expect(await screen.findByText("3 of 3")).toBeInTheDocument();
+  expect(await screen.findByText("4 of 4")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/setup/help");
   unmount();
 
   const jess = fakeOnboarding();
   renderAt("/");
-  await screen.findByText("2 of 3");
+  await screen.findByText("2 of 4");
   press("Skip for now");
 
-  expect(await screen.findByText("3 of 3")).toBeInTheDocument();
+  expect(await screen.findByText("3 of 4")).toBeInTheDocument();
   expect(jess.writes).toEqual([["POST /api/onboarding/skip", { key: "you" }]]);
   // Back goes to the step skipped; there is no way back to signing in
   fireEvent.click(await screen.findByRole("button", { name: "Back" }));
-  await screen.findByText("2 of 3");
+  await screen.findByText("2 of 4");
   expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
 });
 
 it("lists a skipped step in Settings until it is done, and goes through it all again", async () => {
   fakeOnboarding({
     spaces: [space("s1", "Work")],
+    kit: SAVED,
     progress: { finished_at: "2026-12-20T10:00:00Z", marks: { you: "skipped" } },
   });
   const { router } = renderAt("/settings/you");
 
   expect(await screen.findByText("You skipped this one")).toBeInTheDocument();
   press("Set up");
-  expect(await screen.findByText("2 of 3")).toBeInTheDocument();
+  expect(await screen.findByText("2 of 4")).toBeInTheDocument();
   press("Back");
   await screen.findByText("You skipped this one");
 
   press("Go through it again");
-  await screen.findByText("2 of 3");
+  await screen.findByText("2 of 4");
   expect(router.state.location.pathname).toBe("/setup/you");
 });
 
@@ -113,7 +128,7 @@ function Garden() {
 
 const GARDEN = {
   id: "garden",
-  order: 30,
+  order: 35,
   title: "Garden",
   done: null,
   skip: {},
@@ -126,14 +141,17 @@ it("takes a step a milestone adds, in its place, and asks about it once you fini
     ...GARDEN,
     done: { query: { queryKey: ["garden"], queryFn: () => false }, is: Boolean },
   });
-  fakeOnboarding({ settings: { shortcuts: {}, name: "Alex", home_time_zone: "Europe/Paris" } });
+  fakeOnboarding({
+    settings: { shortcuts: {}, name: "Alex", home_time_zone: "Europe/Paris" },
+    kit: SAVED,
+  });
   const { unmount } = renderAt("/");
 
   expect(await screen.findByRole("heading", { name: "Do you have a garden?" })).toBeInTheDocument();
-  expect(screen.getByText("3 of 4")).toBeInTheDocument();
+  expect(screen.getByText("4 of 5")).toBeInTheDocument();
   unmount();
 
-  // Finished before this release: one card for it, none for the steps done
+  // Finished before this release: one card for it, none for the steps done, nor for the kit, which has its own
   const jess = fakeOnboarding({
     settings: { shortcuts: {}, name: "Alex", home_time_zone: "Europe/Paris" },
     spaces: [space("s1", "Work")],
