@@ -109,7 +109,8 @@ def recovery_steps(context: Context) -> list[str]:
             f"{attempt.previous.version} and lifts the pause once it is healthy."
         ),
         (
-            f"By hand instead: the snapshot is {folder}. `{CONFIG}/` goes back over config/, `{DATABASE}` is a "
+            f"By hand instead: the snapshot is {folder}. `{CONFIG}/` goes back over config/, whose "
+            f"vault-key/ you keep: the snapshot has no copy of the vault's master key. `{DATABASE}` is a "
             "`pg_dump --format custom` of the jess database, and manifest.json names the image "
             f"({attempt.previous.image})."
         ),

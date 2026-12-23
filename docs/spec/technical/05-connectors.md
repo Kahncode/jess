@@ -5,7 +5,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ## 5. Connectors (agreed, first pass)
 
 ### 5.1 Google: the built-in core connector
-Built in, because the product depends on it [features §18b], and reached through **Google's REST APIs only** (D66). Jess's code calls them through the broker; the user doesn't add them as a connector. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
+Built in, because the product depends on it [features §18b], and reached through **Google's REST APIs only** (D67). Jess's code calls them through the broker; the user doesn't add them as a connector. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
 
 **One interface, one adapter.** The rest of Jess uses its own typed interfaces for calendars, mail, files and contacts, with its own types. Only the Google adapter knows Google's addresses, fields, sync tokens and errors, and an import rule checked in CI keeps other code from importing its internals. Another provider, or another way to reach Google, is another adapter behind the same interfaces, and the same contract tests run against each.
 
@@ -22,7 +22,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 - Either way the broker blocks `messages.send` and `drafts.send` without a grant, so drafts-only holds whatever the token allows.
 
 **OAuth clients (guided setup, no app registration with Google):**
-- **Personal accounts:** a Personal app for each account, created while signed in as it (D68). Only that account can use it.
+- **Personal accounts:** a Personal app for each account, created while signed in as it (D69). Only that account can use it.
 - **Workspace accounts:** an Internal app in that Workspace's own Cloud project. An admin may have to allow it.
 - **Web clients**, redirecting to Jess's `ts.net` address. Google accepts it although it isn't public.
 - **Permissions are asked for when a feature needs them:** calendars and contacts first, mail when you turn it on. You can untick some at Google, so Jess compares what was granted with what it asked for, and names what won't work.

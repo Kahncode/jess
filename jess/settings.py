@@ -71,9 +71,17 @@ class WebSettings(Section):
 
 
 class DataSettings(Section):
-    # The data folder (tech §1.13): `/srv/jess/data` in the image, where Compose mounts it. The user's theme is in its
-    # `theme/` (tech §1.19). None: no folder, and the theme's routes refuse every request
+    # The data folder (tech §1.13): `/srv/jess/data` in the image, where Compose mounts it: one git
+    # repository (jess.data_repo), with the user's theme in its `theme/` (tech §1.19). None: no folder, and the theme's routes refuse every request
     root: Path | None = None
+
+
+class SecretsSettings(Section):
+    """The `secrets` container (tech §1.2). Without its address and credential, whatever needs a secret is refused."""
+
+    url: HttpUrl | None = None
+    # The file holding the credential Jess calls it with
+    token_file: Path | None = None
 
 
 class JessSettings(Settings):
@@ -83,6 +91,7 @@ class JessSettings(Settings):
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
     data: DataSettings = DataSettings()
+    secrets: SecretsSettings = SecretsSettings()
 
 
 @cache

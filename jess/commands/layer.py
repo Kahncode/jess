@@ -234,13 +234,16 @@ async def record_failure(
     return row.id
 
 
-async def record_entry(session: AsyncSession, *, actor: Actor, summary: str, space_id: UUID | None = None) -> UUID:
+async def record_entry(
+    session: AsyncSession, *, actor: Actor, summary: str, space_id: UUID | None = None, entry_id: UUID | None = None
+) -> UUID:
     """
     Record, for Activity, a write to history that is never undone: a change set with no changes.
 
-    Such as a note in an item's update log, which is append-only (`jess.commands.items.log`).
+    Such as a note in an item's update log, which is append-only (`jess.commands.items.log`). `entry_id` is the
+    entry's, for something that has an id already and is recorded once; a new one otherwise.
     """
     user_id = await require_user(session)
-    row = ChangeSetRow(actor=actor, summary=summary, space_id=space_id)
+    row = ChangeSetRow(actor=actor, summary=summary, space_id=space_id, id=entry_id or uuid.uuid7())
     await _write_change_set(session, user_id, row)
     return row.id

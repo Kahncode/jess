@@ -61,6 +61,17 @@ async def apply_pause(session: AsyncSession) -> PauseState:
     return state
 
 
+async def is_read_only(session: AsyncSession) -> bool:
+    """Whether this transaction can't write, because Jess is read-only during an update."""
+    return (await session.execute(text("SHOW transaction_read_only"))).scalar_one() == "on"
+
+
+async def refuse_while_read_only(session: AsyncSession) -> None:
+    """Before a change outside the database, which PostgreSQL can't refuse: raise during an update."""
+    if await is_read_only(session):
+        raise JessIsUpdatingError
+
+
 async def wakes_may_be_claimed(session: AsyncSession) -> bool:
     """
     At the start of the worker's claim transaction, opened with `ignore_pause`: whether a wake may be claimed.

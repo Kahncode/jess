@@ -1,4 +1,11 @@
-import { type ComponentProps, type ReactNode, useId } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type SubmitEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
@@ -74,5 +81,76 @@ export function SecretField({ label, saved, hint, onReplace }: SecretFieldProps)
       </span>
       {hint && <span className="small muted">{hint}</span>}
     </div>
+  );
+}
+
+export interface SecretInputProps {
+  label: string;
+  hint: string;
+  /** Saves the value; the field is emptied at once, and takes no other until it ends. */
+  onSave: (value: string) => Promise<void>;
+  onClose: () => void;
+}
+
+/** Reads the field when it is submitted, empties it, and saves what it held. */
+function useSaveOnce(onSave: SecretInputProps["onSave"]) {
+  const input = useRef<HTMLInputElement>(null);
+  const [saving, setSaving] = useState(false);
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    // Pasted keys often bring a space or a line's end with them
+    const value = input.current?.value.trim();
+    if (!input.current || !value || saving) return;
+    input.current.value = "";
+    setSaving(true);
+    void onSave(value).finally(() => {
+      setSaving(false);
+    });
+  };
+  return { input, saving, submit };
+}
+
+/**
+ * A secret's value being typed. It is read from the field when saved, and in no state, so nothing else ever holds it;
+ * the browser neither shows it, corrects it nor offers to keep it.
+ */
+export function SecretInput({ label, hint, onSave, onClose }: SecretInputProps) {
+  const id = useId();
+  const { input, saving, submit } = useSaveOnce(onSave);
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={submit}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
+      <div className="grid gap-1">
+        <label className="label" htmlFor={id}>
+          {label}
+        </label>
+        <span className="field secret">
+          <Icon name="lock" />
+          <input
+            id={id}
+            ref={input}
+            type="password"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            autoFocus
+          />
+        </span>
+        <span className="small muted">{hint}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button action="confirm" variant="primary" type="submit" disabled={saving}>
+          Save
+        </Button>
+        <Button action="close" onClick={onClose}>
+          Leave it
+        </Button>
+      </div>
+    </form>
   );
 }

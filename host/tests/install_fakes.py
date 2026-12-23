@@ -203,7 +203,8 @@ class FakeMachine:
                 if not self.stack_up:
                     return Completed(0, "")
                 lines = [
-                    {"Service": name, "State": "running", "Health": "healthy"} for name in ("postgres", "api", "worker")
+                    {"Service": name, "State": "running", "Health": "healthy"}
+                    for name in ("postgres", "api", "worker", "secrets")
                 ]
                 return Completed(0, "\n".join(json.dumps(line) for line in lines))
             case ("compose", *rest) if "up" in rest:

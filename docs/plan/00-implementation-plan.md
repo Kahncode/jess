@@ -159,10 +159,10 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Goal:** every calendar from every Google account in one busy view, and a Jess calendar Jess can write safely.
 **Depends on:** M3, and the Google account tests, done on 23/12/26 except the 8-day check of test D ([google-setup.md](../research/google-setup.md), section 9).
 **Scope:**
-- Google OAuth: a Personal app per personal account, an Internal app per Workspace (D68), calendar and contacts permissions only, guided setup with screenshots and test calls; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
-- **Provider interfaces** for calendars and contacts, with the Google REST adapter behind them (D66): the import rule and the contract tests; mail and files join in M10 and M14 [tech §5.1].
+- Google OAuth: a Personal app per personal account, an Internal app per Workspace (D69), calendar and contacts permissions only, guided setup with screenshots and test calls; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
+- **Provider interfaces** for calendars and contacts, with the Google REST adapter behind them (D67): the import rule and the contract tests; mail and files join in M10 and M14 [tech §5.1].
 - Connections screen v1 (Google only): health (working, expiring, broken), one-tap reconnect that deletes nothing and finds the Jess calendar again, expiry warning cards [features §18b; tech §5.1, §6.1].
-- `calendar_events` mirror from every account, a rolling copy (D67) with sync tokens, polling every minute or two, all-day / multi-day / out-of-office expanded to ranges, **fail closed** [tech §2.3; user-c §3.4–3.5].
+- `calendar_events` mirror from every account, a rolling copy (D68) with sync tokens, polling every minute or two, all-day / multi-day / out-of-office expanded to ranges, **fail closed** [tech §2.3; user-c §3.4–3.5].
 - Jess calendar created per instance; writes atomic, refused if the event has changed, read back and compared, with undo; the broker refuses writes outside the Jess calendar and Jess's own events [tech §3.6, §5.1; user-c §10.3].
 - Calendar conditions for the time engine: an event ended, an event changed; Calendar sync tokens as change markers for skipping unchanged routines [tech §3.3, §3.1].
 - Calendar event text written by other people marked untrusted from the start (enforced with taint in M8) [tech §1.3].

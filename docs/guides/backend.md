@@ -6,11 +6,12 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 
 | Folder | What it is | May import |
 | --- | --- | --- |
-| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
-| `shared/` | The library under the app: settings, logging, request IDs, the event loop. | nothing of Jess |
+| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
+| `shared/` | The library under the app: settings, logging, request IDs, the event loop, and what `jess` and `secrets` say to each other (`shared/secrets_contract.py`). | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
+| `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault, secure fields, the broker and their service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 
-import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each later container (`secrets`, `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
+import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` (`secrets`, later `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
 
 The API and the worker are two processes of one image (`jess/Dockerfile`), started by `python -m jess`:
 
@@ -21,6 +22,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess migrate <alembic command>` | the migrations, as the owner account |
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 | `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
+| `python -m jess secrets [create-key\|healthcheck]` | the `secrets` container: its service, its key's one-shot step, its health check ([Secrets](#secrets)) |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
 In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses).
@@ -55,7 +57,7 @@ One transaction per unit of work: a request or a job. It commits when the work e
 - **Elsewhere** (the tick, a script): `async with database.transaction() as session:`, from `jess.db.database.Database`; `transaction(user_id=...)` acts for that user.
 - Every transaction is under the [update pause](#update-pause). Only the worker's tick, the admin API's own state and the worker's claim of wakes (which applies the pause itself, after the job-starts lock: `wakes_may_be_claimed`) pass `transaction(ignore_pause=True)`: never add another.
 - Sessions are SQLAlchemy 2 `AsyncSession`s on psycopg 3, the only driver. A URL may name any driver: `sqlalchemy_url` and `libpq_url` set the one each library needs. Objects stay usable after the commit (`expire_on_commit=False`).
-- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, decision cards in `jess/db/decision_models.py`, the time engine's in `jess/db/time_models.py`, repeating series in `jess/db/series_models.py`, conditions and reminders in `jess/db/reminder_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
+- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, decision cards in `jess/db/decision_models.py`, the time engine's in `jess/db/time_models.py`, repeating series in `jess/db/series_models.py`, conditions and reminders in `jess/db/reminder_models.py`, the secret inventory in `jess/db/secret_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
 
 ## User data and row-level security
 
@@ -138,7 +140,7 @@ Every route under `/api` is behind `jess.api.guard.ApiGuard`, with nothing to ad
 - **Sign-in:** a route needs a session unless declared public with `@public`, under its route decorator; otherwise it answers `401`. The session is the cookie `__Host-jess_session` (httpOnly, Secure, SameSite=Strict), stored only as its token's SHA-256 (`jess.api.sessions`), opened by a passkey, and ends after 90 days without use or when that passkey is removed. Only the five routes of signing in are public (with `GET /api/setup`, whether the instance is fresh), and `GET /api/manifest.webmanifest`, the web app's manifest, Jess's own without a session (tech §1.19); `jess doctor --security` fails on any other, and on a route that answers without a session.
 - **Origin:** every write needs the `Origin` header browsers send, equal to Jess's address (`web.address`), or answers `403` `origin`; public routes included.
 - **CSRF:** every write (any method but `GET`, `HEAD`, `OPTIONS`) needs the header `X-Jess-CSRF: 1`, or answers `403`.
-- **Idempotency:** every signed-in write needs an `Idempotency-Key` header, or answers `400`. The guard opens the write's transaction, which the route's `Session` shares, and stores the key, a hash of the request and the response in it. A repeat gets the first response; the same key with another request answers `422`; requests with one key wait for each other. Only a success is stored, and an answer of 400 or more rolls the transaction back. Keys are kept 30 days.
+- **Idempotency:** every signed-in write needs an `Idempotency-Key` header, or answers `400`. The guard opens the write's transaction, which the route's `Session` shares, and stores the key, a hash of the request and the response in it. A repeat gets the first response; the same key with another request answers `422`; requests with one key wait for each other. Only a success is stored, and an answer of 400 or more rolls the transaction back. Keys are kept 30 days. The one exception is the route a secret's value takes ([Secrets](#secrets)).
 - **Answers:** a write answers `Written`: the `change_set_id` it recorded, which Activity and `POST /api/activity/{id}/undo` take, its `summary`, which the app's undo line shows, and its `value`. `Written.of(done)` builds it from what `execute` returned.
 - **The app's types** are generated from the routes and their models: after changing either, run `uv run scripts/api_client.py` ([front-end guide](frontend.md#the-api)). CI fails when they differ.
 
@@ -154,6 +156,18 @@ The app keeps one stream open, `GET /api/events` (tech §1.16): every change set
 - Until first use (the plan, First use), migrations may be rewritten or squashed; from then on, a released migration is never edited. From 1.0, migrations are expand/contract, so the previous image runs on the migrated database (§1.10, D42).
 - procrastinate's schema is copied into `jess/migrations/sql/` at the version the first migration installed. Upgrading procrastinate means a new revision that runs the files of its `sql/migrations/` added since that version.
 - SQL with several statements runs on the driver connection (`run_sql_script` of `jess.migrations.user_data`), so neither SQLAlchemy nor psycopg reads `:name` or `%` in it.
+
+## The data repository
+
+The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it. Code that writes files under `brain/`, `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here blocks:
+
+```python
+await asyncio.to_thread(DataRepo(root).commit, Area.SKILL, "add triage")  # "skill: add triage"
+```
+
+- A commit takes everything that changed in the area's folder; `within=("draft", "live")` limits it to those paths of the folder. With nothing changed there is no commit, and it returns `False`.
+- `go_back(at)` and `write_bundle(path)` work on the whole repository ([as built](../as-built/backend.md#data-repository)).
+- A git command that fails raises `DataRepoError`: put back what the caller changed, or let it fail; never ignore it.
 
 ## Jobs
 
@@ -240,7 +254,7 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 | `draining` | `POST /admin/drain` (never loosens `read_only`) | running ones finish, none starts, queued ones wait; no wake is claimed | accepted |
 | `read_only` | `POST /admin/read-only` | none starts | refused: `503`, `{"error": "updating"}` |
 
-- **One place each.** The worker's job fetch (`PausableJobManager` in `jess/jobs/queue.py`) finds no job while paused, and its loop over wakes claims none (`jess/worker/wakes.py`). `Database.transaction()` makes every transaction read-only while Jess is, so PostgreSQL refuses any write, from a route, a job or a job it queues, and the write raises `JessIsUpdatingError`, which the API answers with the `503`. A new route or job needs nothing of its own.
+- **One place each.** The worker's job fetch (`PausableJobManager` in `jess/jobs/queue.py`) finds no job while paused, and its loop over wakes claims none (`jess/worker/wakes.py`). `Database.transaction()` makes every transaction read-only while Jess is, so PostgreSQL refuses any write, from a route, a job or a job it queues, and the write raises `JessIsUpdatingError`, which the API answers with the `503`. A new route or job needs nothing of its own, unless it is outside the guard's write and changes something outside the database before it writes there: it first calls `refuse_while_read_only(session)`, as saving a secret's value does (`jess/api/secrets.py`).
 - **Exact switches.** Each fetch and each transaction holds an advisory lock shared; a change that tightens the pause takes it exclusively, so it waits for those under way, and everything after it sees the new state (`jess/db/pause.py`).
 - **Interrupting.** `POST /admin/interrupt`, only while paused, asks the worker to cancel each running job: its transaction rolls back and it ends `aborted`, which is Jess's "interrupted"; procrastinate never runs it again. A routine's run cut short this way is marked interrupted by the loop's next pass once the pause is lifted, and its wake is due again.
 - `GET /admin/drain-status` gives the state and how many jobs are running.
@@ -249,6 +263,18 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 
 - `GET /health`: the process is alive, and which build it is: `{"status": "ok", "version": …, "commit": …}`. It never touches the database. The image sets the version and commit from its build (`APP_VERSION` and `APP_COMMIT`, see [releasing](releasing.md)); elsewhere they come from the config file, and the commit is `unknown`.
 - `GET /ready`: 200 when the database answers and the worker ticked recently, 503 otherwise. The body reports each separately: `{"database": "ok" | "unavailable", "worker": "ok" | "stale" | "unknown", "seconds_since_worker_tick": …}`. It answers within 2 seconds, even when the database hangs.
+
+## Secrets
+
+The `secrets` container is `jess_secrets/`; how its vault, key and service work: [as built](../as-built/backend.md#secrets).
+
+- Its settings are its own (`jess_secrets/settings.py`, `jess_secrets/config/`): run it with `CONFIG_YAML_PATH` naming one of those files.
+- No route answers with a value, and no log line or error holds one: `tests/test_secrets_api.py` and `tests/test_secret_inventory.py` check it.
+- `jess` calls `secrets` through `jess/commands/secrets/client.py` only, with the types of `shared/secrets_contract.py`.
+- A value reaches `secrets` only through a secure field. Its route, `POST /api/secure-fields/{token}`, is `@relayed` (`jess/api/guard.py`): the guard doesn't read its body, and it takes no idempotency key, because its path works once. Never mark another route with it, and never read that body in `jess`.
+- A change to a secret is recorded from its event (`jess/commands/secrets/recording.py`), never where the request is made: a new kind of event is added to the contract, to the vault's events and there.
+- A request with a secret goes through `POST /forward`; no other code decrypts one (`Vault.use`).
+- A `Kind`'s value is part of what each secret is encrypted with: never rename one (`shared/secrets_contract.py`).
 
 ## Event loop and Windows
 

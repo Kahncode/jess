@@ -13,7 +13,7 @@ from jess_host.install.machine import InstallError
 from jess_host.update import api, registry, timer
 from jess_host.update.folders import repair
 from jess_host.update.ports import Answer, Mode, Pause, Release, UpdateError
-from jess_host.update.system import parse_images
+from jess_host.update.system import SystemInstance, parse_images
 
 TOKEN = "an-updater-token-of-the-test"  # noqa: S105 - invented
 PULL_TOKEN = "a-pull-token"  # noqa: S105 - invented
@@ -165,3 +165,47 @@ def test_only_the_repository_s_images_with_a_digest_are_listed() -> None:
 
     assert image.digest == digest
     assert image.references == ("ghcr.io/kahncode/jess:0.2.0", f"ghcr.io/kahncode/jess@{digest}")
+
+
+@pytest.mark.parametrize("interrupted_at", [None, 1, 2, 3], ids=lambda at: f"rename-{at}" if at else "whole")
+def test_no_snapshot_has_the_vault_s_master_key_and_a_rollback_keeps_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interrupted_at: int | None
+) -> None:
+    root, snapshot = tmp_path / "jess é", tmp_path / "snapshot é"
+    config = root / "config"
+    (config / "vault-key").mkdir(parents=True, mode=0o700)
+    (config / "vault-key" / "master.key").write_text("the only key", encoding="utf-8")
+    (config / ".env").write_text("JESS_IMAGE=old\n", encoding="utf-8")
+    config.chmod(0o750)
+    instance = SystemInstance(root)
+
+    instance.copy_config(snapshot)
+    assert [path.name for path in snapshot.rglob("*")] == [".env"]
+    assert snapshot.stat().st_mode == config.stat().st_mode
+
+    (config / ".env").write_text("JESS_IMAGE=new\n", encoding="utf-8")
+    if interrupted_at is not None:
+        _interrupt_rename(monkeypatch, interrupted_at)
+        with pytest.raises(KeyboardInterrupt):
+            instance.restore_config(snapshot)
+        monkeypatch.undo()
+        # The next start repairs the folders first
+        (config / "vault-key").mkdir(parents=True, exist_ok=True)
+    instance.restore_config(snapshot)
+
+    assert (config / "vault-key" / "master.key").read_text(encoding="utf-8") == "the only key"
+    assert (config / ".env").read_text(encoding="utf-8") == "JESS_IMAGE=old\n"
+    assert [path.name for path in root.iterdir()] == ["config"]
+
+
+def _interrupt_rename(monkeypatch: pytest.MonkeyPatch, at: int) -> None:
+    rename, calls = Path.rename, 0
+
+    def interrupted(self: Path, target: Path) -> Path:
+        nonlocal calls
+        calls += 1
+        if calls == at:
+            raise KeyboardInterrupt
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", interrupted)

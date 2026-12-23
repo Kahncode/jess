@@ -28,6 +28,7 @@ jess/
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
+├── jess_secrets/          the `secrets` container: the encrypted vault, the broker and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests
@@ -95,6 +96,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 - `uv run python -m jess api --reload`: the API on <http://localhost:8080> (docs at `/docs`), restarting when the code changes.
 - `uv run python -m jess worker`: the job worker.
+- `uv run python -m jess secrets [create-key]`: the `secrets` container's service, or its one-shot step that makes the vault's master key on the first start. Its settings are its own: `CONFIG_YAML_PATH=jess_secrets/config/config.local.yaml`, in the folder `scripts/stack.py prepare` sets up.
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
 - `uv run python -m jess setup-code`: a setup code, to create a passkey in development at <http://localhost:5173> (Use a code). On a server, `sudo jess setup-code` runs it in the `api` container.
@@ -106,13 +108,13 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
 
-- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the image and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>) and the worker, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
+- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the image and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker and `secrets`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
 - On a server, the same stack: `docker compose --env-file /srv/jess/config/.env -f deploy/compose.yaml up --detach --wait`.
 
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
-- `uv run lint-imports`: `shared` and `host` never import `jess`.
+- `uv run lint-imports`: `shared`, `jess_secrets` and `host` never import `jess`.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
 - `uv run actionlint`: the workflows.
@@ -140,7 +142,7 @@ These shape almost every change. The cited sections of `docs/spec/technical/` ho
 - **Typed facets:** anything code acts on is a typed column with constraints. JSONB is only for data code never decides on (§2.1).
 - **Ids and times:** UUIDv7; `timestamptz` in UTC; date-only values are dates in the user's time zone. Every row has `user_id` (§2.1).
 - **Typed model output:** validated, one retry, then a typed failure. Code never parses free text from a model (§4.2).
-- **API:** every write carries an idempotency key; the TypeScript client is generated from the OpenAPI schema (§1.16).
+- **API:** every write carries an idempotency key, except the one that relays a secret's value (D66); the TypeScript client is generated from the OpenAPI schema (§1.16).
 - **Migrations:** tested up and down. From 1.0, also expand/contract, so the previous image still runs on the migrated database (§1.10, D42).
 - **Fail closed:** when a calendar, policy or credential can't be read, stop and say why.
 

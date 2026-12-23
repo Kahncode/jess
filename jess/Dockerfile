@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# One image, two processes, the migrations' one-shot step, and the web app the API serves. Build from the repository
-# root:
+# One image: the API and the worker, the migrations' one-shot step, the web app the API serves, and `secrets`
+# (`python -m jess secrets`, which imports nothing of the app). Build from the repository root:
 #   docker build -t jess -f jess/Dockerfile .
 # deploy/compose.yaml runs it as the host's `jess` user, whatever its UID and GID (tech §1.14), with the database
 # passwords in mounted secret files: config.prod.yaml for the API and the worker (`api`, `worker`), and
@@ -28,6 +28,8 @@ FROM python:3.15-slim AS release-notes
 RUN echo "Built from the sources, not released." > /notes.md
 
 FROM python:3.15-slim
+# The data folder is a git repository (jess/data_repo.py)
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 
 # Nothing is written under /app at run time: bytecode is compiled here, and HOME and the caches are in /tmp, which any
@@ -53,7 +55,8 @@ RUN uv sync --locked --no-dev --no-install-workspace
 COPY README.md ./
 COPY shared/ shared/
 COPY jess/ jess/
-RUN uv sync --locked --no-dev && python -m compileall -q jess shared
+COPY jess_secrets/ jess_secrets/
+RUN uv sync --locked --no-dev && python -m compileall -q jess jess_secrets shared
 
 # Served by the API (`web.dist` in config.prod.yaml)
 COPY --from=web /web/dist/ web/

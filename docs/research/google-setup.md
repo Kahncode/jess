@@ -20,7 +20,7 @@ Researched 2026-12-16 from documentation only: no Google project was created and
 
 **Two findings outside the questions need a decision before M4:**
 
-- **Google's new terms for AI tools** (settled by D66: REST). From 2027-02-01, AI agents must reach Workspace data through Google's MCP servers or CLI, not the REST APIs §5.1 assumes. How this applies to Jess is unclear: see [section 7](#7-new-google-terms-for-ai-tools).
+- **Google's new terms for AI tools** (settled by D67: REST). From 2027-02-01, AI agents must reach Workspace data through Google's MCP servers or CLI, not the REST APIs §5.1 assumes. How this applies to Jess is unclear: see [section 7](#7-new-google-terms-for-ai-tools).
 - **Calendar write access can send email.** Creating an event with guests notifies non-Google guests by default, so a token that can't send mail can still send data out: see [section 6](#6-narrowest-scopes-for-calendar-drive-and-contacts).
 
 ## 1. Drafting without sending
@@ -258,7 +258,7 @@ Found while checking question 1, and not covered by the spec. This is a reading 
 
 ## 8. REST compared with the MCP servers (read 2026-12-23)
 
-From documentation only; no server was called. It led to D66: REST only.
+From documentation only; no server was called. It led to D67: REST only.
 
 **The terms.** The [addendum](https://workspace.google.com/terms/ai-tools), last modified 2026-12-21, now requires a Google MCP also where a tool "systematically retrieves user data for indexing, embedding, or querying by an AI model" **[documented]**. That describes the calendar mirror **[inferred]**, so section 7's "plain code isn't addressed" no longer holds. The only exception is certified by a Workspace administrator. For REST, the [usage tiers page](https://developers.google.com/workspace/guides/quota-usage-tiers) documents one effect: standard quotas. No shutdown of REST was found. `gwscli` calls the same MCP servers, so it adds nothing they lack.
 

@@ -33,12 +33,32 @@ export function passkey(id: string, multiDevice: boolean): Schemas["PasskeyView"
   return { id, aaguid: id, multi_device: multiDevice, created_at: AT, last_used_at: null };
 }
 
+export function secret(id: string, name: string, standalone = true): Schemas["SecretView"] {
+  return {
+    id,
+    name,
+    purpose: "For my models",
+    kind: "api_key",
+    connection: "openrouter",
+    standalone,
+    space_id: null,
+    scopes: [],
+    allowed_hosts: ["openrouter.ai"],
+    get_again: "OpenRouter, Keys, Create key",
+    created_at: AT,
+    saved_at: AT,
+    last_used_at: null,
+    expires_at: null,
+  };
+}
+
 export interface Held {
   settings: Partial<Schemas["SettingsView"]>;
   spaces: Schemas["SpaceListed"][];
   labels: Schemas["LabelListed"][];
   devices: Schemas["DeviceView"][];
   passkeys: Schemas["PasskeyView"][];
+  secrets: Schemas["SecretView"][];
   /** "DELETE /api/spaces/w?move_to=p": what was written, in order, with its body. */
   writes: [string, unknown][];
 }
@@ -53,6 +73,7 @@ export function fakeSettings(held: Partial<Held> = {}): Held {
     labels: [],
     devices: [],
     passkeys: [],
+    secrets: [],
     writes: [],
     ...held,
   };
@@ -77,6 +98,15 @@ export function fakeSettings(held: Partial<Held> = {}): Held {
     "DELETE /api/devices/*": write(),
     "GET /api/passkeys": () => Response.json(state.passkeys),
     "DELETE /api/passkeys/*": write(),
+    "GET /api/secrets": () => Response.json(state.secrets),
+    "POST /api/secrets/*/fields": write(() =>
+      Response.json({ path: "/api/secure-fields/once", seconds: 600 }),
+    ),
+    "POST /api/secure-fields/*": write(() => Response.json(state.secrets[0])),
+    "DELETE /api/secrets/*": write(() => {
+      state.secrets = [];
+      return written();
+    }),
   });
   return state;
 }

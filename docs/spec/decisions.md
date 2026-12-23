@@ -280,20 +280,25 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* R2's and B2's own APIs for the lock rules; trusting the setup without checking.
 *Became:* [tech §2.8].
 
+**D66. A secret's value passes through `jess` unread, on a one-time path that `secrets` gives.** The browser posts it to a path good once; `jess` relays the bytes to `secrets` and never parses, logs, hashes or stores them.
+*Why:* `jess` serves the page the value is typed in, so a compromised `jess` could read it whatever path it takes: another path adds exposure and no protection. What the relay must prevent is a value kept by accident, in a log, an idempotency record or a prompt, and tests check that.
+*Rejected:* publishing `secrets` on the tailnet with its own address (one more door to the container that holds everything); encrypting the value in the browser for `secrets` (the page doing it comes from `jess`); a normal API field (it would be parsed, and its body hashed for idempotency).
+*Became:* [tech §6.1].
+
 ## Google (23/12/26)
 
-**D66. Google is reached through its REST APIs only, behind one interface.** No Google MCP server is used. Everything outside the Google adapter calls Jess's own typed calendar, mail, files and contacts interfaces, so changing the path later replaces the adapter and nothing else. Supersedes D38.
+**D67. Google is reached through its REST APIs only, behind one interface.** No Google MCP server is used. Everything outside the Google adapter calls Jess's own typed calendar, mail, files and contacts interfaces, so changing the path later replaces the adapter and nothing else. Supersedes D38.
 *Why:* the MCP servers lack what the design rests on: incremental sync, writes refused when the event has changed, reading attachments, creating a calendar, calendar colours. They also allow only 5,000 requests a day per project and product. REST has all of it, and one path is simpler than two.
 *Rejected:* MCP only (a weaker calendar and mail); MCP first with REST for the gaps (two paths).
 *Risk accepted:* from 1 February 2027 Google's AI tools terms ask for MCP where Jess uses REST. The one effect Google documents is being held to the standard quotas, far above Jess's needs. Revisit when Google changes its terms, its REST APIs or its MCP servers.
 *Became:* [tech §5.1], [tech §1.5]. Evidence: [google-setup.md](../research/google-setup.md), section 8.
 
-**D67. The calendar mirror is a rolling copy: 30 days back, 12 months ahead.** Removing an account deletes its rows; a sign-in that ends doesn't.
+**D68. The calendar mirror is a rolling copy: 30 days back, 12 months ahead.** Removing an account deletes its rows; a sign-in that ends doesn't.
 *Why:* planning looks ahead. The past serves only recent comparisons of planned and done, and Jess's own records (blocks, runs, time spent) are kept apart.
 *Rejected:* keeping every past event.
 *Became:* [tech §2.3].
 
-**D68. Each personal Google account gets its own Personal app; each Workspace gets an Internal app.** The account's owner creates the app, in a project of its own.
+**D69. Each personal Google account gets its own Personal app; each Workspace gets an Internal app.** The account's owner creates the app, in a project of its own.
 *Why:* tested on 23/12/26: a Personal app is made on one page, with no branding, privacy policy, publishing or verification. Google documents no warning screen and no 7-day expiry. A published External app must link a homepage and a privacy policy.
 *Rejected:* one External app for every personal account, as Hermes has; left in Testing, its sign-ins end after 7 days.
 *Became:* [tech §5.1]. Evidence: [google-setup.md](../research/google-setup.md), section 9.

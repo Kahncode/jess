@@ -87,7 +87,12 @@ def configure_structlog(*, json_logs: bool, extra_processors: Sequence[Processor
         # FORCE_COLOR keeps the colors when the output is piped, e.g. by a process manager
         force_colors = bool(os.getenv("FORCE_COLOR"))
         colors = not os.getenv("NO_COLOR") and (force_colors or sys.stdout.isatty())
-        renderer = structlog.dev.ConsoleRenderer(colors=colors, force_colors=force_colors)
+        renderer = structlog.dev.ConsoleRenderer(
+            colors=colors,
+            force_colors=force_colors,
+            # structlog's default prints each frame's local variables, which can hold a secret's value or a key
+            exception_formatter=structlog.dev.RichTracebackFormatter(show_locals=False),
+        )
 
     structlog.configure(
         processors=[

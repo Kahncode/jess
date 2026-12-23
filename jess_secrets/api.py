@@ -1,0 +1,168 @@
+"""
+The service `jess` calls on the `secrets` network. A value goes in through a secure field, never out.
+
+It opens secure fields, deletes a secret, sends requests with one (the broker) and says what happened to each.
+
+Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
+`secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
+the vault can't be opened, `/health` says why and every other route answers 503.
+
+Requests are logged without their bodies, and a refused body is answered without what it held, so a value never
+reaches a log or comes back out.
+"""
+
+import hmac
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from typing import Annotated
+from uuid import UUID
+
+import httpx2
+from fastapi import FastAPI, Query, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, SecretStr
+from starlette.concurrency import run_in_threadpool
+
+from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, RefusedHeaderError, new_client
+from jess_secrets.errors import (
+    DamagedSecretError,
+    SecretNotFoundError,
+    State,
+    VaultClosedError,
+    VaultError,
+    WrongConnectionError,
+)
+from jess_secrets.fields import FieldClosedError, Fields, InvalidValueError, NewSecret, NewValue
+from jess_secrets.vault import Vault
+from shared.core.logging import RequestIDLoggerMiddleware
+from shared.secrets_contract import (
+    MAX_VALUE_BYTES,
+    ForwardRequest,
+    ForwardResponse,
+    OpenedField,
+    OpenField,
+    OpenReplacement,
+    Saved,
+    SecretEvent,
+)
+
+HEALTH_PATH = "/health"
+# The status and the `error` code of each refusal
+_REFUSALS: dict[type[VaultError], tuple[int, str]] = {
+    SecretNotFoundError: (status.HTTP_404_NOT_FOUND, "not_found"),
+    FieldClosedError: (status.HTTP_410_GONE, "field_closed"),
+    InvalidValueError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_value"),
+    WrongConnectionError: (status.HTTP_403_FORBIDDEN, "wrong_connection"),
+    RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
+    RefusedHeaderError: (status.HTTP_403_FORBIDDEN, "header_not_allowed"),
+    NoAnswerError: (status.HTTP_502_BAD_GATEWAY, "no_answer"),
+    DamagedSecretError: (status.HTTP_503_SERVICE_UNAVAILABLE, "damaged_secret"),
+}
+
+
+class Health(BaseModel):
+    status: str = "ok"
+    vault: str
+    # Why the vault can't be opened: key_missing, wrong_key or damaged
+    reason: State | None = None
+
+
+def create_app(vault: Vault, token: SecretStr, client: httpx2.AsyncClient | None = None) -> FastAPI:
+    """The service. `client` is what the broker sends with: tests give their own."""
+    client = client or new_client()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        yield
+        await client.aclose()
+
+    app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    _add_routes(app, vault)
+    _add_field_routes(app, Fields(vault))
+    _add_broker(app, Broker(vault, client))
+    _add_errors(app)
+
+    @app.middleware("http")
+    async def _service_credential(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        if (request.method, request.url.path) == ("GET", HEALTH_PATH) or _is_jess(request, token):
+            return await call_next(request)
+        return JSONResponse({"error": "unauthorized"}, status_code=status.HTTP_401_UNAUTHORIZED)
+
+    # Outermost, so refused requests are logged too; without bodies, which hold values
+    app.add_middleware(RequestIDLoggerMiddleware, log_full=False)
+    return app
+
+
+def _is_jess(request: Request, token: SecretStr) -> bool:
+    scheme, _, given = request.headers.get("authorization", "").partition(" ")
+    expected = token.get_secret_value().encode()
+    return scheme.lower() == "bearer" and hmac.compare_digest(given.strip().encode(), expected)
+
+
+def _add_routes(app: FastAPI, vault: Vault) -> None:
+    @app.get(HEALTH_PATH)
+    def health() -> Health:
+        if vault.state is State.OPEN:
+            return Health(vault="open")
+        return Health(vault="cannot_open", reason=vault.state)
+
+    @app.delete("/secrets/{secret_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete(secret_id: UUID, user: UUID) -> None:
+        vault.delete(secret_id, user=user)
+
+    @app.get("/events")
+    def events(after: Annotated[int, Query(ge=0)] = 0) -> list[SecretEvent]:
+        """What happened since that one, in order, a page at most."""
+        return vault.events(after)
+
+    @app.delete("/events", status_code=status.HTTP_204_NO_CONTENT)
+    def forget(up_to: Annotated[int, Query(ge=1)]) -> None:
+        """`jess` recorded the events up to this one."""
+        vault.forget_events(up_to)
+
+
+def _add_field_routes(app: FastAPI, fields: Fields) -> None:
+    @app.post("/fields", status_code=status.HTTP_201_CREATED)
+    async def open_field(body: OpenField) -> OpenedField:
+        return fields.open(NewSecret(body.user, body.secret))
+
+    @app.post("/secrets/{secret_id}/fields", status_code=status.HTTP_201_CREATED)
+    async def open_replacement(secret_id: UUID, body: OpenReplacement) -> OpenedField:
+        return fields.open(NewValue(body.user, secret_id, body.expires_at))
+
+    @app.post("/fields/{token}")
+    async def save(token: str, request: Request) -> Saved:
+        """The value is the body, as it is: no JSON to parse, so nothing to repeat in an error."""
+        content = bytearray()
+        async for chunk in request.stream():
+            content += chunk
+            if len(content) > MAX_VALUE_BYTES:
+                raise InvalidValueError
+        return Saved(id=await run_in_threadpool(fields.save, token, bytes(content)))
+
+
+def _add_broker(app: FastAPI, broker: Broker) -> None:
+    @app.post("/forward")
+    async def forward(body: ForwardRequest) -> ForwardResponse:
+        """The service's answer, whatever its status; a refusal has a code of its own."""
+        return await broker.forward(body)
+
+
+def _add_errors(app: FastAPI) -> None:
+    @app.exception_handler(RequestValidationError)
+    async def _invalid(_request: Request, error: RequestValidationError) -> JSONResponse:
+        # Where and what, never the input: the input may be the value
+        fields = [{"loc": list(item["loc"]), "type": item["type"]} for item in error.errors()]
+        return JSONResponse({"error": "invalid", "fields": fields}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+    @app.exception_handler(VaultClosedError)
+    async def _closed(_request: Request, error: VaultClosedError) -> JSONResponse:
+        return JSONResponse(
+            {"error": "vault_cannot_open", "reason": error.state}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE
+        )
+
+    @app.exception_handler(VaultError)
+    async def _refused(_request: Request, error: VaultError) -> JSONResponse:
+        code, name = _REFUSALS[type(error)]
+        return JSONResponse({"error": name}, status_code=code)

@@ -1,0 +1,15 @@
+# In the image, for `secrets` and its key's one-shot step (deploy/compose.yaml), which set CONFIG_YAML_PATH to it
+app_name: "Jess secrets"
+app_version: "0.0.0"
+app_environment: "prod"
+log_level: "info"
+
+# vault/ and the key's folder of config/, mounted by deploy/compose.yaml
+vault:
+  file: "/srv/jess/vault/vault.db"
+  key_file: "/run/jess/vault-key/master.key"
+
+# On the `secrets` network only: no port is published
+service:
+  host: "0.0.0.0"
+  token_file: "/run/secrets/secrets_token"

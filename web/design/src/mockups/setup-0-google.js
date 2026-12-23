@@ -1,5 +1,5 @@
 // Set up: connecting a Google account, a state of Connections and a step of onboarding. Each account has its own Google app,
-// made by its owner (D68). It ends with test calls: what works, and what is missing with the way to fix it (tech §5.1).
+// made by its owner (D69). It ends with test calls: what works, and what is missing with the way to fix it (tech §5.1).
 (() => {
   const ok = (text, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot done"></span><span>${text}${J.note(sub)}</span></span></div>`;
   const no = (text, sub, action) => `<div class="j-line wrap"><span class="row" style="flex-wrap:nowrap"><span class="dot failed"></span><span>${text}${J.note(sub)}</span></span><span class="row">${action}</span></div>`;
