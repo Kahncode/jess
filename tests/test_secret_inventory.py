@@ -148,6 +148,32 @@ async def test_a_change_whose_request_was_cut_short_is_recorded_later(
     assert [(secret["name"], secret["space_id"]) for secret in await jess.list()] == [("OpenRouter key", None)]
 
 
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"name": "Key\x00"},
+        {"scopes": ["read\x00"]},
+        {"get_again": "Keys\x00"},
+        {"expires_at": "0001-01-02T00:00:00Z"},
+        {"expires_at": "9999-12-31T23:59:59-05:00"},
+    ],
+)
+async def test_what_could_not_be_recorded_is_refused_before_the_vault_saves(jess: Jess, given: dict[str, Any]) -> None:
+    body = details().model_dump(mode="json") | given
+
+    refused = await jess.api.post("/api/secrets/fields", headers=write_headers(), json=body)
+
+    assert refused.status_code == 422
+
+
+async def test_a_new_value_with_an_expiry_out_of_range_is_refused(jess: Jess) -> None:
+    path = f"/api/secrets/{(await jess.add())['id']}/fields"
+
+    refused = await jess.api.post(path, headers=write_headers(), json={"expires_at": "0001-01-02T00:00:00Z"})
+
+    assert refused.status_code == 422
+
+
 async def test_no_answer_log_or_row_of_jess_holds_a_value(
     jess: Jess,
     migrated_database: ScratchDatabase,

@@ -62,58 +62,39 @@ function useSecretWrites(secret: Secret, onDone: () => void) {
   };
 }
 
-function SecretPane({
+function SecretHead({
   secret,
   replacing,
-  onReplacing,
+  onReplace,
+  onDelete,
 }: {
   secret: Secret;
   replacing: boolean;
-  onReplacing: (replacing: boolean) => void;
+  onReplace: () => void;
+  onDelete: () => void;
 }) {
-  const format = useFormat();
-  const [deleting, setDeleting] = useState(false);
-  const close = () => {
-    onReplacing(false);
-  };
-  const writes = useSecretWrites(secret, close);
   return (
-    <section aria-label={secret.name}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2>{secret.name}</h2>
-          <p className="muted">{secret.purpose}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            action="connect"
-            aria-expanded={replacing}
-            onClick={() => {
-              onReplacing(true);
-            }}
-          >
-            Replace
-          </Button>
-          <Button
-            action="delete"
-            variant="delete"
-            onClick={() => {
-              setDeleting(true);
-            }}
-          >
-            Delete
-          </Button>
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2>{secret.name}</h2>
+        <p className="muted">{secret.purpose}</p>
       </div>
-      {replacing && (
-        <SecretInput
-          label={`New ${secret.name}`}
-          hint={`Goes straight to your vault. I never see it. To get a new one: ${secret.get_again}`}
-          onSave={writes.replace}
-          onClose={close}
-        />
-      )}
-      {writes.refused && <Said text={writes.refused} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button action="connect" aria-expanded={replacing} onClick={onReplace}>
+          Replace
+        </Button>
+        <Button action="delete" variant="delete" onClick={onDelete}>
+          Delete
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function SecretFacts({ secret }: { secret: Secret }) {
+  const format = useFormat();
+  return (
+    <>
       <dl className="facts">
         {factsOf(format, secret).map(([term, value]) => (
           <div className="contents" key={term}>
@@ -126,21 +107,81 @@ function SecretPane({
         Kept in your vault. It gets used for you, but the model never sees it, and no screen shows
         it again.
       </p>
-      <ConfirmDialog
+    </>
+  );
+}
+
+function SecretPane({
+  secret,
+  replacing,
+  onReplacing,
+}: {
+  secret: Secret;
+  replacing: boolean;
+  onReplacing: (replacing: boolean) => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const close = () => {
+    onReplacing(false);
+  };
+  const writes = useSecretWrites(secret, close);
+  const askToDelete = (asking: boolean) => () => {
+    setDeleting(asking);
+  };
+  return (
+    <section aria-label={secret.name}>
+      <SecretHead
+        secret={secret}
+        replacing={replacing}
+        onReplace={() => {
+          onReplacing(true);
+        }}
+        onDelete={askToDelete(true)}
+      />
+      {replacing && (
+        <SecretInput
+          label={`New ${secret.name}`}
+          hint={`Goes straight to your vault. I never see it. To get a new one: ${secret.get_again}`}
+          onSave={writes.replace}
+          onClose={close}
+        />
+      )}
+      {writes.refused && <Said text={writes.refused} />}
+      <SecretFacts secret={secret} />
+      <DeleteDialog
+        secret={secret}
         open={deleting}
-        title={`Delete ${secret.name}?`}
-        text={`What needs it stops working until you save another. To get it again: ${secret.get_again}`}
-        confirm="Delete"
-        keep="Keep it"
-        onConfirm={() => {
-          setDeleting(false);
-          void writes.remove();
-        }}
-        onClose={() => {
-          setDeleting(false);
-        }}
+        onDelete={() => void writes.remove()}
+        onClose={askToDelete(false)}
       />
     </section>
+  );
+}
+
+function DeleteDialog({
+  secret,
+  open,
+  onDelete,
+  onClose,
+}: {
+  secret: Secret;
+  open: boolean;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      open={open}
+      title={`Delete ${secret.name}?`}
+      text={`What needs it stops working until you save another. To get it again: ${secret.get_again}`}
+      confirm="Delete"
+      keep="Keep it"
+      onConfirm={() => {
+        onClose();
+        onDelete();
+      }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -174,15 +215,10 @@ function SecretList({
   );
 }
 
-export function ConnectionsPage() {
+/** The page's address: the secret open in it, whether its new value is being typed, and how to change both. */
+function useAddress() {
   const search: { open?: string; replace?: boolean } = useSearch({ strict: false });
   const navigate = useNavigate();
-  const { data } = useQuery(secretsQuery);
-  if (!data) return null;
-  const secrets = data.filter((secret) => secret.standalone);
-  const chosen = secrets.find((secret) => secret.id === search.open);
-  // On a computer one is always open: the first, until another is chosen
-  const open = chosen ?? secrets[0];
   const show = (id?: string, replace = false) => {
     void navigate({
       to: "/settings/$page",
@@ -191,6 +227,18 @@ export function ConnectionsPage() {
       replace: id === search.open,
     });
   };
+  return { opened: search.open, replacing: search.replace === true, show };
+}
+
+export function ConnectionsPage() {
+  const { opened, replacing, show } = useAddress();
+  const { data } = useQuery(secretsQuery);
+  if (!data) return null;
+  const secrets = data.filter((secret) => secret.standalone);
+  // Any secret, not only a listed one: "Reconnect" on a card opens a connection's
+  const chosen = data.find((secret) => secret.id === opened);
+  // On a computer one is always open: the first, until another is chosen. Never in place of one to be replaced
+  const open = chosen ?? (replacing ? undefined : secrets[0]);
   return (
     <div className="panes" data-open={chosen ? "entry" : "list"}>
       <div className="pane-list">
@@ -217,9 +265,9 @@ export function ConnectionsPage() {
           <SecretPane
             key={open.id}
             secret={open}
-            replacing={open === chosen && search.replace === true}
-            onReplacing={(replacing) => {
-              show(open.id, replacing);
+            replacing={open === chosen && replacing}
+            onReplacing={(typing) => {
+              show(open.id, typing);
             }}
           />
         )}

@@ -65,6 +65,19 @@ it("posts a new value to its one-time path alone, and keeps it nowhere on the pa
   expect(document.documentElement.outerHTML).not.toContain(VALUE);
 });
 
+it.each([
+  ["opens a connection's secret, which the list leaves out", "b", ["Slack token"]],
+  ["opens no other secret in place of one that is gone", "gone", []],
+])("%s", async (_, id, open) => {
+  fakeSettings({ secrets: [secret("a", "OpenRouter key"), secret("b", "Slack token", false)] });
+  renderAt(`/settings/connections?open=${id}&replace=true`);
+
+  await screen.findByRole("region", { name: "Keys and logins" });
+  const panes = screen.queryAllByRole("region", { name: /^(OpenRouter key|Slack token)$/ });
+  expect(panes.map((pane) => pane.getAttribute("aria-label"))).toEqual(open);
+  expect(screen.queryAllByLabelText(/^New /)).toHaveLength(open.length);
+});
+
 it("deletes a secret only once confirmed, with nothing to undo", async () => {
   const jess = fakeSettings({ secrets: [secret("a", "OpenRouter key")] });
   renderAt("/settings/connections?open=a");

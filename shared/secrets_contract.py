@@ -6,6 +6,7 @@ back out. What `secrets` did with a secret (`SecretEvent`) waits in the vault un
 and in Activity, so neither misses a change or a use, whichever of the two stopped in between.
 """
 
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
@@ -43,7 +44,17 @@ Host = Annotated[
     BeforeValidator(_lower),
     StringConstraints(pattern=r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[1-9][0-9]{0,4})?$"),
 ]
-Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# What `jess` can't record must be refused before the vault saves the secret: its event would fail forever, and every one
+# after it would wait. So no control character (PostgreSQL stores no NUL), and no expiry at the ends of the calendar.
+_NO_CONTROLS = r"^[^\x00-\x1f\x7f-\x9f]*$"
+
+
+def _text(max_length: int) -> StringConstraints:
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length, pattern=_NO_CONTROLS)
+
+
+Line = Annotated[str, _text(200)]
+Expiry = Annotated[AwareDatetime, Field(ge=datetime(2000, 1, 1, tzinfo=UTC), lt=datetime(9999, 1, 1, tzinfo=UTC))]
 
 
 class _Data(BaseModel):
@@ -53,7 +64,7 @@ class _Data(BaseModel):
 class SecretDetails(_Data):
     """Everything the inventory holds of a secret but its value and its dates (tech §6.1)."""
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    name: Annotated[str, _text(80)]
     # What it is for, in plain words: "For my models"
     purpose: Line
     kind: Kind
@@ -65,9 +76,9 @@ class SecretDetails(_Data):
     scopes: Annotated[list[Line], Field(max_length=100)] = []
     # The only places it may be sent; none: nowhere
     allowed_hosts: Annotated[list[Host], Field(max_length=50)] = []
-    expires_at: AwareDatetime | None = None
+    expires_at: Expiry | None = None
     # How to get it again: "OpenRouter, Keys, Create key"
-    get_again: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    get_again: Annotated[str, _text(500)]
 
 
 class OpenField(_Data):
@@ -81,7 +92,7 @@ class OpenReplacement(_Data):
     """A secure field for a new value of a secret there is; the old value's expiry goes with it."""
 
     user: UUID
-    expires_at: AwareDatetime | None = None
+    expires_at: Expiry | None = None
 
 
 class OpenedField(_Data):
@@ -101,7 +112,7 @@ class Added(_Data):
 
 class Replaced(_Data):
     what: Literal["replaced"] = "replaced"
-    expires_at: AwareDatetime | None
+    expires_at: Expiry | None
 
 
 class Removed(_Data):

@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Request
-from pydantic import AwareDatetime, BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict
 
 from jess.api.dependencies import Session
 from jess.api.guard import USER_STATE, relayed
@@ -23,7 +23,7 @@ from jess.commands.secrets.recording import record_secret_events
 from jess.db.database import Database
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user
-from shared.secrets_contract import MAX_VALUE_BYTES, VALUE_MEDIA_TYPE, OpenedField, SecretDetails
+from shared.secrets_contract import MAX_VALUE_BYTES, VALUE_MEDIA_TYPE, Expiry, OpenedField, SecretDetails
 
 router = APIRouter(tags=["secrets"])
 _FIELDS = "/secure-fields"
@@ -43,7 +43,7 @@ Token = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
 class NewValue(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # When the new value stops working, if known
-    expires_at: AwareDatetime | None = None
+    expires_at: Expiry | None = None
 
 
 class SecureField(BaseModel):

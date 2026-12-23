@@ -92,12 +92,8 @@ export interface SecretInputProps {
   onClose: () => void;
 }
 
-/**
- * A secret's value being typed. It is read from the field when saved, and in no state, so nothing else ever holds it;
- * the browser neither shows it, corrects it nor offers to keep it.
- */
-export function SecretInput({ label, hint, onSave, onClose }: SecretInputProps) {
-  const id = useId();
+/** Reads the field when it is submitted, empties it, and saves what it held. */
+function useSaveOnce(onSave: SecretInputProps["onSave"]) {
   const input = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -111,6 +107,16 @@ export function SecretInput({ label, hint, onSave, onClose }: SecretInputProps) 
       setSaving(false);
     });
   };
+  return { input, saving, submit };
+}
+
+/**
+ * A secret's value being typed. It is read from the field when saved, and in no state, so nothing else ever holds it;
+ * the browser neither shows it, corrects it nor offers to keep it.
+ */
+export function SecretInput({ label, hint, onSave, onClose }: SecretInputProps) {
+  const id = useId();
+  const { input, saving, submit } = useSaveOnce(onSave);
   return (
     <form
       className="grid gap-2"
