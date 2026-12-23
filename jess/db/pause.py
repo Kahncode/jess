@@ -4,12 +4,13 @@ The update pause (tech §1.10, D40): the host updater drains Jess, then makes it
 The state is one row of `update_pause`, so it survives restarts; Jess never changes it on its own, startup included.
 
 - `none`: Jess works as usual.
-- `draining`: the worker starts no job; the running ones finish, queued ones wait. Requests still write.
+- `draining`: the worker starts no job and claims no wake; the running ones finish, queued ones wait. Requests still
+  write.
 - `read_only`: as draining, and every transaction is read-only, so any write, a queued job included, is refused.
 
-Two advisory locks make a change exact. Each job fetch holds the job-starts lock shared, and each transaction the
-writes lock shared; changing the state takes the lock it tightens exclusively, so it waits for the fetches or
-transactions under way, and every one after it sees the new state.
+Two advisory locks make a change exact. Each job fetch and each claim of wakes holds the job-starts lock shared, and
+each transaction the writes lock shared; changing the state takes the lock it tightens exclusively, so it waits for the
+fetches, claims or transactions under way, and every one after it sees the new state.
 """
 
 from datetime import datetime
@@ -50,13 +51,25 @@ def _lock(key: int, *, shared: bool) -> str:
     return f"SELECT {function}({_LOCK_CLASS}, {key})"
 
 
-async def apply_pause(session: AsyncSession) -> None:
+async def apply_pause(session: AsyncSession) -> PauseState:
     """At the start of a transaction: make it read-only while Jess is. Holds the writes lock until it ends."""
     # Two statements: the state is read with a snapshot taken once the lock is held
     await session.execute(text(_lock(_WRITES_KEY, shared=True)))
     state = PauseState((await session.execute(text(_READ_STATE))).scalar_one())
     if state is PauseState.READ_ONLY:
         await session.execute(text("SET TRANSACTION READ ONLY"))
+    return state
+
+
+async def wakes_may_be_claimed(session: AsyncSession) -> bool:
+    """
+    At the start of the worker's claim transaction, opened with `ignore_pause`: whether a wake may be claimed.
+
+    A claim starts work, as a job fetch does: it holds the job-starts lock shared, then applies the pause as every
+    transaction does, in the order `set_pause` takes them, so a pause waits for the claim under way.
+    """
+    await session.execute(text(_lock(_JOB_STARTS_KEY, shared=True)))
+    return await apply_pause(session) is PauseState.NONE
 
 
 async def jobs_may_start(connection: psycopg.AsyncConnection) -> bool:
@@ -105,6 +118,9 @@ async def set_pause(session: AsyncSession, target: PauseState, *, only_tighten: 
     if target is PauseState.READ_ONLY:
         await session.execute(text(_lock(_WRITES_KEY, shared=False)))
     await session.execute(text("UPDATE update_pause SET state = :state, changed_at = now()"), {"state": target.value})
+    if target is PauseState.NONE:
+        # The worker's loop claims the wakes that came due meanwhile at once (`jess.worker.wakes`)
+        await session.execute(text("NOTIFY jess_wakes"))
     return target
 
 

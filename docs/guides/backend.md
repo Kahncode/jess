@@ -53,9 +53,9 @@ One transaction per unit of work: a request or a job. It commits when the work e
 - **Routes** take a `Session` (`jess/api/dependencies.py`). FastAPI opens the transaction before the route and ends it when the route returns, before the response is sent: a client never sees a success whose commit failed. Raising, `HTTPException` included, rolls it back. Never call `commit()` or `rollback()` in a route.
 - **Jobs** get their session as their first argument (below).
 - **Elsewhere** (the tick, a script): `async with database.transaction() as session:`, from `jess.db.database.Database`; `transaction(user_id=...)` acts for that user.
-- Every transaction is under the [update pause](#update-pause). Only the worker's tick and the admin API's own state pass `transaction(ignore_pause=True)`: never add another.
+- Every transaction is under the [update pause](#update-pause). Only the worker's tick, the admin API's own state and the worker's claim of wakes (which applies the pause itself, after the job-starts lock: `wakes_may_be_claimed`) pass `transaction(ignore_pause=True)`: never add another.
 - Sessions are SQLAlchemy 2 `AsyncSession`s on psycopg 3, the only driver. A URL may name any driver: `sqlalchemy_url` and `libpq_url` set the one each library needs. Objects stay usable after the commit (`expire_on_commit=False`).
-- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, decision cards in `jess/db/decision_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
+- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, decision cards in `jess/db/decision_models.py`, the time engine's in `jess/db/time_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
 
 ## User data and row-level security
 
@@ -180,6 +180,23 @@ async def ask_summary(session: Session, item_id: str) -> None:
 - Waiting never holds a worker: a job that needs an answer stores its state and ends (§1.8).
 - The worker writes a tick to `worker_ticks` every `worker.tick_interval_seconds`. `/ready` reports the worker as stale once the last tick is older than `worker.stale_after_seconds`.
 
+## Routines and wakes
+
+Work that comes back at its own times is a routine of the time engine (`jess/commands/runs/`, tech §3.1):
+
+```python
+async def tidy(session: AsyncSession) -> Outcome:
+    ...  # runs in its run's transaction: its writes commit with its result
+    return Outcome(result=RunResult.SILENT, output="Nothing to tidy")
+
+
+register_routine(Routine(name="items.tidy", script=tidy, next_time=lambda after: after + timedelta(days=1)))
+```
+
+- Register it at import, in a module under `jess/commands/`. Its name is stored with its runs: never rename it.
+- It is off until a test-fire of it worked (`try_routine`); then it runs at each next time, claimed once by the worker's loop. Every run records one of the five results and its output; a script that raises is `failed`, with its writes rolled back.
+- A script never waits for an answer: like a job, it stores what it needs and ends.
+
 ## Update pause
 
 The host updater pauses Jess around an update (§1.10, D40), through the admin API (`jess/api/admin.py`). The state is one row of `update_pause`, so it survives restarts, and only the updater changes it: Jess never lifts it itself, at startup neither.
@@ -187,12 +204,12 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 | State | Set by | Jobs | Writes |
 | --- | --- | --- | --- |
 | `none` | `POST /admin/resume` | run | accepted |
-| `draining` | `POST /admin/drain` (never loosens `read_only`) | running ones finish, none starts, queued ones wait | accepted |
+| `draining` | `POST /admin/drain` (never loosens `read_only`) | running ones finish, none starts, queued ones wait; no wake is claimed | accepted |
 | `read_only` | `POST /admin/read-only` | none starts | refused: `503`, `{"error": "updating"}` |
 
-- **One place each.** The worker's job fetch (`PausableJobManager` in `jess/jobs/queue.py`) finds no job while paused. `Database.transaction()` makes every transaction read-only while Jess is, so PostgreSQL refuses any write, from a route, a job or a job it queues, and the write raises `JessIsUpdatingError`, which the API answers with the `503`. A new route or job needs nothing of its own.
+- **One place each.** The worker's job fetch (`PausableJobManager` in `jess/jobs/queue.py`) finds no job while paused, and its loop over wakes claims none (`jess/worker/wakes.py`). `Database.transaction()` makes every transaction read-only while Jess is, so PostgreSQL refuses any write, from a route, a job or a job it queues, and the write raises `JessIsUpdatingError`, which the API answers with the `503`. A new route or job needs nothing of its own.
 - **Exact switches.** Each fetch and each transaction holds an advisory lock shared; a change that tightens the pause takes it exclusively, so it waits for those under way, and everything after it sees the new state (`jess/db/pause.py`).
-- **Interrupting.** `POST /admin/interrupt`, only while paused, asks the worker to cancel each running job: its transaction rolls back and it ends `aborted`, which is Jess's "interrupted"; procrastinate never runs it again.
+- **Interrupting.** `POST /admin/interrupt`, only while paused, asks the worker to cancel each running job: its transaction rolls back and it ends `aborted`, which is Jess's "interrupted"; procrastinate never runs it again. A routine's run cut short this way is marked interrupted by the loop's next pass once the pause is lifted, and its wake is due again.
 - `GET /admin/drain-status` gives the state and how many jobs are running.
 
 ## Health
