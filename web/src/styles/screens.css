@@ -133,12 +133,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .screen-top .field.search { width: 100%; }
   .pane-list { margin-inline: -10px; }
   .panes[data-open="list"] > .pane, .panes[data-open="entry"] > .pane-list, .screen:has(.panes[data-open="entry"]) > :is(.screen-top, .tops) { display: none; }
-  .pane > /* An open one's page beside its facts, and its last runs (jess.css: .j-aside, .j-facts.one, .j-runs) */
-.aside { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 40px; align-items: start; }
-.facts.one { grid-template-columns: 1fr; gap: 2px; }
-.facts.one dd { margin-bottom: 12px; }
-.runs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
-.back { display: inline-flex; margin-bottom: 8px; min-height: 44px; }
+  .pane > .back { display: inline-flex; margin-bottom: 8px; min-height: 44px; }
   .list-row { min-height: 44px; }
   .settings-nav { display: none; }
   .settings[data-chosen="list"] > .settings-list { display: grid; gap: 16px; }
