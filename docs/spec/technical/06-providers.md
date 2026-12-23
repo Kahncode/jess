@@ -13,15 +13,17 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
   - **A key-check row** (a known value encrypted with the key) tells "wrong key" apart from "damaged data".
   - **Never a new key over existing data:** `secrets` refuses to generate a master key when encrypted values already exist, so a missing key file can't silently orphan the vault; it starts in the "vault can't be opened" mode instead (§2.8, level 4).
 - **Secret inventory (unencrypted, in Postgres):** one row per secret, written whenever a secret is added, changed or removed. It holds everything except the value:
-  - name and kind (OAuth token, API key, website login, card, bot token, heartbeat URL);
+  - name and kind (OAuth token, API key, website login, card, bot token, heartbeat URL, bucket key);
   - the connection and space it belongs to, and the scopes granted;
-  - **allowed hosts**: the destinations where `egress` may swap in this secret for sandbox code (§1.4);
+  - **allowed hosts**: the destinations where the broker may send this secret, and where `egress` may swap it in for sandbox code (§1.4). `secrets` checks its own copy, encrypted with the value, never the inventory's;
   - created, last used, expiry if known;
   - **how to get it again**: re-run the sign-in for that connection, or a short instruction and link ("OpenRouter → Keys → Create key"; "Slack app 'Jess Work' → OAuth & Permissions").
+  - **How it is written:** `secrets` can't reach Postgres, so it notes every change and use in its own store, in the same transaction; `jess` records each once in the inventory and Activity, then `secrets` forgets it.
+- **Secure field (D66):** `secrets` gives a one-time path, valid 10 minutes; the browser posts the value to it, and `jess` passes the bytes on without reading, logging or storing them. The answer says only that the key is saved.
 - **What the inventory is for:**
   - the Connections screen: each connection's own secrets, and those of no connection under Keys and logins (names, where used, last used, rotate, delete; values never shown) [features §18b, §22];
   - **the reconnect checklist** after a restore where the vault can't be opened (§2.8, level 4), or after you rotate everything following a suspected leak: one card per secret with what it was for and a button that opens the right sign-in or a secure field; Jess ticks each one off with a test call, and anything needing a missing secret waits until it's back;
-  - expiry warnings (a token about to expire becomes a "reconnect" card before it breaks).
+  - expiry warnings (a token that expires within a week becomes a "reconnect" card before it breaks).
 - **Rotation:** `sudo jess rotate-key` re-encrypts all values with a new master key inside `secrets`, then asks you to save the new recovery kit.
 - **Audit:** every secret use is recorded (which connection, which run, which effect, which host for placeholder swaps) in Jess's Activity and `effects` journal; values are never shown.
 - **Not chosen:** OpenBao (a full Vault-style service with unsealing, policies and its own upgrades; more than one person needs), Infisical (needs PostgreSQL and Redis), Vaultwarden / Bitwarden as the machine vault (a password manager hands credentials to people, not processes). Bitwarden is an **import source** for website logins.

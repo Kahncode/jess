@@ -1,0 +1,118 @@
+"""
+The broker (tech §1.5): sends a request for a connection, with its secret, and gives back the answer.
+
+It refuses a secret of another connection, and any address that isn't HTTPS at one of the secret's allowed hosts, before
+the secret goes anywhere. Redirects aren't followed: the answer says where, and the next request is checked like any
+other. A use is written down before the request leaves. The value is never in what comes back, even when the service
+repeats it. What each request does (its tool, its effect) is checked from M8 on.
+"""
+
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+
+import httpx2
+from starlette.concurrency import run_in_threadpool
+
+from jess_secrets.errors import VaultError
+from jess_secrets.vault import Vault
+from shared.core.logging import get_logger
+from shared.secrets_contract import ForwardRequest, ForwardResponse
+
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+_TIMEOUT_SECONDS = 60
+_HTTPS_PORT = 443
+_MASK = "[secret]"
+# Set by the broker or its connection: `Host` could name another site behind the allowed one's address
+_OWN_HEADERS = frozenset(
+    {"host", "content-length", "transfer-encoding", "connection", "keep-alive", "te", "trailer", "upgrade", "expect"}
+)
+# They describe the body as it was sent, before it was decoded
+_STALE_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding", "connection"})
+
+
+class RefusedAddressError(VaultError):
+    """Not HTTPS at one of the secret's allowed hosts."""
+
+
+class RefusedHeaderError(VaultError):
+    """A header only the broker sets."""
+
+
+class NoAnswerError(VaultError):
+    """The service didn't answer, or not in a form the broker takes."""
+
+
+def new_client() -> httpx2.AsyncClient:
+    # No proxy or other setting from the environment, and no redirect: either would take the secret elsewhere
+    return httpx2.AsyncClient(follow_redirects=False, trust_env=False, timeout=_TIMEOUT_SECONDS)
+
+
+class Broker:
+    def __init__(self, vault: Vault, client: httpx2.AsyncClient) -> None:
+        self._vault = vault
+        self._client = client
+
+    async def forward(self, request: ForwardRequest) -> ForwardResponse:
+        secret = await run_in_threadpool(
+            self._vault.use, request.secret_id, user=request.user, connection=request.connection
+        )
+        url, host = _address(request.url)
+        if host not in secret.allowed_hosts:
+            get_logger().warning("Refused to send a secret", connection=request.connection, host=host)
+            raise RefusedAddressError
+        headers = _headers(request.headers, request.secret_header)
+        headers[request.secret_header] = f"{request.secret_prefix}{secret.value}".encode()
+        await run_in_threadpool(
+            self._vault.record_use, request.secret_id, connection=request.connection, run=request.run, host=host
+        )
+        async with self._sent(request, url, headers) as response:
+            body = await _body(response)
+        masked = [
+            (name, text.replace(secret.value, _MASK))
+            for name, text in response.headers.multi_items()
+            if name.lower() not in _STALE_HEADERS
+        ]
+        content = body.replace(secret.value.encode(), _MASK.encode())
+        return ForwardResponse.model_construct(status=response.status_code, headers=masked, body=content)
+
+    @asynccontextmanager
+    async def _sent(
+        self, request: ForwardRequest, url: httpx2.URL, headers: Mapping[str, bytes]
+    ) -> AsyncIterator[httpx2.Response]:
+        encoded = [(name.encode("ascii"), value) for name, value in headers.items()]
+        try:
+            async with self._client.stream(request.method, url, headers=encoded, content=request.body) as response:
+                yield response
+        except httpx2.HTTPError as error:
+            # The error's name only: its words may quote a header, the secret's included
+            get_logger().warning("No answer to a request", connection=request.connection, error=type(error).__name__)
+            raise NoAnswerError from None
+
+
+def _address(text: str) -> tuple[httpx2.URL, str]:
+    """The address as it will be called, and its host as an allowed one is written."""
+    try:
+        url = httpx2.URL(text)
+    except httpx2.InvalidURL, ValueError:
+        raise RefusedAddressError from None
+    if url.scheme != "https" or not url.host or url.userinfo:
+        raise RefusedAddressError
+    return url, url.host if url.port in (None, _HTTPS_PORT) else f"{url.host}:{url.port}"
+
+
+def _headers(given: Mapping[str, str], secret_header: str) -> dict[str, bytes]:
+    names = {name.lower() for name in given} | {secret_header.lower()}
+    if names & _OWN_HEADERS or any(name.startswith("proxy-") for name in names):
+        raise RefusedHeaderError
+    if not all(name.isascii() for name in names):
+        raise RefusedHeaderError
+    return {name: value.encode() for name, value in given.items() if name.lower() != secret_header.lower()}
+
+
+async def _body(response: httpx2.Response) -> bytes:
+    body = bytearray()
+    async for chunk in response.aiter_bytes():
+        body += chunk
+        if len(body) > MAX_RESPONSE_BYTES:
+            raise NoAnswerError
+    return bytes(body)

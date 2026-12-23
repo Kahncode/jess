@@ -14,5 +14,7 @@ Why it is a container of its own, and not part of `jess` (tech §1.2, point 3):
 - Placeholder swapping for sandbox code (tech §1.4) needs a credential holder outside the sandbox anyway.
 
 The modules: `crypto` (the encryption and what each value is bound to), `key_file` (the master key's checks),
-`vault` (the store in `vault/`), `api` (the service), `main` (its commands).
+`vault` (the store in `vault/`), `events` (what happened to each secret, until `jess` recorded it), `fields` (secure
+fields: a value's one-time way in), `broker` (requests sent with a secret), `errors`, `api` (the service), `main` (its
+commands). What it says to `jess` and back is typed in `shared.secrets_contract`.
 """

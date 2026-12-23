@@ -7,9 +7,9 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 | Folder | What it is | May import |
 | --- | --- | --- |
 | `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
-| `shared/` | The library under the app: settings, logging, request IDs, the event loop. | nothing of Jess |
+| `shared/` | The library under the app: settings, logging, request IDs, the event loop, and what `jess` and `secrets` say to each other (`shared/secrets_contract.py`). | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
-| `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault and its service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
+| `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault, secure fields, the broker and their service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 
 import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` (`secrets`, later `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
 
@@ -269,7 +269,11 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 The `secrets` container is `jess_secrets/`; how its vault, key and service work: [as built](../as-built/backend.md#secrets).
 
 - Its settings are its own (`jess_secrets/settings.py`, `jess_secrets/config/`): run it with `CONFIG_YAML_PATH` naming one of those files.
-- No route answers with a value, and no log line or error holds one: `tests/test_secrets_api.py` checks it.
+- No route answers with a value, and no log line or error holds one: `tests/test_secrets_api.py` and `tests/test_secret_inventory.py` check it.
+- `jess` calls `secrets` through `jess/commands/secrets/client.py` only, with the types of `shared/secrets_contract.py`.
+- A value reaches `secrets` only through a secure field. Its route, `POST /api/secure-fields/{token}`, is `@relayed` (`jess/api/guard.py`): the guard doesn't read its body, and it takes no idempotency key, because its path works once. Never mark another route with it, and never read that body in `jess`.
+- A change to a secret is recorded from its event (`jess/commands/secrets/recording.py`), never where the request is made: a new kind of event is added to the contract, to the vault's outbox and there.
+- A request with a secret goes through `POST /forward`; no other code decrypts one (`Vault.use`).
 - A `Kind`'s value is part of what each secret is encrypted with: never rename one (`jess_secrets/vault.py`).
 
 ## Event loop and Windows

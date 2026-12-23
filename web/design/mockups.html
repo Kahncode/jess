@@ -177,6 +177,8 @@ h3 { font-size: 17px; line-height: 24px; }
 .lines > .line:first-child { border-top: 0; }
 .floating { box-shadow: var(--shadow-popover); }
 .modal { box-shadow: var(--shadow-modal); }
+dialog.modal { margin: auto; color: var(--ink); max-width: min(480px, calc(100% - 32px)); }
+dialog.modal:not([open]) { display: none; }
 .outside { background: var(--paper-sunken); }
 .chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 8px; font-size: 14px; line-height: 20px; background: var(--paper-raised); white-space: nowrap; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--status-idle); flex: none; }

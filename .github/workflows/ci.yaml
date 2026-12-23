@@ -219,19 +219,19 @@ jobs:
           $COMPOSE exec -T api python - <<'EOF'
           import json, urllib.error, urllib.request
 
-          def store(token):
+          def call(token):
               headers = {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {token}"} if token else {})
-              request = urllib.request.Request("http://secrets:8082/secrets", b"{}", headers, method="POST")
+              request = urllib.request.Request("http://secrets:8082/fields", b"{}", headers, method="POST")
               try:
                   with urllib.request.urlopen(request, timeout=5) as response:
                       return response.status
               except urllib.error.HTTPError as error:
                   return error.code
 
-          assert store(None) == 401, "no credential"
-          assert store("not-the-credential") == 401, "a wrong credential"
+          assert call(None) == 401, "no credential"
+          assert call("not-the-credential") == 401, "a wrong credential"
           # Past the credential, to an empty body it refuses
-          assert store(open("/run/secrets/secrets_token").read().strip()) == 422, "the credential"
+          assert call(open("/run/secrets/secrets_token").read().strip()) == 422, "the credential"
           with urllib.request.urlopen("http://secrets:8082/health", timeout=5) as response:
               assert json.load(response)["vault"] == "open"
           EOF

@@ -169,8 +169,9 @@ services:
         limits: {cpus: "0.5", memory: 256M}
     restart: "no"
 
-  # The vault and, later, the broker: every credential (tech §1.2, §6.1). The only container that mounts vault/, and the
-  # key read-only. Reached by Jess on the `secrets` network with the service credential; reaches the internet itself
+  # The vault, secure fields and the broker: every credential (tech §1.2, §6.1). The only container that
+  # mounts vault/, and the key read-only. Reached by Jess on the `secrets` network with the service credential; reaches
+  # the internet itself
   secrets:
     <<: *jess
     command: ["secrets"]

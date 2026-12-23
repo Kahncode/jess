@@ -1,0 +1,117 @@
+"""
+`/api/secrets` and `/api/secure-fields`: the vault's inventory, and the way in for a value (features §18b, tech §6.1).
+
+A value is posted to a secure field, a one-time path the vault opened, as the request's bytes: this passes them on
+unread, outside idempotency keys, which would keep a hash of them. No route answers with a value: Jess has none.
+"""
+
+import contextlib
+from http import HTTPStatus
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Path, Request
+from pydantic import AwareDatetime, BaseModel, ConfigDict
+
+from jess.api.dependencies import Session
+from jess.api.guard import USER_STATE, relayed
+from jess.api.web_app import API_PREFIX
+from jess.api.written import Written
+from jess.commands.secrets.client import InvalidValueError, SecretNotFoundError, SecretsClient
+from jess.commands.secrets.inventory import SecretView, list_secrets, read_secret
+from jess.commands.secrets.recording import record_secret_events
+from jess.db.database import Database
+from jess.db.pause import refuse_while_read_only
+from jess.db.user import require_user
+from shared.secrets_contract import MAX_VALUE_BYTES, VALUE_MEDIA_TYPE, OpenedField, SecretDetails
+
+router = APIRouter(tags=["secrets"])
+_FIELDS = "/secure-fields"
+_REFUSED: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.NOT_FOUND: {"description": "No such secret"},
+    HTTPStatus.SERVICE_UNAVAILABLE: {"description": "The vault doesn't answer, or can't be opened"},
+}
+_VALUE_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {VALUE_MEDIA_TYPE: {"schema": {"type": "string", "format": "binary"}}},
+    }
+}
+Token = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
+
+
+class NewValue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # When the new value stops working, if known
+    expires_at: AwareDatetime | None = None
+
+
+class SecureField(BaseModel):
+    """Where to post the value: once, within `seconds`."""
+
+    path: str
+    seconds: int
+
+    @classmethod
+    def of(cls, field: OpenedField) -> SecureField:
+        return cls(path=f"{API_PREFIX}{_FIELDS}/{field.token}", seconds=field.seconds)
+
+
+def _client(request: Request) -> SecretsClient:
+    return request.app.state.secrets
+
+
+@router.get("/secrets")
+async def get_secrets(session: Session) -> list[SecretView]:
+    """Every secret, the oldest first: what it is, never its value."""
+    return await list_secrets(session)
+
+
+@router.post("/secrets/fields", responses=_REFUSED)
+async def open_field(request: Request, session: Session, body: SecretDetails) -> SecureField:
+    """Open a secure field for a new secret, which is saved once its value is posted there."""
+    return SecureField.of(await _client(request).open_field(await require_user(session), body))
+
+
+@router.post("/secrets/{secret_id}/fields", responses=_REFUSED)
+async def open_replacement(request: Request, session: Session, secret_id: UUID, body: NewValue) -> SecureField:
+    """Open a secure field for a secret's new value. It keeps its connection and its allowed hosts."""
+    user_id = await require_user(session)
+    return SecureField.of(await _client(request).open_replacement(user_id, secret_id, body.expires_at))
+
+
+@router.delete("/secrets/{secret_id}", responses=_REFUSED)
+async def delete_secret(request: Request, session: Session, secret_id: UUID) -> Written[None]:
+    """Delete a secret from the vault. It can't be undone: the change has no `change_set_id` to undo."""
+    client = _client(request)
+    await read_secret(session, secret_id)
+    with contextlib.suppress(SecretNotFoundError):  # deleted already by a request cut short: recorded now
+        await client.delete(await require_user(session), secret_id)
+    await record_secret_events(session, client)
+    return Written(change_set_id=None, value=None)
+
+
+@router.post(f"{_FIELDS}/{{token}}", responses=_REFUSED, openapi_extra=_VALUE_BODY)
+@relayed
+async def save_value(request: Request, token: Token) -> SecretView:
+    """Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value."""
+    # Checked before a byte is read: a JSON body would reach the request's log
+    if request.headers.get("content-type", "").lower() != VALUE_MEDIA_TYPE:
+        raise InvalidValueError
+    content = await _value(request)
+    database: Database = request.app.state.database
+    client = _client(request)
+    async with database.transaction(user_id=request.scope["state"][USER_STATE]) as session:
+        await refuse_while_read_only(session)
+        secret_id = await client.save(token, content)
+        await record_secret_events(session, client)
+        return await read_secret(session, secret_id)
+
+
+async def _value(request: Request) -> bytes:
+    content = bytearray()
+    async for chunk in request.stream():
+        content += chunk
+        if len(content) > MAX_VALUE_BYTES:
+            raise InvalidValueError
+    return bytes(content)

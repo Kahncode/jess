@@ -9,7 +9,10 @@ from uuid import UUID
 import pytest
 
 from jess_secrets.crypto import new_key
-from jess_secrets.vault import DamagedSecretError, Kind, State, Vault, WrongConnectionError
+from jess_secrets.errors import DamagedSecretError, State, WrongConnectionError
+from jess_secrets.vault import Vault
+from shared.secrets_contract import Kind
+from tests.secrets_service import details
 
 USER = UUID("01900000-0000-7000-8000-000000000001")
 OTHER_USER = UUID("01900000-0000-7000-8000-000000000002")
@@ -43,8 +46,8 @@ def test_a_value_moved_to_another_row_or_connection_fails_to_decrypt(
     path: Path, change: str, user: UUID, connection: str
 ) -> None:
     vault = Vault.open(path, new_key())
-    secret_id = vault.store(user=USER, connection="gmail", kind=Kind.OAUTH_TOKEN, value="gmail-token")
-    other = vault.store(user=USER, connection="slack", kind=Kind.BOT_TOKEN, value="slack-token")
+    secret_id = vault.store(user=USER, details=details("gmail", Kind.OAUTH_TOKEN), value="gmail-token")
+    other = vault.store(user=USER, details=details("slack", Kind.BOT_TOKEN), value="slack-token")
     _sql(path, change, {"id": str(secret_id), "other": str(other), "other_user": str(OTHER_USER)})
 
     with pytest.raises(DamagedSecretError):
@@ -53,9 +56,9 @@ def test_a_value_moved_to_another_row_or_connection_fails_to_decrypt(
 
 def test_a_secret_is_used_for_its_own_connection_only(path: Path) -> None:
     vault = Vault.open(path, new_key())
-    secret_id = vault.store(user=USER, connection="gmail", kind=Kind.OAUTH_TOKEN, value="gmail-token")
+    secret_id = vault.store(user=USER, details=details("gmail", Kind.OAUTH_TOKEN), value="gmail-token")
 
-    assert vault.use(secret_id, user=USER, connection="gmail") == "gmail-token"
+    assert vault.use(secret_id, user=USER, connection="gmail").value == "gmail-token"
     with pytest.raises(WrongConnectionError):
         vault.use(secret_id, user=USER, connection="slack")
     with pytest.raises(WrongConnectionError):
@@ -65,7 +68,7 @@ def test_a_secret_is_used_for_its_own_connection_only(path: Path) -> None:
 def test_a_wrong_key_is_a_wrong_key_and_damaged_data_is_damaged(path: Path) -> None:
     key = new_key()
     vault = Vault.open(path, key)
-    secret_id = vault.store(user=USER, connection="gmail", kind=Kind.OAUTH_TOKEN, value="gmail-token")
+    secret_id = vault.store(user=USER, details=details("gmail", Kind.OAUTH_TOKEN), value="gmail-token")
 
     assert Vault.open(path, new_key()).state is State.WRONG_KEY
     # The right key: the vault opens, and the one damaged value says so
@@ -91,7 +94,7 @@ def test_a_wrong_key_is_a_wrong_key_and_damaged_data_is_damaged(path: Path) -> N
 )
 def test_a_damaged_vault_is_reported_as_damaged(path: Path, damage: Callable[[Path], object]) -> None:
     key = new_key()
-    Vault.open(path, key).store(user=USER, connection="gmail", kind=Kind.API_KEY, value="key")
+    Vault.open(path, key).store(user=USER, details=details("gmail", Kind.API_KEY), value="key")
     damage(path)
 
     assert Vault.open(path, key).state is State.DAMAGED

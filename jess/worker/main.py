@@ -1,4 +1,8 @@
-"""The worker: procrastinate's worker on Jess's jobs, with the tick and the loop over wakes beside it, in one process."""
+"""
+The worker: procrastinate's worker on Jess's jobs, in one process with the tick and two loops.
+
+One claims the wakes that come due; the other records what happened to the secrets of the vault.
+"""
 
 import asyncio
 import contextlib
@@ -6,9 +10,11 @@ import contextlib
 from procrastinate import PsycopgConnector
 
 from jess.commands.runs.starting import Restart
+from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database, libpq_url
 from jess.jobs.queue import DATABASE_CONTEXT_KEY, job_app
 from jess.settings import JessSettings
+from jess.worker.secret_events import watch_secret_events
 from jess.worker.tick import WORKER_NAME, tick_forever
 from jess.worker.wakes import claim_pass, utc_now, watch_wakes
 from shared.core.logging import get_logger
@@ -35,6 +41,9 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
     restart = Restart.of(worker, up_since=utc_now())
     tick = asyncio.create_task(tick_forever(database, worker.tick_interval_seconds, worker.heartbeat_path))
     background = [tick]
+    secrets = SecretsClient(settings.secrets)
+    if wait and settings.secrets.url is not None:
+        background.append(asyncio.create_task(watch_secret_events(database, secrets)))
     if wait:
         background.append(asyncio.create_task(watch_wakes(database, libpq_url(settings.database.app_url()), restart)))
     try:
@@ -55,4 +64,5 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+        await secrets.close()
         await database.close()

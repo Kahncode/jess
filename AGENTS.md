@@ -28,7 +28,7 @@ jess/
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
-├── jess_secrets/          the `secrets` container: the encrypted vault and its service, in the image; never imports `jess`
+├── jess_secrets/          the `secrets` container: the encrypted vault, the broker and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests

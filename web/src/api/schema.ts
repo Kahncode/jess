@@ -979,6 +979,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Secrets
+         * @description Every secret, the oldest first: what it is, never its value.
+         */
+        get: operations["get_secrets_api_secrets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/secrets/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Field
+         * @description Open a secure field for a new secret, which is saved once its value is posted there.
+         */
+        post: operations["open_field_api_secrets_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/secrets/{secret_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Secret
+         * @description Delete a secret from the vault. It can't be undone: the change has no `change_set_id` to undo.
+         */
+        delete: operations["delete_secret_api_secrets__secret_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/secrets/{secret_id}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Replacement
+         * @description Open a secure field for a secret's new value. It keeps its connection and its allowed hosts.
+         */
+        post: operations["open_replacement_api_secrets__secret_id__fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/secure-fields/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Value
+         * @description Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value.
+         */
+        post: operations["save_value_api_secure_fields__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -2300,6 +2400,12 @@ export interface components {
             /** Keys */
             keys: string[];
         };
+        /**
+         * Kind
+         * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
+         * @enum {string}
+         */
+        "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key";
         /** LabelListed */
         LabelListed: {
             /**
@@ -2530,6 +2636,11 @@ export interface components {
             /** Title */
             title: string;
             wake?: components["schemas"]["OnCondition"] | null;
+        };
+        /** NewValue */
+        NewValue: {
+            /** Expires At */
+            expires_at?: string | null;
         };
         /** News */
         News: {
@@ -2919,6 +3030,86 @@ export interface components {
              * @enum {string}
              */
             trigger: "wake" | "test_fire";
+        };
+        /**
+         * SecretDetails
+         * @description Everything the inventory holds of a secret but its value and its dates (tech §6.1).
+         */
+        SecretDetails: {
+            /**
+             * Allowed Hosts
+             * @default []
+             */
+            allowed_hosts: string[];
+            /** Connection */
+            connection: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Get Again */
+            get_again: string;
+            kind: components["schemas"]["Kind-Input"];
+            /** Name */
+            name: string;
+            /** Purpose */
+            purpose: string;
+            /**
+             * Scopes
+             * @default []
+             */
+            scopes: string[];
+            /** Space Id */
+            space_id?: string | null;
+            /** Standalone */
+            standalone: boolean;
+        };
+        /** SecretView */
+        SecretView: {
+            /** Allowed Hosts */
+            allowed_hosts: string[];
+            /** Connection */
+            connection: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Get Again */
+            get_again: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["shared__secrets_contract__Kind"];
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /** Purpose */
+            purpose: string;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Scopes */
+            scopes: string[];
+            /** Space Id */
+            space_id: string | null;
+            /** Standalone */
+            standalone: boolean;
+        };
+        /**
+         * SecureField
+         * @description Where to post the value: once, within `seconds`.
+         */
+        SecureField: {
+            /** Path */
+            path: string;
+            /** Seconds */
+            seconds: number;
         };
         /** SeriesView */
         SeriesView: {
@@ -3408,6 +3599,12 @@ export interface components {
          * @enum {string}
          */
         jess__commands__series__engine__Kind: "schedule" | "after_done";
+        /**
+         * Kind
+         * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
+         * @enum {string}
+         */
+        shared__secrets_contract__Kind: "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key";
     };
     responses: never;
     parameters: never;
@@ -5884,6 +6081,216 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_secrets_api_secrets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretView"][];
+                };
+            };
+        };
+    };
+    open_field_api_secrets_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretDetails"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description No such secret */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_secret_api_secrets__secret_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such secret */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_replacement_api_secrets__secret_id__fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewValue"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description No such secret */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_value_api_secure_fields__token__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretView"];
+                };
+            };
+            /** @description No such secret */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

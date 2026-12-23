@@ -76,6 +76,10 @@ The navigation is built from `web/src/screens.ts`, so a screen is listed only on
 
 A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
 
+## Secrets
+
+A key or a login is typed in a `SecretInput` (`web/src/components/field.tsx`) and saved with `saveValue()` (`web/src/lib/secure-field.ts`), which opens a secure field and posts the value to its one-time path. Never put a value in a query, in the saved Inbox, in an answer to a card or in any other request.
+
 ## Adding an onboarding step
 
 The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/routes/setup/steps.ts`, fixed in each release. A milestone that sets something up adds its step there, in the same change, and nothing else: the wizard, its count, Back and Skip, where it continues, Settings, You and the Inbox's card read the list, and none of them names a step.

@@ -21,6 +21,11 @@ export const settingsRoute = createRoute({
 export const settingsPageRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: "/settings/$page",
+  // Connections: the secret open, and whether its new value is asked for
+  validateSearch: (search: Record<string, unknown>): { open?: string; replace?: boolean } => ({
+    ...(typeof search.open === "string" && { open: search.open }),
+    ...(search.replace === true && { replace: true }),
+  }),
   loader: ({ params }) => {
     if (!SETTINGS_PAGES.some((page) => page.id === params.page)) notFound({ throw: true });
   },

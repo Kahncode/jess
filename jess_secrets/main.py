@@ -17,9 +17,10 @@ from pathlib import Path
 from pydantic import SecretStr
 
 from jess_secrets.crypto import new_key
+from jess_secrets.errors import State
 from jess_secrets.key_file import KeyFileError, read_key, write_key
 from jess_secrets.settings import SecretsSettings
-from jess_secrets.vault import State, Vault, has_encrypted_values
+from jess_secrets.vault import Vault, has_encrypted_values
 from shared.core.logging import configure_logging, get_logger
 
 _HEALTH_TIMEOUT_SECONDS = 3

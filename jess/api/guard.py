@@ -10,6 +10,8 @@ The guard of every route under `/api` (tech §1.9, §1.16).
 - **Idempotency:** a signed-in write needs an `Idempotency-Key` (`jess.api.idempotency`). It runs in a transaction the
   guard opens, which the route's `Session` shares: the key and its response commit with the write. An answer of 400 or
   more rolls it back.
+- **Relayed:** a write declared `@relayed` passes its body on unread, a secret's value to the vault. The guard doesn't
+  read it, and it takes no idempotency key, which would store a hash of it: the route applies once by itself.
 
 An address no route matches is left to the router, which answers 404 or 405.
 """
@@ -40,6 +42,7 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 USER_STATE = "user_id"
 WRITE_SESSION_STATE = "write_session"
 _PUBLIC = "__jess_public__"
+_RELAYED = "__jess_relayed__"
 
 
 def public[F: Callable[..., Any]](endpoint: F) -> F:
@@ -50,6 +53,12 @@ def public[F: Callable[..., Any]](endpoint: F) -> F:
 
 def is_public(endpoint: Callable[..., Any] | None) -> bool:
     return getattr(endpoint, _PUBLIC, False)
+
+
+def relayed[F: Callable[..., Any]](endpoint: F) -> F:
+    """Declare a write whose body the guard must not read, a secret's value. Put it below the route's decorator."""
+    setattr(endpoint, _RELAYED, True)
+    return endpoint
 
 
 def _matched_route(scope: Scope) -> RouteContext | None:
@@ -125,14 +134,14 @@ class ApiGuard:
         elif is_public(route.endpoint):
             await self.app(scope, receive, send)
             return
-        elif write:
+        elif write and not getattr(route.endpoint, _RELAYED, False):
             response = await self._write(request, scope, receive)
         else:
-            response = await self._read(request, scope, receive, send)
+            response = await self._pass(request, scope, receive, send)
         if response is not None:
             await response(scope, receive, send)
 
-    async def _read(self, request: Request, scope: Scope, receive: Receive, send: Send) -> Response | None:
+    async def _pass(self, request: Request, scope: Scope, receive: Receive, send: Send) -> Response | None:
         database: Database = scope["app"].state.database
         try:
             async with database.transaction() as session:

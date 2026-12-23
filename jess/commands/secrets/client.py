@@ -1,0 +1,141 @@
+"""
+Jess's calls to the `secrets` container (tech §1.2), with its service credential.
+
+A value only passes through `save`, from the page to `secrets`: it is never parsed, logged, hashed or stored here.
+"""
+
+import asyncio
+from http import HTTPStatus
+from typing import ClassVar
+from uuid import UUID
+
+import httpx2
+from pydantic import AwareDatetime, TypeAdapter
+
+from jess.commands.layer import CommandError, NotFoundError
+from jess.settings import SecretsSettings
+from shared.core.logging import forward_request_id
+from shared.secrets_contract import (
+    VALUE_MEDIA_TYPE,
+    OpenedField,
+    OpenField,
+    OpenReplacement,
+    Saved,
+    SecretDetails,
+    SecretEvent,
+)
+
+_TIMEOUT_SECONDS = 10
+_EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
+
+
+class SecretsUnavailableError(CommandError):
+    status = 503
+    code = "secrets_unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("The vault doesn't answer, so nothing was saved or changed")
+
+
+class VaultCannotOpenError(CommandError):
+    status = 503
+    code = "vault_cannot_open"
+
+    def __init__(self) -> None:
+        super().__init__("The vault can't be opened, so nothing was saved or changed")
+
+
+class SecretNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("No such secret")
+
+
+class FieldClosedError(CommandError):
+    status = 410
+    code = "field_closed"
+
+    def __init__(self) -> None:
+        super().__init__("This field took a value already, or waited too long: open another")
+
+
+class InvalidValueError(CommandError):
+    status = 422
+    code = "invalid_value"
+
+    def __init__(self) -> None:
+        super().__init__("This isn't a key I can save: it is empty, too long or not text")
+
+
+class SecretsClient:
+    _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
+        "vault_cannot_open": VaultCannotOpenError,
+        "not_found": SecretNotFoundError,
+        "field_closed": FieldClosedError,
+        "invalid_value": InvalidValueError,
+    }
+
+    def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+        """`transport`: tests give the service itself."""
+        self._token_file = settings.token_file
+        self._client = httpx2.AsyncClient(
+            base_url=str(settings.url or ""),
+            timeout=_TIMEOUT_SECONDS,
+            trust_env=False,
+            transport=transport,
+            event_hooks={"request": [forward_request_id]},
+        )
+
+    async def close(self) -> None:
+        await self._client.aclose()
+
+    async def open_field(self, user: UUID, secret: SecretDetails) -> OpenedField:
+        body = OpenField(user=user, secret=secret).model_dump_json()
+        return OpenedField.model_validate_json(await self._call("POST", "/fields", body=body))
+
+    async def open_replacement(self, user: UUID, secret_id: UUID, expires_at: AwareDatetime | None) -> OpenedField:
+        body = OpenReplacement(user=user, expires_at=expires_at).model_dump_json()
+        return OpenedField.model_validate_json(await self._call("POST", f"/secrets/{secret_id}/fields", body=body))
+
+    async def save(self, token: str, content: bytes) -> UUID:
+        """Pass a secure field's value on, as it came. The id of the secret it is for."""
+        answer = await self._call("POST", f"/fields/{token}", body=content, media_type=VALUE_MEDIA_TYPE)
+        return Saved.model_validate_json(answer).id
+
+    async def delete(self, user: UUID, secret_id: UUID) -> None:
+        await self._call("DELETE", f"/secrets/{secret_id}?user={user}")
+
+    async def events(self, after: int) -> list[SecretEvent]:
+        return _EVENTS.validate_json(await self._call("GET", f"/events?after={after}"))
+
+    async def forget_events(self, up_to: int) -> None:
+        await self._call("DELETE", f"/events?up_to={up_to}")
+
+    async def _call(
+        self, method: str, path: str, *, body: str | bytes | None = None, media_type: str = "application/json"
+    ) -> bytes:
+        headers = {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
+        try:
+            response = await self._client.request(method, path, content=body, headers=headers)
+        except httpx2.RequestError:
+            raise SecretsUnavailableError from None
+        if response.is_success:
+            return response.content
+        raise self._ERRORS.get(_code(response), SecretsUnavailableError)
+
+    def _token(self) -> str:
+        """The service credential; without it, or the service's address, there is no vault to call."""
+        if self._token_file is None or not self._client.base_url.host:
+            raise SecretsUnavailableError
+        try:
+            return self._token_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            raise SecretsUnavailableError from None
+
+
+def _code(response: httpx2.Response) -> str:
+    if response.status_code == HTTPStatus.UNAUTHORIZED:
+        return ""
+    try:
+        return str(response.json().get("error"))
+    except ValueError, AttributeError:
+        return ""

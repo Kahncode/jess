@@ -91,7 +91,7 @@ Today shows only what must be decided today. Everything else waits under "Can wa
 | Item row | Checkbox, time, name and note, duration. The next open item's time is circled |
 | Fact confidence | Said by you: no mark. Worked out: dashed underline. Claimed by a source: dotted. Always with the words |
 | Week blocks | Google events: their own color as a 20% tint, with normal text. Jess's blocks: a terracotta outline. Travel: hatched. Windows: a faint band. Time off: the whole day sunken |
-| Secret field | Shows when it was saved, and Replace. The value never comes back |
+| Secret field | Shows when it was saved, and Replace. Replace opens a masked field with Save and Leave it. The value never comes back |
 | Chat | Your message on sunken paper, Jess's as plain text. "Show work" is closed |
 | Others | In the gallery: capture review, connections, budget meter, notification, undo, space switcher, chips, timeline graph, stop controls |
 

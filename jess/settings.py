@@ -76,6 +76,14 @@ class DataSettings(Section):
     root: Path | None = None
 
 
+class SecretsSettings(Section):
+    """The `secrets` container (tech §1.2). Without its address and credential, whatever needs a secret is refused."""
+
+    url: HttpUrl | None = None
+    # The file holding the credential Jess calls it with
+    token_file: Path | None = None
+
+
 class JessSettings(Settings):
     database: DatabaseSettings
     api: ApiSettings = ApiSettings()
@@ -83,6 +91,7 @@ class JessSettings(Settings):
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
     data: DataSettings = DataSettings()
+    secrets: SecretsSettings = SecretsSettings()
 
 
 @cache

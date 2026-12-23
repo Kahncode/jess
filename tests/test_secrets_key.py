@@ -11,10 +11,12 @@ from pydantic import SecretStr
 
 from jess_secrets.api import create_app
 from jess_secrets.crypto import new_key
+from jess_secrets.errors import State
 from jess_secrets.key_file import KeyFileError, read_key, write_key
 from jess_secrets.main import create_key, serve
 from jess_secrets.settings import SecretsSettings
-from jess_secrets.vault import Kind, State, Vault
+from jess_secrets.vault import Vault
+from tests.secrets_service import details
 
 USER = UUID("01900000-0000-7000-8000-000000000001")
 
@@ -95,7 +97,7 @@ async def test_the_key_is_made_on_the_first_start_only_and_never_over_stored_val
     assert key is not None
     assert create_key(settings) == 0
     assert read_key(key_file) == key
-    Vault.open(settings.vault.file, key).store(user=USER, connection="openrouter", kind=Kind.API_KEY, value="sk-1")
+    Vault.open(settings.vault.file, key).store(user=USER, details=details("openrouter"), value="sk-1")
 
     key_file.unlink()
     assert create_key(settings) == 0
@@ -105,8 +107,8 @@ async def test_the_key_is_made_on_the_first_start_only_and_never_over_stored_val
     assert vault.state is State.KEY_MISSING
     async with AsyncClient(transport=ASGITransport(create_app(vault, SecretStr("t"))), base_url="http://s") as client:
         health = await client.get("/health")
-        body = {"user": str(USER), "connection": "openrouter", "kind": "api_key", "value": "sk-2"}
-        refused = await client.post("/secrets", headers={"Authorization": "Bearer t"}, json=body)
+        body = {"user": str(USER), "secret": details().model_dump(mode="json")}
+        refused = await client.post("/fields", headers={"Authorization": "Bearer t"}, json=body)
     assert health.json() == {"status": "ok", "vault": "cannot_open", "reason": "key_missing"}
     assert (refused.status_code, refused.json()) == (503, {"error": "vault_cannot_open", "reason": "key_missing"})
 
