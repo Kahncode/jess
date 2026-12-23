@@ -18,6 +18,8 @@ USER = GROUP = "jess"
 ROOT = "root"
 # The official PostgreSQL image's user and group: db/ is theirs (tech §1.14)
 POSTGRES_ID = 999
+# Never copied into a snapshot (tech §1.10)
+VAULT_KEY_FOLDER = "config/vault-key"
 
 
 @dataclass(frozen=True)
@@ -44,7 +46,7 @@ FOLDERS = (
     Spec("vault", USER, GROUP, 0o700),
     Spec("db", POSTGRES_ID, POSTGRES_ID, 0o700, create_only=True),
     Spec("config", ROOT, GROUP, 0o750),
-    Spec("config/vault-key", USER, GROUP, 0o700),
+    Spec(VAULT_KEY_FOLDER, USER, GROUP, 0o700),
     Spec("config/secrets", ROOT, ROOT, 0o700),
     Spec("updates", ROOT, ROOT, 0o700),
 )

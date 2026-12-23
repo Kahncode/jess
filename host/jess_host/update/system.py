@@ -14,7 +14,7 @@ from jess_host.install import host_tools, layout, release, stack
 from jess_host.install.actions import Action, apply_all
 from jess_host.install.machine import InstallError
 from jess_host.install.system import SystemMachine
-from jess_host.update import api, database, folders, registry
+from jess_host.update import api, config_folder, database, folders, registry
 from jess_host.update.context import updates_folder
 from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
 
@@ -163,8 +163,7 @@ class SystemInstance:
         database.check(self._root, path)
 
     def copy_config(self, folder: Path) -> None:
-        # -a keeps each file's owner and mode: the secrets stay root's
-        self._command("cp", "-a", str(self._root / "config"), str(folder))
+        config_folder.copy(self._root, folder, self._command)
 
     # The stack
     def install_release(self, target: Release) -> None:
@@ -180,15 +179,7 @@ class SystemInstance:
         )
 
     def restore_config(self, folder: Path) -> None:
-        """Replace config/ with the snapshot's, by renames: an interruption leaves one of the two, never a mix."""
-        config, incoming, outgoing = (self._root / name for name in ("config", ".config.restoring", ".config.replaced"))
-        shutil.rmtree(incoming, ignore_errors=True)
-        self._command("cp", "-a", str(folder), str(incoming))
-        shutil.rmtree(outgoing, ignore_errors=True)
-        if config.exists():
-            config.rename(outgoing)
-        incoming.rename(config)
-        shutil.rmtree(outgoing, ignore_errors=True)
+        config_folder.restore(self._root, folder, self._command)
 
     def start(self) -> None:
         self._apply([stack.start(self._root)])

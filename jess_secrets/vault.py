@@ -106,7 +106,8 @@ class Vault:
             return cls(path, None, State.KEY_MISSING)
         try:
             state = _check_key(path, key)
-        except sqlite3.DatabaseError:
+        except sqlite3.DatabaseError, OSError:
+            # OSError: a symlink, a folder or a file this user can't read and write in the vault's place
             state = State.DAMAGED
         return cls(path, key, state)
 

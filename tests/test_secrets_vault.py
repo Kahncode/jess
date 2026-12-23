@@ -84,8 +84,10 @@ def test_a_wrong_key_is_a_wrong_key_and_damaged_data_is_damaged(path: Path) -> N
         lambda path: _sql(path, "UPDATE meta SET value = '2' WHERE name = 'version'"),
         # Not a wrong key: this one still decrypts the secret
         lambda path: _sql(path, "UPDATE meta SET value = zeroblob(length(value)) WHERE name = 'key_check'"),
+        lambda path: path.symlink_to(path.rename(path.with_name("moved.db"))),
+        lambda path: (path.unlink(), path.mkdir()),
     ],
-    ids=["not-sqlite", "no-key-check", "another-version", "damaged-key-check"],
+    ids=["not-sqlite", "no-key-check", "another-version", "damaged-key-check", "symlink", "folder"],
 )
 def test_a_damaged_vault_is_reported_as_damaged(path: Path, damage: Callable[[Path], object]) -> None:
     key = new_key()
