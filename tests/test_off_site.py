@@ -69,6 +69,11 @@ class Server:
         at = (NOW - timedelta(minutes=minutes_ago)).timestamp()
         os.utime(file, (at, at))
 
+    def write_settled(self, path: str, text: str) -> None:
+        """Old by any clock: the real service has its own, not `NOW`."""
+        self.write(path, text)
+        os.utime(self.backups / path, (0, 0))
+
 
 @pytest.fixture
 async def server(tmp_path: Path) -> Server:
@@ -191,8 +196,7 @@ async def jess(settings: JessSettings, database: Database, user_id: UUID, tmp_pa
     async with database.transaction(user_id=user_id) as session:
         token = await signed_in_token(session)
     server = Server(tmp_path / "srv jess é")
-    server.write(SENTINEL, "whole")
-    os.utime(server.backups / SENTINEL, (0, 0))  # settled by the service's own clock too
+    server.write_settled(SENTINEL, "whole")
     secrets = service(server.vault, server.bucket, server.backups)
     app = create_app(settings)
     await app.state.secrets.close()
@@ -227,7 +231,7 @@ async def test_a_bucket_is_set_up_then_copied_to_by_itself(
         on = select(Routine.name).where(Routine.name == routine.ROUTINE.name)
         assert (await session.execute(on)).scalar_one_or_none()
 
-        jess.server.write("db/wal_005/02.zst", "more")
+        jess.server.write_settled("db/wal_005/02.zst", "more")
         jess.server.bucket.refuses["PUT"] = refusal(403, "AccessDenied")
         failed = await routine.copy_off_site(session, jess.app.state.secrets)
     assert failed.result is RunResult.FAILED
@@ -259,7 +263,7 @@ async def test_the_bucket_key_is_never_outside_secrets(
         jess.server.bucket.locked = True
         answers.append(await jess.set_up())
         copied = await jess.app.state.secrets.copy_to_bucket(user_id)
-        jess.server.write("db/wal_005/02.zst", "more")
+        jess.server.write_settled("db/wal_005/02.zst", "more")
         jess.server.bucket.refuses["PUT"] = refusal(403, "AccessDenied")
         failed = await jess.app.state.secrets.copy_to_bucket(user_id)
         await record_pass(database, jess.app.state.secrets)
