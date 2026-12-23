@@ -7,9 +7,11 @@ import { DecisionCard } from "@/components/decision";
 import { Fact } from "@/components/fact";
 import { FailureCard } from "@/components/failure";
 import { Field, JessBar, SecretField, SecretInput } from "@/components/field";
+import { GuideResults, SetupGuide } from "@/components/guide";
 import { Markdown } from "@/components/markdown";
 import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
+import { BUCKET_GUIDES } from "@/guides/bucket";
 import { Answerable, Part } from "@/gallery/frame";
 import { DENTIST, EMAIL, FAILED, GIFT, LISBON, WEEKLY } from "@/gallery/data";
 
@@ -88,6 +90,25 @@ export function Fields() {
             onSave={() => Promise.resolve()}
             onClose={ignore}
           />
+        </div>
+      </Part>
+    </>
+  );
+}
+
+const [R2] = BUCKET_GUIDES;
+
+/** A setup guide, and its test in each state. */
+export function Guides() {
+  if (!R2) return null;
+  return (
+    <>
+      <Part name="Setup guide">
+        <SetupGuide guide={R2} values={{ name: "jess-backups", limit: "5 GB" }} onTest={ignore} />
+      </Part>
+      <Part name="Its test: a failure names the step that fixes it">
+        <div className="card">
+          <GuideResults test={R2.test} results={{ write_read: "cannot_write" }} />
         </div>
       </Part>
     </>

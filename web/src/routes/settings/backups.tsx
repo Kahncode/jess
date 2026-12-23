@@ -1,76 +1,135 @@
-// Settings, Backups (setup-backups.js): for now, the recovery kit: its version, whether it is saved, and the command that
-// shows it on the server.
+// Settings, Backups (setup-backups.js): the latest backups, your bucket, the recovery kit and what to run if the server is
+// lost. `?open=bucket` is the bucket's setup (backups-setup.tsx).
 
 import { useQuery } from "@tanstack/react-query";
+import { useRouter, useSearch } from "@tanstack/react-router";
 
 import { Button } from "@/components/button";
 import { Command } from "@/components/command";
-import { Field } from "@/components/field";
-import { Warning } from "@/components/surfaces";
-import type { Formatter } from "@/lib/format";
-import { type Kit, KIT_COMMAND, kitQuery, useCodeForm } from "@/routes/settings/recovery-kit";
+import { SecretField } from "@/components/field";
+import { Line, Lines, Warning } from "@/components/surfaces";
+import {
+  type Backups,
+  backupsQuery,
+  type Bucket,
+  BUCKET_SETUP,
+  inBucketText,
+  onServerText,
+} from "@/routes/settings/backups-data";
+import { BucketSetup } from "@/routes/settings/backups-setup";
+import { secretsQuery } from "@/routes/settings/connections-data";
+import { KitSection } from "@/routes/settings/kit-section";
 import { Section } from "@/routes/settings/section";
 import { useFormat } from "@/shell/format";
+import { settingsQuery } from "@/shell/queries";
 
-/** "Version 3, from Sat 12/12. You checked its code the same day." */
-function savedText(kit: Kit, savedAt: string, format: Formatter): string {
-  const sameDay = format.dayKey(kit.made_at) === format.dayKey(savedAt);
-  return `. You checked its code ${sameDay ? "the same day" : `on ${format.shortDay(savedAt)}`}.`;
-}
-
-function CheckForm() {
-  const { submit, field, refused, busy } = useCodeForm();
+function Latest({ backups }: { backups: Backups }) {
+  const format = useFormat();
+  const { data: settings } = useQuery(settingsQuery);
+  const { bucket } = backups;
   return (
-    <form className="grid gap-3" onSubmit={submit}>
-      <Field label="Check code, from the last line" {...field} />
-      {refused && <Warning>{refused}</Warning>}
-      <div>
-        <Button
-          type="submit"
-          variant="primary"
-          action="confirm"
-          aria-disabled={busy ? true : undefined}
-        >
-          Check the code
-        </Button>
-      </div>
-    </form>
+    <Section title="Latest backups" about="Nothing is sent when nothing changed.">
+      <dl className="facts">
+        <dt>On this server</dt>
+        <dd>{onServerText(format, backups)}</dd>
+        {bucket && (
+          <>
+            <dt>In your bucket</dt>
+            <dd>{inBucketText(format, backups, bucket)}</dd>
+            <dt>Size</dt>
+            <dd>
+              <span className="num">{format.size(bucket.size_bytes)}</span>
+              {settings && (
+                <>
+                  {" of your "}
+                  <span className="num">{settings.backup_limit_gb} GB</span> limit
+                </>
+              )}
+            </dd>
+          </>
+        )}
+      </dl>
+    </Section>
   );
 }
 
-/** Its Recovery kit section. */
-function KitSection() {
+function BucketFacts({ bucket, onSetUp }: { bucket: Bucket; onSetUp: () => void }) {
   const format = useFormat();
-  const { data: kit } = useQuery(kitQuery);
-  if (kit === undefined) return null;
+  const { data: secrets } = useQuery(secretsQuery);
+  const key = secrets?.find((secret) => secret.id === bucket.secret_id);
   return (
-    <Section title="Recovery kit">
-      {kit === null ? (
-        <Warning>
-          My vault doesn&apos;t answer, so I can&apos;t tell which version is current.
-        </Warning>
-      ) : (
-        <p>
-          Version <span className="num">{kit.version}</span>, from {format.shortDay(kit.made_at)}
-          {kit.saved_at ? savedText(kit, kit.saved_at, format) : ". It isn't saved yet."}
-        </p>
+    <>
+      <dl className="facts">
+        <dt>Bucket</dt>
+        <dd>{bucket.name}</dd>
+        <dt>Address</dt>
+        <dd>{bucket.address}</dd>
+      </dl>
+      {key && (
+        <SecretField
+          label="Bucket key"
+          saved={format.date(key.saved_at)}
+          hint="Kept in your vault, and in your recovery kit."
+          onReplace={onSetUp}
+        />
       )}
-      <Command>{KIT_COMMAND}</Command>
-      <p className="muted">
-        {kit && !kit.saved_at
-          ? "Run this on your server and keep the kit in your password manager. "
-          : "Run this on your server to see it again. "}
-        It never comes through this app: it holds the key to your vault.
-      </p>
-      {kit && !kit.saved_at && <CheckForm />}
+      <p className="small muted">I never delete a backup there on my own.</p>
+      <div>
+        <Button action="edit" onClick={onSetUp}>
+          Change the bucket
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function Where({ backups }: { backups: Backups }) {
+  const router = useRouter();
+  const setUp = () => void router.navigate({ href: BUCKET_SETUP });
+  return (
+    <Section title="Where they go">
+      {!backups.vault_answers && (
+        <Warning>My vault doesn&apos;t answer, so I can&apos;t tell where they go.</Warning>
+      )}
+      {backups.vault_answers && !backups.bucket && (
+        <Lines>
+          <Line
+            main="Only on this server"
+            note="Keep a copy of everything in storage you own"
+            end={
+              <Button action="connect" small onClick={setUp}>
+                Set up
+              </Button>
+            }
+          />
+        </Lines>
+      )}
+      {backups.bucket && <BucketFacts bucket={backups.bucket} onSetUp={setUp} />}
     </Section>
   );
 }
 
 export function BackupsSettings() {
+  const { open }: { open?: string } = useSearch({ strict: false });
+  const { data: backups } = useQuery(backupsQuery);
+  if (!backups) return null;
+  if (open === "bucket") return <BucketSetup bucket={backups.bucket} />;
   return (
-    <div className="page">
-      <KitSection />
+    <div className="two">
+      <div className="page">
+        <Latest backups={backups} />
+        <Where backups={backups} />
+      </div>
+      <div className="page">
+        <KitSection />
+        <Section title="If you lose the server">
+          <Command>sudo jess restore</Command>
+          <p className="muted">
+            On a new server, with your recovery kit. You are back in about an hour, with up to an
+            hour of changes lost.
+          </p>
+        </Section>
+      </div>
     </div>
   );
 }

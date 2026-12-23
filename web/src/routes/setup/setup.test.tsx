@@ -6,6 +6,7 @@ import { useStep } from "@/routes/setup/step";
 import { SETUP_STEPS } from "@/routes/setup/steps";
 import { renderAt } from "@/test/app";
 import { fakeEventSource } from "@/test/fakes";
+import { backups, bucket } from "@/test/fake-backups";
 import { kit, KIT_CODE } from "@/test/fake-kit";
 import { fakeOnboarding } from "@/test/fake-onboarding";
 import { space } from "@/test/fake-settings";
@@ -30,7 +31,7 @@ it("leads a fresh Jess from the setup code through each step to the Inbox", asyn
   const jess = fakeOnboarding({ signedIn: false });
   const { router } = renderAt("/");
 
-  expect(await screen.findByText("1 of 4")).toBeInTheDocument();
+  expect(await screen.findByText("1 of 5")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/setup/sign-in");
   fireEvent.change(screen.getByRole("textbox", { name: "Setup code" }), {
     target: { value: "4F7K-29QM" },
@@ -38,7 +39,7 @@ it("leads a fresh Jess from the setup code through each step to the Inbox", asyn
   press("Create a passkey");
 
   const name = await screen.findByRole("textbox", { name: "Name" });
-  expect(screen.getByText("2 of 4")).toBeInTheDocument();
+  expect(screen.getByText("2 of 5")).toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "Time zone, from this device" })).toBeInTheDocument();
   fireEvent.change(name, { target: { value: "Alex" } });
   press("Continue");
@@ -51,10 +52,15 @@ it("leads a fresh Jess from the setup code through each step to the Inbox", asyn
   fireEvent.change(code, { target: { value: KIT_CODE } });
   press("Check the code");
 
-  expect(await screen.findByText("4 of 4")).toBeInTheDocument();
+  expect(await screen.findByText("4 of 5")).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "Money" }));
   press("Health");
   press("Continue");
+
+  // The last step goes on without a bucket: Settings lists it until there is one
+  expect(await screen.findByText("5 of 5")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Set up" })).toBeInTheDocument();
+  press("Open Inbox");
 
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/inbox");
@@ -63,7 +69,10 @@ it("leads a fresh Jess from the setup code through each step to the Inbox", asyn
     ["PATCH /api/settings", expect.objectContaining({ name: "Alex", home_place: null })],
     ["POST /api/recovery-kit/check", KIT_CODE],
     ["PUT /api/onboarding/help", { spaces: ["Work", "Personal"], labels: ["Home", "Money"] }],
-    ["POST /api/onboarding/finish", { keys: ["sign-in", "you", "recovery-kit", "help"] }],
+    [
+      "POST /api/onboarding/finish",
+      { keys: ["sign-in", "you", "recovery-kit", "help", "backups"] },
+    ],
   ]);
 });
 
@@ -74,20 +83,20 @@ it("continues where you stopped, as Jess keeps it, and skips a step for now", as
     kit: SAVED,
   });
   const { router, unmount } = renderAt("/");
-  expect(await screen.findByText("4 of 4")).toBeInTheDocument();
+  expect(await screen.findByText("4 of 5")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/setup/help");
   unmount();
 
   const jess = fakeOnboarding();
   renderAt("/");
-  await screen.findByText("2 of 4");
+  await screen.findByText("2 of 5");
   press("Skip for now");
 
-  expect(await screen.findByText("3 of 4")).toBeInTheDocument();
+  expect(await screen.findByText("3 of 5")).toBeInTheDocument();
   expect(jess.writes).toEqual([["POST /api/onboarding/skip", { key: "you" }]]);
   // Back goes to the step skipped; there is no way back to signing in
   fireEvent.click(await screen.findByRole("button", { name: "Back" }));
-  await screen.findByText("2 of 4");
+  await screen.findByText("2 of 5");
   expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
 });
 
@@ -95,18 +104,19 @@ it("lists a skipped step in Settings until it is done, and goes through it all a
   fakeOnboarding({
     spaces: [space("s1", "Work")],
     kit: SAVED,
+    backups: backups({ bucket: bucket() }),
     progress: { finished_at: "2026-12-20T10:00:00Z", marks: { you: "skipped" } },
   });
   const { router } = renderAt("/settings/you");
 
   expect(await screen.findByText("You skipped this one")).toBeInTheDocument();
   press("Set up");
-  expect(await screen.findByText("2 of 4")).toBeInTheDocument();
+  expect(await screen.findByText("2 of 5")).toBeInTheDocument();
   press("Back");
   await screen.findByText("You skipped this one");
 
   press("Go through it again");
-  await screen.findByText("2 of 4");
+  await screen.findByText("2 of 5");
   expect(router.state.location.pathname).toBe("/setup/you");
 });
 
@@ -148,7 +158,7 @@ it("takes a step a milestone adds, in its place, and asks about it once you fini
   const { unmount } = renderAt("/");
 
   expect(await screen.findByRole("heading", { name: "Do you have a garden?" })).toBeInTheDocument();
-  expect(screen.getByText("4 of 5")).toBeInTheDocument();
+  expect(screen.getByText("4 of 6")).toBeInTheDocument();
   unmount();
 
   // Finished before this release: one card for it, none for the steps done, nor for the kit, which has its own
@@ -157,7 +167,7 @@ it("takes a step a milestone adds, in its place, and asks about it once you fini
     spaces: [space("s1", "Work")],
     progress: {
       finished_at: "2026-12-01T10:00:00Z",
-      marks: { "sign-in": "met", you: "met", help: "met" },
+      marks: { "sign-in": "met", you: "met", help: "met", backups: "met" },
     },
   });
   const { router } = renderAt("/");

@@ -8,7 +8,7 @@ log_level: "debug"
 vault:
   file: ".tmp/jess/vault/vault.db"
   key_file: ".tmp/jess/config/vault-key/master.key"
-  backups: ".tmp/jess/backups/vault"
+  backups: ".tmp/jess/backups"
 
 service:
   token_file: ".tmp/jess/config/secrets/secrets_token"

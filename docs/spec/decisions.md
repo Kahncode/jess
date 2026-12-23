@@ -275,7 +275,7 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* a separate `jess-restore` script; restores run from a container given the Docker socket.
 *Became:* [tech §2.8], the plan's M3.
 
-**D65. Backups talk to the bucket through the S3 API only, never through a provider's own API or SDK.** Any S3-compatible bucket works. Setup checks the lock by trying to delete its fresh test object, which must be refused, and the expiry rule by reading the lifecycle configuration; a bucket that can't answer a check is refused. A test fails on provider-specific code in the backups.
+**D65. Backups talk to the bucket through the S3 API only, never through a provider's own API or SDK.** Any S3-compatible bucket works. Setup checks the lock by trying to delete its fresh test object, which must be refused, and the expiry rule by reading the lifecycle configuration; a bucket that can't answer a check is refused. A test fails on provider-specific code in the backups. **The setup checks are superseded by D74.**
 *Why:* one code path to test and keep, and moving providers is a setup change, not a code change. Checking the lock by its effect works whatever the provider calls it.
 *Rejected:* R2's and B2's own APIs for the lock rules; trusting the setup without checking.
 *Became:* [tech §2.8].
@@ -324,6 +324,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Why:* a full backup reads Postgres's files and acts as its superuser, which `jess`, parsing outside content, must never do. Keeping the official Postgres image leaves one image to sign and verify.
 *Rejected:* a Postgres image of our own with wal-g in it (a second image to release); full backups started by the `jess` worker; a systemd timer on the host (backups would then depend on more than the stack).
 *Became:* [tech §1.2], [tech §2.8].
+
+## Backup bucket setup (23/12/26)
+
+**D74. Setup tests only that Jess can write to the bucket and read from it.** The guides tell you to add the lock rule and no rule that deletes files; Jess checks neither, at setup or later. Supersedes the setup checks of D65; its S3-only rule stays, and Jess still never deletes in the bucket on its own.
+*Why:* backups are set up once, and the user is relied on to follow the guide. Reading the expiry rule needs more than a key limited to the bucket: by Cloudflare's documentation, only an account-wide Admin key can on R2.
+*Rejected:* a second, account-wide key for the test only; saving an account-wide key; dropping R2; asking you to confirm what can't be read.
+*Became:* [tech §2.8], [tech §1.18], the plan's M3.
 
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.

@@ -29,7 +29,7 @@ jess/
 ├── .github/               CI (`ci-ok` is the one required check), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
-├── jess_secrets/          the `secrets` container: the encrypted vault, the broker and their service, in the image; never imports `jess`
+├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the backups' copy to an S3 bucket and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests
@@ -38,6 +38,7 @@ jess/
 ├── brand/pencil/          the generated pencil images, sources of their masks (scripts/pencil_masks.py); never shipped
 ├── web/                   the web app (React PWA), served by the API in the image
 │   ├── src/components/    the component library; its look is src/styles/components.css, its pencil src/pencil/
+│   ├── src/guides/        the setup guides: what to set up outside Jess, as typed data
 │   ├── src/gallery/       the component gallery at /gallery, in development builds only
 │   └── design/            design tokens, the mockups page and its sources, fonts, pencil masks and app icons
 └── docs/

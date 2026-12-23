@@ -18,6 +18,7 @@ from httpx2 import ASGITransport, AsyncClient, Response
 
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE
+from jess.commands.backups import off_site
 from jess.commands.secrets import reconnect
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView
@@ -32,10 +33,11 @@ from jess_secrets.settings import SecretsSettings, ServiceSettings, VaultSetting
 from jess_secrets.vault import Vault
 from shared.secrets_contract import VALUE_MEDIA_TYPE, ForwardRequest, Kind
 from tests.conftest import ADDRESS, signed_in_token, write_headers
+from tests.fake_bucket import BUCKET, FakeBucket
 from tests.secrets_service import HOST, client_of, details, service
 
 GOOD = "sk-good"
-BUCKET = '{"address": "storage.example.com", "name": "jess-backups", "key_id": "K004", "key": "k"}'
+_BUCKET = FakeBucket()
 VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_MEDIA_TYPE}
 
 
@@ -51,6 +53,8 @@ def _files(root: Path) -> SecretsSettings:
 
 
 def _outside(request: httpx2.Request) -> httpx2.Response:
+    if request.url.host == BUCKET.address:
+        return _BUCKET(request)
     return httpx2.Response(200 if request.headers["authorization"] == f"Bearer {GOOD}" else 401)
 
 
@@ -96,7 +100,13 @@ class Jess:
         return await self.api.post(f"/api/secrets/{secret_id}/fields", headers=write_headers(), json={})
 
     async def enter(self, secret_id: UUID, value: str) -> dict[str, Any]:
-        opened = await self.open_field(secret_id)
+        return await self._save(await self.open_field(secret_id), value)
+
+    async def set_up_bucket(self) -> dict[str, Any]:
+        opened = await self.api.post("/api/backups/bucket/fields", headers=write_headers())
+        return await self._save(opened, BUCKET.model_dump_json())
+
+    async def _save(self, opened: Response, value: str) -> dict[str, Any]:
         saved = await self.api.post(opened.json()["path"], headers=VALUE_HEADERS, content=value.encode())
         assert saved.status_code == 200, saved.text
         return saved.json()
@@ -118,7 +128,7 @@ class Jess:
 async def jess(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Jess]:
-    monkeypatch.setattr(reconnect, "TESTS", {"openrouter": _try_key})
+    monkeypatch.setattr(reconnect, "TESTS", {"openrouter": _try_key, "backups": off_site.bucket_works})
     async with database.transaction(user_id=user_id) as session:
         token = await signed_in_token(session)
     app = create_app(settings)
@@ -136,7 +146,9 @@ async def _with_a_wrong_key(jess: Jess) -> tuple[UUID, UUID, bytes]:
     vault = jess.start_secrets()
     key = vault.store(user=jess.user, details=details(), value=GOOD)
     bucket = vault.store(
-        user=jess.user, details=details("backups", Kind.BUCKET_KEY, name="Backup bucket key"), value=BUCKET
+        user=jess.user,
+        details=details("backups", Kind.BUCKET_KEY, name="Backup bucket key"),
+        value=BUCKET.model_dump_json(),
     )
     await jess.look()
     await jess.save_kit(vault)
@@ -180,7 +192,9 @@ async def test_a_vault_that_does_not_answer_lost_nothing(jess: Jess) -> None:
     assert (await jess.api.get("/api/vault")).json() == {"state": "unavailable"}
 
 
-async def test_in_a_new_vault_a_key_is_back_only_once_its_service_takes_it(jess: Jess) -> None:
+async def test_in_a_new_vault_a_key_is_back_only_once_its_service_takes_it(
+    jess: Jess, monkeypatch: pytest.MonkeyPatch
+) -> None:
     key, bucket, _ = await _with_a_wrong_key(jess)
     assert new_vault(jess.files, io.StringIO()) == 0
     vault = jess.start_secrets()
@@ -195,6 +209,9 @@ async def test_in_a_new_vault_a_key_is_back_only_once_its_service_takes_it(jess:
     saved = await jess.enter(key, GOOD)
     # The same secret, for the same places
     assert (saved["id"], saved["allowed_hosts"]) == (str(key), [HOST])
+    with monkeypatch.context() as untested:
+        untested.setattr(reconnect, "TESTS", {})
+        assert (await jess.try_it(key)).json()["error"] == "no_test"
     assert not await jess.ready()
     assert (await jess.try_it(key)).status_code == 200
     await jess.look()
@@ -206,12 +223,13 @@ async def test_in_a_new_vault_a_key_is_back_only_once_its_service_takes_it(jess:
     # The bucket's key is in the kit: a new version to save, though this vault's first was
     await jess.save_kit(vault)
     assert await jess.kit_card() is None
-    await jess.enter(bucket, BUCKET)
+    saved = await jess.set_up_bucket()
     await jess.look()
     assert await jess.kit_card() is not None
-    # Nothing tests it: it is never taken for back
-    untested = await jess.try_it(bucket)
-    assert (untested.json()["error"], await jess.ready("backups")) == ("no_test", False)
+    # The same secret, for where the bucket is now; its setup tested it, so it is back at once
+    assert (saved["id"], saved["allowed_hosts"]) == (str(bucket), [BUCKET.address])
+    assert await jess.states() == {"OpenRouter key": "back", "Backup bucket key": "back"}
+    assert await jess.ready("backups")
 
 
 async def test_the_new_vaults_kit_is_asked_for_though_the_old_ones_was_saved(jess: Jess) -> None:

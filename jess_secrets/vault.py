@@ -52,7 +52,7 @@ KEY_CHECK = b"the jess vault key"
 
 class Vault:
     def __init__(self, path: Path, key: bytes | None, state: State) -> None:
-        self._path = path
+        self.path = path
         self._key = key if state is State.OPEN else None
         self.state = state
 
@@ -68,8 +68,21 @@ class Vault:
             state = State.DAMAGED
         return cls(path, key, state)
 
-    def store(self, *, user: UUID, details: SecretDetails, value: str, secret_id: UUID | None = None) -> UUID:
-        """Add a secret. `secret_id`: the one it had in a vault that was lost; never one this vault holds."""
+    def store(
+        self,
+        *,
+        user: UUID,
+        details: SecretDetails,
+        value: str,
+        secret_id: UUID | None = None,
+        instead_of: UUID | None = None,
+    ) -> UUID:
+        """
+        Add a secret.
+
+        `secret_id`: the one it had in a vault that was lost; never one this vault holds. `instead_of`: one deleted in
+        the same transaction, whose place it takes.
+        """
         key = self._open_key()
         secret_id, now = secret_id or uuid7(), now_text()
         if details.kind is Kind.BUCKET_KEY:
@@ -77,7 +90,9 @@ class Vault:
         content = Secret(value, frozenset(details.allowed_hosts)).content()
         associated = secret_data(VAULT_VERSION, user, details.connection, secret_id, details.kind)
         nonce, ciphertext = seal(key, content, associated)
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
+            if instead_of is not None:
+                _delete(db, instead_of, user, now)
             if db.execute("SELECT 1 FROM secrets WHERE id = ?", (str(secret_id),)).fetchone():
                 raise SecretHeldError
             db.execute(
@@ -91,7 +106,7 @@ class Vault:
     def replace(self, secret_id: UUID, value: str, *, user: UUID, expires_at: AwareDatetime | None = None) -> None:
         """A new value for the secret, bound as it was, for the same hosts, under a new nonce."""
         key, now = self._open_key(), now_text()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             row = owned_row(db, secret_id, user)
             if row.kind == Kind.BUCKET_KEY:
                 kit.bucket_of(value)
@@ -107,16 +122,19 @@ class Vault:
     def delete(self, secret_id: UUID, *, user: UUID) -> None:
         self._open_key()
         now = now_text()
-        with transaction(self._path) as db:
-            row = owned_row(db, secret_id, user)
-            db.execute("DELETE FROM secrets WHERE id = ?", (str(secret_id),))
-            events.write_event(db, user=user, secret_id=secret_id, at=now, happened=Removed())
-            _kit_follows(db, row.kind, now)
+        with transaction(self.path) as db:
+            _kit_follows(db, _delete(db, secret_id, user, now), now)
+
+    def ids(self, user: UUID, kind: Kind) -> list[UUID]:
+        """The user's secrets of a kind, the oldest first."""
+        self._open_key()
+        with transaction(self.path) as db:
+            return [row.id for row in all_rows(db) if (row.user, row.kind) == (user, kind)]
 
     def use(self, secret_id: UUID, *, user: UUID, connection: str) -> Secret:
         """The secret, for its own connection only. The broker's: its value never leaves `secrets` but to its hosts."""
         key = self._open_key()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             row = read_row(db, secret_id)
         if (row.user, row.connection) != (user, connection):
             raise WrongConnectionError
@@ -125,31 +143,31 @@ class Vault:
     def record_use(self, secret_id: UUID, *, connection: str, run: UUID | None, host: str) -> None:
         """Write a use down, before it happens: nothing is sent when it can't be."""
         happened: Happened = Used(connection=connection, run=run, host=host)
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             user = read_row(db, secret_id).user
             events.write_event(db, user=user, secret_id=secret_id, at=now_text(), happened=happened)
 
     def held(self, user: UUID) -> list[Held]:
         """The user's secrets in the vault: which, and when each was last saved."""
         self._open_key()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             rows = db.execute("SELECT id, updated_at FROM secrets WHERE user_id = ? ORDER BY id", (str(user),))
             return [Held(id=UUID(secret_id), saved_at=saved_at) for secret_id, saved_at in rows]
 
     def events(self, after: int) -> list[SecretEvent]:
         self._open_key()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             return events.read_events(db, after)
 
     def forget_events(self, up_to: int) -> None:
         self._open_key()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             events.forget_events(db, up_to)
 
     def write_snapshot(self, path: Path) -> None:
         """A copy of the whole vault, still encrypted, as it is at one moment even while values are written (tech §2.8)."""
         key = self._open_key()
-        copy_file(self._path, path)
+        copy_file(self.path, path)
         if (state := Vault.open(path, key).state) is not State.OPEN:
             msg = f"the snapshot can't be opened: {state}"
             raise sqlite3.DatabaseError(msg)
@@ -157,18 +175,18 @@ class Vault:
     def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it was saved: never what it holds."""
         self._open_key()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             return kit.read(db)
 
     def check_code(self, code: str) -> RecoveryKit:
         self._open_key()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             return kit.check(db, code, now_text())
 
     def write_kit(self, last: str) -> str:
         """The kit itself, master key included: for `python -m jess secrets recovery-kit` alone, never for a route."""
         key = self._open_key()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             buckets = [row for row in all_rows(db) if row.kind == Kind.BUCKET_KEY]
             bucket = kit.bucket_of(buckets[-1].unsealed(key).value) if buckets else None
             return kit.write(db, key, bucket, last, now_text())
@@ -178,13 +196,21 @@ class Vault:
 
     def check_owner(self, secret_id: UUID, user: UUID) -> None:
         self._open_key()
-        with transaction(self._path) as db:
+        with transaction(self.path) as db:
             owned_row(db, secret_id, user)
 
     def _open_key(self) -> bytes:
         if self._key is None:
             raise VaultClosedError(self.state)
         return self._key
+
+
+def _delete(db: sqlite3.Connection, secret_id: UUID, user: UUID, now: str) -> str:
+    """Delete a secret of the user's. Its kind."""
+    row = owned_row(db, secret_id, user)
+    db.execute("DELETE FROM secrets WHERE id = ?", (str(secret_id),))
+    events.write_event(db, user=user, secret_id=secret_id, at=now, happened=Removed())
+    return row.kind
 
 
 def _kit_follows(db: sqlite3.Connection, kind: str, now: str) -> None:

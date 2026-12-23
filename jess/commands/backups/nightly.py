@@ -10,24 +10,19 @@ import asyncio
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.read import database_backups
 from jess.commands.layer import CommandError
 from jess.commands.runs.registry import Need, Outcome, Routine, RunResult, register_routine
-from jess.commands.runs.starting import try_routine
 from jess.commands.secrets.client import SecretsClient
 from jess.data_repo import DataRepo, DataRepoError
-from jess.db.time_models import Run
 from jess.settings import JessSettings, get_settings
 from shared.backups import nightly_file
 
 AT = time(3, tzinfo=UTC)
 # A night's full backup, and time to make up for one missed while the server was off
 FULL_BACKUP_WITHIN = timedelta(hours=36)
-# Between two first tries, while none worked
-TRY_AGAIN = timedelta(minutes=5)
 
 
 def next_night(after: datetime) -> datetime:
@@ -103,22 +98,3 @@ ROUTINE = register_routine(
         needs=(Need(what="the backups folder", present=_has_folders),),
     )
 )
-
-
-async def try_first_backup(session: AsyncSession, now: datetime) -> bool:
-    """
-    Try the routine if it never worked, which turns it on once it does. Return whether it worked already.
-
-    Turned off afterwards, it stays off: only a routine that never worked is tried.
-    """
-    tries = select(
-        func.count().filter(Run.result.is_not(None), Run.result != RunResult.FAILED.value),
-        func.count().filter(Run.status == "running"),
-        func.max(Run.started_at),
-    ).where(Run.routine == ROUTINE.name)
-    worked, running, last = (await session.execute(tries)).one()
-    if worked:
-        return True
-    if not running and (last is None or last <= now - TRY_AGAIN):
-        await try_routine(session, ROUTINE.name)
-    return False

@@ -21,7 +21,7 @@
     'A backup failed': { key: 'backup', group: 'Today', ic: 'warn', title: 'Backups to your bucket failed twice', gist: 'Last one today 10:00', right: '15:00', main: failed,
       context: part('What happened', facts([['Failing since', 'Today 11:00'], ['Tried', '2 times, last at 12:00'], ['Last one there', 'Today 10:00'], ['Next try', '15:00, then every hour']])) + part('Also', '<p class="muted" data-from="fixed">The heartbeat service has emailed you too.</p>') + work('PUT jess-backups/db/0000000100000002 403 AccessDenied') },
     'Backups near the limit': { key: 'prune', group: 'This week', ic: 'trash', title: 'Delete old backups', gist: '4.6 GB of 5 GB', right: '', main: prune,
-      context: part('Why', facts([['Limit you set', '<span class="num">5 GB</span>'], ['Grows by', 'About <span class="num">90 MB</span> a week']])) + part('Not deleted', '<p class="muted" data-from="fixed">Backups from the last 30 days: the bucket refuses to delete them, whoever asks.</p>') },
+      context: part('Why', facts([['Limit you set', '<span class="num">5 GB</span>'], ['Grows by', 'About <span class="num">90 MB</span> a week']])) + part('Not deleted', '<p class="muted" data-from="fixed">Backups from the last 30 days: the lock rule of your bucket keeps them.</p>') },
   });
   Object.assign(LINES, {
     'Check the code': ['Kit version 3 is saved'], 'Delete them': ['Deleting 318 old backups'], "Don't delete": ['Kept. I ask again at 5 GB.'],

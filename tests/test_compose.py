@@ -56,7 +56,7 @@ def test_only_secrets_mounts_the_vault_and_its_key(services: dict[str, dict[str,
     }
     assert holders == {
         "secrets-key": {("vault", True), ("config/vault-key", False)},
-        "secrets": {("vault", False), ("config/vault-key", True), ("backups/vault", False)},
+        "secrets": {("vault", False), ("config/vault-key", True), ("backups", True), ("backups/vault", False)},
         "secrets-rotate": {("vault", False), ("config/vault-key", False)},
     }
     for one_shot in ("secrets-key", "secrets-rotate"):

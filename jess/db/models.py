@@ -167,6 +167,7 @@ class UserSettings(Base):
         CheckConstraint("length(time_zone) BETWEEN 1 AND 64", name="time_zone"),
         CheckConstraint("region_override ~ '^[A-Z]{2}$'", name="region_override"),
         CheckConstraint("update_mode IN ('auto', 'ask')", name="update_mode"),
+        CheckConstraint("backup_limit_gb > 0", name="backup_limit_gb"),
     )
 
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
@@ -181,6 +182,8 @@ class UserSettings(Base):
     update_mode: Mapped[str] = mapped_column(Text)
     # Keys shown on buttons, on a computer
     keys_shown: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    # The backups' size in the bucket to be warned at
+    backup_limit_gb: Mapped[int] = mapped_column(Integer, server_default=text("5"))
 
 
 class Shortcut(Base):

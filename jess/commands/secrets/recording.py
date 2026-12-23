@@ -81,7 +81,9 @@ async def _record(session: AsyncSession, event: SecretEvent) -> None:
 
 async def _add(session: AsyncSession, event: SecretEvent, added: Added, *, known: bool) -> None:
     if known:  # a secret the vault had lost, under its own id (`jess.commands.secrets.reconnect`)
-        again = {"saved_at": event.at, "expires_at": added.secret.expires_at}
+        # The backup bucket may be another one now, elsewhere
+        places = {"allowed_hosts": added.secret.allowed_hosts, "get_again": added.secret.get_again}
+        again = {"saved_at": event.at, "expires_at": added.secret.expires_at, **places}
         await session.execute(update(SecretRow).where(SecretRow.id == event.secret_id).values(**again))
         return
     values = added.secret.model_dump()

@@ -3,6 +3,7 @@
 // with the first one (M4): until then no such line has a button.
 
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { api, send } from "@/api/client";
@@ -11,6 +12,7 @@ import { Command } from "@/components/command";
 import { SecretInput } from "@/components/field";
 import { Dot, Line, Lines, Warning } from "@/components/surfaces";
 import { saveValue } from "@/lib/secure-field";
+import { BUCKET_SETUP } from "@/routes/settings/backups-data";
 import {
   isWaiting,
   REFUSED,
@@ -70,10 +72,17 @@ function StartAgain() {
 }
 
 function ToBringBack({ secret }: { secret: Secret }) {
+  const router = useRouter();
   const [entering, setEntering] = useState(false);
   const { data: vault } = useQuery(vaultQuery);
   const { refused, bringBack } = useBringBack(secret);
   const signsIn = secret.kind === "oauth_token";
+  // A bucket is tested before it is saved: its setup takes the key, and brings it back
+  const isBucket = secret.kind === "bucket_key";
+  const enter = () => {
+    if (isBucket && vault?.state !== "cannot_open") void router.navigate({ href: BUCKET_SETUP });
+    else setEntering(!entering);
+  };
   return (
     <>
       <Line
@@ -86,9 +95,7 @@ function ToBringBack({ secret }: { secret: Secret }) {
               action="connect"
               aria-expanded={entering}
               aria-label={`Enter the key: ${secret.name}`}
-              onClick={() => {
-                setEntering(!entering);
-              }}
+              onClick={enter}
             >
               Enter the key
             </Button>
@@ -96,7 +103,7 @@ function ToBringBack({ secret }: { secret: Secret }) {
         }
       />
       {entering && vault?.state === "cannot_open" && <StartAgain />}
-      {entering && vault && vault.state !== "cannot_open" && (
+      {entering && !isBucket && vault && vault.state !== "cannot_open" && (
         <div className="pb-3">
           <SecretInput
             label={`New ${secret.name}`}

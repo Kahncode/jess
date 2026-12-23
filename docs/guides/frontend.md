@@ -31,6 +31,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
+| `web/src/guides/` | The setup guides: what a guide is (`guide.ts`), one file per thing to set up, and all of them (`all.ts`) ([below](#adding-a-setup-guide)) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
 | `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
@@ -104,6 +105,18 @@ A feature worth trying gets a `Feature` in `FEATURES`, beside it: its id, the ca
 
 **Test it** through the router with `fakeOnboarding` of `web/src/test/fake-onboarding.ts`; `web/src/routes/setup/setup.test.tsx` adds a step to the list in a test and finds it in the wizard and on the card.
 
+## Adding a setup guide
+
+A setup guide is for what the user makes on someone else's site: a bucket, a key, an app (features §18c, [tech §5.6](../spec/technical/05-connectors.md)). It is plain data, and `SetupGuide` draws every one.
+
+1. **Define it** in `web/src/guides/`, as a `Guide` (`guide.ts`), and add it to `GUIDES` in `all.ts`. Providers of one thing share their fields and test, and differ in their steps: see `bucket.ts`.
+2. **Steps:** one action each, a verb first, with the page to open linked in the sentence (`{ text, href }`). Take the address from the provider's own documentation, HTTPS, and open it before you commit. A value to take there goes in `copy`; what to bring back, in `fields`, with `secret` for a key.
+3. **The test:** a line for each check once it passed, and for each problem the API can answer, its words and the number of the step that fixes it, which its note names. The types refuse a problem left out. What can't be tested says why (`none`).
+4. **The screen** shows `<SetupGuide guide values onTest />` and, once tested, `<GuideResults test results />`. The secret typed is given to `onTest` and is in no state: send it with `saveValue` ([Secrets](#secrets)), then call `clear`, `onTest`'s second argument, once it is saved. Until then its field keeps it, so a failed test is tried again without typing.
+5. **Show it** in the gallery when it uses something no other guide does.
+
+`guides.test.ts` checks every guide: no image, links in HTTPS and never to a code host, and each problem naming a step that exists. Instructions live in the guide, beside the fields they fill, never in a page elsewhere.
+
 ## Shortcuts
 
 Screens name actions, never keys: `useShortcut("next", () => …)` (`web/src/shell/shortcut-registry.ts`) runs while the component is shown; the newest registration of an action wins. The actions and their default keys are `DEFAULT_KEYS` in `web/src/shell/keys.ts`; a new action gets its default there, unique. The user's own keys come from the settings (`shortcuts`) and win over the defaults. A letter matches the key's printed letter, a digit the digit row's place (so `1` needs no Shift on AZERTY), and a letter of another script falls back to the key's place. Nothing fires while typing in a field or with Ctrl, Alt or Cmd, and Enter on a focused button or link presses it rather than firing a shortcut. A button shows its key with `useShortcutKey(action)`, in a `<kbd>`, which a phone hides, and so does the frame when Settings turns keys on buttons off (`keys_shown`): only hidden, so a screen may still find a button by its key. Shortcuts register when the component commits, so a key pressed as soon as it shows already works.
@@ -124,7 +137,7 @@ Every change writes `change_sets` too, so a query on Activity says `["change_set
 
 ## Formats
 
-The formatter, `web/src/lib/format.ts`, is the only code that writes a date, time or amount (D49): ESLint refuses `Intl` and `toLocale…String` anywhere else. In a screen, `useFormat()` (`web/src/shell/format.tsx`) gives it in the browser's language, or `en-<region>` with the region override: `format.time(at)`, `format.day(at)` (Today, Yesterday, the weekday, `Tue 22/12`, `14/01/27`), `format.when(at)`, `format.ago(at)`, `format.amount(value, "EUR")`, `format.firstDayOfWeek()`. The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
+The formatter, `web/src/lib/format.ts`, is the only code that writes a date, time or amount (D49): ESLint refuses `Intl` and `toLocale…String` anywhere else. In a screen, `useFormat()` (`web/src/shell/format.tsx`) gives it in the browser's language, or `en-<region>` with the region override: `format.time(at)`, `format.day(at)` (Today, Yesterday, the weekday, `Tue 22/12`, `14/01/27`), `format.when(at)`, `format.ago(at)`, `format.amount(value, "EUR")`, `format.size(bytes)` (`1.2 GB`, 1000 at a time), `format.firstDayOfWeek()`. The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
 
 ## The undo line and the space switcher
 

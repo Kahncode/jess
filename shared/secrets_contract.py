@@ -54,6 +54,8 @@ def _text(max_length: int) -> StringConstraints:
 
 
 Line = Annotated[str, _text(200)]
+# It goes into a header as it is: visible ASCII only
+KeyText = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[\x21-\x7e]{1,500}$")]
 Expiry = Annotated[AwareDatetime, Field(ge=datetime(2000, 1, 1, tzinfo=UTC), lt=datetime(9999, 1, 1, tzinfo=UTC))]
 
 
@@ -160,10 +162,68 @@ class Bucket(_Data):
     The recovery kit holds it whole: the key alone doesn't say where the backups are.
     """
 
-    address: Line
+    # The host of its S3 API, a port with it only when it isn't HTTPS's own
+    address: Host
     name: Line
-    key_id: Line
-    key: Line
+    key_id: KeyText
+    key: KeyText
+
+
+class BucketProblem(StrEnum):
+    """What the setup's test found wrong with a bucket. The app's guide names the step that fixes each (tech §5.6)."""
+
+    NO_ANSWER = "no_answer"
+    WRONG_KEY = "wrong_key"
+    NO_BUCKET = "no_bucket"
+    CANNOT_WRITE = "cannot_write"
+    CANNOT_READ = "cannot_read"
+
+
+class BucketTest(_Data):
+    """The check of a bucket, None once passed (tech §2.8). One that passed is saved, and no other."""
+
+    write_read: BucketProblem | None
+
+    @property
+    def passed(self) -> bool:
+        return self.write_read is None
+
+
+class OpenBucket(_Data):
+    """
+    A secure field for the backup bucket, tested before it is saved; it takes the place of the one there was.
+
+    `id`: of the one the inventory knows and the vault lost.
+    """
+
+    user: UUID
+    id: UUID | None = None
+
+
+class CopyProblem(StrEnum):
+    """Why the last copy to the bucket stopped."""
+
+    # The bucket refuses the key, or what is sent
+    REFUSED = "refused"
+    NO_ANSWER = "no_answer"
+    # A file of the local backups can't be read, or the copy's own state can't be kept
+    LOCAL = "local"
+
+
+class BucketView(_Data):
+    """The bucket, never its key, and what reached it."""
+
+    secret_id: UUID
+    address: str
+    name: str
+    # When everything settled on this server was last there; None: not once yet
+    copied_at: AwareDatetime | None
+    # What Jess put there, all of it
+    size_bytes: int
+    # The copy is under way
+    copying: bool
+    # The last copy's, None once one worked
+    problem: CopyProblem | None
 
 
 class RecoveryKit(_Data):

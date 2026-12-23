@@ -43,6 +43,8 @@ Locale = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{
 Region = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 Action = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")]
 Key = Annotated[str, StringConstraints(min_length=1, max_length=32)]
+BackupLimit = Annotated[int, Field(ge=1, le=1_000_000)]
+DEFAULT_BACKUP_LIMIT_GB = 5
 
 _LABELS = {
     "name": "name",
@@ -54,6 +56,7 @@ _LABELS = {
     "update_mode": "updates",
     "shortcuts": "shortcuts",
     "keys_shown": "keys on buttons",
+    "backup_limit_gb": "limit for your backups' size",
 }
 
 
@@ -72,6 +75,8 @@ class SettingsView(BaseModel):
     shortcuts: dict[str, str] = Field(default_factory=dict)
     # Keys shown on buttons, on a computer
     keys_shown: bool = True
+    # The size of the backups in your bucket to be warned at, in GB of 1000 MB, as storage is sold (tech §2.8)
+    backup_limit_gb: int = DEFAULT_BACKUP_LIMIT_GB
 
 
 async def read_settings(session: AsyncSession) -> SettingsView:
@@ -96,6 +101,7 @@ class ChangeSettings(Command[SettingsView]):
     update_mode: UpdateMode = UpdateMode.AUTO
     shortcuts: dict[Action, Key] = Field(default_factory=dict)
     keys_shown: bool = True
+    backup_limit_gb: BackupLimit = DEFAULT_BACKUP_LIMIT_GB
 
     @field_validator("shortcuts")
     @classmethod
@@ -130,6 +136,7 @@ class ChangeSettings(Command[SettingsView]):
             theme_enabled=False,
             update_mode=UpdateMode.ASK,
             keys_shown=False,
+            backup_limit_gb=20,
             # inbox.open goes, items.new takes its key, items.done is new
             shortcuts={"items.new": "i", "items.done": "d"},
         )

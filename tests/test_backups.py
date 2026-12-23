@@ -48,7 +48,7 @@ class Server:
         self.secrets = self.client()
 
     def client(self) -> SecretsClient:
-        return client_of(service(self.vault, backups=self.root / "backups" / "vault"), self.root)
+        return client_of(service(self.vault, backups=self.root / "backups"), self.root)
 
     def full_backup_ended(self, at: datetime) -> None:
         ending = self.root / "backups/db/basebackups_005/base_000000010000000000000002_backup_stop_sentinel.json"
@@ -202,12 +202,13 @@ async def test_the_nightly_backup_goes_on_by_itself_once_one_worked(
     await run_worker(settings, wait=False, install_signal_handlers=False)
 
     assert await tries() == (2, 1)
-    assert await first_backup_pass(database, now + timedelta(minutes=12))
+    # Turned on, it is never tried again; the pass goes on, for the bucket there may be one day
+    assert not await first_backup_pass(database, now + timedelta(minutes=12))
     assert await tries() == (2, 1)
 
 
 async def test_settings_reads_when_the_last_local_backup_was(server: Server, api: AsyncClient) -> None:
-    assert (await api.get("/api/backups")).json() == {"on_server_at": None}
+    assert (await api.get("/api/backups")).json()["on_server_at"] is None
 
     server.full_backup_ended(NOW)
 

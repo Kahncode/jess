@@ -63,6 +63,12 @@ def needs_secret(connection: str, what: str) -> Need:
     return Need(what=what, present=present)
 
 
+async def lost_secret(session: AsyncSession, connection: str) -> UUID | None:
+    """The connection's secret that waits to be back, for a setup of its own to bring it back under its id."""
+    statement = select(SecretRow.id).where(SecretRow.connection == connection, _WAITING).order_by(SecretRow.id).limit(1)
+    return (await session.execute(statement)).scalar_one_or_none()
+
+
 async def follow_vault(session: AsyncSession, client: SecretsClient) -> bool:
     """Record what happened in the vault, then mark what it lost. Whether it opens; raises when it doesn't answer."""
     # Before the vault is asked: a secret added meanwhile is never taken for a lost one

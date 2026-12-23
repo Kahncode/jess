@@ -1,0 +1,166 @@
+"""
+The off-site copy (tech §2.8, D63): what changed in `backups/` since the last one, sent to your bucket.
+
+- **It never deletes there, and never writes over anything.** A file that changed after it was sent, such as a second
+  snapshot in a night, goes beside the first, under its name and its content's hash: a locked bucket keeps both.
+- **Nothing changed, nothing sent:** each file's size and time are kept once it is there (`off_site_state`). A file not
+  known is looked for in the bucket first, so a lost state sends nothing again.
+- **In the order the files were written**, and it stops at the first that fails: a full backup's last file, which says it
+  is whole, is never there before the others. A file still being written waits for the next copy.
+- **One at a time.** A copy goes on after the request that asked for it: the first one may take hours.
+"""
+
+import asyncio
+import contextlib
+import os
+import sqlite3
+import stat
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from pathlib import Path
+from uuid import UUID
+
+import httpx2
+from starlette.concurrency import run_in_threadpool
+
+from jess_secrets.bucket import CONNECTION, SavedBucket, read_bucket
+from jess_secrets.off_site_state import State
+from jess_secrets.s3 import BACKUPS_PREFIX, S3, Content, S3Error
+from jess_secrets.vault import Vault
+from shared.core.logging import get_logger
+from shared.secrets_contract import BucketView, CopyProblem
+
+# A file changed more recently may still be written
+SETTLED = timedelta(minutes=1)
+# How long a request waits for the copy it asked for: `jess` waits longer for the answer
+WAIT_SECONDS = 25
+
+
+@dataclass(frozen=True)
+class LocalFile:
+    path: str
+    size: int
+    changed: int
+
+
+class OffSite:
+    def __init__(
+        self,
+        vault: Vault,
+        client: httpx2.AsyncClient,
+        backups: Path,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._vault = vault
+        self._client = client
+        self._backups = backups
+        self._clock = clock
+        self._copying: asyncio.Task[None] | None = None
+
+    async def copy(self, user: UUID) -> BucketView:
+        """Start a copy, unless one is under way, and wait for it a while. How the bucket stands then."""
+        saved = await run_in_threadpool(read_bucket, self._vault, user)
+        if self._copying is None or self._copying.done():
+            self._copying = asyncio.create_task(self._copy(saved))
+        await asyncio.wait({self._copying}, timeout=WAIT_SECONDS)
+        return await self.view(user)
+
+    async def view(self, user: UUID) -> BucketView:
+        saved = await run_in_threadpool(read_bucket, self._vault, user)
+        progress = await run_in_threadpool(self._state(saved).read)
+        return BucketView(
+            secret_id=saved.secret_id,
+            address=saved.bucket.address,
+            name=saved.bucket.name,
+            copied_at=progress.copied_at,
+            size_bytes=progress.size or 0,
+            copying=self._copying is not None and not self._copying.done(),
+            problem=progress.problem,
+        )
+
+    async def stop(self) -> None:
+        if self._copying is not None:
+            self._copying.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._copying
+
+    def _state(self, saved: SavedBucket) -> State:
+        return State(self._vault.path.with_name("off-site.db"), f"{saved.bucket.address}/{saved.bucket.name}")
+
+    async def _copy(self, saved: SavedBucket) -> None:
+        state = self._state(saved)
+        try:
+            await self._send_changes(saved, state)
+        except Exception as error:  # noqa: BLE001 - whatever stopped it, it must show
+            problem = _problem(error)
+            # Never the error's own words but for S3's status and code: they may quote what was sent
+            why = str(error) if isinstance(error, S3Error) else type(error).__name__
+            get_logger().error("The copy to the bucket stopped", problem=problem, error=why)
+            with contextlib.suppress(OSError, sqlite3.Error):
+                await run_in_threadpool(state.failed, problem)
+
+    async def _send_changes(self, saved: SavedBucket, state: State) -> None:
+        started = self._clock()
+        known = await run_in_threadpool(state.start)
+        files = await run_in_threadpool(_settled, self._backups, started - SETTLED)
+        changed = [file for file in files if known.get(file.path) != (file.size, file.changed)]
+        if changed:
+            await run_in_threadpool(
+                self._vault.record_use, saved.secret_id, connection=CONNECTION, run=None, host=saved.bucket.address
+            )
+            s3 = S3(saved.bucket, self._client)
+            if (await run_in_threadpool(state.read)).size is None:
+                await run_in_threadpool(state.set_size, await s3.size(BACKUPS_PREFIX))
+            for file in changed:
+                await self._send(s3, state, file)
+        gone = {path for path in known if not (self._backups / path).exists()}
+        await run_in_threadpool(state.forget, gone)
+        await run_in_threadpool(state.done, started)
+        get_logger().info("Copied the backups to the bucket", files=len(changed))
+
+    async def _send(self, s3: S3, state: State, file: LocalFile) -> None:
+        path = self._backups / file.path
+        try:
+            content = await run_in_threadpool(Content.of, path)
+            now = await run_in_threadpool(path.stat)
+        except FileNotFoundError:
+            return  # an old backup, deleted meanwhile
+        if (now.st_size, now.st_mtime_ns) != (file.size, file.changed) or content.size != file.size:
+            return  # changed meanwhile: the next copy takes it
+        key, etag = f"{BACKUPS_PREFIX}{file.path}", content.md5.hex()
+        there = await s3.etag(key)
+        if there is not None and there != etag:
+            key = f"{key}.{etag}"
+            there = await s3.etag(key)
+        if there is None:
+            await s3.put(key, content)
+        await run_in_threadpool(state.add, file.path, file.size, file.changed, sent=there is None)
+
+
+def _settled(folder: Path, before: datetime) -> list[LocalFile]:
+    """The files of the local backups, the oldest first: never one half written, a link or a folder."""
+
+    def stop(error: OSError) -> None:
+        raise error
+
+    found: list[LocalFile] = []
+    for root, _, names in os.walk(folder, onerror=stop):
+        for name in names:
+            path = Path(root, name)
+            try:
+                now = path.lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(now.st_mode) and not name.startswith(".") and now.st_mtime <= before.timestamp():
+                found.append(LocalFile(path.relative_to(folder).as_posix(), now.st_size, now.st_mtime_ns))
+    return sorted(found, key=lambda file: (file.changed, file.path))
+
+
+def _problem(error: Exception) -> CopyProblem:
+    if not isinstance(error, S3Error):
+        return CopyProblem.LOCAL
+    if error.status is None or error.status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+        return CopyProblem.NO_ANSWER
+    return CopyProblem.REFUSED

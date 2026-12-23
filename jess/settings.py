@@ -77,12 +77,14 @@ class DataSettings(Section):
 
 
 class BackupsSettings(Section):
-    """The local backups' folders, in `backups/` (tech §2.8). None, as in development: Jess makes no backup."""
+    """The local backups' folders, in `backups/`, None as in development: Jess makes no backup; and the off-site copy (tech §2.8)."""
 
     # The data folder's nightly bundles, which the worker writes
     data: Path | None = None
     # The database's, which `backups` and PostgreSQL write: Jess only reads when the last one was
     database: Path | None = None
+    # How often `secrets` copies what changed to your bucket: every hour, from 15 minutes to a day
+    off_site_every_minutes: int = Field(default=60, ge=15, le=1440)
 
 
 class SecretsSettings(Section):

@@ -86,7 +86,7 @@ async def test_a_field_closes_after_its_time(vault: Vault) -> None:
     now[0] = FIELD_SECONDS
 
     with pytest.raises(FieldClosedError):
-        fields.save(opened.token, b"sk-late")
+        fields.take(opened.token, b"sk-late")
 
 
 async def test_another_users_secret_is_not_found(client: AsyncClient, vault: Vault) -> None:
