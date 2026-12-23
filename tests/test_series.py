@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands import Actor, execute, undo
 from jess.commands.items.create import example_item
 from jess.commands.items.lifecycle import Complete
-from jess.commands.runs.starting import claim_due_wakes
+from jess.commands.runs.starting import Restart, claim_due_wakes
 from jess.commands.series import clock
 from jess.commands.series.commands import AfterDone, OnSchedule, SetRepeat
 from jess.commands.series.engine import IfMissed, NoTimeZoneError, ZoneMode
@@ -21,7 +21,7 @@ from jess.commands.series.rules import Unit
 from jess.commands.settings import ChangeSettings
 from jess.db.database import Database
 from jess.db.series_models import Occurrence
-from jess.settings import JessSettings
+from jess.settings import JessSettings, WorkerSettings
 from jess.worker.main import run_worker
 from tests.conftest import write_headers
 from tests.items import run
@@ -94,7 +94,7 @@ async def test_a_missed_one_stays_open_unless_it_may_be_skipped_once_the_next_co
     # Sunday 17/01, after 10:00 in Paris: the wakes of 10/01 and 17/01 are due, and run as the worker runs them
     now.at = datetime(2027, 1, 17, 9, 30, tzinfo=UTC)
     async with database.transaction(user_id=user_id) as session:
-        assert await claim_due_wakes(session, now.at) == 2
+        assert await claim_due_wakes(session, now.at, Restart.of(WorkerSettings(), up_since=now.at)) == 2
     await run_worker(settings, wait=False, install_signal_handlers=False)
 
     async with database.transaction(user_id=user_id) as session:

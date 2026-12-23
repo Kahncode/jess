@@ -6,25 +6,38 @@ Starting runs (tech §3.1): claiming due wakes, test-firing a routine, and findi
 - An open occurrence's wake (`jess.db.series_models`) queues the job that brings its series up to date, and goes.
 - A test-fire records a run the same way, with no wake: the run turns the routine on when it works.
 - A run whose job ended without recording a result (interrupted by an update, a stopped worker) is marked
-  interrupted, and its wake is due again. What a late wake then does is the late-wake rules' (§3.4).
+  interrupted, and its wake is due again.
+- A wake that came due while Jess was offline is a catch-up (§3.4, `jess.commands.runs.late`): within its late limit
+  it runs once, late, for the latest of its times; past it, it is missed, and joins the one missed card
+  (`jess.commands.runs.missed`). It never does both.
+- The gentle restart (§3.1): at most `catch_ups_at_once` catch-ups run at once, and the wakes of routines that call a
+  model start only once the worker has been up `model_wakes_after_start_seconds`. A run that ends moves its wake on,
+  which wakes the loop, so a catch-up held back starts as soon as one ends.
 
 The worker's loop (`jess.worker.wakes`) calls them, in a transaction under the update pause.
 """
 
 import uuid
-from datetime import datetime
-from typing import Literal
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal, Self
 from uuid import UUID
 
-from sqlalchemy import delete, func, insert, select, text, update
+from sqlalchemy import Row, Select, delete, func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.runs.cards import home_zone
+from jess.commands.runs.late import ALWAYS, chosen_limit, late_before, latest_time
+from jess.commands.runs.missed import Missed, record_missed
+from jess.commands.runs.registry import ROUTINES
 from jess.commands.runs.routines import registered
 from jess.commands.runs.running import run_routine
 from jess.commands.series.occurrences import occurrence_came
 from jess.db.time_models import Routine, Run, Wake
 from jess.db.user import require_user
 from jess.jobs import defer
+from jess.settings import WorkerSettings
 
 # The most wakes one pass claims: the loop claims again at once when it took that many
 CLAIM_BATCH = 50
@@ -43,8 +56,27 @@ _ENDED_WITHOUT_RESULT = text("""
 """)
 
 
+@dataclass(frozen=True)
+class Restart:
+    """The gentle restart (tech §3.1): when the worker came up, and what it holds back after."""
+
+    up_since: datetime
+    # Before this, the wakes of routines that call a model aren't claimed
+    models_from: datetime
+    catch_ups_at_once: int
+
+    @classmethod
+    def of(cls, worker: WorkerSettings, up_since: datetime) -> Self:
+        models_from = up_since + timedelta(seconds=worker.model_wakes_after_start_seconds)
+        return cls(up_since=up_since, models_from=models_from, catch_ups_at_once=worker.catch_ups_at_once)
+
+
 async def start_run(
-    session: AsyncSession, routine: str, trigger: Literal["wake", "test_fire"], wake_id: UUID | None = None
+    session: AsyncSession,
+    routine: str,
+    trigger: Literal["wake", "test_fire"],
+    wake_id: UUID | None = None,
+    late_for: datetime | None = None,
 ) -> UUID:
     """Record a run of the routine and queue its job, in the session's transaction. Return the run's id."""
     run_id = uuid.uuid7()
@@ -59,6 +91,7 @@ async def start_run(
             wake_id=wake_id,
             job_id=job_id,
             status="running",
+            late_for=late_for,
         )
     )
     return run_id
@@ -86,25 +119,81 @@ async def _claim_occurrences(session: AsyncSession, now: datetime, limit: int) -
     return len(due)
 
 
-async def claim_due_wakes(session: AsyncSession, now: datetime) -> int:
-    """
-    Claim the wakes due at `now`, at most `CLAIM_BATCH`. Return how many.
-
-    A routine's gets its run and its job; an occurrence's, the job that brings its series up to date.
-    """
-    statement = (
-        select(Wake.id, Routine.name)
+def _due_routines(now: datetime, held: Sequence[str]) -> Select[UUID, datetime, str, bool, timedelta | None]:
+    return (
+        select(Wake.id, Wake.due_at, Routine.name, Routine.late_limit_set, Routine.late_limit)
         .join(Routine, Routine.id == Wake.routine_id)
-        .where(Wake.run_id.is_(None), Wake.due_at <= now)
+        .where(Wake.run_id.is_(None), Wake.due_at <= now, Routine.name.not_in(held))
         .order_by(Wake.due_at)
         .limit(CLAIM_BATCH)
         .with_for_update(of=Wake, skip_locked=True)
     )
-    due = (await session.execute(statement)).all()
-    for wake_id, routine in due:
-        run_id = await start_run(session, routine, "wake", wake_id)
-        await session.execute(update(Wake).where(Wake.id == wake_id).values(run_id=run_id))
-    return len(due) + await _claim_occurrences(session, now, CLAIM_BATCH - len(due))
+
+
+async def _claim(session: AsyncSession, wake_id: UUID, routine: str, late_for: datetime | None = None) -> None:
+    run_id = await start_run(session, routine, "wake", wake_id, late_for)
+    await session.execute(update(Wake).where(Wake.id == wake_id).values(run_id=run_id))
+
+
+async def _move_on(session: AsyncSession, wake_id: UUID, routine: str, now: datetime) -> None:
+    """A missed wake: at the routine's next time after now, or gone when it has none."""
+    registered_routine = ROUTINES.get(routine)
+    due_at = registered_routine.next_time(now) if registered_routine else None
+    if due_at is None or due_at <= now:
+        await session.execute(delete(Wake).where(Wake.id == wake_id))
+    else:
+        await session.execute(update(Wake).where(Wake.id == wake_id).values(due_at=due_at))
+
+
+async def _catch_up(
+    session: AsyncSession,
+    now: datetime,
+    late: Sequence[Row[UUID, datetime, str, bool, timedelta | None]],
+    slots: int,
+) -> int:
+    """Run the late wakes within their limit, as many as there are slots, and miss the others. Return how many."""
+    zone = await home_zone(session)
+    missed: list[Missed] = []
+    claimed = 0
+    for wake_id, due_at, name, limit_set, within in late:
+        routine = ROUTINES.get(name)
+        latest = latest_time(routine.next_time, due_at, now) if routine else due_at
+        limit = chosen_limit(routine.late_limit if routine else ALWAYS, is_set=limit_set, within=within)
+        deadline = limit.deadline(latest, zone)
+        if deadline is not None and now > deadline:
+            await _move_on(session, wake_id, name, now)
+            missed.append(Missed(wake_id=wake_id, routine=name, late_for=latest))
+        elif claimed < slots:  # otherwise held back until a catch-up ends
+            await _claim(session, wake_id, name, late_for=latest)
+            claimed += 1
+    if missed:
+        await record_missed(session, missed)
+    return claimed + len(missed)
+
+
+async def _catch_ups_running(session: AsyncSession) -> int:
+    statement = select(func.count()).select_from(Run).where(Run.status == "running", Run.late_for.is_not(None))
+    return (await session.execute(statement)).scalar_one()
+
+
+async def claim_due_wakes(session: AsyncSession, now: datetime, restart: Restart) -> int:
+    """
+    Claim the wakes due at `now`, at most `CLAIM_BATCH` on time and as many late. Return how many it took.
+
+    A routine's on time gets its run and its job; a late one, the same within its late limit and while there is room
+    for a catch-up, or its place in the missed card past it. An occurrence's gets the job that brings its series up
+    to date.
+    """
+    held = [] if now >= restart.models_from else [name for name, routine in ROUTINES.items() if routine.calls_model]
+    before = late_before(now, restart.up_since)
+    on_time = (await session.execute(_due_routines(now, held).where(Wake.due_at >= before))).all()
+    for wake_id, _, name, _, _ in on_time:
+        await _claim(session, wake_id, name)
+    taken = len(on_time)
+    if late := (await session.execute(_due_routines(now, held).where(Wake.due_at < before))).all():
+        slots = restart.catch_ups_at_once - await _catch_ups_running(session)
+        taken += await _catch_up(session, now, late, slots)
+    return taken + await _claim_occurrences(session, now, CLAIM_BATCH)
 
 
 async def recover_interrupted(session: AsyncSession) -> list[UUID]:
@@ -115,6 +204,7 @@ async def recover_interrupted(session: AsyncSession) -> list[UUID]:
     return interrupted
 
 
-async def next_due(session: AsyncSession) -> datetime | None:
-    """When the next wake not claimed is due."""
-    return (await session.execute(select(func.min(Wake.due_at)).where(Wake.run_id.is_(None)))).scalar_one()
+async def next_due(session: AsyncSession, now: datetime) -> datetime | None:
+    """When the next wake not claimed is due, after `now`: those due already were claimed, or are held back."""
+    statement = select(func.min(Wake.due_at)).where(Wake.run_id.is_(None), Wake.due_at > now)
+    return (await session.execute(statement)).scalar_one()

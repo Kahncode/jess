@@ -81,7 +81,7 @@ def as_markdown(text: str | None) -> str | None:
     return text or None
 
 
-async def _zone(session: AsyncSession) -> ZoneInfo:
+async def home_zone(session: AsyncSession) -> ZoneInfo:
     return ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
 
 
@@ -91,12 +91,12 @@ def _day(at: datetime) -> str:
 
 async def day(session: AsyncSession, at: datetime) -> str:
     """The day, in the user's home time zone: "Mon 14/12"."""
-    return _day(at.astimezone(await _zone(session)))
+    return _day(at.astimezone(await home_zone(session)))
 
 
 async def when(session: AsyncSession, at: datetime) -> str:
     """The time, in the user's home time zone: "14:00" today, "Tue 15/12 14:00" another day."""
-    zone = await _zone(session)
+    zone = await home_zone(session)
     local = at.astimezone(zone)
     if local.date() == (await database_now(session)).astimezone(zone).date():
         return f"{local:%H:%M}"

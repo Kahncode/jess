@@ -14,6 +14,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.runs.late import ALWAYS, LateLimit
 from jess.db.time_models import ROUTINE_NAME, ROUTINE_NAME_LENGTH
 
 RoutineName = Annotated[str, StringConstraints(pattern=ROUTINE_NAME, max_length=ROUTINE_NAME_LENGTH)]
@@ -80,6 +81,10 @@ class Routine:
     needs: tuple[Need, ...] = ()
     # What it reads: when each has a marker, all unchanged since a run that worked, the run is skipped
     sources: tuple[Source, ...] = ()
+    # How long after its time it's still useful, when Jess was offline then (tech §3.4): past it, it is missed
+    late_limit: LateLimit = ALWAYS
+    # Its run calls a model (from M6): after a restart, it starts only once the worker has been up a while
+    calls_model: bool = False
 
 
 ROUTINES: dict[str, Routine] = {}
