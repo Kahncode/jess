@@ -10,6 +10,9 @@ An approval's kind builds the whole card from the real action, the exact command
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.decisions.beside import Beside
 from jess.commands.decisions.templates import (
     ApproveAnswer,
     ApprovePayload,
@@ -33,6 +36,14 @@ class DecisionKind(ABC):
     @abstractmethod
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         """The command the answer runs, in the answer's change set; None when the answer itself is all."""
+
+    async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:  # noqa: ARG002
+        """The line the answer shows, with Undo, in place of its command's summary; None: that summary."""
+        return None
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:  # noqa: ARG002
+        """What the Inbox shows beside the card; None: nothing of its kind."""
+        return None
 
 
 class ApprovalKind(DecisionKind):

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.effects import close, run_answer
+from jess.commands.decisions.kinds import get_kind
 from jess.commands.decisions.templates import Answer, answer_error
 from jess.commands.decisions.views import (
     DecisionState,
@@ -63,7 +64,8 @@ class AnswerDecision(Command[Answered]):
             raise InvalidAnswerError(error)
         done = await run_answer(session, row, self.answer, await database_now(session))
         await close(session, row, DecisionState.ANSWERED, self.answer)
-        summary = done.summary if done is not None else f"Answered: {card.payload.title}"
+        said = await get_kind(row.kind).said(session, card, self.answer)
+        summary = said or (done.summary if done is not None else f"Answered: {card.payload.title}")
         space_id = done.space_id if done is not None else await item_space(session, row.item_id)
         answered = Answered(card=card_view(row, await database_now(session)), summary=summary)
         return Done(summary, answered, space_id=space_id)

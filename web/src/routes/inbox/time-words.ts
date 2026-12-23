@@ -1,0 +1,89 @@
+// The words of the cards the time engine raises (daily-1-reminders.js; voice: Offline and late, Repeats and
+// reminders, Failures): a reminder, on time or late, what was missed while Jess was offline, a routine that keeps
+// failing. Written here from the typed card and what sits beside it, never from its text.
+
+import type { IconName } from "@/components/actions";
+import type { Formatter } from "@/lib/format";
+import type { Card } from "@/routes/inbox/data";
+
+export const REMINDER = "reminders.due";
+export const MISSED = "runs.missed";
+export const FAILED = "runs.failed";
+
+type Beside = NonNullable<Card["beside"]>;
+export type BesideOf<K extends Beside["kind"]> = Extract<Beside, { kind: K }>;
+
+/** What sits beside the card, when it is of this kind. */
+export function besideOf<K extends Beside["kind"]>(card: Card, kind: K): BesideOf<K> | undefined {
+  const beside = card.beside;
+  return beside?.kind === kind ? (beside as BesideOf<K>) : undefined;
+}
+
+const RELATIVE = new Set(["Today", "Tomorrow", "Yesterday"]);
+
+function spokenDay(format: Formatter, at: string): string {
+  const day = format.day(at);
+  return RELATIVE.has(day) ? day.toLowerCase() : day;
+}
+
+/** "14:30" today, "Tue 22/12 14:30" another day. */
+export function timeOrWhen(format: Formatter, at: string): string {
+  return format.day(at) === "Today" ? format.time(at) : format.when(at);
+}
+
+/** After "You asked for": "today 14:30", "Thursday 16:30". */
+function spokenWhen(format: Formatter, at: string): string {
+  return `${spokenDay(format, at)} ${format.time(at)}`;
+}
+
+/** After a comma: "at 12:00" today, "tomorrow at 12:00" another day. */
+function spokenAt(format: Formatter, at: string): string {
+  const time = format.time(at);
+  return format.day(at) === "Today" ? `at ${time}` : `${spokenDay(format, at)} at ${time}`;
+}
+
+/** The line under a card's answers, for the kinds that have their own; undefined for the others. */
+export function footOf(
+  card: Card,
+  soon: boolean,
+  format: Formatter,
+): { text: string; soon?: boolean } | undefined {
+  if (card.kind === REMINDER && card.decide_by)
+    return { text: `You asked for ${spokenWhen(format, card.decide_by)}`, soon };
+  if (card.kind === MISSED && card.expires_at) {
+    const several = (besideOf(card, "missed")?.things.length ?? 2) > 1;
+    return {
+      text: `No answer means I skip ${several ? "them" : "it"}, ${spokenAt(format, card.expires_at)}`,
+    };
+  }
+  return undefined;
+}
+
+/** The line under a card's title in the list, for the kinds that have their own. */
+export function gistOf(card: Card, format: Formatter): string | undefined {
+  const reminder = besideOf(card, "reminder");
+  if (reminder?.late_until) return `For ${timeOrWhen(format, reminder.due_at)}. I was offline`;
+  const missed = besideOf(card, "missed");
+  if (missed)
+    return missed.things
+      .map((thing, i) =>
+        i ? thing.name.charAt(0).toLowerCase() + thing.name.slice(1) : thing.name,
+      )
+      .join(", ");
+  const failure = besideOf(card, "failure");
+  if (failure?.next_at) return `Next try ${spokenAt(format, failure.next_at)}`;
+  return undefined;
+}
+
+/** The icon of a card in the list, for the kinds that have their own. */
+export function iconOf(card: Card): IconName | undefined {
+  if (card.kind === REMINDER) return "bell";
+  if (card.kind === MISSED) return "history";
+  if (card.kind === FAILED) return "warn";
+  return undefined;
+}
+
+/** A card whose time in the list is when it goes on by itself, not a time to look now: no amber dot. */
+export function quiet(card: Card): boolean {
+  return card.kind === MISSED || card.kind === FAILED;
+}

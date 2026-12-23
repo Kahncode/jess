@@ -93,7 +93,7 @@ class Reminder(Base):
 
     `last_for` is the moment it last arrived for, and `occurrence_id` the open occurrence it was for (a plain
     reference: an occurrence may go), which Done finishes. `snoozed_until` is set by In an hour and Tomorrow, and
-    cleared when it arrives again.
+    cleared when it arrives again. `late_until` is set when it last arrived late: Jess was offline until then.
     """
 
     __tablename__ = "reminders"
@@ -114,4 +114,5 @@ class Reminder(Base):
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     occurrence_id: Mapped[UUID | None] = mapped_column(Uuid)
+    late_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()

@@ -5,6 +5,8 @@ Its options are Done, In an hour and Tomorrow:
 
 - Done finishes the item, or, on a repeating one, the occurrence it came for, and only that one.
 - In an hour and Tomorrow (at 09:00, in the home zone) set it again; when it comes then, it is the same reminder.
+
+Beside it in the Inbox: its task, when you set the reminder, and when it came late, until when Jess was offline.
 """
 
 from datetime import timedelta
@@ -15,10 +17,11 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.words import at_moment, zone
+from jess.commands.decisions.beside import Beside, ReminderBeside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionView
-from jess.commands.items.common import ItemView, Status, get_item, view
+from jess.commands.items.common import ItemView, Preset, Status, get_item, view
 from jess.commands.items.lifecycle import Complete
 from jess.commands.layer import Command, Done
 from jess.commands.reminders.commands import KIND
@@ -28,6 +31,7 @@ from jess.commands.reminders.views import MORNING, ReminderView, reminder_view
 from jess.commands.series import clock
 from jess.commands.series.engine import OccurrenceStatus, finish
 from jess.commands.series.rules import comes_at
+from jess.db.models import Item
 from jess.db.reminder_models import Reminder
 from jess.db.series_models import Occurrence
 
@@ -99,6 +103,26 @@ class SnoozeReminder(Command[ReminderView]):
         return cls(reminder_id=(await example_at(session)).id, until=TOMORROW)
 
 
+async def _project(session: AsyncSession, parent_id: UUID | None) -> str | None:
+    """The title of the project the item is in, the nearest one up its parents; None: on its own."""
+    seen: set[UUID] = set()
+    while parent_id is not None and parent_id not in seen:
+        seen.add(parent_id)
+        row = (
+            await session.execute(select(Item.title, Item.preset, Item.parent_id).where(Item.id == parent_id))
+        ).first()
+        if row is None:
+            return None
+        if row.preset == Preset.PROJECT:
+            return row.title
+        parent_id = row.parent_id
+    return None
+
+
+def _reminder_id(card: DecisionView) -> UUID:
+    return UUID(card.matter_key.removeprefix(f"{KIND}:"))
+
+
 class ReminderCard(DecisionKind):
     name = KIND
     template = Template.CHOOSE
@@ -106,11 +130,25 @@ class ReminderCard(DecisionKind):
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         if not isinstance(answer, ChooseAnswer) or card.item_id is None:
             return None
-        reminder_id = UUID(card.matter_key.removeprefix(f"{KIND}:"))
+        reminder_id = _reminder_id(card)
         if answer.option == DONE:
             return FinishReminded(reminder_id=reminder_id, item_id=card.item_id)
         later: Later = IN_AN_HOUR if answer.option == IN_AN_HOUR else TOMORROW
         return SnoozeReminder(reminder_id=reminder_id, until=later)
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:
+        reminder = await session.get(Reminder, _reminder_id(card))
+        item = None if reminder is None else await session.get(Item, reminder.item_id)
+        if reminder is None or item is None or card.decide_by is None:
+            return None
+        return ReminderBeside(
+            item_id=item.id,
+            project=await _project(session, item.parent_id),
+            estimate_min=item.estimate_min,
+            set_at=reminder.created_at,
+            due_at=card.decide_by,
+            late_until=reminder.late_until,
+        )
 
 
 register_kind(ReminderCard())

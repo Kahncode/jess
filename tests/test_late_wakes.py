@@ -143,7 +143,7 @@ async def test_what_one_outage_misses_is_one_card_that_expires_to_skip(
     await claim_pass(database, now, restarted(now))
 
     ((card_id, state, version, title, _),) = cards(migrated_database)
-    assert (state, version, title.startswith("Missed 3 things while I was offline, from ")) == ("open", 2, True)
+    assert (state, version, title) == ("open", 2, "Missed 3 things while I was offline")
     with migrated_database.owner_connection() as connection:  # its expiry comes
         connection.execute("ALTER TABLE decisions DISABLE TRIGGER USER")
         connection.execute("UPDATE decisions SET expires_at = now() - interval '1 second'")

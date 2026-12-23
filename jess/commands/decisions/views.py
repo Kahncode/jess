@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.beside import Beside
 from jess.commands.decisions.templates import ANSWER, PAYLOAD, Answer, Payload, Template, expiry_answer
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.settings import read_settings
@@ -45,6 +46,8 @@ class DecisionView(BaseModel):
     # An answer names the version it answers: one to a card that changed since is refused
     version: int
     created_at: datetime
+    # What the Inbox shows beside it, for the kinds that have one; read with the Inbox only
+    beside: Beside | None = None
 
 
 class Inbox(BaseModel):

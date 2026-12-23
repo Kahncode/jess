@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.specs import ItemStatusIs, OnCondition
 from jess.commands.decisions.answering import AnswerDecision
+from jess.commands.decisions.beside import ReminderBeside
+from jess.commands.decisions.inbox import read_inbox_beside
 from jess.commands.decisions.templates import ChooseAnswer
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Preset, Status
@@ -109,6 +111,11 @@ async def test_a_reminder_due_while_jess_was_offline_arrives_once_saying_so(jess
     await jess.runs_at(back + timedelta(minutes=1))
 
     assert lines(await jess.cards()) == [("Call the bank", "You asked for 14:30. I was offline until 16:05.")]
+    async with jess.database.transaction(user_id=jess.user_id) as session:
+        inbox = await read_inbox_beside(session)
+    (beside,) = [card.beside for card in inbox.today + inbox.this_week + inbox.no_rush]
+    assert isinstance(beside, ReminderBeside)
+    assert (beside.due_at, beside.late_until) == (AT_1430, back)
 
 
 @pytest.mark.parametrize(

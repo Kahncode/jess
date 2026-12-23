@@ -6,6 +6,9 @@ Three kinds, each answered with Try it now, which runs the routine now (`routine
 - `runs.failed`: a failure that lasts, one card per signature, matter `runs.failed:<routine>:<signature>`.
 - `runs.blocked`: what the routine needs is missing, matter `runs.blocked:<routine>`.
 - `runs.needs_you`: a run said it needs you, matter `runs.needs_you:<routine>`.
+
+Try it now says "Trying the invoice check now"; Stop reminding me on a failure says until when. Beside a failure in the
+Inbox: since when it fails, how often it was tried, its next try and the technical reason (`failing`).
 """
 
 from datetime import datetime
@@ -15,12 +18,14 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.beside import Beside
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.runs.failing import failure_beside
 from jess.commands.runs.registry import RoutineName
 from jess.commands.runs.routines import EXAMPLE, RunRoutineNow, label
 from jess.commands.settings import read_settings
@@ -51,9 +56,23 @@ class RoutineCard(DecisionKind):
             return RunRoutineNow(name=card.matter_key.split(":")[1])
         return None  # stop reminding me, or done: closing the card is all
 
+    async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:  # noqa: ARG002
+        if isinstance(answer, ChooseAnswer) and answer.option == TRY_NOW:
+            return f"Trying {label(card.matter_key.split(':')[1], capital=False)} now"
+        return None
+
 
 class RoutineFailed(RoutineCard):
     name = FAILED
+
+    async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:
+        if isinstance(answer, ChooseAnswer) and answer.option == STOP:
+            return "I won't remind you about this until it works, or fails another way."
+        return await super().said(session, card, answer)
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:
+        _, routine, signature = card.matter_key.split(":", 2)
+        return await failure_beside(session, routine, signature)
 
 
 class RoutineBlocked(RoutineCard):
