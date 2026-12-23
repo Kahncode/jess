@@ -17,7 +17,7 @@ class VaultSettings(Section):
     file: Path
     # The master key, in its own folder of config/, mounted read-only (tech §6.1)
     key_file: Path
-    # The vault's nightly snapshots, in backups/ (tech §2.8)
+    # The local backups (tech §2.8): the vault's snapshots go to vault/ in it, and the bucket gets all of it
     backups: Path
 
 

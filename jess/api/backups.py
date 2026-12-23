@@ -1,15 +1,36 @@
-"""`/api/backups`: the latest backups, for Settings, Backups (setup-backups.js)."""
+"""`/api/backups`: the latest backups and your bucket, for Settings, Backups, and the bucket's secure field (tech §2.8)."""
+
+from http import HTTPStatus
+from typing import Any
 
 from fastapi import APIRouter, Request
 
 from jess.api.dependencies import Session
+from jess.api.secrets import SecureField
 from jess.commands.backups.read import BackupsView, read_backups
+from jess.commands.secrets.client import SecretsClient
+from jess.db.user import require_user
 from jess.settings import JessSettings
 
 router = APIRouter(prefix="/backups", tags=["backups"])
+_REFUSED: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.SERVICE_UNAVAILABLE: {"description": "The vault doesn't answer, or can't be opened"},
+}
 
 
 @router.get("")
 async def get_backups(request: Request, session: Session) -> BackupsView:
     settings: JessSettings = request.app.state.settings
-    return await read_backups(session, settings.backups)
+    return await read_backups(session, settings.backups, request.app.state.secrets)
+
+
+@router.post("/bucket/fields", responses=_REFUSED)
+async def open_bucket_field(request: Request, session: Session) -> SecureField:
+    """
+    Open a secure field for the backup bucket: its address, name, key ID and key, as one JSON value (`Bucket`).
+
+    It is tested before it is saved, in place of the one there was: a bucket that fails answers `bucket_refused`, with
+    the `test`.
+    """
+    client: SecretsClient = request.app.state.secrets
+    return SecureField.of(await client.open_bucket_field(await require_user(session)))

@@ -6,7 +6,7 @@ A value only passes through `save`, from the page to `secrets`: it is never pars
 
 import asyncio
 from http import HTTPStatus
-from typing import ClassVar
+from typing import Any, ClassVar
 from uuid import UUID
 
 import httpx2
@@ -17,7 +17,10 @@ from jess.settings import SecretsSettings
 from shared.core.logging import forward_request_id
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
+    BucketTest,
+    BucketView,
     CheckCode,
+    OpenBucket,
     OpenedField,
     OpenField,
     OpenReplacement,
@@ -28,6 +31,8 @@ from shared.secrets_contract import (
 )
 
 _TIMEOUT_SECONDS = 10
+# `secrets` answers these once the bucket did, or after a minute without an answer from it
+_BUCKET_TIMEOUT_SECONDS = 75
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
@@ -84,6 +89,20 @@ class WrongCodeError(CommandError):
         super().__init__("This isn't the check code of the current recovery kit")
 
 
+class BucketRefusedError(CommandError):
+    """The backup bucket failed its test (tech §2.8): what each check found is in `test`, and nothing was saved."""
+
+    status = 422
+    code = "bucket_refused"
+
+    def __init__(self, test: BucketTest) -> None:
+        super().__init__("The bucket failed its test, so it wasn't saved")
+        self.test = test
+
+    def details(self) -> dict[str, Any]:
+        return {"test": self.test.model_dump(mode="json")}
+
+
 class SecretsClient:
     _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
         "vault_cannot_open": VaultCannotOpenError,
@@ -118,7 +137,11 @@ class SecretsClient:
 
     async def save(self, token: str, content: bytes) -> UUID:
         """Pass a secure field's value on, as it came. The id of the secret it is for."""
-        answer = await self._call("POST", f"/fields/{token}", body=content, media_type=VALUE_MEDIA_TYPE)
+        path = f"/fields/{token}"
+        # A bucket is tested before it is saved
+        answer = await self._call(
+            "POST", path, body=content, media_type=VALUE_MEDIA_TYPE, timeout=_BUCKET_TIMEOUT_SECONDS
+        )
         return Saved.model_validate_json(answer).id
 
     async def delete(self, user: UUID, secret_id: UUID) -> None:
@@ -134,6 +157,19 @@ class SecretsClient:
         """Have `secrets` write tonight's snapshot of the vault (tech §2.8)."""
         await self._call("POST", "/backup")
 
+    async def open_bucket_field(self, user: UUID) -> OpenedField:
+        body = OpenBucket(user=user).model_dump_json()
+        return OpenedField.model_validate_json(await self._call("POST", "/bucket/fields", body=body))
+
+    async def bucket(self, user: UUID) -> BucketView:
+        """Your backup bucket, never its key. SecretNotFoundError: none is set up."""
+        return BucketView.model_validate_json(await self._call("GET", f"/bucket?user={user}"))
+
+    async def copy_to_bucket(self, user: UUID) -> BucketView:
+        """Have `secrets` copy the local backups that changed. A long copy goes on after the answer."""
+        path = f"/bucket/copy?user={user}"
+        return BucketView.model_validate_json(await self._call("POST", path, timeout=_BUCKET_TIMEOUT_SECONDS))
+
     async def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it is saved: the kit itself never leaves `secrets` but to the host (D62)."""
         return RecoveryKit.model_validate_json(await self._call("GET", "/recovery-kit"))
@@ -144,15 +180,23 @@ class SecretsClient:
         return RecoveryKit.model_validate_json(await self._call("POST", "/recovery-kit/check", body=body))
 
     async def _call(
-        self, method: str, path: str, *, body: str | bytes | None = None, media_type: str = "application/json"
+        self,
+        method: str,
+        path: str,
+        *,
+        body: str | bytes | None = None,
+        media_type: str = "application/json",
+        timeout: float = _TIMEOUT_SECONDS,  # noqa: ASYNC109 - the client's own, which also ends the request
     ) -> bytes:
         headers = {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
         try:
-            response = await self._client.request(method, path, content=body, headers=headers)
+            response = await self._client.request(method, path, content=body, headers=headers, timeout=timeout)
         except httpx2.RequestError:
             raise SecretsUnavailableError from None
         if response.is_success:
             return response.content
+        if (test := _failed_test(response)) is not None:
+            raise BucketRefusedError(test)
         raise self._ERRORS.get(_code(response), SecretsUnavailableError)
 
     def _token(self) -> str:
@@ -172,3 +216,9 @@ def _code(response: httpx2.Response) -> str:
         return str(response.json().get("error"))
     except ValueError, AttributeError:
         return ""
+
+
+def _failed_test(response: httpx2.Response) -> BucketTest | None:
+    if _code(response) != BucketRefusedError.code:
+        return None
+    return BucketTest.model_validate(response.json()["test"])

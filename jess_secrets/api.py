@@ -2,7 +2,7 @@
 The service `jess` calls on the `secrets` network. A value goes in through a secure field, never out.
 
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
-vault's nightly snapshot, and checks the recovery kit's code.
+vault's nightly snapshot, copies the local backups to your bucket (`off_site`), and checks the recovery kit's code.
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -29,6 +29,7 @@ from pydantic import BaseModel, SecretStr
 from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, RefusedHeaderError, new_client
+from jess_secrets.bucket import BucketRefusedError, save_bucket
 from jess_secrets.errors import (
     DamagedSecretError,
     InvalidValueError,
@@ -39,16 +40,19 @@ from jess_secrets.errors import (
     VaultError,
     WrongConnectionError,
 )
-from jess_secrets.fields import FieldClosedError, Fields, NewSecret, NewValue
+from jess_secrets.fields import FieldClosedError, Fields, NewBucket, NewSecret, NewValue
 from jess_secrets.kit import WrongCodeError
+from jess_secrets.off_site import OffSite
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
+    BucketView,
     CheckCode,
     ForwardRequest,
     ForwardResponse,
+    OpenBucket,
     OpenedField,
     OpenField,
     OpenReplacement,
@@ -81,18 +85,21 @@ class Health(BaseModel):
 
 
 def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.AsyncClient | None = None) -> FastAPI:
-    """The service. `backups`: where the vault's snapshots go. `client` is what the broker sends with: tests give their own."""
+    """The service. `backups`: the local ones. `client` is what sends outside: tests give their own."""
     client = client or new_client()
+    off_site = OffSite(vault, client, backups)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
+        await off_site.stop()
         await client.aclose()
 
     app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     _add_routes(app, vault)
-    _add_backups(app, vault, backups)
-    _add_field_routes(app, Fields(vault))
+    _add_backups(app, vault, backups / "vault")
+    _add_field_routes(app, Fields(vault), client)
+    _add_bucket(app, off_site)
     _add_kit_routes(app, vault)
     _add_broker(app, Broker(vault, client))
     _add_errors(app)
@@ -148,7 +155,19 @@ def _add_backups(app: FastAPI, vault: Vault, folder: Path) -> None:
             raise NotBackedUpError from None
 
 
-def _add_field_routes(app: FastAPI, fields: Fields) -> None:
+def _add_bucket(app: FastAPI, off_site: OffSite) -> None:
+    @app.get("/bucket")
+    async def bucket(user: UUID) -> BucketView:
+        """The backup bucket, never its key, and what reached it."""
+        return await off_site.view(user)
+
+    @app.post("/bucket/copy")
+    async def copy(user: UUID) -> BucketView:
+        """Copy what changed to the bucket. The answer comes at the end of the copy, or sooner when it takes long."""
+        return await off_site.copy(user)
+
+
+def _add_field_routes(app: FastAPI, fields: Fields, client: httpx2.AsyncClient) -> None:
     @app.post("/fields", status_code=status.HTTP_201_CREATED)
     async def open_field(body: OpenField) -> OpenedField:
         return fields.open(NewSecret(body.user, body.secret))
@@ -156,6 +175,10 @@ def _add_field_routes(app: FastAPI, fields: Fields) -> None:
     @app.post("/secrets/{secret_id}/fields", status_code=status.HTTP_201_CREATED)
     async def open_replacement(secret_id: UUID, body: OpenReplacement) -> OpenedField:
         return fields.open(NewValue(body.user, secret_id, body.expires_at))
+
+    @app.post("/bucket/fields", status_code=status.HTTP_201_CREATED)
+    async def open_bucket(body: OpenBucket) -> OpenedField:
+        return fields.open(NewBucket(body.user))
 
     @app.post("/fields/{token}")
     async def save(token: str, request: Request) -> Saved:
@@ -165,7 +188,10 @@ def _add_field_routes(app: FastAPI, fields: Fields) -> None:
             content += chunk
             if len(content) > MAX_VALUE_BYTES:
                 raise InvalidValueError
-        return Saved(id=await run_in_threadpool(fields.save, token, bytes(content)))
+        purpose, value = await run_in_threadpool(fields.take, token, bytes(content))
+        if isinstance(purpose, NewBucket):
+            return Saved(id=await save_bucket(fields.vault, client, purpose.user, value))
+        return Saved(id=await run_in_threadpool(fields.save, purpose, value))
 
 
 def _add_kit_routes(app: FastAPI, vault: Vault) -> None:
@@ -198,6 +224,13 @@ def _add_errors(app: FastAPI) -> None:
     async def _closed(_request: Request, error: VaultClosedError) -> JSONResponse:
         return JSONResponse(
             {"error": "vault_cannot_open", "reason": error.state}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE
+        )
+
+    @app.exception_handler(BucketRefusedError)
+    async def _bucket_refused(_request: Request, error: BucketRefusedError) -> JSONResponse:
+        test = error.test.model_dump(mode="json")
+        return JSONResponse(
+            {"error": "bucket_refused", "test": test}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT
         )
 
     @app.exception_handler(VaultError)

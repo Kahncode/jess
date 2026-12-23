@@ -230,6 +230,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/bucket/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Bucket Field
+         * @description Open a secure field for the backup bucket: its address, name, key ID and key, as one JSON value (`Bucket`).
+         *
+         *     It is tested before it is saved, in place of the one there was: a bucket that fails answers `bucket_refused`, with
+         *     the `test`.
+         */
+        post: operations["open_bucket_field_api_backups_bucket_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions": {
         parameters: {
             query?: never;
@@ -1655,8 +1678,13 @@ export interface components {
         };
         /** BackupsView */
         BackupsView: {
+            bucket: components["schemas"]["BucketView"] | null;
+            /** Off Site Every Minutes */
+            off_site_every_minutes: number;
             /** On Server At */
             on_server_at: string | null;
+            /** Vault Answers */
+            vault_answers: boolean;
         };
         /**
          * BeforeDue
@@ -1687,6 +1715,28 @@ export interface components {
             base_revision_id: string | null;
             /** Body */
             body: string;
+        };
+        /**
+         * BucketView
+         * @description The bucket, never its key, and what reached it.
+         */
+        BucketView: {
+            /** Address */
+            address: string;
+            /** Copied At */
+            copied_at: string | null;
+            /** Copying */
+            copying: boolean;
+            /** Name */
+            name: string;
+            problem: components["schemas"]["CopyProblem"] | null;
+            /**
+             * Secret Id
+             * Format: uuid
+             */
+            secret_id: string;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /**
          * CeremonyView
@@ -1733,6 +1783,11 @@ export interface components {
          * @description Change the settings given; the others stay. `shortcuts`, when given, is the whole list of action → key.
          */
         ChangeSettings: {
+            /**
+             * Backup Limit Gb
+             * @default 5
+             */
+            backup_limit_gb: number;
             /** Home Place */
             home_place?: string | null;
             /** Home Time Zone */
@@ -1870,6 +1925,12 @@ export interface components {
             /** Yes Label */
             yes_label: string;
         };
+        /**
+         * CopyProblem
+         * @description Why the last copy to the bucket stopped.
+         * @enum {string}
+         */
+        CopyProblem: "refused" | "no_answer" | "local";
         /**
          * DecisionState
          * @enum {string}
@@ -3228,6 +3289,11 @@ export interface components {
          * @description Every setting, with its default while the user never changed it. Off and asking are the safe positions.
          */
         SettingsView: {
+            /**
+             * Backup Limit Gb
+             * @default 5
+             */
+            backup_limit_gb: number;
             /** Home Place */
             home_place?: string | null;
             /** Home Time Zone */
@@ -4198,6 +4264,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BackupsView"];
                 };
+            };
+        };
+    };
+    open_bucket_field_api_backups_bucket_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
