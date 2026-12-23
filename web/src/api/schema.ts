@@ -2559,6 +2559,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Late For */
+            late_for: string | null;
             /** Output */
             output: string | null;
             result: components["schemas"]["RunResult"] | null;
@@ -2571,7 +2573,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "running" | "finished" | "interrupted" | "skipped" | "blocked";
+            status: "running" | "finished" | "interrupted" | "skipped" | "blocked" | "missed";
             /**
              * Trigger
              * @enum {string}

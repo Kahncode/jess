@@ -31,6 +31,10 @@ class WorkerSettings(Section):
     # A file the worker touches after each tick it records, so a container health check sees it without the
     # database (`python -m jess healthcheck worker`). None: no file, as in development and tests
     heartbeat_path: Path | None = None
+    # The gentle restart (tech §3.1): wakes whose run calls a model start this long after the worker is up (from M6),
+    # and at most this many catch-ups (wakes that came due while Jess was offline) run at once
+    model_wakes_after_start_seconds: float = Field(default=120, ge=0)
+    catch_ups_at_once: int = Field(default=3, ge=1)
 
     @model_validator(mode="after")
     def _stale_after_a_missed_tick(self) -> Self:

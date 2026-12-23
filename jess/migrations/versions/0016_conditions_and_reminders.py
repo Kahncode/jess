@@ -5,8 +5,8 @@ Conditions and reminders, each a wake; the follow-up preset
 each wake: a condition's while it hasn't fired; a reminder's at its next moment, computed from the reminder, its item,
 the item's oldest open occurrence and the home time zone, so a command or an undo that changes any of them moves it.
 
-Revision ID: 0015
-Revises: 0014
+Revision ID: 0016
+Revises: 0015
 Create Date: 2026-12-23
 """
 
@@ -26,8 +26,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0015"
-down_revision: str | None = "0014"
+revision: str = "0016"
+down_revision: str | None = "0015"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -54,7 +54,7 @@ REMINDER_CHECKS = {
     "days_before": "days_before BETWEEN 0 AND 365",
 }
 PRESETS = "('task', 'project', 'goal', 'objective')"
-WAKES = Path(__file__).parents[1] / "sql" / "0015_reminders.sql"
+WAKES = Path(__file__).parents[1] / "sql" / "0016_reminders.sql"
 
 
 def _create_conditions() -> None:

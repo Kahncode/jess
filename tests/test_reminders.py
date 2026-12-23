@@ -17,7 +17,7 @@ from jess.commands.items.create import example_item
 from jess.commands.items.lifecycle import Complete
 from jess.commands.reminders.commands import KIND, AddReminder
 from jess.commands.reminders.views import At, BeforeDue, ReminderWhen
-from jess.commands.runs.starting import claim_due_wakes
+from jess.commands.runs.starting import Restart, claim_due_wakes
 from jess.commands.series import clock
 from jess.commands.series.commands import OnSchedule, SetRepeat
 from jess.commands.settings import ChangeSettings
@@ -25,7 +25,7 @@ from jess.db.database import Database
 from jess.db.models import Decision, Item
 from jess.db.reminder_models import ConditionState
 from jess.db.series_models import Occurrence, Series
-from jess.settings import JessSettings
+from jess.settings import JessSettings, WorkerSettings
 from jess.worker.main import run_worker
 from tests.conftest import write_headers
 from tests.items import item, run
@@ -34,6 +34,7 @@ from tests.items import item, run
 MONDAY = datetime(2090, 1, 2, 11, tzinfo=UTC)
 AT_1430 = datetime(2090, 1, 2, 13, 30, tzinfo=UTC)
 FRIDAY = datetime(2090, 1, 6, 8, tzinfo=UTC)
+UP = Restart.of(WorkerSettings(), up_since=datetime(2026, 1, 1, tzinfo=UTC))  # up for long: no catch-ups
 
 
 class Clock:
@@ -61,7 +62,7 @@ class Jess:
         """Claim what is due at `at` and run its jobs. Return how many wakes it claimed."""
         self.now.at = at
         async with self.database.transaction(user_id=self.user_id) as session:
-            claimed = await claim_due_wakes(session, at)
+            claimed = await claim_due_wakes(session, at, UP)
         await run_worker(self.settings, wait=False, install_signal_handlers=False)
         return claimed
 

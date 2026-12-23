@@ -7,10 +7,23 @@ The time engine (tech §3.1, §2.4): the routines turned on, the wakes the worke
 - `runs`: every run, with what started it, its result and its output. History, never deleted.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Text, UniqueConstraint, Uuid, text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Interval,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    false,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -20,7 +33,7 @@ ROUTINE_NAME_LENGTH = 100
 WAKE_KINDS = "('routine', 'occurrence', 'reminder', 'condition')"
 RUN_KINDS = "('script')"
 TRIGGERS = "('wake', 'test_fire')"
-STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked')"
+STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked', 'missed')"
 RESULTS = "('deliver', 'silent', 'progress', 'failed', 'needs_you')"
 OUTPUT_LENGTH = 100_000
 
@@ -32,6 +45,8 @@ class Routine(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "name"),
         CheckConstraint(f"name ~ '{ROUTINE_NAME}' AND length(name) <= {ROUTINE_NAME_LENGTH}", name="name"),
+        CheckConstraint("late_limit_set OR late_limit IS NULL", name="late_limit_set"),
+        CheckConstraint("late_limit >= interval '0'", name="late_limit"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -41,6 +56,10 @@ class Routine(Base):
     tested_run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
     # When you last asked it to run now (`routines.run_now`)
     run_now_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Your late limit for it (tech §3.4): not set, the one its code declares; set, still useful this long after its
+    # time, or always when `late_limit` is None
+    late_limit_set: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    late_limit: Mapped[timedelta | None] = mapped_column(Interval)
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -101,8 +120,14 @@ class Run(Base):
         CheckConstraint(f"length(output) <= {OUTPUT_LENGTH}", name="output"),
         CheckConstraint(
             "(status = 'finished') = (result IS NOT NULL)"
-            " AND (status IN ('finished', 'skipped', 'blocked')) = (output IS NOT NULL AND finished_at IS NOT NULL)",
+            " AND (status IN ('finished', 'skipped', 'blocked', 'missed'))"
+            " = (output IS NOT NULL AND finished_at IS NOT NULL)",
             name="finished",
+        ),
+        CheckConstraint(
+            "(status = 'missed') = (job_id IS NULL) AND (status = 'missed') = (decision_id IS NOT NULL)"
+            " AND (status <> 'missed' OR late_for IS NOT NULL)",
+            name="missed",
         ),
         CheckConstraint(
             "(result = 'failed') = (signature IS NOT NULL) AND signature ~ '^[0-9a-f]{16}$'", name="signature"
@@ -111,6 +136,7 @@ class Run(Base):
         CheckConstraint("(trigger = 'wake') = (wake_id IS NOT NULL)", name="wake"),
         Index("ix_runs_user_id_routine_started_at", "user_id", "routine", "started_at"),
         Index("ix_runs_status", "status", postgresql_where=text("status = 'running'")),
+        Index("ix_runs_decision_id", "decision_id", postgresql_where=text("decision_id IS NOT NULL")),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -120,8 +146,8 @@ class Run(Base):
     routine: Mapped[str] = mapped_column(Text)
     # The wake it was claimed from; none for a test-fire. Not a key: the wake moves on, or goes
     wake_id: Mapped[UUID | None] = mapped_column(Uuid)
-    # The queue's job that runs it (`procrastinate_jobs`)
-    job_id: Mapped[int] = mapped_column(BigInteger)
+    # The queue's job that runs it (`procrastinate_jobs`); none for a missed run
+    job_id: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(Text)
     result: Mapped[str | None] = mapped_column(Text)
     output: Mapped[str | None] = mapped_column(Text)
@@ -131,3 +157,7 @@ class Run(Base):
     signature: Mapped[str | None] = mapped_column(Text)
     # The change markers of the routine's sources when it ran, hashed; None when one of them has none
     sources_digest: Mapped[str | None] = mapped_column(Text)
+    # The time it was for, when its wake came due while Jess was offline: it ran late, or was missed
+    late_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A missed run's card: "Missed 2 things while I was offline"
+    decision_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("decisions.id"))

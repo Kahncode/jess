@@ -3,7 +3,8 @@ The worker's loop over wakes (tech §3.1): claim what is due, then sleep until t
 
 Writing a wake that is due notifies `jess_wakes` (a trigger), and so does lifting the update pause: the loop wakes at
 once, so a wake due now runs within a second. Each pass is one transaction: it marks the runs cut short interrupted,
-then claims the due wakes (`jess.commands.runs.starting`). While the update pause is on, a pass claims nothing.
+then claims the due wakes (`jess.commands.runs.starting`), holding some back after a restart (the gentle restart).
+While the update pause is on, a pass claims nothing.
 """
 
 import asyncio
@@ -12,7 +13,7 @@ from datetime import UTC, datetime
 
 import psycopg
 
-from jess.commands.runs.starting import CLAIM_BATCH, claim_due_wakes, next_due, recover_interrupted
+from jess.commands.runs.starting import CLAIM_BATCH, Restart, claim_due_wakes, next_due, recover_interrupted
 from jess.db.database import Database
 from jess.db.pause import wakes_may_be_claimed
 from jess.db.user import act_for_instance_user
@@ -31,37 +32,39 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-async def claim_pass(database: Database, now: datetime) -> float:
+async def claim_pass(database: Database, now: datetime, restart: Restart) -> float:
     """One pass at `now`: recover, then claim what is due. Return how long to sleep before the next one."""
     # The claim applies the pause itself, after the job-starts lock, in the order a pause takes them
     async with database.transaction(ignore_pause=True) as session:
         if not await wakes_may_be_claimed(session) or await act_for_instance_user(session) is None:
             return MAX_SLEEP_SECONDS
         await recover_interrupted(session)
-        if await claim_due_wakes(session, now) == CLAIM_BATCH:
+        if await claim_due_wakes(session, now, restart) >= CLAIM_BATCH:
             return 0
-        due_at = await next_due(session)
+        due_at = await next_due(session, now)
+    if now < restart.models_from:  # the wakes held back since the restart may start then
+        due_at = restart.models_from if due_at is None else min(due_at, restart.models_from)
     if due_at is None:
         return MAX_SLEEP_SECONDS
     return min(max((due_at - now).total_seconds(), 0), MAX_SLEEP_SECONDS)
 
 
-async def _listen_and_claim(database: Database, url: str, clock: Clock) -> None:
+async def _listen_and_claim(database: Database, url: str, restart: Restart, clock: Clock) -> None:
     async with await psycopg.AsyncConnection.connect(url, autocommit=True) as listener:
         # Listening first, so a wake written during a pass is not missed
         await listener.execute(f"LISTEN {CHANNEL}")
         while True:
-            delay = await claim_pass(database, clock())
+            delay = await claim_pass(database, clock(), restart)
             if delay > 0:
                 async for _ in listener.notifies(timeout=delay, stop_after=1):
                     pass
 
 
-async def watch_wakes(database: Database, url: str, clock: Clock = utc_now) -> None:
+async def watch_wakes(database: Database, url: str, restart: Restart, clock: Clock = utc_now) -> None:
     """Claim wakes as they come due, until cancelled. A database outage is logged, and the loop tries again."""
     while True:
         try:
-            await _listen_and_claim(database, url, clock)
+            await _listen_and_claim(database, url, restart, clock)
         except Exception as error:  # noqa: BLE001 - an outage must not stop the worker
             get_logger().warning("The worker could not claim its wakes", error=repr(error))
         await asyncio.sleep(RETRY_SECONDS)

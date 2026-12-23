@@ -7,9 +7,10 @@ again: its wake goes with it.
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
+from pydantic import Field
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -121,6 +122,20 @@ class TurnOnRoutine(Command[UUID]):
         return cls(name=EXAMPLE.name, run_id=run_id)
 
 
+async def run_now(session: AsyncSession, name: str) -> bool:
+    """Make the routine's wake due now, unless it is running already. Return whether it is on."""
+    statement = update(RoutineRow).where(RoutineRow.name == name).values(run_now_at=func.now()).returning(RoutineRow.id)
+    if (routine_id := (await session.execute(statement)).scalar_one_or_none()) is None:
+        return False
+    wake = (await session.execute(select(Wake).where(Wake.routine_id == routine_id).with_for_update())).scalar()
+    if wake is None:
+        values = {"id": uuid.uuid7(), "user_id": await require_user(session), "kind": "routine"}
+        await session.execute(insert(Wake).values(**values, routine_id=routine_id, due_at=func.now()))
+    elif wake.run_id is None:  # otherwise it is running already
+        await session.execute(update(Wake).where(Wake.id == wake.id).values(due_at=func.now()))
+    return True
+
+
 class RunRoutineNow(Command[None]):
     """Run a routine that is on now, from its wake: it then goes on at its next time, or as its failures retry."""
 
@@ -128,20 +143,8 @@ class RunRoutineNow(Command[None]):
     name: RoutineName
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        statement = (
-            update(RoutineRow)
-            .where(RoutineRow.name == self.name)
-            .values(run_now_at=func.now())
-            .returning(RoutineRow.id)
-        )
-        if (routine_id := (await session.execute(statement)).scalar_one_or_none()) is None:
+        if not await run_now(session, self.name):
             raise RoutineOffError(self.name)
-        wake = (await session.execute(select(Wake).where(Wake.routine_id == routine_id).with_for_update())).scalar()
-        if wake is None:
-            values = {"id": uuid.uuid7(), "user_id": await require_user(session), "kind": "routine"}
-            await session.execute(insert(Wake).values(**values, routine_id=routine_id, due_at=func.now()))
-        elif wake.run_id is None:  # otherwise it is running already
-            await session.execute(update(Wake).where(Wake.id == wake.id).values(due_at=func.now()))
         return Done(f"{label(self.name)} runs now", None)
 
     @classmethod
@@ -149,6 +152,41 @@ class RunRoutineNow(Command[None]):
         if not await is_on(session, EXAMPLE.name):
             await execute(session, await TurnOnRoutine.example(session), actor=Actor.JESS)
         return cls(name=EXAMPLE.name)
+
+
+# Up to a week after its time
+LateMinutes = Annotated[int, Field(ge=0, le=7 * 24 * 60)]
+
+
+class SetLateLimit(Command[None]):
+    """
+    Set how late a routine that is on still runs after Jess was offline (tech §3.4); past it, it is missed.
+
+    Minutes after its time; `always`: however late; `default`: the limit its code declares.
+    """
+
+    command = "routines.set_late_limit"
+    name: RoutineName
+    late_limit: LateMinutes | Literal["always", "default"]
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        if self.late_limit == "default":
+            values, said = {"late_limit_set": False, "late_limit": None}, "uses its usual late limit"
+        elif self.late_limit == "always":
+            values, said = {"late_limit_set": True, "late_limit": None}, "runs late however late it is"
+        else:
+            values = {"late_limit_set": True, "late_limit": timedelta(minutes=self.late_limit)}
+            said = f"runs late up to {self.late_limit} min after its time"
+        statement = update(RoutineRow).where(RoutineRow.name == self.name).values(**values).returning(RoutineRow.id)
+        if (await session.execute(statement)).first() is None:
+            raise RoutineOffError(self.name)
+        return Done(f"{label(self.name)} {said}", None)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        if not await is_on(session, EXAMPLE.name):
+            await execute(session, await TurnOnRoutine.example(session), actor=Actor.JESS)
+        return cls(name=EXAMPLE.name, late_limit=60)
 
 
 async def _nothing(session: AsyncSession) -> Outcome:  # noqa: ARG001
