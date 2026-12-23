@@ -8,7 +8,7 @@ const AT = "2026-12-02T08:00:00Z";
 const EMPTY = { tasks: 0, projects: 0, goals: 0, objectives: 0, follow_ups: 0 };
 
 export function space(id: string, name: string, tasks = 0): Schemas["SpaceListed"] {
-  return { id, name, created_at: AT, holds: { ...EMPTY, tasks } };
+  return { id, name, created_at: AT, holds: { ...EMPTY, tasks }, paused: null };
 }
 
 export function label(id: string, name: string, items: number): Schemas["LabelListed"] {

@@ -35,7 +35,7 @@ it("lists Settings once it has a page, and shows its first page beside the list"
   expect(await screen.findByText("Your name, home and time zone")).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Settings" })).toHaveTextContent("You");
   const menu = [...document.querySelectorAll(`#${MENU_ID} a`)].map((link) => link.textContent);
-  expect(menu).toEqual(["Activity", "Settings"]);
+  expect(menu).toEqual(["Automations", "Activity", "Settings"]);
 });
 
 it("has no page at an address no page has", async () => {

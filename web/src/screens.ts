@@ -2,6 +2,7 @@
 // navigation read these lists, so an entry appears only once its screen exists (docs/guides/frontend.md).
 
 import { activityScreen } from "@/routes/activity/screen";
+import { automationsScreen } from "@/routes/automations/screen";
 import { useInboxCount } from "@/routes/inbox/data";
 import { inboxScreen } from "@/routes/inbox/screen";
 import { projectsScreen } from "@/routes/projects/screen";
@@ -15,6 +16,7 @@ import type { Screen, SettingsPage } from "@/shell/registry";
 export const SCREENS = [
   inboxScreen,
   projectsScreen,
+  automationsScreen,
   activityScreen,
 ] as const satisfies readonly Screen[];
 
