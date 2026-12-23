@@ -18,6 +18,11 @@ export function isUpdate(card: Card): boolean {
   return card.kind === "updates.install";
 }
 
+/** The card that stays until the recovery kit is saved (jess/commands/secrets/recovery_kit.py). */
+export function isKit(card: Card): boolean {
+  return card.kind === "recovery_kit.save";
+}
+
 export const GROUPS: readonly { id: Group; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "this_week", label: "This week" },

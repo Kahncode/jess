@@ -975,6 +975,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recovery-kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recovery Kit
+         * @description The current version, never what it holds; null while the vault doesn't answer or can't be opened.
+         */
+        get: operations["get_recovery_kit_api_recovery_kit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recovery-kit/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Code
+         * @description Mark the current version saved, with the code on its last line. It can't be undone: nothing to undo it with.
+         */
+        post: operations["check_code_api_recovery_kit_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reminders/{reminder_id}": {
         parameters: {
             query?: never;
@@ -1736,6 +1776,11 @@ export interface components {
             state: "changed" | "removed" | "added";
             /** Table */
             table: string;
+        };
+        /** CheckCode */
+        CheckCode: {
+            /** Check Code */
+            check_code: string;
         };
         /** ChooseAnswer */
         ChooseAnswer: {
@@ -2912,6 +2957,21 @@ export interface components {
              */
             worker: "ok" | "stale" | "unknown";
         };
+        /**
+         * RecoveryKit
+         * @description The current version of the recovery kit, never what it holds (tech §2.8).
+         */
+        RecoveryKit: {
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** Saved At */
+            saved_at: string | null;
+            /** Version */
+            version: number;
+        };
         /** Release */
         Release: {
             /** News */
@@ -3530,6 +3590,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["OnboardingView"];
+        };
+        /** Written[RecoveryKit] */
+        Written_RecoveryKit_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["RecoveryKit"];
         };
         /** Written[ReminderView] */
         Written_ReminderView_: {
@@ -4222,7 +4290,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Refused: `stale_decision` with its `reason` and the `current` card */
+            /** @description Refused: `stale_decision` with its `reason` and the `current` card, or `standing_decision` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4269,7 +4337,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Refused: `stale_decision` with its `reason` and the `current` card */
+            /** @description Refused: `stale_decision` with its `reason` and the `current` card, or `standing_decision` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6029,6 +6097,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_recovery_kit_api_recovery_kit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryKit"] | null;
+                };
+            };
+        };
+    };
+    check_code_api_recovery_kit_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_RecoveryKit_"];
+                };
+            };
+            /** @description Refused: `wrong_code`, not the current version's */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

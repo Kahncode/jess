@@ -1,8 +1,8 @@
 """
 The service `jess` calls on the `secrets` network. A value goes in through a secure field, never out.
 
-It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, and writes
-the vault's nightly snapshot.
+It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
+vault's nightly snapshot, and checks the recovery kit's code.
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -31,6 +31,7 @@ from starlette.concurrency import run_in_threadpool
 from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, RefusedHeaderError, new_client
 from jess_secrets.errors import (
     DamagedSecretError,
+    InvalidValueError,
     NotBackedUpError,
     SecretNotFoundError,
     State,
@@ -38,17 +39,20 @@ from jess_secrets.errors import (
     VaultError,
     WrongConnectionError,
 )
-from jess_secrets.fields import FieldClosedError, Fields, InvalidValueError, NewSecret, NewValue
+from jess_secrets.fields import FieldClosedError, Fields, NewSecret, NewValue
+from jess_secrets.kit import WrongCodeError
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
+    CheckCode,
     ForwardRequest,
     ForwardResponse,
     OpenedField,
     OpenField,
     OpenReplacement,
+    RecoveryKit,
     Saved,
     SecretEvent,
 )
@@ -59,6 +63,7 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     SecretNotFoundError: (status.HTTP_404_NOT_FOUND, "not_found"),
     FieldClosedError: (status.HTTP_410_GONE, "field_closed"),
     InvalidValueError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_value"),
+    WrongCodeError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_code"),
     WrongConnectionError: (status.HTTP_403_FORBIDDEN, "wrong_connection"),
     RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
     RefusedHeaderError: (status.HTTP_403_FORBIDDEN, "header_not_allowed"),
@@ -88,6 +93,7 @@ def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.Asy
     _add_routes(app, vault)
     _add_backups(app, vault, backups)
     _add_field_routes(app, Fields(vault))
+    _add_kit_routes(app, vault)
     _add_broker(app, Broker(vault, client))
     _add_errors(app)
 
@@ -160,6 +166,18 @@ def _add_field_routes(app: FastAPI, fields: Fields) -> None:
             if len(content) > MAX_VALUE_BYTES:
                 raise InvalidValueError
         return Saved(id=await run_in_threadpool(fields.save, token, bytes(content)))
+
+
+def _add_kit_routes(app: FastAPI, vault: Vault) -> None:
+    """The recovery kit's version and its check code. The kit itself is written on the host alone (D62)."""
+
+    @app.get("/recovery-kit")
+    def recovery_kit() -> RecoveryKit:
+        return vault.recovery_kit()
+
+    @app.post("/recovery-kit/check")
+    def check(body: CheckCode) -> RecoveryKit:
+        return vault.check_code(body.check_code)
 
 
 def _add_broker(app: FastAPI, broker: Broker) -> None:

@@ -32,6 +32,9 @@ class DecisionKind(ABC):
 
     name: ClassVar[str]
     template: ClassVar[Template]
+    # It stays until what it is about is done, which its own code sees: no answer or dismissal closes it. In the Inbox,
+    # it is always under This week
+    standing: ClassVar[bool] = False
 
     @abstractmethod
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

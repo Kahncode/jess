@@ -24,7 +24,9 @@ from jess.commands.decisions.views import DecisionView, Inbox, read_decision
 router = APIRouter(prefix="/decisions", tags=["decisions"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.NOT_FOUND: {"description": "No such decision"},
-    HTTPStatus.CONFLICT: {"description": "Refused: `stale_decision` with its `reason` and the `current` card"},
+    HTTPStatus.CONFLICT: {
+        "description": "Refused: `stale_decision` with its `reason` and the `current` card, or `standing_decision`"
+    },
     HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "The answer doesn't fit the card"},
 }
 

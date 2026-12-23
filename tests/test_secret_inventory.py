@@ -79,6 +79,8 @@ async def jess(settings: JessSettings, database: Database, user_id: UUID, tmp_pa
     async with database.transaction(user_id=user_id) as session:
         token = await signed_in_token(session)
     vault = Vault.open(tmp_path / "vault.db", new_key())
+    # Its recovery kit is saved: no card asks for it here
+    vault.check_code(vault.write_kit("").split()[-1])
     app = create_app(settings)
     await app.state.secrets.close()
     app.state.secrets = client_of(service(vault), tmp_path)

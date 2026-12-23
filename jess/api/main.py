@@ -22,6 +22,7 @@ from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
 from jess.api.manifest import router as manifest_router
 from jess.api.onboarding import router as onboarding_router
+from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
 from jess.api.secrets import router as secrets_router
 from jess.api.series import router as series_router
@@ -80,6 +81,7 @@ def add_routes(app: FastAPI) -> None:
         automations_router,
         secrets_router,
         backups_router,
+        recovery_kit_router,
     )
     for router in routers:
         app.include_router(router, prefix=API_PREFIX)

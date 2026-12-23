@@ -23,7 +23,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess migrate <alembic command>` | the migrations, as the owner account |
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 | `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
-| `python -m jess secrets [create-key\|healthcheck]` | the `secrets` container: its service, its key's one-shot step, its health check ([Secrets](#secrets)) |
+| `python -m jess secrets [create-key\|recovery-kit\|rotate-key\|healthcheck]` | the `secrets` container: its service, its key's one-shot step, the recovery kit for `jess recovery-kit`, a new key for `jess rotate-key`, its health check ([Secrets](#secrets)) |
 | `python -m jess backups [now\|install-wal-g]` | the `backups` container: its nightly full backup, one now, or the one-shot step that gives PostgreSQL wal-g ([as built](../as-built/backend.md#local-backups)) |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
@@ -133,6 +133,7 @@ await execute(
 
 - **One card per matter:** `matter_key` names the matter, `material` the state it is raised with. Raising it again with the same `material` changes nothing, even once the card was answered or dismissed.
 - **Approvals:** an `ApprovalKind` writes the whole card from the action in `describe`; raise it with `approval(kind, action, matter_key=..., expires_at=...)`. A yes runs exactly that action; no text from a model reaches the card.
+- **Standing:** a kind with `standing = True` stays until what it asks for is done, which its own code sees: no answer or dismissal closes it, and it is always under This week. The recovery kit's is one (`jess/commands/secrets/recovery_kit.py`).
 - **Text:** a payload holds plain text and Markdown without HTML; never markup, styles or component names (D48).
 
 ## The API's guard
@@ -276,6 +277,7 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
 - A value reaches `secrets` only through a secure field. Its route, `POST /api/secure-fields/{token}`, is `@relayed` (`jess/api/guard.py`): the guard doesn't read its body, and it takes no idempotency key, because its path works once. Never mark another route with it, and never read that body in `jess`.
 - A change to a secret is recorded from its event (`jess/commands/secrets/recording.py`), never where the request is made: a new kind of event is added to the contract, to the vault's events and there.
 - A request with a secret goes through `POST /forward`; no other code decrypts one (`Vault.use`).
+- The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for root on the host (D62): never add a route that answers with either. What the kit holds changes only through `Vault`, which then makes a new version (`kit.changed`).
 - A `Kind`'s value is part of what each secret is encrypted with: never rename one (`shared/secrets_contract.py`).
 
 ## Event loop and Windows

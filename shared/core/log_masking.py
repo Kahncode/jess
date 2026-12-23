@@ -14,6 +14,8 @@ MASK = "***"
 _SECRET_PARTS = (
     "apikey",
     "authorization",
+    # The recovery kit's last line (tech §2.8)
+    "checkcode",
     "cookie",
     "credential",
     "jwt",

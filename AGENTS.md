@@ -97,7 +97,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 - `uv run python -m jess api --reload`: the API on <http://localhost:8080> (docs at `/docs`), restarting when the code changes.
 - `uv run python -m jess worker`: the job worker.
-- `uv run python -m jess secrets [create-key]`: the `secrets` container's service, or its one-shot step that makes the vault's master key on the first start. Its settings are its own: `CONFIG_YAML_PATH=jess_secrets/config/config.local.yaml`, in the folder `scripts/stack.py prepare` sets up.
+- `uv run python -m jess secrets [create-key | recovery-kit | rotate-key]`: the `secrets` container's service, its one-shot step that makes the vault's master key on the first start, the recovery kit, or a new master key (with the service stopped). Its settings are its own: `CONFIG_YAML_PATH=jess_secrets/config/config.local.yaml`, in the folder `scripts/stack.py prepare` sets up.
 - `uv run python -m jess backups [now]`: the `backups` container's nightly full backup of the database, or one now: `sudo docker compose … exec backups python -m jess backups now` on a server. It needs wal-g and PostgreSQL's files, so it runs in the production stack only.
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
@@ -105,6 +105,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `sudo uvx --from 'git+https://github.com/Kahncode/jess@vX.Y.Z#subdirectory=host' jess install [--dry-run]`: on a server, review it and install that release ([docs/guides/installing.md](docs/guides/installing.md)). Linux only, as root; never run it on your own machine.
 - `sudo jess layout`: on a server, create the folders and secrets this release needs. `jess update` runs it from the new release's host tools; you rarely need it by hand.
 - `sudo jess update [--rollback | --check]` and `sudo jess status`: on a server, install the newest release now (held until healthy, rolled back with the snapshot otherwise), or with `--check` only offer it, and show the release, the last update and the pause ([docs/as-built/updater.md](docs/as-built/updater.md)). A systemd timer runs `jess update --scheduled` nightly, which follows the update mode set in Jess. Linux only, as root.
+- `sudo jess recovery-kit` and `sudo jess rotate-key`: on a server, print the recovery kit, which holds the vault's master key, or give the vault a new key and print the new kit ([docs/guides/installing.md](docs/guides/installing.md#the-recovery-kit)). As root.
 - `pnpm --dir web dev`: the web app on <http://localhost:5173>, reloading on change, with the API's addresses forwarded to the API on port 8080. The component gallery is at <http://localhost:5173/gallery>.
 - `pnpm --dir web build`: type check and build the web app into `web/dist/`, as the image does.
 - `uv run scripts/api_client.py`: generate the web app's API types (`web/src/api/schema.ts`) from the API's routes and models, after changing either; `--check` verifies them.

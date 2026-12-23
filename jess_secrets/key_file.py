@@ -9,6 +9,7 @@ recovery kit and back.
 
 import base64
 import binascii
+import contextlib
 import errno
 import os
 import stat
@@ -79,6 +80,25 @@ def write_key(path: Path, key: bytes) -> None:
         file.flush()
         os.fsync(file.fileno())
     # The key is lost with a crash only before this: the folder's entry is on disk once it returns
+    _sync_folder(path)
+
+
+def replace_key(path: Path, key: bytes) -> None:
+    """Put a new key in the key file's place at once: a crash leaves the old one or the new one, whole."""
+    draft = path.with_name(f"{path.name}.new")
+    # One left by a crash: it never opened anything
+    draft.unlink(missing_ok=True)
+    try:
+        write_key(draft, key)
+        draft.replace(path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            draft.unlink(missing_ok=True)
+        raise
+    _sync_folder(path)
+
+
+def _sync_folder(path: Path) -> None:
     folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(folder)

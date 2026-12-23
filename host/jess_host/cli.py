@@ -42,7 +42,27 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path(os.environ.get("JESS_ROOT", DEFAULT_ROOT)),
         help=f"Jess's folder (default: $JESS_ROOT, or {DEFAULT_ROOT})",
     )
+    _add_vault(commands)
     return parser
+
+
+def _add_vault(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    kit = commands.add_parser(
+        "recovery-kit",
+        help="print the recovery kit, which brings your vault back on a new server",
+        description="Write the current recovery kit to a file only root can read, and print it. It holds the key to "
+        "your vault: keep it in your password manager, then type the check code from its last line in Jess.",
+    )
+    rotate = commands.add_parser(
+        "rotate-key",
+        help="give the vault a new key, then print the new recovery kit",
+        description="Encrypt every value of the vault again with a new master key, then print the new recovery kit. "
+        "Jess can't use its connections and keys for a few seconds. If it fails, the old key still opens everything.",
+    )
+    for command in (kit, rotate):
+        command.add_argument(
+            "--root", type=Path, default=Path(DEFAULT_ROOT), help="Jess's folder (default: %(default)s)"
+        )
 
 
 def _add_layout(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -119,16 +139,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         from jess_host.doctor.system import SystemHost  # noqa: PLC0415
 
         return doctor(root=args.root, project=args.project, host=SystemHost(), as_json=args.json, out=sys.stdout)
-    if args.command == "install":
-        return _install(args)
     if args.command == "layout":
         return _layout(args.root)
     if args.command == "setup-code":
         from jess_host.setup_code import setup_code  # noqa: PLC0415
 
         return setup_code(args.root, sys.stdout, sys.stderr)
-    if args.command in {"update", "status"}:
-        return _update(args)
+    named = {
+        "install": _install,
+        "update": _update,
+        "status": _update,
+        "recovery-kit": _vault,
+        "rotate-key": _vault,
+    }
+    if args.command in named:
+        return named[args.command](args)
     parser.print_help()
     return 0
 
@@ -142,6 +167,16 @@ def _update(args: argparse.Namespace) -> int:
 
     how = How.CHECK if args.check else How.SCHEDULED if args.scheduled else How.BY_HAND
     return run_update(args.root, retry_rollback=args.rollback, out=sys.stdout, how=how)
+
+
+def _vault(args: argparse.Namespace) -> int:
+    from jess_host.recovery_kit import recovery_kit  # noqa: PLC0415
+    from jess_host.rotate_key import rotate_key  # noqa: PLC0415
+
+    if os.geteuid() != 0:
+        sys.stderr.write(f"jess {args.command}: run it as root, with sudo\n")
+        return 1
+    return (recovery_kit if args.command == "recovery-kit" else rotate_key)(args.root, sys.stdout, sys.stderr)
 
 
 def _layout(root: Path) -> int:

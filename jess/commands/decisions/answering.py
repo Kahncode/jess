@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.effects import close, run_answer
-from jess.commands.decisions.kinds import get_kind
+from jess.commands.decisions.kinds import KINDS, get_kind
 from jess.commands.decisions.templates import Answer, answer_error
 from jess.commands.decisions.views import (
     DecisionState,
@@ -22,6 +22,7 @@ from jess.commands.decisions.views import (
     InvalidAnswerError,
     StaleDecisionError,
     StaleReason,
+    StandingDecisionError,
     card_view,
     database_now,
     get_decision,
@@ -49,6 +50,8 @@ async def _open_card(session: AsyncSession, decision_id: UUID, version: int) -> 
     if row.version != version:
         reason: StaleReason = "changed"
         raise StaleDecisionError(reason, card)
+    if (kind := KINDS.get(row.kind)) is not None and kind.standing:
+        raise StandingDecisionError
     return row, card
 
 

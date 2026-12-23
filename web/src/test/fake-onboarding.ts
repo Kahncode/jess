@@ -5,6 +5,7 @@ import { vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { serve } from "@/test/fakes";
+import { kit, kitAnswers } from "@/test/fake-kit";
 import { label, space } from "@/test/fake-settings";
 
 export interface Jess {
@@ -13,6 +14,7 @@ export interface Jess {
   spaces: Schemas["SpaceListed"][];
   labels: Schemas["LabelListed"][];
   progress: Schemas["OnboardingView"];
+  kit: Schemas["RecoveryKit"] | null;
   writes: [string, unknown][];
 }
 
@@ -81,6 +83,7 @@ export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
     spaces: [],
     labels: [],
     progress: { finished_at: null, marks: {} },
+    kit: kit(),
     writes: [],
     ...held,
   };
@@ -107,6 +110,7 @@ export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
     "GET /api/onboarding": () => Response.json(jess.progress),
     "GET /api/decisions": () => Response.json({ today: [], this_week: [], no_rush: [] }),
     ...writesOf(jess),
+    ...kitAnswers(jess, (code) => jess.writes.push(["POST /api/recovery-kit/check", code])),
   });
   return jess;
 }

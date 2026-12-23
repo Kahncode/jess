@@ -63,11 +63,9 @@ export function newsOf(
   const unmet = (key: string) => !(key in progress.marks);
   const fromSteps = steps
     .filter((step, i) => !done[i] && unmet(step.id))
-    .map((step) => ({
-      key: step.id,
-      title: step.news?.title ?? step.title,
-      line: step.news?.line ?? null,
-    }));
+    .flatMap(({ id, title, news }) =>
+      news === false ? [] : [{ key: id, title: news?.title ?? title, line: news?.line ?? null }],
+    );
   const fromFeatures = FEATURES.filter((f) => unmet(`feature:${f.id}`)).map((f) => ({
     key: `feature:${f.id}`,
     title: f.title,

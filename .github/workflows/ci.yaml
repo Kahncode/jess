@@ -416,6 +416,25 @@ jobs:
       - name: Once there is a user, the nightly backup turns itself on, and backs up the files and the vault
         run: |
           timeout 180 sudo bash -c "until ls $JESS_ROOT/backups/data/data-*.bundle $JESS_ROOT/backups/vault/vault-*.db; do sleep 3; done"
+      - name: The recovery kit holds the key, for root alone, and a new key makes a new kit
+        run: |
+          kit="$JESS_ROOT/recovery-kit.txt"
+          key() { sudo cat "$JESS_ROOT/config/vault-key/master.key"; }
+          sudo /usr/local/bin/jess recovery-kit --root "$JESS_ROOT" | tee "$RUNNER_TEMP/kit-1" > /dev/null
+          sudo grep -qxF "Vault key: $(key)" "$kit"
+          [ "$(sudo stat -c '%u:%g %a' "$kit")" = "0:0 600" ]
+          # Again: the same kit, with the same check code
+          sudo /usr/local/bin/jess recovery-kit --root "$JESS_ROOT" | diff "$RUNNER_TEMP/kit-1" -
+          before=$(key)
+          sudo /usr/local/bin/jess rotate-key --root "$JESS_ROOT" | tee "$RUNNER_TEMP/kit-2" > /dev/null
+          [ "$(key)" != "$before" ]
+          sudo grep -qxF "Vault key: $(key)" "$kit"
+          grep -q "^Version 2, " "$RUNNER_TEMP/kit-2"
+          rm "$RUNNER_TEMP"/kit-?
+          [ "$(sudo stat -c '%u:%g %a' "$JESS_ROOT/config/vault-key/master.key")" = "$(id -u jess):$(id -g jess) 400" ]
+          sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" exec -T secrets \
+            python -c "import json, urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8082/health'))['vault'] == 'open'"
+          sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
       - name: The unrelated container and Docker are left as they were
         run: |
           diff "$RUNNER_TEMP/unrelated" <(docker inspect --format '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' unrelated)
