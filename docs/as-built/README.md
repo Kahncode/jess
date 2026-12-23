@@ -4,7 +4,7 @@ What exists in the code today, separate from the [spec](../spec/README.md), whic
 
 | Part | Built |
 | --- | --- |
-| [Backend](backend.md) | The API and the worker on PostgreSQL, with health, migrations and the job queue (M0); the user with row-level security, sign-in sessions, idempotency keys, the command layer with undo and Activity, spaces and settings, decision cards, passkeys and setup codes, the live stream of changes, the user's theme files (M1); the time engine's routines, wakes, the worker's loop over them and runs, repeating series and their occurrences, conditions, reminders and follow-ups (M2) |
+| [Backend](backend.md) | The API and the worker on PostgreSQL, with health, migrations and the job queue (M0); the user with row-level security, sign-in sessions, idempotency keys, the command layer with undo and Activity, spaces and settings, decision cards, passkeys and setup codes, the live stream of changes, the user's theme files (M1); the time engine's routines, wakes, the worker's loop over them and runs, repeating series and their occurrences, conditions, reminders and follow-ups, and the automations with run now, skip, move and pause (M2) |
 | [Stack](stack.md) | The production Compose file with its network layout, and the security self-check, `jess doctor --security` (M0; Jess's address and the API's sessions, M1) |
 | [Installer](installer.md) | `jess install`: the review of the server, then Jess installed, started and served on the tailnet (M0) |
 | [Updater](updater.md) | `jess update` and `jess status`: newer releases installed nightly, or offered on a card first in ask mode, held until healthy, rolled back with a snapshot otherwise (M0) |
