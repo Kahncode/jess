@@ -293,6 +293,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* keeping every past event.
 *Became:* [tech §2.3].
 
+**D68. Each personal Google account gets its own Personal app; each Workspace gets an Internal app.** The account's owner creates the app, in a project of its own.
+*Why:* tested on 23/12/26: a Personal app is made on one page, with no branding, privacy policy, publishing or verification. Google documents no warning screen and no 7-day expiry. A published External app must link a homepage and a privacy policy.
+*Rejected:* one External app for every personal account, as Hermes has; left in Testing, its sign-ins end after 7 days.
+*Became:* [tech §5.1]. Evidence: [google-setup.md](../research/google-setup.md), section 9.
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

@@ -18,13 +18,15 @@ Built in, because the product depends on it [features §18b], and reached throug
 | Maps | Routes and places (§3.7) |
 
 **Mail scopes:**
-- Drafts only (default): the narrowest scopes Google offers for reading and creating drafts. A Google Cloud console checked while writing this spec lists a `gmail.drafts.create` scope; Google's public API reference for `drafts.create` lists only `gmail.compose`, `gmail.modify` and full access, and describes `gmail.compose` as also able to send. To verify during the setup spike: request `gmail.drafts.create` (+ read) where available and confirm with the send probe (§1.5).
+- Drafts only (default): `gmail.readonly`, `gmail.labels` and `gmail.drafts.create`. Tested on 23/12/26: a token with `gmail.drafts.create` creates drafts and is refused both ways of sending. It can't change or delete a draft it made.
 - Either way the broker blocks `messages.send` and `drafts.send` without a grant, so drafts-only holds whatever the token allows.
 
 **OAuth clients (guided setup, no app registration with Google):**
-- **Personal Gmail accounts:** an External OAuth app, as Hermes uses today. To check in the setup spike: whether one app can serve several personal accounts, and how to avoid refresh tokens expiring (apps left in "Testing" status reportedly get 7-day refresh tokens).
-- **Workspace accounts:** an Internal app in that Workspace's own Cloud project.
-- Setup walks you through it once per account type, with screenshots and a test call at the end.
+- **Personal accounts:** a Personal app for each account, created while signed in as it (D68). Only that account can use it.
+- **Workspace accounts:** an Internal app in that Workspace's own Cloud project. An admin may have to allow it.
+- **Web clients**, redirecting to Jess's `ts.net` address. Google accepts it although it isn't public.
+- **Permissions are asked for when a feature needs them:** calendars and contacts first, mail when you turn it on. You can untick some at Google, so Jess compares what was granted with what it asked for, and names what won't work.
+- Setup walks you through it once per account, with screenshots, and ends with test calls. A Google API that isn't switched on in the project (`SERVICE_DISABLED`) is told apart from a refusal, with a link that opens the right page in the right project.
 
 **Email:**
 - **Jess reads all your mail** without tagging: triage, suggested actions, drafted replies in your voice [features §14].

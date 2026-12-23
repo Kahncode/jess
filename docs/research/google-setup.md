@@ -275,7 +275,25 @@ From documentation only; no server was called. It led to D66: REST only.
 
 The MCP servers also refuse any OAuth client not marked "Use this client for an AI-powered agent" ([release notes](https://developers.google.com/workspace/calendar/release-notes)). Jess's clients don't need it.
 
-## Still to test by hand
+## 9. Results of the tests by hand (2026-12-23)
+
+Run on one personal account with a new Personal app, and one Workspace account with an Internal app. Web clients, redirecting to a `ts.net` address through Tailscale Serve, Funnel off.
+
+| Test | Result |
+|---|---|
+| A. Drafts only | **Passed on both.** The console lists `gmail.drafts.create` as sensitive. It creates a draft; `drafts.send` and `messages.send` both answer 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`. The positive control, `gmail.compose` on the Workspace account, answers 404 and 400, so the probe tells them apart |
+| B. Tailnet redirect | **Passed on both.** The address was accepted and the exchange returned a refresh token |
+| C. Personal app | **Passed**, with a web client and every permission of the test set. Several accounts on one External app weren't tested: publishing one asks for a homepage and a privacy policy |
+| D. Expiry | **Passed for Internal**, on an existing app signed in for more than 8 days. An External app in Testing kept losing its sign-in. The Personal app is to be checked from 2027-01-01 |
+| E. Workspace | **Passed**, with no admin step in that organisation |
+
+- **Calendar and contacts:** with `calendar.calendarlist.readonly`, `calendar.events.readonly`, `calendar.app.created`, `calendar.events.owned` and `contacts.readonly`, both accounts listed their calendars with colours, read contacts, and created a calendar, wrote an event in it and deleted it.
+- **APIs switched off:** calls answer 403 `SERVICE_DISABLED` until each API is enabled in the project. Scopes are checked first: the send probe gave the same answer with the Gmail API off.
+- **Wrong account:** a personal account on the Internal app gets `org_internal`.
+
+## The tests
+
+Done, except the last check of D: results in section 9.
 
 Use a throwaway Google account where possible, and never a real recipient. Tests A to C fit in one session.
 
