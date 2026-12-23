@@ -157,20 +157,21 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 
 ## M4 — Google and the calendar mirror
 **Goal:** every calendar from every Google account in one busy view, and a Jess calendar Jess can write safely.
-**Depends on:** M3, and the Google account tests: tests A to E in [google-setup.md](../research/google-setup.md), done by hand on real accounts. Start test D early, it takes 8 days.
+**Depends on:** M3, and the Google account tests, done on 23/12/26 except the 8-day check of test D ([google-setup.md](../research/google-setup.md), section 9).
 **Scope:**
-- Google OAuth: External app for personal accounts, Internal app per Workspace, guided setup with screenshots and a test call; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
-- Connections screen v1 (Google only): health (working, expiring, broken), one-tap reconnect, expiry warning cards [features §18b; tech §6.1].
-- `calendar_events` mirror from every account with sync tokens, polling every minute or two, all-day / multi-day / out-of-office expanded to ranges, **fail closed** [tech §2.3; user-c §3.4–3.5].
-- Jess calendar created per instance; writes atomic, read back and compared, with undo [tech §3.6; user-c §10.3].
+- Google OAuth: a Personal app per personal account, an Internal app per Workspace (D69), calendar and contacts permissions only, guided setup with screenshots and test calls; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
+- **Provider interfaces** for calendars and contacts, with the Google REST adapter behind them (D67): the import rule and the contract tests; mail and files join in M10 and M14 [tech §5.1].
+- Connections screen v1 (Google only): health (working, expiring, broken), one-tap reconnect that deletes nothing and finds the Jess calendar again, expiry warning cards [features §18b; tech §5.1, §6.1].
+- `calendar_events` mirror from every account, a rolling copy (D68) with sync tokens, polling every minute or two, all-day / multi-day / out-of-office expanded to ranges, **fail closed** [tech §2.3; user-c §3.4–3.5].
+- Jess calendar created per instance; writes atomic, refused if the event has changed, read back and compared, with undo; the broker refuses writes outside the Jess calendar and Jess's own events [tech §3.6, §5.1; user-c §10.3].
 - Calendar conditions for the time engine: an event ended, an event changed; Calendar sync tokens as change markers for skipping unchanged routines [tech §3.3, §3.1].
 - Calendar event text written by other people marked untrusted from the start (enforced with taint in M8) [tech §1.3].
-- Contacts (read only) and Places lookups (for item places).
+- Contacts (read only) and Places lookups (for item places), with an optional Maps key; without it, addresses are kept as typed [tech §5.1].
 - Week view (read): Google colours, Jess blocks outlined and clickable; day view by default on the phone [features §19b].
 - Nightly end-to-end suite started: Compose stack against recorded Google responses, Playwright on the PWA [tech §1.17].
 
-**Onboarding and settings:** connect calendar step (Jess calendar created) [features §4b]. Settings → Connections (Google).
-**Done when:** two personal accounts and one Workspace account feed one week view; pulling the network to one calendar makes planning refuse with a reason.
+**Onboarding and settings:** connect calendar step (Jess calendar created) [features §4b]. Settings → Connections (Google; the Maps key under Keys and logins).
+**Done when:** two personal accounts and one Workspace account feed one week view; pulling the network to one calendar makes planning refuse with a reason; ending a sign-in, then signing in again, loses nothing and creates no second Jess calendar, and so does removing the account and connecting it again.
 
 ## M5 — Scheduling: windows, rules, solver, travel
 **Goal:** "plan my week" produces a collision-free plan on the Jess calendar that respects the user's real rules, with undo.

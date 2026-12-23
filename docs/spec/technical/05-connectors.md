@@ -5,7 +5,9 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ## 5. Connectors (agreed, first pass)
 
 ### 5.1 Google: the built-in core connector
-Built in, because the product depends on it [features §18b], and reached through **Google's own MCP servers wherever they have a tool for the job** (D38). Jess's code calls them through the broker; the user doesn't add them as a connector. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
+Built in, because the product depends on it [features §18b], and reached through **Google's REST APIs only** (D67). Jess's code calls them through the broker; the user doesn't add them as a connector. Several Google accounts, each attached to a space (which account acts for which items); **all their calendars always feed the combined busy view** (§2.3).
+
+**One interface, one adapter.** The rest of Jess uses its own typed interfaces for calendars, mail, files and contacts, with its own types. Only the Google adapter knows Google's addresses, fields, sync tokens and errors, and an import rule checked in CI keeps other code from importing its internals. Another provider, or another way to reach Google, is another adapter behind the same interfaces, and the same contract tests run against each.
 
 | Service | Access |
 |---|---|
@@ -16,13 +18,23 @@ Built in, because the product depends on it [features §18b], and reached throug
 | Maps | Routes and places (§3.7) |
 
 **Mail scopes:**
-- Drafts only (default): the narrowest scopes Google offers for reading and creating drafts. A Google Cloud console checked while writing this spec lists a `gmail.drafts.create` scope; Google's public API reference for `drafts.create` lists only `gmail.compose`, `gmail.modify` and full access, and describes `gmail.compose` as also able to send. To verify during the setup spike: request `gmail.drafts.create` (+ read) where available and confirm with the send probe (§1.5).
+- Drafts only (default): `gmail.readonly`, `gmail.labels` and `gmail.drafts.create`. Tested on 23/12/26: a token with `gmail.drafts.create` creates drafts and is refused both ways of sending. It can't change or delete a draft it made.
 - Either way the broker blocks `messages.send` and `drafts.send` without a grant, so drafts-only holds whatever the token allows.
 
 **OAuth clients (guided setup, no app registration with Google):**
-- **Personal Gmail accounts:** an External OAuth app, as Hermes uses today. To check in the setup spike: whether one app can serve several personal accounts, and how to avoid refresh tokens expiring (apps left in "Testing" status reportedly get 7-day refresh tokens).
-- **Workspace accounts:** an Internal app in that Workspace's own Cloud project.
-- Setup walks you through it once per account type, with screenshots and a test call at the end.
+- **Personal accounts:** a Personal app for each account, created while signed in as it (D69). Only that account can use it.
+- **Workspace accounts:** an Internal app in that Workspace's own Cloud project. An admin may have to allow it.
+- **Web clients**, redirecting to Jess's `ts.net` address. Google accepts it although it isn't public.
+- **Permissions are asked for when a feature needs them:** calendars and contacts first, mail when you turn it on. You can untick some at Google, so Jess compares what was granted with what it asked for, and names what won't work.
+- Setup walks you through it once per account, with screenshots, and ends with test calls. A Google API that isn't switched on in the project (`SERVICE_DISABLED`) is told apart from a refusal, with a link that opens the right page in the right project.
+
+**Maps key:** places and routes need an API key of the user's own, from a Google project with billing turned on. It is optional, kept in the vault, and usable only for the Maps hosts. Without it, an address is kept as typed and no travel time is worked out.
+
+**A sign-in that ends deletes nothing.** The connection is marked broken, its mirrored events stay as last read, and planning stops (§2.3). Signing in again continues from the saved sync token, or from a full read compared with the mirror if Google refuses the token. Signing in with another account than the connection's is refused.
+
+**Finding the Jess calendar again:** Jess keeps the calendar's id, also after the account is removed, and writes a marker with the instance's id in the calendar's description. On every connection it looks for the id, then for the marker. The name is never enough, since you can rename the calendar or have another of that name: a calendar only called "Jess", or marked by another instance, is used only after you say so. A new one is created only when none is found.
+
+**Removing an account** is a separate, confirmed action. It deletes the sign-in, the client and the mirrored events, which one read brings back. Tasks, planned times and links to events (by Google's ids) stay, so connecting the account again restores everything. Its events and the Jess calendar stay in Google. If it held the Jess calendar, Jess asks which account gets a new one, or waits for this one to come back.
 
 **Email:**
 - **Jess reads all your mail** without tagging: triage, suggested actions, drafted replies in your voice [features §14].
@@ -32,11 +44,10 @@ Built in, because the product depends on it [features §18b], and reached throug
 
 **Calendar guests (D39):** adding, changing or removing guests is an effect like a send: it needs an approval grant or a standing policy (§1.5), and asks by default. The broker refuses a call that touches guests without one, and every event write states whether guests are emailed, because Google's default is to email them.
 
-**Still open, to settle before M4** (evidence in [google-setup.md](../../research/google-setup.md), section 7). Google's MCP servers lack:
-- **Incremental sync:** no Gmail history or Calendar sync tokens, which §1.9, §2.3 and §3.1 rely on. The choices are re-reading a time range within the limit of 5,000 requests a day per product, or REST for plain sync code.
-- **Creating the Jess calendar:** no tool does it. Either REST once at setup, or the user creates it.
-- **Attachments:** only REST has them.
-- **Keeping a local copy:** whether the terms allow the calendar mirror as designed.
+**Calendar writes:**
+- **Never over your own edit:** a change or deletion carries the event's etag, and Google refuses it if the event has changed since Jess read it. Jess then re-reads and replans.
+- **Marked as Jess's:** each event Jess creates carries its item's id in a private property, so an event whose write was cut short is found at the next sync.
+- **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Google has no permission that narrow (D39 covers guests).
 
 ### 5.2 MCP connectors
 - Pydantic AI's MCP client over streamable HTTP. OAuth handled by the Connections screen; tokens in the vault; the broker injects them.

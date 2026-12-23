@@ -20,7 +20,7 @@ Researched 2026-12-16 from documentation only: no Google project was created and
 
 **Two findings outside the questions need a decision before M4:**
 
-- **Google's new terms for AI tools.** From 2027-02-01, AI agents must reach Workspace data through Google's MCP servers or CLI, not the REST APIs §5.1 assumes. How this applies to Jess is unclear: see [section 7](#7-new-google-terms-for-ai-tools).
+- **Google's new terms for AI tools** (settled by D67: REST). From 2027-02-01, AI agents must reach Workspace data through Google's MCP servers or CLI, not the REST APIs §5.1 assumes. How this applies to Jess is unclear: see [section 7](#7-new-google-terms-for-ai-tools).
 - **Calendar write access can send email.** Creating an event with guests notifies non-Google guests by default, so a token that can't send mail can still send data out: see [section 6](#6-narrowest-scopes-for-calendar-drive-and-contacts).
 
 ## 1. Drafting without sending
@@ -256,7 +256,44 @@ Found while checking question 1, and not covered by the spec. This is a reading 
 - **Guests:** `create_event` and `update_event` take a `notificationLevel` (NONE, EXTERNAL_ONLY, ALL). The default, ALL, emails the guests.
 - **The terms' wording:** MCP is required "where" the tool "is or is driven by" an AI agent, harness or model. Plain code that syncs a calendar isn't addressed.
 
-## Still to test by hand
+## 8. REST compared with the MCP servers (read 2026-12-23)
+
+From documentation only; no server was called. It led to D67: REST only.
+
+**The terms.** The [addendum](https://workspace.google.com/terms/ai-tools), last modified 2026-12-21, now requires a Google MCP also where a tool "systematically retrieves user data for indexing, embedding, or querying by an AI model" **[documented]**. That describes the calendar mirror **[inferred]**, so section 7's "plain code isn't addressed" no longer holds. The only exception is certified by a Workspace administrator. For REST, the [usage tiers page](https://developers.google.com/workspace/guides/quota-usage-tiers) documents one effect: standard quotas. No shutdown of REST was found. `gwscli` calls the same MCP servers, so it adds nothing they lack.
+
+| Need | REST | MCP |
+|---|---|---|
+| Calendar changes | [Sync tokens](https://developers.google.com/workspace/calendar/api/guides/sync), deletions included; 410 asks for a full read | A [time range](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events.md.txt) of up to 250 events a page, no filter on last change |
+| Repeating events | `singleEvents` lists each date | Not stated |
+| Safe writes | [`If-Match`](https://developers.google.com/workspace/calendar/api/guides/version-resources) with the event's etag | None |
+| Marking Jess's events | [Private properties](https://developers.google.com/workspace/calendar/api/guides/extended-properties) | None |
+| Calendar colours | [`backgroundColor`](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList) | [None](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_calendars.md.txt) |
+| New mail | [`history.list`](https://developers.google.com/workspace/gmail/api/guides/sync), records kept about a week or more | [Search by day](https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/search_threads.md.txt), each [costing 10](https://developers.google.com/workspace/gmail/api/guides/quotas) of the daily 5,000 |
+| Attachments | `attachments.get` | Name and type only |
+| Limits | Calendar: [600 requests a minute per user](https://developers.google.com/workspace/calendar/api/guides/quota). Gmail: 6,000 units a minute per user, a `history.list` costing 2 | 5,000 requests a day per project and product |
+
+The MCP servers also refuse any OAuth client not marked "Use this client for an AI-powered agent" ([release notes](https://developers.google.com/workspace/calendar/release-notes)). Jess's clients don't need it.
+
+## 9. Results of the tests by hand (2026-12-23)
+
+Run on one personal account with a new Personal app, and one Workspace account with an Internal app. Web clients, redirecting to a `ts.net` address through Tailscale Serve, Funnel off.
+
+| Test | Result |
+|---|---|
+| A. Drafts only | **Passed on both.** The console lists `gmail.drafts.create` as sensitive. It creates a draft; `drafts.send` and `messages.send` both answer 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`. The positive control, `gmail.compose` on the Workspace account, answers 404 and 400, so the probe tells them apart |
+| B. Tailnet redirect | **Passed on both.** The address was accepted and the exchange returned a refresh token |
+| C. Personal app | **Passed**, with a web client and every permission of the test set. Several accounts on one External app weren't tested: publishing one asks for a homepage and a privacy policy |
+| D. Expiry | **Passed for Internal**, on an existing app signed in for more than 8 days. An External app in Testing kept losing its sign-in. The Personal app is to be checked from 2027-01-01 |
+| E. Workspace | **Passed**, with no admin step in that organisation |
+
+- **Calendar and contacts:** with `calendar.calendarlist.readonly`, `calendar.events.readonly`, `calendar.app.created`, `calendar.events.owned` and `contacts.readonly`, both accounts listed their calendars with colours, read contacts, and created a calendar, wrote an event in it and deleted it.
+- **APIs switched off:** calls answer 403 `SERVICE_DISABLED` until each API is enabled in the project. Scopes are checked first: the send probe gave the same answer with the Gmail API off.
+- **Wrong account:** a personal account on the Internal app gets `org_internal`.
+
+## The tests
+
+Done, except the last check of D: results in section 9.
 
 Use a throwaway Google account where possible, and never a real recipient. Tests A to C fit in one session.
 

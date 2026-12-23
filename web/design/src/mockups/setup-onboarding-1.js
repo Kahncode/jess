@@ -25,13 +25,18 @@
   const calendar = {
     html: say('Connect your calendars', 'I plan around what is already there. Mail can wait until you want it.')
       + `<div class="card">${J.lines([J.line('I read every calendar in the account', 'So nothing is planned on top of a meeting'), J.line('I write to one new calendar, called Jess', 'I leave your own events alone unless you say yes'), J.line('Travel time goes in your main calendar', 'Marked busy, so nobody books you on the way')])}<p class="small muted">You sign in at Google. I never see your password.</p></div>`,
-    go: 'Connect Google', skipNote: 'Without a calendar I plan from your tasks alone.',
+    go: 'Connect Google', to: 'Set up Google', skipNote: 'Without a calendar I plan from your tasks alone.',
   };
   const windows = {
     wide: true,
     html: say('When do you do what?', 'A starting point. Drag to fit your week. For now these are wishes, not walls: you can make any of them strict later.') + J.windowsWeek(),
     go: 'Use this week',
   };
+  /* What the Calendar step opens. They are part of it, so the count doesn't move. */
+  const KINDS = ['onboarding:Set up Google', 'onboarding:Set up Google, work'];
+  const google = which => ({ html: say('Connect a Google account', 'About 5 minutes, once for each account. You can add the others later.') + J.google.guide(which, KINDS), go: 'Sign in at Google', to: 'Google works', back: 'Calendar' });
+  const works = { html: say('Your calendars are in', 'From now on I plan around them.') + J.google.tested + J.google.calendars, go: 'Continue', skip: 'Add another account', skipTo: 'Set up Google', back: 'Set up Google' };
+  window.J_PARTS = { 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
   window.J_STEPS = [
     ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
   ];

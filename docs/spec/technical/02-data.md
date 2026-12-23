@@ -34,7 +34,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 An item can have **many blocks** (splittable and multi-session work), unlike Hermes's one row = one slot [user-c §3.7].
 
 ### 2.3 Calendar mirror and combined busy time
-- `calendar_events`: a local copy of all your Google calendars, from every account, kept current with sync tokens (incremental, so cheap).
+- `calendar_events`: a rolling local copy of all your Google calendars, from every account: 30 days back to 12 months ahead (D68), kept current with sync tokens (incremental, so cheap). A full read each night moves the range forward; one also follows when Google refuses a sync token. A sign-in that ends keeps its rows; removing the account deletes them (§5.1).
 - **One combined busy view.** A hairdresser appointment on your personal calendar blocks work planning, and so does its travel. The solver always plans against every calendar and every travel block.
 - **Always refreshed before solving.** You often move things around in Google and then ask Jess to replan, so every solver run first does an incremental sync of all read calendars, then solves. Changes found during that sync are shown with the result ("you moved 3 events; replanned around them").
 - Also refreshed by polling (every minute or two) so views and conflict checks stay current.

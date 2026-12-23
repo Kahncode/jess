@@ -11,7 +11,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 
 ## Backlog and spikes
 - **Build order and milestones:** settled in [00-implementation-plan.md](../../plan/00-implementation-plan.md) (design gate first, then M0–M21; stretch listed there). Each spike below is scheduled in the milestone that needs it. The plan was updated on 15/12/26 to place this revision's items (its decision 13).
-- **Google account tests** (before M4): tests A to E in [google-setup.md](../../research/google-setup.md), by hand on real accounts. The rest of the spike was answered from documentation on 16/12/26.
+- **Google account tests:** done on 23/12/26, see [google-setup.md](../../research/google-setup.md), section 9. Left: whether a Personal app's sign-in still works after 8 days, from 01/01/27.
 - **Egress spike:** evaluate Hermes's iron-proxy (`ironsh/iron-proxy`) as the `egress` implementation (placeholder swapping, per-run policies, SSRF guard) before building our own.
 - **Sandbox isolation spike:** bubblewrap vs nsjail inside the hardened `sandbox` container; Playwright under per-run namespaces.
 - **Claude adapter spike:** one role (drafting) through `claude-bridge`; measure latency and reliability.
