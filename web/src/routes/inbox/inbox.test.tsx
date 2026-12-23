@@ -7,6 +7,7 @@ import { card, fakeJess } from "@/test/fake-jess";
 import { FakeEventSource } from "@/test/fakes";
 import {
   DENTIST,
+  FAILURE,
   fillRent,
   inboxTests,
   keysShown,
@@ -85,6 +86,14 @@ const ANSWERS: [string, Schemas["DecisionView"], () => void, Schemas["Answer"]][
       press("n");
     },
     { template: "approve", approved: false },
+  ],
+  [
+    "a failure by key",
+    FAILURE,
+    () => {
+      press("2");
+    },
+    { template: "choose", option: "stop" },
   ],
 ];
 

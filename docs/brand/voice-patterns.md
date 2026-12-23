@@ -241,7 +241,7 @@ Under it: the cost if there was one ("€0.04"), and "Show work".
 | Run late, still useful | "Your morning brief, 40 min late. I was offline." |
 | A reminder, late | "Call the bank" with "You asked for 14:30. I was offline until 16:05." A reminder always arrives |
 | Too late to be useful | "Missed while I was offline: the morning brief at 07:00." Options: "Run it now · Skip it" |
-| Several | "Missed 3 things while I was offline, from 06:10 to 10:20." |
+| Several | "Missed 3 things while I was offline" with "From 06:10 to 10:20." Options: "Run them now · Skip them" |
 
 ## Repeats and reminders (fixed)
 

@@ -71,6 +71,7 @@ class DeliverReminder(Command[DecisionView | None]):
         line = await _why(session, reminder, condition, at)
         if (offline := _offline_until(reminder, self.due_at, self.claimed_at, condition)) is not None:
             line += f" I was offline until {await moment(session, offline)}."
+        values: dict[str, object] = {"late_until": offline}
         raised = RaiseDecision(
             kind=KIND,
             matter_key=matter_key(reminder.id),
@@ -81,10 +82,10 @@ class DeliverReminder(Command[DecisionView | None]):
         )
         card = (await raised.apply(session)).value
         if reminder.snoozed_until is not None:
-            values: dict[str, object] = {"snoozed_until": None}
+            values["snoozed_until"] = None
         else:
             occurrence = await oldest_open(session, item.id)
-            values = {"last_for": at, "occurrence_id": None if occurrence is None else occurrence.id}
+            values |= {"last_for": at, "occurrence_id": None if occurrence is None else occurrence.id}
         await session.execute(update(Reminder).where(Reminder.id == reminder.id).values(**values))
         return Done(f"Reminded you of {quoted(item.title)}", card, space_id=item.space_id)
 

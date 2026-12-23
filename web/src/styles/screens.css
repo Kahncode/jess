@@ -110,6 +110,10 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .inbox-foot .undo-line { box-shadow: none; }
 .inbox-keys { white-space: nowrap; }
 .inbox-keys kbd { margin-right: 3px; }
+/* Beside a card the time engine raised (daily.css, .d-context): its parts, their facts and lists */
+.inbox-aside { display: grid; gap: 24px; align-content: start; min-width: 0; }
+.inbox-aside .sec > h3 { font: 600 var(--text-body) var(--font-heading); }
+.inbox-aside .facts { grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
 
 /* On a phone: one column, the tabs at the bottom, and an open entry or page in place of its list */
 @media (max-width: 760px) {

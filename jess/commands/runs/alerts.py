@@ -5,6 +5,7 @@ After a run from its wake: one alert per problem, and what needs you stays flagg
   one card, "The invoice check failed twice", reminded once a day while it lasts (`runs.remind_failure`). Stop
   reminding me silences it until a run works or fails another way; a run that works, or fails another way, closes it.
   A failure the first retry fixes says nothing. Activity keeps each try.
+- **Its card is needed by its next try**, its decide-by: the Inbox lists it by then.
 - **Blocked** (a failed preflight) raises one card at once; **needs you** one card per thing needed. Both stay open
   across later quiet runs, until a run delivers or makes progress.
 """
@@ -33,6 +34,7 @@ from jess.commands.runs.cards import (
     payload,
     when,
 )
+from jess.commands.runs.failing import next_try
 from jess.commands.runs.policy import Streak, failed_in_a_row
 from jess.commands.runs.registry import RunResult
 from jess.commands.runs.routines import label
@@ -106,7 +108,9 @@ async def _alert_failure(session: AsyncSession, run: Run, streak: Streak, due_at
         title, material = f"{label(run.routine)} failed twice.", incident
     card = payload(title, await _retry_line(session, due_at))
     raised = await execute(
-        session, RaiseDecision(kind=FAILED, matter_key=key, material=material, payload=card), actor=Actor.JESS
+        session,
+        RaiseDecision(kind=FAILED, matter_key=key, material=material, payload=card, decide_by=due_at),
+        actor=Actor.JESS,
     )
     if raised.value is not None:
         at = await database_now(session) + REMIND_EVERY
@@ -152,7 +156,13 @@ async def remind_failure(session: AsyncSession, decision_id: str, routine: str, 
     material = f"{incident}:day{(now - streak.first_at).days}"
     await execute(
         session,
-        RaiseDecision(kind=FAILED, matter_key=card.matter_key, material=material, payload=reminder),
+        RaiseDecision(
+            kind=FAILED,
+            matter_key=card.matter_key,
+            material=material,
+            payload=reminder,
+            decide_by=await next_try(session, routine),
+        ),
         actor=Actor.JESS,
     )
     await defer_at(

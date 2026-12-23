@@ -2,10 +2,12 @@
 The missed card (tech §3.4; voice: Offline and late): what came due while Jess was offline, past its late limit.
 
 - **One card for everything missed**, matter `runs.missed`: while it is open, what is missed next joins it, as a new
-  version. "Missed while I was offline: the morning brief at 07:00.", or "Missed 3 things while I was offline, from
-  06:10 to 10:20."
+  version. "Missed while I was offline: the morning brief at 07:00.", or "Missed 3 things while I was offline" with
+  "From 06:10 to 10:20."
 - **Run them now** runs each of its routines once, now (`routines.run_missed`); **Skip them** closes it. Unanswered, it
-  expires to skip when the first of them comes due again, and at most a day after it was raised.
+  expires to skip when the first of them comes due again, and at most a day after it was raised: it is needed by then.
+- **Beside it** in the Inbox: each thing missed with the time it was for, and the reminders that came late when Jess
+  was back, which are never in it.
 - **Each thing missed** is a `missed` run of its routine, in the card, with the time it was for. Its wake moved on to
   its next time already: it never runs late as well.
 """
@@ -20,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.beside import Beside, MissedBeside, MissedThing
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
@@ -37,6 +40,10 @@ RUN_NOW = "run_now"
 SKIP = "skip"
 # The longest a missed card stays open, unanswered
 STAYS_OPEN = timedelta(days=1)
+# A reminder card raised this close to the missed card came when Jess was back; later than LATE after its time, late
+BACK_WITHIN = timedelta(minutes=10)
+LATE = timedelta(minutes=5)
+REMINDER_KIND = "reminders.due"
 
 
 @dataclass(frozen=True)
@@ -57,11 +64,9 @@ class RunMissed(Command[int]):
     async def apply(self, session: AsyncSession) -> Done[int]:
         statement = select(Run.routine).where(Run.decision_id == self.decision_id).group_by(Run.routine)
         ran = [name for name in sorted((await session.execute(statement)).scalars()) if await run_now(session, name)]
-        if len(ran) == 1:
-            summary = f"{label(ran[0])} runs now"
-        else:
-            summary = f"{len(ran)} missed things run now" if ran else "Nothing missed is on any more"
-        return Done(summary, len(ran))
+        names = [label(name, capital=False) for name in ran]
+        said = " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+        return Done(f"Running {said}" if ran else "Nothing missed is on any more", len(ran))
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -87,6 +92,32 @@ class MissedCard(DecisionKind):
             return RunMissed(decision_id=card.id)
         return None  # skip them: closing the card is all
 
+    async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:
+        if not isinstance(answer, ChooseAnswer) or answer.option != SKIP:
+            return None
+        statement = select(func.count(func.distinct(Run.routine))).where(Run.decision_id == card.id)
+        count = (await session.execute(statement)).scalar_one()
+        if count <= 1:
+            return "Skipped. It runs again at its next time."
+        return f"Skipped. {'Both' if count == 2 else 'They'} run again at their next time."  # noqa: PLR2004 - both
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:
+        statement = select(Run.routine, Run.late_for).where(Run.decision_id == card.id).order_by(Run.late_for)
+        things = [
+            MissedThing(name=label(routine), due_at=late_for)
+            for routine, late_for in await session.execute(statement)
+            if late_for is not None
+        ]
+        late = (
+            select(Decision.decide_by)
+            .where(Decision.kind == REMINDER_KIND, Decision.decide_by.is_not(None))
+            .where(Decision.created_at.between(card.created_at - BACK_WITHIN, card.created_at + BACK_WITHIN))
+            .where(Decision.created_at - Decision.decide_by > LATE)
+            .order_by(Decision.decide_by)
+        )
+        reminders = [at for at in (await session.execute(late)).scalars() if at is not None]
+        return MissedBeside(things=things, late_reminders=reminders) if things else None
+
 
 register_kind(MissedCard())
 
@@ -99,11 +130,10 @@ async def _payload(session: AsyncSession, things: list[tuple[str, datetime]]) ->
         options = [Option(key=RUN_NOW, label="Run it now"), Option(key=SKIP, label="Skip it")]
         return ChoosePayload(title=title, options=options)
     first, last = await when(session, things[0][1]), await when(session, things[-1][1])
-    span = f"at {first}" if first == last else f"from {first} to {last}"
-    lines = [f"- {label(routine)} at {await when(session, at)}" for routine, at in things]
+    span = f"At {first}." if first == last else f"From {first} to {last}."
     options = [Option(key=RUN_NOW, label="Run them now"), Option(key=SKIP, label="Skip them")]
-    title = f"Missed {len(things)} things while I was offline, {span}."
-    return ChoosePayload(title=title, line=as_markdown("\n".join(lines)), options=options)
+    title = f"Missed {len(things)} things while I was offline"
+    return ChoosePayload(title=title, line=as_markdown(span), options=options)
 
 
 async def _open_card(session: AsyncSession, now: datetime) -> Decision | None:
@@ -143,13 +173,15 @@ async def record_missed(session: AsyncSession, missed: list[Missed]) -> UUID:
         earlier = [(run_id, routine, late_for) for run_id, routine, late_for in rows if late_for is not None]
     new = [(uuid.uuid7(), thing.routine, thing.late_for) for thing in missed]
     every = earlier + new
+    expires_at = await _expiry(session, {routine for _, routine, _ in every}, now)
     material = hashlib.sha256("\n".join(sorted(str(run_id) for run_id, _, _ in every)).encode()).hexdigest()
     raised = RaiseDecision(
         kind=MISSED,
         matter_key=MISSED,
         material=material,
         payload=await _payload(session, [(routine, at) for _, routine, at in every]),
-        expires_at=await _expiry(session, {routine for _, routine, _ in every}, now),
+        decide_by=expires_at,
+        expires_at=expires_at,
     )
     view = (await execute(session, raised, actor=Actor.JESS)).value
     assert view is not None  # noqa: S101 - its material is new: the missed runs are
