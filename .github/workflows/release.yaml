@@ -9,7 +9,8 @@ name: Release
 #    GitHub release, so a release always has its signed image.
 #
 # The image's signature names this file on refs/heads/main: the host tools accept no other (jess_host.image_signature).
-# The tag is created by the release GitHub App, the one identity the `v*` tag ruleset lets create version tags.
+# The tag is created with the workflow's own GITHUB_TOKEN, after the approval: servers never trust a tag, only the
+# signed image (D60).
 
 on:
   workflow_dispatch:
@@ -105,7 +106,7 @@ jobs:
     environment: release
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write # create the version tag and the GitHub release
       packages: write # push the image to GHCR
       id-token: write # the workflow's identity, for the keyless signature
     env:
@@ -181,17 +182,9 @@ jobs:
             --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
             --certificate-github-workflow-ref refs/heads/main \
             --certificate-github-workflow-trigger workflow_dispatch > /dev/null
-      # The one identity the `v*` tag ruleset lets create version tags. Its key is a secret of the `release`
-      # environment, so only an approved run can use it
-      - id: app
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ vars.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
       - name: Tag and release
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           NOTES: ${{ needs.plan.outputs.notes }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
