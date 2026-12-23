@@ -10,6 +10,7 @@ import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import type { Detail } from "../data";
+import { lastDone, onDay, repeatsFact } from "../repeats";
 import { OWNERS } from "../search";
 import { dueDay, length, ownerWord } from "../words";
 import { type Changes, useItemWrites } from "../writes";
@@ -22,10 +23,17 @@ const PRIORITIES: { id: Priority; label: string }[] = [
   { id: "low", label: "Low" },
 ];
 
+const MISSED = { still_needed: "Still needed", skip: "Skipped" } as const;
+
 function useFacts(item: Detail): [string, string][] {
   const format = useFormat();
   const { data: spaces = [] } = useQuery(spacesQuery);
+  const series = item.repeat.series;
+  const last = series?.kind === "after_done" ? lastDone(format, item.repeat.occurrences) : null;
   const facts: [string, string | null][] = [
+    ["Repeats", series ? repeatsFact(format, series) : null],
+    ["If missed", series?.if_missed ? MISSED[series.if_missed] : null],
+    ["Last done", last ? onDay(format, last) : null],
     ["Project", item.parent?.title ?? null],
     ["Space", spaces.find((s) => s.id === item.space_id)?.name ?? null],
     [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],

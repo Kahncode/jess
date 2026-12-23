@@ -4,6 +4,8 @@
 import { memo } from "react";
 
 import { Icon } from "@/components/icon";
+import { drawDone, nextTakesPlace, rubOut } from "@/pencil/moments";
+import { useDrawn } from "@/pencil/use-marks";
 import { useFormat } from "@/shell/format";
 import type { Arranged, Group, Item } from "./data";
 import { dueDay, length, progressOf, whoOf } from "./words";
@@ -46,33 +48,53 @@ function Name({
           actions.onOpenPage(item.id);
         }}
       >
-        {item.title}
+        <span className="name">{item.title}</span>
       </button>
       {sub.length > 0 && <span className="p-sub small muted num">{sub.join(" · ")}</span>}
     </span>
   );
 }
 
-const Row = memo(function Row({
-  item,
-  current,
-  actions,
-}: {
+/**
+ * A repeating one ticked is drawn done, then its next time takes its place; if it didn't go through, the marks are
+ * rubbed out.
+ */
+function useTick(item: Item, ticked: boolean) {
+  const current = item.occurrence?.id ?? "";
+  return useDrawn<HTMLDivElement, string>(
+    ticked ? `ticked:${current}` : current,
+    (marks, row, was) => {
+      if (was === undefined) return;
+      if (ticked) drawDone(marks, row);
+      else if (was === `ticked:${current}`) rubOut(marks, row);
+      else if (was.startsWith("ticked:")) void nextTakesPlace(marks, row);
+    },
+  ).ref;
+}
+
+interface RowProps {
   item: Item;
   current: boolean;
+  /** A repeating one whose current time was just ticked. */
+  ticked: boolean;
   actions: RowActions;
-}) {
+}
+
+const Row = memo(function Row({ item, current, ticked, actions }: RowProps) {
   const format = useFormat();
+  const ref = useTick(item, ticked);
   const day = (date: string) => dueDay(format, date);
   const who = whoOf(item);
   const when = whenOf(item, day);
-  const done = item.status === "done";
+  const done = item.status === "done" || ticked;
   const mine = item.owner === "you" && item.status !== "waiting";
+  const due = item.occurrence?.due_on ?? item.due;
   return (
     <div
+      ref={ref}
       className="item p-row"
       data-row={item.id}
-      data-state={done ? "done" : "open"}
+      data-state={item.status === "done" ? "done" : "open"}
       aria-current={current ? "true" : undefined}
       onClick={(event) => {
         if (!(event.target as Element).closest(".check")) actions.onOpen(item.id);
@@ -96,7 +118,7 @@ const Row = memo(function Row({
       />
       <span className={mine ? "muted" : undefined}>{who}</span>
       <span className="num">{when}</span>
-      <span className="num muted">{item.due ? day(item.due) : ""}</span>
+      <span className="num muted">{due ? day(due) : ""}</span>
       <span className="num muted">{item.estimate_min ? length(item.estimate_min) : ""}</span>
     </div>
   );
@@ -117,15 +139,14 @@ function GroupProgress({ project }: { project: Item }) {
   );
 }
 
-function GroupView({
-  group,
-  shown,
-  actions,
-}: {
+interface GroupProps {
   group: Group;
   shown: string | undefined;
+  ticked: ReadonlySet<string>;
   actions: RowActions;
-}) {
+}
+
+function GroupView({ group, shown, ticked, actions }: GroupProps) {
   const format = useFormat();
   const { project } = group;
   const left = project ? progressOf(project)?.left : null;
@@ -157,7 +178,13 @@ function GroupView({
       </summary>
       <div className="items">
         {group.rows.map((item) => (
-          <Row key={item.id} item={item} current={item.id === shown} actions={actions} />
+          <Row
+            key={item.id}
+            item={item}
+            current={item.id === shown}
+            ticked={ticked.has(item.id)}
+            actions={actions}
+          />
         ))}
       </div>
     </details>
@@ -182,10 +209,12 @@ function GoalRow({ goal, current, onOpen }: { goal: Item; current: boolean; onOp
 export function ProjectList({
   arranged,
   shown,
+  ticked,
   actions,
 }: {
   arranged: Arranged;
   shown: string | undefined;
+  ticked: ReadonlySet<string>;
   actions: RowActions;
 }) {
   return (
@@ -195,6 +224,7 @@ export function ProjectList({
           key={group.project?.id ?? "alone"}
           group={group}
           shown={shown}
+          ticked={ticked}
           actions={actions}
         />
       ))}

@@ -1,22 +1,27 @@
-// The More menu of a page (plan-item-1-more.js) and what it opens under the page's buttons: waiting on someone, the
-// labels, moving, and the question before finishing a project with open tasks.
+// The More menu of a page (plan-item-1-more.js) and what it opens under the page's buttons: waiting on someone,
+// repeating and reminding, the labels, moving, moving one time, and the question before finishing a project with open
+// tasks.
 
 import { useState } from "react";
 
 import type { Detail } from "../data";
 import type { IconName } from "@/components/actions";
 import type { Choice, Entry } from "../menu";
+import type { Occurrence } from "../repeats";
 import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { type ItemWrites, useItemWrites } from "../writes";
 
-export type Panel = "wait" | "labels" | "move" | null;
+export type Panel = "wait" | "repeat" | "remind" | "labels" | "move" | "move-one" | null;
 
 const FAILED = "That didn't go through. Try again.";
 
 export interface More {
   panel: Panel;
   setPanel: (panel: Panel) => void;
+  /** The time Move this one opens on. */
+  moving: Occurrence | null;
+  moveOne: (occurrence: Occurrence) => void;
   adding: boolean;
   setAdding: (adding: boolean) => void;
   failed: string | null;
@@ -27,6 +32,7 @@ export interface More {
 export function useMore(): More {
   const writes = useItemWrites();
   const [panel, setPanel] = useState<Panel>(null);
+  const [moving, setMoving] = useState<Occurrence | null>(null);
   const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const run = (write: (w: ItemWrites) => Promise<unknown>) => {
@@ -35,7 +41,11 @@ export function useMore(): More {
       setFailed(FAILED);
     });
   };
-  return { panel, setPanel, adding, setAdding, failed, run };
+  const moveOne = (occurrence: Occurrence) => {
+    setMoving(occurrence);
+    setPanel("move-one");
+  };
+  return { panel, setPanel, moving, moveOne, adding, setAdding, failed, run };
 }
 
 export const KIND_WORD = {
@@ -72,7 +82,7 @@ function lifeEntries(
         "finish",
         `Finish the ${KIND_WORD[item.preset]}`,
         "check",
-        () => void finish.finish(item.id),
+        () => void finish.finish(item),
       ),
     !open && choice("reopen", "Open it again", "undo", reopen),
     open &&
@@ -91,6 +101,23 @@ function lifeEntries(
     item.status === "paused" && choice("resume", "Take it up again", "play", reopen),
   ];
   return { head, tail };
+}
+
+/** Repeating, on a task or a project, and reminding, on a task. */
+function timeEntries(item: Detail, more: More): (Choice | false)[] {
+  const open = OPEN.includes(item.status);
+  return [
+    open &&
+      (item.preset === "task" || item.preset === "project") &&
+      choice("repeat", "Repeat", "repeat", () => {
+        more.setPanel("repeat");
+      }),
+    open &&
+      item.preset === "task" &&
+      choice("remind", "Remind me", "bell", () => {
+        more.setPanel("remind");
+      }),
+  ];
 }
 
 /** Under it, where it is, its labels. */
@@ -128,6 +155,7 @@ export function moreEntries(item: Detail, more: More, finish: Finish): Entry[] {
   const life = lifeEntries(item, more, finish);
   const entries: (Entry | false)[] = [
     ...life.head,
+    ...timeEntries(item, more),
     ...placeEntries(item, more),
     ...life.tail,
     "line",

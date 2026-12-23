@@ -7,19 +7,25 @@ import { Link } from "@tanstack/react-router";
 
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
-import { Dot, Warning } from "@/components/surfaces";
+import { Dot, type Status, Warning } from "@/components/surfaces";
+import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { type Detail, itemQuery } from "../data";
 import { MenuButton } from "../menu";
+import { repeatState } from "../repeats";
 import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { stateOf } from "../words";
 import { Facts } from "./facts";
 import { LogPart } from "./log";
 import { FinishQuestion } from "./finish-question";
+import { JessPart } from "./jess-part";
 import { KIND_WORD, type More, moreEntries, useMore } from "./more";
 import { Notes } from "./notes";
 import { LabelsPanel, MovePanel, WaitPanel } from "./panels";
+import { RemindPanel } from "./remind-panel";
+import { RepeatPanel } from "./repeat-panel";
+import { MoveOnePanel, TimesPart } from "./times";
 import { ProgressPart, TasksPart } from "./tasks";
 
 export type PageMode = "pane" | "full";
@@ -34,9 +40,18 @@ export interface PageProps {
   onBack: () => void;
 }
 
+/** Its state, with its dot: a repeating one's from its current time while it is open. */
+function useItemState(item: Detail): { dot: Status; words: string } {
+  const format = useFormat();
+  const repeating = ["not_started", "planned", "in_progress"].includes(item.status);
+  const found = repeating ? repeatState(format, item) : null;
+  if (found) return { dot: found.late ? "soon" : "idle", words: found.words };
+  return stateOf(item);
+}
+
 function Head({ item, mode, onOpen, onBack }: { item: Detail } & Omit<PageProps, "id" | "finish">) {
   const { data: spaces = [] } = useQuery(spacesQuery);
-  const state = stateOf(item);
+  const state = useItemState(item);
   const parent = item.parent;
   const where = spaces.find((s) => s.id === item.space_id)?.name;
   return (
@@ -86,7 +101,7 @@ function Actions({ item, more, finish }: { item: Detail; more: More; finish: Fin
   let main = null;
   if (item.preset === "task" && open)
     main = (
-      <Button variant="primary" action="confirm" onClick={() => void finish.finish(item.id)}>
+      <Button variant="primary" action="confirm" onClick={() => void finish.finish(item)}>
         Done
       </Button>
     );
@@ -123,6 +138,11 @@ function Opened({ item, more, finish }: { item: Detail; more: More; finish: Fini
         <FinishQuestion open={asking.open} word={KIND_WORD[item.preset]} finish={finish} />
       )}
       {more.panel === "wait" && <WaitPanel item={item} more={more} />}
+      {more.panel === "repeat" && <RepeatPanel item={item} more={more} />}
+      {more.panel === "remind" && <RemindPanel item={item} more={more} />}
+      {more.panel === "move-one" && more.moving && (
+        <MoveOnePanel key={more.moving.id} item={item} occurrence={more.moving} more={more} />
+      )}
       {more.panel === "labels" && <LabelsPanel item={item} more={more} />}
       {more.panel === "move" && <MovePanel item={item} more={more} />}
       {(more.failed ?? finish.failed) && <Warning>{more.failed ?? finish.failed}</Warning>}
@@ -130,17 +150,12 @@ function Opened({ item, more, finish }: { item: Detail; more: More; finish: Fini
   );
 }
 
-function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<PageProps, "id">) {
-  const more = useMore();
-  const top = (
+/** Its times, notes, progress and what is under it. */
+function Middle(props: { item: Detail; more: More; finish: Finish; onOpen: (id: string) => void }) {
+  const { item, more, finish, onOpen } = props;
+  return (
     <>
-      <Head item={item} mode={mode} onOpen={onOpen} onBack={onBack} />
-      <Actions item={item} more={more} finish={finish} />
-      <Opened item={item} more={more} finish={finish} />
-    </>
-  );
-  const middle = (
-    <>
+      <TimesPart item={item} more={more} />
       <Notes key={item.id} item={item} />
       <ProgressPart item={item} />
       <TasksPart
@@ -154,6 +169,18 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
       />
     </>
   );
+}
+
+function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<PageProps, "id">) {
+  const more = useMore();
+  const top = (
+    <>
+      <Head item={item} mode={mode} onOpen={onOpen} onBack={onBack} />
+      <Actions item={item} more={more} finish={finish} />
+      <Opened item={item} more={more} finish={finish} />
+    </>
+  );
+  const middle = <Middle item={item} more={more} finish={finish} onOpen={onOpen} />;
   if (mode === "full")
     return (
       <div className="p-full">
@@ -165,6 +192,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
           <LogPart item={item} />
         </div>
         <div className="p-scroller">
+          <JessPart item={item} />
           <Facts item={item} />
         </div>
       </div>
@@ -172,6 +200,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
   return (
     <div className="p-main">
       {top}
+      <JessPart item={item} />
       <Facts item={item} />
       {middle}
       <LogPart item={item} />

@@ -1,8 +1,10 @@
 // A stateful stand-in for the items API, for the Projects tests: items, their notes with revisions, and finishing with
-// open items refused as the API refuses it. Every write is recorded in `sent`.
+// open items refused as the API refuses it; how they repeat, their times and reminders (fake-times.ts), and undoing a
+// write. Every write is recorded in `sent`.
 
 import type { Schemas } from "@/api/client";
 import type { Answer, Sent } from "@/test/fakes";
+import { FakeTimes, type TimeWrite } from "@/test/fake-times";
 
 type Item = Schemas["ItemSummary"];
 interface Stored extends Item {
@@ -48,11 +50,12 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
 }
 
 const OPEN = new Set(["not_started", "planned", "in_progress", "waiting", "paused"]);
-const written = (value: unknown, summary = "Done") =>
-  Response.json({ change_set_id: crypto.randomUUID(), summary, value });
-
 export class FakeItems {
   readonly items = new Map<string, Stored>();
+  readonly times = new FakeTimes();
+  // What each change undoes to: the state before it
+  private readonly undoes = new Map<string, () => void>();
+  private before: () => void = () => undefined;
   readonly sent: { method: string; path: string; body: unknown }[] = [];
   private made = 0;
 
@@ -73,14 +76,45 @@ export class FakeItems {
       links: [],
       waits: [],
       log: [],
-      repeat: { series: null, occurrences: [] },
+      repeat: this.times.repeatOf(stored.id),
     };
+  }
+
+  /** The item as a list shows it: a repeating one with its current time. */
+  private summary(stored: Stored): Stored {
+    return { ...stored, occurrence: this.times.currentOf(stored.id) };
+  }
+
+  /** Puts the items and their times back as they are now. */
+  private snapshot(): () => void {
+    const items = structuredClone([...this.items.values()]);
+    const times = this.times.snapshot();
+    return () => {
+      this.items.clear();
+      for (const one of items) this.items.set(one.id, one);
+      times();
+    };
+  }
+
+  /** A write's answer: Undo puts back the state before it. */
+  private written(value: unknown, summary = "Done"): Response {
+    const id = crypto.randomUUID();
+    this.undoes.set(id, this.before);
+    return Response.json({ change_set_id: id, summary, value });
+  }
+
+  private timed(done: TimeWrite): Response {
+    return done instanceof Response ? done : this.written(done.value, done.summary);
   }
 
   private write(id: string, method: string, action: string, body: unknown): Response {
     const stored = this.items.get(id);
     if (!stored) return new Response(null, { status: 404 });
     const answer = { body } as { body: Record<string, unknown> };
+    const timed = this.times.write("items", id, method, action, body);
+    if (timed) return this.timed(timed);
+    if (method === "POST" && action === "complete" && this.times.finish(id))
+      return this.written(this.summary(stored), "Finished");
     if (method === "POST" && action === "complete") {
       const open = this.under(id).filter((i) => OPEN.has(i.status)).length;
       if (open && !answer.body.drop_open)
@@ -100,7 +134,7 @@ export class FakeItems {
       this.saveBody(id, answer.body.body as string);
     }
     if (method === "PATCH" && action === "") Object.assign(stored, answer.body);
-    return written(stored);
+    return this.written(stored);
   }
 
   /** The notes saved, as if from elsewhere: a new revision. */
@@ -116,23 +150,39 @@ export class FakeItems {
     const parent = body.parent_id ? this.items.get(body.parent_id) : undefined;
     const made = item(id, { ...body, space_id: parent?.space_id ?? body.space_id ?? "work" });
     this.items.set(id, made);
-    return written(made, `Added "${made.title}"`);
+    return this.written(made, `Added "${made.title}"`);
   }
 
   private answer(method: string, path: string, url: URL, sent: Sent): Response {
-    if (method !== "GET") this.sent.push({ method, path, body: sent.body });
-    const [, , , id = "", action = ""] = path.split("/");
+    if (method !== "GET") {
+      this.sent.push({ method, path, body: sent.body });
+      this.before = this.snapshot();
+    }
+    const [, , scope = "", id = "", action = ""] = path.split("/");
+    if (scope === "activity") {
+      this.undoes.get(id)?.();
+      return this.written(null, "Undone");
+    }
+    if (scope !== "items")
+      return this.timed(
+        this.times.write(scope, id, method, action, sent.body) ??
+          new Response(null, { status: 404 }),
+      );
     if (path === "/api/items" && method === "GET") {
       const statuses = url.searchParams.getAll("status");
       const shown = [...this.items.values()].filter((i) =>
         statuses.length ? statuses.includes(i.status) : i.status !== "dropped",
       );
-      return Response.json({ items: shown, next_offset: null });
+      return Response.json({ items: shown.map((i) => this.summary(i)), next_offset: null });
     }
+    if (method === "GET" && action === "reminders")
+      return Response.json(this.times.remindersOf(id));
     if (path === "/api/items") return this.create(sent.body as Partial<Stored>);
     if (method === "GET") {
       const stored = this.items.get(id);
-      return stored ? Response.json(this.detail(stored)) : new Response(null, { status: 404 });
+      return stored
+        ? Response.json({ ...this.detail(stored), occurrence: this.times.currentOf(id) })
+        : new Response(null, { status: 404 });
     }
     return this.write(id, method, action, sent.body);
   }
@@ -154,7 +204,7 @@ export class FakeItems {
       get: (target, key: string) => {
         if (key in target) return target[key];
         const [method = "", path = ""] = key.split(" ");
-        if (!path.startsWith("/api/items")) return undefined;
+        if (!/^\/api\/(items|occurrences|reminders|activity)/.test(path)) return undefined;
         return (url: URL, sent: Sent) => this.answer(method, path, url, sent);
       },
     });

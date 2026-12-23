@@ -17,7 +17,7 @@ function inAWeek(today: string): string {
   return new Date(Date.UTC(year, month - 1, day + 7)).toISOString().slice(0, 10);
 }
 
-function Field({
+export function Field({
   label,
   short,
   onValue,
