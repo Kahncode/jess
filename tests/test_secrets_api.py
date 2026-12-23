@@ -1,18 +1,23 @@
 """The service of `secrets`: Jess's credential or nothing, and values that never come back out (tech §1.2, §6.1)."""
 
+import io
 import logging
-from collections.abc import AsyncIterator
+import sqlite3
+from collections.abc import AsyncIterator, Iterator
+from contextlib import closing
 from pathlib import Path
 from uuid import UUID
 
 import pytest
+import structlog
 from httpx2 import ASGITransport, AsyncClient
 from pydantic import SecretStr
 from structlog.testing import capture_logs
 
 from jess_secrets.api import create_app
 from jess_secrets.crypto import new_key
-from jess_secrets.vault import Vault
+from jess_secrets.vault import Kind, Vault
+from shared.core.logging import configure_structlog
 
 TOKEN = "the-service-credential"  # noqa: S105 - the tests' own
 JESS = {"Authorization": f"Bearer {TOKEN}"}
@@ -99,3 +104,33 @@ async def test_no_value_reaches_a_log_or_an_answer(
     assert len([event for event in events if event["event"] == "Request completed"]) == len(answers)
     seen = repr(events) + caplog.text + "".join(capsys.readouterr()) + "".join(answer.text for answer in answers)
     assert [value for value in values if value in seen] == []
+
+
+@pytest.fixture
+def _logging_config() -> Iterator[None]:
+    config = structlog.get_config()
+    yield
+    structlog.configure(**config)
+
+
+@pytest.mark.usefixtures("_logging_config")
+@pytest.mark.parametrize("json_logs", [True, False], ids=["json", "console"])
+def test_no_value_reaches_the_traceback_of_an_unexpected_error(tmp_path: Path, *, json_logs: bool) -> None:
+    key, value = new_key(), "sk-traceback-5e6f"
+    vault = Vault.open(tmp_path / "vault.db", key)
+    with closing(sqlite3.connect(tmp_path / "vault.db")) as db, db:
+        db.execute("DROP TABLE secrets")
+    output = io.StringIO()
+    handler = logging.StreamHandler(output)
+    handler.setFormatter(configure_structlog(json_logs=json_logs))
+    logger = logging.Logger("uvicorn.error")  # noqa: LOG001 - the test's own, outside the global loggers
+    logger.addHandler(handler)
+
+    try:
+        vault.store(user=USER, connection="openrouter", kind=Kind.API_KEY, value=value)
+    except sqlite3.OperationalError:
+        logger.exception("Exception in ASGI application")
+
+    logged = output.getvalue()
+    assert "OperationalError" in logged
+    assert [secret for secret in (value, repr(key)[2:14]) if secret in logged] == []

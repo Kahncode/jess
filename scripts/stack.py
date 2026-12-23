@@ -7,7 +7,8 @@ Run Jess's production Compose stack (deploy/compose.yaml) on this machine, as a 
 
 The folder (`--root`, default .tmp/jess) stands in for /srv/jess (tech §1.13), set up as the installer will: the
 shared folders with the setgid bit, vault/ and the master key's folder config/vault-key/ for you alone, random
-passwords in config/secrets/, and config/.env with your own UID and GID, so the files Jess writes are yours. An existing password is kept, so the database keeps working; .env is rewritten.
+passwords in config/secrets/, and config/.env with your own UID and GID, so the files Jess writes are yours. An
+existing password is kept, so the database keeps working; .env is rewritten.
 
 Jess's address (`--address`) is http://localhost:8080 by default: passkeys made there work only from that address, and
 `jess doctor --security` fails on it, as it isn't HTTPS. CI passes an HTTPS one.

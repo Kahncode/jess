@@ -173,8 +173,22 @@ def _check_key(path: Path, key: bytes) -> State:
     try:
         checked = unseal(key, meta["key_check_nonce"], meta["key_check"], key_check_data(VAULT_VERSION))
     except UnsealError:
-        return State.WRONG_KEY
+        # A key that still decrypts a secret is the right one: the key check itself is damaged
+        return State.DAMAGED if _decrypts_a_secret(path, key) else State.WRONG_KEY
     return State.OPEN if checked == KEY_CHECK else State.DAMAGED
+
+
+def _decrypts_a_secret(path: Path, key: bytes) -> bool:
+    with _transaction(path) as db:
+        ids = [row[0] for row in db.execute("SELECT id FROM secrets")]
+        for secret_id in ids:
+            try:
+                row = _read(db, UUID(secret_id))
+                unseal(key, row.nonce, row.ciphertext, row.associated())
+            except UnsealError, VaultError, ValueError, TypeError, AttributeError:
+                continue
+            return True
+    return False
 
 
 def has_encrypted_values(path: Path) -> bool:
