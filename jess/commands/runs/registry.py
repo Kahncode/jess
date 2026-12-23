@@ -48,10 +48,38 @@ type NextTime = Callable[[datetime], datetime | None]
 
 
 @dataclass(frozen=True)
+class Need:
+    """Something a routine needs to run, checked before it runs (preflight): a key, a connection."""
+
+    # In plain words, as the blocked card says it: "the Gmail connection"
+    what: str
+    present: Callable[[AsyncSession], Awaitable[bool]]
+
+
+@dataclass(frozen=True)
+class Source:
+    """
+    Something a routine reads, with its change marker: a value that changes whenever what it holds does.
+
+    A condition's saved state, later a Calendar sync token (M4) or a Gmail history id (M10). `marker` returns None when
+    the source can't tell: the routine then always runs.
+    """
+
+    name: str
+    marker: Callable[[AsyncSession], Awaitable[str | None]]
+
+
+@dataclass(frozen=True)
 class Routine:
     name: str
+    # What it is, in plain words, as its cards say it: "the invoice check"
+    label: str
     script: Script
     next_time: NextTime
+    # Checked before each run: one missing blocks it
+    needs: tuple[Need, ...] = ()
+    # What it reads: when each has a marker, all unchanged since a run that worked, the run is skipped
+    sources: tuple[Source, ...] = ()
 
 
 ROUTINES: dict[str, Routine] = {}

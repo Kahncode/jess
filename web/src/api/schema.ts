@@ -2177,7 +2177,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "running" | "finished" | "interrupted";
+            status: "running" | "finished" | "interrupted" | "skipped" | "blocked";
             /**
              * Trigger
              * @enum {string}

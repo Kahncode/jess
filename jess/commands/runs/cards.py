@@ -1,0 +1,136 @@
+"""
+The cards a routine raises in the Inbox (tech §3.1; voice: Failures), and closing them once it works again.
+
+Three kinds, each answered with Try it now, which runs the routine now (`routines.run_now`), or with a close:
+
+- `runs.failed`: a failure that lasts, one card per signature, matter `runs.failed:<routine>:<signature>`.
+- `runs.blocked`: what the routine needs is missing, matter `runs.blocked:<routine>`.
+- `runs.needs_you`: a run said it needs you, matter `runs.needs_you:<routine>`.
+"""
+
+from datetime import datetime
+from typing import Any, Literal, Self
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.decisions.effects import close
+from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.raising import RaiseDecision
+from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
+from jess.commands.decisions.views import DecisionState, DecisionView, database_now
+from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.runs.registry import RoutineName
+from jess.commands.runs.routines import EXAMPLE, RunRoutineNow, label
+from jess.commands.settings import read_settings
+from jess.db.models import Decision
+
+FAILED = "runs.failed"
+BLOCKED = "runs.blocked"
+NEEDS_YOU = "runs.needs_you"
+type CardKind = Literal["runs.failed", "runs.blocked", "runs.needs_you"]
+
+TRY_NOW = "try_now"
+STOP = "stop"
+DONE = "done"
+_DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_TITLE_LENGTH = 120
+_LINE_LENGTH = 4000
+
+
+def matter_key(kind: CardKind, routine: str, signature: str | None = None) -> str:
+    return f"{kind}:{routine}" if signature is None else f"{kind}:{routine}:{signature}"
+
+
+class RoutineCard(DecisionKind):
+    template = Template.CHOOSE
+
+    def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
+        if isinstance(answer, ChooseAnswer) and answer.option == TRY_NOW:
+            return RunRoutineNow(name=card.matter_key.split(":")[1])
+        return None  # stop reminding me, or done: closing the card is all
+
+
+class RoutineFailed(RoutineCard):
+    name = FAILED
+
+
+class RoutineBlocked(RoutineCard):
+    name = BLOCKED
+
+
+class RoutineNeedsYou(RoutineCard):
+    name = NEEDS_YOU
+
+
+for _kind in (RoutineFailed(), RoutineBlocked(), RoutineNeedsYou()):
+    register_kind(_kind)
+
+
+def payload(title: str, line: str | None, closing: Literal["stop", "done"] = STOP) -> ChoosePayload:
+    """A routine's card: its title, its line, Try it now, and Stop reminding me or Done."""
+    close_label = "Stop reminding me" if closing == STOP else "Done"
+    options = [Option(key=TRY_NOW, label="Try it now"), Option(key=closing, label=close_label)]
+    return ChoosePayload(title=title[:_TITLE_LENGTH], line=as_markdown(line), options=options)
+
+
+def as_markdown(text: str | None) -> str | None:
+    """A run's output as a card's Markdown line, which holds no HTML: a `<` is written as text."""
+    text = (text or "").strip().replace("<", "&lt;")[:_LINE_LENGTH].strip()
+    return text or None
+
+
+async def _zone(session: AsyncSession) -> ZoneInfo:
+    return ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
+
+
+def _day(at: datetime) -> str:
+    return f"{_DAYS[at.weekday()]} {at:%d/%m}"
+
+
+async def day(session: AsyncSession, at: datetime) -> str:
+    """The day, in the user's home time zone: "Mon 14/12"."""
+    return _day(at.astimezone(await _zone(session)))
+
+
+async def when(session: AsyncSession, at: datetime) -> str:
+    """The time, in the user's home time zone: "14:00" today, "Tue 15/12 14:00" another day."""
+    zone = await _zone(session)
+    local = at.astimezone(zone)
+    if local.date() == (await database_now(session)).astimezone(zone).date():
+        return f"{local:%H:%M}"
+    return f"{_day(local)} {local:%H:%M}"
+
+
+class CloseRoutineCards(Command[int]):
+    """Close the routine's open cards of these kinds, but the one of `keep`: it works again. Its value: how many."""
+
+    command = "routines.close_cards"
+    routine: RoutineName
+    kinds: tuple[CardKind, ...]
+    # A matter key left open: the failure that goes on
+    keep: str | None = None
+
+    async def apply(self, session: AsyncSession) -> Done[int]:
+        matters = [
+            condition
+            for kind in self.kinds
+            for condition in (
+                Decision.matter_key == matter_key(kind, self.routine),
+                Decision.matter_key.startswith(f"{matter_key(kind, self.routine)}:", autoescape=True),
+            )
+        ]
+        statement = select(Decision).where(Decision.state == DecisionState.OPEN, Decision.kind.in_(self.kinds))
+        statement = statement.where(or_(*matters), Decision.matter_key != (self.keep or ""))
+        rows = list((await session.execute(statement.with_for_update())).scalars())
+        for row in rows:
+            await close(session, row, DecisionState.DISMISSED, None)
+        return Done(f"{label(self.routine)} works again", len(rows))
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        card = payload(f"{label(EXAMPLE.name)} failed twice.", "I'll try again at 14:00.")
+        key = matter_key(FAILED, EXAMPLE.name, "0" * 16)
+        await execute(session, RaiseDecision(kind=FAILED, matter_key=key, payload=card), actor=Actor.JESS)
+        return cls(routine=EXAMPLE.name, kinds=(FAILED,))

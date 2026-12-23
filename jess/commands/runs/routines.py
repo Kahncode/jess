@@ -10,10 +10,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Self
 from uuid import UUID
 
-from sqlalchemy import insert, select
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import Command, CommandError, Done, NotFoundError
+from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.commands.runs.registry import ROUTINES, Outcome, Routine, RoutineName, RunResult, register_routine
 from jess.db.time_models import Routine as RoutineRow
 from jess.db.time_models import Run, Wake
@@ -37,6 +37,20 @@ class RoutineAlreadyOnError(CommandError):
 
     def __init__(self, name: str) -> None:
         super().__init__(f"The routine {name} is on already")
+
+
+class RoutineOffError(CommandError):
+    code = "routine_off"
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"The routine {name} is off")
+
+
+def label(name: str, *, capital: bool = True) -> str:
+    """The routine's name in plain words, as its cards say it: "The invoice check", or "the invoice check"."""
+    routine = ROUTINES.get(name)
+    words = routine.label if routine else name
+    return words[:1].upper() + words[1:] if capital else words
 
 
 def registered(name: str) -> Routine:
@@ -107,9 +121,41 @@ class TurnOnRoutine(Command[UUID]):
         return cls(name=EXAMPLE.name, run_id=run_id)
 
 
+class RunRoutineNow(Command[None]):
+    """Run a routine that is on now, from its wake: it then goes on at its next time, or as its failures retry."""
+
+    command = "routines.run_now"
+    name: RoutineName
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        statement = (
+            update(RoutineRow)
+            .where(RoutineRow.name == self.name)
+            .values(run_now_at=func.now())
+            .returning(RoutineRow.id)
+        )
+        if (routine_id := (await session.execute(statement)).scalar_one_or_none()) is None:
+            raise RoutineOffError(self.name)
+        wake = (await session.execute(select(Wake).where(Wake.routine_id == routine_id).with_for_update())).scalar()
+        if wake is None:
+            values = {"id": uuid.uuid7(), "user_id": await require_user(session), "kind": "routine"}
+            await session.execute(insert(Wake).values(**values, routine_id=routine_id, due_at=func.now()))
+        elif wake.run_id is None:  # otherwise it is running already
+            await session.execute(update(Wake).where(Wake.id == wake.id).values(due_at=func.now()))
+        return Done(f"{label(self.name)} runs now", None)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        if not await is_on(session, EXAMPLE.name):
+            await execute(session, await TurnOnRoutine.example(session), actor=Actor.JESS)
+        return cls(name=EXAMPLE.name)
+
+
 async def _nothing(session: AsyncSession) -> Outcome:  # noqa: ARG001
     return Outcome(result=RunResult.SILENT, output="Nothing to do")
 
 
 # The routine of the command's example, registered only when the example runs: no routine of Jess's own ships yet
-EXAMPLE = Routine(name="examples.daily", script=_nothing, next_time=lambda after: after + timedelta(days=1))
+EXAMPLE = Routine(
+    name="examples.daily", label="the daily example", script=_nothing, next_time=lambda after: after + timedelta(days=1)
+)
