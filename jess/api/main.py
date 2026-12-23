@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -28,6 +29,7 @@ from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
 from jess.commands import CommandError
+from jess.data_repo import DataRepo
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError
 from jess.settings import JessSettings, get_settings
@@ -87,6 +89,8 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if settings.data.root:
+            await asyncio.to_thread(DataRepo(settings.data.root).create)
         # The admin API, beside the app on a port of its own (jess.api.admin)
         async with serve_admin_api(settings, database) as admin_address:
             app.state.admin_address = admin_address

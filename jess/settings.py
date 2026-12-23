@@ -71,8 +71,8 @@ class WebSettings(Section):
 
 
 class DataSettings(Section):
-    # The data folder (tech §1.13): `/srv/jess/data` in the image, where Compose mounts it. The user's theme is in its
-    # `theme/` (tech §1.19). None: no folder, and the theme's routes refuse every request
+    # The data folder (tech §1.13): `/srv/jess/data` in the image, where Compose mounts it: one git
+    # repository (jess.data_repo), with the user's theme in its `theme/` (tech §1.19). None: no folder, and the theme's routes refuse every request
     root: Path | None = None
 
 

@@ -1,7 +1,8 @@
 """
 The user's theme on disk (tech §1.19).
 
-`data/theme/draft/` is what uploads change; `data/theme/live/` is what Keep replaces, in one step.
+`data/theme/draft/` is what uploads change; `data/theme/live/` is what Keep replaces, in one step, and commits with the
+draft to the data repository (`jess.data_repo`).
 
 A theme is CSS, fonts and images, and an optional `theme.json` (`jess.theme_json`), each under a size limit and all
 together under another. A file's name is one plain segment, looked up in its folder: it can never reach outside it.
@@ -19,6 +20,7 @@ from typing import Literal
 
 from jess import theme_json
 from jess.commands.layer import CommandError
+from jess.data_repo import Area, DataRepo, DataRepoError
 from jess.theme_json import THEME_JSON, ThemeJson
 
 FILE_LIMIT = 5 * 1024 * 1024
@@ -252,7 +254,7 @@ class ThemeFolder:
 
     def keep(self) -> None:
         """
-        Replace `live/` with a copy of `draft/`, in one step: until the last rename, `live/` is the old theme.
+        Replace `live/` with a copy of `draft/`, in one step, and commit both to the data repository.
 
         Should any step fail, the old theme stays the live one.
         """
@@ -273,7 +275,9 @@ class ThemeFolder:
             live.rename(previous)
         try:
             keeping.rename(live)
-        except OSError:
+            DataRepo(self.root.parent).commit(Area.THEME, "keep the theme", within=("draft", "live"))
+        except OSError, DataRepoError:
+            shutil.rmtree(live, ignore_errors=True)
             if previous.exists():
                 previous.rename(live)
             raise

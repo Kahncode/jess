@@ -1,0 +1,187 @@
+"""
+The data repository (tech §1.13): `data/` is one git repository, and this module alone commits to it.
+
+- `create`: the repository and the areas' folders, at the API's first start.
+- `commit`: what changed in one area, tagged with it (`theme: keep the theme`), so each history can be filtered.
+- `go_back`: every file as it was at a time, as a new commit: no history is ever lost, and going back can be undone.
+- `write_bundle`: the whole history in one file, for backups (tech §2.8); `git clone` restores it.
+
+Commits on the whole repository are tagged `data:`. Every function here is blocking, and holds a lock that the API and
+the worker share, so git never runs twice at once in it.
+"""
+
+import os
+import subprocess
+import sys
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
+from pathlib import Path
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
+
+
+class Area(StrEnum):
+    """What a commit is about: its tag. Scripts live in the skills' folder (tech §4.6)."""
+
+    BRAIN = "brain"
+    SKILL = "skill"
+    SCRIPT = "script"
+    FILES = "files"
+    THEME = "theme"
+
+    @property
+    def folder(self) -> str:
+        return "skills" if self in {Area.SKILL, Area.SCRIPT} else self.value
+
+
+_WHOLE = "data"
+_BRANCH = "main"
+# Nothing runs from the repository or outlives the lock: no hook, no monitor, no clean-up in the background
+_CONFIG = {
+    "core.hooksPath": os.devnull,
+    "core.fsmonitor": "false",
+    "gc.autoDetach": "false",
+    "maintenance.autoDetach": "false",
+}
+# Files are stored and restored byte for byte, whatever a .gitattributes among them says: this file wins over it
+_ATTRIBUTES = "* -text -ident -filter !working-tree-encoding\n"
+# What a git killed half-way leaves, which would refuse every later commit
+_STALE_LOCKS = ("index.lock", "HEAD.lock", f"refs/heads/{_BRANCH}.lock")
+
+
+class DataRepoError(RuntimeError):
+    pass
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+@contextmanager
+def _locked(path: Path) -> Iterator[None]:
+    """Wait for the lock file, and hold it. The system releases it should the process die."""
+    with path.open("a+b") as file:
+        if sys.platform == "win32":
+            file.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(file.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:  # Windows gives up after 10 seconds
+                    continue
+        else:
+            fcntl.flock(file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if sys.platform == "win32":
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+@dataclass(frozen=True)
+class DataRepo:
+    root: Path
+    clock: Callable[[], datetime] = _utc_now
+
+    def create(self) -> None:
+        """Create what is missing: the repository, with an empty first commit, and the areas' folders."""
+        with self._open():
+            pass
+
+    def commit(self, area: Area, summary: str, *, within: Sequence[str] = ()) -> bool:
+        """
+        Commit what changed in the area's folder, or only in those paths of it. False when nothing did.
+
+        Other areas' uncommitted changes stay out of it.
+        """
+        with self._open():
+            self._git("add", "--all", "--force", "--", *(f"{area.folder}/{path}" for path in within or (".",)))
+            return self._commit(area, summary)
+
+    def go_back(self, at: datetime) -> None:
+        """
+        Make every file as it was at the last commit made by `at`, and remove those that came later.
+
+        What no commit holds yet, such as a theme's draft, is committed first, so nothing is lost.
+        """
+        with self._open():
+            then = self._git("rev-list", "--max-count=1", f"--min-age={int(at.timestamp())}", "HEAD")
+            if not then:
+                msg = f"The data repository has nothing as old as {at.isoformat()}"
+                raise DataRepoError(msg)
+            self._git("add", "--all", "--force", "--", ".")
+            self._commit(_WHOLE, "save what was not committed, before going back")
+            self._git("read-tree", "--reset", "-u", then)
+            self._commit(_WHOLE, f"go back to {at.astimezone(UTC).isoformat(timespec='seconds')}")
+            # git removes a folder with its last file
+            self._make_folders()
+
+    def write_bundle(self, path: Path) -> None:
+        """Write the whole history to one file, all of it or nothing. It holds what is committed only."""
+        with self._open():
+            self._git("bundle", "create", "--quiet", str(path.absolute()), "--all")
+
+    @contextmanager
+    def _open(self) -> Iterator[None]:
+        """The repository, created if missing, locked, with nothing staged."""
+        git = self.root / ".git"
+        (git / "info").mkdir(parents=True, exist_ok=True)
+        with _locked(git / "jess.lock"):
+            for name in _STALE_LOCKS:
+                (git / name).unlink(missing_ok=True)
+            (git / "info" / "attributes").write_text(_ATTRIBUTES, encoding="utf-8")
+            if not (git / "HEAD").is_file() or not self._git("for-each-ref", f"refs/heads/{_BRANCH}"):
+                self._git("init", "--quiet", "--template=", f"--initial-branch={_BRANCH}")
+                self._git("commit", "--quiet", "--allow-empty", f"--message={_WHOLE}: start the history")
+            self._make_folders()
+            self._git("reset", "--quiet")
+            yield
+
+    def _make_folders(self) -> None:
+        for area in Area:
+            (self.root / area.folder).mkdir(exist_ok=True)
+
+    def _commit(self, tag: str, summary: str) -> bool:
+        """Commit what is staged, unless it is what the last commit holds."""
+        if self._git("write-tree") == self._git("rev-parse", "HEAD^{tree}"):
+            return False
+        self._git("commit", "--quiet", f"--message={tag}: {summary}")
+        return True
+
+    def _git(self, *args: str) -> str:
+        # The repository is always named: git never looks for one in a parent folder, nor in the environment
+        command = ["git", "--git-dir=.git", "--work-tree=.", "--literal-pathspecs"]
+        for key, value in _CONFIG.items():
+            command += ["-c", f"{key}={value}"]
+        now = f"@{int(self.clock().timestamp())} +0000"
+        environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")} | {
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_AUTHOR_NAME": "Jess",
+            "GIT_AUTHOR_EMAIL": "jess@localhost",
+            "GIT_AUTHOR_DATE": now,
+            "GIT_COMMITTER_NAME": "Jess",
+            "GIT_COMMITTER_EMAIL": "jess@localhost",
+            "GIT_COMMITTER_DATE": now,
+        }
+        done = subprocess.run(  # noqa: S603 - git, with our own arguments and no shell
+            [*command, *args],
+            cwd=self.root,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if done.returncode != 0:
+            msg = f"git {args[0]} failed in the data repository: {done.stderr.strip()}"
+            raise DataRepoError(msg)
+        return done.stdout.strip()
