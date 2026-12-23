@@ -231,6 +231,26 @@ async def test_in_an_hour_sets_the_reminder_again(jess: Jess) -> None:
     ]
 
 
+async def test_a_snoozed_condition_reminder_that_fired_late_is_not_said_late_again(jess: Jess) -> None:
+    async with jess.database.transaction(user_id=jess.user_id) as session:
+        room = await example_item(session, "Book the room")
+        when = OnCondition(condition=ItemStatusIs(item_id=room.id), deadline=FRIDAY)
+        await run(session, AddReminder(item_id=(await example_item(session, "Tell the team")).id, when=when))
+    back = FRIDAY + timedelta(hours=1)  # the worker was stopped past the deadline
+    await jess.runs_at(back)
+    await jess.runs_at(back + timedelta(seconds=1))
+    (card,) = await jess.cards()
+    async with jess.database.transaction(user_id=jess.user_id) as session:
+        later = AnswerDecision(decision_id=card.id, version=card.version, answer=ChooseAnswer(option="in_an_hour"))
+        await run(session, later)
+
+    await jess.runs_at(back + timedelta(hours=1, seconds=1))
+    assert [card.payload["line"] for card in await jess.cards()] == [
+        "You asked for 09:00 at the latest. I was offline until 10:00.",
+        "You asked for 11:00.",
+    ]
+
+
 async def test_a_reminder_is_added_and_said_back_through_the_api(api: AsyncClient, now: Clock) -> None:
     await api.patch("/api/settings", json={"home_time_zone": "Europe/Paris"}, headers=write_headers())
     space = (await api.post("/api/spaces", json={"name": "Home"}, headers=write_headers())).json()["value"]

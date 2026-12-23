@@ -37,10 +37,13 @@ async def _why(session: AsyncSession, reminder: Reminder, condition: Condition |
     return f"You asked for {await moment(session, at)}."
 
 
-def _offline_until(due_at: datetime, claimed_at: datetime, condition: Condition | None) -> datetime | None:
+def _offline_until(
+    reminder: Reminder, due_at: datetime, claimed_at: datetime, condition: Condition | None
+) -> datetime | None:
     if claimed_at - due_at > LATE_AFTER:
         return claimed_at
-    if condition is not None and condition.fired_at and condition.fired_for:
+    # A snoozed reminder is for its new time, never for its condition's firing, as in `_why`
+    if condition is not None and reminder.snoozed_until is None and condition.fired_at and condition.fired_for:
         return condition.fired_at if condition.fired_at - condition.fired_for > LATE_AFTER else None
     return None
 
@@ -66,7 +69,7 @@ class DeliverReminder(Command[DecisionView | None]):
             return Done("Nothing to remind you of", None)
         condition = None if reminder.condition_id is None else await session.get(Condition, reminder.condition_id)
         line = await _why(session, reminder, condition, at)
-        if (offline := _offline_until(self.due_at, self.claimed_at, condition)) is not None:
+        if (offline := _offline_until(reminder, self.due_at, self.claimed_at, condition)) is not None:
             line += f" I was offline until {await moment(session, offline)}."
         raised = RaiseDecision(
             kind=KIND,
