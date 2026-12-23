@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, execute
 from jess.commands.runs.alerts import after_blocked, after_run
+from jess.commands.runs.holds import Holds, holds_of
 from jess.commands.runs.policy import (
     failed_in_a_row,
     next_due,
@@ -78,7 +79,8 @@ async def _move_wake(session: AsyncSession, run: Run, routine: Routine | None) -
     failures = 0
     if run.result == RunResult.FAILED.value and (streak := await failed_in_a_row(session, run.routine)):
         failures = streak.count
-    due_at = next_due(routine, failures=failures, after=after)
+    holds = await holds_of(session, wake.routine_id) if wake.routine_id else Holds()
+    due_at = holds.place(next_due(routine, failures=failures, after=after, since=holds.natural(wake.due_at)))
     if due_at is not None and due_at <= after:
         get_logger().warning("A routine's next time is not after its run: it stops", routine=run.routine)
         due_at = None

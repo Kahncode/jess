@@ -134,9 +134,15 @@ async def failed_in_a_row(session: AsyncSession, routine: str, with_signature: s
     return None if first is None else Streak(count=first[2], first_id=first[0], first_at=first[1])
 
 
-def next_due(routine: Routine | None, *, failures: int, after: datetime) -> datetime | None:
-    """When the routine runs next, after a run that ended at `after`, the `failures`-th failed in a row (or 0)."""
-    scheduled = routine.next_time(after) if routine else None
+def next_due(
+    routine: Routine | None, *, failures: int, after: datetime, since: datetime | None = None
+) -> datetime | None:
+    """
+    When the routine runs next, after a run that ended at `after`, the `failures`-th failed in a row (or 0).
+
+    Its next time is the one after `since`, when later: the time a moved run was moved from.
+    """
+    scheduled = routine.next_time(after if since is None else max(after, since)) if routine else None
     if not 1 <= failures <= len(BACKOFF):
         return scheduled
     retry = after + BACKOFF[failures - 1]

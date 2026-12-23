@@ -47,6 +47,8 @@ class Routine(Base):
         CheckConstraint(f"name ~ '{ROUTINE_NAME}' AND length(name) <= {ROUTINE_NAME_LENGTH}", name="name"),
         CheckConstraint("late_limit_set OR late_limit IS NULL", name="late_limit_set"),
         CheckConstraint("late_limit >= interval '0'", name="late_limit"),
+        CheckConstraint("paused OR paused_until IS NULL", name="paused"),
+        CheckConstraint("(moved_from IS NULL) = (moved_to IS NULL)", name="moved"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -60,6 +62,15 @@ class Routine(Base):
     # time, or always when `late_limit` is None
     late_limit_set: Mapped[bool] = mapped_column(Boolean, server_default=false())
     late_limit: Mapped[timedelta | None] = mapped_column(Interval)
+    # The space it works for; None: every space. A paused space holds it
+    space_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("spaces.id", ondelete="SET NULL"))
+    # Paused until that moment, or until resumed when `paused_until` is None (`jess.commands.runs.holds`)
+    paused: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The one time skipped, and the one time moved, with where to: its other times stay
+    skipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    moved_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    moved_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 
 

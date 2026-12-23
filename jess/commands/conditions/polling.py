@@ -15,9 +15,10 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.conditions.pausing import ConditionNotFoundError, held
 from jess.commands.conditions.registry import next_check, run_check
 from jess.commands.conditions.words import came_true
-from jess.commands.layer import Actor, Command, Done, NotFoundError, execute
+from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.series import clock
 from jess.db.reminder_models import Condition, ConditionState, Reminder
 from jess.db.time_models import Wake
@@ -25,11 +26,6 @@ from jess.jobs import defer, job
 from shared.core.logging import get_logger
 
 type FiredBy = Literal["check", "deadline"]
-
-
-class ConditionNotFoundError(NotFoundError):
-    def __init__(self) -> None:
-        super().__init__("No such condition")
 
 
 async def _locked(session: AsyncSession, condition_id: UUID) -> Condition | None:
@@ -75,9 +71,13 @@ class FireCondition(Command[None]):
 
 
 async def claim_conditions(session: AsyncSession, now: datetime, limit: int) -> int:
-    """Claim the conditions due a check: each queues its check, and its wake moves to the next. Return how many."""
+    """
+    Claim the conditions due a check: each queues its check, and its wake moves to the next. Return how many.
+
+    A paused one, or a follow-up's in a paused space, isn't checked: its wake only moves on.
+    """
     statement = (
-        select(Wake.id, Condition)
+        select(Wake.id, Condition, held(now))
         .join(Condition, Condition.id == Wake.condition_id)
         .where(Wake.kind == "condition", Wake.run_id.is_(None), Wake.due_at <= now)
         .order_by(Wake.due_at)
@@ -85,8 +85,9 @@ async def claim_conditions(session: AsyncSession, now: datetime, limit: int) -> 
         .with_for_update(of=Wake, skip_locked=True)
     )
     due = (await session.execute(statement)).all()
-    for wake_id, condition in due:
-        await defer(session, check_condition, condition_id=str(condition.id))
+    for wake_id, condition, paused in due:
+        if not paused:  # a paused one is checked again only once its pause ends
+            await defer(session, check_condition, condition_id=str(condition.id))
         await session.execute(update(Wake).where(Wake.id == wake_id).values(due_at=next_check(condition, now)))
     return len(due)
 

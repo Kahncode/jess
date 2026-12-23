@@ -7,16 +7,33 @@ The time engine's runs (tech §3.1): routines registered in code, the runs of th
 - `running`: a run's job, which records its result and output and moves its wake on.
 - `late`: late limits, for wakes that came due while Jess was offline.
 - `missed`: the one card for what was missed, past its late limit.
-- `read`: the routines and their last runs.
+- `holds`: what holds a routine's times: a pause, its space's, a skip, a move.
+- `pausing`: pause, resume, skip or move the next time of a routine, and the space it works for.
+- `read`: the runs of the routines, as Automations shows them.
 """
 
-from jess.commands.runs import alerts, cards, late, missed, policy, read, registry, routines, running, starting
+from jess.commands.runs import (
+    alerts,
+    cards,
+    holds,
+    late,
+    missed,
+    pausing,
+    policy,
+    read,
+    registry,
+    routines,
+    running,
+    starting,
+)
 
 __all__ = [
     "alerts",
     "cards",
+    "holds",
     "late",
     "missed",
+    "pausing",
     "policy",
     "read",
     "registry",

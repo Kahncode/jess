@@ -6,6 +6,8 @@ Starting runs (tech §3.1): claiming due wakes, test-firing a routine, and findi
 - An open occurrence's wake (`jess.db.series_models`) queues the job that brings its series up to date, and goes.
 - A reminder's wake queues the job that delivers it, and goes; a condition's queues its check, and moves to the next
   (`jess.commands.reminders.delivery`, `jess.commands.conditions.polling`).
+- A routine's wake that its pause, its space's or a skip holds is first moved past what holds it, with no run: what a
+  pause skips is never caught up, and never missed (`jess.commands.runs.holds`).
 - A test-fire records a run the same way, with no wake: the run turns the routine on when it works.
 - A run whose job ended without recording a result (interrupted by an update, a stopped worker) is marked
   interrupted, and its wake is due again.
@@ -32,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.conditions.polling import claim_conditions
 from jess.commands.reminders.delivery import claim_reminders
 from jess.commands.runs.cards import home_zone
+from jess.commands.runs.holds import pass_held_routines
 from jess.commands.runs.late import ALWAYS, chosen_limit, late_before, latest_time
 from jess.commands.runs.missed import Missed, record_missed
 from jess.commands.runs.registry import ROUTINES
@@ -188,6 +191,7 @@ async def claim_due_wakes(session: AsyncSession, now: datetime, restart: Restart
     for a catch-up, or its place in the missed card past it. An occurrence's gets the job that brings its series up
     to date; a reminder's, the job that delivers it; a condition's, its check.
     """
+    await pass_held_routines(session, now, CLAIM_BATCH)
     held = [] if now >= restart.models_from else [name for name, routine in ROUTINES.items() if routine.calls_model]
     before = late_before(now, restart.up_since)
     on_time = (await session.execute(_due_routines(now, held).where(Wake.due_at >= before))).all()

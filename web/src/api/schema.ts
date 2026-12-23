@@ -45,6 +45,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Automations
+         * @description Every automation, each in one group, in the groups' order, then by next time.
+         */
+        get: operations["get_automations_api_automations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/conditions/{condition_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Condition
+         * @description Pause a condition or a follow-up; a reminder you set is refused: it always comes.
+         */
+        post: operations["pause_condition_api_automations_conditions__condition_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/conditions/{condition_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Condition */
+        post: operations["resume_condition_api_automations_conditions__condition_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/routines/{name}/move-next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Next
+         * @description Move its next time alone, to before the one after it: the others keep their times.
+         */
+        post: operations["move_next_api_automations_routines__name__move_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/routines/{name}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause Routine */
+        post: operations["pause_routine_api_automations_routines__name__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/routines/{name}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Routine */
+        post: operations["resume_routine_api_automations_routines__name__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/routines/{name}/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Routine Now
+         * @description Run it now; a routine never on is test-fired, and goes on once that run worked.
+         */
+        post: operations["run_routine_now_api_automations_routines__name__run_now_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/routines/{name}/skip-next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Next
+         * @description Skip its next time once: the value is when it runs next.
+         */
+        post: operations["skip_next_api_automations_routines__name__skip_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/routines/{name}/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Routine Space */
+        put: operations["set_routine_space_api_automations_routines__name__space_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions": {
         parameters: {
             query?: never;
@@ -788,26 +956,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/routines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Routines
-         * @description Every routine, on or not yet, with its next time and its last runs, the latest first.
-         */
-        get: operations["get_routines_api_routines_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -1025,6 +1173,43 @@ export interface paths {
          * @description Move every item of the space, finished and dropped ones included, to another: how many moved.
          */
         post: operations["move_everything_api_spaces__space_id__move_everything_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/spaces/{space_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Space
+         * @description Pause its routines, conditions and follow-ups, until a day or until resumed. Your reminders still come.
+         */
+        post: operations["pause_space_api_spaces__space_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/spaces/{space_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Space */
+        post: operations["resume_space_api_spaces__space_id__resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1261,6 +1446,32 @@ export interface components {
              * @enum {string}
              */
             kind: "at";
+        };
+        /** AutomationView */
+        AutomationView: {
+            /** Condition Id */
+            condition_id?: string | null;
+            group: components["schemas"]["Group"];
+            /** Item Id */
+            item_id?: string | null;
+            kind: components["schemas"]["jess__commands__automations__Kind"];
+            last_result?: components["schemas"]["LastResult"] | null;
+            /** Name */
+            name: string;
+            /** Next At */
+            next_at?: string | null;
+            paused?: components["schemas"]["PauseView"] | null;
+            /** Reminder Id */
+            reminder_id?: string | null;
+            /** Routine */
+            routine?: string | null;
+            /**
+             * Runs
+             * @default []
+             */
+            runs: components["schemas"]["RunView"][];
+            /** Space Id */
+            space_id?: string | null;
         };
         /**
          * BeforeDue
@@ -1671,6 +1882,12 @@ export interface components {
              */
             drop_open: boolean;
         };
+        /**
+         * Group
+         * @description The groups, in the order the list shows them.
+         * @enum {string}
+         */
+        Group: "running_now" | "failed" | "today" | "later" | "when_something_happens" | "not_on_yet" | "paused";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1731,6 +1948,11 @@ export interface components {
          * @enum {string}
          */
         IfMissed: "still_needed" | "skip";
+        /** InSpace */
+        InSpace: {
+            /** Space Id */
+            space_id: string | null;
+        };
         /**
          * Inbox
          * @description The open cards by when they are needed, in the user's home time zone; the soonest first.
@@ -2064,6 +2286,7 @@ export interface components {
             name: string;
             state: components["schemas"]["LabelState"];
         };
+        LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed");
         /**
          * Link
          * @description `from_item` blocks `to_item`, or serves it. Already linked so: nothing changes.
@@ -2175,6 +2398,14 @@ export interface components {
             due_on: string;
             /** Due Time */
             due_time?: string | null;
+        };
+        /** MoveTo */
+        MoveTo: {
+            /**
+             * To
+             * Format: date-time
+             */
+            to: string;
         };
         /** Name */
         Name: {
@@ -2409,6 +2640,16 @@ export interface components {
             /** Multi Device */
             multi_device: boolean;
         };
+        /** PauseView */
+        PauseView: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "itself" | "space" | "item";
+            /** Until */
+            until: string | null;
+        };
         Payload: components["schemas"]["ChoosePayload"] | components["schemas"]["ApprovePayload"] | components["schemas"]["ConfirmPayload"] | components["schemas"]["FillInPayload"];
         /**
          * Preset
@@ -2533,17 +2774,6 @@ export interface components {
          * @enum {string}
          */
         ReviewRhythm: "weekly" | "monthly" | "quarterly" | "yearly";
-        /** RoutineView */
-        RoutineView: {
-            /** Name */
-            name: string;
-            /** Next At */
-            next_at: string | null;
-            /** On */
-            on: boolean;
-            /** Runs */
-            runs: components["schemas"]["RunView"][];
-        };
         /**
          * RunResult
          * @description How a run ended (features §8): typed, never a string a model wrote.
@@ -2779,6 +3009,11 @@ export interface components {
          * @enum {string}
          */
         Unit: "days" | "weeks" | "months" | "years";
+        /** Until */
+        Until: {
+            /** Until */
+            until?: string | null;
+        };
         /**
          * UpdateAnswer
          * @enum {string}
@@ -3006,6 +3241,15 @@ export interface components {
              */
             value: string;
         };
+        /** Written[Union[AwareDatetime, NoneType]] */
+        Written_Union_AwareDatetime__NoneType__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Value */
+            value: string | null;
+        };
         /** Written[int] */
         Written_int_: {
             /** Change Set Id */
@@ -3020,6 +3264,11 @@ export interface components {
          * @enum {string}
          */
         ZoneMode: "follows_me" | "fixed";
+        /**
+         * Kind
+         * @enum {string}
+         */
+        jess__commands__automations__Kind: "routine" | "condition" | "follow_up" | "reminder";
         /**
          * Kind
          * @enum {string}
@@ -3096,6 +3345,402 @@ export interface operations {
                 };
             };
             /** @description No such entry */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_automations_api_automations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationView"][];
+                };
+            };
+        };
+    };
+    pause_condition_api_automations_conditions__condition_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                condition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Until"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such routine or condition */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_condition_api_automations_conditions__condition_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                condition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such routine or condition */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_next_api_automations_routines__name__move_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveTo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such routine or condition */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_routine_api_automations_routines__name__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Until"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such routine or condition */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_routine_api_automations_routines__name__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such routine or condition */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_routine_now_api_automations_routines__name__run_now_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such routine or condition */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_next_api_automations_routines__name__skip_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Union_AwareDatetime__NoneType__"];
+                };
+            };
+            /** @description No such routine or condition */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_routine_space_api_automations_routines__name__space_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InSpace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such routine or condition */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5086,26 +5731,6 @@ export interface operations {
             };
         };
     };
-    get_routines_api_routines_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoutineView"][];
-                };
-            };
-        };
-    };
     get_session_api_session_get: {
         parameters: {
             query?: never;
@@ -5584,6 +6209,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_int_"];
+                };
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_space_api_spaces__space_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Until"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_space_api_spaces__space_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
                 };
             };
             /** @description No such space */

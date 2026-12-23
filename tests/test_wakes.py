@@ -137,14 +137,15 @@ async def test_a_test_fire_records_its_run_and_turns_the_routine_on(
     before = datetime.now(UTC)
     await tried(worker_settings, database, user_id)
 
-    routines = {routine["name"]: routine for routine in (await api.get("/api/routines")).json()}
+    listed = (await api.get("/api/automations")).json()
+    routines = {view["routine"]: view for view in listed if view["kind"] == "routine"}
     assert runs(migrated_database) == [(NOTE.name, "test_fire", "finished", "silent", "Noted")]
     (due_at,) = read(migrated_database, "SELECT due_at FROM wakes")[0]
     assert before + timedelta(days=1) <= due_at <= datetime.now(UTC) + timedelta(days=1)
     note_view = routines[NOTE.name]
-    assert (note_view["on"], note_view["next_at"] is not None) == (True, True)
+    assert (note_view["group"], note_view["next_at"] is not None) == ("later", True)
     assert [(run["trigger"], run["result"]) for run in note_view["runs"]] == [("test_fire", "silent")]
-    assert (routines[UNTRIED.name]["on"], routines[UNTRIED.name]["runs"]) == (False, [])
+    assert (routines[UNTRIED.name]["group"], routines[UNTRIED.name]["runs"]) == ("not_on_yet", [])
 
 
 async def test_a_routine_never_test_fired_does_not_run(
