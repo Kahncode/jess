@@ -43,7 +43,7 @@ export function Command({ children, wrap }: { children: string; wrap?: boolean |
       >
         <ActionIcon action={copied ? "confirm" : "copy"} />
       </button>
-      <span className="sr-only" role="status">
+      <span className="sr-only" aria-live="polite">
         {copied ? "Copied" : ""}
       </span>
     </div>
