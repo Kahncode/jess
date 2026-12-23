@@ -26,7 +26,7 @@ class WorkerStaleError(Exception):
 
 async def heartbeat_pass(database: Database, client: SecretsClient, stale_after_seconds: float) -> None:
     """Check, then have `secrets` ping. Raise when a check fails: nothing went out. No heartbeat set up: nothing to do."""
-    async with asyncio.timeout(CHECK_SECONDS), database.transaction(ignore_pause=True) as session:
+    async with asyncio.timeout(CHECK_SECONDS), database.transaction() as session:
         elapsed = await seconds_since_last_tick(session)
         user_id = await act_for_instance_user(session)
     if elapsed is None or elapsed > stale_after_seconds:

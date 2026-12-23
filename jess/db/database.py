@@ -53,8 +53,8 @@ class Database:
 
         `user_id` is the user it acts for (`jess.db.user`): without one, it sees and writes no user's rows.
 
-        `ignore_pause` is for the worker's tick, the check behind its heartbeat and the admin API's own state only: every
-        other transaction, each request's and each job's, is read-only during an update.
+        `ignore_pause` is for the worker's tick and the admin API's own state only: every other transaction, each
+        request's and each job's, is read-only during an update.
         """
         try:
             async with self._sessions() as session, session.begin():
