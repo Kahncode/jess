@@ -17,9 +17,11 @@ from jess.settings import SecretsSettings
 from shared.core.logging import forward_request_id
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
+    CheckCode,
     OpenedField,
     OpenField,
     OpenReplacement,
+    RecoveryKit,
     Saved,
     SecretDetails,
     SecretEvent,
@@ -66,12 +68,21 @@ class InvalidValueError(CommandError):
         super().__init__("This isn't a key I can save: it is empty, too long or not text")
 
 
+class WrongCodeError(CommandError):
+    status = 422
+    code = "wrong_code"
+
+    def __init__(self) -> None:
+        super().__init__("This isn't the check code of the current recovery kit")
+
+
 class SecretsClient:
     _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
         "vault_cannot_open": VaultCannotOpenError,
         "not_found": SecretNotFoundError,
         "field_closed": FieldClosedError,
         "invalid_value": InvalidValueError,
+        "wrong_code": WrongCodeError,
     }
 
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
@@ -109,6 +120,15 @@ class SecretsClient:
 
     async def forget_events(self, up_to: int) -> None:
         await self._call("DELETE", f"/events?up_to={up_to}")
+
+    async def recovery_kit(self) -> RecoveryKit:
+        """Its version and whether it is saved: the kit itself never leaves `secrets` but to the host (D62)."""
+        return RecoveryKit.model_validate_json(await self._call("GET", "/recovery-kit"))
+
+    async def check_kit(self, check_code: str) -> RecoveryKit:
+        """Mark the current version saved, if this is its code."""
+        body = CheckCode(check_code=check_code).model_dump_json()
+        return RecoveryKit.model_validate_json(await self._call("POST", "/recovery-kit/check", body=body))
 
     async def _call(
         self, method: str, path: str, *, body: str | bytes | None = None, media_type: str = "application/json"

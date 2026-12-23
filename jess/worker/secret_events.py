@@ -1,9 +1,14 @@
-"""The worker's loop over the vault's events: what happened to a secret that no request recorded, such as its uses."""
+"""
+The worker's loop over the vault: what happened there that no request recorded.
+
+A secret's uses, and the recovery kit's version, which the host changes with a new master key: its card follows it.
+"""
 
 import asyncio
 
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.recording import record_secret_events
+from jess.commands.secrets.recovery_kit import follow_kit
 from jess.db.database import Database
 from jess.db.pause import is_read_only
 from jess.db.user import act_for_instance_user
@@ -17,6 +22,7 @@ async def record_pass(database: Database, client: SecretsClient) -> None:
     async with database.transaction() as session:
         if not await is_read_only(session) and await act_for_instance_user(session) is not None:
             await record_secret_events(session, client)
+            await follow_kit(session, await client.recovery_kit())
 
 
 async def watch_secret_events(database: Database, client: SecretsClient) -> None:

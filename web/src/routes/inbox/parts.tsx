@@ -8,7 +8,7 @@ import { plainText } from "@/lib/markdown";
 import type { RefusedBecause } from "@/shell/answers-send";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
-import { GROUPS, isUpdate, type Shown } from "@/routes/inbox/data";
+import { GROUPS, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
 import { gistOf, iconOf, quiet } from "@/routes/inbox/time-words";
 
 /** Offline, or updating: what is shown, and that answers wait. */
@@ -45,6 +45,7 @@ export function Band({
 }
 
 function note({ card }: Shown): string {
+  if (isKit(card)) return "Not saved yet";
   const payload = card.payload;
   if (payload.template === "approve") {
     const first = payload.facts[0];
@@ -55,6 +56,7 @@ function note({ card }: Shown): string {
 
 function rowIcon({ card, refusal }: Shown) {
   if (isUpdate(card)) return "install";
+  if (isKit(card)) return "key";
   const own = iconOf(card);
   if (own && !refusal) return own;
   if (card.payload.template === "approve") return "lock";
