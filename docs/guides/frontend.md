@@ -112,7 +112,7 @@ A setup guide is for what the user makes on someone else's site: a bucket, a key
 1. **Define it** in `web/src/guides/`, as a `Guide` (`guide.ts`), and add it to `GUIDES` in `all.ts`. Providers of one thing share their fields and test, and differ in their steps: see `bucket.ts`.
 2. **Steps:** one action each, a verb first, with the page to open linked in the sentence (`{ text, href }`). Take the address from the provider's own documentation, HTTPS, and open it before you commit. A value to take there goes in `copy`; what to bring back, in `fields`, with `secret` for a key.
 3. **The test:** a line for each check once it passed, and for each problem the API can answer, its words and the number of the step that fixes it, which its note names. The types refuse a problem left out. What can't be tested says why (`none`).
-4. **The screen** shows `<SetupGuide guide values onTest />` and, once tested, `<GuideResults test results />`. The secret typed is given to `onTest` and kept nowhere: send it with `saveValue` ([Secrets](#secrets)).
+4. **The screen** shows `<SetupGuide guide values onTest />` and, once tested, `<GuideResults test results />`. The secret typed is given to `onTest` and is in no state: send it with `saveValue` ([Secrets](#secrets)), then call `clear`, `onTest`'s second argument, once it is saved. Until then its field keeps it, so a failed test is tried again without typing.
 5. **Show it** in the gallery when it uses something no other guide does.
 
 `guides.test.ts` checks every guide: no image, links in HTTPS and never to a code host, and each problem naming a step that exists. Instructions live in the guide, beside the fields they fill, never in a page elsewhere.
@@ -137,7 +137,7 @@ Every change writes `change_sets` too, so a query on Activity says `["change_set
 
 ## Formats
 
-The formatter, `web/src/lib/format.ts`, is the only code that writes a date, time or amount (D49): ESLint refuses `Intl` and `toLocale…String` anywhere else. In a screen, `useFormat()` (`web/src/shell/format.tsx`) gives it in the browser's language, or `en-<region>` with the region override: `format.time(at)`, `format.day(at)` (Today, Yesterday, the weekday, `Tue 22/12`, `14/01/27`), `format.when(at)`, `format.ago(at)`, `format.amount(value, "EUR")`, `format.firstDayOfWeek()`. The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
+The formatter, `web/src/lib/format.ts`, is the only code that writes a date, time or amount (D49): ESLint refuses `Intl` and `toLocale…String` anywhere else. In a screen, `useFormat()` (`web/src/shell/format.tsx`) gives it in the browser's language, or `en-<region>` with the region override: `format.time(at)`, `format.day(at)` (Today, Yesterday, the weekday, `Tue 22/12`, `14/01/27`), `format.when(at)`, `format.ago(at)`, `format.amount(value, "EUR")`, `format.size(bytes)` (`1.2 GB`, 1000 at a time), `format.firstDayOfWeek()`. The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
 
 ## The undo line and the space switcher
 

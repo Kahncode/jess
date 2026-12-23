@@ -98,8 +98,8 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | Worst-case data loss | None while Postgres still runs (its last changes are saved first); up to a minute if `db/` is lost | Up to the copy interval (default 1 hour) |
 
 **Off-site deletion rules (no code can wipe the backups):**
-- **Bucket lock:** you add it, following the guide: an R2 lock rule on the backup prefix (e.g. 30 days) makes R2 itself refuse to delete recent backups, whatever any code or a stolen key asks. Jess doesn't check it (D73).
-- **No automatic deletion.** R2 lifecycle rules only expire by age, which would delete everything after an idle period, so the guide tells you to add no expiry rule. Jess doesn't check it (D73). Jess never prunes off-site backups on its own.
+- **Bucket lock:** you add it, following the guide: an R2 lock rule on the backup prefix (e.g. 30 days) makes R2 itself refuse to delete recent backups, whatever any code or a stolen key asks. Jess doesn't check it (D74).
+- **No automatic deletion.** R2 lifecycle rules only expire by age, which would delete everything after an idle period, so the guide tells you to add no expiry rule. Jess doesn't check it (D74). Jess never prunes off-site backups on its own.
 - **Size watch:** Jess tracks the size of its own backup prefix against a threshold you set (the R2 free quota may be shared with other uses). Near the threshold it shows a decision card ("Backups use 4.6 GB of your 5 GB limit. Delete backups older than a month?"). It proposes keeping the last month by default, which "Change it" widens; backups under the bucket's 30-day lock are never proposed. How cleanup works beyond that is decided later.
 - Local pruning is fine to automate: the off-site copy keeps everything.
 

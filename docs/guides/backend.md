@@ -269,16 +269,14 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 
 ## Secrets
 
-The `secrets` container is `jess_secrets/`; how its vault, key and service work: [as built](../as-built/backend.md#secrets).
+The `secrets` container is `jess_secrets/`; how its vault, key and service work: [as built](../as-built/backend.md#secrets). Its settings are its own (`jess_secrets/settings.py`, `jess_secrets/config/`): run it with `CONFIG_YAML_PATH` naming one of those files.
 
-- Its settings are its own (`jess_secrets/settings.py`, `jess_secrets/config/`): run it with `CONFIG_YAML_PATH` naming one of those files.
 - No route answers with a value, and no log line or error holds one: `tests/test_secrets_api.py` and `tests/test_secret_inventory.py` check it.
 - `jess` calls `secrets` through `jess/commands/secrets/client.py` only, with the types of `shared/secrets_contract.py`.
 - A value reaches `secrets` only through a secure field. Its route, `POST /api/secure-fields/{token}`, is `@relayed` (`jess/api/guard.py`): the guard doesn't read its body, and it takes no idempotency key, because its path works once. Never mark another route with it, and never read that body in `jess`.
 - A change to a secret is recorded from its event (`jess/commands/secrets/recording.py`), never where the request is made: a new kind of event is added to the contract, to the vault's events and there.
-- A request with a secret goes through `POST /forward`; no other code decrypts one (`Vault.use`).
-- The backup bucket is reached only through `S3` in `jess_secrets/s3.py`, with calls every S3 provider has (D65): never name a provider or add its client there. Nothing may delete in it.
-- **The code that adds a secret registers its test call**, once, at import: `register_test("openrouter", test)` (`jess/commands/secrets/reconnect.py`), one request through `SecretsClient.forward` that says whether the service takes the key. The reconnect checklist ticks a lost secret off with it, and never without one.
+- A request of `jess` with a secret goes through `POST /forward`. Only it and the backup bucket's code (`jess_secrets/bucket.py`) decrypt one to use it (`Vault.use`). The bucket is reached only through `S3` in `jess_secrets/s3.py`, with calls every S3 provider has (D65): never name a provider or add its client there. Nothing may delete in it.
+- **The code that adds a secret registers its test call**, once, at import: `register_test("openrouter", test)` (`jess/commands/secrets/reconnect.py`), one request through `SecretsClient.forward` that says whether the service takes the key. A secret tested before it is saved, as the bucket's is, only checks that `secrets` holds it. The reconnect checklist ticks a lost secret off with it, and never without one.
 - **What uses a secret waits for it:** a routine declares `needs=(needs_secret("openrouter", "the OpenRouter key"),)`, so it is blocked, saying so, while the secret is missing or not tested yet.
 - The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for root on the host (D62): never add a route that answers with either. What the kit holds changes only through `Vault`, which then makes a new version (`kit.changed`).
 - A `Kind`'s value is part of what each secret is encrypted with: never rename one (`shared/secrets_contract.py`).
