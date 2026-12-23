@@ -354,6 +354,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reminders
+         * @description The item's reminders, the oldest first, each with when it comes next and what Jess says back.
+         */
+        get: operations["list_reminders_api_items__item_id__reminders_get"];
+        put?: never;
+        /**
+         * Add Reminder
+         * @description Refused with 409: `in_the_past`, `no_due_date`, `condition_met` (it holds already), or `closed`.
+         */
+        post: operations["add_reminder_api_items__item_id__reminders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/repeat": {
         parameters: {
             query?: never;
@@ -738,6 +762,27 @@ export interface paths {
          * @description Remove a passkey, signing out the devices that used it, this one included. 409 `last_passkey` for the last.
          */
         delete: operations["remove_passkey_api_passkeys__passkey_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/{reminder_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Reminder
+         * @description When it comes, replaced: it comes again, as a new one. Refused as adding one is.
+         */
+        put: operations["change_reminder_api_reminders__reminder_id__put"];
+        post?: never;
+        /** Remove Reminder */
+        delete: operations["remove_reminder_api_reminders__reminder_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1201,6 +1246,44 @@ export interface components {
             /** Yes Label */
             yes_label: string;
         };
+        /**
+         * At
+         * @description At a moment: "at 14:30".
+         */
+        At: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "at";
+        };
+        /**
+         * BeforeDue
+         * @description Some days before it's due, at a local time: "a day before it's due". Follows the open occurrence's date.
+         */
+        BeforeDue: {
+            /**
+             * At
+             * Format: time
+             * @default 09:00:00
+             */
+            at: string;
+            /**
+             * Days Before
+             * @default 0
+             */
+            days_before: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "before_due";
+        };
         /** BodySave */
         BodySave: {
             /** Base Revision Id */
@@ -1333,6 +1416,28 @@ export interface components {
             template: "choose";
             /** Title */
             title: string;
+        };
+        ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"];
+        /** ConditionView */
+        ConditionView: {
+            /** At */
+            at: string | null;
+            /** Deadline */
+            deadline: string | null;
+            /** Fired At */
+            fired_at: string | null;
+            /** Fired By */
+            fired_by: ("check" | "deadline") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Id */
+            item_id: string | null;
+            /** Kind */
+            kind: string;
+            status: components["schemas"]["Status"] | null;
         };
         /** ConfirmAnswer */
         ConfirmAnswer: {
@@ -1596,6 +1701,11 @@ export interface components {
          */
         Holds: {
             /**
+             * Follow Ups
+             * @default 0
+             */
+            follow_ups: number;
+            /**
              * Goals
              * @default 0
              */
@@ -1765,6 +1875,24 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * ItemStatusIs
+         * @description When an item's status changes: to `status` ("when Book the room is done"), or, with none, to any other.
+         */
+        ItemStatusIs: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "items.status";
+            /** @default done */
+            status: components["schemas"]["Status"] | null;
+        };
         /** ItemSummary */
         ItemSummary: {
             /**
@@ -1897,11 +2025,6 @@ export interface components {
             /** Keys */
             keys: string[];
         };
-        /**
-         * Kind
-         * @enum {string}
-         */
-        Kind: "schedule" | "after_done";
         /** LabelListed */
         LabelListed: {
             /**
@@ -2097,6 +2220,7 @@ export interface components {
             time_box_start?: string | null;
             /** Title */
             title: string;
+            wake?: components["schemas"]["OnCondition"] | null;
         };
         /** News */
         News: {
@@ -2151,6 +2275,23 @@ export interface components {
              */
             series_id: string;
             status: components["schemas"]["OccurrenceStatus"];
+        };
+        /**
+         * OnCondition
+         * @description When a condition comes true, or at its deadline, whichever comes first: it fires once.
+         */
+        OnCondition: {
+            condition: components["schemas"]["ConditionSpec"];
+            /**
+             * Deadline
+             * Format: date-time
+             */
+            deadline: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "condition";
         };
         /**
          * OnSchedule
@@ -2273,7 +2414,7 @@ export interface components {
          * Preset
          * @enum {string}
          */
-        Preset: "task" | "project" | "goal" | "objective";
+        Preset: "task" | "project" | "goal" | "objective" | "follow_up";
         /**
          * Priority
          * @enum {string}
@@ -2324,6 +2465,43 @@ export interface components {
             /** News */
             news: components["schemas"]["News"][];
         };
+        /** ReminderBody */
+        ReminderBody: {
+            when: components["schemas"]["ReminderWhen"];
+        };
+        /** ReminderView */
+        ReminderView: {
+            /** At */
+            at: string | null;
+            condition: components["schemas"]["ConditionView"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Days Before */
+            days_before: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            kind: components["schemas"]["jess__commands__reminders__views__Kind"];
+            /** Next At */
+            next_at: string | null;
+            /** Said */
+            said: string;
+            /** Snoozed Until */
+            snoozed_until: string | null;
+            /** Time Of Day */
+            time_of_day: string | null;
+        };
+        ReminderWhen: components["schemas"]["At"] | components["schemas"]["BeforeDue"] | components["schemas"]["OnCondition"];
         Repeat: components["schemas"]["OnSchedule"] | components["schemas"]["AfterDone"];
         /** RepeatBody */
         RepeatBody: {
@@ -2419,7 +2597,7 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["jess__commands__series__engine__Kind"];
             /** Rule */
             rule: string | null;
             /**
@@ -2577,6 +2755,22 @@ export interface components {
              * @default 20971520
              */
             total_limit: number;
+        };
+        /**
+         * TimePasses
+         * @description When a moment has come.
+         */
+        TimePasses: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "time.passed";
         };
         /** @enum {string} */
         UndoState: "available" | "changed_since" | "undone" | "not_undoable";
@@ -2760,6 +2954,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["OnboardingView"];
         };
+        /** Written[ReminderView] */
+        Written_ReminderView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ReminderView"];
+        };
         /** Written[Repeating] */
         Written_Repeating_: {
             /** Change Set Id */
@@ -2818,6 +3020,16 @@ export interface components {
          * @enum {string}
          */
         ZoneMode: "follows_me" | "fixed";
+        /**
+         * Kind
+         * @enum {string}
+         */
+        jess__commands__reminders__views__Kind: "at" | "before_due" | "condition";
+        /**
+         * Kind
+         * @enum {string}
+         */
+        jess__commands__series__engine__Kind: "schedule" | "after_done";
     };
     responses: never;
     parameters: never;
@@ -3686,6 +3898,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reminders_api_items__item_id__reminders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderView"][];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_reminder_api_items__item_id__reminders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ReminderView_"];
                 };
             };
             /** @description No such item */
@@ -4669,6 +4975,100 @@ export interface operations {
                 content?: never;
             };
             /** @description The last one */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_reminder_api_reminders__reminder_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ReminderView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_reminder_api_reminders__reminder_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ReminderView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
             409: {
                 headers: {
                     [name: string]: unknown;

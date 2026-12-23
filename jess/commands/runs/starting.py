@@ -4,6 +4,8 @@ Starting runs (tech §3.1): claiming due wakes, test-firing a routine, and findi
 - Claiming a wake records its run and queues the run's job in the claim's transaction, and marks the wake as claimed
   by that run, so two workers or two passes never take it twice (`FOR UPDATE SKIP LOCKED`).
 - An open occurrence's wake (`jess.db.series_models`) queues the job that brings its series up to date, and goes.
+- A reminder's wake queues the job that delivers it, and goes; a condition's queues its check, and moves to the next
+  (`jess.commands.reminders.delivery`, `jess.commands.conditions.polling`).
 - A test-fire records a run the same way, with no wake: the run turns the routine on when it works.
 - A run whose job ended without recording a result (interrupted by an update, a stopped worker) is marked
   interrupted, and its wake is due again.
@@ -27,6 +29,8 @@ from uuid import UUID
 from sqlalchemy import Row, Select, delete, func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.conditions.polling import claim_conditions
+from jess.commands.reminders.delivery import claim_reminders
 from jess.commands.runs.cards import home_zone
 from jess.commands.runs.late import ALWAYS, chosen_limit, late_before, latest_time
 from jess.commands.runs.missed import Missed, record_missed
@@ -182,7 +186,7 @@ async def claim_due_wakes(session: AsyncSession, now: datetime, restart: Restart
 
     A routine's on time gets its run and its job; a late one, the same within its late limit and while there is room
     for a catch-up, or its place in the missed card past it. An occurrence's gets the job that brings its series up
-    to date.
+    to date; a reminder's, the job that delivers it; a condition's, its check.
     """
     held = [] if now >= restart.models_from else [name for name, routine in ROUTINES.items() if routine.calls_model]
     before = late_before(now, restart.up_since)
@@ -193,7 +197,9 @@ async def claim_due_wakes(session: AsyncSession, now: datetime, restart: Restart
     if late := (await session.execute(_due_routines(now, held).where(Wake.due_at < before))).all():
         slots = restart.catch_ups_at_once - await _catch_ups_running(session)
         taken += await _catch_up(session, now, late, slots)
-    return taken + await _claim_occurrences(session, now, CLAIM_BATCH)
+    taken += await _claim_occurrences(session, now, CLAIM_BATCH)
+    taken += await claim_reminders(session, now, CLAIM_BATCH)
+    return taken + await claim_conditions(session, now, CLAIM_BATCH)
 
 
 async def recover_interrupted(session: AsyncSession) -> list[UUID]:

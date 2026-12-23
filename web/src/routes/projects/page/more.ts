@@ -43,6 +43,7 @@ export const KIND_WORD = {
   project: "project",
   goal: "goal",
   objective: "goal",
+  follow_up: "follow-up",
 } as const;
 
 const choice = (key: string, label: string, icon: IconName, onChoose: () => void): Choice => ({

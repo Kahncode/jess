@@ -52,7 +52,7 @@ async def test_removing_a_space_moves_everything_in_it_and_one_undo_brings_it_al
     await write(api, "POST", f"/api/items/{ids[1]}/complete", {})
     await write(api, "POST", f"/api/items/{ids[3]}/drop", {})
     listed = {space["name"]: space["holds"] for space in (await api.get("/api/spaces")).json()}
-    assert listed["Work"] == {"tasks": 3, "projects": 1, "goals": 0, "objectives": 0}
+    assert listed["Work"] == {"tasks": 3, "projects": 1, "goals": 0, "objectives": 0, "follow_ups": 0}
 
     removed = await write(api, "DELETE", f"/api/spaces/{work['id']}?move_to={personal['id']}")
 
