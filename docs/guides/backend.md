@@ -9,8 +9,9 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 | `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
 | `shared/` | The library under the app: settings, logging, request IDs, the event loop. | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
+| `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault and its service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 
-import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each later container (`secrets`, `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
+import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` (`secrets`, later `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
 
 The API and the worker are two processes of one image (`jess/Dockerfile`), started by `python -m jess`:
 
@@ -21,6 +22,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess migrate <alembic command>` | the migrations, as the owner account |
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 | `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
+| `python -m jess secrets [create-key\|healthcheck]` | the `secrets` container: its service, its key's one-shot step, its health check ([Secrets](#secrets)) |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
 In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses).
@@ -261,6 +263,14 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 
 - `GET /health`: the process is alive, and which build it is: `{"status": "ok", "version": …, "commit": …}`. It never touches the database. The image sets the version and commit from its build (`APP_VERSION` and `APP_COMMIT`, see [releasing](releasing.md)); elsewhere they come from the config file, and the commit is `unknown`.
 - `GET /ready`: 200 when the database answers and the worker ticked recently, 503 otherwise. The body reports each separately: `{"database": "ok" | "unavailable", "worker": "ok" | "stale" | "unknown", "seconds_since_worker_tick": …}`. It answers within 2 seconds, even when the database hangs.
+
+## Secrets
+
+The `secrets` container is `jess_secrets/`; how its vault, key and service work: [as built](../as-built/backend.md#secrets).
+
+- Its settings are its own (`jess_secrets/settings.py`, `jess_secrets/config/`): run it with `CONFIG_YAML_PATH` naming one of those files.
+- No route answers with a value, and no log line or error holds one: `tests/test_secrets_api.py` checks it.
+- A `Kind`'s value is part of what each secret is encrypted with: never rename one (`jess_secrets/vault.py`).
 
 ## Event loop and Windows
 

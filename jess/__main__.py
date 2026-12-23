@@ -7,6 +7,8 @@
 - `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
 - `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
+- `secrets [serve|create-key|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
+  (`jess_secrets.main`).
 """
 
 import argparse
@@ -16,6 +18,8 @@ from collections.abc import Sequence
 
 # Files are group-readable and group-writable, so the host user's group can open what Jess writes (tech §1.14)
 UMASK = 0o002
+# The vault and its key stay owner-only (tech §1.14)
+SECRETS_UMASK = 0o077
 
 
 def _api(*, reload: bool) -> None:
@@ -58,11 +62,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     healthcheck.add_argument("process", choices=["api", "worker"])
     commands.add_parser("routes", help="list the API's routes under /api as JSON, for the security self-check")
     commands.add_parser("setup-code", help="print a new setup code, which creates a passkey; it replaces the last one")
+    secrets = commands.add_parser("secrets", help="run the secrets container: its vault and its service")
+    secrets.add_argument("action", nargs="?", default="serve", choices=["serve", "create-key", "healthcheck"])
     migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
     migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
 
     args = parser.parse_args(argv)
-    os.umask(UMASK)
+    os.umask(SECRETS_UMASK if args.command == "secrets" else UMASK)
     match args.command:
         case "api":
             _api(reload=args.reload)
@@ -82,6 +88,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             from jess.settings import get_settings  # noqa: PLC0415
 
             sys.exit(print_setup_code(get_settings(), sys.stdout, sys.stderr))
+        case "secrets":
+            from jess_secrets.main import main as secrets_main  # noqa: PLC0415
+
+            sys.exit(secrets_main(args.action))
         case "migrate":
             from jess.migrate import main as migrate_main  # noqa: PLC0415
 

@@ -23,9 +23,41 @@ def test_ports_are_published_on_localhost_only(services: dict[str, dict[str, Any
 
 def test_only_jess_reaches_postgres(services: dict[str, dict[str, Any]]) -> None:
     assert services["postgres"]["networks"] == ["database"]
-    assert {name for name, service in services.items() if "database" in service["networks"]} == {"postgres", *JESS}
+    assert {name for name, service in services.items() if "database" in service.get("networks", [])} == {
+        "postgres",
+        *JESS,
+    }
 
 
 def test_the_api_and_the_worker_never_get_the_owners_password(services: dict[str, dict[str, Any]]) -> None:
     getters = {name for name, service in services.items() if "db_owner_password" in service.get("secrets", [])}
     assert getters == {"postgres", "migrate"}
+
+
+def _mounts(service: dict[str, Any]) -> list[dict[str, Any]]:
+    return [volume for volume in service.get("volumes", []) if isinstance(volume, dict)]
+
+
+def test_only_secrets_mounts_the_vault_and_its_key(services: dict[str, dict[str, Any]]) -> None:
+    holders = {
+        name: {(mount["source"].rsplit("}/", 1)[1], mount.get("read_only", False)) for mount in _mounts(service)}
+        for name, service in services.items()
+        if any(mount["source"].endswith(("/vault", "/vault-key")) for mount in _mounts(service))
+    }
+    assert holders == {
+        "secrets-key": {("vault", True), ("config/vault-key", False)},
+        "secrets": {("vault", False), ("config/vault-key", True)},
+    }
+    assert "networks" not in services["secrets-key"]
+    assert services["secrets-key"]["network_mode"] == "none"
+    assert services["secrets"]["networks"] == ["secrets", "secrets-internet"]
+
+
+def test_the_service_credential_goes_to_jess_and_secrets_only(services: dict[str, dict[str, Any]]) -> None:
+    getters = {name for name, service in services.items() if "secrets_token" in service.get("secrets", [])}
+    assert getters == {"api", "worker", "secrets"}
+    assert {name for name, service in services.items() if "secrets" in service.get("networks", [])} == {
+        "api",
+        "worker",
+        "secrets",
+    }

@@ -1,4 +1,4 @@
-# Jess in production: PostgreSQL, the migrations, the API and the worker (tech §1.2, §1.8, §1.13, §1.14).
+# Jess in production: PostgreSQL, the migrations, the API, the worker and `secrets` (tech §1.2, §1.8, §1.13, §1.14).
 #
 # Its variables come from config/.env, which the installer writes:
 #   JESS_ROOT   the instance's folder (default /srv/jess); development and CI use another one
@@ -7,7 +7,8 @@
 #   JESS_IMAGE  the image of the API, the worker and the migrations
 #   JESS_ADDRESS  Jess's address, https://<server>.<tailnet>.ts.net: passkeys are bound to it (tech §1.9)
 #   JESS_APP_PORT, JESS_ADMIN_PORT  optional, the host ports on 127.0.0.1 (default 8080 and 8081)
-# and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token.
+# and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token, secrets_token.
+# The vault's master key is in config/vault-key/, which only `secrets` and its one-shot `secrets-key` mount.
 #
 # Start it with (`uv run scripts/stack.py up` prepares a development folder, builds the image and runs this):
 #   docker compose --env-file "$JESS_ROOT/config/.env" -f deploy/compose.yaml up --detach --wait
@@ -97,8 +98,9 @@ services:
     environment:
       # Passkeys are bound to it, and a write from another origin is refused (tech §1.9)
       WEB__ADDRESS: ${JESS_ADDRESS:?set JESS_ADDRESS in config/.env}
-    # The updater token authenticates the host updater on the admin port (tech §1.10)
-    secrets: [db_app_password, updater_token]
+    # The updater token authenticates the host updater on the admin port (tech §1.10); the service credential, Jess
+    # to `secrets`
+    secrets: [db_app_password, updater_token, secrets_token]
     volumes: &shared-folders
       - type: bind
         source: ${JESS_ROOT:-/srv/jess}/data
@@ -125,7 +127,7 @@ services:
   worker:
     <<: *jess
     command: ["worker"]
-    secrets: [db_app_password]
+    secrets: [db_app_password, secrets_token]
     volumes: *shared-folders
     networks: *jess-networks
     depends_on: *after-migrations
@@ -142,10 +144,67 @@ services:
     restart: unless-stopped
     stop_grace_period: 60s
 
+  # Before `secrets`, at every start: writes the vault's master key on the first start only, never when the vault holds
+  # values (jess_secrets.main). The only container that may write the key's folder, and it reaches no network
+  secrets-key:
+    <<: *jess
+    command: ["secrets", "create-key"]
+    environment: &secrets-config
+      CONFIG_YAML_PATH: /app/jess_secrets/config/config.prod.yaml
+    volumes:
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/vault
+        target: /srv/jess/vault
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/vault-key
+        target: /run/jess/vault-key
+        bind: {create_host_path: false}
+    network_mode: none
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+    restart: "no"
+
+  # The vault and, later, the broker: every credential (tech §1.2, §6.1). The only container that mounts vault/, and the
+  # key read-only. Reached by Jess on the `secrets` network with the service credential; reaches the internet itself
+  secrets:
+    <<: *jess
+    command: ["secrets"]
+    environment: *secrets-config
+    secrets: [secrets_token]
+    volumes:
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/vault
+        target: /srv/jess/vault
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/vault-key
+        target: /run/jess/vault-key
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [secrets, secrets-internet]
+    depends_on:
+      secrets-key: {condition: service_completed_successfully}
+    healthcheck:
+      # Healthy while it serves, the vault open or not: Jess starts without its secrets (tech §2.8, level 4)
+      test: ["CMD", "python", "-m", "jess", "secrets", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+    restart: unless-stopped
+
 # Each network joins only the containers that table §1.2 lets talk. Docker networks go both ways, so each pair that
 # talks gets its own network, and a container on several never forwards between them. `internal` networks have no
-# way out of the host. The containers after `jess` and `postgres` come in later milestones (`secrets` M3, `sandbox`
-# and `egress` M8, `brain` M9) and join these networks unchanged; Compose creates a network once a container uses it.
+# way out of the host. The containers after `jess`, `postgres` and `secrets` come in later milestones (`sandbox` and
+# `egress` M8, `brain` M9) and join these networks unchanged; Compose creates a network once a container uses it.
 networks:
   # jess ↔ postgres. Postgres is on no other network, so nothing else reaches it
   database:
@@ -182,3 +241,6 @@ secrets:
     file: ${JESS_ROOT:-/srv/jess}/config/secrets/db_app_password
   updater_token:
     file: ${JESS_ROOT:-/srv/jess}/config/secrets/updater_token
+  # Jess's credential to `secrets`: the API, the worker and `secrets` itself, nothing else
+  secrets_token:
+    file: ${JESS_ROOT:-/srv/jess}/config/secrets/secrets_token

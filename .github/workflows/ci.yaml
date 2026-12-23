@@ -212,6 +212,29 @@ jobs:
               fi
             done
           done
+      - name: The vault's key is made on the first start, and secrets refuses Jess without the service credential
+        run: |
+          key=$(stat -c '%u:%g %a' "$JESS_ROOT/config/vault-key/master.key")
+          [ "$key" = "$(id -u):$(id -g) 400" ] || { echo "master.key: $key" >&2; exit 1; }
+          $COMPOSE exec -T api python - <<'EOF'
+          import json, urllib.error, urllib.request
+
+          def store(token):
+              headers = {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {token}"} if token else {})
+              request = urllib.request.Request("http://secrets:8082/secrets", b"{}", headers, method="POST")
+              try:
+                  with urllib.request.urlopen(request, timeout=5) as response:
+                      return response.status
+              except urllib.error.HTTPError as error:
+                  return error.code
+
+          assert store(None) == 401, "no credential"
+          assert store("not-the-credential") == 401, "a wrong credential"
+          # Past the credential, to an empty body it refuses
+          assert store(open("/run/secrets/secrets_token").read().strip()) == 422, "the credential"
+          with urllib.request.urlopen("http://secrets:8082/health", timeout=5) as response:
+              assert json.load(response)["vault"] == "open"
+          EOF
       - name: Only the jess containers reach PostgreSQL
         run: |
           postgres=$($COMPOSE ps --quiet postgres)
@@ -339,14 +362,18 @@ jobs:
             "$JESS_ROOT/config/secrets/db_app_password 0:0 444"
             "$JESS_ROOT/config/secrets/db_owner_password 0:0 444"
             "$JESS_ROOT/config/secrets/updater_token $jess 400"
+            "$JESS_ROOT/config/secrets/secrets_token $jess 400"
+            "$JESS_ROOT/config/vault-key $jess 700"
+            "$JESS_ROOT/config/vault-key/master.key $jess 400"
             "$JESS_ROOT/data $jess 2770"
             "$JESS_ROOT/db 999:999 700"
+            "$JESS_ROOT/vault $jess 700"
             "$JESS_ROOT/workspaces $jess 2770"
           )
           diff <(printf '%s\n' "${expected[@]}") \
             <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,config,config/secrets} \
-            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token} \
-            "$JESS_ROOT"/{data,db,workspaces})
+            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token} \
+            "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,vault,workspaces})
           # The user who ran sudo joined the group
           grep -qw jess <<<"$(id -nG "$USER")"
           sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
@@ -358,8 +385,8 @@ jobs:
         run: |
           snapshot() {
             # Root's folders: the runner can't list them, so the files are named
-            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token} \
-              "$JESS_ROOT"/config/{.env,compose.yaml}
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token} \
+              "$JESS_ROOT"/config/{.env,compose.yaml,vault-key/master.key}
             docker ps --all --no-trunc --format '{{.ID}} {{.Names}} {{.CreatedAt}} {{.State}}' | sort
           }
           snapshot > "$RUNNER_TEMP/before"
@@ -490,7 +517,7 @@ jobs:
           sudo journalctl -t jess-update --no-pager | tee "$RUNNER_TEMP/journal.log" > /dev/null
           grep -qF "Rolled back to 0.2.0" "$RUNNER_TEMP/journal.log"
           grep -qF "Updated from 0.2.0 to 0.5.0" "$RUNNER_TEMP/journal.log"
-          for name in db_owner_password db_app_password updater_token; do
+          for name in db_owner_password db_app_password updater_token secrets_token; do
             secret=$(sudo cat "$JESS_ROOT/config/secrets/$name")
             for file in "$RUNNER_TEMP/status.log" "$RUNNER_TEMP/journal.log" "$JESS_ROOT/status.json" "$JESS_ROOT/updates/state.json"; do
               if sudo grep -qF -- "$secret" "$file"; then echo "$name is in $file" >&2; exit 1; fi

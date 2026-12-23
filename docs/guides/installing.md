@@ -100,17 +100,20 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/` | `root:root` | `700` | |
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
+| `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
+| `vault/` | `jess:jess` | `700` | the vault's encrypted store, mounted into `secrets`, and read-only into its one-shot `secrets-key` (tech §6.1) |
+| `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start and `secrets` reads at every start, mounted read-only |
 | `/opt/jess/<version>/` | `root:root` | `755` | the host tools: `source/` and `venv/`; uv's Pythons in `/opt/jess/python/` |
 | `/usr/local/bin/jess` | | | a link to `/opt/jess/<version>/venv/bin/jess` |
 | `updates/` | `root:root` | `700` | the updater's: its state, the staged releases and the snapshots, which hold the database and the secrets |
 | `status.json` | `root:jess` | `640` | written by the updater: the release, the last update, the recent events and, after a failed rollback, how to recover |
 | `/etc/systemd/system/jess-update.service`, `jess-update.timer` | `root:root` | `644` | the updater, at every boot and on its timer |
 
-The vault, Syncthing and the backups come in later milestones.
+Syncthing and the backups come in later milestones.
 
 ## Running it again
 
-Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `backups/` or `workspaces/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
+Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `backups/` or `workspaces/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
 
 ## Updates
 
@@ -145,7 +148,7 @@ Exit codes: `0` when Jess runs, its self-check passes and it printed a setup cod
 
 ## Secrets
 
-Generated passwords and the token are written straight into their files, and an auth key reaches `tailscale up` as `--auth-key=file:<path>`, from a file only root can read, deleted right after. None is printed, logged, or passed as a command's argument. The setup code is printed by `jess setup-code` itself, straight to your terminal: the installer never holds it.
+Generated passwords and tokens are written straight into their files, and an auth key reaches `tailscale up` as `--auth-key=file:<path>`, from a file only root can read, deleted right after. None is printed, logged, or passed as a command's argument. The setup code is printed by `jess setup-code` itself, straight to your terminal: the installer never holds it.
 
 ## How it is built and tested
 
