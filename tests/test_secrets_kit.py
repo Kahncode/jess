@@ -3,18 +3,22 @@
 import io
 import json
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 from uuid import UUID
 
 import pytest
+import uvicorn
 
-from jess_secrets import rotation, store
+from jess_secrets import api, main, rotation, store
 from jess_secrets.crypto import new_key
 from jess_secrets.errors import DamagedSecretError, InvalidValueError, State
 from jess_secrets.key_file import read_key, replace_key, write_key
 from jess_secrets.kit import WrongCodeError
-from jess_secrets.main import recovery_kit, rotate_key
+from jess_secrets.main import recovery_kit, rotate_key, serve
 from jess_secrets.settings import SecretsSettings, ServiceSettings, VaultSettings
 from jess_secrets.vault import Vault
 from shared.secrets_contract import Kind
@@ -184,6 +188,43 @@ def test_an_interrupted_rotation_leaves_every_value_readable_with_the_key_file_t
     # What is saved since is kept by the next rotation too, which works
     server.values |= {server.vault().store(user=USER, details=details(), value="sk-3"): "sk-3"}
     rotation.rotate(*server.files)
+    assert server.held() == server.values
+
+
+@pytest.mark.parametrize("killed", [False, True], ids=["completed", "killed-after-the-key-file"])
+def test_secrets_started_during_a_rotation_opens_the_vault_with_the_key_file_it_leaves(
+    server: Server,
+    monkeypatch: pytest.MonkeyPatch,
+    killed: bool,  # noqa: FBT001
+) -> None:
+    server.settings.service.token_file.write_text("service-credential", encoding="utf-8")
+    at_the_lock, served = Event(), list[State]()
+
+    def lock(path: Path) -> AbstractContextManager[None]:
+        at_the_lock.set()
+        return store.vault_lock(path)
+
+    def create_app(vault: Vault, _token: object) -> None:
+        served.append(vault.state)
+
+    monkeypatch.setattr(main, "vault_lock", lock)
+    monkeypatch.setattr(api, "create_app", create_app)
+    monkeypatch.setattr(uvicorn, "run", lambda *_, **__: None)
+
+    with ThreadPoolExecutor(1) as threads:
+
+        def replace_once_secrets_waits(path: Path, key: bytes) -> None:
+            starting.append(threads.submit(serve, server.settings))
+            assert at_the_lock.wait(5)
+            (_then_killed if killed else replace_key)(path, key)
+
+        starting = list[Future[int]]()
+        monkeypatch.setattr(rotation, "replace_key", replace_once_secrets_waits)
+        with pytest.raises(_KilledError) if killed else nullcontext():
+            rotation.rotate(*server.files)
+        assert starting[0].result(5) == 0
+
+    assert served == [State.OPEN]
     assert server.held() == server.values
 
 

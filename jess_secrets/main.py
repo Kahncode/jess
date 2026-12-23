@@ -109,18 +109,18 @@ def serve(settings: SecretsSettings) -> int:
     from shared.core.event_loop import UVICORN_LOOP  # noqa: PLC0415
 
     log = get_logger()
-    try:
-        key = read_key(settings.vault.key_file)
-    except KeyFileError as error:
-        log.error("The vault's key file fails its checks: secrets won't start", problem=str(error))  # noqa: TRY400
-        return 1
     token = _service_token(settings.service.token_file)
     if token is None:
         log.error("No service credential: secrets won't start", token_file=str(settings.service.token_file))
         return 1
     service = settings.service
-    # Held while it runs: no rotation replaces the key it has in memory
+    # Held while it runs, and before the key is read: no rotation replaces the key it has in memory
     with vault_lock(settings.vault.file):
+        try:
+            key = read_key(settings.vault.key_file)
+        except KeyFileError as error:
+            log.error("The vault's key file fails its checks: secrets won't start", problem=str(error))  # noqa: TRY400
+            return 1
         vault = Vault.open(settings.vault.file, key)
         if vault.state is not State.OPEN:
             log.error("The vault can't be opened: secrets runs without it", reason=vault.state)
