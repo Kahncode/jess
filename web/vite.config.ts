@@ -25,6 +25,42 @@ interface Tokens {
 const tokens = JSON.parse(readFileSync(join(design, "tokens.json"), "utf8")) as Tokens;
 const paper = tokens.color.paper?.light ?? "";
 
+// Jess's own manifest, built into the app as manifest.webmanifest. The API serves it at /api/manifest.webmanifest, with
+// the name and icon of a signed-in session's theme in Jess's place (jess/api/manifest.py), and the page links there
+const MANIFEST = {
+  name: "Jess",
+  short_name: "Jess",
+  description: "Your personal assistant.",
+  start_url: "/",
+  scope: "/",
+  display: "standalone",
+  background_color: paper,
+  theme_color: paper,
+  icons: [
+    { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    {
+      src: "/icons/icon-maskable-512.png",
+      sizes: "512x512",
+      type: "image/png",
+      purpose: "maskable",
+    },
+  ],
+};
+
+function jessManifest(): Plugin {
+  return {
+    name: "jess-manifest",
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "manifest.webmanifest",
+        source: JSON.stringify(MANIFEST),
+      });
+    },
+  };
+}
+
 // The app icons stay where scripts/app_icons.py writes them: served at /icons/ by the dev server, copied into the build
 function designIcons(): Plugin {
   return {
@@ -57,39 +93,22 @@ export default defineConfig({
     react(),
     tailwindcss(),
     designIcons(),
+    jessManifest(),
     VitePWA({
       // src/main.tsx registers it; a new version takes over at once and reloads the page
       injectRegister: null,
       registerType: "autoUpdate",
-      manifest: {
-        name: "Jess",
-        short_name: "Jess",
-        description: "Your personal assistant.",
-        start_url: "/",
-        scope: "/",
-        display: "standalone",
-        background_color: paper,
-        theme_color: paper,
-        icons: [
-          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-          {
-            src: "/icons/icon-maskable-512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
-      },
+      // Not the plugin's: the API serves it, so the service worker never answers for it from its precache
+      manifest: false,
       workbox: {
-        // The app shell, and the live theme with it (tech §1.19). No other answer of the API is cached, and a
-        // navigation to an API address goes to the network
+        // The app shell, and the live theme with it, the manifest that names its assistant included (tech §1.19). No
+        // other answer of the API is cached, and a navigation to an API address goes to the network
         globPatterns: ["**/*.{html,js,css,woff2,webp}", "icons/icon-32.png"],
         runtimeCaching: [
           {
             // The newest from Jess while it answers, else the one fetched last. The device remembers the version it
             // loaded last (src/lib/theme.ts), so offline it asks for the very address it has
-            urlPattern: /\/api\/theme\/live\//,
+            urlPattern: /\/api\/(theme\/live\/|manifest\.webmanifest$)/,
             handler: "NetworkFirst",
             options: {
               cacheName: "jess-theme",

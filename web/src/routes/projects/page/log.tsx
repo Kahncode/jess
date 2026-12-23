@@ -6,13 +6,12 @@ import { type SubmitEvent, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
+import { useAssistant } from "@/lib/theme";
 import type { Detail } from "../data";
 import { statusWord } from "../words";
 import { useItemWrites } from "../writes";
 
 type Event = Schemas["EventView"];
-
-const WHO: Record<Event["actor"], string> = { you: "You", jess: "Jess", system: "Jess" };
 
 function textOf(event: Event): string {
   if (event.kind !== "status") return event.text ?? "";
@@ -64,12 +63,14 @@ export function LogPart({ item }: { item: Detail }) {
 /** Newest first. */
 function Entries({ log }: { log: readonly Event[] }) {
   const format = useFormat();
+  const { name } = useAssistant();
+  const who: Record<Event["actor"], string> = { you: "You", jess: name, system: name };
   return (
     <div>
       {[...log].reverse().map((entry) => (
         <div key={entry.id} className="p-entry">
           <span className="small muted num">
-            {WHO[entry.actor]}, {format.ago(entry.created_at)}
+            {who[entry.actor]}, {format.ago(entry.created_at)}
           </span>
           <p>{textOf(entry)}</p>
         </div>

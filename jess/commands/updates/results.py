@@ -44,7 +44,7 @@ def _line(result: ReportedResult) -> str:
     return {
         "updated": f"Updated to {version}, from {before}",
         "rolled_back": f"{version} didn't start properly, so I went back to {before}",
-        "rollback_failed": f"{version} didn't start, and going back to {before} failed: Jess is stopped",
+        "rollback_failed": f"{version} didn't start, and going back to {before} failed: I'm stopped",
         "stopped": f"The update to {version} stopped before anything changed",
         "failed": f"{version} wasn't installed",
     }[result.outcome]

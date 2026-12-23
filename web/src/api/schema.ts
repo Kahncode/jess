@@ -726,6 +726,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manifest.webmanifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Manifest
+         * @description The web app's manifest, with the live theme's name and icon for a signed-in session.
+         */
+        get: operations["get_manifest_api_manifest_webmanifest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/occurrences/{occurrence_id}/move": {
         parameters: {
             query?: never;
@@ -2273,6 +2293,7 @@ export interface components {
              * Format: date-time
              */
             kept_at: string;
+            theme_json: components["schemas"]["ThemeJson"];
         };
         /** Keys */
         Keys: {
@@ -3063,12 +3084,25 @@ export interface components {
             size: number;
         };
         /**
+         * ThemeJson
+         * @description What `theme.json` may hold, each optional: whatever it leaves out is Jess's own.
+         */
+        ThemeJson: {
+            /** Icon */
+            icon?: string | null;
+            /** Logo */
+            logo?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
          * ThemeView
          * @description The draft's files, the live theme if one was kept, and the limits an upload must keep to.
          */
         ThemeView: {
             /** Draft */
             draft: components["schemas"]["ThemeFileView"][];
+            draft_theme_json: components["schemas"]["ThemeJson"];
             /**
              * File Limit
              * @default 5242880
@@ -5298,6 +5332,33 @@ export interface operations {
             };
         };
     };
+    get_manifest_api_manifest_webmanifest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description No built app */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     move_occurrence_api_occurrences__occurrence_id__move_post: {
         parameters: {
             query?: never;
@@ -6476,6 +6537,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description theme.json uses the file */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Over a limit */
             413: {
                 headers: {
@@ -6490,7 +6558,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not a plain file name */
+            /** @description Not a plain file name, or a theme.json that doesn't hold */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6526,6 +6594,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description theme.json uses the file */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Over a limit */
             413: {
                 headers: {
@@ -6540,7 +6615,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not a plain file name */
+            /** @description Not a plain file name, or a theme.json that doesn't hold */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6574,6 +6649,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Its theme.json doesn't hold */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     get_theme_file_api_theme__folder___name__get: {
@@ -6602,6 +6684,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description theme.json uses the file */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Over a limit */
             413: {
                 headers: {
@@ -6616,7 +6705,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not a plain file name */
+            /** @description Not a plain file name, or a theme.json that doesn't hold */
             422: {
                 headers: {
                     [name: string]: unknown;

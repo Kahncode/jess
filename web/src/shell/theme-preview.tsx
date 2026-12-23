@@ -36,7 +36,7 @@ function PreviewBar({ until }: { until: number }) {
     try {
       const kept = await write((init) => api.POST("/api/theme/keep", init));
       queryClient.setQueryData(themeQuery.queryKey, kept.value);
-      setLiveTheme(kept.value.live?.kept_at ?? null);
+      setLiveTheme(kept.value.live?.kept_at ?? null, kept.value.live?.theme_json);
       endPreview();
     } catch {
       say("I couldn't keep this theme, so the one before stays");

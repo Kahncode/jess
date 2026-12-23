@@ -81,3 +81,17 @@ describe("the components' CSS and code", () => {
     expect(fonts).toEqual([]);
   });
 });
+
+// The assistant's name is the theme's (D61): copy takes it from `useAssistant`, and only Jess's own default and the
+// screens shown before sign-in, which never load a theme, spell "Jess"
+describe("the assistant's name", () => {
+  const BEFORE_SIGN_IN = ["lib/theme.ts", "routes/setup/sign-in-step.tsx", "routes/sign-in.tsx"];
+  const copy = files(src).filter(
+    (path) => !path.endsWith(".css") && !/^(gallery|test)\/|^api\/schema\.ts$/.test(name(path)),
+  );
+
+  it("is never written as Jess in the app's copy", () => {
+    const found = copy.filter((path) => /(?<![\w-])Jess(?![\w-])/.test(code(read(path))));
+    expect(found.map(name).sort()).toEqual(BEFORE_SIGN_IN);
+  });
+});

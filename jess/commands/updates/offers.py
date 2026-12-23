@@ -123,7 +123,7 @@ class UpdateKind(ApprovalKind):
             raise TypeError(msg)
         facts = [
             Fact(label="Version", value=f"{action.version}. You have {action.running_version}"),
-            Fact(label="From", value="Jess's own releases, signature checked"),
+            Fact(label="From", value="My own releases, signature checked"),
             Fact(label="When", value="Tonight. About 2 min away"),
             Fact(label="If it fails", value=f"Back to {action.running_version}, nothing lost"),
         ]

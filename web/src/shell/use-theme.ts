@@ -14,8 +14,9 @@ export function useTheme(settings: Schemas["SettingsView"] | undefined) {
   const { data: theme } = useQuery(themeQuery);
   const enabled = settings?.theme_enabled;
   const version = theme === undefined ? undefined : (theme.live?.kept_at ?? null);
+  const json = theme?.live?.theme_json;
   useEffect(() => {
     if (enabled === undefined || version === undefined) return;
-    setLiveTheme(enabled ? version : null);
-  }, [enabled, version]);
+    setLiveTheme(enabled ? version : null, json);
+  }, [enabled, version, json]);
 }

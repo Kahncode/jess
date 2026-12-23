@@ -7,7 +7,7 @@ import { useState } from "react";
 import { api, type Schemas } from "@/api/client";
 import { Segmented } from "@/components/segmented";
 import { Command, Line, Lines } from "@/components/surfaces";
-import { previewTheme, useThemeState } from "@/lib/theme";
+import { previewTheme, useAssistant, useThemeState } from "@/lib/theme";
 import { Section } from "@/routes/settings/section";
 import { DraftFiles } from "@/routes/settings/theme-files";
 import { useFormat } from "@/shell/format";
@@ -84,7 +84,13 @@ function UseMyTheme({
   );
 }
 
-function NextVersion({ files }: { files: Schemas["ThemeView"]["draft"] }) {
+function NextVersion({
+  files,
+  themeJson,
+}: {
+  files: Schemas["ThemeView"]["draft"];
+  themeJson: Schemas["ThemeJson"];
+}) {
   const previewing = useThemeState().previewUntil !== null;
   const ready = files.some((file) => file.name === "theme.css");
   return (
@@ -97,7 +103,7 @@ function NextVersion({ files }: { files: Schemas["ThemeView"]["draft"] }) {
             className="btn primary"
             disabled={!ready || previewing}
             onClick={() => {
-              previewTheme();
+              previewTheme(themeJson);
             }}
           >
             Preview
@@ -114,6 +120,7 @@ function NextVersion({ files }: { files: Schemas["ThemeView"]["draft"] }) {
 export function ThemeSettings() {
   const { data: theme } = useQuery(themeQuery);
   const { data: settings } = useQuery(settingsQuery);
+  const { name } = useAssistant();
   if (!theme || !settings) return null;
   const { live, draft } = theme;
   return (
@@ -126,14 +133,16 @@ export function ThemeSettings() {
             !draft.length && <DraftFiles files={[]} />
           )}
         </Section>
-        {(live ?? draft.length > 0) && <NextVersion files={draft} />}
+        {(live ?? draft.length > 0) && (
+          <NextVersion files={draft} themeJson={theme.draft_theme_json} />
+        )}
       </div>
       <div className="page">
         <Mode />
         <Section title="If it goes wrong">
           <p>
             A preview goes back by itself after 15 seconds. If a theme you kept hides something you
-            need, add this to Jess&apos;s address:
+            need, add this to {name}&apos;s address:
           </p>
           <Command>?theme=off</Command>
         </Section>

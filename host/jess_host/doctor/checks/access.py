@@ -2,7 +2,8 @@
 Signing in (tech §1.9, §1.18): Jess's address is HTTPS, and only the routes of signing in answer without a session.
 
 Those are the five that come before a session: the options and the answer of signing in and of a setup code, and
-whether the instance is fresh, so the app opens the onboarding's first step.
+whether the instance is fresh, so the app opens the onboarding's first step. Beside them, the web app's manifest, which
+is Jess's own without a session (tech §1.19).
 
 Each route the app lists is called on the published port without a session, with the headers a browser's write has
 (the address as its `Origin`, the CSRF header, an idempotency key), so only the missing session can refuse it: anything
@@ -16,8 +17,8 @@ from urllib.parse import urlsplit
 from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import ApiRoute, Container, Context, FactUnavailableError, is_loopback
 
-# The only routes open without a session: the options and the answer of signing in and of a setup code, and whether
-# the instance is fresh
+# The only routes open without a session: the options and the answer of signing in and of a setup code, whether the
+# instance is fresh, and the web app's manifest
 PUBLIC_ROUTES = frozenset(
     {
         ("GET", "/api/setup"),
@@ -25,6 +26,7 @@ PUBLIC_ROUTES = frozenset(
         ("POST", "/api/sign-in"),
         ("POST", "/api/setup/options"),
         ("POST", "/api/setup"),
+        ("GET", "/api/manifest.webmanifest"),
     }
 )
 API_PORT = "8080/tcp"
@@ -67,7 +69,7 @@ def api_sessions(context: Context) -> list[Result]:
         if status != _SIGNED_OUT:
             results.append(_open(route, f"answers {status} without a session, not 401"))
     if not results:
-        message = f"All {len(routes)} API routes but the {len(PUBLIC_ROUTES)} of signing in need a session."
+        message = f"All {len(routes)} API routes but the {len(PUBLIC_ROUTES)} open before sign-in need a session."
         results.append(Result("api-sessions", Status.PASS, message))
     return results
 

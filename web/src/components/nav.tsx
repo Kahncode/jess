@@ -3,12 +3,18 @@ import type { ReactNode } from "react";
 import type { IconName } from "@/components/actions";
 import { Icon } from "@/components/icon";
 import { Count } from "@/components/surfaces";
+import { useAssistant } from "@/lib/theme";
 import { drawn, rub, underline } from "@/pencil/draw";
 import { useDrawn } from "@/pencil/use-marks";
 
-/** The android: the logo's two masks, filled with the accent and the ink. It never animates. */
+/**
+ * The android: the logo's two masks, filled with the accent and the ink. It never animates. A theme's own logo (D61)
+ * takes its place, the same size, as a plain image: an SVG one is never inlined, so no script in it runs.
+ */
 export function Logo({ size, label }: { size?: number; label?: string }) {
+  const { logo } = useAssistant();
   const style = size ? { width: `${String(size)}px`, height: `${String(size)}px` } : undefined;
+  if (logo) return <img className="logo" style={style} src={logo} alt={label ?? ""} />;
   return label ? (
     <span className="logo" style={style} role="img" aria-label={label} />
   ) : (
@@ -59,11 +65,12 @@ export interface HeaderProps {
 
 /** The desktop's header: the wordmark with the tabs under it, the android top right, looking at the content. */
 export function Header({ tabs, current, bar, menu, onMenu }: HeaderProps) {
+  const { name } = useAssistant();
   return (
     <header className="header">
       <div className="rows">
         <div className="top">
-          <span className="wordmark">jess</span>
+          <span className="wordmark">{name}</span>
           {bar}
         </div>
         <Tabs tabs={tabs} current={current} />
@@ -85,11 +92,12 @@ export function MenuButton({
   menu?: string | undefined;
   onMenu?: (() => void) | undefined;
 }) {
+  const { name } = useAssistant();
   return (
     <button
       type="button"
       className="jess-menu"
-      aria-label="Jess's menu"
+      aria-label={`${name}'s menu`}
       popoverTarget={menu}
       onClick={onMenu}
     >

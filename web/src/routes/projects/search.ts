@@ -7,20 +7,25 @@ import type { Schemas } from "@/api/client";
 export type Status = Schemas["Status"];
 export type Owner = Schemas["Owner"];
 
-/** The views that need no planned time. */
-export const VIEWS = [
-  { id: "all", label: "All" },
-  { id: "waiting", label: "Waiting on someone" },
-  { id: "jess", label: "Jess is doing" },
-  { id: "due", label: "Due this month" },
-] as const;
-export type ViewId = (typeof VIEWS)[number]["id"];
+/** The views that need no planned time, for an assistant called `name`. */
+export function views(name: string) {
+  return [
+    { id: "all", label: "All" },
+    { id: "waiting", label: "Waiting on someone" },
+    { id: "jess", label: `${name} is doing` },
+    { id: "due", label: "Due this month" },
+  ] as const;
+}
+export type ViewId = ReturnType<typeof views>[number]["id"];
 
-export const OWNERS: readonly { id: Owner; label: string }[] = [
-  { id: "you", label: "You" },
-  { id: "jess", label: "Jess" },
-  { id: "together", label: "Together" },
-];
+/** Who an item is for, the assistant called `name`. */
+export function owners(name: string): readonly { id: Owner; label: string }[] {
+  return [
+    { id: "you", label: "You" },
+    { id: "jess", label: name },
+    { id: "together", label: "Together" },
+  ];
+}
 
 export const STATUSES: readonly { id: Status; label: string }[] = [
   { id: "not_started", label: "Not started" },
@@ -65,13 +70,13 @@ function oneOf<T extends string>(value: unknown, allowed: readonly { id: T }[]):
 
 /** The search of an address, with anything it doesn't know left out. */
 export function parseSearch(raw: Record<string, unknown>): ProjectsSearch {
-  const view = oneOf(raw.view, VIEWS);
+  const view = oneOf(raw.view, views(""));
   const found: ProjectsSearch = {
     view: view === "all" ? undefined : view,
     space: text(raw.space),
     project: text(raw.project),
     label: text(raw.label),
-    who: oneOf(raw.who, OWNERS),
+    who: oneOf(raw.who, owners("")),
     status: oneOf(raw.status, STATUSES),
     open: text(raw.open),
   };

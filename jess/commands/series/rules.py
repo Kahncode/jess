@@ -43,7 +43,7 @@ def _parts(rule: str) -> dict[str, str]:
     for part in rule.upper().removeprefix("RRULE:").split(";"):
         name, sep, value = part.partition("=")
         if not sep or not value or name not in _PARTS or name in parts:
-            msg = f"The rule has a part Jess doesn't take: {part or 'an empty one'}"
+            msg = f"The rule has a part I don't take: {part or 'an empty one'}"
             raise RuleError(msg)
         parts[name] = value
     if parts.get("FREQ") not in _FREQUENCIES:

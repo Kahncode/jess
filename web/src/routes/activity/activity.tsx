@@ -12,11 +12,7 @@ import { useActivity } from "@/routes/activity/use-activity";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { SpaceSwitcher } from "@/shell/space-switcher";
-
-const WHO = [
-  { id: "jess", label: "Jess" },
-  { id: "you", label: "You" },
-];
+import { useAssistant } from "@/lib/theme";
 
 interface RowProps {
   entry: Entry;
@@ -72,11 +68,15 @@ function Nothing({ filtered, onClear }: { filtered: boolean; onClear: () => void
 type Activity = ReturnType<typeof useActivity>;
 
 function FilterBar({ who, setWho, failed, setFailed }: Activity) {
+  const { name } = useAssistant();
   return (
     <div className="filters">
       <Segmented
         label="Who"
-        segments={WHO}
+        segments={[
+          { id: "jess", label: name },
+          { id: "you", label: "You" },
+        ]}
         value={who}
         onChange={(id) => {
           setWho(id as Who);

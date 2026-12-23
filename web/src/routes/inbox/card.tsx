@@ -11,6 +11,7 @@ import { type Card, isUpdate } from "@/routes/inbox/data";
 import { FAILED, footOf } from "@/routes/inbox/time-words";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
+import { useAssistant } from "@/lib/theme";
 
 type Answer = Card["answer"] & object;
 
@@ -36,12 +37,13 @@ function decideBy(card: Card, soon: boolean, format: Formatter) {
 }
 
 function Unknown({ title }: { title: string | undefined }) {
+  const { name } = useAssistant();
   return (
     <section className="card">
       <h3>{title ?? "A card I can't show"}</h3>
       <p className="muted">
         This app doesn&apos;t know this kind of card yet, so it can&apos;t be answered here. Open
-        Jess again to get the newest version.
+        {name} again to get the newest version.
       </p>
     </section>
   );

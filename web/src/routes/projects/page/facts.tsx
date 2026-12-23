@@ -7,11 +7,12 @@ import { type SubmitEvent, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Warning } from "@/components/surfaces";
+import { useAssistant } from "@/lib/theme";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import type { Detail } from "../data";
 import { lastDone, onDay, repeatsFact } from "../repeats";
-import { OWNERS } from "../search";
+import { owners } from "../search";
 import { dueDay, length, ownerWord } from "../words";
 import { type Changes, useItemWrites } from "../writes";
 
@@ -26,6 +27,7 @@ const PRIORITIES: { id: Priority; label: string }[] = [
 const MISSED = { still_needed: "Still needed", skip: "Skipped" } as const;
 
 function useFacts(item: Detail): [string, string][] {
+  const { name } = useAssistant();
   const format = useFormat();
   const { data: spaces = [] } = useQuery(spacesQuery);
   const series = item.repeat.series;
@@ -39,7 +41,7 @@ function useFacts(item: Detail): [string, string][] {
     [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],
     ["Takes", item.estimate_min ? length(item.estimate_min) : null],
     ["Priority", PRIORITIES.find((p) => p.id === item.priority)?.label ?? null],
-    ["Who", ownerWord(item.owner)],
+    ["Who", ownerWord(item.owner, name)],
     ["Chase on", item.wait ? dueDay(format, item.wait.chase_on) : null],
     [
       item.labels.length > 1 ? "Labels" : "Label",
@@ -147,6 +149,7 @@ function useFactsForm(item: Detail, onDone: () => void) {
 }
 
 function FactsForm({ item, onDone }: { item: Detail; onDone: () => void }) {
+  const { name } = useAssistant();
   const { values, set, save, failed } = useFactsForm(item, onDone);
   return (
     <form className="grid gap-3" aria-label="Facts" onSubmit={save}>
@@ -171,7 +174,7 @@ function FactsForm({ item, onDone }: { item: Detail; onDone: () => void }) {
         options={[{ id: "", label: "Not set" }, ...PRIORITIES]}
         onValue={set("priority")}
       />
-      <Select label="Who" value={values.owner} options={[...OWNERS]} onValue={set("owner")} />
+      <Select label="Who" value={values.owner} options={[...owners(name)]} onValue={set("owner")} />
       {failed && <Warning>I couldn&apos;t save these. Try again.</Warning>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" action="confirm">
