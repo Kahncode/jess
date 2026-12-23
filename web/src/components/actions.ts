@@ -59,19 +59,19 @@ export type IconName = (typeof ICON_NAMES)[number];
  * its screen, the action says what it means.
  */
 export const ACTION_ICONS = {
-  close: "close", // Don't, Leave it, Dismiss, Discard, Close, No, Stop, Clear
+  close: "close", // Don't, Leave it, Dismiss, Discard, Close, No, Stop, Clear, Don't go back
   delete: "trash", // Delete, Remove, Drop
-  undo: "undo", // Undo, Back to
+  undo: "undo", // Undo, Back to, Go back to this time
   send: "plane", // Send it
   later: "clock", // Wait, Later, Not now
   remind: "bell", // Remind me
   repeat: "repeat", // Ask me again, Keep telling me
   skip: "skip",
   pause: "pause",
-  run: "run", // Resume, Start, Run, Unfreeze
+  run: "run", // Resume, Start, Run, Unfreeze, Try it now, Test the bucket
   freeze: "lock",
   edit: "edit", // Change, Edit, Review, Write
-  connect: "plug", // Connect, Reconnect, Sign in, Set up, Replace
+  connect: "plug", // Connect, Reconnect, Sign in, Set up, Replace, Enter the key
   passkey: "key", // Create a passkey
   plan: "cal", // Move, Plan, Put it in
   "open-elsewhere": "external", // Open in Google Calendar

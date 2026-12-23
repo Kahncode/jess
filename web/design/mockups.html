@@ -945,10 +945,10 @@ a.btn { text-decoration: none; }
 <script>
 // One icon per meaning, on every button. The first pattern that fits the label wins.
 const ACTION_ICONS = [
-  [/^(don't|leave|let it go|dismiss|discard|close|no\b)/i, 'close'], [/^(delete|remove|drop)/i, 'trash'], [/^(undo|back to)/i, 'undo'],
+  [/^(don't|leave|let it go|dismiss|discard|close|no$)/i, 'close'], [/^(delete|remove|drop)/i, 'trash'], [/^(undo|back to|go back)/i, 'undo'],
   [/^send/i, 'plane'], [/^(wait|later|another time|not yet|not now)/i, 'clock'], [/^remind/i, 'bell'], [/^(ask me again|keep telling|keep asking|repeat)/i, 'repeat'],
-  [/^(skip)/i, 'skip'], [/^pause/i, 'pause'], [/^stop/i, 'close'], [/^(resume|start|run|unfreeze)/i, 'run'], [/^freeze/i, 'lock'],
-  [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|set it up|replace)/i, 'plug'], [/^create a passkey/i, 'key'],
+  [/^(skip)/i, 'skip'], [/^pause/i, 'pause'], [/^stop/i, 'close'], [/^(resume|start|run|unfreeze|try|test)/i, 'run'], [/^freeze/i, 'lock'],
+  [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|set it up|replace|enter the key)/i, 'plug'], [/^create a passkey/i, 'key'],
   [/^(move|plan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'], [/^install/i, 'install'],
   [/^(add|new)/i, 'plus'], [/^(talk|ask)/i, 'chat'], [/^(give it to|prepare)/i, 'right'], [/^(i'll do it)/i, 'user'], [/^less of/i, 'down'],
   [/^continue/i, 'right'], [/^clear/i, 'close'], [/^sort/i, 'list'], [/^choose/i, 'file'],
@@ -1547,6 +1547,37 @@ DAILY.INBOX = (() => {
 })();
 </script>
 <script>
+// Every day: what backups put in the Inbox. The recovery kit not saved yet, backups to the bucket failing, and the bucket near
+// the limit you set (tech §2.8). Each is the first entry of its own state.
+(() => {
+  const { facts, work, approvalCard } = DAILY;
+  const { MOMENTS, LINES } = DAILY.INBOX;
+  const part = (title, html) => `<section class="d-sec"><h3>${title}</h3>${html}</section>`;
+
+  /** The kit is written on the server only (D62): the card shows the command and takes the check code. */
+  const kit = `<div class="card decision"><div data-from="fixed"><h3>Save your recovery kit</h3><p class="muted">Without it, your saved connections and keys can't be restored if the server is lost.</p></div>
+    <pre class="j-code">sudo jess recovery-kit</pre><p class="small muted">Run it on your server, keep the kit in your password manager, then type the code from its last line.</p>
+    <label class="d-change" style="gap:4px"><span class="label">Check code</span><div class="d-add"><div class="field"><input placeholder="6 letters" aria-label="Check code"></div><button class="btn primary" data-answer="Check the code">Check the code</button></div></label></div>`;
+  const failed = `<div class="card"><div class="row"><span class="dot failed"></span><h3>Backups to your bucket failed twice</h3></div><p data-from="fixed">The bucket refuses my key since 11:00. Backups on this server go on. If the server were lost now, you'd lose what changed since 10:00.</p><div class="row"><button class="btn" data-answer="Try it now">Try it now</button><button class="btn" data-go="settings:Backups">Replace the key</button></div></div>`;
+  const prune = approvalCard({
+    title: 'Delete old backups', options: ['Delete them', 'Change it', "Don't delete"], foot: 'No answer means I keep everything and ask again at 5 GB.',
+    rows: [['Bucket', 'jess-backups'], ['Deletes', 'Backups before 23/11/26, <span class="num">318</span> of them'], ['Frees', '<span class="num">3.9 GB</span>'], ['Keeps', 'The last month. Change it to keep more if something looked wrong lately'], ['Uses now', '<span class="num">4.6 GB</span> of your <span class="num">5 GB</span> limit']],
+  });
+
+  Object.assign(MOMENTS, {
+    'Kit not saved': { key: 'kit', group: 'This week', ic: 'key', title: 'Save your recovery kit', gist: 'Not saved yet', right: '', main: kit,
+      context: part('Why it matters', '<p data-from="fixed">The kit holds the key to your vault. It only ever shows on your server, never in this app.</p>') + part('Until then', '<p class="muted" data-from="fixed">This stays here, and I bring it up in our session on Wednesday.</p>') },
+    'A backup failed': { key: 'backup', group: 'Today', ic: 'warn', title: 'Backups to your bucket failed twice', gist: 'Last one today 10:00', right: '15:00', main: failed,
+      context: part('What happened', facts([['Failing since', 'Today 11:00'], ['Tried', '2 times, last at 12:00'], ['Last one there', 'Today 10:00'], ['Next try', '15:00, then every hour']])) + part('Also', '<p class="muted" data-from="fixed">The heartbeat service has emailed you too.</p>') + work('PUT jess-backups/db/0000000100000002 403 AccessDenied') },
+    'Backups near the limit': { key: 'prune', group: 'This week', ic: 'trash', title: 'Delete old backups', gist: '4.6 GB of 5 GB', right: '', main: prune,
+      context: part('Why', facts([['Limit you set', '<span class="num">5 GB</span>'], ['Grows by', 'About <span class="num">90 MB</span> a week']])) + part('Not deleted', '<p class="muted" data-from="fixed">Backups from the last 30 days: the bucket refuses to delete them, whoever asks.</p>') },
+  });
+  Object.assign(LINES, {
+    'Check the code': ['Kit version 3 is saved'], 'Delete them': ['Deleting 318 old backups'], "Don't delete": ['Kept. I ask again at 5 GB.'],
+  });
+})();
+</script>
+<script>
 // Every day: what the time engine puts in the Inbox. A reminder, on time or late; what was missed while offline; a
 // routine that keeps failing. Each is the first entry of its own state.
 (() => {
@@ -1814,7 +1845,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -2566,7 +2597,7 @@ const Plan = (() => {
     const { next = [], working, paused, skipped = [] } = it.jess, title = `Jess on this ${it.kind}`;
     if (paused) {
       const held = next.length ? `<p class="small muted">On hold: ${next.map(n => n[1].replace(/^./, c => c.toLowerCase())).join('; ')}.</p>` : '';
-      return section(title, 'fixed', `<div class="p-paused"><b class="row">${icon('pause')}Paused since 10:41</b><p>I don't work, chase or remind here. Its time in your week stays.</p>${held}</div><div class="row">${button('pause', 'Resume Jess here', 'play')}</div>`);
+      return section(title, 'fixed', `<div class="p-paused"><b class="row">${icon('pause')}Paused since 10:41</b><p>I don't work, chase or remind here. Its time in your week stays.</p>${held}</div><div class="row">${button('pause', 'Resume Jess here', 'run')}</div>`);
     }
     const now = working ? `<div class="p-next now"><svg class="pencil" width="140" height="34"></svg><span>${working}</span></div>` : '';
     const rows = next.map(([when, what], i) => {
@@ -2994,7 +3025,7 @@ const Plan = (() => {
   function block(e, d) {
     const top = `<div><h2 class="p-panetitle">${e.name}</h2><p class="muted num">${LONG[d.day]} ${d.date}/12, ${Plan.clock(e.from)} to ${Plan.clock(e.to)}</p></div>`;
     const says = text => `<p class="muted" data-from="fixed">${text}</p>`;
-    if (e.kind === 'google') return `${top}<div class="row" data-from="fixed"><button class="btn">${icon('chat')}Prepare me</button><button class="btn">Open in Google</button></div><div data-from="setup">${Plan.facts([['Who', WHO[e.calendar] || 'You'], ['From', 'Your Google calendar']])}</div>${says('I plan around it and never move it without your yes.')}`;
+    if (e.kind === 'google') return `${top}<div class="row" data-from="fixed"><button class="btn">Prepare me</button><button class="btn">Open in Google</button></div><div data-from="setup">${Plan.facts([['Who', WHO[e.calendar] || 'You'], ['From', 'Your Google calendar']])}</div>${says('I plan around it and never move it without your yes.')}`;
     if (e.kind === 'travel') return top + says('Travel time, by bike. It moves or goes with the event it belongs to.');
     if (e.kind === 'ghost') return top + says('It was here until Marta booked a call. It is now on Thursday 10:30.');
     if (e.kind === 'held') return `${top}${says('Not decided yet. I keep this time free until you answer.')}<div class="row"><a class="btn" href="#inbox">Open the question</a></div>`;
@@ -3073,6 +3104,46 @@ const Plan = (() => {
 })();
 </script>
 <script>
+// Set up: Backups, a page of Settings. Where the backups are, the bucket and the heartbeat, going back to a time, and
+// the recovery kit, which only the server writes (D62). Backups talk S3 and nothing else (D65).
+(() => {
+  const ok = (text, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot done"></span><span>${text}${sub ? J.note(sub) : ''}</span></span></div>`;
+  const no = (text, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot failed"></span><span>${text}${J.note(sub)}</span></span></div>`;
+  const secret = (label, saved, hint) => `<div class="secret grid gap-1"><span class="label">${label}</span><span class="field secret">${icon('lock')}<span style="flex:1">Saved ${saved}</span><button class="btn sm">Replace</button></span><span class="small muted">${hint}</span></div>`;
+  const facts = rows => `<dl class="j-facts" data-from="setup">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+  const command = (cmd, sub) => `<pre class="j-code">${cmd}</pre><p class="muted">${sub}</p>`;
+  const kit = J.section('Recovery kit', `<p data-from="setup">Version <span class="num">3</span>, from Sat 12/12. You checked its code the same day.</p>${command('sudo jess recovery-kit', 'Run this on your server to see it again. It never comes through this app: it holds the key to your vault.')}`);
+
+  const working = () => `<div class="j-two"><div class="j-page">
+    ${J.section('Latest backups', facts([['On this server', '2 min ago. Every change, kept 7 days'], ['In your bucket', 'Today 14:00. Every hour, kept for good'], ['Size', '<span class="num">1.2 GB</span> of your <span class="num">5 GB</span> limit'], ['Last test', 'Tue 01/12: restored and checked']]), 'Nothing is sent when nothing changed.')}
+    ${J.section('Where they go', `${facts([['Bucket', 'jess-backups'], ['Address', 'storage.example.com']])}${secret('Bucket key', '12/12/26', 'Kept in your vault, and in your recovery kit.')}<p class="small muted">The bucket refuses to delete a backup for 30 days, whoever asks, me included.</p><div><button class="btn">Change the bucket</button></div>`)}
+    ${J.section('Heartbeat', J.from('setup', J.lines([ok('I am running', 'Last sign 3 min ago'), ok('Backups reach the bucket', 'Last sign today 14:00')])), 'If either sign stops, the heartbeat service emails you, even when I am down.')}</div>
+    <div class="j-page">
+    ${J.section('Go back to an earlier time', `${J.field('When', 'Mon 21/12 18:00')}<div><button class="btn" data-go="settings:Go back">Go back to this time</button></div>`, 'Tasks, settings, your brain and files go back together. You can undo it for 7 days.')}
+    ${kit}
+    ${J.section('If you lose the server', command('sudo jess restore', 'On a new server, with your recovery kit. You are back in about an hour, with up to an hour of changes lost.'))}</div></div>`;
+
+  const field = (label, value, placeholder) => J.field(label, value, placeholder);
+  const how = `<p class="small">${J.link('How to make one at Cloudflare R2')} · ${J.link('At Backblaze B2')}</p>`;
+  const form = filled => `${field('Address', filled ? 'storage.example.com' : '', 'From your storage provider')}${field('Bucket', filled ? 'jess-backups' : '', 'Its name')}${field('Key ID', filled ? 'K004a1b2c3' : '', 'Allowed to use this bucket only')}
+    <label class="j-sec" style="gap:4px"><span class="label">Key secret</span><span class="field secret">${icon('lock')}<input type="password" ${filled ? 'value="xxxxxxxxxxxxxxxx"' : ''} aria-label="Key secret"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>
+    ${field('Warn me at', '5 GB')}`;
+  const setUp = refused => `<div class="j-two"><div class="j-page">
+    ${J.section('Where should backups go?', `${how}${form(true)}<div><button class="btn ${refused ? 'primary' : ''}">Test the bucket</button></div>`, 'A storage bucket you own, at another company than your server. Give it a lock rule of 30 days first, so nobody can delete a recent backup.')}</div>
+    <div class="j-page">${J.section('The test', J.from('fixed', J.lines([ok('I can write and read it'), refused ? no('Deleting worked', 'So the bucket is not locked. Add the lock rule, then test again.') : ok('Deleting is refused', 'It is locked'), ok('Nothing deletes old backups', 'No expiry rule')])))}
+    ${refused ? '' : J.section('Then save your new kit', `${command('sudo jess recovery-kit', 'It now holds the bucket key too. Run this on your server and keep it in your password manager.')}${J.field('Check code, from the last line', '', '6 letters')}<div><button class="btn primary">Check the code</button></div>`)}</div></div>`;
+
+  const goBack = () => `<div class="j-page" style="max-width:640px">${J.back('Backups', 'settings:Backups')}
+    ${J.section('Go back to Mon 21/12 18:00?', J.from('fixed', J.lines([J.line('I stop for about 5 min', 'Then I open as I was at 18:00'), J.line('What changed since stays on this server', 'For 7 days. Come back to it from Backups'), J.line('Your connections and keys stay as they are now')])))}
+    <div class="row"><button class="btn primary">${icon('key')}Confirm with your passkey</button><button class="btn" data-go="settings:Backups">Don't go back</button></div></div>`;
+
+  J.pages.Backups = working;
+  J.pages['Set up backups'] = () => setUp(false);
+  J.pages['Bucket not locked'] = () => setUp(true);
+  J.pages['Go back'] = goBack;
+})();
+</script>
+<script>
 // Set up: Connections, a page of Settings. Accounts by space beside the open one, and the keys Jess holds but never shows.
 (() => {
   const reconnect = '<button class="btn primary">Reconnect</button>';
@@ -3104,13 +3175,14 @@ const Plan = (() => {
   const items = {
     gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect), slack, notion, add,
     k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
+    k4: key('Backup bucket key', 'For your backups, every hour', 'today 14:00', 'your bucket at storage.example.com'), k5: key('Heartbeat addresses', 'So you hear when I am down', '3 min ago', 'the heartbeat service'),
   };
   const health = (kind, text) => `<span class="row small" style="flex-wrap:nowrap"><span class="dot ${kind}"></span>${text}</span>`;
   const group = (name, rows, on) => `<div class="j-group" data-from="setup"><span class="label">${name}</span>${rows.map(r => J.row(r, on)).join('')}</div>`;
   const list = on => `<div style="padding:0 10px"><button class="btn" data-show="add">${icon('plus')}Add a connection</button></div>
     ${group('Work', [{ id: 'gwork', name: 'Google, work account', right: health('done', 'Working') }, { id: 'slack', name: 'Slack, Contoso', right: health('failed', 'Failed') }, { id: 'notion', name: 'Notion', right: health('done', 'Working') }], on)}
     ${group('Personal', [{ id: 'ghome', name: 'Google, personal account', right: health('soon', 'Ends Fri') }], on)}
-    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k3', name: 'Water company login' }], on)}`;
+    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }, { id: 'k5', name: 'Heartbeat addresses' }], on)}`;
   const page = on => J.panes({ list: list(on), items, on, back: 'Connections' });
   J.pages.Connections = phone => page(phone ? '' : 'slack');
   J.pages['Google open'] = () => page('gwork');
@@ -3238,7 +3310,7 @@ KEYS.now = { ...KEYS.defaults };
   };
   const kit = {
     html: say('Save your recovery kit', "If you ever lose the server, this file brings everything back. Without it, your saved connections and keys can't be opened again, not even by me.")
-      + `<div class="card"><div class="j-kit">${icon('file')}<span class="grow">jess-recovery-kit.txt${J.note('Put it in your password manager')}</span><button class="btn">Download</button></div>${J.field('Check code, from the last line of the file', '', '6 letters')}</div>`,
+      + `<div class="card"><div class="j-sec" style="gap:8px"><span class="label">On your server, run</span><pre class="j-code">sudo jess recovery-kit</pre><p class="small muted">It shows the kit there, never here: it holds the key to your vault. Keep it in your password manager.</p></div>${J.field('Check code, from the last line of the kit', '', '6 letters')}</div>`,
     go: 'Check the code', skip: 'Later', skipNote: "It stays in your Inbox until it's done.",
   };
   const help = {
@@ -3312,6 +3384,27 @@ KEYS.now = { ...KEYS.defaults };
 })();
 </script>
 <script>
+// Set up: the reconnect checklist, a state of Connections. After a restore where the vault couldn't be opened, one line
+// per secret from the inventory: what it was for and how to get it again. Jess ticks each off with a test call (tech §6.1).
+(() => {
+  const back = (name, what, how, action) => `<div class="j-line wrap"><span>${name}${J.note(`${what}. ${how}`)}</span><span class="row">${action}</span></div>`;
+  const done = (name, what) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot done"></span><span>${name}${J.note(`${what}. Working again`)}</span></span></div>`;
+  const signIn = where => `<button class="btn">${icon('plug')}Sign in at ${where}</button>`;
+  const enter = '<button class="btn">Enter the key</button>';
+
+  J.pages['Reconnect after a restore'] = () => `<div class="j-page" style="max-width:720px">
+    <div class="j-head"><div><h2>Bring back your keys</h2><p class="muted">I was restored without the key to my vault, so I can't open what it held. Everything else is here. What needs a missing key waits until it is back.</p></div></div>
+    ${J.section('4 to bring back', J.from('fixed', J.lines([
+      back('Google, work account', 'For everything in Work', 'Sign in again', signIn('Google')),
+      back('Slack, Contoso', 'For Work', 'Sign in again', signIn('Slack')),
+      back('OpenRouter key', 'For my models', 'OpenRouter, Keys, Create key', enter),
+      back('Backup bucket key', 'For your backups', 'Your storage provider, a key for jess-backups only', enter),
+    ])))}
+    ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Heartbeat addresses', 'So you hear when I am down')])))}
+    <p class="small muted">After the bucket key, save your new recovery kit: <span class="j-code" style="display:inline;padding:2px 6px">sudo jess recovery-kit</span></p></div>`;
+})();
+</script>
+<script>
 // Set up: Schedule rules. Windows, rules of a kind Jess knows, and rules made from the user's own words.
 (() => {
   const strength = on => J.seg(['Always', 'Ask me first', 'When possible'], on);
@@ -3336,17 +3429,17 @@ KEYS.now = { ...KEYS.defaults };
 <script>
 // Set up: Settings, the frame around its pages. Each page registers itself in J.pages.
 (() => {
-  const NAV = ['You', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Devices', 'Updates'];
+  const NAV = ['You', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Devices', 'Updates', 'Backups'];
   /* States that show a page at another moment */
-  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates' };
-  const ABOUT = ['Your name, home and time zone', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come'];
+  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Bucket not locked': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections' };
+  const ABOUT = ['Your name, home and time zone', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
   const pageOf = state => (NAV.includes(state) ? state : OF[state] || 'Connections');
   const nav = on => `<nav class="j-nav" aria-label="Settings" data-from="fixed"><h1>Settings</h1>${NAV.map(p => `<button data-go="settings:${p}" ${p === on ? 'aria-current="page"' : ''}>${p}</button>`).join('')}</nav>`;
   const list = `<h1>Settings</h1><div class="j-lines">${NAV.map((p, i) => `<a class="j-line" data-go="settings:${p}"><span>${p}${J.note(ABOUT[i])}</span>${icon('right')}</a>`).join('')}</div>`;
   screen({
     id: 'settings', group: 'Set up', name: 'Settings', tab: null,
     note: 'How Jess plans, what it may do alone, what it is connected to and when it may interrupt. The defaults work without a visit.',
-    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Phone list'],
+    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Bucket not locked', 'Go back', 'Reconnect after a restore', 'Phone list'],
     desktop: state => { const s = state === 'Phone list' ? NAV[0] : state; return `<div class="body full"><div class="j-set">${nav(pageOf(s))}<div class="j-body">${J.pages[s](false)}</div></div></div>`; },
     phone: state => (state === 'Phone list' ? list : `<div class="j-phone-head">${J.back('Settings', 'settings:Phone list')}<h1>${pageOf(state)}</h1></div>${J.pages[state](true)}`),
     ready(root, state) { J.fillChosen(root); J.themePreview(state); },

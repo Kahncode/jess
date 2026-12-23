@@ -258,6 +258,28 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* separate settings for the name and logo outside the theme; renaming with CSS alone, which can't reach the title, the manifest or notifications.
 *Became:* [features §23], [tech §1.19], [DESIGN.md](../design/DESIGN.md), Themes.
 
+## Vault and backups (23/12/26)
+
+**D62. The recovery kit is only ever written on the host, by root.** `sudo jess recovery-kit` writes it and prints it; the web app shows the command and checks the code, never the kit. Amends [features §4b] and [tech §2.8].
+*Why:* the kit holds the vault master key. Any download from the web app passes through `jess`, which serves the page, so a compromised `jess` could take the key and open the vault snapshots in `backups/`, which defeats keeping `secrets` apart (§1.2). The host already needs root for the setup code.
+*Rejected:* a download button in onboarding; the same behind a passkey (`jess` serves the page that asks for it); a kit encrypted to the browser.
+*Became:* [tech §2.8], [features §4b], the plan's M3.
+
+**D63. The off-site copy and the heartbeat pings run in `secrets`; wal-g writes only the local tier.** `secrets` holds the bucket key and the ping addresses and is the only container with the internet; it reads `backups/` read-only.
+*Why:* the bucket key gives read access to all your data. Keeping it where the other credentials are means `jess`, which parses outside content, never holds it.
+*Rejected:* a separate backup container with its own copy of the key; the copy in the `jess` worker.
+*Became:* [tech §2.8], [tech §1.15].
+
+**D64. Restores and the restore test run on the host, through the `jess` host tools.** `sudo jess restore` on a new machine; the updater carries out a rollback to a time asked for in Settings; a monthly timer runs `jess restore --test`. Replaces the `jess-restore` script.
+*Why:* each one starts or swaps containers, and no container may reach Docker. The host tools already do this for updates, with the same snapshot and health check.
+*Rejected:* a separate `jess-restore` script; restores run from a container given the Docker socket.
+*Became:* [tech §2.8], the plan's M3.
+
+**D65. Backups talk to the bucket through the S3 API only, never through a provider's own API or SDK.** Any S3-compatible bucket works. Setup checks the lock by trying to delete its fresh test object, which must be refused, and the expiry rule by reading the lifecycle configuration; a bucket that can't answer a check is refused. A test fails on provider-specific code in the backups.
+*Why:* one code path to test and keep, and moving providers is a setup change, not a code change. Checking the lock by its effect works whatever the provider calls it.
+*Rejected:* R2's and B2's own APIs for the lock rules; trusting the setup without checking.
+*Became:* [tech §2.8].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

@@ -139,21 +139,21 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Scope:**
 - `secrets` container: encrypted store in `vault/`, master key as root-only file mounted read-only, service credential for `jess`; the reason it is a separate container written into the code's docs [tech §6.1, §1.2].
 - **Vault encryption** [tech §6.1]: XChaCha20-Poly1305 with associated data (PyNaCl), a random nonce per value, each value bound to `(vault version, user, connection, secret id, kind)`; a key-check row to tell a wrong key from damaged data; key file checks at every start (owner, mode, regular file, `O_NOFOLLOW`); refusal to generate a master key when encrypted values exist (start in "vault can't be opened" mode instead).
-- Broker skeleton: credential injection proxy with per-connection allowlists (used by every connector from M4 on) [tech §1.5].
+- Broker skeleton: credential injection proxy with per-connection allowlists (used by every connector from M4 on) [tech §1.5]. Its first users are the off-site copy and the heartbeat pings (D63); `egress` and placeholders are M8's.
 - **Secret inventory** in Postgres (name, kind, connection, space, scopes, **allowed hosts**, created, last used, expiry, how to get it again); secure input fields rendered by the vault; values never shown [tech §6.1; features §18b].
 - Master key rotation script [tech §6.1].
 - The vault joins the updater's pre-update snapshot [tech §1.10].
-- **Recovery kit:** generated with the master key, versioned and dated, check-code confirmation, inbox reminder card while unsaved, regenerated when contents change [tech §2.8; features §4b].
+- **Recovery kit:** generated with the master key, versioned and dated, written only on the host by `sudo jess recovery-kit` (D62), check-code confirmation, inbox reminder card while unsaved, regenerated when contents change [tech §2.8; features §4b].
 - Data repo `data/` (`brain/`, `skills/`, `files/`, and the existing `theme/`) created, commits tagged by area (`brain:`, `skill:`, `script:`, `files:`, `theme:`) [tech §1.13].
-- **Backups:** wal-g local tier with 7-day retention, nightly vault snapshot and data-repo git bundle, hourly off-site copy to R2 (B2 alternative), nothing uploaded when unchanged, lock-rule and no-expiry checks, size watch with the cleanup decision card [tech §2.8].
-- Restore levels 2–4: roll back to a time (passkey, swap, 7-day undo), `jess-restore` script for a new machine, start without the vault plus the **reconnect checklist** built from the inventory [tech §2.8].
-- Monthly restore-test routine (script only) [tech §2.8].
+- **Backups:** wal-g local tier with 7-day retention, nightly vault snapshot and data-repo git bundle, hourly off-site copy by `secrets` (D63) to any S3-compatible bucket through the S3 API only, setup written for R2 and B2 (D65), nothing uploaded when unchanged, lock-rule and no-expiry checks, size watch with the cleanup decision card [tech §2.8].
+- Restore levels 2–4: roll back to a time (passkey, swap, 7-day undo), `sudo jess restore` for a new machine (D64), start without the vault plus the **reconnect checklist** built from the inventory [tech §2.8].
+- Monthly restore test on the host: a systemd timer runs `jess restore --test` [tech §2.8; D64].
 - **Outside heartbeat:** "Jess alive" ping from the worker only when its checks pass, backup ping after each off-site copy, ping URLs in the vault [tech §1.15].
 - Settings → Backups status (last local and off-site backup, size).
 - Security self-check extended: vault and master-key file permissions, bucket lock and no expiry rule, no secret in any container's environment except `secrets` [tech §1.18].
 
-**Onboarding and settings:** recovery kit step; backups step (bucket and key in a secure field, size threshold, test object, optional heartbeat, save updated kit) [features §4b]. Settings → Backups, Settings → Secrets (inventory view).
-**Done when:** on a second VPS, `jess-restore` with the recovery kit brings back Jess within an hour; a restore with a wrong master key starts Jess and shows the reconnect checklist; R2 refuses deleting a recent backup; a vault value copied into another row fails to decrypt; deleting the key file never produces a new key over the old vault.
+**Onboarding and settings:** recovery kit step; backups step (bucket and key in a secure field, size threshold, test object, optional heartbeat, save updated kit) [features §4b]. Settings → Backups, Connections → Keys and logins (the secrets of no connection: bucket key, heartbeat addresses) [features §18b]. Settings → Connections after a restore: the reconnect checklist.
+**Done when:** on a second VPS, `sudo jess restore` with the recovery kit brings back Jess within an hour; a restore with a wrong master key starts Jess and shows the reconnect checklist; R2 refuses deleting a recent backup; a vault value copied into another row fails to decrypt; deleting the key file never produces a new key over the old vault.
 
 ## M4 — Google and the calendar mirror
 **Goal:** every calendar from every Google account in one busy view, and a Jess calendar Jess can write safely.
