@@ -31,17 +31,18 @@
   };
 
   const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Last things', last]];
-  const names = STEPS.map(s => s[0]);
-  const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${names[i + 1]}">${step.skip || 'Skip for now'}</button>`);
+  const names = STEPS.map(s => s[0]), PARTS = window.J_PARTS;
+  const states = names.flatMap(n => [n, ...Object.keys(PARTS).filter(p => PARTS[p][0] === n)]);
+  const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${step.skipTo || names[i + 1]}">${step.skip || 'Skip for now'}</button>`);
   function page(state) {
-    const i = names.indexOf(state), step = STEPS[i][1], next = names[i + 1];
+    const part = PARTS[state], i = names.indexOf(part ? part[0] : state), step = part ? part[1] : STEPS[i][1], next = step.to || names[i + 1];
     return `<div class="j-setup ${step.wide ? 'wide' : ''}"><div class="row" style="gap:16px"><span class="wordmark grow">jess</span><div class="tally" data-done="${i}" aria-hidden="true"></div><span class="small muted num">${i + 1} of ${names.length}</span></div>${step.html}
-      <div class="j-end"><button class="btn primary" data-go="${next ? `onboarding:${next}` : 'today'}">${step.go}</button>${skipFor(step, i)}${step.skipNote ? `<span class="small muted">${step.skipNote}</span>` : ''}<span class="grow"></span>${i ? J.link('Back', `onboarding:${names[i - 1]}`) : ''}</div></div>`;
+      <div class="j-end"><button class="btn primary" data-go="${next ? `onboarding:${next}` : 'today'}">${step.go}</button>${skipFor(step, i)}${step.skipNote ? `<span class="small muted">${step.skipNote}</span>` : ''}<span class="grow"></span>${i ? J.link('Back', `onboarding:${step.back || names[i - 1]}`) : ''}</div></div>`;
   }
   screen({
     id: 'onboarding', group: 'Set up', name: 'Onboarding', tab: null, bare: true,
     note: 'From a fresh server to a first plan in about 10 minutes. One question per step, nearly all of them can wait.',
-    states: names, desktop: page, phone: page,
-    ready: root => root.querySelectorAll('.tally').forEach(t => { if (t.offsetParent) tally(t, Number(t.dataset.done), names.length); }),
+    states, desktop: page, phone: page,
+    ready(root) { J.fillChosen(root); root.querySelectorAll('.tally').forEach(t => { if (t.offsetParent) tally(t, Number(t.dataset.done), names.length); }); },
   });
 })();

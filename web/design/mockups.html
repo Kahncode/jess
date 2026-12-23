@@ -1610,6 +1610,17 @@ DAILY.INBOX = (() => {
 })();
 </script>
 <script>
+// Every day: a Google sign-in that ended. Jess plans on every calendar or not at all (tech §2.3), so this comes first.
+(() => {
+  const { facts, work } = DAILY;
+  const { MOMENTS } = DAILY.INBOX;
+  const part = (title, html) => `<section class="d-sec"><h3>${title}</h3>${html}</section>`;
+  const ended = `<div class="card"><div class="row"><span class="dot failed"></span><h3>I can't read your personal calendars</h3></div><p data-from="fixed">Google ended the sign-in today at 08:12, so I've stopped planning. Your plan stays as it was. Changing your Google password does this, and so does removing my access there.</p><div class="row"><button class="btn primary">Reconnect</button><button class="btn" data-go="settings:Connections">Open Connections</button></div></div>`;
+  MOMENTS['Google sign-in ended'] = { key: 'google', group: 'Today', ic: 'warn', title: "I can't read your personal calendars", gist: 'Planning has stopped', right: '08:12', main: ended,
+    context: part('What happened', facts([['Account', 'Google, personal account'], ['Last read', 'Today 08:10'], ['Affects', 'Planning, and the Week from today on']])) + part('Still working', '<p class="muted" data-from="fixed">Your work account, reminders and everything you add yourself.</p>') + work('oauth2.googleapis.com/token 400 invalid_grant') };
+})();
+</script>
+<script>
 // Every day: Today.
 (() => {
   const { row, section, question, dentist, empty, count, answers, frames, INBOX } = DAILY;
@@ -1845,7 +1856,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -3075,6 +3086,46 @@ const Plan = (() => {
 })();
 </script>
 <script>
+// Set up: connecting a Google account, a state of Connections and a step of onboarding. Each account has its own Google app,
+// made by its owner (D68). It ends with test calls: what works, and what is missing with the way to fix it (tech §5.1).
+(() => {
+  const ok = (text, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot done"></span><span>${text}${J.note(sub)}</span></span></div>`;
+  const no = (text, sub, action) => `<div class="j-line wrap"><span class="row" style="flex-wrap:nowrap"><span class="dot failed"></span><span>${text}${J.note(sub)}</span></span><span class="row">${action}</span></div>`;
+  const openPage = `<div><button class="btn">${icon('external')}Open the page at Google</button></div>`;
+  const step = (n, title, body, sub = '') => `<section class="j-sec"><div><h3><span class="num">${n}.</span> ${title}</h3>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${body}</section>`;
+  const kind = (name, sub, on, go) => `<button class="opt" aria-pressed="${on}" data-go="${go}"><i></i><span>${name}${J.note(sub)}</span></button>`;
+  const secret = `<label class="j-sec" style="gap:4px"><span class="label">Client secret</span><span class="field secret">${icon('lock')}<input type="password" aria-label="Client secret"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>`;
+  const address = `<pre class="j-code">https://jess.example.ts.net/oauth/google/callback</pre><p class="small">${J.link('Copy the address')} · ${J.link('Show me with pictures')}</p>`;
+
+  const MAKE = {
+    personal: ['Make your own Google app', 'Sign in there with the account you want to connect. Choose Web application, add the address below, then continue. Only that account can use it, so Google has nothing to review.'],
+    work: ['Make an app inside your organization', 'Sign in there with your work account. Make an Internal app, then a Web application client with the address below. Your admin may have to allow it.'],
+  };
+  /** The four things to do at Google. `states` are the two states the kind of account switches between. */
+  const guide = (which, states) => `<div class="opts" data-from="fixed">${kind('A personal account', 'It ends in gmail.com, or nobody manages it for you', which === 'personal', states[0])}${kind('A work or school account', 'An organization manages it', which === 'work', states[1])}</div>
+    ${step(1, MAKE[which][0], address + openPage, MAKE[which][1])}
+    ${step(2, 'Bring me its two codes', `${J.field('Client ID', '', 'Ends in apps.googleusercontent.com')}${secret}`, 'Google shows the secret only once.')}
+    ${step(3, 'Turn on calendars and contacts', openPage, 'New Google apps start with everything off. The page opens in the right project once I have the client ID.')}
+    ${step(4, 'Sign in', '', 'Leave every box ticked. I ask for calendars and contacts only. Mail can wait until you want it.')}`;
+
+  const calendar = (color, name, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span aria-hidden="true" style="width:12px;height:12px;flex:none;border-radius:4px;background:${color}"></span><span>${name}${sub ? J.note(sub) : ''}</span></span></div>`;
+  const calendars = J.section('Calendars', J.from('setup', J.lines([calendar('#0b8043', 'Personal', 'Your main one. Travel time goes here'), calendar('#8e24aa', 'Family', 'Shared with you'), calendar('#039be5', 'Public holidays'), calendar('var(--accent)', 'Jess', 'Mine, for your planned tasks')])), 'All of them count when I plan. The colors are the ones you set in Google.');
+  const tested = J.section('It works', J.from('fixed', J.lines([ok('I can read your calendars', '3 calendars, 212 events in the next 12 months'), ok('I can write to the Jess calendar', 'I created it, added an event and removed it'), ok('I can add travel time', 'In your main calendar, marked busy'), ok('I can read your contacts', 'Read only')])));
+  const missing = J.section('Two things are missing', J.from('fixed', J.lines([no('Contacts are off in your Google app', "I can't find people's addresses until they are on. Google can take a few minutes.", `<button class="btn">${icon('external')}Open the page at Google</button>`), no("I can't add travel time", 'That box was left unticked when you signed in. Everything else works without it.', '<button class="btn">Sign in again</button>'), ok('I can read your calendars', '3 calendars, 212 events in the next 12 months'), ok('I can write to the Jess calendar', 'I created it, added an event and removed it')])));
+  const blocked = `${J.section("Your organization doesn't allow it yet", `<p class="muted">Google refused the sign-in because of a rule your admin set. Send them this, then try again.</p><div class="card"><p>Please allow this app under Security, API controls, App access control:</p><pre class="j-code">000000000000-example.apps.googleusercontent.com</pre><p class="small">It reads calendars and contacts, and writes to its own calendar and events it created.</p></div><p class="small">${J.link('Copy the message')}</p>`)}`;
+
+  const inSettings = (title, sub, body, foot) => `<div class="j-page" style="max-width:640px">${J.back('Connections', 'settings:Connections')}<div class="j-head"><div><h2>${title}</h2><p class="muted">${sub}</p></div></div>${body}<div class="row">${foot}</div></div>`;
+  const KINDS = ['settings:Connect Google', 'settings:Connect Google, work'];
+  const connect = (which, space) => inSettings('Connect a Google account', 'About 5 minutes, once for each account.', `<section class="j-sec"><span class="label">Space</span><div>${J.seg(['Work', 'Personal'], space)}</div></section>${guide(which, KINDS)}`, `<button class="btn primary" data-go="settings:Google connected">${icon('plug')}Sign in at Google</button>`);
+  J.pages['Connect Google'] = () => connect('personal', 'Personal');
+  J.pages['Connect Google, work'] = () => connect('work', 'Work');
+  J.pages['Google connected'] = () => inSettings('Google, personal account', 'For everything in Personal. Connected just now.', tested + calendars, '<button class="btn primary" data-go="settings:Connections">Done</button>');
+  J.pages['Google, a part missing'] = () => inSettings('Google, personal account', 'For everything in Personal. Connected just now.', missing + calendars, '<button class="btn" data-go="settings:Google connected">Test again</button>');
+  J.pages['Google blocked'] = () => inSettings('Google, work account', 'For everything in Work. Not connected yet.', blocked, '<button class="btn primary">Try again</button>');
+  J.google = { guide, tested, calendars };
+})();
+</script>
+<script>
 // Set up: What I can do alone. One list of actions per connection, read from the connection itself. Not listed means ask.
 (() => {
   const LEVELS = ['Ask me', 'Tell me after', 'Just do it'];
@@ -3154,10 +3205,10 @@ const Plan = (() => {
   const remove = `<button class="btn delete">${icon('trash')}Remove</button>`;
   const alone = `<p>${J.link('What I can do here without asking', 'settings:What I can do alone')}</p>`;
 
-  const google = (name, sub, acts) => `${head(name, sub, acts)}<div class="j-two">
+  const google = (name, sub, acts, showCalendars) => `${head(name, sub, acts)}<div class="j-two">
     ${J.section('What I may use', J.from('fixed', J.lines([may('Mail', 'Read all of it, add labels, write drafts'), may('Calendars', 'Read every one, so your whole day counts'), may('Jess calendar', 'Write your planned tasks there'), may('Travel time', 'In your main calendar, marked busy', true), may('Guests', 'Invite people to events, asking each time', true), may('Drive', 'Only files I make, and folders you share with me', true), may('Contacts', 'Read only', true)])))}
     <div class="j-page">${J.section('Sending mail', `<div class="opts" data-from="fixed">${pickOne('Drafts only', 'You press send in Gmail', true)}${pickOne('Drafts and sending', 'Asks before every send. Needs a new sign-in at Google.', false)}</div>`)}
-      ${J.section('What I asked Google for', '<p>Read mail, write drafts, read calendars, change events, use the files I make, read contacts. Nothing else.</p>')}${alone}<div>${remove}</div></div></div>`;
+      ${showCalendars ? J.google.calendars : ''}${J.section('What I asked Google for', '<p>Read mail, write drafts, read calendars, change events, use the files I make, read contacts. Nothing else.</p>')}${alone}<div>${remove}</div></div></div>`;
   const slack = `${head('Slack, Contoso', 'For Work. Failed since 06:10 today.', reconnect + remove)}<p class="j-read">The sign-in has expired, so I can't read their messages. Contoso is missing from your brief since yesterday 18:00.</p>
     ${J.section('What I may use', J.from('setup', J.lines([may('Read the 3 channels you picked', '', true), may('Post messages', 'Asks each time', true)])))}${alone}`;
   const notion = `${head('Notion', 'For Work. Read 20 min ago.', remove)}${J.section('What I may use', J.from('setup', J.lines([may('Read pages you shared', '', true), may('Create and change pages', 'Asks each time', true), may('Delete pages', 'Asks each time', false)])))}${alone}`;
@@ -3166,14 +3217,14 @@ const Plan = (() => {
   const CATALOG = [['Google', 'Mail, calendar, files'], ['Linear', 'Issues and projects'], ['Notion', 'Pages'], ['Slack', 'Messages'], ['Todoist', 'Tasks']];
   const labeled = (label, body) => `<section class="j-sec"><span class="label">${label}</span>${body}</section>`;
   const add = `${head('Add a connection', 'Anything with an official connection works, also what is not in this list.')}<div class="j-two">
-    <div class="j-sec" data-scope><div class="field">${icon('search')}<input data-find aria-label="Find a service" placeholder="Find a service, or paste its address"></div><div class="j-lines" data-from="setup">${CATALOG.map(([n, s]) => `<a class="j-line ${n === 'Linear' ? 'on' : ''}" data-word="${n} ${s}"><span>${n}${J.note(s)}</span>${icon('right')}</a>`).join('')}</div></div>
+    <div class="j-sec" data-scope><div class="field">${icon('search')}<input data-find aria-label="Find a service" placeholder="Find a service, or paste its address"></div><div class="j-lines" data-from="setup">${CATALOG.map(([n, s]) => `<a class="j-line ${n === 'Linear' ? 'on' : ''}" ${n === 'Google' ? 'data-go="settings:Connect Google"' : ''} data-word="${n} ${s}"><span>${n}${J.note(s)}</span>${icon('right')}</a>`).join('')}</div></div>
     <div class="j-page"><div><h3>Linear</h3><p class="muted">The official connection, run by Linear.</p></div>${labeled('Space', `<div>${J.seg(['Work', 'Personal'], 'Work')}</div>`)}
       ${labeled('What I may use, from Linear\'s own list', J.from('setup', J.lines([may('Read issues and projects', '', true), may('Create and change issues', 'Asks each time', true), may('Delete issues', 'Asks each time', false)])))}
       ${labeled('Who writes in it?', `<div class="opts" data-from="fixed">${pickOne('Other people too', 'What I read there never acts without your yes', true)}${pickOne('Only me', 'I treat it as your own words', false)}</div>`)}
       <div class="j-sec"><div><button class="btn primary">Sign in at Linear</button></div><p class="small muted">You sign in on their site, not here. Then I make one test call and tell you whether it worked.</p></div></div></div>`;
 
   const items = {
-    gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect), slack, notion, add,
+    gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect, true), slack, notion, add,
     k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
     k4: key('Backup bucket key', 'For your backups, every hour', 'today 14:00', 'your bucket at storage.example.com'), k5: key('Heartbeat addresses', 'So you hear when I am down', '3 min ago', 'the heartbeat service'),
   };
@@ -3321,13 +3372,18 @@ KEYS.now = { ...KEYS.defaults };
   const calendar = {
     html: say('Connect your calendars', 'I plan around what is already there. Mail can wait until you want it.')
       + `<div class="card">${J.lines([J.line('I read every calendar in the account', 'So nothing is planned on top of a meeting'), J.line('I write to one new calendar, called Jess', 'I leave your own events alone unless you say yes'), J.line('Travel time goes in your main calendar', 'Marked busy, so nobody books you on the way')])}<p class="small muted">You sign in at Google. I never see your password.</p></div>`,
-    go: 'Connect Google', skipNote: 'Without a calendar I plan from your tasks alone.',
+    go: 'Connect Google', to: 'Set up Google', skipNote: 'Without a calendar I plan from your tasks alone.',
   };
   const windows = {
     wide: true,
     html: say('When do you do what?', 'A starting point. Drag to fit your week. For now these are wishes, not walls: you can make any of them strict later.') + J.windowsWeek(),
     go: 'Use this week',
   };
+  /* What the Calendar step opens. They are part of it, so the count doesn't move. */
+  const KINDS = ['onboarding:Set up Google', 'onboarding:Set up Google, work'];
+  const google = which => ({ html: say('Connect a Google account', 'About 5 minutes, once for each account. You can add the others later.') + J.google.guide(which, KINDS), go: 'Sign in at Google', to: 'Google works', back: 'Calendar' });
+  const works = { html: say('Your calendars are in', 'From now on I plan around them.') + J.google.tested + J.google.calendars, go: 'Continue', skip: 'Add another account', skipTo: 'Set up Google', back: 'Set up Google' };
+  window.J_PARTS = { 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
   window.J_STEPS = [
     ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
   ];
@@ -3368,18 +3424,19 @@ KEYS.now = { ...KEYS.defaults };
   };
 
   const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Last things', last]];
-  const names = STEPS.map(s => s[0]);
-  const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${names[i + 1]}">${step.skip || 'Skip for now'}</button>`);
+  const names = STEPS.map(s => s[0]), PARTS = window.J_PARTS;
+  const states = names.flatMap(n => [n, ...Object.keys(PARTS).filter(p => PARTS[p][0] === n)]);
+  const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${step.skipTo || names[i + 1]}">${step.skip || 'Skip for now'}</button>`);
   function page(state) {
-    const i = names.indexOf(state), step = STEPS[i][1], next = names[i + 1];
+    const part = PARTS[state], i = names.indexOf(part ? part[0] : state), step = part ? part[1] : STEPS[i][1], next = step.to || names[i + 1];
     return `<div class="j-setup ${step.wide ? 'wide' : ''}"><div class="row" style="gap:16px"><span class="wordmark grow">jess</span><div class="tally" data-done="${i}" aria-hidden="true"></div><span class="small muted num">${i + 1} of ${names.length}</span></div>${step.html}
-      <div class="j-end"><button class="btn primary" data-go="${next ? `onboarding:${next}` : 'today'}">${step.go}</button>${skipFor(step, i)}${step.skipNote ? `<span class="small muted">${step.skipNote}</span>` : ''}<span class="grow"></span>${i ? J.link('Back', `onboarding:${names[i - 1]}`) : ''}</div></div>`;
+      <div class="j-end"><button class="btn primary" data-go="${next ? `onboarding:${next}` : 'today'}">${step.go}</button>${skipFor(step, i)}${step.skipNote ? `<span class="small muted">${step.skipNote}</span>` : ''}<span class="grow"></span>${i ? J.link('Back', `onboarding:${step.back || names[i - 1]}`) : ''}</div></div>`;
   }
   screen({
     id: 'onboarding', group: 'Set up', name: 'Onboarding', tab: null, bare: true,
     note: 'From a fresh server to a first plan in about 10 minutes. One question per step, nearly all of them can wait.',
-    states: names, desktop: page, phone: page,
-    ready: root => root.querySelectorAll('.tally').forEach(t => { if (t.offsetParent) tally(t, Number(t.dataset.done), names.length); }),
+    states, desktop: page, phone: page,
+    ready(root) { J.fillChosen(root); root.querySelectorAll('.tally').forEach(t => { if (t.offsetParent) tally(t, Number(t.dataset.done), names.length); }); },
   });
 })();
 </script>
@@ -3431,7 +3488,7 @@ KEYS.now = { ...KEYS.defaults };
 (() => {
   const NAV = ['You', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Devices', 'Updates', 'Backups'];
   /* States that show a page at another moment */
-  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Bucket not locked': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections' };
+  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Bucket not locked': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Google connected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections' };
   const ABOUT = ['Your name, home and time zone', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
   const pageOf = state => (NAV.includes(state) ? state : OF[state] || 'Connections');
   const nav = on => `<nav class="j-nav" aria-label="Settings" data-from="fixed"><h1>Settings</h1>${NAV.map(p => `<button data-go="settings:${p}" ${p === on ? 'aria-current="page"' : ''}>${p}</button>`).join('')}</nav>`;
@@ -3439,7 +3496,7 @@ KEYS.now = { ...KEYS.defaults };
   screen({
     id: 'settings', group: 'Set up', name: 'Settings', tab: null,
     note: 'How Jess plans, what it may do alone, what it is connected to and when it may interrupt. The defaults work without a visit.',
-    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Bucket not locked', 'Go back', 'Reconnect after a restore', 'Phone list'],
+    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Google connected', 'Google, a part missing', 'Google blocked', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Bucket not locked', 'Go back', 'Reconnect after a restore', 'Phone list'],
     desktop: state => { const s = state === 'Phone list' ? NAV[0] : state; return `<div class="body full"><div class="j-set">${nav(pageOf(s))}<div class="j-body">${J.pages[s](false)}</div></div></div>`; },
     phone: state => (state === 'Phone list' ? list : `<div class="j-phone-head">${J.back('Settings', 'settings:Phone list')}<h1>${pageOf(state)}</h1></div>${J.pages[state](true)}`),
     ready(root, state) { J.fillChosen(root); J.themePreview(state); },

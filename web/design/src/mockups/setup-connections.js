@@ -8,10 +8,10 @@
   const remove = `<button class="btn delete">${icon('trash')}Remove</button>`;
   const alone = `<p>${J.link('What I can do here without asking', 'settings:What I can do alone')}</p>`;
 
-  const google = (name, sub, acts) => `${head(name, sub, acts)}<div class="j-two">
+  const google = (name, sub, acts, showCalendars) => `${head(name, sub, acts)}<div class="j-two">
     ${J.section('What I may use', J.from('fixed', J.lines([may('Mail', 'Read all of it, add labels, write drafts'), may('Calendars', 'Read every one, so your whole day counts'), may('Jess calendar', 'Write your planned tasks there'), may('Travel time', 'In your main calendar, marked busy', true), may('Guests', 'Invite people to events, asking each time', true), may('Drive', 'Only files I make, and folders you share with me', true), may('Contacts', 'Read only', true)])))}
     <div class="j-page">${J.section('Sending mail', `<div class="opts" data-from="fixed">${pickOne('Drafts only', 'You press send in Gmail', true)}${pickOne('Drafts and sending', 'Asks before every send. Needs a new sign-in at Google.', false)}</div>`)}
-      ${J.section('What I asked Google for', '<p>Read mail, write drafts, read calendars, change events, use the files I make, read contacts. Nothing else.</p>')}${alone}<div>${remove}</div></div></div>`;
+      ${showCalendars ? J.google.calendars : ''}${J.section('What I asked Google for', '<p>Read mail, write drafts, read calendars, change events, use the files I make, read contacts. Nothing else.</p>')}${alone}<div>${remove}</div></div></div>`;
   const slack = `${head('Slack, Contoso', 'For Work. Failed since 06:10 today.', reconnect + remove)}<p class="j-read">The sign-in has expired, so I can't read their messages. Contoso is missing from your brief since yesterday 18:00.</p>
     ${J.section('What I may use', J.from('setup', J.lines([may('Read the 3 channels you picked', '', true), may('Post messages', 'Asks each time', true)])))}${alone}`;
   const notion = `${head('Notion', 'For Work. Read 20 min ago.', remove)}${J.section('What I may use', J.from('setup', J.lines([may('Read pages you shared', '', true), may('Create and change pages', 'Asks each time', true), may('Delete pages', 'Asks each time', false)])))}${alone}`;
@@ -20,14 +20,14 @@
   const CATALOG = [['Google', 'Mail, calendar, files'], ['Linear', 'Issues and projects'], ['Notion', 'Pages'], ['Slack', 'Messages'], ['Todoist', 'Tasks']];
   const labeled = (label, body) => `<section class="j-sec"><span class="label">${label}</span>${body}</section>`;
   const add = `${head('Add a connection', 'Anything with an official connection works, also what is not in this list.')}<div class="j-two">
-    <div class="j-sec" data-scope><div class="field">${icon('search')}<input data-find aria-label="Find a service" placeholder="Find a service, or paste its address"></div><div class="j-lines" data-from="setup">${CATALOG.map(([n, s]) => `<a class="j-line ${n === 'Linear' ? 'on' : ''}" data-word="${n} ${s}"><span>${n}${J.note(s)}</span>${icon('right')}</a>`).join('')}</div></div>
+    <div class="j-sec" data-scope><div class="field">${icon('search')}<input data-find aria-label="Find a service" placeholder="Find a service, or paste its address"></div><div class="j-lines" data-from="setup">${CATALOG.map(([n, s]) => `<a class="j-line ${n === 'Linear' ? 'on' : ''}" ${n === 'Google' ? 'data-go="settings:Connect Google"' : ''} data-word="${n} ${s}"><span>${n}${J.note(s)}</span>${icon('right')}</a>`).join('')}</div></div>
     <div class="j-page"><div><h3>Linear</h3><p class="muted">The official connection, run by Linear.</p></div>${labeled('Space', `<div>${J.seg(['Work', 'Personal'], 'Work')}</div>`)}
       ${labeled('What I may use, from Linear\'s own list', J.from('setup', J.lines([may('Read issues and projects', '', true), may('Create and change issues', 'Asks each time', true), may('Delete issues', 'Asks each time', false)])))}
       ${labeled('Who writes in it?', `<div class="opts" data-from="fixed">${pickOne('Other people too', 'What I read there never acts without your yes', true)}${pickOne('Only me', 'I treat it as your own words', false)}</div>`)}
       <div class="j-sec"><div><button class="btn primary">Sign in at Linear</button></div><p class="small muted">You sign in on their site, not here. Then I make one test call and tell you whether it worked.</p></div></div></div>`;
 
   const items = {
-    gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect), slack, notion, add,
+    gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect, true), slack, notion, add,
     k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
     k4: key('Backup bucket key', 'For your backups, every hour', 'today 14:00', 'your bucket at storage.example.com'), k5: key('Heartbeat addresses', 'So you hear when I am down', '3 min ago', 'the heartbeat service'),
   };
