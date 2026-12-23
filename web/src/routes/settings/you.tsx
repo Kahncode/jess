@@ -9,6 +9,7 @@ import { Field } from "@/components/field";
 import { deviceTimeZone } from "@/lib/format";
 import { Section } from "@/routes/settings/parts";
 import { refusalText, type Settings, useChangeSettings } from "@/routes/settings/data";
+import { HomeAddressField } from "@/routes/settings/home-address-field";
 import { SetupPart } from "@/routes/settings/setup";
 import { ZoneSelect } from "@/routes/settings/zone-select";
 import { settingsQuery } from "@/shell/queries";
@@ -50,15 +51,7 @@ function AboutYou({ settings }: { settings: Settings }) {
             setName(event.target.value);
           }}
         />
-        <Field
-          label="Home address"
-          value={place}
-          maxLength={500}
-          autoComplete="street-address"
-          onChange={(event) => {
-            setPlace(event.target.value);
-          }}
-        />
+        <HomeAddressField value={place} onChange={setPlace} />
         <ZoneSelect value={zone} onChange={setZone} />
         <div>
           <Button action="confirm" type="submit">
