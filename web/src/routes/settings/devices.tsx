@@ -6,9 +6,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, send } from "@/api/client";
+import { Command } from "@/components/command";
 import { Button } from "@/components/button";
 import { ConfirmDialog } from "@/components/confirm";
-import { Command, Line, Lines } from "@/components/surfaces";
+import { Line, Lines } from "@/components/surfaces";
 import { addPasskey, type AddResult } from "@/lib/passkeys";
 import { browserOf, deviceName, inSentence, passkeyName } from "@/routes/settings/device-names";
 import {

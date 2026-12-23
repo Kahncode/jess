@@ -6,10 +6,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
+import { Command } from "@/components/command";
 import { Button, LinkButton } from "@/components/button";
 import { Field } from "@/components/field";
 import { Logo } from "@/components/nav";
-import { Card, Command, Line, Lines, Warning } from "@/components/surfaces";
+import { Card, Line, Lines, Warning } from "@/components/surfaces";
 import {
   createPasskeyWithCode,
   type SetupResult,

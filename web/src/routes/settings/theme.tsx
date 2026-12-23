@@ -6,7 +6,8 @@ import { useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
 import { Segmented } from "@/components/segmented";
-import { Command, Line, Lines } from "@/components/surfaces";
+import { Command } from "@/components/command";
+import { Line, Lines } from "@/components/surfaces";
 import { previewTheme, useAssistant, useThemeState } from "@/lib/theme";
 import { Section } from "@/routes/settings/section";
 import { DraftFiles } from "@/routes/settings/theme-files";

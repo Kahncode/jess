@@ -42,7 +42,11 @@
 .card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
 .warning { display: flex; gap: 10px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-soon) 50%, transparent); border-radius: var(--radius); background: color-mix(in oklab, var(--status-soon) 15%, var(--paper-raised)); }
 .warning .icon { margin-top: 4px; }
-.command { font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; overflow: auto; white-space: pre; margin: 0; }
+.command { font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 52px 14px 16px; overflow: auto; white-space: pre; margin: 0; }
+.command.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.command-box { position: relative; min-width: 0; }
+.command-box .copy { position: absolute; top: 5px; right: 5px; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius); background: var(--paper-sunken); color: var(--ink-muted); cursor: pointer; }
+.command-box .copy:hover { color: var(--ink); }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); min-height: var(--control); }
 .lines > .line:first-child { border-top: 0; }
 .floating { box-shadow: var(--shadow-popover); }

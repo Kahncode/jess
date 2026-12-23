@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Command } from "@/components/command";
 
 import { Button, LinkButton } from "@/components/button";
 import { CaptureReview } from "@/components/capture";
@@ -11,7 +12,7 @@ import { Notification } from "@/components/notification";
 import { PencilImage } from "@/components/pencil-image";
 import { Segmented } from "@/components/segmented";
 import { StopControls } from "@/components/stop";
-import { Chip, Command, Line, Lines, Meter, Warning } from "@/components/surfaces";
+import { Chip, Line, Lines, Meter, Warning } from "@/components/surfaces";
 import { Switch } from "@/components/switch";
 import { TimelineGraph } from "@/components/timeline";
 import { Week } from "@/components/week";

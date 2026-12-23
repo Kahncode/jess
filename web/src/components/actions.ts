@@ -50,6 +50,7 @@ export const ICON_NAMES = [
   "download",
   "install",
   "exit",
+  "copy",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -87,6 +88,7 @@ export const ACTION_ICONS = {
   "choose-file": "file",
   confirm: "check", // Done, Keep, Use, Yes, Confirm, Allow, Save
   "sign-out": "exit", // Sign out
+  copy: "copy", // The corner of a code field
 } as const satisfies Record<string, IconName>;
 
 export type Action = keyof typeof ACTION_ICONS;

@@ -6,7 +6,8 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
-import { Command, Line, Lines } from "@/components/surfaces";
+import { Command } from "@/components/command";
+import { Line, Lines } from "@/components/surfaces";
 import { ReleaseNotes } from "@/routes/settings/release-notes";
 import { Section } from "@/routes/settings/section";
 import { useFormat } from "@/shell/format";
