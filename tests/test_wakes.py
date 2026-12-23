@@ -18,11 +18,11 @@ from jess.api.admin import create_admin_app
 from jess.commands import Actor, execute
 from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
 from jess.commands.runs.routines import RoutineNotTestedError, TurnOnRoutine
-from jess.commands.runs.starting import claim_due_wakes, try_routine
+from jess.commands.runs.starting import Restart, claim_due_wakes, try_routine
 from jess.db.database import Database
 from jess.db.pause import PauseState, set_pause
 from jess.db.user import set_user
-from jess.settings import AdminSettings, JessSettings
+from jess.settings import AdminSettings, JessSettings, WorkerSettings
 from jess.worker.main import run_worker
 from jess.worker.wakes import MAX_SLEEP_SECONDS, claim_pass
 from tests.conftest import ScratchDatabase
@@ -30,6 +30,8 @@ from tests.conftest import ScratchDatabase
 WAIT_SECONDS = 10
 TOKEN = "updater token, not a real one"  # noqa: S105
 NOON = datetime(2027, 1, 4, 12, 0, tzinfo=UTC)
+# A worker up for long: nothing it claims is a catch-up
+UP = Restart.of(WorkerSettings(), up_since=datetime(2026, 1, 1, tzinfo=UTC))
 
 
 class Gate:
@@ -191,9 +193,9 @@ async def test_a_script_that_raises_fails_with_its_error_and_leaves_no_write(
 async def test_a_wake_runs_at_its_time_and_not_before(migrated_database: ScratchDatabase, database: Database) -> None:
     make_due(migrated_database, NOON + timedelta(minutes=10))
 
-    sleeps = [await claim_pass(database, NOON), await claim_pass(database, NOON + timedelta(minutes=9, seconds=59))]
+    sleeps = [await claim_pass(database, NOON, UP), await claim_pass(database, NOON + timedelta(minutes=9, seconds=59), UP)]
     claimed_before = read(migrated_database, "SELECT count(*) FROM runs WHERE trigger = 'wake'")
-    await claim_pass(database, NOON + timedelta(minutes=10))
+    await claim_pass(database, NOON + timedelta(minutes=10), UP)
 
     assert sleeps == [MAX_SLEEP_SECONDS, 1.0]
     assert claimed_before == [(0,)]
@@ -237,13 +239,13 @@ async def test_two_workers_claim_a_due_wake_once(
     claims = []
     async with first.transaction() as one:
         await set_user(one, user_id)
-        claims.append(await claim_due_wakes(one, datetime.now(UTC)))
+        claims.append(await claim_due_wakes(one, datetime.now(UTC), UP))
         async with second.transaction() as other:  # while the first claim is under way
             await set_user(other, user_id)
-            claims.append(await claim_due_wakes(other, datetime.now(UTC)))
+            claims.append(await claim_due_wakes(other, datetime.now(UTC), UP))
     async with second.transaction() as other:  # once it committed
         await set_user(other, user_id)
-        claims.append(await claim_due_wakes(other, datetime.now(UTC)))
+        claims.append(await claim_due_wakes(other, datetime.now(UTC), UP))
     await first.close()
     await second.close()
     await run_worker(worker_settings, wait=False, install_signal_handlers=False)

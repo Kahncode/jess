@@ -5,6 +5,7 @@ import contextlib
 
 from procrastinate import PsycopgConnector
 
+from jess.commands.runs.starting import Restart
 from jess.db.database import Database, libpq_url
 from jess.jobs.queue import DATABASE_CONTEXT_KEY, job_app
 from jess.settings import JessSettings
@@ -31,13 +32,14 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
         min_size=1,
         max_size=worker.concurrency + _PROCRASTINATE_CONNECTIONS,
     )
+    restart = Restart.of(worker, up_since=utc_now())
     tick = asyncio.create_task(tick_forever(database, worker.tick_interval_seconds, worker.heartbeat_path))
     background = [tick]
     if wait:
-        background.append(asyncio.create_task(watch_wakes(database, libpq_url(settings.database.app_url()))))
+        background.append(asyncio.create_task(watch_wakes(database, libpq_url(settings.database.app_url()), restart)))
     try:
         if not wait:
-            await claim_pass(database, utc_now())
+            await claim_pass(database, utc_now(), restart)
         with job_app.replace_connector(connector):
             async with job_app.open_async():
                 get_logger().info("[Startup] Worker started.", concurrency=worker.concurrency)
