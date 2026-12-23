@@ -9,6 +9,7 @@ import type { RefusedBecause } from "@/shell/answers-send";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
 import { GROUPS, isUpdate, type Shown } from "@/routes/inbox/data";
+import { gistOf, iconOf, quiet } from "@/routes/inbox/time-words";
 
 /** Offline, or updating: what is shown, and that answers wait. */
 export function Band({
@@ -54,6 +55,8 @@ function note({ card }: Shown): string {
 
 function rowIcon({ card, refusal }: Shown) {
   if (isUpdate(card)) return "install";
+  const own = iconOf(card);
+  if (own && !refusal) return own;
   if (card.payload.template === "approve") return "lock";
   return refusal ? "warn" : "chat";
 }
@@ -66,7 +69,7 @@ function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => v
       ? format.time(card.decide_by)
       : format.day(card.decide_by)
     : "";
-  const gist = note(shown);
+  const gist = gistOf(card, format) ?? note(shown);
   return (
     <button type="button" className="inbox-row" aria-current={on} onClick={onOpen}>
       <Icon name={rowIcon(shown)} />
@@ -74,7 +77,7 @@ function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => v
         <span>{card.payload.title}</span>
         {gist && <span className="small muted">{gist}</span>}
       </span>
-      {group === "today" && when ? (
+      {group === "today" && when && !quiet(card) ? (
         <span className="small flex items-center gap-2">
           <Dot status="soon" />
           {when}

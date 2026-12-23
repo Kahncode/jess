@@ -3,6 +3,7 @@ import type { ApprovalProps } from "@/components/approval";
 import type { Captured } from "@/components/capture";
 import type { Connection } from "@/components/connections";
 import type { DecisionProps } from "@/components/decision";
+import type { FailureProps } from "@/components/failure";
 import type { Item } from "@/components/item";
 import type { Tab } from "@/components/nav";
 import type { Step } from "@/components/timeline";
@@ -101,6 +102,15 @@ export const GIFT: Question = {
     hint: "Last year you spent 55.",
     numeric: true,
   },
+};
+
+export const FAILED: Omit<FailureProps, "onAnswer" | "onDone"> = {
+  title: "The invoice check failed twice",
+  why: "I'll try again at 14:00. Until it works, new invoices aren't saved to Taxes 2026.",
+  answers: [
+    { id: "try", label: "Try it now" },
+    { id: "stop", label: "Stop reminding me" },
+  ],
 };
 
 export const EMAIL: Omit<ApprovalProps, "onAnswer" | "onDone"> = {

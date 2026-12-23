@@ -10,6 +10,7 @@ import { useUpdatingBackInS } from "@/lib/updating";
 import { InboxCard } from "@/routes/inbox/card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop, Refused } from "@/routes/inbox/parts";
+import { TimeAside } from "@/routes/inbox/beside";
 import { UpdateAside } from "@/routes/inbox/update-card";
 import { opensStep, stepAddress } from "@/routes/setup/data";
 import { useAnswers } from "@/shell/answers-context";
@@ -175,6 +176,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
         )}
       </div>
       {!closed && <UpdateAside card={card} />}
+      {!closed && <TimeAside card={card} />}
     </div>
   );
 }

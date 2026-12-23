@@ -5,12 +5,13 @@ import { ApprovalCard } from "@/components/approval";
 import { Button } from "@/components/button";
 import { DecisionCard } from "@/components/decision";
 import { Fact } from "@/components/fact";
+import { FailureCard } from "@/components/failure";
 import { Field, JessBar, SecretField } from "@/components/field";
 import { Markdown } from "@/components/markdown";
 import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
 import { Answerable, Part } from "@/gallery/frame";
-import { DENTIST, EMAIL, GIFT, LISBON, WEEKLY } from "@/gallery/data";
+import { DENTIST, EMAIL, FAILED, GIFT, LISBON, WEEKLY } from "@/gallery/data";
 
 const ignore = () => undefined;
 const ACTIONS = Object.keys(ACTION_ICONS) as Action[];
@@ -105,6 +106,11 @@ export function Questions() {
       <Part name="Fill in: a decision with a value">
         <Answerable
           render={(onDone) => <DecisionCard {...GIFT} onAnswer={ignore} onDone={onDone} />}
+        />
+      </Part>
+      <Part name="A failure: its failed mark, what that means, plain buttons">
+        <Answerable
+          render={(onDone) => <FailureCard {...FAILED} onAnswer={ignore} onDone={onDone} />}
         />
       </Part>
     </>

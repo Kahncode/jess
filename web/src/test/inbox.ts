@@ -71,3 +71,26 @@ export const fillRent = () => {
   });
 };
 export const saved = (label: string) => screen.findByText(`Saved here: ${label}. Not sent yet.`);
+export const FAILURE = card(
+  "failure",
+  {
+    template: "choose",
+    title: "The invoice check failed twice.",
+    line: "I'll try again at 14:00.",
+    options: [
+      { key: "try_now", label: "Try it now", suggested: false },
+      { key: "stop", label: "Stop reminding me", suggested: false },
+    ],
+  },
+  {
+    kind: "runs.failed",
+    beside: {
+      kind: "failure",
+      since: "2026-12-17T09:00:00Z",
+      tries: 2,
+      last_at: "2026-12-17T10:05:00Z",
+      next_at: "2026-12-17T14:00:00Z",
+      work: 'invoice-check.py exited with 1\nmail folder "Invoices" not found',
+    },
+  },
+);

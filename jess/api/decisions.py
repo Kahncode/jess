@@ -17,8 +17,9 @@ from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.decisions.answering import AnswerDecision, Answered, DismissDecision, Version
+from jess.commands.decisions.inbox import read_inbox_beside
 from jess.commands.decisions.templates import Answer
-from jess.commands.decisions.views import DecisionView, Inbox, read_decision, read_inbox
+from jess.commands.decisions.views import DecisionView, Inbox, read_decision
 
 router = APIRouter(prefix="/decisions", tags=["decisions"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -40,7 +41,8 @@ class DismissIn(BaseModel):
 
 @router.get("")
 async def get_inbox(session: Session) -> Inbox:
-    return await read_inbox(session)
+    """The open cards, each with what the Inbox shows beside it (`beside`), for the kinds that have one."""
+    return await read_inbox_beside(session)
 
 
 @router.get("/{decision_id}", responses={HTTPStatus.NOT_FOUND: {"description": "No such decision"}})

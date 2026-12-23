@@ -220,7 +220,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Inbox */
+        /**
+         * Get Inbox
+         * @description The open cards, each with what the Inbox shows beside it (`beside`), for the kinds that have one.
+         */
         get: operations["get_inbox_api_decisions_get"];
         put?: never;
         post?: never;
@@ -1495,6 +1498,7 @@ export interface components {
              */
             kind: "before_due";
         };
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"];
         /** BodySave */
         BodySave: {
             /** Base Revision Id */
@@ -1689,6 +1693,7 @@ export interface components {
             answer: components["schemas"]["Answer"] | null;
             /** Answered At */
             answered_at: string | null;
+            beside?: components["schemas"]["Beside"] | null;
             /**
              * Created At
              * Format: date-time
@@ -1832,6 +1837,33 @@ export interface components {
             label: string;
             /** Value */
             value: string;
+        };
+        /**
+         * FailureBeside
+         * @description A routine that keeps failing: since when, how often, when it tries next, and its last technical reason.
+         */
+        FailureBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "failure";
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Next At */
+            next_at: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Tries */
+            tries: number;
+            /** Work */
+            work: string | null;
         };
         /**
          * FillInAnswer
@@ -2385,6 +2417,31 @@ export interface components {
             into_label_id: string;
         };
         /**
+         * MissedBeside
+         * @description What the missed card holds, and the reminders that came late meanwhile: they always come.
+         */
+        MissedBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "missed";
+            /** Late Reminders */
+            late_reminders: string[];
+            /** Things */
+            things: components["schemas"]["MissedThing"][];
+        };
+        /** MissedThing */
+        MissedThing: {
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * Mode
          * @enum {string}
          */
@@ -2705,6 +2762,38 @@ export interface components {
         Release: {
             /** News */
             news: components["schemas"]["News"][];
+        };
+        /**
+         * ReminderBeside
+         * @description A reminder's task, when the reminder was set, and, when it came late, until when Jess was offline.
+         */
+        ReminderBeside: {
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Estimate Min */
+            estimate_min: number | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "reminder";
+            /** Late Until */
+            late_until: string | null;
+            /** Project */
+            project: string | null;
+            /**
+             * Set At
+             * Format: date-time
+             */
+            set_at: string;
         };
         /** ReminderBody */
         ReminderBody: {

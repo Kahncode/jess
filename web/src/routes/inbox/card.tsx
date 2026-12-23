@@ -4,9 +4,11 @@
 
 import { ApprovalCard } from "@/components/approval";
 import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/decision";
+import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
 import { type Card, isUpdate } from "@/routes/inbox/data";
+import { FAILED, footOf } from "@/routes/inbox/time-words";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
 
@@ -27,6 +29,8 @@ function useKeys() {
 }
 
 function decideBy(card: Card, soon: boolean, format: Formatter) {
+  const own = footOf(card, soon, format);
+  if (own) return own;
   if (!card.decide_by) return { text: "No rush" };
   return { text: `Decide by ${format.when(card.decide_by)}`, soon };
 }
@@ -138,6 +142,30 @@ function Approve({ card, ...on }: { card: Card } & Answering) {
   );
 }
 
+/** A routine that keeps failing: its failed mark, what that means, and its answers as plain buttons. */
+function Failed({ card, ...on }: { card: Card } & Answering) {
+  const keys = useKeys();
+  const payload = card.payload;
+  if (payload.template !== "choose") return null;
+  const answers: ButtonAnswer[] = payload.options.map((option, i) => ({
+    id: option.key,
+    label: option.label,
+    shortcut: keys.question[i],
+  }));
+  const label = (id: string) => answers.find((answer) => answer.id === id)?.label ?? id;
+  return (
+    <FailureCard
+      title={payload.title}
+      why={payload.line ? <Markdown text={payload.line} /> : undefined}
+      answers={answers}
+      onAnswer={(id) => {
+        on.onAnswer({ template: "choose", option: id }, label(id));
+      }}
+      onDone={on.onDone}
+    />
+  );
+}
+
 const KNOWN: readonly string[] = ["choose", "confirm", "fill_in", "approve"];
 
 /** A card as its template draws it. */
@@ -148,5 +176,6 @@ export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } &
     return <Unknown title={typeof title === "string" ? title : undefined} />;
   }
   if (template === "approve") return <Approve card={card} {...on} />;
+  if (card.kind === FAILED) return <Failed card={card} {...on} />;
   return <Question card={card} soon={soon} {...on} />;
 }

@@ -23,7 +23,8 @@ export interface Choice {
 export interface ButtonAnswer {
   id: string;
   label: string;
-  action: Action;
+  /** What it does, which gives its icon; left out on an answer drawn without one ("Try it now"). */
+  action?: Action | undefined;
   /** Its key, shown after its label on a computer: "y". */
   shortcut?: string | undefined;
 }
