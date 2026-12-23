@@ -135,7 +135,7 @@ What's acceptable during time off differs for every person and every trip (a ski
   5. **Grouping:** notifications due within a few minutes of each other become one.
   6. **Already raised:** an issue whose fingerprint is dismissed or already open (`issues`, §2.4) isn't raised again unless its material state changed; failures follow the one-alert-per-incident rule (§3.1).
 - **Delivery:**
-  - **Web Push (VAPID)** to every registered device; iOS only once the app is added to the home screen.
+  - **Web Push (VAPID)** to every registered device; iOS only once the app is added to the home screen. A notification's title is the assistant's name, from `assistant_name` (§1.19).
   - If the app is open and focused on a device, that device shows the notice in the app instead, and other devices aren't pushed.
   - **Slack DM** as an optional extra channel per kind.
   - Jess being down is covered by the outside heartbeat (§1.15), not by Jess.

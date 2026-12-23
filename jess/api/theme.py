@@ -22,6 +22,7 @@ from jess.commands import Actor, Executed, execute
 from jess.commands.layer import record_entry
 from jess.commands.settings import KeepTheme
 from jess.theme import FILE_LIMIT, TOTAL_LIMIT, Folder, ThemeFolder, media_type
+from jess.theme_json import ThemeJson
 
 router = APIRouter(prefix="/theme", tags=["theme"])
 
@@ -35,9 +36,10 @@ _FILE_HEADERS = {
 }
 _REFUSED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.NOT_FOUND: {"description": "No such file"},
+    HTTPStatus.CONFLICT: {"description": "theme.json uses the file"},
     HTTPStatus.REQUEST_ENTITY_TOO_LARGE: {"description": "Over a limit"},
     HTTPStatus.UNSUPPORTED_MEDIA_TYPE: {"description": "Not CSS, a font or an image"},
-    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "Not a plain file name"},
+    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "Not a plain file name, or a theme.json that doesn't hold"},
 }
 _BINARY_BODY = {
     "requestBody": {
@@ -56,12 +58,15 @@ class ThemeFileView(BaseModel):
 class KeptView(BaseModel):
     kept_at: datetime
     files: list[ThemeFileView]
+    # Its theme.json as it can be used: the assistant's name, logo and icon, each None for Jess's own
+    theme_json: ThemeJson
 
 
 class ThemeView(BaseModel):
     """The draft's files, the live theme if one was kept, and the limits an upload must keep to."""
 
     draft: list[ThemeFileView]
+    draft_theme_json: ThemeJson
     live: KeptView | None
     file_limit: int = FILE_LIMIT
     total_limit: int = TOTAL_LIMIT
@@ -75,9 +80,14 @@ def _view(folder: ThemeFolder) -> ThemeView:
     kept = folder.kept()
     return ThemeView(
         draft=[ThemeFileView(name=file.name, size=file.size) for file in folder.files("draft")],
+        draft_theme_json=folder.theme_json("draft"),
         live=None
         if kept is None
-        else KeptView(kept_at=kept.kept_at, files=[ThemeFileView(name=f.name, size=f.size) for f in kept.files]),
+        else KeptView(
+            kept_at=kept.kept_at,
+            files=[ThemeFileView(name=f.name, size=f.size) for f in kept.files],
+            theme_json=folder.theme_json("live"),
+        ),
     )
 
 
@@ -109,7 +119,13 @@ async def remove_theme_file(request: Request, name: FileName) -> ThemeView:
     return await asyncio.to_thread(_view, folder)
 
 
-@router.post("/keep", responses={HTTPStatus.CONFLICT: {"description": "The draft has no theme.css"}})
+@router.post(
+    "/keep",
+    responses={
+        HTTPStatus.CONFLICT: {"description": "The draft has no theme.css"},
+        HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "Its theme.json doesn't hold"},
+    },
+)
 async def keep_theme(request: Request, session: Session) -> Written[ThemeView]:
     """Make the draft the live theme, in one step, and turn the theme on. A failure leaves the old theme live."""
     folder = _folder(request)

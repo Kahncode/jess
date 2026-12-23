@@ -7,6 +7,7 @@ import { Icon } from "@/components/icon";
 import { drawDone, nextTakesPlace, rubOut } from "@/pencil/moments";
 import { useDrawn } from "@/pencil/use-marks";
 import { useFormat } from "@/shell/format";
+import { useAssistant } from "@/lib/theme";
 import type { Arranged, Group, Item } from "./data";
 import { dueDay, length, progressOf, whoOf } from "./words";
 
@@ -84,7 +85,8 @@ const Row = memo(function Row({ item, current, ticked, actions }: RowProps) {
   const format = useFormat();
   const ref = useTick(item, ticked);
   const day = (date: string) => dueDay(format, date);
-  const who = whoOf(item);
+  const { name } = useAssistant();
+  const who = whoOf(item, name);
   const when = whenOf(item, day);
   const done = item.status === "done" || ticked;
   const mine = item.owner === "you" && item.status !== "waiting";

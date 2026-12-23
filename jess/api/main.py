@@ -18,6 +18,7 @@ from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
+from jess.api.manifest import router as manifest_router
 from jess.api.onboarding import router as onboarding_router
 from jess.api.reminders import router as reminders_router
 from jess.api.series import router as series_router
@@ -41,7 +42,7 @@ _UPDATING_RETRY_AFTER_SECONDS = 60
 def _updating_response() -> JSONResponse:
     """A write refused during an update (tech §1.10): the app shows "updating, back shortly"."""
     return JSONResponse(
-        {"error": "updating", "detail": "Jess is updating, back shortly."},
+        {"error": "updating", "detail": "I'm updating, back shortly."},
         status_code=503,
         headers={"Retry-After": str(_UPDATING_RETRY_AFTER_SECONDS)},
     )
@@ -67,6 +68,7 @@ def add_routes(app: FastAPI) -> None:
         decisions_router,
         onboarding_router,
         theme_router,
+        manifest_router,
         updates_router,
         series_router,
         reminders_router,

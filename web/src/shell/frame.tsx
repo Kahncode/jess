@@ -11,6 +11,7 @@ import { Icon } from "@/components/icon";
 import { Header, MenuButton, PhoneNav, type Tab } from "@/components/nav";
 import { Formatter, formatLocale } from "@/lib/format";
 import { fetchSignedIn } from "@/lib/session";
+import { useAssistant } from "@/lib/theme";
 import { useUpdating } from "@/lib/updating";
 import { useSetupNews } from "@/routes/setup/news";
 import { NAVIGATION, useTabCounts } from "@/screens";
@@ -69,6 +70,7 @@ function Frame({ keysShown }: { keysShown: boolean }) {
   const counts = useTabCounts();
   const tabs = TABS.map((tab) => ({ ...tab, count: counts[tab.href] }));
   const current = currentEntry(NAVIGATION, pathname)?.label ?? "";
+  const { name } = useAssistant();
   // The onboarding has the page to itself
   if (pathname === "/setup" || pathname.startsWith("/setup/"))
     return (
@@ -81,7 +83,7 @@ function Frame({ keysShown }: { keysShown: boolean }) {
     <div className="frame" data-keys={keysShown ? undefined : "hidden"} onClick={follow}>
       <Header tabs={tabs} current={current} menu={MENU_ID} />
       <div className="phone-bar">
-        <span className="wordmark grow">jess</span>
+        <span className="wordmark grow">{name}</span>
         <MenuButton size={48} menu={MENU_ID} />
       </div>
       <JessMenu groups={NAVIGATION.menu} />

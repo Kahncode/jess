@@ -43,7 +43,7 @@ class JessIsUpdatingError(Exception):
     """A write refused because Jess is read-only during an update."""
 
     def __init__(self) -> None:
-        super().__init__("Jess is updating and accepts no changes, back shortly")
+        super().__init__("I'm updating and accept no changes, back shortly")
 
 
 def _lock(key: int, *, shared: bool) -> str:

@@ -7,7 +7,7 @@
  */
 
 /* Text */
-.wordmark { font: 600 25px/32px var(--font-heading); letter-spacing: -0.01em; }
+.wordmark { font: 600 25px/32px var(--font-heading); letter-spacing: -0.01em; text-transform: lowercase; }
 .small { font-size: 14px; line-height: 20px; }
 .muted { color: var(--ink-muted); }
 .num { font-variant-numeric: tabular-nums; }
@@ -138,6 +138,7 @@
 .logo { position: relative; flex: none; width: 72px; height: 72px; }
 .logo::before, .logo::after { content: ""; position: absolute; inset: 0; mask: url("../../design/assets/logo-accent.webp") center / contain no-repeat; background: var(--accent); }
 .logo::after { mask-image: url("../../design/assets/logo-line.webp"); background: var(--ink); }
+img.logo, img.pencil-image { object-fit: contain; }
 .pencil-image { position: relative; display: inline-block; flex: none; aspect-ratio: 1; user-select: none; }
 .pencil-image > span { position: absolute; inset: 0; mask: var(--mask) center / contain no-repeat; }
 .pencil-image > [data-layer="accent"] { background: var(--accent); }

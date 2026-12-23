@@ -6,8 +6,6 @@ import type { Formatter } from "@/lib/format";
 import type { Detail, Item } from "./data";
 import { STATUSES, type Status } from "./search";
 
-const OWNER_WORDS = { you: "You", jess: "Jess", together: "Together" } as const;
-
 const DOTS: Partial<Record<Status, DotStatus>> = {
   in_progress: "active",
   waiting: "soon",
@@ -29,13 +27,16 @@ export function stateOf(item: Pick<Detail, "status" | "wait">): { dot: DotStatus
   return { dot, words: statusWord(item.status) };
 }
 
-/** Who has it: the person waited on while it waits. */
-export function whoOf(item: Pick<Item, "owner" | "wait" | "status">): string {
+/** Who has it: the person waited on while it waits. `name` is the assistant's. */
+export function whoOf(item: Pick<Item, "owner" | "wait" | "status">, name: string): string {
   if (item.status === "waiting" && item.wait) return item.wait.who;
-  return OWNER_WORDS[item.owner];
+  return ownerWord(item.owner, name);
 }
 
-export const ownerWord = (owner: Item["owner"]) => OWNER_WORDS[owner];
+/** Who an item is for, the assistant called `name`. */
+export function ownerWord(owner: Item["owner"], name: string): string {
+  return { you: "You", jess: name, together: "Together" }[owner];
+}
 
 /** 45 min, 1 h, 2 h 30. */
 export function length(minutes: number): string {

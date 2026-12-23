@@ -70,7 +70,7 @@ async def test_the_draft_changes_nothing_live_until_kept(api: AsyncClient) -> No
         ("%2E%2E%2Fescape.css", CSS, 404),
         ("index.html", b"<script>alert(1)</script>", 415),
         ("app.js", b"alert(1)", 415),
-        ("logo.svg", b"<svg onload='alert(1)'/>", 415),
+        ("logo.svg", b"<html><script>alert(1)</script>", 415),
         ("photo.png", b"<html><script>alert(1)</script>", 415),
         ("big.css", b"a" * (5 * 1024 * 1024 + 1), 413),
     ],

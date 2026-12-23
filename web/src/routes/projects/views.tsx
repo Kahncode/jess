@@ -7,8 +7,9 @@ import { useMemo } from "react";
 import { Icon } from "@/components/icon";
 import { resolveKeys } from "@/shell/keys";
 import { settingsQuery } from "@/shell/queries";
+import { useAssistant } from "@/lib/theme";
 import { MenuButton } from "./menu";
-import { VIEWS, type ViewId } from "./search";
+import { type ViewId, views } from "./search";
 
 interface ViewsProps {
   view: ViewId;
@@ -33,11 +34,12 @@ function Keys() {
 }
 
 export function Views({ view, counts, onView }: ViewsProps) {
+  const entries = views(useAssistant().name);
   return (
     <nav className="p-views p-scroller" aria-label="Views">
       <div>
         <span className="label">Views</span>
-        {VIEWS.map((entry) => (
+        {entries.map((entry) => (
           <button
             key={entry.id}
             type="button"
@@ -58,16 +60,17 @@ export function Views({ view, counts, onView }: ViewsProps) {
 }
 
 export function PhoneViews({ view, onView }: Omit<ViewsProps, "counts">) {
+  const entries = views(useAssistant().name);
   return (
     <MenuButton
       label="Views"
       content={
         <>
-          {VIEWS.find((entry) => entry.id === view)?.label ?? "Views"}
+          {entries.find((entry) => entry.id === view)?.label ?? "Views"}
           <Icon name="down" />
         </>
       }
-      entries={VIEWS.map((entry) => ({
+      entries={entries.map((entry) => ({
         key: entry.id,
         label: entry.label,
         checked: entry.id === view,

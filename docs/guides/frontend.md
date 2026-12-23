@@ -163,12 +163,12 @@ The mode is `data-mode="light"` or `"dark"` on `<html>`. `web/public/mode.js` se
 
 ## Fonts and images
 
-Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/design/assets/`; Vite copies them into the build with a hash. The logo is `.logo`: its two masks filled with `--accent` and `--ink`, so it follows the mode and a theme. The app icons are copied from `web/design/icons/` to `/icons/` by a small plugin in `vite.config.ts`, which also serves them in development.
+Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/design/assets/`; Vite copies them into the build with a hash. The logo is `.logo`: its two masks filled with `--accent` and `--ink`, so it follows the mode and a theme; a theme's own logo replaces it with an `<img class="logo">` of the same size (`Logo`, `web/src/components/nav.tsx`). The app icons are copied from `web/design/icons/` to `/icons/` by a small plugin in `vite.config.ts`, which also serves them in development.
 
 ## Installing and offline
 
-- **Manifest:** built by `vite-plugin-pwa` from `vite.config.ts`: the name, `standalone`, the light paper as its colors (read from `tokens.json`), and the 192 px, 512 px and maskable 512 px icons.
-- **Service worker:** it precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. At runtime it keeps only the live theme's files (`/api/theme/live/`, network first, cache `jess-theme`); a navigation to an API address goes to the network. The data read offline is in IndexedDB, not in the service worker: see below.
+- **Manifest:** Jess's own is `MANIFEST` in `vite.config.ts`, built into `web/dist/manifest.webmanifest`: the name, `standalone`, the light paper as its colors (read from `tokens.json`), and the 192 px, 512 px and maskable 512 px icons. The page links to `/api/manifest.webmanifest` (`crossorigin="use-credentials"`), which the API serves from it with the theme's name and icon for a signed-in session (`jess/api/manifest.py`), so `vite-plugin-pwa` writes none (`manifest: false`). In development, with no built app, that address is a 404.
+- **Service worker:** it precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. At runtime it keeps only the live theme's files and the manifest (`/api/theme/live/` and `/api/manifest.webmanifest`, network first, cache `jess-theme`); a navigation to an API address goes to the network. The data read offline is in IndexedDB, not in the service worker: see below.
 - **Updates:** a new version's service worker takes over as soon as it is installed and reloads the page (`registerType: "autoUpdate"`); old caches are deleted. Nobody clears anything.
 
 ## Decision cards and offline answers
@@ -201,3 +201,5 @@ The testing rules of the run apply: a test earns its place. Vitest, with jsdom f
 ## The user's theme
 
 `web/src/lib/theme.ts` holds the theme of the tab: one `<link id="jess-theme">`, last in the head, to the live `theme.css` while the theme is on, or to the draft's during a preview. Only the frame starts it (`useTheme`, `web/src/shell/use-theme.ts`), so the sign-in screen never loads a theme. A preview's 15 seconds are a timeout of that module, never an effect of a component or an event a stylesheet can stop; Keep in the preview's bar (`web/src/shell/theme-preview.tsx`) ends it. `?theme=off` is read in `main.tsx`, before the router changes the address, and kept in sessionStorage. Nothing in a component may wait for a theme or read one of its styles.
+
+**The assistant's name and logo** come with the theme (D60): `useAssistant()` of `web/src/lib/theme.ts` gives the name, and the addresses of the logo and icon (null for Jess's own), from the live theme's `theme.json`, the draft's name and logo during a preview, and Jess's own when no theme is shown, on the sign-in screen and with `?theme=off`. The same module sets the page's title and icon links. Copy that names the assistant takes the name from it, never a literal "Jess": `web/tests/rules.test.ts` fails on one outside `lib/theme.ts` and the screens before sign-in. The wordmark is the name, lowercased by CSS.

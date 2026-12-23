@@ -6,14 +6,34 @@
 // - A preview shows the draft in this tab alone, and goes back after 15 seconds unless kept. Its timer is a plain
 //   timeout of this module, which a stylesheet can't reach; a reload forgets the preview.
 // - `?theme=off` leaves the theme out in this tab until it is closed: the tab's sessionStorage keeps it.
+// - The assistant's name, logo and app icon come with the theme, from its theme.json (D60): the live one's while it
+//   shows, the draft's name and logo during a preview, Jess's own otherwise. The page's title and icons follow them.
 
 import { useSyncExternalStore } from "react";
 
 export const PREVIEW_MS = 15_000;
 export const LIVE_KEY = "jess-theme";
+const JSON_KEY = "jess-theme-json";
 const OFF_KEY = "jess-theme-off";
 const LINK_ID = "jess-theme";
 export const THEME_CACHE = "jess-theme";
+
+/** What a theme's theme.json says of the assistant, as the API gives it: each one left out is Jess's own. */
+export interface ThemeJson {
+  name?: string | null;
+  logo?: string | null;
+  icon?: string | null;
+}
+
+/** The assistant as this tab shows it: its name, and the addresses of its logo and icon, null for Jess's own. */
+export interface Assistant {
+  name: string;
+  logo: string | null;
+  icon: string | null;
+}
+
+// Jess's own name: the one place the app spells it, for the sign-in screen and whenever no theme names the assistant
+export const JESS: Assistant = { name: "Jess", logo: null, icon: null };
 
 export interface ThemeState {
   /** The live theme's version while it is on, else null. */
@@ -22,9 +42,21 @@ export interface ThemeState {
   previewUntil: number | null;
   /** `?theme=off` in this tab. */
   off: boolean;
+  /** The live theme's theme.json, and the draft's for a preview. */
+  liveJson: ThemeJson | null;
+  draftJson: ThemeJson;
+  /** Who the assistant is in this tab, from the above. */
+  assistant: Assistant;
 }
 
-let state: ThemeState = { live: null, previewUntil: null, off: false };
+let state: ThemeState = {
+  live: null,
+  previewUntil: null,
+  off: false,
+  liveJson: null,
+  draftJson: {},
+  assistant: JESS,
+};
 let previewNonce = "";
 let timer: ReturnType<typeof setTimeout> | undefined;
 let started = false;
@@ -55,7 +87,38 @@ function href(): string | null {
     : `/api/theme/live/theme.css?v=${encodeURIComponent(state.live)}`;
 }
 
+function file(folder: "draft" | "live", name: string | null | undefined, query: string) {
+  return name ? `/api/theme/${folder}/${encodeURIComponent(name)}?${query}` : null;
+}
+
+function assistantOf(): Assistant {
+  if (!started || state.off) return JESS;
+  const live = state.live === null ? null : (state.liveJson ?? {});
+  const version = `v=${encodeURIComponent(state.live ?? "")}`;
+  // The icon is the installed app's: a preview leaves it as it is
+  const icon = file("live", live?.icon, version);
+  if (state.previewUntil !== null) {
+    const draft = state.draftJson;
+    const logo = file("draft", draft.logo, `preview=${previewNonce}`);
+    return { name: draft.name ?? JESS.name, logo, icon };
+  }
+  if (live === null) return JESS;
+  return { name: live.name ?? JESS.name, logo: file("live", live.logo, version), icon };
+}
+
+/** The page's title and icons: the assistant's, or back to the page's own. */
+function renderPage(assistant: Assistant) {
+  document.title = assistant.name;
+  for (const icon of document.querySelectorAll<HTMLLinkElement>(
+    'link[rel="icon"], link[rel="apple-touch-icon"]',
+  )) {
+    icon.dataset.own ??= icon.getAttribute("href") ?? "";
+    icon.setAttribute("href", assistant.icon ?? icon.dataset.own);
+  }
+}
+
 function render() {
+  renderPage(state.assistant);
   const wanted = href();
   let link = document.getElementById(LINK_ID) as HTMLLinkElement | null;
   if (wanted === null) {
@@ -74,6 +137,7 @@ function render() {
 
 function set(next: Partial<ThemeState>) {
   state = { ...state, ...next };
+  state.assistant = assistantOf();
   render();
   for (const listener of listeners) listener();
 }
@@ -88,27 +152,41 @@ export function startTheme(): () => void {
   started = true;
   set({
     live: stored(() => localStorage, LIVE_KEY),
+    liveJson: parsed(stored(() => localStorage, JSON_KEY)),
     off: stored(() => sessionStorage, OFF_KEY) === "1",
   });
   return () => {
     started = false;
     endPreview();
-    render();
+    set({});
   };
 }
 
-/** The live theme's version while it is on, null while it is off or none was kept: what Jess says now. */
-export function setLiveTheme(version: string | null) {
-  store(() => localStorage, LIVE_KEY, version);
-  if (version !== state.live) set({ live: version });
+function parsed(json: string | null): ThemeJson | null {
+  try {
+    return json === null ? null : (JSON.parse(json) as ThemeJson);
+  } catch {
+    return null;
+  }
 }
 
-/** Show the draft in this tab, and go back to before after 15 seconds. */
-export function previewTheme(now: number = Date.now()) {
+/**
+ * The live theme's version and theme.json while it is on, null while it is off or none was kept: what Jess says now.
+ */
+export function setLiveTheme(version: string | null, json: ThemeJson | null = null) {
+  const kept = version === null ? null : JSON.stringify(json ?? {});
+  store(() => localStorage, LIVE_KEY, version);
+  store(() => localStorage, JSON_KEY, kept);
+  if (version !== state.live || kept !== JSON.stringify(state.liveJson))
+    set({ live: version, liveJson: parsed(kept) });
+}
+
+/** Show the draft, and its theme.json's name and logo, in this tab, and go back to before after 15 seconds. */
+export function previewTheme(draft: ThemeJson = {}, now: number = Date.now()) {
   clearTimeout(timer);
   previewNonce = String(now);
   timer = setTimeout(endPreview, PREVIEW_MS);
-  set({ previewUntil: now + PREVIEW_MS });
+  set({ previewUntil: now + PREVIEW_MS, draftJson: draft });
 }
 
 /** Back to before: the live theme if it is on, or Jess's own look. */
@@ -121,7 +199,8 @@ export function endPreview() {
 /** Signed out: the device forgets the theme and its files. */
 export async function forgetTheme() {
   store(() => localStorage, LIVE_KEY, null);
-  set({ live: null, previewUntil: null });
+  store(() => localStorage, JSON_KEY, null);
+  set({ live: null, liveJson: null, previewUntil: null });
   // Not in every browser context, nor in tests
   if ("caches" in globalThis) await caches.delete(THEME_CACHE);
 }
@@ -133,4 +212,9 @@ function subscribe(listener: () => void) {
 
 export function useThemeState(): ThemeState {
   return useSyncExternalStore(subscribe, () => state);
+}
+
+/** Who the assistant is in this tab: Jess, unless the theme shown names it otherwise. */
+export function useAssistant(): Assistant {
+  return useThemeState().assistant;
 }

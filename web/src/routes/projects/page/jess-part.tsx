@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/button";
 import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
+import { useAssistant } from "@/lib/theme";
 import type { Detail } from "../data";
 import { type Reminder, remindersQuery, useTimeWrites } from "../time-writes";
 import { KIND_WORD } from "./more";
@@ -22,9 +23,10 @@ export function JessPart({ item }: { item: Detail }) {
   const writes = useTimeWrites();
   const { data: reminders = [] } = useQuery(remindersQuery(item.id));
   const [failed, setFailed] = useState(false);
+  const { name } = useAssistant();
   const coming = reminders.filter((r) => r.next_at !== null);
   if (!coming.length) return null;
-  const title = `Jess on this ${KIND_WORD[item.preset]}`;
+  const title = `${name} on this ${KIND_WORD[item.preset]}`;
   return (
     <section className="p-section" aria-label={title}>
       <h2>{title}</h2>

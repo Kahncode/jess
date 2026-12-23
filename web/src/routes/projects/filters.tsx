@@ -5,9 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Icon } from "@/components/icon";
 import { spacesQuery } from "@/shell/queries";
+import { useAssistant } from "@/lib/theme";
 import { isProject, type Item, labelsQuery } from "./data";
 import { type Entry, MenuButton } from "./menu";
-import { type FilterName, OPEN, OWNERS, type ProjectsSearch, STATUSES } from "./search";
+import { type FilterName, OPEN, owners, type ProjectsSearch, STATUSES } from "./search";
 
 export interface FilterProps {
   search: ProjectsSearch;
@@ -75,6 +76,7 @@ function Filter({
 function useOptions(space: string | null, items: readonly Item[]): Record<FilterName, Option[]> {
   const { data: spaces = [] } = useQuery(spacesQuery);
   const { data: labels = [] } = useQuery(labelsQuery);
+  const { name } = useAssistant();
   const projects = items.filter(
     (item) =>
       isProject(item) && OPEN.includes(item.status) && (space === null || item.space_id === space),
@@ -83,7 +85,7 @@ function useOptions(space: string | null, items: readonly Item[]): Record<Filter
     space: spaces.map((s) => ({ id: s.id, label: s.name })),
     project: projects.map((p) => ({ id: p.id, label: p.title })),
     label: labels.filter((l) => l.state === "in_use").map((l) => ({ id: l.id, label: l.name })),
-    who: [...OWNERS],
+    who: [...owners(name)],
     status: [...STATUSES],
   };
 }

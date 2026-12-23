@@ -21,6 +21,7 @@ import {
 import { Said, Section } from "@/routes/settings/parts";
 import { useFormat } from "@/shell/format";
 import { useSignedOut } from "@/shell/signed-out";
+import { useAssistant } from "@/lib/theme";
 
 const ADDED: Record<AddResult, string> = {
   added: "Added a passkey.",
@@ -172,10 +173,11 @@ function Passkeys({ devices, say }: { devices: Device[]; say: (text: string) => 
   const { data: passkeys = [] } = useQuery(passkeysQuery);
   const [removing, setRemoving] = useState<Passkey | null>(null);
   const writes = usePasskeyWrites(devices, say);
+  const { name } = useAssistant();
   return (
     <Section
       title="Passkeys"
-      sub="What opens Jess. Removing one also signs out the devices that used it."
+      sub={`What opens ${name}. Removing one also signs out the devices that used it.`}
     >
       <Lines>
         {passkeys.map((passkey) => (

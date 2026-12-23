@@ -41,7 +41,7 @@ _WORDS = {
     "fixed": "fixed",
     "time_box_start": "time box",
     "review_rhythm": "review rhythm",
-    "jess_paused": "Jess paused",
+    "jess_paused": "paused for me",
 }
 _NEVER_EMPTY = {"title", "preset", "status", "owner", "done_kind", "splittable", "fixed", "jess_paused"}
 
