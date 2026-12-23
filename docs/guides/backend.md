@@ -9,8 +9,9 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 | `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), signing in (`jess/access/`: passkeys, setup codes, devices), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
 | `shared/` | The library under the app: settings, logging, request IDs, the event loop. | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
+| `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault and its service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 
-import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each later container (`secrets`, `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
+import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container but `jess` (`secrets` now, `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
 
 The API and the worker are two processes of one image (`jess/Dockerfile`), started by `python -m jess`:
 
@@ -21,6 +22,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess migrate <alembic command>` | the migrations, as the owner account |
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 | `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
+| `python -m jess secrets [create-key\|healthcheck]` | the `secrets` container: its service, its key's one-shot step, its health check ([Secrets](#secrets)) |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
 In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses).
@@ -249,6 +251,18 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 
 - `GET /health`: the process is alive, and which build it is: `{"status": "ok", "version": …, "commit": …}`. It never touches the database. The image sets the version and commit from its build (`APP_VERSION` and `APP_COMMIT`, see [releasing](releasing.md)); elsewhere they come from the config file, and the commit is `unknown`.
 - `GET /ready`: 200 when the database answers and the worker ticked recently, 503 otherwise. The body reports each separately: `{"database": "ok" | "unavailable", "worker": "ok" | "stale" | "unknown", "seconds_since_worker_tick": …}`. It answers within 2 seconds, even when the database hangs.
+
+## Secrets
+
+The `secrets` container holds every credential (tech §1.2, §6.1), in `jess_secrets/`, which never imports `jess`. Its settings are its own (`jess_secrets/settings.py`, `jess_secrets/config/`): run it with `CONFIG_YAML_PATH` naming one of those.
+
+- **The vault** is a SQLite file in `vault/` (`vault.file`). Each value is encrypted with XChaCha20-Poly1305 (PyNaCl), a random nonce each, with the associated data `(vault version, user, connection, secret id, kind)`: a value copied into another row, connection, user or kind fails to decrypt (`jess_secrets/crypto.py`). A key-check row, a known value encrypted with the key, tells a wrong key from damaged data.
+- **The master key** is `config/vault-key/master.key` (`vault.key_file`): 32 bytes in base64, mode `400`. At every start it must be a regular file, not a symlink (opened with `O_NOFOLLOW`), owned by the UID `secrets` runs as, and closed to its group and others; otherwise `secrets` doesn't start (`jess_secrets/key_file.py`).
+- **The key is made once**, by the one-shot `secrets-key` (`python -m jess secrets create-key`), the only container that may write its folder: when there is no key file and the vault holds no encrypted value, the key check included. A vault it can't read counts as holding values. It never replaces a key file.
+- **Can't be opened:** with the key missing or wrong, or the vault damaged, `secrets` still serves: `GET /health` answers `{"status": "ok", "vault": "cannot_open", "reason": "key_missing" | "wrong_key" | "damaged"}` and every other route `503 {"error": "vault_cannot_open", "reason": …}`.
+- **The service** (`jess_secrets/api.py`), on port 8082 of the `secrets` network: `POST /secrets` (`user`, `connection`, `kind`, `value`; answers the new `id`), `PUT /secrets/{id}` (a new `value`, bound as before) and `DELETE /secrets/{id}`. Every route but `GET /health` needs `Authorization: Bearer <token>`, the `secrets_token` Compose secret that only the API, the worker and `secrets` mount (`service.token_file`), and answers 401 otherwise. No route returns a value: `Vault.use` decrypts one for its own user and connection, inside `secrets`, for the broker.
+- **Logs:** requests are logged without their bodies, and a refused body (422) is answered with where and what, never its input. `tests/test_secrets_api.py` checks that no value reaches a log or an answer.
+- `secrets` runs with umask `077`, so the vault is its user's alone.
 
 ## Event loop and Windows
 

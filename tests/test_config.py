@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from jess.settings import JessSettings
+from jess_secrets.settings import SecretsSettings
 
 ROOT = Path(__file__).parents[1]
 BASE = "app_name: test\napp_version: 1.0.0\n"
@@ -37,6 +38,12 @@ def test_every_config_file_loads(path: Path, monkeypatch: pytest.MonkeyPatch) ->
     for secret in ("db_app_password", "db_owner_password"):
         monkeypatch.setenv(f"/run/secrets/{secret}", "password")
     assert path.name.startswith(f"config.{JessSettings.load().app_environment}.")
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "jess_secrets" / "config").glob("*.yaml")), ids=lambda path: path.name)
+def test_every_secrets_config_file_loads(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CONFIG_YAML_PATH", str(path))
+    assert path.name == f"config.{SecretsSettings.load().app_environment}.yaml"
 
 
 def test_environment_variables_win_over_the_file(config: Config, monkeypatch: pytest.MonkeyPatch) -> None:

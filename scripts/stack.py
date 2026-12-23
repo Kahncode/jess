@@ -6,8 +6,8 @@ Run Jess's production Compose stack (deploy/compose.yaml) on this machine, as a 
     uv run scripts/stack.py prepare   # only prepare the folder
 
 The folder (`--root`, default .tmp/jess) stands in for /srv/jess (tech §1.13), set up as the installer will: the
-shared folders with the setgid bit, random passwords in config/secrets/, and config/.env with your own UID and GID,
-so the files Jess writes are yours. An existing password is kept, so the database keeps working; .env is rewritten.
+shared folders with the setgid bit, vault/ and the master key's folder config/vault-key/ for you alone, random
+passwords in config/secrets/, and config/.env with your own UID and GID, so the files Jess writes are yours. An existing password is kept, so the database keeps working; .env is rewritten.
 
 Jess's address (`--address`) is http://localhost:8080 by default: passkeys made there work only from that address, and
 `jess doctor --security` fails on it, as it isn't HTTPS. CI passes an HTTPS one.
@@ -34,9 +34,13 @@ SHARED_MODE = 0o2770
 DB_MODE = 0o711
 CONFIG_MODE = 0o750
 SECRETS_MODE = 0o700
+# The vault and its master key's folder: only `secrets` opens them, as your UID (tech §1.14, §6.1). Its one-shot
+# `secrets-key` writes the key there on the first start
+VAULT_FOLDERS = ("vault", "config/vault-key")
+VAULT_MODE = 0o700
 # The postgres container reads the database passwords as its own user, and only gets the files it mounts: inside
 # config/secrets/ (700), the folder closes them to the other users of the host
-SECRETS = {"db_owner_password": 0o444, "db_app_password": 0o444, "updater_token": 0o400}
+SECRETS = {"db_owner_password": 0o444, "db_app_password": 0o444, "updater_token": 0o400, "secrets_token": 0o400}
 
 
 def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
@@ -44,6 +48,8 @@ def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
     for name, mode in [*((name, SHARED_MODE) for name in SHARED_FOLDERS), ("db", DB_MODE), ("config", CONFIG_MODE)]:
         _folder(root / name, mode)
     _folder(root / "config" / "secrets", SECRETS_MODE)
+    for name in VAULT_FOLDERS:
+        _folder(root / name, VAULT_MODE)
     for name, mode in SECRETS.items():
         path = root / "config" / "secrets" / name
         if not path.exists():

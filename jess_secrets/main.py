@@ -1,0 +1,95 @@
+"""
+`python -m jess secrets [serve | create-key | healthcheck]`: the commands of the `secrets` container.
+
+- `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
+  checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
+  it serves in the "vault can't be opened" mode, which `/health` reports, so Jess starts without its secrets
+  (tech §2.8, level 4).
+- `create-key`: the one-shot step before `serve`, the only one that mounts the key's folder read-write. It writes a
+  new master key when there is none and the vault holds no encrypted value: on the first start only. When values
+  exist and the key is missing, it never writes one, so a lost key can't silently orphan the vault (tech §6.1).
+- `healthcheck`: exit 0 when `/health` answers on the service's port, the container's health check.
+"""
+
+import urllib.request
+from pathlib import Path
+
+from pydantic import SecretStr
+
+from jess_secrets.crypto import new_key
+from jess_secrets.key_file import KeyFileError, read_key, write_key
+from jess_secrets.settings import SecretsSettings
+from jess_secrets.vault import State, Vault, has_encrypted_values
+from shared.core.logging import configure_logging, get_logger
+
+_HEALTH_TIMEOUT_SECONDS = 3
+
+
+def main(command: str) -> int:
+    settings = SecretsSettings.load()
+    if command == "healthcheck":
+        return healthcheck(settings)
+    configure_logging(settings)
+    if command == "create-key":
+        return create_key(settings)
+    return serve(settings)
+
+
+def create_key(settings: SecretsSettings) -> int:
+    log = get_logger()
+    path = settings.vault.key_file
+    try:
+        if read_key(path) is not None:
+            log.info("The vault's key file is in place", key_file=str(path))
+            return 0
+    except KeyFileError as error:
+        log.error("The vault's key file fails its checks", problem=str(error))  # noqa: TRY400 - no traceback needed
+        return 1
+    if has_encrypted_values(settings.vault.file):
+        # Not a failure of this step: `secrets` starts and says the vault can't be opened
+        log.error("The vault holds encrypted values and its key is missing: no new key is made", key_file=str(path))
+        return 0
+    write_key(path, new_key())
+    log.info("Made the vault's master key: save it in the recovery kit", key_file=str(path))
+    return 0
+
+
+def serve(settings: SecretsSettings) -> int:
+    import uvicorn  # noqa: PLC0415 - only `serve` runs it
+
+    from jess_secrets.api import create_app  # noqa: PLC0415
+    from shared.core.event_loop import UVICORN_LOOP  # noqa: PLC0415
+
+    log = get_logger()
+    try:
+        key = read_key(settings.vault.key_file)
+    except KeyFileError as error:
+        log.error("The vault's key file fails its checks: secrets won't start", problem=str(error))  # noqa: TRY400
+        return 1
+    token = _service_token(settings.service.token_file)
+    if token is None:
+        log.error("No service credential: secrets won't start", token_file=str(settings.service.token_file))
+        return 1
+    vault = Vault.open(settings.vault.file, key)
+    if vault.state is not State.OPEN:
+        log.error("The vault can't be opened: secrets runs without it", reason=vault.state)
+    service = settings.service
+    uvicorn.run(create_app(vault, token), host=service.host, port=service.port, loop=UVICORN_LOOP, log_config=None)
+    return 0
+
+
+def _service_token(path: Path) -> SecretStr | None:
+    try:
+        token = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return SecretStr(token) if token else None
+
+
+def healthcheck(settings: SecretsSettings) -> int:
+    url = f"http://127.0.0.1:{settings.service.port}/health"
+    try:
+        with urllib.request.urlopen(url, timeout=_HEALTH_TIMEOUT_SECONDS) as response:
+            return 0 if response.status == 200 else 1  # noqa: PLR2004
+    except OSError:
+        return 1

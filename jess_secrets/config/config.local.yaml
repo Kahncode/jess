@@ -1,0 +1,13 @@
+# Development on your machine, in the folder `uv run scripts/stack.py prepare` sets up. Create the key once with
+# `python -m jess secrets create-key`, then serve with `python -m jess secrets`, both with CONFIG_YAML_PATH set to this
+app_name: "Jess secrets"
+app_version: "0.0.0+local"
+app_environment: "local"
+log_level: "debug"
+
+vault:
+  file: ".tmp/jess/vault/vault.db"
+  key_file: ".tmp/jess/config/vault-key/master.key"
+
+service:
+  token_file: ".tmp/jess/config/secrets/secrets_token"

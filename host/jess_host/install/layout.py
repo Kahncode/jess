@@ -32,25 +32,31 @@ class Spec:
 
 
 # The instance's folder: the jess user's, entered by its group. Shared folders are setgid and closed to others; db/
-# is PostgreSQL's, and only created here, never changed. config/secrets/ and updates/ (the updater's state, staged
-# releases and snapshots, which hold the database and the secrets) are root's alone
+# is PostgreSQL's, and only created here, never changed. vault/ and config/vault-key/, where `secrets` writes the
+# vault's master key on its first start, are the jess user's alone: only `secrets` mounts them (tech §6.1).
+# config/secrets/ and updates/ (the updater's state, staged releases and snapshots, which hold the database and the
+# secrets) are root's alone
 FOLDERS = (
     Spec(".", USER, GROUP, 0o750),
     Spec("data", USER, GROUP, 0o2770),
     Spec("backups", USER, GROUP, 0o2770),
     Spec("workspaces", USER, GROUP, 0o2770),
+    Spec("vault", USER, GROUP, 0o700),
     Spec("db", POSTGRES_ID, POSTGRES_ID, 0o700, create_only=True),
     Spec("config", ROOT, GROUP, 0o750),
+    Spec("config/vault-key", USER, GROUP, 0o700),
     Spec("config/secrets", ROOT, ROOT, 0o700),
     Spec("updates", ROOT, ROOT, 0o700),
 )
 # Compose mounts each secret file into the containers that need it, with the file's own owner and mode. PostgreSQL
 # reads both passwords as its own user, the migrations and the API as jess: the folder above closes them to everyone
-# else on the server. The updater token is read by the API alone
+# else on the server. The updater token is read by the API alone; the service credential by the API, the worker and
+# `secrets`
 SECRETS = (
     Spec("config/secrets/db_owner_password", ROOT, ROOT, 0o444),
     Spec("config/secrets/db_app_password", ROOT, ROOT, 0o444),
     Spec("config/secrets/updater_token", USER, GROUP, 0o400),
+    Spec("config/secrets/secrets_token", USER, GROUP, 0o400),
 )
 ENV_FILE = "config/.env"
 ENV_MODE = 0o640

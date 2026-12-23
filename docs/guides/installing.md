@@ -100,13 +100,16 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/` | `root:root` | `700` | |
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
+| `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
+| `vault/` | `jess:jess` | `700` | the vault's encrypted store, mounted into `secrets` alone (tech §6.1) |
+| `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which `secrets` writes on its first start and reads at every start; mounted into `secrets` alone, read-only |
 | `/opt/jess/<version>/` | `root:root` | `755` | the host tools: `source/` and `venv/`; uv's Pythons in `/opt/jess/python/` |
 | `/usr/local/bin/jess` | | | a link to `/opt/jess/<version>/venv/bin/jess` |
 | `updates/` | `root:root` | `700` | the updater's: its state, the staged releases and the snapshots, which hold the database and the secrets |
 | `status.json` | `root:jess` | `640` | written by the updater: the release, the last update, the recent events and, after a failed rollback, how to recover |
 | `/etc/systemd/system/jess-update.service`, `jess-update.timer` | `root:root` | `644` | the updater, at every boot and on its timer |
 
-The vault, Syncthing and the backups come in later milestones.
+Syncthing and the backups come in later milestones.
 
 ## Running it again
 

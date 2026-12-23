@@ -12,7 +12,7 @@ from jess_host.install.run import Options, Session, install
 
 ROOT = Path("/srv/jess é")
 VERSION = "0.2.0"
-SECRETS = ("db_owner_password", "db_app_password", "updater_token")
+SECRETS = ("db_owner_password", "db_app_password", "updater_token", "secrets_token")
 
 
 @dataclass
@@ -82,14 +82,27 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
     jess = 990
     assert {
         name: machine.folders[ROOT / name]
-        for name in (".", "data", "backups", "workspaces", "db", "config", "config/secrets", "updates")
+        for name in (
+            ".",
+            "data",
+            "backups",
+            "workspaces",
+            "vault",
+            "db",
+            "config",
+            "config/vault-key",
+            "config/secrets",
+            "updates",
+        )
     } == {
         ".": (jess, jess, 0o750),
         "data": (jess, jess, 0o2770),
         "backups": (jess, jess, 0o2770),
         "workspaces": (jess, jess, 0o2770),
+        "vault": (jess, jess, 0o700),
         "db": (999, 999, 0o700),
         "config": (0, jess, 0o750),
+        "config/vault-key": (jess, jess, 0o700),
         "config/secrets": (0, 0, 0o700),
         "updates": (0, 0, 0o700),
     }
@@ -98,6 +111,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "db_owner_password": (0, 0o444),
         "db_app_password": (0, 0o444),
         "updater_token": (jess, 0o400),
+        "secrets_token": (jess, 0o400),
     }
     assert all(len(file.content) >= 16 for file in secrets.values())
     env = parse_env_file(machine.files[ROOT / "config" / ".env"].content.decode())
