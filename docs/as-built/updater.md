@@ -1,6 +1,6 @@
 # Updater
 
-What `jess update` and `jess status` do today. The target: [tech §1.10, §1.14, §1.18](../spec/technical/01-backbone.md), [D40 and D41](../spec/decisions.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
+What `jess update`, `jess status` and `jess layout` do today. The target: [tech §1.10, §1.14, §1.18](../spec/technical/01-backbone.md), [D40 and D41](../spec/decisions.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
 
 ## When it runs
 
@@ -26,7 +26,7 @@ The vault and the data repository aren't in the snapshot yet (M3); no snapshot h
 
 ## Folders and secrets
 
-What an instance's folder needs is one list, `layout.changes` in [layout.py](../../host/jess_host/install/layout.py): the `jess` account, `FOLDERS` and `SECRETS`. `jess install` applies it, and so does `jess layout`, which an update runs from the new release's host tools: the running ones don't know what the new release adds. So a folder or a secret added to that list reaches new and existing servers alike, and nothing else has to change. `tests/test_compose.py` fails when `deploy/compose.yaml` mounts a folder or a secret of the instance that isn't in it.
+What an instance's folder needs is one list, `layout.changes` in [layout.py](../../host/jess_host/install/layout.py): the `jess` account, `FOLDERS` and `SECRETS`. `jess install` applies it, and so does `jess layout`, which an update runs from the new release's host tools: the running ones don't know what the new release adds. So a folder or a secret added to that list reaches new and existing servers alike. The development stack has its own list, in [scripts/stack.py](../../scripts/stack.py), to change with it. `tests/test_compose.py` fails when `deploy/compose.yaml` mounts a folder or a secret of the instance that isn't in it.
 
 - `jess layout [--root /srv/jess]` prints one line per change and exits 0, or 1 with the reason. The previous release's updater calls it, so its name, `--root` and exit codes don't change.
 - An existing secret keeps its value, and what is inside a folder is never touched. A secret appears whole or not at all, so an interruption never leaves an empty one. Running it again changes nothing more.

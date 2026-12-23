@@ -130,7 +130,7 @@ The instance updates itself: `jess-update.timer` runs `jess update --scheduled` 
 - `sudo journalctl -t jess-update` shows every update, rollback, repair and failure.
 - After a failed rollback, fix what `jess status` and the journal show, then run `sudo jess update --rollback`.
 
-How an update goes, and what it keeps: the [updater as built](../as-built/updater.md).
+An update also creates the folders and secrets the new release adds to [the list above](#what-it-writes), so there is nothing to run by hand. How an update goes, and what it keeps: the [updater as built](../as-built/updater.md).
 
 ## Options
 
