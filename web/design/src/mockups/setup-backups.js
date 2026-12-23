@@ -5,7 +5,7 @@
   const no = (text, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot failed"></span><span>${text}${J.note(sub)}</span></span></div>`;
   const secret = (label, saved, hint) => `<div class="secret grid gap-1"><span class="label">${label}</span><span class="field secret">${icon('lock')}<span style="flex:1">Saved ${saved}</span><button class="btn sm">Replace</button></span><span class="small muted">${hint}</span></div>`;
   const facts = rows => `<dl class="j-facts" data-from="setup">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
-  const command = (cmd, sub) => `<pre class="j-code">${cmd}</pre><p class="muted">${sub}</p>`;
+  const command = (cmd, sub) => `${J.code(cmd)}<p class="muted">${sub}</p>`;
   const kit = J.section('Recovery kit', `<p data-from="setup">Version <span class="num">3</span>, from Sat 12/12. You checked its code the same day.</p>${command('sudo jess recovery-kit', 'Run this on your server to see it again. It never comes through this app: it holds the key to your vault.')}`);
 
   const working = () => `<div class="j-two"><div class="j-page">
@@ -18,13 +18,16 @@
     ${J.section('If you lose the server', command('sudo jess restore', 'On a new server, with your recovery kit. You are back in about an hour, with up to an hour of changes lost.'))}</div></div>`;
 
   const field = (label, value, placeholder) => J.field(label, value, placeholder);
-  const how = `<p class="small">${J.link('How to make one at Cloudflare R2')} · ${J.link('At Backblaze B2')}</p>`;
-  const form = filled => `${field('Address', filled ? 'storage.example.com' : '', 'From your storage provider')}${field('Bucket', filled ? 'jess-backups' : '', 'Its name')}${field('Key ID', filled ? 'K004a1b2c3' : '', 'Allowed to use this bucket only')}
-    <label class="j-sec" style="gap:4px"><span class="label">Key secret</span><span class="field secret">${icon('lock')}<input type="password" ${filled ? 'value="xxxxxxxxxxxxxxxx"' : ''} aria-label="Key secret"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>
-    ${field('Warn me at', '5 GB')}`;
+  const { step, secret: typed, help } = J.guide;
+  /* One guide per provider, with its own pages. Another S3 bucket gets the same steps, without the links. */
+  const guide = refused => `<div class="j-page"><div>${J.seg(['Cloudflare R2', 'Backblaze B2', 'Another'], 'Cloudflare R2')}</div>
+    ${step(1, 'Make a private bucket', '', `Make it in ${J.out('Cloudflare, R2')}. Add a lock rule of 30 days, so nobody can delete a recent backup. Leave out any rule that deletes old files.`)}
+    ${step(2, 'Make a key for this bucket only', '', `Make it in ${J.out('Cloudflare, R2 API tokens')}. It may read and write there, and nowhere else.`)}
+    ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn ${refused ? 'primary' : ''}">Test the bucket</button></div>`)}
+    ${help()}</div>`;
   const setUp = refused => `<div class="j-two"><div class="j-page">
-    ${J.section('Where should backups go?', `${how}${form(true)}<div><button class="btn ${refused ? 'primary' : ''}">Test the bucket</button></div>`, 'A storage bucket you own, at another company than your server. Give it a lock rule of 30 days first, so nobody can delete a recent backup.')}</div>
-    <div class="j-page">${J.section('The test', J.from('fixed', J.lines([ok('I can write and read it'), refused ? no('Deleting worked', 'So the bucket is not locked. Add the lock rule, then test again.') : ok('Deleting is refused', 'It is locked'), ok('Nothing deletes old backups', 'No expiry rule')])))}
+    ${J.section('Where should backups go?', guide(refused), 'A storage bucket you own, at another company than your server.')}</div>
+    <div class="j-page">${J.section('The test', J.from('fixed', J.lines([ok('I can write and read it'), refused ? no('Deleting worked', 'So the bucket is not locked. Add the lock rule of step 1, then test again.') : ok('Deleting is refused', 'It is locked'), ok('Nothing deletes old backups', 'No expiry rule')])))}
     ${refused ? '' : J.section('Then save your new kit', `${command('sudo jess recovery-kit', 'It now holds the bucket key too. Run this on your server and keep it in your password manager.')}${J.field('Check code, from the last line', '', '6 letters')}<div><button class="btn primary">Check the code</button></div>`)}</div></div>`;
 
   const goBack = () => `<div class="j-page" style="max-width:640px">${J.back('Backups', 'settings:Backups')}

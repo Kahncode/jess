@@ -104,11 +104,6 @@ export function Warning({ children }: { children: ReactNode }) {
   );
 }
 
-/** A command to run on the server, as it is typed. */
-export function Command({ children }: { children: string }) {
-  return <pre className="command">{children}</pre>;
-}
-
 /** Rows one under the other, each with a line between. */
 export function Lines({ children }: { children: ReactNode }) {
   return <div className="lines">{children}</div>;

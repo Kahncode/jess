@@ -8,7 +8,7 @@
     J.line('Start again from the server', 'When no device has a passkey for Jess any more', `<button class="btn sm" data-go="signin:With a code">${icon('right')}Use a code</button>`),
   ])}</div>`;
   const code = note => say('Type the code from your server', 'Run this on the server. It prints a code that works once, for 15 minutes.')
-    + `<pre class="j-code">jess setup-code</pre>${note}<div class="card">${J.field('Setup code', '', 'Like 4F7K-29QM')}<p class="small muted">Then this device gets a new passkey. Nothing else in Jess changes.</p></div>
+    + `${J.code('jess setup-code')}${note}<div class="card">${J.field('Setup code', '', 'Like 4F7K-29QM')}<p class="small muted">Then this device gets a new passkey. Nothing else in Jess changes.</p></div>
       <div class="j-end">${use('Create a passkey')}<span class="grow"></span>${J.link('Back', 'signin:Sign in')}</div>`;
   const STATES = {
     'Sign in': say('Sign in', 'With your fingerprint, your face or your device code.') + `<div class="j-end">${use('Use your passkey')}</div>${other}`,

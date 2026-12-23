@@ -94,7 +94,6 @@
 .j-tree summary { font-weight: 500; }
 .j-tree details .j-row { padding-left: 34px; }
 .app .j-tree .j-row { min-height: 32px; padding-block: 4px; }
-.j-code { font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; overflow: auto; white-space: pre; margin: 0; }
 .j-md { display: grid; gap: 12px; max-width: 68ch; }
 .j-set { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: 711px; }
 .j-set > .j-nav { padding: 24px 14px; border-right: 1px solid var(--line); align-content: start; }

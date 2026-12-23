@@ -14,8 +14,16 @@
   };
   const kit = {
     html: say('Save your recovery kit', "If you ever lose the server, this file brings everything back. Without it, your saved connections and keys can't be opened again, not even by me.")
-      + `<div class="card"><div class="j-sec" style="gap:8px"><span class="label">On your server, run</span><pre class="j-code">sudo jess recovery-kit</pre><p class="small muted">It shows the kit there, never here: it holds the key to your vault. Keep it in your password manager.</p></div>${J.field('Check code, from the last line of the kit', '', '6 letters')}</div>`,
+      + `<div class="card"><div class="j-sec" style="gap:8px"><span class="label">On your server, run</span>${J.code('sudo jess recovery-kit')}<p class="small muted">It shows the kit there, never here: it holds the key to your vault. Keep it in your password manager.</p></div>${J.field('Check code, from the last line of the kit', '', '6 letters')}</div>`,
     go: 'Check the code', skip: 'Later', skipNote: "It stays in your Inbox until it's done.",
+  };
+  const { step, secret } = J.guide;
+  const models = {
+    html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
+      + step(1, 'Make a key at OpenRouter', '', `Add a little ${J.out('credit')}, then make a key in ${J.out('Keys')}. Which companies may see your data is in its ${J.out('privacy settings')}.`)
+      + step(2, 'Bring it here', secret('Key'))
+      + `<div class="card">${J.lines([J.line('Spending limit', 'For my models and searches. I stop when it is reached.', '<button class="btn sm num">€30 a month</button>'), J.line('Models', "Picked from today's list, with prices", '<button class="btn sm">Review</button>')])}</div>`,
+    go: 'Check the key', skipNote: "Until then I can't talk, or sort what you tell me.",
   };
   const help = {
     html: say('What should I help with?', 'Work and personal life share one plan, and keep their own accounts and rules.')
@@ -38,7 +46,7 @@
   const works = { html: say('Your calendars are in', 'From now on I plan around them.') + J.google.tested + J.google.calendars, go: 'Continue', skip: 'Add another account', skipTo: 'Set up Google', back: 'Set up Google' };
   window.J_PARTS = { 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
   window.J_STEPS = [
-    ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
+    ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['Models', models], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
   ];
   window.J_SETUP = { say, choice };
 })();

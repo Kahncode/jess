@@ -26,7 +26,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 - **Workspace accounts:** an Internal app in that Workspace's own Cloud project. An admin may have to allow it.
 - **Web clients**, redirecting to Jess's `ts.net` address. Google accepts it although it isn't public.
 - **Permissions are asked for when a feature needs them:** calendars and contacts first, mail when you turn it on. You can untick some at Google, so Jess compares what was granted with what it asked for, and names what won't work.
-- Setup walks you through it once per account, with screenshots, and ends with test calls. A Google API that isn't switched on in the project (`SERVICE_DISABLED`) is told apart from a refusal, with a link that opens the right page in the right project.
+- Setup is a guide (§5.6), once per account, and ends with test calls. A Google API that isn't switched on in the project (`SERVICE_DISABLED`) is told apart from a refusal, with a link that opens the right page in the right project.
 
 **Maps key:** places and routes need an API key of the user's own, from a Google project with billing turned on. It is optional, kept in the vault, and usable only for the Maps hosts. Without it, an address is kept as typed and no travel time is worked out.
 
@@ -90,3 +90,12 @@ Built in, because the product depends on it [features §18b], and reached throug
 - **No CAPTCHA solving** [features §18b]: providers' automatic solving is turned off. A CAPTCHA means a human must do the step; solving services break most sites' terms, and Jess logs in as you, so flagged bot behaviour could restrict your real accounts.
 - **Handoff to you:** Jess pauses and sends a "Needs you" notification ("Site X wants a human check, 1 step"). Tapping opens the **live view** of the paused session in the Jess app, streamed over the tailnet (or the provider's live-view link). You do the step and tap Done; Jess continues. **Fallback:** Jess prepares everything (link, filled details, what to click), you do the step on your own device and tap Done.
 - Website logins are filled by `secrets`, matched to the exact page origin, never seen by the model; the model only gets the page after entry, with the values masked [features §18].
+
+### 5.6 Setup guides
+Everything you set up outside Jess uses one guide (D70) [features §18c].
+- **A guide is a typed definition in the code**, fixed in the release: its steps, each with a title, a line, a link, the values to copy and the fields to fill, then its test. A link or value may be computed (Jess's own address, the page in the right Google project).
+- **The test returns typed results, never text from the provider.** Each failure names the step that fixes it. A guide with no test says so in code.
+- **One component draws every guide**, in onboarding and in Settings. A test fails when a guide holds an image, or when a screen links to instructions in a code host.
+- **Help me with this** opens an ordinary chat. Code gives it the guide's definition, the current step, the last test's typed results and the values that aren't secret. It has one extra tool: run this guide's test again. The secret fields stay in the guide, so a key never passes through the chat; a pasted one is caught [features §18b].
+- A screenshot you send there is outside content: it taints the chat (§1.3), which can still explain and test, both without effects.
+- The button is shown only when the `chat` role has a working model.

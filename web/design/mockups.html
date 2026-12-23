@@ -172,7 +172,11 @@ h3 { font-size: 17px; line-height: 24px; }
 .card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
 .warning { display: flex; gap: 10px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-soon) 50%, transparent); border-radius: var(--radius); background: color-mix(in oklab, var(--status-soon) 15%, var(--paper-raised)); }
 .warning .icon { margin-top: 4px; }
-.command { font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; overflow: auto; white-space: pre; margin: 0; }
+.command { font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 52px 14px 16px; overflow: auto; white-space: pre; margin: 0; }
+.command.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.command-box { position: relative; min-width: 0; }
+.command-box .copy { position: absolute; top: 5px; right: 5px; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius); background: var(--paper-sunken); color: var(--ink-muted); cursor: pointer; }
+.command-box .copy:hover { color: var(--ink); }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); min-height: var(--control); }
 .lines > .line:first-child { border-top: 0; }
 .floating { box-shadow: var(--shadow-popover); }
@@ -516,7 +520,6 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .j-tree summary { font-weight: 500; }
 .j-tree details .j-row { padding-left: 34px; }
 .app .j-tree .j-row { min-height: 32px; padding-block: 4px; }
-.j-code { font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; overflow: auto; white-space: pre; margin: 0; }
 .j-md { display: grid; gap: 12px; max-width: 68ch; }
 .j-set { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: 711px; }
 .j-set > .j-nav { padding: 24px 14px; border-right: 1px solid var(--line); align-content: start; }
@@ -928,6 +931,7 @@ a.btn { text-decoration: none; }
 <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
 <symbol id="install" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="12" rx="2"/><path d="M12 2v13M8 11l4 4 4-4"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H3V5a2 2 0 0 1 2-2h10v2"/></symbol>
 <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h12M17 8l4 4-4 4"/></symbol>
 </defs></svg>
 <div class="mock-page">
@@ -1558,7 +1562,7 @@ DAILY.INBOX = (() => {
 
   /** The kit is written on the server only (D62): the card shows the command and takes the check code. */
   const kit = `<div class="card decision"><div data-from="fixed"><h3>Save your recovery kit</h3><p class="muted">Without it, your saved connections and keys can't be restored if the server is lost.</p></div>
-    <pre class="j-code">sudo jess recovery-kit</pre><p class="small muted">Run it on your server, keep the kit in your password manager, then type the code from its last line.</p>
+    ${J.code('sudo jess recovery-kit')}<p class="small muted">Run it on your server, keep the kit in your password manager, then type the code from its last line.</p>
     <label class="d-change" style="gap:4px"><span class="label">Check code</span><div class="d-add"><div class="field"><input placeholder="6 letters" aria-label="Check code"></div><button class="btn primary" data-answer="Check the code">Check the code</button></div></label></div>`;
   const failed = `<div class="card"><div class="row"><span class="dot failed"></span><h3>Backups to your bucket failed twice</h3></div><p data-from="fixed">The bucket refuses my key since 11:00. Backups on this server go on. If the server were lost now, you'd lose what changed since 10:00.</p><div class="row"><button class="btn" data-answer="Try it now">Try it now</button><button class="btn" data-go="settings:Backups">Replace the key</button></div></div>`;
   const prune = approvalCard({
@@ -1989,6 +1993,10 @@ DAILY.INBOX = (() => {
 const J = (() => {
   const link = (text, go) => `<button class="j-link" ${go ? `data-go="${go}"` : ''}>${text}</button>`;
   const back = (text, go) => `<button class="j-link j-back" data-go="${go}">${icon('left')}${text}</button>`;
+  /* Text to take elsewhere as it is, with Copy in its corner: the app's Command. */
+  const code = (text, { wrap = false, attrs = '' } = {}) => `<div class="command-box" ${attrs}><pre class="command ${wrap ? 'wrap' : ''}">${text}</pre><button class="copy" aria-label="Copy" title="Copy">${icon('copy')}</button></div>`;
+  /* A page on someone else's site: a link in the sentence that needs it, never a button of its own. */
+  const out = text => `<a class="j-link" href="#" onclick="return false">${text}</a>`;
   const note = text => `<br><span class="small muted">${text}</span>`;
   const line = (main, sub = '', right = '', wrap = false) => `<div class="j-line ${wrap ? 'wrap' : ''}"><span>${main}${sub ? note(sub) : ''}</span><span class="row">${right}</span></div>`;
   const lines = rows => `<div class="j-lines">${rows.join('')}</div>`;
@@ -2056,7 +2064,29 @@ const J = (() => {
     event.target.closest('[data-scope]').querySelectorAll('[data-word]').forEach(r => { r.hidden = !r.dataset.word.toLowerCase().includes(words); });
   });
   const pages = {};
-  return { applyFilters, from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
+  return { code, out, applyFilters, from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
+})();
+</script>
+<script>
+// The setup guide: how every screen helps with something done outside Jess (features §18c). Numbered steps, each with one
+// action and a link to the exact page in its sentence, then a test. "Help me with this" opens a chat beside it that knows the guide and the step.
+J.guide = (() => {
+  const step = (n, title, body = '', sub = '') => `<section class="j-sec"><div><h3><span class="num">${n}.</span> ${title}</h3>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${body}</section>`;
+  const secret = (label, value = '') => `<label class="j-sec" style="gap:4px"><span class="label">${label}</span><span class="field secret">${icon('lock')}<input type="password" ${value ? `value="${value}"` : ''} aria-label="${label}"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>`;
+  const help = go => `<p class="small">Stuck, or does the page look different? ${J.link('Help me with this', go)}</p>`;
+
+  /* A chat like any other. It has the guide, the step and the last test; never a key. */
+  const says = html => `<div class="d-says" data-from="jess">${html}</div>`;
+  const chat = back => `<section class="j-sec"><div class="row"><h3 class="grow">Help with this</h3>${J.link('Close', back)}</div>
+    <div class="me">There is no "Web application" on this page.</div>
+    ${says('<p>You are on step 1. Google asks for the kind of app before it shows that choice. Go back one page and look for a list of client types.</p><p>If you don\'t see one, send me a screenshot. Hide any code in it first.</p>')}
+    <div class="me">Found it. I signed in, but it says something is missing.</div>
+    ${says('<p>I tested again. Contacts are still off in your Google app, which is step 3. Turn them on there, wait a minute, and I can test once more.</p><button class="btn sm">Test again</button>')}
+    <div class="add"><div class="field"><input aria-label="Your message" placeholder="What do you see?">${icon('mic')}</div><button class="btn">Send</button></div>
+    <p class="small muted">Keys go in the guide's own fields, never here.</p></section>`;
+  /** On the phone the chat covers the guide; Close brings the guide back. */
+  const withHelp = (guide, back, phone) => (phone ? chat(back) : `<div class="j-two"><div class="j-page">${guide}</div>${chat(back)}</div>`);
+  return { step, secret, help, withHelp };
 })();
 </script>
 <script>
@@ -2310,7 +2340,7 @@ J.brain = (() => {
   const sides = f => (f.raw ? `<span class="seg" data-from="fixed"><button data-face="page" aria-pressed="true">${isScript(f) ? 'What it does' : 'Page'}</button><button data-face="raw" aria-pressed="false">${isScript(f) ? 'Code' : 'File'}</button></span>` : '');
   const links = f => (f.links && f.links.length ? `<div class="j-group" data-from="setup" style="margin:0 -10px"><span class="label">Linked</span>${f.links.map(id => `<button class="j-row" data-show="${id}"><span>${FILES[id].name}${J.note(FILES[id].path || 'Always in mind')}</span></button>`).join('')}</div>` : '');
   const doc = f => `<div class="j-head" style="align-items:start"><div><p class="small muted">${f.path || 'Always in mind'}</p><h1>${f.name}</h1><p class="small muted">${f.kind}</p></div><div class="row">${sides(f)}<button class="btn">${icon('edit')}Edit</button><button class="btn">${icon('history')}History</button></div></div>
-    <div class="j-aside"><div><div class="j-page" data-side="page">${f.page}</div>${f.raw ? `<pre class="j-code" data-side="raw" hidden>${f.raw}</pre>` : ''}</div>
+    <div class="j-aside"><div><div class="j-page" data-side="page">${f.page}</div>${f.raw ? J.code(f.raw, { attrs: 'data-side="raw" hidden' }) : ''}</div>
     <div class="j-page" style="gap:16px">${links(f)}<p class="small muted">Something wrong? Change it here, or tell me. These files are also on your laptop, as Markdown.</p></div></div>`;
 
   const HITS = [['bank', 'Offered <b>3.1%</b> fixed for ten years'], ['call', '"<b>3.1</b> for ten years, but only until the end of January"'], ['taxes', 'Keep the offer from <b>the bank</b>']];
@@ -3108,34 +3138,34 @@ const Plan = (() => {
 (() => {
   const ok = (text, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot done"></span><span>${text}${J.note(sub)}</span></span></div>`;
   const no = (text, sub, action) => `<div class="j-line wrap"><span class="row" style="flex-wrap:nowrap"><span class="dot failed"></span><span>${text}${J.note(sub)}</span></span><span class="row">${action}</span></div>`;
-  const openPage = `<div><button class="btn">${icon('external')}Open the page at Google</button></div>`;
-  const step = (n, title, body, sub = '') => `<section class="j-sec"><div><h3><span class="num">${n}.</span> ${title}</h3>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${body}</section>`;
+  const { step, secret, help, withHelp } = J.guide, { code, out } = J;
+  const address = code('https://jess.example.ts.net/oauth/google/callback');
   const kind = (name, sub, on, go) => `<button class="opt" aria-pressed="${on}" data-go="${go}"><i></i><span>${name}${J.note(sub)}</span></button>`;
-  const secret = `<label class="j-sec" style="gap:4px"><span class="label">Client secret</span><span class="field secret">${icon('lock')}<input type="password" aria-label="Client secret"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>`;
-  const address = `<pre class="j-code">https://jess.example.ts.net/oauth/google/callback</pre><p class="small">${J.link('Copy the address')} · ${J.link('Show me with pictures')}</p>`;
 
   const MAKE = {
-    personal: ['Make your own Google app', 'Sign in there with the account you want to connect. Choose Web application, add the address below, then continue. Only that account can use it, so Google has nothing to review.'],
-    work: ['Make an app inside your organization', 'Sign in there with your work account. Make an Internal app, then a Web application client with the address below. Your admin may have to allow it.'],
+    personal: ['Make your own Google app', `Open ${out('Google, Create a client')}, signed in with the account you want to connect. Choose Web application and add this address. Only that account can use it, so Google has nothing to review.`],
+    work: ['Make an app inside your organization', `Open ${out('Google, Create a client')}, signed in with your work account. Make an Internal app, then a Web application client with this address. Your admin may have to allow it.`],
   };
   /** The four things to do at Google. `states` are the two states the kind of account switches between. */
   const guide = (which, states) => `<div class="opts" data-from="fixed">${kind('A personal account', 'It ends in gmail.com, or nobody manages it for you', which === 'personal', states[0])}${kind('A work or school account', 'An organization manages it', which === 'work', states[1])}</div>
-    ${step(1, MAKE[which][0], address + openPage, MAKE[which][1])}
-    ${step(2, 'Bring me its two codes', `${J.field('Client ID', '', 'Ends in apps.googleusercontent.com')}${secret}`, 'Google shows the secret only once.')}
-    ${step(3, 'Turn on calendars and contacts', openPage, 'New Google apps start with everything off. The page opens in the right project once I have the client ID.')}
-    ${step(4, 'Sign in', '', 'Leave every box ticked. I ask for calendars and contacts only. Mail can wait until you want it.')}`;
+    ${step(1, MAKE[which][0], address, MAKE[which][1])}
+    ${step(2, 'Bring me its two codes', `${J.field('Client ID', '', 'Ends in apps.googleusercontent.com')}${secret('Client secret')}`, 'Google shows the secret only once.')}
+    ${step(3, 'Turn on calendars and contacts', '', `Turn on ${out('Google Calendar API')} and ${out('People API')}, which is your contacts. New Google apps start with everything off.`)}
+    ${step(4, 'Sign in', '', 'Leave every box ticked. I ask for calendars and contacts only. Mail can wait until you want it.')}
+    ${help(which === 'personal' ? 'settings:Connect Google, with help' : '')}`;
 
   const calendar = (color, name, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span aria-hidden="true" style="width:12px;height:12px;flex:none;border-radius:4px;background:${color}"></span><span>${name}${sub ? J.note(sub) : ''}</span></span></div>`;
   const calendars = J.section('Calendars', J.from('setup', J.lines([calendar('#0b8043', 'Personal', 'Your main one. Travel time goes here'), calendar('#8e24aa', 'Family', 'Shared with you'), calendar('#039be5', 'Public holidays'), calendar('var(--accent)', 'Jess', 'Mine, for your planned tasks')])), 'All of them count when I plan. The colors are the ones you set in Google.');
   const tested = J.section('It works', J.from('fixed', J.lines([ok('I can read your calendars', '3 calendars, 212 events in the next 12 months'), ok('I can write to the Jess calendar', 'I created it, added an event and removed it'), ok('I can add travel time', 'In your main calendar, marked busy'), ok('I can read your contacts', 'Read only')])));
-  const missing = J.section('Two things are missing', J.from('fixed', J.lines([no('Contacts are off in your Google app', "I can't find people's addresses until they are on. Google can take a few minutes.", `<button class="btn">${icon('external')}Open the page at Google</button>`), no("I can't add travel time", 'That box was left unticked when you signed in. Everything else works without it.', '<button class="btn">Sign in again</button>'), ok('I can read your calendars', '3 calendars, 212 events in the next 12 months'), ok('I can write to the Jess calendar', 'I created it, added an event and removed it')])));
-  const blocked = `${J.section("Your organization doesn't allow it yet", `<p class="muted">Google refused the sign-in because of a rule your admin set. Send them this, then try again.</p><div class="card"><p>Please allow this app under Security, API controls, App access control:</p><pre class="j-code">000000000000-example.apps.googleusercontent.com</pre><p class="small">It reads calendars and contacts, and writes to its own calendar and events it created.</p></div><p class="small">${J.link('Copy the message')}</p>`)}`;
+  const missing = J.section('Two things are missing', J.from('fixed', J.lines([no('Contacts are off in your Google app', `Turn on ${out('People API')}, then test again. Google can take a few minutes.`, ''), no("I can't add travel time", 'That box was left unticked when you signed in. Everything else works without it.', '<button class="btn">Sign in again</button>'), ok('I can read your calendars', '3 calendars, 212 events in the next 12 months'), ok('I can write to the Jess calendar', 'I created it, added an event and removed it')])));
+  const blocked = `${J.section("Your organization doesn't allow it yet", `<p class="muted">Google refused the sign-in because of a rule your admin set. Send them this, then try again.</p>${code('Please allow this app under Security, API controls, App access control:\n\n000000000000-example.apps.googleusercontent.com\n\nIt reads calendars and contacts, and writes to its own calendar and events it created.', { wrap: true })}`)}`;
 
   const inSettings = (title, sub, body, foot) => `<div class="j-page" style="max-width:640px">${J.back('Connections', 'settings:Connections')}<div class="j-head"><div><h2>${title}</h2><p class="muted">${sub}</p></div></div>${body}<div class="row">${foot}</div></div>`;
   const KINDS = ['settings:Connect Google', 'settings:Connect Google, work'];
   const connect = (which, space) => inSettings('Connect a Google account', 'About 5 minutes, once for each account.', `<section class="j-sec"><span class="label">Space</span><div>${J.seg(['Work', 'Personal'], space)}</div></section>${guide(which, KINDS)}`, `<button class="btn primary" data-go="settings:Google connected">${icon('plug')}Sign in at Google</button>`);
   J.pages['Connect Google'] = () => connect('personal', 'Personal');
   J.pages['Connect Google, work'] = () => connect('work', 'Work');
+  J.pages['Connect Google, with help'] = phone => `<div class="j-page">${J.back('Connections', 'settings:Connections')}<div class="j-head"><div><h2>Connect a Google account</h2><p class="muted">About 5 minutes, once for each account.</p></div></div>${withHelp(guide('personal', KINDS), 'settings:Connect Google', phone)}</div>`;
   J.pages['Google connected'] = () => inSettings('Google, personal account', 'For everything in Personal. Connected just now.', tested + calendars, '<button class="btn primary" data-go="settings:Connections">Done</button>');
   const back = J.section('It works again', J.from('fixed', J.lines([ok('I found the Jess calendar', 'The one I had before. Your planned tasks are still in it'), ok('Your calendars are up to date', '4 events changed while I was away'), ok('I can plan again', 'Nothing was lost')])));
   J.pages['Google reconnected'] = () => inSettings('Google, personal account', 'For everything in Personal. Signed in again just now.', back + calendars, '<button class="btn primary" data-go="settings:Connections">Done</button>');
@@ -3143,8 +3173,7 @@ const Plan = (() => {
   J.pages['Google blocked'] = () => inSettings('Google, work account', 'For everything in Work. Not connected yet.', blocked, '<button class="btn primary">Try again</button>');
   const removing = J.section('What happens', J.from('fixed', J.lines([J.line('Its events leave Jess', 'They stay in Google. I stop planning around them'), J.line('The Jess calendar stays in Google', 'I find it again if you connect this account later. Until then, I ask where to make a new one'), J.line('I forget the sign-in and the two codes', 'Connecting again takes about 5 minutes'), J.line('Your tasks stay', 'With the times they have now, and their links to events')])));
   J.pages['Remove Google'] = () => inSettings('Remove Google, personal account?', 'For everything in Personal.', removing, `<button class="btn final" data-go="settings:Connections">${icon('trash')}Remove it</button><button class="btn" data-go="settings:Google open">Keep it</button>`);
-  const mapsKey = `<label class="j-sec" style="gap:4px"><span class="label">Key</span><span class="field secret">${icon('lock')}<input type="password" aria-label="Key"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>`;
-  J.pages['Google Maps key'] = () => inSettings('Google Maps key', 'So I can look places up and work out travel time. Without it, I keep addresses as you type them.', step(1, 'Make a key at Google', openPage, 'Turn on Places and Routes there. Google asks for a payment card, and charges only above a free amount each month.') + step(2, 'Bring it here', mapsKey), `<button class="btn primary">${icon('check')}Check the key</button>`);
+  J.pages['Google Maps key'] = () => inSettings('Google Maps key', 'So I can look places up and work out travel time. Without it, I keep addresses as you type them.', step(1, 'Make a key at Google', '', `Turn on ${out('Places')} and ${out('Routes')}, then make a key in ${out('Credentials')}. Google asks for a payment card, and charges only above a free amount each month.`) + step(2, 'Bring it here', secret('Key')) + help(), `<button class="btn primary">${icon('check')}Check the key</button>`);
   J.google = { guide, tested, calendars };
 })();
 </script>
@@ -3185,7 +3214,7 @@ const Plan = (() => {
   const no = (text, sub) => `<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot failed"></span><span>${text}${J.note(sub)}</span></span></div>`;
   const secret = (label, saved, hint) => `<div class="secret grid gap-1"><span class="label">${label}</span><span class="field secret">${icon('lock')}<span style="flex:1">Saved ${saved}</span><button class="btn sm">Replace</button></span><span class="small muted">${hint}</span></div>`;
   const facts = rows => `<dl class="j-facts" data-from="setup">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
-  const command = (cmd, sub) => `<pre class="j-code">${cmd}</pre><p class="muted">${sub}</p>`;
+  const command = (cmd, sub) => `${J.code(cmd)}<p class="muted">${sub}</p>`;
   const kit = J.section('Recovery kit', `<p data-from="setup">Version <span class="num">3</span>, from Sat 12/12. You checked its code the same day.</p>${command('sudo jess recovery-kit', 'Run this on your server to see it again. It never comes through this app: it holds the key to your vault.')}`);
 
   const working = () => `<div class="j-two"><div class="j-page">
@@ -3198,13 +3227,16 @@ const Plan = (() => {
     ${J.section('If you lose the server', command('sudo jess restore', 'On a new server, with your recovery kit. You are back in about an hour, with up to an hour of changes lost.'))}</div></div>`;
 
   const field = (label, value, placeholder) => J.field(label, value, placeholder);
-  const how = `<p class="small">${J.link('How to make one at Cloudflare R2')} · ${J.link('At Backblaze B2')}</p>`;
-  const form = filled => `${field('Address', filled ? 'storage.example.com' : '', 'From your storage provider')}${field('Bucket', filled ? 'jess-backups' : '', 'Its name')}${field('Key ID', filled ? 'K004a1b2c3' : '', 'Allowed to use this bucket only')}
-    <label class="j-sec" style="gap:4px"><span class="label">Key secret</span><span class="field secret">${icon('lock')}<input type="password" ${filled ? 'value="xxxxxxxxxxxxxxxx"' : ''} aria-label="Key secret"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>
-    ${field('Warn me at', '5 GB')}`;
+  const { step, secret: typed, help } = J.guide;
+  /* One guide per provider, with its own pages. Another S3 bucket gets the same steps, without the links. */
+  const guide = refused => `<div class="j-page"><div>${J.seg(['Cloudflare R2', 'Backblaze B2', 'Another'], 'Cloudflare R2')}</div>
+    ${step(1, 'Make a private bucket', '', `Make it in ${J.out('Cloudflare, R2')}. Add a lock rule of 30 days, so nobody can delete a recent backup. Leave out any rule that deletes old files.`)}
+    ${step(2, 'Make a key for this bucket only', '', `Make it in ${J.out('Cloudflare, R2 API tokens')}. It may read and write there, and nowhere else.`)}
+    ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn ${refused ? 'primary' : ''}">Test the bucket</button></div>`)}
+    ${help()}</div>`;
   const setUp = refused => `<div class="j-two"><div class="j-page">
-    ${J.section('Where should backups go?', `${how}${form(true)}<div><button class="btn ${refused ? 'primary' : ''}">Test the bucket</button></div>`, 'A storage bucket you own, at another company than your server. Give it a lock rule of 30 days first, so nobody can delete a recent backup.')}</div>
-    <div class="j-page">${J.section('The test', J.from('fixed', J.lines([ok('I can write and read it'), refused ? no('Deleting worked', 'So the bucket is not locked. Add the lock rule, then test again.') : ok('Deleting is refused', 'It is locked'), ok('Nothing deletes old backups', 'No expiry rule')])))}
+    ${J.section('Where should backups go?', guide(refused), 'A storage bucket you own, at another company than your server.')}</div>
+    <div class="j-page">${J.section('The test', J.from('fixed', J.lines([ok('I can write and read it'), refused ? no('Deleting worked', 'So the bucket is not locked. Add the lock rule of step 1, then test again.') : ok('Deleting is refused', 'It is locked'), ok('Nothing deletes old backups', 'No expiry rule')])))}
     ${refused ? '' : J.section('Then save your new kit', `${command('sudo jess recovery-kit', 'It now holds the bucket key too. Run this on your server and keep it in your password manager.')}${J.field('Check code, from the last line', '', '6 letters')}<div><button class="btn primary">Check the code</button></div>`)}</div></div>`;
 
   const goBack = () => `<div class="j-page" style="max-width:640px">${J.back('Backups', 'settings:Backups')}
@@ -3272,7 +3304,7 @@ const Plan = (() => {
   const page = one => `<div class="j-two"><div class="j-page">
     ${J.section('Where you are signed in', J.from('setup', J.lines([device('This computer', 'Chrome on Windows, now', out), device('Your phone', 'The Jess app, today 08:12', out), device('A tablet', 'Safari, 09/11/26', out)])), 'A device is signed out by itself after 90 days without use.')}</div>
     <div class="j-page">${J.section('Passkeys', `${J.from('setup', J.lines(one ? [key('Password manager', 'Added 02/12/26, used today 08:12', true)] : [key('Password manager', 'Added 02/12/26, used today 08:12'), key('Security key', 'Added 02/12/26, never used')]))}<div><button class="btn">Add a passkey</button></div>`, 'What opens Jess. Removing one also signs out the devices that used it.')}
-    ${J.section('If you lose them all', '<pre class="j-code">jess setup-code</pre><p class="muted">Run this on your server. It prints a code that creates a new passkey.</p>')}</div></div>`;
+    ${J.section('If you lose them all', `${J.code('jess setup-code')}<p class="muted">Run this on your server. It prints a code that creates a new passkey.</p>`)}</div></div>`;
   J.pages.Devices = () => page(false);
   J.pages['One passkey left'] = () => page(true);
 })();
@@ -3384,8 +3416,16 @@ KEYS.now = { ...KEYS.defaults };
   };
   const kit = {
     html: say('Save your recovery kit', "If you ever lose the server, this file brings everything back. Without it, your saved connections and keys can't be opened again, not even by me.")
-      + `<div class="card"><div class="j-sec" style="gap:8px"><span class="label">On your server, run</span><pre class="j-code">sudo jess recovery-kit</pre><p class="small muted">It shows the kit there, never here: it holds the key to your vault. Keep it in your password manager.</p></div>${J.field('Check code, from the last line of the kit', '', '6 letters')}</div>`,
+      + `<div class="card"><div class="j-sec" style="gap:8px"><span class="label">On your server, run</span>${J.code('sudo jess recovery-kit')}<p class="small muted">It shows the kit there, never here: it holds the key to your vault. Keep it in your password manager.</p></div>${J.field('Check code, from the last line of the kit', '', '6 letters')}</div>`,
     go: 'Check the code', skip: 'Later', skipNote: "It stays in your Inbox until it's done.",
+  };
+  const { step, secret } = J.guide;
+  const models = {
+    html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
+      + step(1, 'Make a key at OpenRouter', '', `Add a little ${J.out('credit')}, then make a key in ${J.out('Keys')}. Which companies may see your data is in its ${J.out('privacy settings')}.`)
+      + step(2, 'Bring it here', secret('Key'))
+      + `<div class="card">${J.lines([J.line('Spending limit', 'For my models and searches. I stop when it is reached.', '<button class="btn sm num">€30 a month</button>'), J.line('Models', "Picked from today's list, with prices", '<button class="btn sm">Review</button>')])}</div>`,
+    go: 'Check the key', skipNote: "Until then I can't talk, or sort what you tell me.",
   };
   const help = {
     html: say('What should I help with?', 'Work and personal life share one plan, and keep their own accounts and rules.')
@@ -3408,7 +3448,7 @@ KEYS.now = { ...KEYS.defaults };
   const works = { html: say('Your calendars are in', 'From now on I plan around them.') + J.google.tested + J.google.calendars, go: 'Continue', skip: 'Add another account', skipTo: 'Set up Google', back: 'Set up Google' };
   window.J_PARTS = { 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
   window.J_STEPS = [
-    ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
+    ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['Models', models], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
   ];
   window.J_SETUP = { say, choice };
 })();
@@ -3441,12 +3481,12 @@ KEYS.now = { ...KEYS.defaults };
     go: 'Continue',
   };
   const last = {
-    html: say('Last three, then you are set', 'The defaults are fine. Change any of them later in Settings.')
-      + `<div class="card">${J.lines([J.line('Spending limit', 'For my models and searches. I stop when it is reached.', '<button class="btn sm num">€30 a month</button>'), J.line('Models', 'Picked from today\'s list, with prices', '<button class="btn sm">Review</button>'), J.line('Backups', 'A copy of everything, in storage you own', '<button class="btn sm">Set up</button>')])}<p class="small muted">Setting up backups changes your recovery kit, so I'll ask you to save it again.</p></div>`,
+    html: say('Keep a copy somewhere safe', 'If you lose the server, this and your recovery kit bring everything back.')
+      + `<div class="card">${J.lines([J.line('Backups', 'A copy of everything, in storage you own', '<button class="btn sm" data-go="settings:Set up backups">Set up</button>')])}<p class="small muted">Setting up backups changes your recovery kit, so I'll ask you to save it again.</p></div>`,
     go: 'Open Today', skip: '',
   };
 
-  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Last things', last]];
+  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Backups', last]];
   const names = STEPS.map(s => s[0]), PARTS = window.J_PARTS;
   const states = names.flatMap(n => [n, ...Object.keys(PARTS).filter(p => PARTS[p][0] === n)]);
   const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${step.skipTo || names[i + 1]}">${step.skip || 'Skip for now'}</button>`);
@@ -3481,7 +3521,7 @@ KEYS.now = { ...KEYS.defaults };
       back('Backup bucket key', 'For your backups', 'Your storage provider, a key for jess-backups only', enter),
     ])))}
     ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Heartbeat addresses', 'So you hear when I am down')])))}
-    <p class="small muted">After the bucket key, save your new recovery kit: <span class="j-code" style="display:inline;padding:2px 6px">sudo jess recovery-kit</span></p></div>`;
+    <div class="j-sec" style="gap:8px"><p class="small muted">After the bucket key, save your new recovery kit. On your server, run</p>${J.code('sudo jess recovery-kit')}</div></div>`;
 })();
 </script>
 <script>
@@ -3511,7 +3551,7 @@ KEYS.now = { ...KEYS.defaults };
 (() => {
   const NAV = ['You', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Devices', 'Updates', 'Backups'];
   /* States that show a page at another moment */
-  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Bucket not locked': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Google connected': 'Connections', 'Google reconnected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections', 'Remove Google': 'Connections', 'Google Maps key': 'Connections' };
+  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Bucket not locked': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Connect Google, with help': 'Connections', 'Google connected': 'Connections', 'Google reconnected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections', 'Remove Google': 'Connections', 'Google Maps key': 'Connections' };
   const ABOUT = ['Your name, home and time zone', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
   const pageOf = state => (NAV.includes(state) ? state : OF[state] || 'Connections');
   const nav = on => `<nav class="j-nav" aria-label="Settings" data-from="fixed"><h1>Settings</h1>${NAV.map(p => `<button data-go="settings:${p}" ${p === on ? 'aria-current="page"' : ''}>${p}</button>`).join('')}</nav>`;
@@ -3519,7 +3559,7 @@ KEYS.now = { ...KEYS.defaults };
   screen({
     id: 'settings', group: 'Set up', name: 'Settings', tab: null,
     note: 'How Jess plans, what it may do alone, what it is connected to and when it may interrupt. The defaults work without a visit.',
-    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Google connected', 'Google reconnected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Bucket not locked', 'Go back', 'Reconnect after a restore', 'Phone list'],
+    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Connect Google, with help', 'Google connected', 'Google reconnected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Bucket not locked', 'Go back', 'Reconnect after a restore', 'Phone list'],
     desktop: state => { const s = state === 'Phone list' ? NAV[0] : state; return `<div class="body full"><div class="j-set">${nav(pageOf(s))}<div class="j-body">${J.pages[s](false)}</div></div></div>`; },
     phone: state => (state === 'Phone list' ? list : `<div class="j-phone-head">${J.back('Settings', 'settings:Phone list')}<h1>${pageOf(state)}</h1></div>${J.pages[state](true)}`),
     ready(root, state) { J.fillChosen(root); J.themePreview(state); },
@@ -3537,7 +3577,7 @@ KEYS.now = { ...KEYS.defaults };
     J.line('Start again from the server', 'When no device has a passkey for Jess any more', `<button class="btn sm" data-go="signin:With a code">${icon('right')}Use a code</button>`),
   ])}</div>`;
   const code = note => say('Type the code from your server', 'Run this on the server. It prints a code that works once, for 15 minutes.')
-    + `<pre class="j-code">jess setup-code</pre>${note}<div class="card">${J.field('Setup code', '', 'Like 4F7K-29QM')}<p class="small muted">Then this device gets a new passkey. Nothing else in Jess changes.</p></div>
+    + `${J.code('jess setup-code')}${note}<div class="card">${J.field('Setup code', '', 'Like 4F7K-29QM')}<p class="small muted">Then this device gets a new passkey. Nothing else in Jess changes.</p></div>
       <div class="j-end">${use('Create a passkey')}<span class="grow"></span>${J.link('Back', 'signin:Sign in')}</div>`;
   const STATES = {
     'Sign in': say('Sign in', 'With your fingerprint, your face or your device code.') + `<div class="j-end">${use('Use your passkey')}</div>${other}`,
@@ -3559,7 +3599,7 @@ KEYS.now = { ...KEYS.defaults };
   const file = (name, size) => J.line(name, '', `<span class="small muted num">${size}</span><button class="btn sm p-square" aria-label="Remove ${name}">${icon('trash')}</button>`);
   const mode = J.section('Light or dark', `<div data-from="setup">${J.seg(['Light', 'Dark'], 'Light')}</div>`);
   const drop = `<div class="j-drop"><p>Drop CSS files here, with the fonts and images they use</p><button class="btn">Choose files</button></div>`;
-  const help = J.section('If it goes wrong', `<p>A preview goes back by itself after 15 seconds. If a theme you kept hides something you need, add this to Jess's address:</p><pre class="j-code">?theme=off</pre>`);
+  const help = J.section('If it goes wrong', `<p>A preview goes back by itself after 15 seconds. If a theme you kept hides something you need, add this to Jess's address:</p>${J.code('?theme=off')}`);
   const yours = "Your own look, in CSS. It can change anything you see, so how readable it is is up to you.";
   const on = J.section('Your theme', J.from('setup', J.lines([J.line('Use my theme', 'Green ink, kept on 12/12/26', J.onOff(true, 'Use my theme'))])), yours);
   const none = J.section('Your theme', drop, yours);
@@ -3603,7 +3643,7 @@ KEYS.now = { ...KEYS.defaults };
   const page = ask => `<div class="j-two"><div class="j-page">
     ${J.section('Version <span class="num">0.14.0</span>', `<p>Installed on Sat 12/12 at 03:02. ${ask ? `<b>0.15.0 is ready</b> and waits for your answer in the ${J.link('Inbox', 'inbox:An update')}.` : 'Nothing newer yet.'}</p>`)}
     ${J.section('When a new one is out', `<div class="opts" data-from="setup">${pick('Install it at night', "At 03:00. I'm away for about two minutes", !ask)}${pick('Ask me first', 'One card in your inbox for each version', ask)}</div>`, "If it doesn't start properly, I go back to the one before. Nothing is lost.")}
-    ${J.section('To install one at once', '<pre class="j-code">jess update</pre><p class="muted">Run this on your server.</p>')}</div>
+    ${J.section('To install one at once', `${J.code('jess update')}<p class="muted">Run this on your server.</p>`)}</div>
     <div class="j-page">${J.section('History', J.from('setup', J.lines([
       past('0.14.0', 'Sat 12/12', 'Installed', true), past('0.13.2', 'Thu 10/12', "Didn't start properly, so I went back to 0.13.1"), past('0.13.1', 'Tue 08/12', 'Installed', true), past('0.13.0', 'Sun 06/12', 'You skipped it', true),
     ])))}</div></div>`;

@@ -92,6 +92,8 @@ Today shows only what must be decided today. Everything else waits under "Can wa
 | Fact confidence | Said by you: no mark. Worked out: dashed underline. Claimed by a source: dotted. Always with the words |
 | Week blocks | Google events: their own color as a 20% tint, with normal text. Jess's blocks: a terracotta outline. Travel: hatched. Windows: a faint band. Time off: the whole day sunken |
 | Secret field | Shows when it was saved, and Replace. Replace opens a masked field with Save and Leave it. The value never comes back |
+| Code field | Text to take elsewhere as it is: a command, an address, a message, a file. Copy is an icon in its top right corner, never a link or a button beside it. A tick says it was copied |
+| Link to another site | In the sentence that needs it, on the page's name: "Open Google, Create a client". Never a button of its own, and never its address in a code field |
 | Chat | Your message on sunken paper, Jess's as plain text. "Show work" is closed |
 | Others | In the gallery: capture review, connections, budget meter, notification, undo, space switcher, chips, timeline graph, stop controls |
 
