@@ -30,8 +30,7 @@ from tests.conftest import ScratchDatabase
 WAIT_SECONDS = 10
 TOKEN = "updater token, not a real one"  # noqa: S105
 NOON = datetime(2027, 1, 4, 12, 0, tzinfo=UTC)
-# A worker up for long: nothing it claims is a catch-up
-UP = Restart.of(WorkerSettings(), up_since=datetime(2026, 1, 1, tzinfo=UTC))
+UP = Restart.of(WorkerSettings(), up_since=datetime(2026, 1, 1, tzinfo=UTC))  # up for long: no catch-ups
 
 
 class Gate:
@@ -193,10 +192,7 @@ async def test_a_script_that_raises_fails_with_its_error_and_leaves_no_write(
 async def test_a_wake_runs_at_its_time_and_not_before(migrated_database: ScratchDatabase, database: Database) -> None:
     make_due(migrated_database, NOON + timedelta(minutes=10))
 
-    sleeps = [
-        await claim_pass(database, NOON, UP),
-        await claim_pass(database, NOON + timedelta(minutes=9, seconds=59), UP),
-    ]
+    sleeps = [await claim_pass(database, at, UP) for at in (NOON, NOON + timedelta(minutes=9, seconds=59))]
     claimed_before = read(migrated_database, "SELECT count(*) FROM runs WHERE trigger = 'wake'")
     await claim_pass(database, NOON + timedelta(minutes=10), UP)
 
