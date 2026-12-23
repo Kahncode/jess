@@ -158,12 +158,20 @@ class Instance(Protocol):
 
     def copy_config(self, folder: Path) -> None: ...
 
+    def copy_vault(self, folder: Path) -> None:
+        """The vault's file, still encrypted, as it is at one moment. Never its master key."""
+        ...
+
     # The stack
     def install_release(self, target: Release) -> None:
         """Write the staged Compose file into config/, and the release's image into config/.env."""
         ...
 
     def restore_config(self, folder: Path) -> None: ...
+
+    def restore_vault(self, folder: Path) -> None:
+        """Put the snapshot's vault back. The stack is stopped."""
+        ...
 
     def start(self) -> None:
         """Start the stack and wait until its containers are healthy; raise if they aren't."""

@@ -8,6 +8,8 @@ log_level: "info"
 vault:
   file: "/srv/jess/vault/vault.db"
   key_file: "/run/jess/vault-key/master.key"
+  # Of backups/, only this folder is mounted
+  backups: "/srv/jess/backups/vault"
 
 # On the `secrets` network only: no port is published
 service:

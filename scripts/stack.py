@@ -29,15 +29,17 @@ DEFAULT_IMAGE = "jess:local"
 DEFAULT_ADDRESS = "http://localhost:8080"
 
 # Shared folders: setgid, so new files get the group; owner and group read and write; nothing for others (tech §1.14)
-SHARED_FOLDERS = ("data", "backups", "workspaces")
+SHARED_FOLDERS = ("data", "backups", "backups/data", "workspaces")
 SHARED_MODE = 0o2770
 # db/ belongs to the postgres image's user, which only needs to pass through it to its own data folder
 DB_MODE = 0o711
+# Written by the same user. You can't give it the folder, as the installer does: backups/ closes it to everyone else
+DB_BACKUPS_MODE = 0o2777
 CONFIG_MODE = 0o750
 SECRETS_MODE = 0o700
 # The vault and its master key's folder: only `secrets` opens them, as your UID (tech §1.14, §6.1). Its one-shot
 # `secrets-key` writes the key there on the first start
-VAULT_FOLDERS = ("vault", "config/vault-key")
+VAULT_FOLDERS = ("vault", "config/vault-key", "backups/vault")
 VAULT_MODE = 0o700
 # The postgres container reads the database passwords as its own user, and only gets the files it mounts: inside
 # config/secrets/ (700), the folder closes them to the other users of the host
@@ -48,6 +50,7 @@ def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
     """Create what's missing under the root folder, and write config/.env. Returns the .env file."""
     for name, mode in [*((name, SHARED_MODE) for name in SHARED_FOLDERS), ("db", DB_MODE), ("config", CONFIG_MODE)]:
         _folder(root / name, mode)
+    _folder(root / "backups" / "db", DB_BACKUPS_MODE)
     _folder(root / "config" / "secrets", SECRETS_MODE)
     for name in VAULT_FOLDERS:
         _folder(root / name, VAULT_MODE)

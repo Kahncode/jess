@@ -93,7 +93,7 @@ When the vault can't be opened (its key is lost or wrong, or its file is damaged
 sudo jess new-vault
 ```
 
-It makes an empty vault with a new key, and refuses while the vault opens. Nothing is deleted: the old vault stays in `/srv/jess/vault/` and its key file, if there was one, in `config/vault-key/`, with the time in their names. Then enter each key in Settings, Connections, and save the new recovery kit. Jess never starts a new vault by itself (D72).
+It makes an empty vault with a new key, and refuses while the vault opens. Nothing is deleted: the old vault stays in `/srv/jess/vault/` and its key file, if there was one, in `config/vault-key/`, with the time in their names. Then enter each key in Settings, Connections, and save the new recovery kit. Jess never starts a new vault by itself (D73).
 
 ## The review
 
@@ -124,6 +124,9 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | --- | --- | --- | --- |
 | `/srv/jess/` | `jess:jess` | `750` | |
 | `data/`, `backups/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
+| `backups/db/` | `999:jess` | `2750` | the database's backups, written by PostgreSQL's image user and read by the group (tech §2.8) |
+| `backups/vault/` | `jess:jess` | `700` | the vault's nightly snapshots, still encrypted |
+| `backups/data/` | `jess:jess` | `2770` | the nightly bundles of `data/` |
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |
 | `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`; other lines you add are kept |
@@ -141,11 +144,11 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `status.json` | `root:jess` | `640` | written by the updater: the release, the last update, the recent events and, after a failed rollback, how to recover |
 | `/etc/systemd/system/jess-update.service`, `jess-update.timer` | `root:root` | `644` | the updater, at every boot and on its timer |
 
-Syncthing and the backups come in later milestones.
+Syncthing and the off-site backups come later.
 
 ## Running it again
 
-Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `backups/` or `workspaces/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
+Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `workspaces/` or the three folders of `backups/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
 
 ## Updates
 

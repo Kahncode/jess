@@ -53,6 +53,14 @@ class VaultCannotOpenError(CommandError):
         super().__init__("The vault can't be opened, so nothing was saved or changed")
 
 
+class VaultNotBackedUpError(CommandError):
+    status = 503
+    code = "not_backed_up"
+
+    def __init__(self) -> None:
+        super().__init__("The vault's snapshot could not be written: its last ones are still there")
+
+
 class SecretNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such secret")
@@ -93,6 +101,7 @@ class NoAnswerError(CommandError):
 class SecretsClient:
     _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
         "vault_cannot_open": VaultCannotOpenError,
+        "not_backed_up": VaultNotBackedUpError,
         "not_found": SecretNotFoundError,
         "field_closed": FieldClosedError,
         "invalid_value": InvalidValueError,
@@ -145,6 +154,10 @@ class SecretsClient:
 
     async def forget_events(self, up_to: int) -> None:
         await self._call("DELETE", f"/events?up_to={up_to}")
+
+    async def back_up(self) -> None:
+        """Have `secrets` write tonight's snapshot of the vault (tech §2.8)."""
+        await self._call("POST", "/backup")
 
     async def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it is saved: the kit itself never leaves `secrets` but to the host (D62)."""

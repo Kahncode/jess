@@ -1,4 +1,5 @@
-# Jess in production: PostgreSQL, the migrations, the API, the worker and `secrets` (tech §1.2, §1.8, §1.13, §1.14).
+# Jess in production: PostgreSQL, its backups, the migrations, the API, the worker and `secrets` (tech §1.2, §1.8, §1.13,
+# §1.14, §2.8).
 #
 # Its variables come from config/.env, which the installer writes:
 #   JESS_ROOT   the instance's folder (default /srv/jess); development and CI use another one
@@ -38,15 +39,54 @@ x-jess: &jess
     - no-new-privileges:true
   logging: *logging
 
+# wal-g, in `postgres` for its changes and in `backups` for the full backups (tech §2.8): into backups/db/, no network.
+# It never writes over a change already saved with another content: a new, empty database can't spoil the backups
+x-wal-g: &wal-g
+  WALG_FILE_PREFIX: /srv/jess/backups/db
+  WALG_COMPRESSION_METHOD: zstd
+  WALG_PREVENT_WAL_OVERWRITE: "true"
+  WALG_UPLOAD_CONCURRENCY: "2"
+
 services:
+  # Before PostgreSQL, at every start: wal-g from Jess's image to a volume that PostgreSQL's container mounts, so the
+  # official image runs it unchanged. As root, which owns the volume, but with no capability and no network
+  wal-g:
+    <<: *jess
+    command: ["backups", "install-wal-g"]
+    user: "0:0"
+    environment:
+      CONFIG_YAML_PATH: /app/jess_backups/config/config.prod.yaml
+    volumes:
+      - wal-g:/opt/wal-g
+    network_mode: none
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+    restart: "no"
+
   postgres:
     # The official PostgreSQL 18 image, pinned by digest: Dependabot proposes the updates
     image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
-    # The superuser has no password and connects only from inside the container (postgres/pg_hba.conf). The image
+    # The superuser has no password and connects only over the socket, from here and `backups` (postgres/pg_hba.conf). The image
     # insists on a superuser password unless told "trust", which only goes into its own pg_hba.conf, unused here:
     # `hba_file` points the server at ours. That keeps every password out of the container's environment
-    command: ["postgres", "-c", "hba_file=/etc/jess/pg_hba.conf"]
+    # `archive_command` saves each finished segment of changes in backups/db/, and PostgreSQL tries again until it could;
+    # a segment is finished after a minute at most, so losing db/ loses a minute (tech §2.8). The group reads the files.
+    # `exit 1`: any other code, such as a missing wal-g's, PostgreSQL wouldn't count as a failure for Jess to see
+    command:
+      - postgres
+      - -c
+      - hba_file=/etc/jess/pg_hba.conf
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=umask 027 && /opt/wal-g/wal-g wal-push "%p" || exit 1
     environment:
+      <<: *wal-g
       POSTGRES_HOST_AUTH_METHOD: trust
     secrets:
       - db_owner_password
@@ -57,10 +97,18 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/db
         target: /var/lib/postgresql
         bind: {create_host_path: false}
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/backups/db
+        target: /srv/jess/backups/db
+        bind: {create_host_path: false}
+      - wal-g:/opt/wal-g:ro
+      - postgres-socket:/var/run/postgresql
       - ./postgres/pg_hba.conf:/etc/jess/pg_hba.conf:ro
       - ./postgres/10-roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
       - ./postgres/20-database.sql:/docker-entrypoint-initdb.d/20-database.sql:ro
     networks: [database]
+    depends_on:
+      wal-g: {condition: service_completed_successfully}
     healthcheck:
       # Over TCP: during the first start, the server that runs the init scripts listens on its socket only. As an
       # account that has a password, so the server neither lets the check in nor logs it as an error
@@ -74,6 +122,40 @@ services:
         limits: {cpus: "1.0", memory: 1G}
     restart: unless-stopped
     logging: *logging
+
+  # The database's nightly full backup, and the last 7 kept (jess_backups, tech §2.8). As PostgreSQL's user, whose files
+  # it reads, and through its socket: no network. A backup that fails never makes it unhealthy, which would roll an
+  # update back: Jess's nightly backup says so
+  backups:
+    <<: *jess
+    command: ["backups"]
+    user: "999:${JESS_GID:?set JESS_GID in config/.env}"
+    environment:
+      <<: *wal-g
+      PGHOST: /var/run/postgresql
+      PGUSER: postgres
+      PGDATABASE: postgres
+      CONFIG_YAML_PATH: /app/jess_backups/config/config.prod.yaml
+    volumes:
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/db
+        target: /var/lib/postgresql
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/backups/db
+        target: /srv/jess/backups/db
+        bind: {create_host_path: false}
+      - postgres-socket:/var/run/postgresql:ro
+    network_mode: none
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+    restart: unless-stopped
 
   migrate:
     <<: *jess
@@ -102,10 +184,18 @@ services:
     # The updater token authenticates the host updater on the admin port (tech §1.10); the service credential, Jess
     # to `secrets`
     secrets: [db_app_password, updater_token, secrets_token]
-    volumes: &shared-folders
-      - type: bind
+    volumes:
+      - &data
+        type: bind
         source: ${JESS_ROOT:-/srv/jess}/data
         target: /srv/jess/data
+        bind: {create_host_path: false}
+      # When the database's last backup was
+      - &database-backups
+        type: bind
+        source: ${JESS_ROOT:-/srv/jess}/backups/db
+        target: /srv/jess/backups/db
+        read_only: true
         bind: {create_host_path: false}
     ports:
       - "127.0.0.1:${JESS_APP_PORT:-8080}:8080"
@@ -129,7 +219,14 @@ services:
     <<: *jess
     command: ["worker"]
     secrets: [db_app_password, secrets_token]
-    volumes: *shared-folders
+    volumes:
+      - *data
+      - *database-backups
+      # The data folder's nightly bundles
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/backups/data
+        target: /srv/jess/backups/data
+        bind: {create_host_path: false}
     networks: *jess-networks
     depends_on: *after-migrations
     healthcheck:
@@ -213,6 +310,11 @@ services:
         target: /run/jess/vault-key
         read_only: true
         bind: {create_host_path: false}
+      # The vault's nightly snapshots
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/backups/vault
+        target: /srv/jess/backups/vault
+        bind: {create_host_path: false}
     networks: [secrets, secrets-internet]
     depends_on:
       secrets-key: {condition: service_completed_successfully}
@@ -260,6 +362,12 @@ networks:
   app:
     driver_opts:
       com.docker.network.bridge.enable_ip_masquerade: "false"
+
+volumes:
+  # wal-g, written by its one-shot step at every start
+  wal-g: {}
+  # PostgreSQL's socket, for `backups`
+  postgres-socket: {}
 
 secrets:
   db_owner_password:

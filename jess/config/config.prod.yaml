@@ -31,6 +31,12 @@ secrets:
   url: "http://secrets:8082"
   token_file: "/run/secrets/secrets_token"
 
+# The local backups (tech §2.8), mounted by deploy/compose.yaml: the worker writes the data folder's, and both read when
+# the database's last one was
+backups:
+  data: "/srv/jess/backups/data"
+  database: "/srv/jess/backups/db"
+
 # The data folder, mounted by deploy/compose.yaml: the user's theme is in its theme/ (tech §1.13, §1.19)
 data:
   root: "/srv/jess/data"

@@ -5,6 +5,7 @@ How to write a command: docs/guides/backend.md, Commands.
 """
 
 from jess.commands import (
+    backups,
     decisions,
     items,
     onboarding,
@@ -28,6 +29,7 @@ __all__ = [
     "Done",
     "Executed",
     "NotFoundError",
+    "backups",
     "decisions",
     "execute",
     "items",

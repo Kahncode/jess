@@ -57,7 +57,9 @@ def _settings(root: Path) -> SecretsSettings:
     for name in ("vault", "vault-key"):
         (root / name).mkdir(parents=True)
     return SecretsSettings.model_construct(
-        vault=VaultSettings(file=root / "vault" / "vault.db", key_file=root / "vault-key" / "master.key"),
+        vault=VaultSettings(
+            file=root / "vault" / "vault.db", key_file=root / "vault-key" / "master.key", backups=root / "backups"
+        ),
         service=ServiceSettings(token_file=root / "token"),
     )
 
@@ -204,7 +206,7 @@ def test_secrets_started_during_a_rotation_opens_the_vault_with_the_key_file_it_
         at_the_lock.set()
         return store.vault_lock(path)
 
-    def create_app(vault: Vault, _token: object) -> None:
+    def create_app(vault: Vault, _token: object, _backups: Path) -> None:
         served.append(vault.state)
 
     monkeypatch.setattr(main, "vault_lock", lock)

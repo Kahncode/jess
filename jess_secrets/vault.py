@@ -23,7 +23,17 @@ from pydantic import AwareDatetime
 from jess_secrets import events, kit
 from jess_secrets.crypto import UnsealError, key_check_data, seal, secret_data, unseal
 from jess_secrets.errors import SecretHeldError, State, VaultClosedError, VaultError, WrongConnectionError
-from jess_secrets.store import SCHEMA, VAULT_VERSION, Secret, all_rows, now_text, owned_row, read_row, transaction
+from jess_secrets.store import (
+    SCHEMA,
+    VAULT_VERSION,
+    Secret,
+    all_rows,
+    copy_file,
+    now_text,
+    owned_row,
+    read_row,
+    transaction,
+)
 from shared.secrets_contract import (
     Added,
     Happened,
@@ -135,6 +145,14 @@ class Vault:
         self._open_key()
         with transaction(self._path) as db:
             events.forget_events(db, up_to)
+
+    def write_snapshot(self, path: Path) -> None:
+        """A copy of the whole vault, still encrypted, as it is at one moment even while values are written (tech §2.8)."""
+        key = self._open_key()
+        copy_file(self._path, path)
+        if (state := Vault.open(path, key).state) is not State.OPEN:
+            msg = f"the snapshot can't be opened: {state}"
+            raise sqlite3.DatabaseError(msg)
 
     def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it was saved: never what it holds."""

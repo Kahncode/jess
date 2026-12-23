@@ -43,7 +43,9 @@ def _files(root: Path) -> SecretsSettings:
     for name in ("vault", "vault-key"):
         (root / name).mkdir(parents=True)
     return SecretsSettings.model_construct(
-        vault=VaultSettings(file=root / "vault" / "vault.db", key_file=root / "vault-key" / "master.key"),
+        vault=VaultSettings(
+            file=root / "vault" / "vault.db", key_file=root / "vault-key" / "master.key", backups=root / "backups"
+        ),
         service=ServiceSettings(token_file=root / "token"),
     )
 

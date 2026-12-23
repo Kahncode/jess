@@ -1,0 +1,215 @@
+"""The local backups (tech §2.8): the last 7 nights kept, a vault snapshot that opens, and a night that fails says so."""
+
+import json
+import sqlite3
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from threading import Event
+from typing import Any
+from uuid import UUID
+
+import pytest
+from httpx2 import AsyncClient
+from sqlalchemy import func, select
+
+from jess.commands.backups import nightly
+from jess.commands.runs.registry import RunResult
+from jess.commands.secrets.client import SecretsClient
+from jess.db.database import Database
+from jess.db.time_models import Routine, Run
+from jess.settings import BackupsSettings, DataSettings, JessSettings
+from jess.worker.first_backup import first_backup_pass
+from jess.worker.main import run_worker
+from jess_backups.nightly import is_due
+from jess_secrets.crypto import new_key
+from jess_secrets.vault import Vault
+from shared.backups import nightly_file
+from tests.conftest import ScratchDatabase
+from tests.secrets_service import client_of, details, service
+
+NOW = datetime(2026, 12, 23, 3, 0, tzinfo=UTC)
+USER = UUID("01900000-0000-7000-8000-000000000001")
+VALUE = "sk-the-value"
+
+
+class Server:
+    """An instance's folders, its vault with one secret, and the `secrets` service on it."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        for name in ("data", "vault", "backups/db/basebackups_005", "backups/vault", "backups/data"):
+            (root / name).mkdir(parents=True)
+        self.key = new_key()
+        self.vault = Vault.open(root / "vault" / "vault.db", self.key)
+        self.secret = self.vault.store(user=USER, details=details("backups"), value=VALUE)
+        self.secrets = self.client()
+
+    def client(self) -> SecretsClient:
+        return client_of(service(self.vault, backups=self.root / "backups" / "vault"), self.root)
+
+    def full_backup_ended(self, at: datetime) -> None:
+        ending = self.root / "backups/db/basebackups_005/base_000000010000000000000002_backup_stop_sentinel.json"
+        ending.write_text(json.dumps({"FinishTime": f"{at:%Y-%m-%dT%H:%M:%S.%f}Z"}), encoding="utf-8")
+
+    def files(self, folder: str) -> list[str]:
+        return sorted(path.name for path in (self.root / "backups" / folder).iterdir())
+
+
+@pytest.fixture
+def server(tmp_path: Path) -> Server:
+    return Server(tmp_path / "srv jess é")
+
+
+@pytest.fixture
+def settings(migrated_database: ScratchDatabase, server: Server) -> JessSettings:
+    backups = BackupsSettings(data=server.root / "backups" / "data", database=server.root / "backups" / "db")
+    data = DataSettings(root=server.root / "data")
+    return migrated_database.settings().model_copy(update={"backups": backups, "data": data})
+
+
+def _fail_half_way(folder: Path, now: datetime) -> None:
+    msg = "disk full"
+    with nightly_file(folder, "vault.db", now) as path:
+        path.write_text("half", encoding="utf-8")
+        raise OSError(msg)
+
+
+def test_the_last_7_nights_stay_and_a_night_that_fails_removes_none(tmp_path: Path) -> None:
+    folder = tmp_path / "backups é"
+    folder.mkdir()
+    (folder / "notes.txt").touch()
+    for night in range(10):
+        # Twice in a night: one backup
+        for _ in range(2):
+            with nightly_file(folder, "vault.db", NOW - timedelta(days=9 - night)) as path:
+                path.write_text(f"night {night}", encoding="utf-8")
+    kept = [f"vault-2026-12-{day}.db" for day in range(17, 24)]
+    assert sorted(path.name for path in folder.iterdir()) == ["notes.txt", *kept]
+
+    with pytest.raises(OSError, match="disk full"):
+        _fail_half_way(folder, NOW + timedelta(days=1))
+
+    assert sorted(path.name for path in folder.iterdir()) == ["notes.txt", *kept]
+
+
+@pytest.fixture
+def connecting(monkeypatch: pytest.MonkeyPatch) -> Event:
+    """Set once the code opens a database: a snapshot of it has begun."""
+    connecting, connect = Event(), sqlite3.connect
+
+    def signalled(*args: Any, **kwargs: Any) -> sqlite3.Connection:  # noqa: ANN401
+        connecting.set()
+        return connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", signalled)
+    return connecting
+
+
+def test_a_vault_snapshot_taken_while_values_are_written_opens_and_decrypts(
+    server: Server, tmp_path: Path, connecting: Event
+) -> None:
+    snapshot, vault = tmp_path / "snapshot é.db", server.root / "vault" / "vault.db"
+    with ThreadPoolExecutor() as pool, closing(sqlite3.connect(vault, isolation_level=None)) as writer:
+        writer.execute("PRAGMA cache_size = 1")
+        writer.execute("BEGIN IMMEDIATE")
+        writer.execute("UPDATE secrets SET ciphertext = ?", (b"half-way",))
+        writer.execute("CREATE TABLE more AS SELECT zeroblob(1000000)")  # more than the cache: the file gets it all
+        assert b"half-way" in vault.read_bytes()
+
+        connecting.clear()
+        taken = pool.submit(server.vault.write_snapshot, snapshot)
+        taken.add_done_callback(lambda _: connecting.set())  # a copy made without SQLite is over
+        assert connecting.wait(10)
+        writer.execute("ROLLBACK")
+        taken.result(10)
+    opened = Vault.open(snapshot, server.key)
+    assert opened.use(server.secret, user=USER, connection="backups").value == VALUE
+    assert snapshot.stat().st_mode & 0o777 == 0o600
+    assert VALUE.encode() not in snapshot.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("last", "due"),
+    [
+        (None, True),
+        (datetime(2026, 12, 22, 1, 59, tzinfo=UTC), True),
+        (datetime(2026, 12, 22, 2, 1, tzinfo=UTC), False),
+    ],
+    ids=["none-yet", "last-night-missed", "made"],
+)
+def test_a_full_backup_is_due_once_a_night_and_made_up_for(last: datetime | None, due: bool) -> None:  # noqa: FBT001
+    before_tonight = datetime(2026, 12, 23, 1, 0, tzinfo=UTC)
+    assert is_due(before_tonight, last, hour=2) is due
+    assert is_due(before_tonight + timedelta(hours=1), last, hour=2)
+
+
+async def test_a_night_backs_up_the_files_and_the_vault_and_checks_the_database(
+    server: Server, settings: JessSettings, database: Database, tmp_path: Path
+) -> None:
+    server.full_backup_ended(NOW - timedelta(hours=1))
+
+    async with database.transaction() as session:
+        outcome = await nightly.back_up(session, settings, server.secrets, NOW)
+
+    assert outcome.result is RunResult.SILENT, outcome.output
+    assert server.files("data") == ["data-2026-12-23.bundle"]
+    bundle = server.root / "backups" / "data" / "data-2026-12-23.bundle"
+    subprocess.run(["git", "clone", "--quiet", bundle, tmp_path / "restored"], check=True, capture_output=True)  # noqa: ASYNC221, S603, S607
+    [snapshot] = (server.root / "backups" / "vault").iterdir()
+    assert Vault.open(snapshot, server.key).use(server.secret, user=USER, connection="backups").value == VALUE
+
+
+@pytest.mark.parametrize("part", ["database", "vault", "data"])
+async def test_a_part_that_fails_fails_the_night_and_the_others_are_still_made(
+    server: Server, settings: JessSettings, database: Database, part: str
+) -> None:
+    server.full_backup_ended(NOW - timedelta(days=3 if part == "database" else 0))
+    if part != "database":
+        (server.root / "backups" / part).rmdir()
+
+    async with database.transaction() as session:
+        outcome = await nightly.back_up(session, settings, server.secrets, NOW)
+
+    assert outcome.result is RunResult.FAILED
+    assert outcome.output.count("backup") + outcome.output.count("backed up") >= 1
+    assert all(len(server.files(other)) == 1 for other in {"vault", "data"} - {part})
+
+
+async def test_the_nightly_backup_goes_on_by_itself_once_one_worked(
+    server: Server, settings: JessSettings, database: Database, user_id: UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(nightly, "get_settings", lambda: settings)
+    monkeypatch.setattr(nightly, "SecretsClient", lambda _: server.client())
+    now = datetime.now(UTC)
+
+    async def tries() -> tuple[int, int]:
+        async with database.transaction(user_id=user_id) as session:
+            runs = select(func.count()).select_from(Run).where(Run.routine == nightly.ROUTINE.name)
+            on = select(func.count()).select_from(Routine).where(Routine.name == nightly.ROUTINE.name)
+            return (await session.execute(runs)).scalar_one(), (await session.execute(on)).scalar_one()
+
+    # No full backup of the database yet: it failed, and isn't tried again at once
+    assert not await first_backup_pass(database, now)
+    await run_worker(settings, wait=False, install_signal_handlers=False)
+    assert not await first_backup_pass(database, now)
+    assert await tries() == (1, 0)
+
+    server.full_backup_ended(now)
+    assert not await first_backup_pass(database, now + timedelta(minutes=6))
+    await run_worker(settings, wait=False, install_signal_handlers=False)
+
+    assert await tries() == (2, 1)
+    assert await first_backup_pass(database, now + timedelta(minutes=12))
+    assert await tries() == (2, 1)
+
+
+async def test_settings_reads_when_the_last_local_backup_was(server: Server, api: AsyncClient) -> None:
+    assert (await api.get("/api/backups")).json() == {"on_server_at": None}
+
+    server.full_backup_ended(NOW)
+
+    read = (await api.get("/api/backups")).json()["on_server_at"]
+    assert datetime.fromisoformat(read) >= NOW

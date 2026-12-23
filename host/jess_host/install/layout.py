@@ -20,6 +20,8 @@ ROOT = "root"
 POSTGRES_ID = 999
 # Never copied into a snapshot (tech §1.10)
 VAULT_KEY_FOLDER = "config/vault-key"
+# The local backups, by who writes them (tech §2.8): PostgreSQL's user, `secrets` and Jess's worker
+DATABASE_BACKUPS, VAULT_BACKUPS, DATA_BACKUPS = "backups/db", "backups/vault", "backups/data"
 
 
 @dataclass(frozen=True)
@@ -35,13 +37,17 @@ class Spec:
 
 # The instance's folder: the jess user's, entered by its group. Shared folders are setgid and closed to others; db/
 # is PostgreSQL's, and only created here, never changed. vault/ and config/vault-key/, where `secrets` writes the
-# vault's master key on its first start, are the jess user's alone: only `secrets` mounts them (tech §6.1).
+# vault's master key on its first start, are the jess user's alone: only `secrets` mounts them (tech §6.1). In
+# backups/, the database's are written by PostgreSQL's user and read by the group: the off-site copy, and you.
 # config/secrets/ and updates/ (the updater's state, staged releases and snapshots, which hold the database and the
 # secrets) are root's alone
 FOLDERS = (
     Spec(".", USER, GROUP, 0o750),
     Spec("data", USER, GROUP, 0o2770),
     Spec("backups", USER, GROUP, 0o2770),
+    Spec(DATABASE_BACKUPS, POSTGRES_ID, GROUP, 0o2750),
+    Spec(VAULT_BACKUPS, USER, GROUP, 0o700),
+    Spec(DATA_BACKUPS, USER, GROUP, 0o2770),
     Spec("workspaces", USER, GROUP, 0o2770),
     Spec("vault", USER, GROUP, 0o700),
     Spec("db", POSTGRES_ID, POSTGRES_ID, 0o700, create_only=True),

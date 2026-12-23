@@ -285,7 +285,7 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* publishing `secrets` on the tailnet with its own address (one more door to the container that holds everything); encrypting the value in the browser for `secrets` (the page doing it comes from `jess`); a normal API field (it would be parsed, and its body hashed for idempotency).
 *Became:* [tech §6.1].
 
-**D72. Starting again without the old vault is a command on the host, `sudo jess new-vault`.** It refuses while the vault opens, and renames the old vault and its key file instead of deleting them. The reconnect checklist names it when you enter a key and the old vault is still in the way.
+**D73. Starting again without the old vault is a command on the host, `sudo jess new-vault`.** It refuses while the vault opens, and renames the old vault and its key file instead of deleting them. The reconnect checklist names it when you enter a key and the old vault is still in the way.
 *Why:* a new vault needs a new master key, and `secrets` mounts the key's folder read-only. A button in the app would let a compromised `jess` put the vault aside. Only you know whether the right kit may still turn up.
 *Rejected:* a button in Settings; a new vault by itself after a restore.
 *Became:* [tech §2.8], [tech §6.1].
@@ -317,6 +317,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Why:* the brain dump needs a model, and so does "Help me with this" on every later step.
 *Rejected:* models among the last steps, as first planned.
 *Became:* [features §4b].
+
+## Local backups (23/12/26)
+
+**D72. The database's full backups run in a container of their own, `backups`, with no network.** It runs as Postgres's user, reads `db/` read-only and reaches Postgres through its socket. wal-g ships in Jess's image, which also hands it to the official Postgres image at each start. Completes D63.
+*Why:* a full backup reads Postgres's files and acts as its superuser, which `jess`, parsing outside content, must never do. Keeping the official Postgres image leaves one image to sign and verify.
+*Rejected:* a Postgres image of our own with wal-g in it (a second image to release); full backups started by the `jess` worker; a systemd timer on the host (backups would then depend on more than the stack).
+*Became:* [tech §1.2], [tech §2.8].
 
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.

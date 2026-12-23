@@ -1,10 +1,10 @@
 """
 The snapshot of everything an update can change, taken while Jess is read-only (tech §1.10, D40).
 
-A dump of the database checked to be readable, config/, and the release that ran (its image by digest, and its host tools).
+A dump of the database checked to be readable, config/, the vault (still encrypted, never its master key), and the
+release that ran (its image by digest, and its host tools).
 
-The vault (still encrypted, never its master key) and the data repository's commit join it in M3. A snapshot is
-complete only once its manifest is written, last.
+The data repository's commit joins it in M3. A snapshot is complete only once its manifest is written, last.
 """
 
 import json
@@ -16,6 +16,7 @@ from jess_host.update.state import timestamp
 
 DATABASE = "database.dump"
 CONFIG = "config"
+VAULT = "vault"
 MANIFEST = "manifest.json"
 # Room for the release's image, its host tools and what PostgreSQL writes meanwhile
 MARGIN_BYTES = 2 * 1024**3
@@ -44,6 +45,7 @@ def take(context: Context) -> Path:
         instance.dump_database(folder / DATABASE)
         instance.check_dump(folder / DATABASE)
         instance.copy_config(folder / CONFIG)
+        instance.copy_vault(folder / VAULT)
         _write_manifest(context, folder)
     except OSError as error:
         msg = f"The snapshot can't be written in {folder}: {error.strerror or error}"
@@ -58,7 +60,7 @@ def _write_manifest(context: Context, folder: Path) -> None:
         "release": {"version": attempt.previous.version, "image": attempt.previous.image},
         "host_tools": attempt.previous.version,
         "updating_to": attempt.target.version,
-        "parts": [DATABASE, CONFIG],
+        "parts": [DATABASE, CONFIG, VAULT],
     }
     (folder / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
