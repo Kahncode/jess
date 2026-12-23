@@ -3,10 +3,12 @@
 // (docs/guides/frontend.md, Adding an onboarding step).
 
 import { AboutYouStep } from "@/routes/setup/about-you-step";
+import { BackupsStep } from "@/routes/setup/backups-step";
 import { HelpStep } from "@/routes/setup/help-step";
 import { KitStep } from "@/routes/setup/kit-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
 import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
+import { backupsQuery } from "@/routes/settings/backups-data";
 import { kitQuery } from "@/routes/settings/recovery-kit";
 import { settingsQuery, spacesQuery } from "@/shell/queries";
 
@@ -50,6 +52,19 @@ export const SETUP_STEPS: SetupStep[] = [
     news: {
       title: "What should I help with?",
       line: "Your spaces, and the parts of your life to make room for.",
+    },
+  },
+  {
+    id: "backups",
+    order: 110,
+    title: "Backups",
+    done: doneWhen(backupsQuery, (backups) => backups.bucket !== null),
+    // Its own button goes on without it, and Settings lists it until it is done
+    skip: false,
+    screen: BackupsStep,
+    news: {
+      title: "Keep a copy of your backups somewhere safe?",
+      line: "In storage you own, in case you lose the server.",
     },
   },
 ];

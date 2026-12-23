@@ -31,6 +31,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
+| `web/src/guides/` | The setup guides: what a guide is (`guide.ts`), one file per thing to set up, and all of them (`all.ts`) ([below](#adding-a-setup-guide)) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
 | `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
@@ -103,6 +104,18 @@ A feature worth trying gets a `Feature` in `FEATURES`, beside it: its id, the ca
 **What follows from the list.** `/setup` opens the first step neither done nor skipped, on any device; `/` opens it too until the onboarding is finished, which the last step's button does (`POST /api/onboarding/finish`, with every step's and feature's id). Skip records the step as skipped (`POST /api/onboarding/skip`), and Settings, You lists it with Set up until it is done. Once you finished, the frame sends this release's steps not done and features (`POST /api/onboarding/news`), and Jess raises one Inbox card for each you never met, once: "Set it up" opens the step, then the Inbox again; "Skip for now" leaves it in Settings. Sign in is the one step shown without a session (`open`), at `/setup/sign-in`: on a fresh Jess (`GET /api/setup` answers `fresh`), anyone without a session is sent there instead of `/sign-in`.
 
 **Test it** through the router with `fakeOnboarding` of `web/src/test/fake-onboarding.ts`; `web/src/routes/setup/setup.test.tsx` adds a step to the list in a test and finds it in the wizard and on the card.
+
+## Adding a setup guide
+
+A setup guide is for what the user makes on someone else's site: a bucket, a key, an app (features §18c, [tech §5.6](../spec/technical/05-connectors.md)). It is plain data, and `SetupGuide` draws every one.
+
+1. **Define it** in `web/src/guides/`, as a `Guide` (`guide.ts`), and add it to `GUIDES` in `all.ts`. Providers of one thing share their fields and test, and differ in their steps: see `bucket.ts`.
+2. **Steps:** one action each, a verb first, with the page to open linked in the sentence (`{ text, href }`). Take the address from the provider's own documentation, HTTPS, and open it before you commit. A value to take there goes in `copy`; what to bring back, in `fields`, with `secret` for a key.
+3. **The test:** a line for each check once it passed, and for each problem the API can answer, its words and the number of the step that fixes it, which its note names. The types refuse a problem left out. What can't be tested says why (`none`).
+4. **The screen** shows `<SetupGuide guide values onTest />` and, once tested, `<GuideResults test results />`. The secret typed is given to `onTest` and kept nowhere: send it with `saveValue` ([Secrets](#secrets)).
+5. **Show it** in the gallery when it uses something no other guide does.
+
+`guides.test.ts` checks every guide: no image, links in HTTPS and never to a code host, and each problem naming a step that exists. Instructions live in the guide, beside the fields they fill, never in a page elsewhere.
 
 ## Shortcuts
 

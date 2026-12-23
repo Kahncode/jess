@@ -1717,6 +1717,35 @@ export interface components {
             body: string;
         };
         /**
+         * BucketProblem
+         * @description What the setup's test found wrong with a bucket. The app's guide names the step that fixes each (tech §5.6).
+         * @enum {string}
+         */
+        BucketProblem: "no_answer" | "wrong_key" | "no_bucket" | "cannot_write" | "cannot_read" | "not_locked" | "lock_unknown" | "expires" | "expiry_unknown" | "not_tested";
+        /**
+         * BucketRefused
+         * @description The backup bucket typed into its field failed its test: what each check found. It wasn't saved.
+         */
+        BucketRefused: {
+            /** Detail */
+            detail: string;
+            /**
+             * Error
+             * @constant
+             */
+            error: "bucket_refused";
+            test: components["schemas"]["BucketTest"];
+        };
+        /**
+         * BucketTest
+         * @description Each check of a bucket, None once passed (tech §2.8). One that passed them all is saved, and no other.
+         */
+        BucketTest: {
+            expiry: components["schemas"]["BucketProblem"] | null;
+            lock: components["schemas"]["BucketProblem"] | null;
+            write_read: components["schemas"]["BucketProblem"] | null;
+        };
+        /**
          * BucketView
          * @description The bucket, never its key, and what reached it.
          */
@@ -6537,13 +6566,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Refused: `bucket_refused`, or `invalid_value`, with no test */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["BucketRefused"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */

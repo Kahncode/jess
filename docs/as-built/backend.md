@@ -115,7 +115,8 @@ The `secrets` container holds every credential (tech §1.2, §6.1), in `jess_sec
 - **Logs:** requests are logged without their bodies, and a refused body (422) is answered with where and what, never its input. Tracebacks never print local variables, in any environment (`shared/core/logging.py`). `tests/test_secrets_api.py` checks that no value reaches a log or an answer.
 - `secrets` runs with umask `077`, so the vault is its user's alone.
 - **Tests:** `tests/test_secrets_vault.py` (values bound to their row, wrong key and damaged data), `tests/test_secrets_key.py` (the key file's checks, never a new key over existing values), `tests/test_secrets_kit.py` (the kit restores the vault, old codes refused, a rotation cut short at each step), `tests/test_recovery_kit.py`, `tests/test_secrets_api.py`, `tests/test_secrets_broker.py` (refused hosts and connections, answers without the value) and `tests/test_secret_inventory.py` (rows, Activity, cards, and no value in an answer, a log or the database).
-- **Not yet:** the reconnect checklist and the off-site backups (M3).
+- **The backup bucket's key** is a secret like the others, of kind `bucket_key`, but its field is the setup's own (`POST /bucket/fields`), so that a value is saved only once its bucket passed the [test](#the-copy-in-your-bucket); every other field refuses the kind.
+- **Not yet:** the reconnect checklist (M3).
 
 ## Data repository
 
@@ -146,7 +147,21 @@ Everything of the last 7 nights, on the server's own disk (tech §2.8, D63), in 
 - **Settings:** `GET /api/backups` gives `on_server_at`, when the last change was saved on this server; none before the first full backup.
 - **In development** there are none: `backups` is set in `jess/config/config.prod.yaml` only.
 - **Tests:** `tests/test_backups.py` (the 7 nights, a snapshot while values are written, a night whose parts fail, the routine turning itself on), and CI's `stack` job for wal-g itself ([stack](stack.md)).
-- **Not yet:** the off-site copy, the backups on the Backups page (it shows the recovery kit alone) and restoring (M3).
+- **Not yet:** restoring, the monthly restore test, so Settings, Backups has no Last test, and going back to a time (M3). `sudo jess restore`, which that page names, doesn't exist yet.
+
+## The copy in your bucket
+
+What changed in `backups/`, sent by `secrets` to a bucket you own (tech §2.8, D63, D65). `secrets` alone holds the bucket's key; it mounts `backups/` read-only, but for `backups/vault/`, where it writes its snapshots.
+
+- **S3 and nothing else** (`jess_secrets/s3.py`): five calls (put, get, head, list, delete) and the read of the lifecycle configuration, signed by hand (AWS Signature V4), over HTTPS, without a provider's SDK. `delete` is called by the setup's test only. `tests/test_bucket_setup.py` fails on a provider's name or client in the backup code or the dependencies.
+- **Setup:** the address, the bucket's name, the key's ID and the key go through one secure field as one value (`Bucket` in `shared/secrets_contract.py`), which `jess` relays unread: `POST /api/backups/bucket/fields`, then `POST /api/secure-fields/<token>`. `secrets` tests the bucket before it saves (`jess_secrets/bucket_test.py`): it writes an object under `jess/setup-test/` and reads it back, tries to delete it, which must be refused (403, 409 or a "locked" code), and reads the lifecycle configuration, which must hold no enabled rule that expires objects. A check without a clear answer fails. A bucket that fails isn't saved: `422 bucket_refused`, with `test`, the problem each check found. Saving it makes a new version of the recovery kit. The test's object stays in a locked bucket.
+- **The key must be allowed to read the lifecycle configuration** (`s3:GetLifecycleConfiguration`), or the test answers `expiry_unknown` and the bucket is refused. By Cloudflare's documentation, an R2 key limited to one bucket ("Object Read & Write") can't, and only an account-wide Admin key can; B2 has a capability for it, `readBucketLifecycleRules`. Neither was tried on a real account.
+- **The copy** (`jess_secrets/off_site.py`): each file goes to `jess/<its path in backups/>`, the oldest first, and the copy stops at the first that fails. A file changed in the last minute waits for the next copy. Nothing is ever deleted or written over: a file that changed after it was sent goes beside the first, under its name and its content's MD5. One object per file, so up to the 5 GB S3 takes in one request.
+- **Nothing changed, nothing sent:** what was sent is remembered in `vault/off-site.db` (paths, sizes and times, nothing secret), and a file it doesn't know is looked for in the bucket first. With nothing new, no request leaves.
+- **When:** the routine `backups.off_site` (`jess/commands/backups/off_site.py`) asks `secrets` for it (`POST /bucket/copy`) every hour, or as often as `backups.off_site_every_minutes` says, 15 minutes to a day (`JESS_BACKUP_EVERY_MINUTES` in `config/.env`). It waits 25 seconds; a longer copy goes on by itself. A failed copy fails the run, as any routine's failure. The worker turns it on by itself once there is a bucket.
+- **Settings:** `GET /api/backups` also gives `bucket`: its address and name, when the last copy ended, the size of what is there, whether a copy is under way and why the last one stopped; and `vault_answers`, false when `secrets` can't say. The size limit is the user's setting `backup_limit_gb` (5 by default, migration 0020); nothing watches it yet.
+- **Tests:** `tests/test_bucket_setup.py` (the signature, each bucket that passes or is refused, S3 only) and `tests/test_off_site.py` (what is sent and what isn't, setting up through the API, and the bucket's key never outside `secrets`), against an invented bucket in memory (`tests/fake_bucket.py`).
+- **Not yet:** the size watch and its cards, and the heartbeat (M3).
 
 ## Theme
 

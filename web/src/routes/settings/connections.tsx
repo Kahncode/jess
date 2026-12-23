@@ -3,7 +3,7 @@
 // space come with M4.
 
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { api, send } from "@/api/client";
@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/confirm";
 import { SecretInput } from "@/components/field";
 import { Icon } from "@/components/icon";
 import { saveValue } from "@/lib/secure-field";
+import { BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { factsOf, type Secret, secretsQuery } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
 import { Said } from "@/routes/settings/parts";
@@ -120,7 +121,10 @@ function SecretPane({
   replacing: boolean;
   onReplacing: (replacing: boolean) => void;
 }) {
+  const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+  // A bucket is tested before it is saved: its setup takes the new key
+  const isBucket = secret.kind === "bucket_key";
   const close = () => {
     onReplacing(false);
   };
@@ -132,13 +136,14 @@ function SecretPane({
     <section aria-label={secret.name}>
       <SecretHead
         secret={secret}
-        replacing={replacing}
+        replacing={replacing && !isBucket}
         onReplace={() => {
-          onReplacing(true);
+          if (isBucket) void router.navigate({ href: BUCKET_SETUP });
+          else onReplacing(true);
         }}
         onDelete={askToDelete(true)}
       />
-      {replacing && (
+      {replacing && !isBucket && (
         <SecretInput
           label={`New ${secret.name}`}
           hint={`Goes straight to your vault. I never see it. To get a new one: ${secret.get_again}`}

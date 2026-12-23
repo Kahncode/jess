@@ -4,9 +4,10 @@
 import { vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { serve } from "@/test/fakes";
+import { type Answer, serve } from "@/test/fakes";
+import { backups, bucket } from "@/test/fake-backups";
 import { kit, kitAnswers } from "@/test/fake-kit";
-import { label, space } from "@/test/fake-settings";
+import { label, secret, space } from "@/test/fake-settings";
 
 export interface Jess {
   signedIn: boolean;
@@ -15,6 +16,10 @@ export interface Jess {
   labels: Schemas["LabelListed"][];
   progress: Schemas["OnboardingView"];
   kit: Schemas["RecoveryKit"] | null;
+  backups: Schemas["BackupsView"];
+  secrets: Schemas["SecretView"][];
+  /** What the next tests of a bucket find; none left: it passes. */
+  tests: Schemas["BucketTest"][];
   writes: [string, unknown][];
 }
 
@@ -66,12 +71,36 @@ function writesOf(jess: Jess) {
     },
     "POST /api/onboarding/finish": (_: URL, sent: { body: unknown }) => {
       record("POST /api/onboarding/finish", sent.body);
-      jess.progress = { ...jess.progress, finished_at: "2026-12-20T10:00:00Z" };
+      const { keys } = sent.body as { keys: string[] };
+      const marks = Object.fromEntries(keys.map((key) => [key, "met" as const]));
+      jess.progress = {
+        finished_at: "2026-12-20T10:00:00Z",
+        marks: { ...marks, ...jess.progress.marks },
+      };
       return written(jess.progress);
     },
     "POST /api/onboarding/news": (_: URL, sent: { body: unknown }) => {
       record("POST /api/onboarding/news", sent.body);
       return written(0);
+    },
+  };
+}
+
+/** The bucket's secure field: a value that passes its test is saved, and makes a new version of the kit. */
+function bucketAnswers(jess: Jess): Record<string, Answer> {
+  return {
+    "POST /api/backups/bucket/fields": () =>
+      Response.json({ path: "/api/secure-fields/once", seconds: 600 }),
+    "POST /api/secure-fields/once": (_, sent) => {
+      jess.writes.push(["POST /api/secure-fields/once", sent.body]);
+      const test = jess.tests.shift();
+      if (test)
+        return Response.json({ error: "bucket_refused", detail: "", test }, { status: 422 });
+      const { address, name } = sent.body as { address: string; name: string };
+      jess.backups = { ...jess.backups, bucket: bucket({ address, name, copied_at: null }) };
+      jess.secrets = [{ ...secret("b", "Backup bucket key"), kind: "bucket_key" }];
+      jess.kit = kit({ version: (jess.kit?.version ?? 0) + 1 });
+      return Response.json(jess.secrets[0]);
     },
   };
 }
@@ -84,6 +113,9 @@ export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
     labels: [],
     progress: { finished_at: null, marks: {} },
     kit: kit(),
+    backups: backups(),
+    secrets: [],
+    tests: [],
     writes: [],
     ...held,
   };
@@ -104,6 +136,9 @@ export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
       jess.signedIn = true;
       return Response.json({});
     },
+    "GET /api/backups": () => Response.json(jess.backups),
+    "GET /api/secrets": () => Response.json(jess.secrets),
+    ...bucketAnswers(jess),
     "GET /api/settings": () => Response.json(jess.settings),
     "GET /api/spaces": () => Response.json(jess.spaces),
     "GET /api/labels": () => Response.json(jess.labels),

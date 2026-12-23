@@ -10,7 +10,7 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 | `shared/` | The library under the app: settings, logging, request IDs, the event loop, what `jess` and `secrets` say to each other (`shared/secrets_contract.py`), and the local backups' files (`shared/backups.py`). | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
 | `jess_backups/` | The `backups` container (tech §2.8): the database's nightly full backup with wal-g, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
-| `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault, secure fields, the broker and their service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
+| `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault, secure fields, the broker, the backups' copy to your bucket and their service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 
 import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` (`secrets`, later `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
 
@@ -277,6 +277,7 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
 - A value reaches `secrets` only through a secure field. Its route, `POST /api/secure-fields/{token}`, is `@relayed` (`jess/api/guard.py`): the guard doesn't read its body, and it takes no idempotency key, because its path works once. Never mark another route with it, and never read that body in `jess`.
 - A change to a secret is recorded from its event (`jess/commands/secrets/recording.py`), never where the request is made: a new kind of event is added to the contract, to the vault's events and there.
 - A request with a secret goes through `POST /forward`; no other code decrypts one (`Vault.use`).
+- The backup bucket is reached only through `S3` in `jess_secrets/s3.py`, with calls every S3 provider has (D65): never name a provider or add its client there. Nothing but the setup's test may delete in it.
 - The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for root on the host (D62): never add a route that answers with either. What the kit holds changes only through `Vault`, which then makes a new version (`kit.changed`).
 - A `Kind`'s value is part of what each secret is encrypted with: never rename one (`shared/secrets_contract.py`).
 

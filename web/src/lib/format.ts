@@ -132,6 +132,16 @@ export class Formatter {
     }).format(value);
   }
 
+  /** 1.2 GB, 340 MB: a size as storage is sold, 1000 at a time, never under a MB. */
+  size(bytes: number): string {
+    const inGb = bytes >= 1e9;
+    return new Intl.NumberFormat(this.locale, {
+      style: "unit",
+      unit: inGb ? "gigabyte" : "megabyte",
+      maximumFractionDigits: inGb ? 1 : 0,
+    }).format(bytes / (inGb ? 1e9 : 1e6));
+  }
+
   /** The first day of the week in this locale: 1 is Monday, 7 Sunday. */
   firstDayOfWeek(): number {
     const locale = new Intl.Locale(this.locale) as Intl.Locale & {

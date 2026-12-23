@@ -3,7 +3,7 @@ import { type ReactNode, useLayoutEffect, useState } from "react";
 import { Segmented } from "@/components/segmented";
 import { Section } from "@/gallery/frame";
 import { Moments } from "@/gallery/moments";
-import { Approvals, Around, Buttons, Fields, Questions } from "@/gallery/parts-decide";
+import { Approvals, Around, Buttons, Fields, Guides, Questions } from "@/gallery/parts-decide";
 import { Frames, Lists, Reading, States, Stops } from "@/gallery/parts-other";
 import { YourDay } from "@/gallery/today";
 import { Colors, Contrast, Type } from "@/gallery/tokens";
@@ -117,6 +117,7 @@ function Components() {
         <Cards>
           <Buttons />
           <Fields />
+          <Guides />
           <Stops />
         </Cards>
       </Section>

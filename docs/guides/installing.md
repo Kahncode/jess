@@ -131,7 +131,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `status.json` | `root:jess` | `640` | written by the updater: the release, the last update, the recent events and, after a failed rollback, how to recover |
 | `/etc/systemd/system/jess-update.service`, `jess-update.timer` | `root:root` | `644` | the updater, at every boot and on its timer |
 
-Syncthing and the off-site backups come later.
+Backups also go to a bucket you own once you set it up in Settings, Backups, every hour; `JESS_BACKUP_EVERY_MINUTES` in `config/.env` changes that, from 15 to 1440 minutes. Syncthing comes later.
 
 ## Running it again
 
