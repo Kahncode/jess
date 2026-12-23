@@ -64,9 +64,13 @@ def next_day(after: datetime) -> datetime:
     return after + timedelta(days=1)
 
 
-NOTE = register_routine(Routine(name="tests.wakes.note", script=note, next_time=next_day))
-BREAKS = register_routine(Routine(name="tests.wakes.breaks", script=breaks, next_time=next_day))
-UNTRIED = register_routine(Routine(name="tests.wakes.untried", script=note, next_time=next_day))
+NOTE = register_routine(Routine(name="tests.wakes.note", label="the note", script=note, next_time=next_day))
+BREAKS = register_routine(
+    Routine(name="tests.wakes.breaks", label="the breaking check", script=breaks, next_time=next_day)
+)
+UNTRIED = register_routine(
+    Routine(name="tests.wakes.untried", label="the untried note", script=note, next_time=next_day)
+)
 
 
 @pytest.fixture(autouse=True)

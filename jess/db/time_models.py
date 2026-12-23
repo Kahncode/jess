@@ -20,7 +20,7 @@ ROUTINE_NAME_LENGTH = 100
 WAKE_KINDS = "('routine', 'occurrence')"
 RUN_KINDS = "('script')"
 TRIGGERS = "('wake', 'test_fire')"
-STATUSES = "('running', 'finished', 'interrupted')"
+STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked')"
 RESULTS = "('deliver', 'silent', 'progress', 'failed', 'needs_you')"
 OUTPUT_LENGTH = 100_000
 
@@ -39,6 +39,8 @@ class Routine(Base):
     name: Mapped[str] = mapped_column(Text)
     # The test-fire that turned it on
     tested_run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # When you last asked it to run now (`routines.run_now`)
+    run_now_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -76,8 +78,9 @@ class Run(Base):
     """
     One run: what started it (a wake, or a test-fire), its job, and once it ends, its result and output.
 
-    A run whose job ended without recording a result is `interrupted`, and has none. Model and agent runs (M6) add
-    their columns here.
+    A run whose job ended without recording a result is `interrupted`, and has none. One `skipped` because nothing its
+    routine reads changed, or `blocked` because what it needs is missing, has an output and an end but no result. Model
+    and agent runs (M6) add their columns here.
     """
 
     __tablename__ = "runs"
@@ -89,9 +92,14 @@ class Run(Base):
         CheckConstraint(f"routine ~ '{ROUTINE_NAME}' AND length(routine) <= {ROUTINE_NAME_LENGTH}", name="routine"),
         CheckConstraint(f"length(output) <= {OUTPUT_LENGTH}", name="output"),
         CheckConstraint(
-            "(status = 'finished') = (result IS NOT NULL AND output IS NOT NULL AND finished_at IS NOT NULL)",
+            "(status = 'finished') = (result IS NOT NULL)"
+            " AND (status IN ('finished', 'skipped', 'blocked')) = (output IS NOT NULL AND finished_at IS NOT NULL)",
             name="finished",
         ),
+        CheckConstraint(
+            "(result = 'failed') = (signature IS NOT NULL) AND signature ~ '^[0-9a-f]{16}$'", name="signature"
+        ),
+        CheckConstraint("sources_digest ~ '^[0-9a-f]{64}$'", name="sources_digest"),
         CheckConstraint("(trigger = 'wake') = (wake_id IS NOT NULL)", name="wake"),
         Index("ix_runs_user_id_routine_started_at", "user_id", "routine", "started_at"),
         Index("ix_runs_status", "status", postgresql_where=text("status = 'running'")),
@@ -111,3 +119,7 @@ class Run(Base):
     output: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = created_at_column()
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A failed run's normalised error, hashed: failures with one signature are one problem, and raise one alert
+    signature: Mapped[str | None] = mapped_column(Text)
+    # The change markers of the routine's sources when it ran, hashed; None when one of them has none
+    sources_digest: Mapped[str | None] = mapped_column(Text)

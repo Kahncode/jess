@@ -4,8 +4,8 @@ Repeating series and their occurrences, each open occurrence a wake
 `series` and `occurrences` are user data, written by commands. A trigger keeps each open occurrence's wake at its due
 time, so a command or an undo that moves, skips or brings one back moves its wake too.
 
-Revision ID: 0013
-Revises: 0012
+Revision ID: 0014
+Revises: 0013
 Create Date: 2026-12-23
 """
 
@@ -24,8 +24,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0013"
-down_revision: str | None = "0012"
+revision: str = "0014"
+down_revision: str | None = "0013"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

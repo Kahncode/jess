@@ -190,12 +190,24 @@ async def tidy(session: AsyncSession) -> Outcome:
     return Outcome(result=RunResult.SILENT, output="Nothing to tidy")
 
 
-register_routine(Routine(name="items.tidy", script=tidy, next_time=lambda after: after + timedelta(days=1)))
+register_routine(
+    Routine(
+        name="items.tidy",
+        label="the tidy-up",  # as its cards say it: "The tidy-up failed twice."
+        script=tidy,
+        next_time=lambda after: after + timedelta(days=1),
+        needs=(Need(what="the Gmail connection", present=gmail_connected),),  # checked before each run
+        sources=(Source(name="inbox", marker=inbox_history_id),),  # unchanged since it worked: skipped
+    )
+)
 ```
 
 - Register it at import, in a module under `jess/commands/`. Its name is stored with its runs: never rename it.
 - It is off until a test-fire of it worked (`try_routine`); then it runs at each next time, claimed once by the worker's loop. Every run records one of the five results and its output; a script that raises is `failed`, with its writes rolled back.
 - A script never waits for an answer: like a job, it stores what it needs and ends.
+- **Preflight:** a run whose routine lacks one of its `needs` (or whose script is gone) is `blocked`: its script doesn't run, it waits for its next time, and one card says what is missing.
+- **Skip:** a run whose every source returns a change marker, all as they were at its last run, which worked, is `skipped`. A source that returns `None` can't tell, so the routine always runs. A marker is a value that changes whenever its source does: a condition's saved state, a sync token.
+- **Failures** never need code of their own: a failed run is retried after 30 s, 1 min, 5 min, 15 min and 60 min, then at its next time, and failures with one signature (the output without ids, times and numbers) raise one Inbox card on the second in a row (`jess/commands/runs/alerts.py`). Keep what tells two problems apart in the words of the output, and what changes between tries in numbers and ids.
 
 ## Update pause
 
