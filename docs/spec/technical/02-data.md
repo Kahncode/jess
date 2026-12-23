@@ -117,7 +117,7 @@ Other rules:
 - **Regenerated whenever its contents change** (bucket added or changed, master key rotated); an Inbox card asks you to run the command again and type the new check code. The kit carries a version and date, so you can tell which one is current.
 
 **Backup setup (during onboarding or later, Settings → Backups):**
-1. Create the bucket and an access key limited to that bucket at R2 or B2, and add the lock rule on the backup prefix.
+1. Follow the guide for R2, B2 or another provider (§5.6): create the bucket and an access key limited to it, and add the lock rule on the backup prefix.
 2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes and reads a test object, checks that deleting it is refused (the lock), and checks there is no expiry rule on the bucket.
 3. Optionally add the outside heartbeat checks (§1.15).
 4. Save the regenerated recovery kit, which now includes the bucket access.

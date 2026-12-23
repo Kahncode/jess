@@ -303,6 +303,16 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* one External app for every personal account, as Hermes has; left in Testing, its sign-ins end after 7 days.
 *Became:* [tech §5.1]. Evidence: [google-setup.md](../research/google-setup.md), section 9.
 
+**D70. One way to help with setup outside Jess: short written steps, a test, then a chat.** Every guide is a typed definition in the code, drawn by one component.
+*Why:* providers' pages change, so pictures go out of date; a test stays right and names the step to fix. Jess can explain the rest from what you see.
+*Rejected:* screenshots in the guides; guides on GitHub, away from the fields; a different help for each connection.
+*Became:* [features §18c; tech §5.6].
+
+**D71. Onboarding asks for the models right after the recovery kit**, with the spending cap.
+*Why:* the brain dump needs a model, and so does "Help me with this" on every later step.
+*Rejected:* models among the last steps, as first planned.
+*Became:* [features §4b].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

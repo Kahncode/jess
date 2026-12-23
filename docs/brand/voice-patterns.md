@@ -153,6 +153,8 @@ Numbers and names first. Skip any part that is empty; say nothing about skipping
 | You | "What should I call you?" | "Your address tells me how long it takes to get places." |
 | Recovery kit | "Save your recovery kit" | "Without it, your saved connections and keys can't be restored if the server is lost. Keep it in your password manager." |
 | Recovery kit, check | "Type the check code" | "It's on the last line of the file." |
+| Models | "Give me a model to think with" | "I need one to talk with you and to sort what you tell me. You pay the provider directly." |
+| Spending | "How much may I spend on models?" | "I stop at this amount and tell you at 80%." |
 | Areas | "What should I help with?" | "You can change this whenever you like." |
 | Calendar | "Connect your calendars" | "I read it to plan around your meetings. My own plans go on a separate calendar." |
 | Time | "When do you do what?" | "A starting point. Drag to fit your week. You can make any of them strict later." |
@@ -161,7 +163,6 @@ Numbers and names first. Skip any part that is empty; say nothing about skipping
 | First plan | "Your first plan" | "Move anything. Nothing is sent or booked." |
 | Routines | "Three moments together" | "A morning brief, a weekly review, and a session with me. Turn off what you don't want." |
 | Trust | "I ask before I act for you" | "Nothing is sent, booked, paid or deleted without your yes. You can loosen that later, one thing at a time." |
-| Spending | "How much may I spend on models?" | "I stop at this amount and tell you at 80%." |
 | Backups | "Where should backups go?" | "A storage bucket you own." |
 
 - The way out is always "Skip for now". Skipping is never commented on, except the kit: "I'll remind you until the recovery kit is saved."

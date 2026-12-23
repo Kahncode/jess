@@ -25,12 +25,12 @@
     go: 'Continue',
   };
   const last = {
-    html: say('Last three, then you are set', 'The defaults are fine. Change any of them later in Settings.')
-      + `<div class="card">${J.lines([J.line('Spending limit', 'For my models and searches. I stop when it is reached.', '<button class="btn sm num">€30 a month</button>'), J.line('Models', 'Picked from today\'s list, with prices', '<button class="btn sm">Review</button>'), J.line('Backups', 'A copy of everything, in storage you own', '<button class="btn sm">Set up</button>')])}<p class="small muted">Setting up backups changes your recovery kit, so I'll ask you to save it again.</p></div>`,
+    html: say('Keep a copy somewhere safe', 'If you lose the server, this and your recovery kit bring everything back.')
+      + `<div class="card">${J.lines([J.line('Backups', 'A copy of everything, in storage you own', '<button class="btn sm" data-go="settings:Set up backups">Set up</button>')])}<p class="small muted">Setting up backups changes your recovery kit, so I'll ask you to save it again.</p></div>`,
     go: 'Open Today', skip: '',
   };
 
-  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Last things', last]];
+  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Backups', last]];
   const names = STEPS.map(s => s[0]), PARTS = window.J_PARTS;
   const states = names.flatMap(n => [n, ...Object.keys(PARTS).filter(p => PARTS[p][0] === n)]);
   const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${step.skipTo || names[i + 1]}">${step.skip || 'Skip for now'}</button>`);

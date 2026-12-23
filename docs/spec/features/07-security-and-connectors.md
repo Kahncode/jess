@@ -1,4 +1,4 @@
-# Jess — Features: Security and connectors (§18, §18b)
+# Jess — Features: Security and connectors (§18, §18b, §18c)
 
 Part of the features spec. `§n` = features section, whichever file it is in; the [spec README](../README.md) maps sections to files and explains the other citations.
 
@@ -28,3 +28,13 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - **Secrets UX:** never typed into chat. When an API key or login is needed, Jess opens a secure field rendered by the vault; the AI only learns "key saved for X". If you paste something that looks like a key into chat anyway, it is caught and removed before reaching the AI, and Jess offers to move it to the vault. Logins can also be imported from a password manager.
 - **Browser provider interface:** local browser in the sandbox, or a cloud browser service (Browserbase, Browser Use, or through Composio). The local browser goes out **direct from the server** (default) or **from your home connection** through a Tailscale exit node on your own computer: free, no third party, sites see your home IP. Per-site rules choose the route; if your computer is off, Jess waits for it by default (or falls back, as you set).
 - **Tools settings page:** one place for Jess's built-in tools (web search, page fetch, browser, speech to text): for each, the provider, the network route, what happens when it fails, health and monthly cost, with links to its key in the vault. What each tool may do without asking stays in Trust (one ladder); connected apps stay in Connections.
+
+## 18c. Setting things up outside Jess
+
+Some things only you can do, on someone else's site: make a Google app, a key, a storage bucket. Jess helps the same way everywhere.
+
+- **Jess does what it can first.** You get steps only for what it can't do itself.
+- **Short written steps, on the page where you need them.** Each has one action, a link to the exact page, what to copy there and what to bring back. They say what to make, not where each button is, so they survive a redesign. No screenshots: they go out of date.
+- **Jess tests the result** wherever it can. When something is missing, it names the step to go back to and opens the right page.
+- **"Help me with this"** is on every guide. It opens a chat that knows the guide, your step and what the last test found. Say what you see, or send your own screenshot; Jess explains and tests again. Keys go in the guide's own fields, never in the chat, and Jess reminds you to hide them in a screenshot.
+- Without a model, the written steps stand on their own. That is why models come early in onboarding (§4b).

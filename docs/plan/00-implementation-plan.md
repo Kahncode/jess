@@ -145,7 +145,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - The vault joins the updater's pre-update snapshot [tech §1.10].
 - **Recovery kit:** generated with the master key, versioned and dated, written only on the host by `sudo jess recovery-kit` (D62), check-code confirmation, inbox reminder card while unsaved, regenerated when contents change [tech §2.8; features §4b].
 - Data repo `data/` (`brain/`, `skills/`, `files/`, and the existing `theme/`) created, commits tagged by area (`brain:`, `skill:`, `script:`, `files:`, `theme:`) [tech §1.13].
-- **Backups:** wal-g local tier with 7-day retention, nightly vault snapshot and data-repo git bundle, hourly off-site copy by `secrets` (D63) to any S3-compatible bucket through the S3 API only, setup written for R2 and B2 (D65), nothing uploaded when unchanged, lock-rule and no-expiry checks, size watch with the cleanup decision card [tech §2.8].
+- **Backups:** wal-g local tier with 7-day retention, nightly vault snapshot and data-repo git bundle, hourly off-site copy by `secrets` (D63) to any S3-compatible bucket through the S3 API only, a setup guide for R2 and B2 (D65), the first to use the shared guide [tech §5.6], nothing uploaded when unchanged, lock-rule and no-expiry checks, size watch with the cleanup decision card [tech §2.8].
 - Restore levels 2–4: roll back to a time (passkey, swap, 7-day undo), `sudo jess restore` for a new machine (D64), start without the vault plus the **reconnect checklist** built from the inventory [tech §2.8].
 - Monthly restore test on the host: a systemd timer runs `jess restore --test` [tech §2.8; D64].
 - **Outside heartbeat:** "Jess alive" ping from the worker only when its checks pass, backup ping after each off-site copy, ping URLs in the vault [tech §1.15].
@@ -159,7 +159,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Goal:** every calendar from every Google account in one busy view, and a Jess calendar Jess can write safely.
 **Depends on:** M3, and the Google account tests, done on 23/12/26 except the 8-day check of test D ([google-setup.md](../research/google-setup.md), section 9).
 **Scope:**
-- Google OAuth: a Personal app per personal account, an Internal app per Workspace (D69), calendar and contacts permissions only, guided setup with screenshots and test calls; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
+- Google OAuth: a Personal app per personal account, an Internal app per Workspace (D69), calendar and contacts permissions only, a setup guide with test calls [tech §5.6]; several accounts, each attached to a space; tokens in the vault, calls through the broker [tech §5.1].
 - **Provider interfaces** for calendars and contacts, with the Google REST adapter behind them (D67): the import rule and the contract tests; mail and files join in M10 and M14 [tech §5.1].
 - Connections screen v1 (Google only): health (working, expiring, broken), one-tap reconnect that deletes nothing and finds the Jess calendar again, expiry warning cards [features §18b; tech §5.1, §6.1].
 - `calendar_events` mirror from every account, a rolling copy (D68) with sync tokens, polling every minute or two, all-day / multi-day / out-of-office expanded to ranges, **fail closed** [tech §2.3; user-c §3.4–3.5].
@@ -207,6 +207,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Compute budget** as currently specced (budget ideas from the code review stay parked): `cost_entries` reserve then settle, price list refreshed daily, monthly cap enforced before calls, warnings at 80% and the cap, allowances per space/project/routine, always-visible meter, "where it went" in Activity [features §21; tech §2.5, §4.7].
 - **Chat:** turns as async tasks in the API, SSE streaming with replay (`Last-Event-ID`), any number of chats, chat ↔ items links, compaction with a **structured distill before compacting** (item updates; brain facts from M9), distill to items on end (brain added in M9), "show work", model switch mid-chat, long work handed to a background job linked to the thread [features §9b; tech §1.8, §1.16, §4.5].
 - Chat tools: items, labels, plans and calendar (create, update, search, plan, solve, propose moves); **ask the user** tool: in chat the run waits; in routines and background jobs the run **stores its state, parks the card and ends**, and a new run resumes from that state on the answer [tech §4.1, §1.8].
+- **Help me with this** on every setup guide: a chat that knows the guide, the step and the last test (D70) [features §18c; tech §5.6].
 - Pasted secrets caught before reaching the model, offered to the vault [features §18b].
 - Stop, remaining levels: stop current work (fence tokens invalidated), freeze (all action permissions revoked) [features §9].
 - Concurrency: job-queue priorities (chat → routines → background), worker cap [tech §1.8].
@@ -214,13 +215,14 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - OpenTelemetry export hook [tech §4.7].
 - Optional soul file [features §1].
 
-**Onboarding and settings:** models step (live list with prices, role table, data-policy one-liner); default spending cap step [features §4b]. Settings → Models, Settings → Budget.
+**Onboarding and settings:** models step, right after the recovery kit (D71): the OpenRouter guide and key, live list with prices, role table, data-policy one-liner, default spending cap [features §4b]. Settings → Models, Settings → Budget.
 **Done when:** the user plans their week by chat; closing the tab mid-turn and reopening shows the finished turn; hitting the cap stops background calls but chat can still raise it; pressing Stop during a run makes its next write fail; a routine that asks a question frees its worker until answered.
 
 ## M7 — Capture, triage, voice input and the working agreement
 **Goal:** dump anything, by voice or text, and get it sorted into a plan with few questions.
 **Depends on:** M6.
 **Scope:**
+- Screenshots in "Help me with this" [features §18c].
 - Capture: text, voice, screenshot (vision role), quick capture from the phone with offline queue [features §5; tech §1.16]. Forwarded email comes in M10.
 - **Speech to text:** browser recording uploaded as a file, server transcription on the `speech_to_text` role, EN/FR/ES evals, audio deleted after, costs in Activity; mic in the Jess bar, review before send or hold to send [tech §6.3; features §9].
 - **Interpretation** (structured): GTD sort, what it is, mode, estimate, place, windows, confidence; ambiguous items asked, never guessed; one review card per dump with at most a few questions with defaults; duplicate check by the thing; no orphans [features §5; tech §3.8].
