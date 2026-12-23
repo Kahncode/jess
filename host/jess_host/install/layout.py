@@ -64,6 +64,16 @@ ENV_FILE = "config/.env"
 ENV_MODE = 0o640
 
 
+def changes(machine: Machine, root: Path) -> list[Action]:
+    """
+    All that the instance's folder needs before the stack starts: the account, the folders and the secrets.
+
+    The installer and the updater both apply this list, so what a release adds here reaches new and existing servers.
+    """
+    known = ids(machine)
+    return [*account(machine), *folders(machine, root, known), *secrets(machine, root, known)]
+
+
 def account(machine: Machine) -> list[Action]:
     """The `jess` system group and user, with no login and no home of their own."""
     actions: list[Action] = []

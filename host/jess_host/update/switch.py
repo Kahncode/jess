@@ -13,10 +13,29 @@ from jess_host.update.snapshot import CONFIG, DATABASE, complete
 from jess_host.update.state import Kind, Phase
 
 
+def repair(context: Context) -> None:
+    """The folders as the layout of the release in place wants them. What can't be repaired is recorded."""
+    instance = context.instance
+    try:
+        if context.state.phase in {Phase.SWITCHING, Phase.FINISHING}:
+            # The new release is in place, and these host tools may still be the previous one's
+            fixed = instance.apply_layout(context.attempt.target.version)
+        else:
+            fixed = instance.repair_folders()
+    except UpdateError as error:
+        context.record(Kind.FAILURE, f"Can't check the folders' owners and modes: {error}", error=True)
+        return
+    for line in fixed:
+        context.record(Kind.REPAIR, f"Repaired: {line}", error=True)
+
+
 def switch(context: Context) -> int:
     """Install the release, start it and check it. The pause stays until it is healthy (D40)."""
     attempt, instance = context.attempt, context.instance
     try:
+        # After the snapshot, which a rollback restores, and before the Compose file that mounts what it creates
+        for line in instance.apply_layout(attempt.target.version):
+            context.record(Kind.INFO, f"For {attempt.target.version}: {line}")
         started = instance.now()
         instance.install_release(attempt.target)
         instance.start()
@@ -58,6 +77,7 @@ def rollback(context: Context) -> int:
         folder = complete(context.snapshot_folder())
         instance.stop()
         instance.restore_config(folder / CONFIG)
+        repair(context)  # the new release's layout may have changed a folder outside config/
         instance.start_database()
         instance.restore_database(folder / DATABASE)
         started = instance.now()

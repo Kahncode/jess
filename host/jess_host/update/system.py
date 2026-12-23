@@ -115,6 +115,10 @@ class SystemInstance:
     def repair_folders(self) -> list[str]:
         return folders.repair(self.machine, self._root)
 
+    def apply_layout(self, version: str) -> list[str]:
+        command = host_tools.executable(version)
+        return self._command(str(command), "layout", "--root", str(self._root)).splitlines()
+
     def doctor(self, version: str) -> dict[str, str]:
         command = host_tools.executable(version)
         completed = self.machine.run([str(command), "doctor", "--security", "--json", "--root", str(self._root)])
