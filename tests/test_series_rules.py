@@ -108,4 +108,5 @@ def test_occurrences_keep_their_local_time_across_summer_time(day: date, at: tim
     # A time in a gap moves forward by the gap; any other keeps its local time
     assert moment.astimezone(zone).replace(tzinfo=None) == wall + max(after - before, timedelta(0))
     # A time that happens twice is the first
-    assert moment == min(wall.replace(tzinfo=zone, fold=fold).astimezone(ZoneInfo("UTC")) for fold in (0, 1))
+    if after <= before:
+        assert moment == min(wall.replace(tzinfo=zone, fold=fold).astimezone(ZoneInfo("UTC")) for fold in (0, 1))

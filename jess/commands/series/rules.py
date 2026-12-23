@@ -154,7 +154,7 @@ def comes_at(day: date, at: time | None, zone: ZoneInfo) -> datetime:
     A time in a summer-time gap moves forward by the gap; a time that happens twice is the first (`fold=0`, which
     takes the offset in force before the change).
     """
-    return datetime.combine(day, at or time(), tzinfo=zone).astimezone(UTC)
+    return datetime.combine(day, (at or time()).replace(fold=0), tzinfo=zone).astimezone(UTC)
 
 
 def after_done(done_on: date, every: int, unit: Unit) -> date:
