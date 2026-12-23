@@ -4,7 +4,7 @@ How the web app in `web/` is laid out and written. The target design is in the [
 
 ## Tools
 
-React, TypeScript, Vite, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library (D51). pnpm, at the version `web/package.json` pins (`packageManager`), installed through `corepack enable pnpm`. The PWA part (manifest, service worker) is `vite-plugin-pwa`. Every command below runs from the repository root, on Windows, macOS and Linux:
+React, TypeScript, Vite, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library (D51). pnpm, at the version `web/package.json` pins (`packageManager`), installed through `corepack enable pnpm`. The service worker is `vite-plugin-pwa`; the manifest is Jess's own, which the API serves with the theme's name and icon (see [Installing and offline](#installing-and-offline)). Every command below runs from the repository root, on Windows, macOS and Linux:
 
 | Command | Does |
 | --- | --- |
