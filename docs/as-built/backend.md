@@ -95,6 +95,20 @@ Passkeys (WebAuthn) and setup codes, as tech §1.9 and D54 describe; the code is
 - **`python -m jess routes`** lists the API's routes under `/api`, with whether each is public, for `jess doctor --security` ([stack](stack.md)).
 - **Tests:** `tests/authenticator.py` is a virtual authenticator (P-256 keys, `none` attestation), used by `tests/test_access.py` and, in CI's `install` job, by `tests/host/passkey_client.py` against the installed Jess.
 
+## Secrets
+
+The `secrets` container holds every credential (tech §1.2, §6.1), in `jess_secrets/`, which never imports `jess`. How to work on it: [the backend guide](../guides/backend.md#secrets).
+
+- **The vault** is a SQLite file in `vault/` (`vault.file`). Each value is encrypted with XChaCha20-Poly1305 (PyNaCl), a random nonce each, with the associated data `(vault version, user, connection, secret id, kind)`: a value copied into another row, connection, user or kind fails to decrypt (`jess_secrets/crypto.py`). A key-check row, a known value encrypted with the key, tells a wrong key from damaged data; when it doesn't decrypt but a secret does, the key is right and the vault is damaged.
+- **The master key** is `config/vault-key/master.key` (`vault.key_file`): 32 bytes in base64, mode `400`. At every start it must be a regular file, not a symlink (opened with `O_NOFOLLOW`), owned by the UID `secrets` runs as, closed to its group and others, and hold a key of the right length; otherwise `secrets` doesn't start (`jess_secrets/key_file.py`).
+- **The key is made once**, by the one-shot `secrets-key` (`python -m jess secrets create-key`), the only container that may write its folder: when there is no key file and the vault holds no encrypted value, the key check included. A vault it can't read counts as holding values. It never replaces a key file. It is a container of its own so that `secrets`, which runs all the time, mounts the key read-only.
+- **Can't be opened:** with the key missing or wrong, or the vault damaged (or its file a symlink, or closed to `secrets`), `secrets` still serves: `GET /health` answers `{"status": "ok", "vault": "cannot_open", "reason": "key_missing" | "wrong_key" | "damaged"}` and a valid call to any other route `503 {"error": "vault_cannot_open", "reason": …}`.
+- **The service** (`jess_secrets/api.py`), on port 8082 of the `secrets` network: `POST /secrets` (`user`, `connection`, `kind`, `value`; answers the new `id`), `PUT /secrets/{id}` (a new `value`, bound as before) and `DELETE /secrets/{id}`. Every route but `GET /health` needs `Authorization: Bearer <token>`, the `secrets_token` Compose secret that only the API, the worker and `secrets` mount (`service.token_file`), and answers 401 otherwise; without that file, or with an empty one, `secrets` doesn't start. No route returns a value: `Vault.use` decrypts one for its own user and connection, inside `secrets`, for the broker, which isn't built yet.
+- **Logs:** requests are logged without their bodies, and a refused body (422) is answered with where and what, never its input. Tracebacks never print local variables, in any environment (`shared/core/logging.py`). `tests/test_secrets_api.py` checks that no value reaches a log or an answer.
+- `secrets` runs with umask `077`, so the vault is its user's alone.
+- **Tests:** `tests/test_secrets_vault.py` (values bound to their row, wrong key and damaged data), `tests/test_secrets_key.py` (the key file's checks, never a new key over existing values) and `tests/test_secrets_api.py`.
+- **Not yet:** the secret inventory, secure fields and the broker, the recovery kit and backups (M3).
+
 ## Theme
 
 The user's theme, as files (tech §1.19; `jess/theme.py`, `jess/api/theme.py`), in `theme/` of the data folder (`data.root`: `/srv/jess/data` in the image, `.tmp/jess/data` in development; unset, every theme route answers 503 `no_data_folder`).

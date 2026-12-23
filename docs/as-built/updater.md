@@ -22,7 +22,7 @@ What `jess update` and `jess status` do today. The target: [tech §1.10, §1.14,
 10. **Or roll back.** `docker compose down` (or, when the Compose file doesn't work, every container of the `jess` project removed), `config/` replaced by the snapshot's (`vault-key/` is moved over from the replaced one, never deleted), PostgreSQL started alone, the database dropped and created again from the dump, the stack started and checked as above against the previous version, the previous host tools linked, the pause lifted. The release is added to the failed ones and never tried again.
 11. **If the rollback fails too,** the stack is taken down and stays down, the snapshot is kept, and the state records the recovery steps. Every later run does nothing but say so, until a person runs `jess update --rollback`, which tries the rollback again.
 
-The vault and the data repository join the snapshot in M3; no snapshot holds the vault's master key. PostgreSQL's major upgrades are never automatic.
+The vault and the data repository aren't in the snapshot yet (M3); no snapshot holds the vault's master key. PostgreSQL's major upgrades are never automatic.
 
 ## Asking first
 
