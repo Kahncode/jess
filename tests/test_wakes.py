@@ -193,7 +193,10 @@ async def test_a_script_that_raises_fails_with_its_error_and_leaves_no_write(
 async def test_a_wake_runs_at_its_time_and_not_before(migrated_database: ScratchDatabase, database: Database) -> None:
     make_due(migrated_database, NOON + timedelta(minutes=10))
 
-    sleeps = [await claim_pass(database, NOON, UP), await claim_pass(database, NOON + timedelta(minutes=9, seconds=59), UP)]
+    sleeps = [
+        await claim_pass(database, NOON, UP),
+        await claim_pass(database, NOON + timedelta(minutes=9, seconds=59), UP),
+    ]
     claimed_before = read(migrated_database, "SELECT count(*) FROM runs WHERE trigger = 'wake'")
     await claim_pass(database, NOON + timedelta(minutes=10), UP)
 
