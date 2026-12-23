@@ -354,6 +354,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/repeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Repeat
+         * @description Make the item repeat, or change how: its open occurrences still to come are replaced.
+         */
+        put: operations["set_repeat_api_items__item_id__repeat_put"];
+        post?: never;
+        /**
+         * Stop Repeating
+         * @description Refused with 409 `not_repeating` when it doesn't repeat.
+         */
+        delete: operations["stop_repeating_api_items__item_id__repeat_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/set-aside": {
         parameters: {
             query?: never;
@@ -502,6 +526,63 @@ export interface paths {
         post?: never;
         /** Unlink */
         delete: operations["unlink_api_links__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/occurrences/{occurrence_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Occurrence
+         * @description Refused with 409 `occurrence_closed` once it is done, missed or skipped.
+         */
+        post: operations["move_occurrence_api_occurrences__occurrence_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/occurrences/{occurrence_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip Occurrence */
+        post: operations["skip_occurrence_api_occurrences__occurrence_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/occurrences/{occurrence_id}/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Occurrence
+         * @description The window replaces the one it had; each time is optional, in order from earliest to latest.
+         */
+        put: operations["change_occurrence_api_occurrences__occurrence_id__window_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1048,6 +1129,28 @@ export interface components {
          * @enum {string}
          */
         Actor: "you" | "jess" | "system";
+        /**
+         * AfterDone
+         * @description After it was last done: every so many days, weeks, months or years, counted from the day it was done.
+         */
+        AfterDone: {
+            /** At */
+            at?: string | null;
+            /** Every */
+            every: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "after_done";
+            /** Last Done On */
+            last_done_on?: string | null;
+            /** Time Zone */
+            time_zone?: string | null;
+            unit: components["schemas"]["Unit"];
+            /** @default follows_me */
+            zone_mode: components["schemas"]["ZoneMode"];
+        };
         Answer: components["schemas"]["ChooseAnswer"] | components["schemas"]["ApproveAnswer"] | components["schemas"]["ConfirmAnswer"] | components["schemas"]["FillInAnswer"];
         /** AnswerIn */
         AnswerIn: {
@@ -1400,6 +1503,11 @@ export interface components {
             to_status: components["schemas"]["Status"] | null;
         };
         /**
+         * Exception_
+         * @enum {string}
+         */
+        Exception_: "moved" | "changed";
+        /**
          * Fact
          * @description A fact of the action: "To", "marta@example.com". The real value, never a summary.
          */
@@ -1509,6 +1617,11 @@ export interface components {
             tasks: number;
         };
         /**
+         * IfMissed
+         * @enum {string}
+         */
+        IfMissed: "still_needed" | "skip";
+        /**
          * Inbox
          * @description The open cards by when they are needed, in the user's home time zone; the soonest first.
          */
@@ -1591,6 +1704,7 @@ export interface components {
             /** Log */
             log: components["schemas"]["EventView"][];
             mode: components["schemas"]["Mode"] | null;
+            occurrence: components["schemas"]["OccurrenceView"] | null;
             origin_kind: components["schemas"]["OriginKind"];
             /** Origin Ref */
             origin_ref: string | null;
@@ -1603,6 +1717,7 @@ export interface components {
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
+            repeat: components["schemas"]["Repeating"];
             review_rhythm: components["schemas"]["ReviewRhythm"] | null;
             /**
              * Space Id
@@ -1676,6 +1791,7 @@ export interface components {
             /** Labels */
             labels: components["schemas"]["LabelView"][];
             mode: components["schemas"]["Mode"] | null;
+            occurrence: components["schemas"]["OccurrenceView"] | null;
             origin_kind: components["schemas"]["OriginKind"];
             /** Origin Ref */
             origin_ref: string | null;
@@ -1781,6 +1897,11 @@ export interface components {
             /** Keys */
             keys: string[];
         };
+        /**
+         * Kind
+         * @enum {string}
+         */
+        Kind: "schedule" | "after_done";
         /** LabelListed */
         LabelListed: {
             /**
@@ -1922,6 +2043,16 @@ export interface components {
          * @enum {string}
          */
         Mode: "deep" | "quick" | "call" | "email" | "errand" | "admin" | "social";
+        /** Move */
+        Move: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Due Time */
+            due_time?: string | null;
+        };
         /** Name */
         Name: {
             /** Name */
@@ -1975,6 +2106,77 @@ export interface components {
             line?: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * OccurrenceStatus
+         * @enum {string}
+         */
+        OccurrenceStatus: "open" | "done" | "missed" | "skipped";
+        /** OccurrenceView */
+        OccurrenceView: {
+            /** Done At */
+            done_at: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Due Time */
+            due_time: string | null;
+            /** Earliest */
+            earliest: string | null;
+            exception: components["schemas"]["Exception_"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ideal */
+            ideal: string | null;
+            /** Latest */
+            latest: string | null;
+            /**
+             * Scheduled On
+             * Format: date
+             */
+            scheduled_on: string;
+            /**
+             * Series Id
+             * Format: uuid
+             */
+            series_id: string;
+            status: components["schemas"]["OccurrenceStatus"];
+        };
+        /**
+         * OnSchedule
+         * @description On a schedule: an RRULE such as `FREQ=YEARLY;INTERVAL=2` from a date. Doing one late doesn't move the next.
+         */
+        OnSchedule: {
+            /** At */
+            at?: string | null;
+            /** @default still_needed */
+            if_missed: components["schemas"]["IfMissed"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "schedule";
+            /** Rule */
+            rule: string;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Time Zone */
+            time_zone?: string | null;
+            /** @default follows_me */
+            zone_mode: components["schemas"]["ZoneMode"];
         };
         /** OnboardingView */
         OnboardingView: {
@@ -2122,6 +2324,20 @@ export interface components {
             /** News */
             news: components["schemas"]["News"][];
         };
+        Repeat: components["schemas"]["OnSchedule"] | components["schemas"]["AfterDone"];
+        /** RepeatBody */
+        RepeatBody: {
+            repeat: components["schemas"]["Repeat"];
+        };
+        /**
+         * Repeating
+         * @description An item's repeat: its active series, and its occurrences of every series, the newest first.
+         */
+        Repeating: {
+            /** Occurrences */
+            occurrences: components["schemas"]["OccurrenceView"][];
+            series: components["schemas"]["SeriesView"] | null;
+        };
         /**
          * ReportDevice
          * @description The language and time zone of the device the app runs on, as it reports them (tech §1.16, §3.10).
@@ -2183,6 +2399,36 @@ export interface components {
              * @enum {string}
              */
             trigger: "wake" | "test_fire";
+        };
+        /** SeriesView */
+        SeriesView: {
+            /** At */
+            at: string | null;
+            /** Every */
+            every: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            if_missed: components["schemas"]["IfMissed"] | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            kind: components["schemas"]["Kind"];
+            /** Rule */
+            rule: string | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Time Zone */
+            time_zone: string | null;
+            unit: components["schemas"]["Unit"] | null;
+            zone_mode: components["schemas"]["ZoneMode"];
         };
         /**
          * SettingsView
@@ -2333,6 +2579,11 @@ export interface components {
         /** @enum {string} */
         UndoState: "available" | "changed_since" | "undone" | "not_undoable";
         /**
+         * Unit
+         * @enum {string}
+         */
+        Unit: "days" | "weeks" | "months" | "years";
+        /**
          * UpdateAnswer
          * @enum {string}
          */
@@ -2414,6 +2665,18 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * Window
+         * @description An occurrence's flexible window: earliest, ideal and latest, each optional, in that order.
+         */
+        Window: {
+            /** Earliest */
+            earliest?: string | null;
+            /** Ideal */
+            ideal?: string | null;
+            /** Latest */
+            latest?: string | null;
+        };
         /** Written[Answered] */
         Written_Answered_: {
             /** Change Set Id */
@@ -2479,6 +2742,14 @@ export interface components {
             /** Value */
             value: null;
         };
+        /** Written[OccurrenceView] */
+        Written_OccurrenceView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["OccurrenceView"];
+        };
         /** Written[OnboardingView] */
         Written_OnboardingView_: {
             /** Change Set Id */
@@ -2486,6 +2757,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["OnboardingView"];
+        };
+        /** Written[Repeating] */
+        Written_Repeating_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["Repeating"];
         };
         /** Written[SettingsView] */
         Written_SettingsView_: {
@@ -2532,6 +2811,11 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * ZoneMode
+         * @enum {string}
+         */
+        ZoneMode: "follows_me" | "fixed";
     };
     responses: never;
     parameters: never;
@@ -3427,6 +3711,100 @@ export interface operations {
             };
         };
     };
+    set_repeat_api_items__item_id__repeat_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepeatBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Repeating_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_repeating_api_items__item_id__repeat_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Repeating_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_aside_api_items__item_id__set_aside_post: {
         parameters: {
             query?: never;
@@ -3845,6 +4223,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_occurrence_api_occurrences__occurrence_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                occurrence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Move"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OccurrenceView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_occurrence_api_occurrences__occurrence_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                occurrence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OccurrenceView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_occurrence_api_occurrences__occurrence_id__window_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                occurrence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Window"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OccurrenceView_"];
                 };
             };
             /** @description No such item */

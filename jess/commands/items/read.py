@@ -1,4 +1,4 @@
-"""One item with its parts: labels, parent and children, links, waits, update log and progress."""
+"""One item with its parts: labels, parent and children, links, waits, update log, progress and how it repeats."""
 
 from datetime import date, datetime
 from typing import Literal
@@ -13,6 +13,7 @@ from jess.commands.items.labels import LabelView
 from jess.commands.items.links import LinkKind
 from jess.commands.items.lists import ItemSummary, Progress, labels_of, listed, progress_of, summaries
 from jess.commands.items.log import EventView
+from jess.commands.series.views import OccurrenceView, Repeating, current_occurrences, repeating
 from jess.db.models import Item, ItemEvent, ItemLink, WaitingOn
 
 
@@ -50,6 +51,10 @@ class ItemDetail(ItemView):
     # The update log, oldest first
     log: list[EventView]
     progress: Progress | None
+    # A repeating item's oldest open occurrence: the one ticking it finishes
+    occurrence: OccurrenceView | None
+    # How it repeats, and its past and next occurrences
+    repeat: Repeating
 
 
 async def _links(session: AsyncSession, item_id: UUID) -> list[LinkOut]:
@@ -94,4 +99,6 @@ async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
         waits=waits,
         log=log,
         progress=(await progress_of(session, [item.id])).get(item.id),
+        occurrence=(await current_occurrences(session, [item.id])).get(item.id),
+        repeat=await repeating(session, item.id),
     )

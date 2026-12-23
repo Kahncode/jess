@@ -40,6 +40,7 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     labels: [],
     progress: null,
     wait: null,
+    occurrence: null,
     body: "",
     body_revision_id: null,
     ...more,
@@ -72,6 +73,7 @@ export class FakeItems {
       links: [],
       waits: [],
       log: [],
+      repeat: { series: null, occurrences: [] },
     };
   }
 

@@ -31,6 +31,7 @@ from jess.commands.items.common import (
 from jess.commands.items.create import example_item
 from jess.commands.items.waiting import SetWaiting
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
+from jess.commands.series.engine import finish, oldest_open
 from jess.db.models import Item, WaitingOn
 
 
@@ -85,7 +86,11 @@ async def _example_project(session: AsyncSession) -> ItemView:
 
 
 class Complete(Command[ItemView]):
-    """Finish an item. With open items under it, refused with their number, unless `drop_open`: dropped with it."""
+    """
+    Finish an item. With open items under it, refused with their number, unless `drop_open`: dropped with it.
+
+    A repeating item stays: its oldest open occurrence is finished instead (features §3).
+    """
 
     command = "items.complete"
     item_id: UUID
@@ -95,6 +100,10 @@ class Complete(Command[ItemView]):
         item = await get_item(session, self.item_id)
         if item.status == Status.DROPPED:
             raise ItemDroppedError(item.title)
+        if (occurrence := await oldest_open(session, item.id, lock=True)) is not None:
+            await finish(session, occurrence)
+            summary = f"Finished {quoted(item.title)} of {occurrence.scheduled_on.isoformat()}"
+            return Done(summary, view(item), space_id=item.space_id)
         summary = f"Finished {quoted(item.title)}"
         if open_ids := list((await session.execute(_open_under(item.id))).scalars()):
             if not self.drop_open:

@@ -17,7 +17,7 @@ from jess.db.base import Base, created_at_column, user_id_column
 
 ROUTINE_NAME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 ROUTINE_NAME_LENGTH = 100
-WAKE_KINDS = "('routine')"
+WAKE_KINDS = "('routine', 'occurrence')"
 RUN_KINDS = "('script')"
 TRIGGERS = "('wake', 'test_fire')"
 STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked')"
@@ -49,14 +49,18 @@ class Wake(Base):
     The next time something needs attention, its kind and what it is for.
 
     `run_id` is the run that claimed it: while it is set, the wake isn't due. A routine's wake goes with the routine.
+    An open occurrence's wake is written by the database as the occurrence is (`jess.db.series_models`), and goes
+    when it is claimed, or when the occurrence is no longer open.
     """
 
     __tablename__ = "wakes"
     __table_args__ = (
         CheckConstraint(f"kind IN {WAKE_KINDS}", name="kind"),
         CheckConstraint("(kind = 'routine') = (routine_id IS NOT NULL)", name="routine"),
-        # One wake per routine: its next time
+        CheckConstraint("(kind = 'occurrence') = (occurrence_id IS NOT NULL)", name="occurrence"),
+        # One wake per routine: its next time; one per open occurrence: when it comes
         Index("uq_wakes_routine_id", "routine_id", unique=True),
+        Index("uq_wakes_occurrence_id", "occurrence_id", unique=True),
         Index("ix_wakes_due_at", "due_at", postgresql_where=text("run_id IS NULL")),
     )
 
@@ -64,6 +68,7 @@ class Wake(Base):
     user_id: Mapped[UUID] = user_id_column()
     kind: Mapped[str] = mapped_column(Text)
     routine_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("routines.id", ondelete="CASCADE"))
+    occurrence_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("occurrences.id", ondelete="CASCADE"))
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     created_at: Mapped[datetime] = created_at_column()
