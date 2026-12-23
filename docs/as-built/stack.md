@@ -9,7 +9,7 @@ The production Compose file and the first version of `jess doctor --security`. T
 | Service | What | Runs as |
 | --- | --- | --- |
 | `postgres` | PostgreSQL 18, the official image pinned by digest. Data in `db/` | the image's `postgres` user |
-| `wal-g` | `python -m jess backups install-wal-g`, once per start, before PostgreSQL: copies wal-g from the image to the `wal-g` volume, which `postgres` mounts read-only | root, with no capability and no network |
+| `wal-g` | `python -m jess backups install-wal-g`, once per start, before PostgreSQL: copies wal-g from the image to the `wal-g` volume, which `postgres` mounts read-only. Its release is pinned by digest, one per platform, in the [Dockerfile](../../jess/Dockerfile); Dependabot doesn't propose its updates | root, with no capability and no network |
 | `backups` | the database's nightly full backup ([backend](backend.md#local-backups)). No network: it reaches PostgreSQL through its socket, on the `postgres-socket` volume, and mounts `db/` read-only | `999` (the `postgres` user) and `JESS_GID` |
 | `migrate` | `python -m jess migrate upgrade head`, once per start | `JESS_UID:JESS_GID` |
 | `api` | the API, on `127.0.0.1:8080`; and the [admin API](backend.md) on `127.0.0.1:8081`, for the host updater | `JESS_UID:JESS_GID` |
