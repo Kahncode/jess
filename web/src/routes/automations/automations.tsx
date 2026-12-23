@@ -1,0 +1,118 @@
+// Automations (features §9, jess-automations.js): everything Jess does by itself, in its groups, beside the one open.
+// On top, how many run, wait and failed, and Pause a space; while a space is paused, that, with Resume. On a phone the
+// open one replaces the list. Stop current work and Freeze Jess come with M6 and M8.
+
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import type { Schemas } from "@/api/client";
+import { Button } from "@/components/button";
+import { Icon } from "@/components/icon";
+import { useFormat } from "@/shell/format";
+import { spacesQuery } from "@/shell/queries";
+import { SpacePauseCard } from "./cards";
+import { counts, idOf } from "./data";
+import { AutomationList } from "./list";
+import { AutomationPane } from "./pane";
+import { useAutomations } from "./use-automations";
+import { untilWords } from "./words";
+import { type AutomationWrites, useAutomationWrites } from "./writes";
+
+type Space = Schemas["SpaceListed"];
+
+/** A space paused: until when, what it holds, and Resume. */
+function PausedSpace({ space, writes }: { space: Space; writes: AutomationWrites }) {
+  const format = useFormat();
+  const until = untilWords(format, space.paused?.until ?? null);
+  return (
+    <div className="screen-top">
+      <div className="grow">
+        <h1>{space.name} is paused</h1>
+        <p className="muted">
+          {until.slice(0, 1).toUpperCase()}
+          {until.slice(1)}. Its routines skip their times and catch nothing up. Your reminders still
+          come.
+        </p>
+      </div>
+      <Button action="run" variant="primary" onClick={() => void writes.resumeSpace(space.id)}>
+        Resume {space.name}
+      </Button>
+    </div>
+  );
+}
+
+function Top({ line, writes }: { line: string; writes: AutomationWrites }) {
+  const [pausing, setPausing] = useState(false);
+  return (
+    <>
+      <div className="screen-top">
+        <div className="grow">
+          <h1>Automations</h1>
+          <p className="small muted">{line}</p>
+        </div>
+        <Button
+          action="pause"
+          aria-expanded={pausing}
+          onClick={() => {
+            setPausing(true);
+          }}
+        >
+          Pause a space
+        </Button>
+      </div>
+      {pausing && (
+        <div className="screen-top">
+          <SpacePauseCard
+            writes={writes}
+            onClose={() => {
+              setPausing(false);
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AutomationsScreen({ open }: { open?: string | undefined }) {
+  const state = useAutomations(open);
+  const writes = useAutomationWrites();
+  const { data: spaces = [] } = useQuery(spacesQuery);
+  const paused = spaces.filter((space) => space.paused);
+  return (
+    <div className="screen">
+      <div className="tops">
+        {paused.length ? (
+          paused.map((space) => <PausedSpace key={space.id} space={space} writes={writes} />)
+        ) : (
+          <Top line={counts(state.all)} writes={writes} />
+        )}
+      </div>
+      <div className="panes" data-open={state.opened ? "entry" : "list"}>
+        <div className="pane-list">
+          <AutomationList state={state} />
+        </div>
+        <div className="pane">
+          <button
+            type="button"
+            className="link back"
+            onClick={() => {
+              state.show(null);
+            }}
+          >
+            <Icon name="left" />
+            Automations
+          </button>
+          {state.pane && (
+            <AutomationPane
+              key={idOf(state.pane)}
+              automation={state.pane}
+              state={state}
+              writes={writes}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

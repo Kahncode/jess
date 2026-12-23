@@ -3010,6 +3010,7 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            paused: components["schemas"]["SpacePaused"] | null;
         };
         /** SpaceMove */
         SpaceMove: {
@@ -3023,6 +3024,11 @@ export interface components {
         SpaceName_: {
             /** Name */
             name: string;
+        };
+        /** SpacePaused */
+        SpacePaused: {
+            /** Until */
+            until: string | null;
         };
         /** SpaceView */
         SpaceView: {

@@ -178,3 +178,16 @@ async def test_automations_are_listed_each_in_one_group_and_run_now_tries_a_rout
     assert (reminder["group"], datetime.fromisoformat(reminder["next_at"])) == ("later", first + timedelta(days=3))
     assert tried.status_code == 200
     assert (after[FRESH.name]["group"], after[FRESH.name]["last_result"]) == ("later", "silent")
+
+
+async def test_the_spaces_say_which_is_paused_and_until_when(api: AsyncClient) -> None:
+    personal = (await api.post("/api/spaces", json={"name": "Personal"}, headers=write_headers())).json()["value"]
+    until = (datetime.now(UTC) + timedelta(days=10)).date().isoformat()
+    await api.post(f"/api/spaces/{personal['id']}/pause", json={"until": until}, headers=write_headers())
+
+    paused = {space["name"]: space["paused"] for space in (await api.get("/api/spaces")).json()}
+    await api.post(f"/api/spaces/{personal['id']}/resume", headers=write_headers())
+    resumed = {space["name"]: space["paused"] for space in (await api.get("/api/spaces")).json()}
+
+    assert paused["Personal"]["until"].startswith(until)
+    assert resumed["Personal"] is None

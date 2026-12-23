@@ -47,8 +47,15 @@ class Holds(BaseModel):
     follow_ups: int = 0
 
 
+class SpacePaused(BaseModel):
+    # None: until resumed
+    until: datetime | None
+
+
 class SpaceListed(SpaceView):
     holds: Holds
+    # While it is paused (features §9): its routines, conditions and follow-ups are held
+    paused: SpacePaused | None
 
 
 class SpaceNotFoundError(NotFoundError):
@@ -74,8 +81,17 @@ def _name_taken(error: IntegrityError) -> bool:
     return isinstance(error.orig, UniqueViolation) and error.orig.diag.constraint_name == _UNIQUE_NAME
 
 
+def _paused(space: Space, now: datetime) -> SpacePaused | None:
+    if not space.paused or (space.paused_until is not None and space.paused_until <= now):
+        return None
+    return SpacePaused(until=space.paused_until)
+
+
 async def list_spaces(session: AsyncSession) -> list[SpaceListed]:
-    """Every space, oldest first, with what it holds."""
+    """Every space, oldest first, with what it holds and its pause."""
+    from jess.commands.series import clock  # noqa: PLC0415 - the series import spaces through items
+
+    now = clock.now()
     rows = await session.execute(select(Space).order_by(Space.created_at, Space.id))
     counts = await session.execute(
         select(Item.space_id, Item.preset, func.count()).group_by(Item.space_id, Item.preset)
@@ -87,6 +103,7 @@ async def list_spaces(session: AsyncSession) -> list[SpaceListed]:
         SpaceListed(
             **SpaceView.model_validate(space, from_attributes=True).model_dump(),
             holds=Holds.model_validate(holds.get(space.id, {})),
+            paused=_paused(space, now),
         )
         for space in rows.scalars()
     ]

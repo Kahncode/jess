@@ -28,12 +28,14 @@
 .pane { padding-top: 24px; }
 .pane > section { display: grid; gap: 24px; align-content: start; }
 .pane > .back { display: none; }
-.day { display: grid; }
-.day > .label { padding: 0 10px 4px; }
+.day, .group { display: grid; }
+:is(.day, .group) > .label { padding: 0 10px 4px; }
 .none { padding: 0 10px; }
 .list-row { font: inherit; color: inherit; text-align: left; border: 0; background: none; cursor: pointer; border-radius: var(--radius); padding: 7px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: start; min-height: 36px; width: 100%; }
 .list-row > .num { line-height: 24px; text-align: right; }
 .list-row > .num .row { line-height: 26px; }
+.list-row.ic { grid-template-columns: 16px minmax(0, 1fr) auto; }
+.list-row > .icon { margin-top: 4px; color: var(--ink-muted); }
 .list-row:hover { background: var(--paper-sunken); }
 .list-row[aria-current] { background: var(--accent-soft); }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 10px; }
@@ -43,6 +45,11 @@
 .page { display: grid; gap: 32px; align-content: start; min-width: 0; }
 .read { max-width: 64ch; }
 .say { display: grid; gap: 8px; max-width: 60ch; }
+/* An open one's page beside its facts, and its last runs (jess.css: .j-aside, .j-facts.one, .j-runs) */
+.aside { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 40px; align-items: start; }
+.facts.one { grid-template-columns: 1fr; gap: 2px; }
+.facts.one dd { margin-bottom: 12px; }
+.runs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
 .back { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; min-height: 32px; justify-self: start; }
 
 /* The onboarding (jess.css, setup-onboarding-2.js): one step at a time, in a column; the step's button, Skip and Back at its end */
@@ -129,7 +136,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .screen-top > .grow { flex: 1 0 100%; }
   .screen-top .field.search { width: 100%; }
   .pane-list { margin-inline: -10px; }
-  .panes[data-open="list"] > .pane, .panes[data-open="entry"] > .pane-list, .screen:has(.panes[data-open="entry"]) > .screen-top { display: none; }
+  .panes[data-open="list"] > .pane, .panes[data-open="entry"] > .pane-list, .screen:has(.panes[data-open="entry"]) > :is(.screen-top, .tops) { display: none; }
   .pane > .back { display: inline-flex; margin-bottom: 8px; min-height: 44px; }
   .list-row { min-height: 44px; }
   .settings-nav { display: none; }
@@ -137,7 +144,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .settings[data-chosen="list"] > .settings-body { display: none; }
   .settings-body { padding: 0; overflow: visible; }
   .settings-body > .phone-head { display: grid; gap: 8px; margin-bottom: 16px; }
-  .two, .cols, .key-groups { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .two, .cols, .key-groups, .aside { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .settings-body .page { gap: 24px; }
   .line.wrap { grid-template-columns: minmax(0, 1fr); }
   .line .btn.sm { min-height: 44px; }
