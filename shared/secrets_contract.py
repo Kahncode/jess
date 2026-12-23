@@ -59,11 +59,11 @@ KeyText = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[\x
 Expiry = Annotated[AwareDatetime, Field(ge=datetime(2000, 1, 1, tzinfo=UTC), lt=datetime(9999, 1, 1, tzinfo=UTC))]
 
 
-class _Data(BaseModel):
+class Data(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class SecretDetails(_Data):
+class SecretDetails(Data):
     """Everything the inventory holds of a secret but its value and its dates (tech §6.1)."""
 
     name: Annotated[str, _text(80)]
@@ -83,7 +83,7 @@ class SecretDetails(_Data):
     get_again: Annotated[str, _text(500)]
 
 
-class OpenField(_Data):
+class OpenField(Data):
     """A secure field for a new secret, or, with its `id`, for one the inventory knows and the vault lost."""
 
     user: UUID
@@ -91,45 +91,45 @@ class OpenField(_Data):
     id: UUID | None = None
 
 
-class OpenReplacement(_Data):
+class OpenReplacement(Data):
     """A secure field for a new value of a secret there is; the old value's expiry goes with it."""
 
     user: UUID
     expires_at: Expiry | None = None
 
 
-class OpenedField(_Data):
+class OpenedField(Data):
     # One value goes through it, once, within `seconds`
     token: str
     seconds: int
 
 
-class Saved(_Data):
+class Saved(Data):
     id: UUID
 
 
-class Held(_Data):
+class Held(Data):
     """A secret the vault holds, and when its value was last saved: how `jess` finds the ones it lost."""
 
     id: UUID
     saved_at: AwareDatetime
 
 
-class Added(_Data):
+class Added(Data):
     what: Literal["added"] = "added"
     secret: SecretDetails
 
 
-class Replaced(_Data):
+class Replaced(Data):
     what: Literal["replaced"] = "replaced"
     expires_at: Expiry | None
 
 
-class Removed(_Data):
+class Removed(Data):
     what: Literal["removed"] = "removed"
 
 
-class Used(_Data):
+class Used(Data):
     """A request sent with the secret: by which connection, in which run, to which host."""
 
     what: Literal["used"] = "used"
@@ -141,7 +141,7 @@ class Used(_Data):
 type Happened = Annotated[Added | Replaced | Removed | Used, Field(discriminator="what")]
 
 
-class SecretEvent(_Data):
+class SecretEvent(Data):
     """What happened to a secret, in order (`seq`). `id` is also its entry's in Activity, so it is recorded once."""
 
     seq: int
@@ -155,7 +155,7 @@ class SecretEvent(_Data):
 CODE_LENGTH = 6
 
 
-class Bucket(_Data):
+class Bucket(Data):
     """
     The backup bucket, as the value of its secret (`Kind.BUCKET_KEY`), in JSON: one value goes through a secure field.
 
@@ -179,7 +179,7 @@ class BucketProblem(StrEnum):
     CANNOT_READ = "cannot_read"
 
 
-class BucketTest(_Data):
+class BucketTest(Data):
     """The check of a bucket, None once passed (tech §2.8). One that passed is saved, and no other."""
 
     write_read: BucketProblem | None
@@ -189,9 +189,11 @@ class BucketTest(_Data):
         return self.write_read is None
 
 
-class OpenBucket(_Data):
+class OpenSetup(Data):
     """
-    A secure field for the backup bucket, tested before it is saved; it takes the place of the one there was.
+    A secure field for what is tested before it is saved, the backup bucket or the heartbeat's addresses.
+
+    It takes the place of the one there was.
 
     `id`: of the one the inventory knows and the vault lost.
     """
@@ -210,7 +212,7 @@ class CopyProblem(StrEnum):
     LOCAL = "local"
 
 
-class BucketView(_Data):
+class BucketView(Data):
     """The bucket, never its key, and what reached it."""
 
     secret_id: UUID
@@ -226,7 +228,7 @@ class BucketView(_Data):
     problem: CopyProblem | None
 
 
-class RecoveryKit(_Data):
+class RecoveryKit(Data):
     """The current version of the recovery kit, never what it holds (tech §2.8)."""
 
     version: int
@@ -240,11 +242,11 @@ class RecoveryKit(_Data):
 Code = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 
 
-class CheckCode(_Data):
+class CheckCode(Data):
     check_code: Code
 
 
-class ForwardRequest(_Data):
+class ForwardRequest(Data):
     """A request the broker sends for a connection, with its secret in one header: `<prefix><value>`."""
 
     user: UUID
@@ -260,7 +262,7 @@ class ForwardRequest(_Data):
     secret_prefix: Annotated[str, StringConstraints(pattern=r"^[A-Za-z ]{0,32}$")] = "Bearer "  # noqa: S105
 
 
-class ForwardResponse(_Data):
+class ForwardResponse(Data):
     status: int
     headers: list[tuple[str, str]]
     body: Base64Bytes

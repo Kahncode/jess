@@ -7,6 +7,7 @@ The off-site copy (tech §2.8, D63): what changed in `backups/` since the last o
   known is looked for in the bucket first, so a lost state sends nothing again.
 - **In the order the files were written**, and it stops at the first that fails: a full backup's last file, which says it
   is whole, is never there before the others. A file still being written waits for the next copy.
+- **Each copy that worked is told** to `copied`, one with nothing to send included: the heartbeat's second sign.
 - **One at a time.** A copy goes on after the request that asked for it: the first one may take hours.
 """
 
@@ -15,7 +16,7 @@ import contextlib
 import os
 import sqlite3
 import stat
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -52,18 +53,21 @@ class OffSite:
         client: httpx2.AsyncClient,
         backups: Path,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        copied: Callable[[UUID], Awaitable[None]] | None = None,
     ) -> None:
+        """`copied`: told whose backups reached the bucket. It never raises."""
         self._vault = vault
         self._client = client
         self._backups = backups
         self._clock = clock
+        self._copied = copied
         self._copying: asyncio.Task[None] | None = None
 
     async def copy(self, user: UUID) -> BucketView:
         """Start a copy, unless one is under way, and wait for it a while. How the bucket stands then."""
         saved = await run_in_threadpool(read_bucket, self._vault, user)
         if self._copying is None or self._copying.done():
-            self._copying = asyncio.create_task(self._copy(saved))
+            self._copying = asyncio.create_task(self._copy(saved, user))
         await asyncio.wait({self._copying}, timeout=WAIT_SECONDS)
         return await self.view(user)
 
@@ -89,7 +93,7 @@ class OffSite:
     def _state(self, saved: SavedBucket) -> State:
         return State(self._vault.path.with_name("off-site.db"), f"{saved.bucket.address}/{saved.bucket.name}")
 
-    async def _copy(self, saved: SavedBucket) -> None:
+    async def _copy(self, saved: SavedBucket, user: UUID) -> None:
         state = self._state(saved)
         try:
             await self._send_changes(saved, state)
@@ -100,6 +104,9 @@ class OffSite:
             get_logger().error("The copy to the bucket stopped", problem=problem, error=why)
             with contextlib.suppress(OSError, sqlite3.Error):
                 await run_in_threadpool(state.failed, problem)
+            return
+        if self._copied is not None:
+            await self._copied(user)
 
     async def _send_changes(self, saved: SavedBucket, state: State) -> None:
         started = self._clock()

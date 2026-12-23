@@ -93,6 +93,7 @@ it("names the step that fixes a failed test, then saves the bucket and asks for 
 
   const newKit = await section("Then save your new kit");
   expect(await within(newKit).findByRole("textbox", { name: /^Check code/ })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Set up the heartbeat" })).toBeInTheDocument();
   const value = { address: "storage.example.com", name: "jess-backups", key_id: "K004", key: KEY };
   await waitFor(() => {
     expect(jess.writes).toEqual([
@@ -105,4 +106,53 @@ it("names the step that fixes a failed test, then saves the bucket and asks for 
   const cached = queryClient.getQueryCache().getAll();
   expect(JSON.stringify(cached.map((query) => query.state.data))).not.toContain(KEY);
   expect(document.documentElement.outerHTML).not.toContain(KEY);
+});
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+it("shows when each sign last arrived, and says when one stopped", async () => {
+  const signs = { secret_id: "h", alive_at: minutesAgo(3), backups_at: minutesAgo(200) };
+  fakeOnboarding({ backups: backups({ bucket: bucket(), heartbeat: signs }) });
+  renderAt("/settings/backups");
+
+  const heartbeat = await section("Heartbeat");
+  expect(heartbeat).toHaveTextContent("I am runningLast sign 3 min ago");
+  expect(heartbeat).toHaveTextContent(/Backups reach the bucketNo sign since/);
+});
+
+it("saves the heartbeat's addresses once a test sign reached each, and keeps them nowhere", async () => {
+  const jess = fakeOnboarding({
+    backups: backups({ bucket: bucket() }),
+    signs: [{ alive: null, backups: "no_check" }],
+  });
+  const { queryClient } = renderAt("/settings/backups");
+  fireEvent.click(await screen.findByRole("button", { name: "Set up the heartbeat" }));
+
+  const value = {
+    alive: "https://hc-ping.com/first-4f1d",
+    backups: "https://hc-ping.com/second-9c2e",
+  };
+  const first = await screen.findByLabelText<HTMLInputElement>("Address of the first check");
+  fireEvent.change(first, { target: { value: value.alive } });
+  fireEvent.change(screen.getByLabelText("Address of the second check"), {
+    target: { value: value.backups },
+  });
+  const send = () => screen.getByRole("button", { name: "Send a test sign to each" });
+  fireEvent.click(send());
+  expect(await screen.findByText(/from the check of step 2, then test again/)).toBeVisible();
+  await waitFor(() => {
+    expect(send()).not.toHaveAttribute("aria-disabled");
+  });
+  fireEvent.click(send());
+
+  expect(await screen.findByText("The second sign arrived")).toBeVisible();
+  const path = "POST /api/secure-fields/heartbeat";
+  expect(jess.writes).toEqual([
+    [path, value],
+    [path, value],
+  ]);
+  expect(first.value).toBe("");
+  const cached = queryClient.getQueryCache().getAll();
+  const kept = JSON.stringify(cached.map((query) => query.state.data));
+  expect(kept + document.documentElement.outerHTML).not.toMatch(/4f1d|9c2e/);
 });

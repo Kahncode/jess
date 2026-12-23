@@ -18,6 +18,6 @@ The modules: `crypto` (the encryption and what each value is bound to), `key_fil
 fields: a value's one-time way in), `kit` (the recovery kit and its check code), `rotation` (a new master key),
 `fresh` (a new vault in the place of one that can't be opened), `store` (the vault's file and its rows), `broker`
 (requests sent with a secret), `s3`, `bucket`, `bucket_test` and `off_site` (the backup bucket: its calls, its secret,
-its setup's test and the copy to it), `errors`, `api` (the service), `main` (its
+its setup's test and the copy to it), `heartbeat` (the pings to the heartbeat service), `errors`, `api` (the service), `main` (its
 commands). What it says to `jess` and back is typed in `shared.secrets_contract`.
 """
