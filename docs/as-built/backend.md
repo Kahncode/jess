@@ -123,7 +123,7 @@ The data folder as one git repository (tech §1.13, §2.8; [`jess/data_repo.py`]
 - **Going back to a time:** every file becomes as it was at the last commit made by then (to the second), and later ones are removed, as a new `data:` commit: the history only grows. What no commit held yet is saved in a `data:` commit just before. A time before the first commit is refused. Nothing calls it yet.
 - **Bundle:** the whole history in one file, which `git clone` restores. It holds what is committed, so not a theme's draft changed since the last Keep. The [nightly backup](#local-backups) writes it.
 - **Exact files:** a `.gitignore` or `.gitattributes` among the files changes nothing: every file is stored, byte for byte. The repository's hooks and the machine's git settings are ignored.
-- **One at a time:** a lock on `.git/jess.lock`, which the API and the worker share. Under it, lock files a killed git left are removed.
+- **One at a time:** a lock on `.git/jess.lock`, which the API and the worker share. Under it, lock files a killed git left are removed, the one beside a bundle included.
 
 ## Local backups
 

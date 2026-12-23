@@ -3,9 +3,12 @@
 import json
 import sqlite3
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Event
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -92,16 +95,36 @@ def test_the_last_7_nights_stay_and_a_night_that_fails_removes_none(tmp_path: Pa
     assert sorted(path.name for path in folder.iterdir()) == ["notes.txt", *kept]
 
 
-def test_a_vault_snapshot_taken_while_values_are_written_opens_and_decrypts(server: Server, tmp_path: Path) -> None:
-    snapshot = tmp_path / "snapshot é.db"
-    with closing(sqlite3.connect(server.root / "vault" / "vault.db", isolation_level=None)) as writer:
-        writer.execute("PRAGMA cache_size = 1")  # its pages reach the file before it commits, as SQLite allows it
+@pytest.fixture
+def connecting(monkeypatch: pytest.MonkeyPatch) -> Event:
+    """Set once the code opens a database: a snapshot of it has begun."""
+    connecting, connect = Event(), sqlite3.connect
+
+    def signalled(*args: Any, **kwargs: Any) -> sqlite3.Connection:  # noqa: ANN401
+        connecting.set()
+        return connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", signalled)
+    return connecting
+
+
+def test_a_vault_snapshot_taken_while_values_are_written_opens_and_decrypts(
+    server: Server, tmp_path: Path, connecting: Event
+) -> None:
+    snapshot, vault = tmp_path / "snapshot é.db", server.root / "vault" / "vault.db"
+    with ThreadPoolExecutor() as pool, closing(sqlite3.connect(vault, isolation_level=None)) as writer:
+        writer.execute("PRAGMA cache_size = 1")
         writer.execute("BEGIN IMMEDIATE")
-        writer.execute("UPDATE secrets SET ciphertext = zeroblob(100)")
+        writer.execute("UPDATE secrets SET ciphertext = ?", (b"half-way",))
+        writer.execute("CREATE TABLE more AS SELECT zeroblob(1000000)")  # more than the cache: the file gets it all
+        assert b"half-way" in vault.read_bytes()
 
-        server.vault.write_snapshot(snapshot)
-
+        connecting.clear()
+        taken = pool.submit(server.vault.write_snapshot, snapshot)
+        taken.add_done_callback(lambda _: connecting.set())  # a copy made without SQLite is over
+        assert connecting.wait(10)
         writer.execute("ROLLBACK")
+        taken.result(10)
     opened = Vault.open(snapshot, server.key)
     assert opened.use(server.secret, user=USER, connection="backups").value == VALUE
     assert snapshot.stat().st_mode & 0o777 == 0o600
