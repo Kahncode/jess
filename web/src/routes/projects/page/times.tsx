@@ -12,6 +12,7 @@ import {
   everyOf,
   isLate,
   lastDone,
+  lateBy,
   type Occurrence,
   onDay,
   type Series,
@@ -43,12 +44,21 @@ interface Context {
   last: string | null;
 }
 
-/** What is said under a time: "Late. It stays until you do it", "Next", "Missed", "Done on 20/12/24". */
+/** The day a done one was done: its due day when that isn't known. */
+const doneDay = (format: Formatter, occurrence: Occurrence) =>
+  occurrence.done_at ? format.dayKey(occurrence.done_at) : occurrence.due_on;
+
+/** What is said under a time: "Late. It stays until you do it", "Next", "Missed", "Done on 20/12/24", or after it's
+ * done, "Done, 3 months after it was due". */
 function noteOf(occurrence: Occurrence, { format, series, next, anyLate, last }: Context): string {
   if (occurrence.status === "missed") return "Missed";
   if (occurrence.status === "skipped") return "Skipped";
   if (occurrence.status === "done") {
-    const day = occurrence.done_at ? format.dayKey(occurrence.done_at) : occurrence.due_on;
+    const day = doneDay(format, occurrence);
+    if (series.kind === "after_done") {
+      const late = lateBy(occurrence.due_on, day);
+      return late ? `Done, ${late} after it was due` : "Done";
+    }
     return day === occurrence.due_on ? "Done" : `Done on ${onDay(format, day)}`;
   }
   if (isLate(format, occurrence))
@@ -75,6 +85,8 @@ function Note({ text }: { text: string }) {
 
 interface TimeRowProps {
   occurrence: Occurrence;
+  /** Its time; after it's done, a done one's is the day it was done. */
+  when: string;
   note: string;
   /** On a schedule, an open one can be moved or skipped alone. */
   movable: boolean;
@@ -82,9 +94,7 @@ interface TimeRowProps {
   onSkip: (occurrence: Occurrence) => void;
 }
 
-function TimeRow({ occurrence, note, movable, onMove, onSkip }: TimeRowProps) {
-  const format = useFormat();
-  const when = whenOf(format, occurrence);
+function TimeRow({ occurrence, when, note, movable, onMove, onSkip }: TimeRowProps) {
   const open = occurrence.status === "open";
   return (
     <div className="p-next">
@@ -154,6 +164,11 @@ export function TimesPart({ item, more }: { item: Detail; more: More }) {
           <TimeRow
             key={occurrence.id}
             occurrence={occurrence}
+            when={
+              !movable && occurrence.status === "done"
+                ? onDay(format, doneDay(format, occurrence))
+                : whenOf(format, occurrence)
+            }
             note={noteOf(occurrence, context)}
             movable={movable}
             onMove={more.moveOne}

@@ -132,6 +132,17 @@ export const MISSED_WORDS = {
   skip: "A missed one is skipped.",
 } as const;
 
+/** How long after `due` a day came: "3 months", "2 weeks", "a day"; null when it came on time or before. */
+export function lateBy(due: string, day: string): string | null {
+  if (day <= due) return null;
+  let months = 0;
+  while (addUnits(due, months + 1, "months") <= day) months += 1;
+  if (months >= 12) return units(Math.floor(months / 12), "years");
+  if (months > 0) return units(months, "months");
+  const days = Math.round((toTime(day) - toTime(due)) / DAY_MS);
+  return days >= 7 ? units(Math.floor(days / 7), "weeks") : units(days, "days");
+}
+
 /** When it was last done: the day of its latest done occurrence. */
 export function lastDone(format: Formatter, occurrences: readonly Occurrence[]): string | null {
   const done = occurrences

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@/lib/format";
 import { occurrence, series } from "@/test/fake-times";
-import { addUnits, datesFrom, everyOf, repeatLine, ruleFor, type Unit } from "./repeats";
+import { addUnits, datesFrom, everyOf, lateBy, repeatLine, ruleFor, type Unit } from "./repeats";
 
 // Thursday 17/12/26, noon
 const NOW = new Date("2026-12-17T12:00:00");
@@ -26,6 +26,19 @@ describe("the date math of a repeat", () => {
     ["2027-03-01", 1, "months", "2026-12-17", ["2027-03-01"]],
   ])("from %s every %i %s, the next after %s are %j", (start, every, unit, from, next) => {
     expect(datesFrom(start, every, unit, from, next.length)).toEqual(next);
+  });
+
+  it.each<[string, string, string | null]>([
+    ["2026-07-05", "2026-10-05", "3 months"],
+    ["2026-01-31", "2026-02-28", "a month"],
+    ["2026-07-05", "2026-10-04", "2 months"],
+    ["2026-12-01", "2026-12-15", "2 weeks"],
+    ["2026-12-14", "2026-12-15", "a day"],
+    ["2025-10-05", "2026-11-05", "a year"],
+    ["2026-12-14", "2026-12-14", null],
+    ["2026-12-14", "2026-12-10", null],
+  ])("due %s and done %s is %j late", (due, day, late) => {
+    expect(lateBy(due, day)).toBe(late);
   });
 
   it("reads back only the rules it writes", () => {
