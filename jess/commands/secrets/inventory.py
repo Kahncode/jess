@@ -33,6 +33,14 @@ class SecretView(BaseModel):
     saved_at: datetime
     last_used_at: datetime | None
     expires_at: datetime | None
+    # Since when the vault no longer holds it, on the reconnect checklist, and when it was tested working again
+    missing_since: datetime | None
+    back_at: datetime | None
+
+    @property
+    def waiting(self) -> bool:
+        """To bring back: what needs it waits."""
+        return self.missing_since is not None and self.back_at is None
 
 
 async def list_secrets(session: AsyncSession) -> list[SecretView]:

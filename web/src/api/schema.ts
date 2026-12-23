@@ -1090,9 +1090,29 @@ export interface paths {
         put?: never;
         /**
          * Open Replacement
-         * @description Open a secure field for a secret's new value. It keeps its connection and its allowed hosts.
+         * @description Open a secure field for a secret's new value, one the vault lost included. It keeps its connection and hosts.
          */
         post: operations["open_replacement_api_secrets__secret_id__fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/secrets/{secret_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Again
+         * @description Try a secret that was missing with one request to its service: once it works, what needs it runs again.
+         */
+        post: operations["try_again_api_secrets__secret_id__try_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1463,6 +1483,26 @@ export interface paths {
         };
         /** Get Updates */
         get: operations["get_updates_api_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vault
+         * @description Whether the vault can be opened (tech §2.8, level 4).
+         */
+        get: operations["get_vault_api_vault_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3126,6 +3166,8 @@ export interface components {
         SecretView: {
             /** Allowed Hosts */
             allowed_hosts: string[];
+            /** Back At */
+            back_at: string | null;
             /** Connection */
             connection: string;
             /**
@@ -3145,6 +3187,8 @@ export interface components {
             kind: components["schemas"]["shared__secrets_contract__Kind"];
             /** Last Used At */
             last_used_at: string | null;
+            /** Missing Since */
+            missing_since: string | null;
             /** Name */
             name: string;
             /** Purpose */
@@ -3429,6 +3473,14 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VaultView */
+        VaultView: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "cannot_open" | "unavailable";
+        };
         /** Wait */
         Wait: {
             /**
@@ -3592,6 +3644,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["Repeating"];
+        };
+        /** Written[SecretView] */
+        Written_SecretView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["SecretView"];
         };
         /** Written[SettingsView] */
         Written_SettingsView_: {
@@ -6371,6 +6431,63 @@ export interface operations {
             };
         };
     };
+    try_again_api_secrets__secret_id__try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SecretView_"];
+                };
+            };
+            /** @description No such secret */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `no_test`: nothing here can test it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `key_refused`: the service refused it */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `no_answer`: the service didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     save_value_api_secure_fields__token__post: {
         parameters: {
             query?: never;
@@ -7263,6 +7380,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdatesView"];
+                };
+            };
+        };
+    };
+    get_vault_api_vault_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultView"];
                 };
             };
         };

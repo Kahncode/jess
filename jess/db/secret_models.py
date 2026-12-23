@@ -20,6 +20,7 @@ KINDS = "('oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'heart
 SECRET_CHECKS = {
     "kind": f"kind IN {KINDS}",
     "text": "length(name) BETWEEN 1 AND 80 AND length(purpose) <= 200 AND length(get_again) <= 500",
+    "back": "back_at IS NULL OR missing_since IS NOT NULL",
 }
 
 
@@ -49,6 +50,10 @@ class SecretRow(Base):
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The reconnect checklist (`jess.commands.secrets.reconnect`): since when the vault no longer holds it, and when its
+    # new value passed a test call. The first alone: what needs it waits
+    missing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SecretUse(Base):

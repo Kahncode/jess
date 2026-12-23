@@ -49,6 +49,8 @@ export function secret(id: string, name: string, standalone = true): Schemas["Se
     saved_at: AT,
     last_used_at: null,
     expires_at: null,
+    missing_since: null,
+    back_at: null,
   };
 }
 
@@ -59,6 +61,9 @@ export interface Held {
   devices: Schemas["DeviceView"][];
   passkeys: Schemas["PasskeyView"][];
   secrets: Schemas["SecretView"][];
+  vault: Schemas["VaultView"]["state"];
+  /** The refusal of each test call of a key that was missing; none left: it works. */
+  refusals: [status: number, error: string][];
   /** "DELETE /api/spaces/w?move_to=p": what was written, in order, with its body. */
   writes: [string, unknown][];
 }
@@ -74,6 +79,8 @@ export function fakeSettings(held: Partial<Held> = {}): Held {
     devices: [],
     passkeys: [],
     secrets: [],
+    vault: "open",
+    refusals: [],
     writes: [],
     ...held,
   };
@@ -99,6 +106,16 @@ export function fakeSettings(held: Partial<Held> = {}): Held {
     "GET /api/passkeys": () => Response.json(state.passkeys),
     "DELETE /api/passkeys/*": write(),
     "GET /api/secrets": () => Response.json(state.secrets),
+    "GET /api/vault": () => Response.json({ state: state.vault }),
+    "POST /api/secrets/*/try": write((url) => {
+      const refusal = state.refusals.shift();
+      if (refusal) return Response.json({ error: refusal[1] }, { status: refusal[0] });
+      const id = url.pathname.split("/")[3];
+      state.secrets = state.secrets.map((each) =>
+        each.id === id ? { ...each, back_at: AT } : each,
+      );
+      return written(state.secrets.find((each) => each.id === id));
+    }),
     "POST /api/secrets/*/fields": write(() =>
       Response.json({ path: "/api/secure-fields/once", seconds: 600 }),
     ),

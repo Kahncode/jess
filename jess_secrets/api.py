@@ -29,6 +29,7 @@ from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, Refu
 from jess_secrets.errors import (
     DamagedSecretError,
     InvalidValueError,
+    SecretHeldError,
     SecretNotFoundError,
     State,
     VaultClosedError,
@@ -44,6 +45,7 @@ from shared.secrets_contract import (
     CheckCode,
     ForwardRequest,
     ForwardResponse,
+    Held,
     OpenedField,
     OpenField,
     OpenReplacement,
@@ -57,6 +59,8 @@ HEALTH_PATH = "/health"
 _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     SecretNotFoundError: (status.HTTP_404_NOT_FOUND, "not_found"),
     FieldClosedError: (status.HTTP_410_GONE, "field_closed"),
+    # Another field brought it back first
+    SecretHeldError: (status.HTTP_410_GONE, "field_closed"),
     InvalidValueError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_value"),
     WrongCodeError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_code"),
     WrongConnectionError: (status.HTTP_403_FORBIDDEN, "wrong_connection"),
@@ -114,6 +118,11 @@ def _add_routes(app: FastAPI, vault: Vault) -> None:
             return Health(vault="open")
         return Health(vault="cannot_open", reason=vault.state)
 
+    @app.get("/secrets")
+    def held(user: UUID) -> list[Held]:
+        """Which secrets the vault holds, never what they are."""
+        return vault.held(user)
+
     @app.delete("/secrets/{secret_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete(secret_id: UUID, user: UUID) -> None:
         vault.delete(secret_id, user=user)
@@ -132,7 +141,7 @@ def _add_routes(app: FastAPI, vault: Vault) -> None:
 def _add_field_routes(app: FastAPI, fields: Fields) -> None:
     @app.post("/fields", status_code=status.HTTP_201_CREATED)
     async def open_field(body: OpenField) -> OpenedField:
-        return fields.open(NewSecret(body.user, body.secret))
+        return fields.open(NewSecret(body.user, body.secret, body.id))
 
     @app.post("/secrets/{secret_id}/fields", status_code=status.HTTP_201_CREATED)
     async def open_replacement(secret_id: UUID, body: OpenReplacement) -> OpenedField:

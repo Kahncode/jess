@@ -33,6 +33,8 @@ class FieldClosedError(VaultError):
 class NewSecret:
     user: UUID
     details: SecretDetails
+    # The one it had in a vault that was lost
+    secret_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -81,7 +83,9 @@ class Fields:
             raise FieldClosedError
         purpose = field.purpose
         if isinstance(purpose, NewSecret):
-            return self._vault.store(user=purpose.user, details=purpose.details, value=value)
+            return self._vault.store(
+                user=purpose.user, details=purpose.details, value=value, secret_id=purpose.secret_id
+            )
         self._vault.replace(purpose.secret_id, value, user=purpose.user, expires_at=purpose.expires_at)
         return purpose.secret_id
 

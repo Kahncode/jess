@@ -25,6 +25,10 @@ class SecretNotFoundError(VaultError):
     pass
 
 
+class SecretHeldError(VaultError):
+    """A secret to bring back that the vault holds already: a new value replaces it instead."""
+
+
 class InvalidValueError(VaultError):
     """Not a value: empty, too long, not text, or not what its kind holds."""
 

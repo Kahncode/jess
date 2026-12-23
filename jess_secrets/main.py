@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | healthcheck]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | healthcheck]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -12,11 +12,14 @@
   it wrote on the standard input (`jess_secrets.kit`).
 - `rotate-key`: a new master key, in a one-shot container of its own while `serve` is stopped, for `jess rotate-key`
   (`jess_secrets.rotation`).
+- `new-vault`: a new, empty vault in the place of one that can't be opened, which is kept beside it, for
+  `jess new-vault` on the host, in the same one-shot container (`jess_secrets.fresh`).
 - `healthcheck`: exit 0 when `/health` answers on the service's port, the container's health check.
 """
 
 import sys
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
@@ -24,6 +27,7 @@ from pydantic import SecretStr
 
 from jess_secrets.crypto import new_key
 from jess_secrets.errors import DamagedSecretError, State, VaultClosedError, VaultError
+from jess_secrets.fresh import VaultOpensError, start_again
 from jess_secrets.key_file import KeyFileError, read_key, write_key
 from jess_secrets.rotation import rotate
 from jess_secrets.settings import SecretsSettings
@@ -39,11 +43,13 @@ def main(command: str) -> int:
     settings = SecretsSettings.load()
     if command == "healthcheck":
         return healthcheck(settings)
-    # These two configure no logging: the first prints the master key where logs would go
+    # These configure no logging: the first prints the master key where logs would go
     if command == "recovery-kit":
         return recovery_kit(settings, sys.stdin, sys.stdout, sys.stderr)
     if command == "rotate-key":
         return rotate_key(settings, sys.stderr)
+    if command == "new-vault":
+        return new_vault(settings, sys.stderr)
     configure_logging(settings)
     if command == "create-key":
         return create_key(settings)
@@ -83,8 +89,17 @@ def recovery_kit(settings: SecretsSettings, last: TextIO, out: TextIO, err: Text
 
 
 def rotate_key(settings: SecretsSettings, err: TextIO) -> int:
+    return _alone(lambda: rotate(settings.vault.file, settings.vault.key_file), err)
+
+
+def new_vault(settings: SecretsSettings, err: TextIO) -> int:
+    return _alone(lambda: start_again(settings.vault.file, settings.vault.key_file), err)
+
+
+def _alone(change: Callable[[], None], err: TextIO) -> int:
+    """Run what changes the vault's key while nothing else holds the vault, saying why when it can't."""
     try:
-        rotate(settings.vault.file, settings.vault.key_file)
+        change()
     except BlockingIOError:
         err.write("secrets is running: it must be stopped first\n")
         return 1
@@ -97,6 +112,8 @@ def rotate_key(settings: SecretsSettings, err: TextIO) -> int:
 def _reason(error: Exception) -> str:
     if isinstance(error, VaultClosedError):
         return f"the vault can't be opened ({error.state})"
+    if isinstance(error, VaultOpensError):
+        return "the vault opens: there is nothing to start again"
     if isinstance(error, DamagedSecretError):
         return "a value in the vault is damaged: delete it in Jess, under Settings, Connections, then try again"
     return str(error) or type(error).__name__

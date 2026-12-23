@@ -285,6 +285,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* publishing `secrets` on the tailnet with its own address (one more door to the container that holds everything); encrypting the value in the browser for `secrets` (the page doing it comes from `jess`); a normal API field (it would be parsed, and its body hashed for idempotency).
 *Became:* [tech §6.1].
 
+**D72. Starting again without the old vault is a command on the host, `sudo jess new-vault`.** It refuses while the vault opens, and renames the old vault and its key file instead of deleting them. The reconnect checklist names it when you enter a key and the old vault is still in the way.
+*Why:* a new vault needs a new master key, and `secrets` mounts the key's folder read-only. A button in the app would let a compromised `jess` put the vault aside. Only you know whether the right kit may still turn up.
+*Rejected:* a button in Settings; a new vault by itself after a restore.
+*Became:* [tech §2.8], [tech §6.1].
+
 ## Google (23/12/26)
 
 **D67. Google is reached through its REST APIs only, behind one interface.** No Google MCP server is used. Everything outside the Google adapter calls Jess's own typed calendar, mail, files and contacts interfaces, so changing the path later replaces the adapter and nothing else. Supersedes D38.

@@ -396,6 +396,23 @@ jobs:
           sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" exec -T secrets \
             python -c "import json, urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8082/health'))['vault'] == 'open'"
           sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
+      - name: With a wrong key Jess runs without its vault, until a new one is asked for
+        run: |
+          compose() { sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" "$@"; }
+          vault() {
+            compose exec -T secrets \
+              python -c "import json, urllib.request; print(json.load(urllib.request.urlopen('http://127.0.0.1:8082/health'))['vault'])"
+          }
+          # Never over a vault that opens
+          if sudo /usr/local/bin/jess new-vault --root "$JESS_ROOT"; then exit 1; fi
+          [ "$(vault)" = open ]
+          openssl rand -base64 32 | sudo tee "$JESS_ROOT/config/vault-key/master.key" > /dev/null
+          compose restart secrets
+          compose up --detach --wait
+          [ "$(vault)" = cannot_open ]
+          sudo /usr/local/bin/jess new-vault --root "$JESS_ROOT"
+          [ "$(vault)" = open ]
+          sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
       - name: The unrelated container and Docker are left as they were
         run: |
           diff "$RUNNER_TEMP/unrelated" <(docker inspect --format '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' unrelated)

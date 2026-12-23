@@ -53,7 +53,7 @@ async def _record(session: AsyncSession, event: SecretEvent) -> None:
     match happened:
         case Added():
             name = f'"{happened.secret.name}"'
-            await _add(session, event, happened)
+            await _add(session, event, happened, known=row is not None)
             summary = f"Saved {name} in your vault"
         case Replaced():
             values = {"saved_at": event.at, "expires_at": happened.expires_at}
@@ -69,7 +69,7 @@ async def _record(session: AsyncSession, event: SecretEvent) -> None:
     actor = Actor.JESS if isinstance(happened, Used) else Actor.YOU
     space_id = happened.secret.space_id if isinstance(happened, Added) else row.space_id if row else None
     await record_entry(session, actor=actor, summary=summary, space_id=space_id, entry_id=event.id)
-    if isinstance(happened, Replaced | Removed):
+    if row is not None and not isinstance(happened, Used):
         await close_warning(session, secret_id)
     expires_at = happened.secret.expires_at if isinstance(happened, Added) else None
     expires_at = happened.expires_at if isinstance(happened, Replaced) else expires_at
@@ -79,7 +79,11 @@ async def _record(session: AsyncSession, event: SecretEvent) -> None:
     get_logger().info("Recorded a secret's event", what=happened.what, id=str(secret_id))
 
 
-async def _add(session: AsyncSession, event: SecretEvent, added: Added) -> None:
+async def _add(session: AsyncSession, event: SecretEvent, added: Added, *, known: bool) -> None:
+    if known:  # a secret the vault had lost, under its own id (`jess.commands.secrets.reconnect`)
+        again = {"saved_at": event.at, "expires_at": added.secret.expires_at}
+        await session.execute(update(SecretRow).where(SecretRow.id == event.secret_id).values(**again))
+        return
     values = added.secret.model_dump()
     values["space_id"] = await _known_space(session, added.secret.space_id)
     dates = {"created_at": event.at, "saved_at": event.at}

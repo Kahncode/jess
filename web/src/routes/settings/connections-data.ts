@@ -14,6 +14,28 @@ export const secretsQuery = liveQuery({
   tables: ["change_sets"],
 });
 
+/** Whether the vault opens: when it doesn't, keys come back only once a new one is started on the server. */
+export const vaultQuery = liveQuery({
+  queryKey: ["vault"],
+  queryFn: async () => dataOf(await api.GET("/api/vault")),
+  // It changes outside Jess; a new vault then asks for its kit to be saved, and one that opens again says so
+  tables: ["change_sets"],
+});
+
+/** The vault lost it, and its new value isn't tried yet: what needs it waits. */
+export function isWaiting(secret: Secret): boolean {
+  return secret.missing_since !== null && secret.back_at === null;
+}
+
+/** Why a change of a secret was refused. */
+export const REFUSED = {
+  not_found: "It was deleted already.",
+  invalid_value: "I can't save that: it is empty, too long or not text.",
+  secrets_unavailable: "My vault doesn't answer, so nothing changed. Try again.",
+  vault_cannot_open: "I can't open my vault, so nothing changed.",
+  updating: "I'm updating, back shortly. Nothing changed.",
+};
+
 /** Where it may be sent: its hosts, and for a bucket's key that the bucket is yours. */
 function goesTo(secret: Secret): string {
   const hosts = secret.allowed_hosts.join(", ");

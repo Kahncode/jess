@@ -7,7 +7,7 @@
 - `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
 - `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
-- `secrets [serve|create-key|recovery-kit|rotate-key|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
+- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
   (`jess_secrets.main`).
 """
 
@@ -20,7 +20,7 @@ from collections.abc import Sequence
 UMASK = 0o002
 # The vault and its key stay owner-only (tech §1.14)
 SECRETS_UMASK = 0o077
-SECRETS_ACTIONS = ("serve", "create-key", "recovery-kit", "rotate-key", "healthcheck")
+SECRETS_ACTIONS = ("serve", "create-key", "recovery-kit", "rotate-key", "new-vault", "healthcheck")
 
 
 def _api(*, reload: bool) -> None:
