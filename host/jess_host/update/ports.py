@@ -111,6 +111,14 @@ class Instance(Protocol):
         """Fix the owner, group and mode of the instance's folders; say what was fixed."""
         ...
 
+    def apply_layout(self, version: str) -> list[str]:
+        """
+        Create the folders and secrets this release's layout needs, with its own host tools; say what changed.
+
+        Safe to run again. An existing secret keeps its value, and what is inside the folders is never touched.
+        """
+        ...
+
     def doctor(self, version: str) -> dict[str, str]:
         """`jess doctor --security` of these host tools: each result's id and status."""
         ...

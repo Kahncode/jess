@@ -1,0 +1,29 @@
+"""The releases a fake registry serves, each with what it does once installed."""
+
+from dataclasses import dataclass, field
+
+REPOSITORY = "ghcr.io/kahncode/jess"
+
+
+@dataclass
+class Image:
+    version: str
+    signed: bool = True
+    starts: bool = True  # `docker compose up --wait` succeeds
+    ready: bool = True  # /ready: the worker ticks
+    breaks_previous: bool = False  # its migration leaves a database the previous image can't start on
+    doctor_failures: tuple[str, ...] = ()
+    layout: dict[str, int] = field(default_factory=lambda: {"data": 0o2770})  # the folders it needs, with their modes
+    build: int = 0  # another build of the same version: the tag now points to another image
+
+    @property
+    def digest(self) -> str:
+        return "sha256:" + f"{self.build}{self.version.replace('.', '')}".rjust(64, "0")
+
+    @property
+    def notes(self) -> str:
+        return f"## Features\n\n- **web:** what {self.version} brings (abc1234)\n"
+
+    @property
+    def image(self) -> str:
+        return f"{REPOSITORY}@{self.digest}"

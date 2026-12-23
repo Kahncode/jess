@@ -17,7 +17,7 @@ from jess_host.update.pause import pause
 from jess_host.update.ports import Mode, Release, UpdateError
 from jess_host.update.snapshot import check_disk, take
 from jess_host.update.state import Attempt, Kind, Phase, timestamp
-from jess_host.update.switch import finish, give_up, rollback, switch
+from jess_host.update.switch import finish, give_up, repair, rollback, switch
 
 
 class How(StrEnum):
@@ -66,16 +66,6 @@ def _current(context: Context) -> Release | None:
         return None
     context.state.current = current
     return current
-
-
-def repair(context: Context) -> None:
-    try:
-        fixed = context.instance.repair_folders()
-    except UpdateError as error:
-        context.record(Kind.FAILURE, f"Can't check the folders' owners and modes: {error}", error=True)
-        return
-    for line in fixed:
-        context.record(Kind.REPAIR, f"Repaired: {line}", error=True)
 
 
 def recover(context: Context, *, retry_rollback: bool) -> int | None:

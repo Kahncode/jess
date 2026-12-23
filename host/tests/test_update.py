@@ -12,6 +12,8 @@ from jess_host.update.status import render
 from update_fakes import FakeInstance, Image, KilledError
 
 DATA = ["an item"]
+# A folder more than the running release's layout, and another mode for one it has
+NEW_LAYOUT = {"data": 0o2750, "vault": 0o700}
 
 
 @pytest.fixture
@@ -66,6 +68,15 @@ def test_a_newer_healthy_release_is_installed_with_its_files_and_the_data_kept(r
     assert "pull" not in [name for name, _ in instance.trace[-3:]]
 
 
+def test_a_release_whose_layout_differs_gets_it_before_it_starts(root: Path) -> None:
+    instance = fake(root, Image("0.2.0", layout=NEW_LAYOUT))
+
+    assert run(instance) == 0
+
+    assert_running(instance, "0.2.0")
+    assert "For 0.2.0: Create vault" in instance.journal_lines
+
+
 @pytest.mark.parametrize(
     "broken",
     [
@@ -74,8 +85,9 @@ def test_a_newer_healthy_release_is_installed_with_its_files_and_the_data_kept(r
         # Its migration leaves a database the previous image can't start on: only the snapshot brings it back
         Image("0.2.0", ready=False, breaks_previous=True),
         Image("0.2.0", doctor_failures=("environment-secrets:jess-api-1",)),
+        Image("0.2.0", ready=False, layout=NEW_LAYOUT),
     ],
-    ids=["does-not-start", "not-ready", "breaks-the-previous-image", "new-self-check-failure"],
+    ids=["does-not-start", "not-ready", "breaks-the-previous-image", "new-self-check-failure", "new-layout"],
 )
 def test_an_unhealthy_release_is_rolled_back_with_the_snapshot_and_never_tried_again(root: Path, broken: Image) -> None:
     instance = fake(root, broken)
@@ -168,7 +180,16 @@ def calls_of(make: callable) -> int:  # type: ignore[valid-type]
     return instance.calls
 
 
-@pytest.mark.parametrize("target", [Image("0.2.0"), Image("0.2.0", ready=False, breaks_previous=True)])
+@pytest.mark.parametrize(
+    "target",
+    [
+        Image("0.2.0"),
+        Image("0.2.0", ready=False, breaks_previous=True),
+        Image("0.2.0", layout=NEW_LAYOUT),
+        Image("0.2.0", layout=NEW_LAYOUT, ready=False),
+    ],
+    ids=["healthy", "breaks-the-previous-image", "new-layout", "new-layout-unhealthy"],
+)
 def test_an_update_killed_at_any_step_recovers_at_the_next_start(tmp_path: Path, target: Image) -> None:
     steps = calls_of(lambda: fake(tmp_path / "count", target))
     for kill_at in range(1, steps + 1):

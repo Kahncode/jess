@@ -1,5 +1,6 @@
 """The real `Machine`: subprocesses, the file system and the user database. Run as root."""
 
+import contextlib
 import grp
 import os
 import platform
@@ -9,7 +10,6 @@ import subprocess
 import tempfile
 import urllib.request
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
 from pathlib import Path
 
 from jess_host.doctor.facts import Listener, PathInfo
@@ -88,14 +88,19 @@ class SystemMachine:
             raise
 
     def create_secret(self, path: Path, value: str, *, user: Owner, group: Owner, mode: int) -> None:
-        try:
-            # O_EXCL: an existing secret is never replaced, even if it appeared since the plan was made
-            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-        except FileExistsError:
-            pass
-        else:
+        if not os.path.lexists(path):
+            # Written whole under another name first: an interruption never leaves an empty secret, which would be kept
+            temporary = path.with_name(f".{path.name}.new")
+            temporary.unlink(missing_ok=True)
+            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
             with os.fdopen(descriptor, "w", encoding="utf-8") as file:
                 file.write(value)
+                file.flush()
+                os.fsync(file.fileno())
+            # A link, not a rename: it fails on an existing secret, even one that appeared since the check
+            with contextlib.suppress(FileExistsError):
+                os.link(temporary, path)
+            temporary.unlink()
         os.chown(path, *self._ids(user, group), follow_symlinks=False)
         path.chmod(mode)
 
@@ -119,7 +124,7 @@ class SystemMachine:
             msg = f"Can't download {url}: {error}"
             raise InstallError(msg) from error
 
-    @contextmanager
+    @contextlib.contextmanager
     def private_folder(self) -> Iterator[Path]:
         with tempfile.TemporaryDirectory(prefix="jess-install-") as folder:
             yield Path(folder)  # mkdtemp creates it with mode 700

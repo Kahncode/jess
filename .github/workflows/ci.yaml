@@ -410,10 +410,11 @@ jobs:
   update:
     # `jess update` for real, on a disposable machine, the runner. Releases built from this change are published, one
     # at a time, to a local registry that also stands for an unrelated container; their signatures are faked. A newer
-    # healthy release is installed with its Compose file and host tools, and the data kept; a release whose migration
-    # breaks the previous image is rolled back with the snapshot and not tried again; an unsigned one is refused before
-    # Jess is paused; after the updates, only the current and previous images remain and the unrelated container is
-    # untouched; the status file and the journal say what happened, without a secret
+    # healthy release is installed with its Compose file and host tools, the folder and the secret it adds, and the data
+    # kept; a release that adds others and whose migration breaks the previous image is rolled back with the snapshot, the
+    # vault's master key kept, and not tried again; an unsigned one is refused before Jess is paused; after the updates,
+    # only the current and previous images remain and the unrelated container is untouched; the status file and the
+    # journal say what happened, without a secret
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -467,10 +468,22 @@ jobs:
         run: |
           $UPDATE
           [ "$(readlink /usr/local/bin/jess)" = /opt/jess/0.1.0/venv/bin/jess ]
-      - name: A newer healthy release is installed, with its Compose file and host tools, and the data kept
+      - name: A newer healthy release is installed, with its files, the folder and the secret it adds, and the data kept
         run: |
-          $PUBLISH 0.2.0 "$REPOSITORY" "$FAKES/cosign.json"
+          secrets() {
+            # Root's folder: the runner can't list it, so the files are named
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token} \
+              "$JESS_ROOT/config/vault-key/master.key"
+          }
+          secrets > "$RUNNER_TEMP/secrets"
+          $PUBLISH 0.2.0 "$REPOSITORY" "$FAKES/cosign.json" --adds ci_first
           $UPDATE
+          jess="$(id -u jess):$(id -g jess)"
+          diff <(echo "$jess 700"; echo "$jess 400") \
+            <(sudo stat -c '%u:%g %a' "$JESS_ROOT/ci_first" "$JESS_ROOT/config/secrets/ci_first")
+          sudo test -s "$JESS_ROOT/config/secrets/ci_first"
+          diff "$RUNNER_TEMP/secrets" <(secrets)
+          sudo sha256sum "$JESS_ROOT/config/secrets/ci_first" | tee -a "$RUNNER_TEMP/secrets"
           curl -fsS http://127.0.0.1:8080/health | jq -e '.version == "0.2.0"'
           grep -qxF "# The CI release 0.2.0" <<<"$(sudo tail -n 1 "$JESS_ROOT/config/compose.yaml")"
           [ "$(readlink /usr/local/bin/jess)" = /opt/jess/0.2.0/venv/bin/jess ]
@@ -479,8 +492,12 @@ jobs:
           sudo jq -e '.last_update.outcome == "updated" and .current.version == "0.2.0"' "$JESS_ROOT/status.json"
       - name: A release whose migration breaks the previous image is rolled back with the snapshot, and not tried again
         run: |
-          $PUBLISH 0.3.0 "$REPOSITORY" "$FAKES/cosign.json" --broken
+          $PUBLISH 0.3.0 "$REPOSITORY" "$FAKES/cosign.json" --broken --adds ci_second
           if $UPDATE; then echo "The broken release was kept" >&2; exit 1; fi
+          # It got as far as its layout, which the rollback took back out of config/, with every other secret as it was
+          sudo test -d "$JESS_ROOT/ci_second"
+          if sudo test -e "$JESS_ROOT/config/secrets/ci_second"; then echo "config/ isn't the snapshot's" >&2; exit 1; fi
+          sudo sha256sum --check "$RUNNER_TEMP/secrets"
           curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
           curl -fsS http://127.0.0.1:8080/health | jq -e '.version == "0.2.0"'
           grep -qxF "# The CI release 0.2.0" <<<"$(sudo tail -n 1 "$JESS_ROOT/config/compose.yaml")"
@@ -517,7 +534,7 @@ jobs:
           sudo journalctl -t jess-update --no-pager | tee "$RUNNER_TEMP/journal.log" > /dev/null
           grep -qF "Rolled back to 0.2.0" "$RUNNER_TEMP/journal.log"
           grep -qF "Updated from 0.2.0 to 0.5.0" "$RUNNER_TEMP/journal.log"
-          for name in db_owner_password db_app_password updater_token secrets_token; do
+          for name in db_owner_password db_app_password updater_token secrets_token ci_first; do
             secret=$(sudo cat "$JESS_ROOT/config/secrets/$name")
             for file in "$RUNNER_TEMP/status.log" "$RUNNER_TEMP/journal.log" "$JESS_ROOT/status.json" "$JESS_ROOT/updates/state.json"; do
               if sudo grep -qF -- "$secret" "$file"; then echo "$name is in $file" >&2; exit 1; fi

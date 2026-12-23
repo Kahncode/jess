@@ -9,37 +9,14 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fake_releases import REPOSITORY, Image
 from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, Pause, PauseStatus, Release, UpdateError
 
-REPOSITORY = "ghcr.io/kahncode/jess"
 PASSING = {"shared-folders:data": "pass", "listeners": "pass"}
 
 
 class KilledError(BaseException):
     """The updater's process killed: no handler of the updater may catch it."""
-
-
-@dataclass
-class Image:
-    version: str
-    signed: bool = True
-    starts: bool = True  # `docker compose up --wait` succeeds
-    ready: bool = True  # /ready: the worker ticks
-    breaks_previous: bool = False  # its migration leaves a database the previous image can't start on
-    doctor_failures: tuple[str, ...] = ()
-    build: int = 0  # another build of the same version: the tag now points to another image
-
-    @property
-    def digest(self) -> str:
-        return "sha256:" + f"{self.build}{self.version.replace('.', '')}".rjust(64, "0")
-
-    @property
-    def notes(self) -> str:
-        return f"## Features\n\n- **web:** what {self.version} brings (abc1234)\n"
-
-    @property
-    def image(self) -> str:
-        return f"{REPOSITORY}@{self.digest}"
 
 
 def _key(version: str) -> tuple[int, ...]:
@@ -54,6 +31,7 @@ class FakeInstance:
     running: str | None = None  # the release whose containers run
     database_up: bool = True
     database: dict[str, object] = field(default_factory=lambda: {"data": ["an item"], "schema": "", "pause": "none"})
+    folders: dict[str, int] = field(default_factory=dict)
     tools: set[str] = field(default_factory=set)
     link: str = ""
     pulled: set[str] = field(default_factory=set)
@@ -81,6 +59,7 @@ class FakeInstance:
         self.tools |= {self.configured}
         self.link = self.link or self.configured
         self.pulled |= {self.configured}
+        self.folders |= self.registry[self.configured].layout
 
     def _step(self, name: str) -> None:
         self.calls += 1
@@ -128,8 +107,16 @@ class FakeInstance:
         return Disk(snapshot_free=self.free, docker_free=self.free, database_size=1024**3)
 
     def repair_folders(self) -> list[str]:
+        self.folders |= self.registry[self.link].layout  # the running host tools' layout
         fixed, self.repairs = self.repairs, []
         return fixed
+
+    def apply_layout(self, version: str) -> list[str]:
+        self._step("apply_layout")
+        assert version in self.tools
+        before = dict(self.folders)
+        self.folders |= self.registry[version].layout
+        return [f"Create {name}" for name, mode in self.folders.items() if before.get(name) != mode]
 
     def doctor(self, version: str) -> dict[str, str]:
         self._step("doctor")
@@ -228,6 +215,9 @@ class FakeInstance:
             raise UpdateError(msg)
         self.database["schema"] = max(schema, image.version, key=_key)
         self.running = image.version
+        if not image.layout.items() <= self.folders.items():
+            msg = "invalid mount config: bind source path does not exist"
+            raise UpdateError(msg)
         if not image.starts:
             msg = "container jess-api-1 is unhealthy"
             raise UpdateError(msg)
@@ -253,7 +243,8 @@ class FakeInstance:
             return Health(None, ready=False, seconds_since_tick=None)
         if self.running is None:
             return Health(None, ready=False, seconds_since_tick=None)
-        ready = self.registry[self.running].ready
+        image = self.registry[self.running]
+        ready = image.ready and image.layout.items() <= self.folders.items()
         return Health(self.running, ready=ready, seconds_since_tick=0.0 if ready else None)
 
     def link_tools(self, version: str) -> None:

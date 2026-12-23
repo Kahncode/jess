@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from jess_host.install import host_tools, layout, release, stack, tailnet
-from jess_host.install.actions import Action, describe
+from jess_host.install.actions import describe
 from jess_host.install.machine import InstallError
 from jess_host.install.review import review
 from jess_host.install.server import Facts, Tool
@@ -17,32 +17,22 @@ if TYPE_CHECKING:
 DEFAULT_APP_PORT = "8080"
 
 
-def prepare(session: Session) -> list[Action]:
-    """The user, group, folders and secrets: everything that doesn't depend on the image."""
-    machine, root = session.machine, session.options.root
-    account = layout.account(machine)
-    ids = layout.ids(machine)
-    return [*account, *layout.folders(machine, root, ids), *layout.secrets(machine, root, ids)]
-
-
 def install_jess(session: Session, address: str) -> None:
     options, machine, root = session.options, session.machine, session.options.root
     session.say(f"Installing Jess {options.version} in {root}.")
-    first = prepare(session)
+    first = layout.changes(machine, root)
     for line in describe(first):
         session.say(line)
     if not session.asker.confirm(f"Install Jess {options.version}?"):
         msg = "You chose not to install Jess"
         raise InstallError(msg)
-    session.apply(layout.account(machine))
-    ids = layout.ids(machine)
-    session.apply([*layout.folders(machine, root, ids), *layout.secrets(machine, root, ids)])
+    session.apply(first)
     digest = release.pull(machine, options.repository, options.version)
     image = release.verified(options.repository, digest, session.verify)
     session.say(f"  - {image} is signed by Jess's release workflow.")
     with release.image_files(machine, image) as files:
         session.apply(stack.files(machine, root, files / "deploy"))
-        session.apply(layout.env_file(machine, root, _env(ids, root, image, address)))
+        session.apply(layout.env_file(machine, root, _env(layout.ids(machine), root, image, address)))
         session.apply(host_tools.install(machine, options.version, files))
     session.apply(host_tools.link(machine, options.version))
     if session.changes or not stack.running(machine, root):
@@ -116,7 +106,7 @@ def finish(session: Session, facts: Facts) -> int:
 def dry_run(session: Session, facts: Facts) -> int:
     """List what a real run would offer and change; change nothing, ask nothing."""
     lines = [line for finding_lines in _dry_review(session, facts) for line in finding_lines]
-    lines += describe(prepare(session))
+    lines += describe(layout.changes(session.machine, session.options.root))
     lines += _dry_image(session, facts)
     login = session.machine.environ("SUDO_USER")
     if login and login != "root" and login not in session.machine.group_members(layout.GROUP):

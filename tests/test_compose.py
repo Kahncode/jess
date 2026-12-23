@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 import yaml
+from jess_host.install import layout
 
 COMPOSE = Path(__file__).parents[1] / "deploy" / "compose.yaml"
 JESS = {"migrate", "api", "worker"}  # the services of the jess image
@@ -32,6 +33,15 @@ def test_only_jess_reaches_postgres(services: dict[str, dict[str, Any]]) -> None
 def test_the_api_and_the_worker_never_get_the_owners_password(services: dict[str, dict[str, Any]]) -> None:
     getters = {name for name, service in services.items() if "db_owner_password" in service.get("secrets", [])}
     assert getters == {"postgres", "migrate"}
+
+
+def test_every_folder_and_secret_it_mounts_is_in_the_host_tools_layout(services: dict[str, dict[str, Any]]) -> None:
+    # The installer and the updater create what that layout lists, and Docker creates nothing: it would stop the start
+    sources = {mount["source"] for service in services.values() for mount in _mounts(service)}
+    files = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["secrets"].values()
+
+    assert {source.rsplit("}/", 1)[1] for source in sources} <= {spec.relative for spec in layout.FOLDERS}
+    assert {file["file"].rsplit("}/", 1)[1] for file in files} <= {spec.relative for spec in layout.SECRETS}
 
 
 def _mounts(service: dict[str, Any]) -> list[dict[str, Any]]:

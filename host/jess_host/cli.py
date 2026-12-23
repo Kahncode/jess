@@ -29,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--project", default=DEFAULT_PROJECT, help="the Compose project's name (default: %(default)s)")
     _add_install(commands)
     _add_update(commands)
+    _add_layout(commands)
     setup_code = commands.add_parser(
         "setup-code",
         help="print a code that creates a passkey: the first time, or after losing every passkey",
@@ -42,6 +43,17 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Jess's folder (default: $JESS_ROOT, or {DEFAULT_ROOT})",
     )
     return parser
+
+
+def _add_layout(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    # Releases before this one call it to update to this one: its name, --root and exit codes stay as they are
+    layout = commands.add_parser(
+        "layout",
+        help="create the folders and secrets this release needs; `jess update` runs it",
+        description="Create the folders and secrets this release needs, and fix the owners and modes of those that "
+        "differ. It prints each change. An existing secret keeps its value. Safe to run again.",
+    )
+    layout.add_argument("--root", type=Path, default=Path(DEFAULT_ROOT), help="Jess's folder (default: %(default)s)")
 
 
 def _add_update(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -109,20 +121,40 @@ def main(argv: Sequence[str] | None = None) -> int:
         return doctor(root=args.root, project=args.project, host=SystemHost(), as_json=args.json, out=sys.stdout)
     if args.command == "install":
         return _install(args)
+    if args.command == "layout":
+        return _layout(args.root)
     if args.command == "setup-code":
         from jess_host.setup_code import setup_code  # noqa: PLC0415
 
         return setup_code(args.root, sys.stdout, sys.stderr)
     if args.command in {"update", "status"}:
-        from jess_host.update.command import run_status, run_update  # noqa: PLC0415
-
-        if args.command == "status":
-            return run_status(args.root, sys.stdout)
-        from jess_host.update.flow import How  # noqa: PLC0415
-
-        how = How.CHECK if args.check else How.SCHEDULED if args.scheduled else How.BY_HAND
-        return run_update(args.root, retry_rollback=args.rollback, out=sys.stdout, how=how)
+        return _update(args)
     parser.print_help()
+    return 0
+
+
+def _update(args: argparse.Namespace) -> int:
+    from jess_host.update.command import run_status, run_update  # noqa: PLC0415
+
+    if args.command == "status":
+        return run_status(args.root, sys.stdout)
+    from jess_host.update.flow import How  # noqa: PLC0415
+
+    how = How.CHECK if args.check else How.SCHEDULED if args.scheduled else How.BY_HAND
+    return run_update(args.root, retry_rollback=args.rollback, out=sys.stdout, how=how)
+
+
+def _layout(root: Path) -> int:
+    from jess_host.install.system import SystemMachine  # noqa: PLC0415
+    from jess_host.update.folders import apply_layout  # noqa: PLC0415
+    from jess_host.update.ports import UpdateError  # noqa: PLC0415
+
+    try:
+        changed = apply_layout(SystemMachine(), root)
+    except UpdateError as error:
+        sys.stderr.write(f"jess layout: {error}\n")
+        return 1
+    sys.stdout.writelines(f"{line}\n" for line in changed)
     return 0
 
 
