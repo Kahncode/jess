@@ -21,6 +21,8 @@ class Preset(StrEnum):
     PROJECT = "project"
     GOAL = "goal"
     OBJECTIVE = "objective"
+    # An item whose wake is a condition with a deadline (features §3): "when the room is booked, or Friday"
+    FOLLOW_UP = "follow_up"
 
 
 class Status(StrEnum):

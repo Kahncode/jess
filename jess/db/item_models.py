@@ -55,7 +55,7 @@ class Item(Base):
         CheckConstraint("parent_id <> id", name="parent"),
         CheckConstraint("title = btrim(title) AND length(title) BETWEEN 1 AND 500", name="title"),
         CheckConstraint("length(body) <= 100000", name="body"),
-        CheckConstraint("preset IN ('task', 'project', 'goal', 'objective')", name="preset"),
+        CheckConstraint("preset IN ('task', 'project', 'goal', 'objective', 'follow_up')", name="preset"),
         CheckConstraint("state IN ('candidate', 'active')", name="state"),
         CheckConstraint(f"status IN {STATUSES}", name="status"),
         CheckConstraint("priority IN ('urgent', 'high', 'medium', 'low')", name="priority"),

@@ -55,7 +55,7 @@ One transaction per unit of work: a request or a job. It commits when the work e
 - **Elsewhere** (the tick, a script): `async with database.transaction() as session:`, from `jess.db.database.Database`; `transaction(user_id=...)` acts for that user.
 - Every transaction is under the [update pause](#update-pause). Only the worker's tick, the admin API's own state and the worker's claim of wakes (which applies the pause itself, after the job-starts lock: `wakes_may_be_claimed`) pass `transaction(ignore_pause=True)`: never add another.
 - Sessions are SQLAlchemy 2 `AsyncSession`s on psycopg 3, the only driver. A URL may name any driver: `sqlalchemy_url` and `libpq_url` set the one each library needs. Objects stay usable after the commit (`expire_on_commit=False`).
-- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, decision cards in `jess/db/decision_models.py`, the time engine's in `jess/db/time_models.py`, repeating series in `jess/db/series_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
+- Models are in `jess/db/models.py` (items and their side tables in `jess/db/item_models.py`, decision cards in `jess/db/decision_models.py`, the time engine's in `jess/db/time_models.py`, repeating series in `jess/db/series_models.py`, conditions and reminders in `jess/db/reminder_models.py`, the tables later milestones fill in `jess/db/planning_models.py`, all imported by `models.py`), on the base of `jess/db/base.py`, with fixed constraint names. Write ids in Python with `uuid.uuid7()`. Ids, times and `user_id` follow §2.1: UUIDv7, `timestamptz` in UTC, `user_id` on every row of user data. System tables (such as `worker_ticks`) belong to the instance and have no `user_id`.
 
 ## User data and row-level security
 
@@ -208,6 +208,24 @@ register_routine(
 - **Preflight:** a run whose routine lacks one of its `needs` (or whose script is gone) is `blocked`: its script doesn't run, it waits for its next time, and one card says what is missing.
 - **Skip:** a run whose every source returns a change marker, all as they were at its last run, which worked, is `skipped`. A source that returns `None` can't tell, so the routine always runs. A marker is a value that changes whenever its source does: a condition's saved state, a sync token.
 - **Failures** never need code of their own: a failed run is retried after 30 s, 1 min, 5 min, 15 min and 60 min, then at its next time, and failures with one signature (the output without ids, times and numbers) raise one Inbox card on the second in a row (`jess/commands/runs/alerts.py`). Keep what tells two problems apart in the words of the output, and what changes between tries in numbers and ids.
+
+## Conditions and reminders
+
+A condition is a cheap check in code that wakes Jess only when it comes true (`jess/commands/conditions/`, tech §3.3):
+
+```python
+async def page_changed(session: AsyncSession, condition: Condition, saved: str | None, now: datetime) -> Checked:
+    digest = ...  # read what the condition names, in code
+    return Checked(fire=saved is not None and digest != saved, state=digest)  # the state is kept for the next check
+
+
+register_check(Check(name="pages.changed", interval=timedelta(minutes=15), run=page_changed))
+```
+
+- Register it at import, from a module the reminders package imports (`jess/commands/reminders/__init__.py`). Its name is stored with each condition, in a check constraint of `conditions.kind` with the columns it reads: a new check is a migration too. Never rename one.
+- The state is a few KB at most (4,096 characters), compared in code; a check never calls a model. A check that raises is logged and waits for its next time; the deadline still holds.
+- A condition is written with `add_condition` in the change set of the command that sets it, and fires once (`conditions.fire`). What its firing does is its owner's: a reminder raises its card. Reminders are the only owner until M10.
+- A reminder's wake is computed by the database from the rows it depends on ([as built](../as-built/backend.md#reminders-and-conditions)): a command never writes it. A new fact a reminder's moment depends on gets a trigger calling `jess_sync_reminder_wakes(item)`.
 
 ## Update pause
 

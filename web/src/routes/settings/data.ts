@@ -58,6 +58,7 @@ export function holdsText(holds: Schemas["Holds"]): string {
     [holds.projects, "project"],
     [holds.goals, "goal"],
     [holds.objectives, "objective"],
+    [holds.follow_ups, "follow-up"],
   ];
   const parts = counts
     .filter(([n]) => n > 0)
@@ -66,7 +67,7 @@ export function holdsText(holds: Schemas["Holds"]): string {
 }
 
 export function isEmpty(holds: Schemas["Holds"]): boolean {
-  return holds.tasks + holds.projects + holds.goals + holds.objectives === 0;
+  return holds.tasks + holds.projects + holds.goals + holds.objectives + holds.follow_ups === 0;
 }
 
 /** A refusal's words: Jess's own for the codes it knows, else a plain one. */

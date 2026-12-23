@@ -4,6 +4,8 @@ Starting runs (tech §3.1): claiming due wakes, test-firing a routine, and findi
 - Claiming a wake records its run and queues the run's job in the claim's transaction, and marks the wake as claimed
   by that run, so two workers or two passes never take it twice (`FOR UPDATE SKIP LOCKED`).
 - An open occurrence's wake (`jess.db.series_models`) queues the job that brings its series up to date, and goes.
+- A reminder's wake queues the job that delivers it, and goes; a condition's queues its check, and moves to the next
+  (`jess.commands.reminders.delivery`, `jess.commands.conditions.polling`).
 - A test-fire records a run the same way, with no wake: the run turns the routine on when it works.
 - A run whose job ended without recording a result (interrupted by an update, a stopped worker) is marked
   interrupted, and its wake is due again. What a late wake then does is the late-wake rules' (§3.4).
@@ -19,6 +21,8 @@ from uuid import UUID
 from sqlalchemy import delete, func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.conditions.polling import claim_conditions
+from jess.commands.reminders.delivery import claim_reminders
 from jess.commands.runs.routines import registered
 from jess.commands.runs.running import run_routine
 from jess.commands.series.occurrences import occurrence_came
@@ -90,7 +94,8 @@ async def claim_due_wakes(session: AsyncSession, now: datetime) -> int:
     """
     Claim the wakes due at `now`, at most `CLAIM_BATCH`. Return how many.
 
-    A routine's gets its run and its job; an occurrence's, the job that brings its series up to date.
+    A routine's gets its run and its job; an occurrence's, the job that brings its series up to date; a reminder's,
+    the job that delivers it; a condition's, its check.
     """
     statement = (
         select(Wake.id, Routine.name)
@@ -104,7 +109,9 @@ async def claim_due_wakes(session: AsyncSession, now: datetime) -> int:
     for wake_id, routine in due:
         run_id = await start_run(session, routine, "wake", wake_id)
         await session.execute(update(Wake).where(Wake.id == wake_id).values(run_id=run_id))
-    return len(due) + await _claim_occurrences(session, now, CLAIM_BATCH - len(due))
+    claimed = len(due) + await _claim_occurrences(session, now, CLAIM_BATCH - len(due))
+    claimed += await claim_reminders(session, now, CLAIM_BATCH - claimed)
+    return claimed + await claim_conditions(session, now, CLAIM_BATCH - claimed)
 
 
 async def recover_interrupted(session: AsyncSession) -> list[UUID]:

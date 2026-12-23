@@ -18,6 +18,7 @@ from jess.api.health import router as health_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
 from jess.api.onboarding import router as onboarding_router
+from jess.api.reminders import router as reminders_router
 from jess.api.routines import router as routines_router
 from jess.api.series import router as series_router
 from jess.api.spaces import router as spaces_router
@@ -69,6 +70,7 @@ def add_routes(app: FastAPI) -> None:
         updates_router,
         routines_router,
         series_router,
+        reminders_router,
     )
     for router in routers:
         app.include_router(router, prefix=API_PREFIX)

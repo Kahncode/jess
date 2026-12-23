@@ -1,4 +1,8 @@
-"""Create an item. A preset (task, project, goal, objective) only fills in default facets (features §3)."""
+"""
+Create an item. A preset (task, project, goal, objective, follow-up) only fills in default facets (features §3).
+
+A follow-up is created with its wake: a condition with a deadline, written as a reminder on it (tech §3.3).
+"""
 
 import uuid
 from datetime import date
@@ -9,6 +13,7 @@ from pydantic import BaseModel, model_validator
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.conditions.specs import OnCondition
 from jess.commands.items.common import (
     FACETS,
     Body,
@@ -39,6 +44,7 @@ PRESET_DEFAULTS: dict[Preset, dict[str, Any]] = {
     Preset.PROJECT: {"done_kind": DoneKind.FINITE},
     Preset.GOAL: {"done_kind": DoneKind.ONGOING, "review_rhythm": ReviewRhythm.MONTHLY},
     Preset.OBJECTIVE: {"done_kind": DoneKind.FINITE, "review_rhythm": ReviewRhythm.QUARTERLY},
+    Preset.FOLLOW_UP: {"done_kind": DoneKind.FINITE},
 }
 
 
@@ -90,11 +96,16 @@ class NewItem(Facets):
     space_id: UUID | None = None
     parent_id: UUID | None = None
     body: Body = ""
+    # When it wakes: a condition with a deadline, which a follow-up has, as a reminder on it
+    wake: OnCondition | None = None
 
     @model_validator(mode="after")
     def _placed(self) -> Self:
         if self.space_id is None and self.parent_id is None:
             msg = "An item goes in a space, or under a parent"
+            raise ValueError(msg)
+        if self.preset == Preset.FOLLOW_UP and self.wake is None:
+            msg = "A follow-up wakes on a condition, with a deadline"
             raise ValueError(msg)
         return self
 
@@ -141,6 +152,10 @@ class CreateItem(Command[ItemView], NewItem):
         await session.execute(statement)
         if revision_id is not None:
             await new_revision(session, item_id, self.body, revision_id=revision_id)
+        if self.wake is not None:
+            from jess.commands.reminders.rows import add_reminder  # noqa: PLC0415 - reminders read items
+
+            await add_reminder(session, await get_item(session, item_id), self.wake)
         item = view(await get_item(session, item_id))
         return Done(f'Added "{self.title}"', item, space_id=space_id)
 

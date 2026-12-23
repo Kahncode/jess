@@ -1,0 +1,38 @@
+"""A condition as a command gives it: what it checks, and the deadline it fires on if it hasn't come true by then."""
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from jess.commands.items.common import Status
+
+
+class _Spec(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ItemStatusIs(_Spec):
+    """When an item's status changes: to `status` ("when Book the room is done"), or, with none, to any other."""
+
+    kind: Literal["items.status"] = "items.status"
+    item_id: UUID
+    status: Status | None = Status.DONE
+
+
+class TimePasses(_Spec):
+    """When a moment has come."""
+
+    kind: Literal["time.passed"] = "time.passed"
+    at: AwareDatetime
+
+
+type ConditionSpec = Annotated[ItemStatusIs | TimePasses, Field(discriminator="kind")]
+
+
+class OnCondition(_Spec):
+    """When a condition comes true, or at its deadline, whichever comes first: it fires once."""
+
+    kind: Literal["condition"] = "condition"
+    condition: ConditionSpec
+    deadline: AwareDatetime

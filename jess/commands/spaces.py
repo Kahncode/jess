@@ -44,6 +44,7 @@ class Holds(BaseModel):
     projects: int = 0
     goals: int = 0
     objectives: int = 0
+    follow_ups: int = 0
 
 
 class SpaceListed(SpaceView):
