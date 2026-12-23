@@ -25,6 +25,10 @@ class SecretNotFoundError(VaultError):
     pass
 
 
+class SecretHeldError(VaultError):
+    """A secret to bring back that the vault holds already: a new value replaces it instead."""
+
+
 class NotBackedUpError(VaultError):
     """The vault's nightly snapshot couldn't be written: the ones before stay."""
 

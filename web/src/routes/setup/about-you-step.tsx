@@ -8,6 +8,7 @@ import { Field } from "@/components/field";
 import { Card, Warning } from "@/components/surfaces";
 import { deviceTimeZone } from "@/lib/format";
 import { refusalText, type Settings, useChangeSettings } from "@/routes/settings/data";
+import { HomeAddressField } from "@/routes/settings/home-address-field";
 import { ZoneSelect } from "@/routes/settings/zone-select";
 import { Say, StepEnd } from "@/routes/setup/frame";
 import { useStepSubmit } from "@/routes/setup/step";
@@ -42,16 +43,7 @@ function AboutYouForm({ settings }: { settings: Settings }) {
             setName(event.target.value);
           }}
         />
-        <Field
-          label="Home address"
-          placeholder="Street and city"
-          value={place}
-          maxLength={500}
-          autoComplete="street-address"
-          onChange={(event) => {
-            setPlace(event.target.value);
-          }}
-        />
+        <HomeAddressField placeholder="Street and city" value={place} onChange={setPlace} />
         <ZoneSelect
           label={settings.home_time_zone ? "Home time zone" : "Time zone, from this device"}
           value={zone}

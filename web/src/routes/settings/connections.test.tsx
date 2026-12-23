@@ -92,3 +92,64 @@ it("deletes a secret only once confirmed, with nothing to undo", async () => {
   expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
   expect(await screen.findByText(/None yet/)).toBeInTheDocument();
 });
+
+it("brings each lost key back with its new value and a test call, and says why one isn't back", async () => {
+  const lost = { missing_since: "2026-12-20T08:00:00Z" };
+  const jess = fakeSettings({
+    secrets: [
+      { ...secret("a", "OpenRouter key"), ...lost },
+      { ...secret("b", "Google, work account", false), ...lost, kind: "oauth_token" },
+      { ...secret("c", "Heartbeat addresses"), ...lost, back_at: "2026-12-20T09:00:00Z" },
+    ],
+    refusals: [[422, "key_refused"]],
+  });
+  renderAt("/settings/connections");
+
+  expect(await screen.findByRole("heading", { name: "2 to bring back" })).toBeInTheDocument();
+  expect(screen.getByText("For my models. Working again")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Keys and logins" })).toBeNull();
+  // An account's is a sign-in, never a key to type
+  fireEvent.click(screen.getByRole("button", { name: /^Enter the key/ }));
+
+  const enter = async (value: string) => {
+    fireEvent.change(await screen.findByLabelText("New OpenRouter key"), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  };
+  await enter("sk-mistyped");
+  expect(await screen.findByRole("alert")).toHaveTextContent("its service refused it");
+  expect(screen.getByRole("heading", { name: "2 to bring back" })).toBeInTheDocument();
+
+  await enter(VALUE);
+  expect(await screen.findByRole("heading", { name: "1 to bring back" })).toBeInTheDocument();
+  expect(jess.writes.slice(-3)).toEqual([
+    ["POST /api/secrets/a/fields", {}],
+    ["POST /api/secure-fields/once", VALUE],
+    ["POST /api/secrets/a/try", undefined],
+  ]);
+});
+
+it("brings the bucket's key back through its setup, which tests the bucket", async () => {
+  const lost = { missing_since: "2026-12-20T08:00:00Z", kind: "bucket_key" as const };
+  fakeSettings({ secrets: [{ ...secret("b", "Backup bucket key"), ...lost }] });
+  const { router } = renderAt("/settings/connections");
+
+  fireEvent.click(await screen.findByRole("button", { name: /^Enter the key/ }));
+
+  await waitFor(() => {
+    expect(router.state.location.href).toBe("/settings/backups?open=bucket");
+  });
+  expect(screen.queryByLabelText("New Backup bucket key")).toBeNull();
+});
+
+it("asks for no key while the old vault is there, and says how to start again without it", async () => {
+  fakeSettings({
+    secrets: [{ ...secret("a", "OpenRouter key"), missing_since: "2026-12-20T08:00:00Z" }],
+    vault: "cannot_open",
+  });
+  renderAt("/settings/connections");
+
+  fireEvent.click(await screen.findByRole("button", { name: /^Enter the key/ }));
+
+  expect(await screen.findByText("sudo jess new-vault")).toBeInTheDocument();
+  expect(screen.queryByLabelText("New OpenRouter key")).toBeNull();
+});

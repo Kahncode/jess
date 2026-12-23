@@ -59,7 +59,14 @@ def _add_vault(commands: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         description="Encrypt every value of the vault again with a new master key, then print the new recovery kit. "
         "Jess can't use its connections and keys for a few seconds. If it fails, the old key still opens everything.",
     )
-    for command in (kit, rotate):
+    new = commands.add_parser(
+        "new-vault",
+        help="start again without a vault that can't be opened",
+        description="Start a new, empty vault when Jess can't open the one it has, then bring each key back in Jess, "
+        "under Settings, Connections. The old vault is kept beside the new one. It refuses while the vault opens. If "
+        "you still have the recovery kit of the old vault, put its key back instead.",
+    )
+    for command in (kit, rotate, new):
         command.add_argument(
             "--root", type=Path, default=Path(DEFAULT_ROOT), help="Jess's folder (default: %(default)s)"
         )
@@ -151,6 +158,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "status": _update,
         "recovery-kit": _vault,
         "rotate-key": _vault,
+        "new-vault": _vault,
     }
     if args.command in named:
         return named[args.command](args)
@@ -171,12 +179,13 @@ def _update(args: argparse.Namespace) -> int:
 
 def _vault(args: argparse.Namespace) -> int:
     from jess_host.recovery_kit import recovery_kit  # noqa: PLC0415
-    from jess_host.rotate_key import rotate_key  # noqa: PLC0415
+    from jess_host.rotate_key import new_vault, rotate_key  # noqa: PLC0415
 
     if os.geteuid() != 0:
         sys.stderr.write(f"jess {args.command}: run it as root, with sudo\n")
         return 1
-    return (recovery_kit if args.command == "recovery-kit" else rotate_key)(args.root, sys.stdout, sys.stderr)
+    run = {"recovery-kit": recovery_kit, "rotate-key": rotate_key, "new-vault": new_vault}[args.command]
+    return run(args.root, sys.stdout, sys.stderr)
 
 
 def _layout(root: Path) -> int:

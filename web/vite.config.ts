@@ -88,12 +88,24 @@ function designIcons(): Plugin {
   };
 }
 
+// Vitest keeps transformed modules on disk, keyed by their own text: a stylesheet's imports aren't in the key, so a test
+// would read the styles as they were before a change to components.css
+function freshStyles(): Plugin {
+  return {
+    name: "jess-fresh-styles",
+    configureVitest({ defineCacheKeyGenerator }) {
+      defineCacheKeyGenerator(({ id }) => (id.endsWith(".css?inline") ? false : undefined));
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     designIcons(),
     jessManifest(),
+    freshStyles(),
     VitePWA({
       // src/main.tsx registers it; a new version takes over at once and reloads the page
       injectRegister: null,
@@ -137,5 +149,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.ts"],
     setupFiles: ["./src/test/setup.ts"],
+    // Vitest empties every stylesheet: a test that needs the real styles imports them with ?inline
+    css: { include: [/\.css\?inline$/] },
   },
 });

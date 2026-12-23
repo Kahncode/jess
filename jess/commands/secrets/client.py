@@ -20,6 +20,9 @@ from shared.secrets_contract import (
     BucketTest,
     BucketView,
     CheckCode,
+    ForwardRequest,
+    ForwardResponse,
+    Held,
     OpenBucket,
     OpenedField,
     OpenField,
@@ -33,6 +36,9 @@ from shared.secrets_contract import (
 _TIMEOUT_SECONDS = 10
 # `secrets` answers these once the bucket did, or after a minute without an answer from it
 _BUCKET_TIMEOUT_SECONDS = 75
+# Longer than the broker waits for the service
+_FORWARD_SECONDS = 70
+_HELD: TypeAdapter[list[Held]] = TypeAdapter(list[Held])
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
@@ -103,6 +109,14 @@ class BucketRefusedError(CommandError):
         return {"test": self.test.model_dump(mode="json")}
 
 
+class NoAnswerError(CommandError):
+    status = 502
+    code = "no_answer"
+
+    def __init__(self) -> None:
+        super().__init__("The service this key is for didn't answer")
+
+
 class SecretsClient:
     _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
         "vault_cannot_open": VaultCannotOpenError,
@@ -111,6 +125,7 @@ class SecretsClient:
         "field_closed": FieldClosedError,
         "invalid_value": InvalidValueError,
         "wrong_code": WrongCodeError,
+        "no_answer": NoAnswerError,
     }
 
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
@@ -118,7 +133,6 @@ class SecretsClient:
         self._token_file = settings.token_file
         self._client = httpx2.AsyncClient(
             base_url=str(settings.url or ""),
-            timeout=_TIMEOUT_SECONDS,
             trust_env=False,
             transport=transport,
             event_hooks={"request": [forward_request_id]},
@@ -127,8 +141,9 @@ class SecretsClient:
     async def close(self) -> None:
         await self._client.aclose()
 
-    async def open_field(self, user: UUID, secret: SecretDetails) -> OpenedField:
-        body = OpenField(user=user, secret=secret).model_dump_json()
+    async def open_field(self, user: UUID, secret: SecretDetails, secret_id: UUID | None = None) -> OpenedField:
+        """`secret_id`: of a secret the vault lost, which comes back under it."""
+        body = OpenField(user=user, secret=secret, id=secret_id).model_dump_json()
         return OpenedField.model_validate_json(await self._call("POST", "/fields", body=body))
 
     async def open_replacement(self, user: UUID, secret_id: UUID, expires_at: AwareDatetime | None) -> OpenedField:
@@ -139,13 +154,21 @@ class SecretsClient:
         """Pass a secure field's value on, as it came. The id of the secret it is for."""
         path = f"/fields/{token}"
         # A bucket is tested before it is saved
-        answer = await self._call(
-            "POST", path, body=content, media_type=VALUE_MEDIA_TYPE, timeout=_BUCKET_TIMEOUT_SECONDS
-        )
+        answer = await self._call("POST", path, body=content, media_type=VALUE_MEDIA_TYPE, wait=_BUCKET_TIMEOUT_SECONDS)
         return Saved.model_validate_json(answer).id
 
     async def delete(self, user: UUID, secret_id: UUID) -> None:
         await self._call("DELETE", f"/secrets/{secret_id}?user={user}")
+
+    async def held(self, user: UUID) -> list[Held]:
+        """Which of the user's secrets the vault holds."""
+        return _HELD.validate_json(await self._call("GET", f"/secrets?user={user}"))
+
+    async def forward(self, request: ForwardRequest) -> ForwardResponse:
+        """Send a request with a secret, through the broker (tech §1.5). The service's answer, whatever its status."""
+        return ForwardResponse.model_validate_json(
+            await self._call("POST", "/forward", body=request.model_dump_json(), wait=_FORWARD_SECONDS)
+        )
 
     async def events(self, after: int) -> list[SecretEvent]:
         return _EVENTS.validate_json(await self._call("GET", f"/events?after={after}"))
@@ -157,8 +180,9 @@ class SecretsClient:
         """Have `secrets` write tonight's snapshot of the vault (tech §2.8)."""
         await self._call("POST", "/backup")
 
-    async def open_bucket_field(self, user: UUID) -> OpenedField:
-        body = OpenBucket(user=user).model_dump_json()
+    async def open_bucket_field(self, user: UUID, secret_id: UUID | None = None) -> OpenedField:
+        """`secret_id`: of a bucket's key the vault lost, which comes back under it."""
+        body = OpenBucket(user=user, id=secret_id).model_dump_json()
         return OpenedField.model_validate_json(await self._call("POST", "/bucket/fields", body=body))
 
     async def bucket(self, user: UUID) -> BucketView:
@@ -168,7 +192,7 @@ class SecretsClient:
     async def copy_to_bucket(self, user: UUID) -> BucketView:
         """Have `secrets` copy the local backups that changed. A long copy goes on after the answer."""
         path = f"/bucket/copy?user={user}"
-        return BucketView.model_validate_json(await self._call("POST", path, timeout=_BUCKET_TIMEOUT_SECONDS))
+        return BucketView.model_validate_json(await self._call("POST", path, wait=_BUCKET_TIMEOUT_SECONDS))
 
     async def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it is saved: the kit itself never leaves `secrets` but to the host (D62)."""
@@ -186,11 +210,11 @@ class SecretsClient:
         *,
         body: str | bytes | None = None,
         media_type: str = "application/json",
-        timeout: float = _TIMEOUT_SECONDS,  # noqa: ASYNC109 - the client's own, which also ends the request
+        wait: float = _TIMEOUT_SECONDS,
     ) -> bytes:
         headers = {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
         try:
-            response = await self._client.request(method, path, content=body, headers=headers, timeout=timeout)
+            response = await self._client.request(method, path, content=body, headers=headers, timeout=wait)
         except httpx2.RequestError:
             raise SecretsUnavailableError from None
         if response.is_success:

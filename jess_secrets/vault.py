@@ -22,7 +22,7 @@ from pydantic import AwareDatetime
 
 from jess_secrets import events, kit
 from jess_secrets.crypto import UnsealError, key_check_data, seal, secret_data, unseal
-from jess_secrets.errors import State, VaultClosedError, VaultError, WrongConnectionError
+from jess_secrets.errors import SecretHeldError, State, VaultClosedError, VaultError, WrongConnectionError
 from jess_secrets.store import (
     SCHEMA,
     VAULT_VERSION,
@@ -37,6 +37,7 @@ from jess_secrets.store import (
 from shared.secrets_contract import (
     Added,
     Happened,
+    Held,
     Kind,
     RecoveryKit,
     Removed,
@@ -67,10 +68,23 @@ class Vault:
             state = State.DAMAGED
         return cls(path, key, state)
 
-    def store(self, *, user: UUID, details: SecretDetails, value: str, instead_of: UUID | None = None) -> UUID:
-        """A new secret; `instead_of`: one deleted in the same transaction, whose place it takes."""
+    def store(
+        self,
+        *,
+        user: UUID,
+        details: SecretDetails,
+        value: str,
+        secret_id: UUID | None = None,
+        instead_of: UUID | None = None,
+    ) -> UUID:
+        """
+        Add a secret.
+
+        `secret_id`: the one it had in a vault that was lost; never one this vault holds. `instead_of`: one deleted in
+        the same transaction, whose place it takes.
+        """
         key = self._open_key()
-        secret_id, now = uuid7(), now_text()
+        secret_id, now = secret_id or uuid7(), now_text()
         if details.kind is Kind.BUCKET_KEY:
             kit.bucket_of(value)
         content = Secret(value, frozenset(details.allowed_hosts)).content()
@@ -79,6 +93,8 @@ class Vault:
         with transaction(self.path) as db:
             if instead_of is not None:
                 _delete(db, instead_of, user, now)
+            if db.execute("SELECT 1 FROM secrets WHERE id = ?", (str(secret_id),)).fetchone():
+                raise SecretHeldError
             db.execute(
                 "INSERT INTO secrets VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (str(secret_id), str(user), details.connection, details.kind, nonce, ciphertext, now, now),
@@ -130,6 +146,13 @@ class Vault:
         with transaction(self.path) as db:
             user = read_row(db, secret_id).user
             events.write_event(db, user=user, secret_id=secret_id, at=now_text(), happened=happened)
+
+    def held(self, user: UUID) -> list[Held]:
+        """The user's secrets in the vault: which, and when each was last saved."""
+        self._open_key()
+        with transaction(self.path) as db:
+            rows = db.execute("SELECT id, updated_at FROM secrets WHERE user_id = ? ORDER BY id", (str(user),))
+            return [Held(id=UUID(secret_id), saved_at=saved_at) for secret_id, saved_at in rows]
 
     def events(self, after: int) -> list[SecretEvent]:
         self._open_key()

@@ -44,6 +44,7 @@
 .pick { font: inherit; color: inherit; cursor: pointer; min-height: 36px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-raised); padding: 0 12px; }
 .pick[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-ink); }
 .page { display: grid; gap: 32px; align-content: start; min-width: 0; }
+.page.reconnect { max-width: 720px; }
 .read { max-width: 64ch; }
 .say { display: grid; gap: 8px; max-width: 60ch; }
 /* An open one's page beside its facts, and its last runs (jess.css: .j-aside, .j-facts.one, .j-runs) */

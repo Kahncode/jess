@@ -23,7 +23,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess migrate <alembic command>` | the migrations, as the owner account |
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 | `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
-| `python -m jess secrets [create-key\|recovery-kit\|rotate-key\|healthcheck]` | the `secrets` container: its service, its key's one-shot step, the recovery kit for `jess recovery-kit`, a new key for `jess rotate-key`, its health check ([Secrets](#secrets)) |
+| `python -m jess secrets [create-key\|recovery-kit\|rotate-key\|new-vault\|healthcheck]` | the `secrets` container: its service, its key's one-shot step, the recovery kit for `jess recovery-kit`, a new key for `jess rotate-key`, a new vault for `jess new-vault`, its health check ([Secrets](#secrets)) |
 | `python -m jess backups [now\|install-wal-g]` | the `backups` container: its nightly full backup, one now, or the one-shot step that gives PostgreSQL wal-g ([as built](../as-built/backend.md#local-backups)) |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
@@ -278,6 +278,8 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
 - A change to a secret is recorded from its event (`jess/commands/secrets/recording.py`), never where the request is made: a new kind of event is added to the contract, to the vault's events and there.
 - A request with a secret goes through `POST /forward`; no other code decrypts one (`Vault.use`).
 - The backup bucket is reached only through `S3` in `jess_secrets/s3.py`, with calls every S3 provider has (D65): never name a provider or add its client there. Nothing but the setup's test may delete in it.
+- **The code that adds a secret registers its test call**, once, at import: `register_test("openrouter", test)` (`jess/commands/secrets/reconnect.py`), one request through `SecretsClient.forward` that says whether the service takes the key. The reconnect checklist ticks a lost secret off with it, and never without one.
+- **What uses a secret waits for it:** a routine declares `needs=(needs_secret("openrouter", "the OpenRouter key"),)`, so it is blocked, saying so, while the secret is missing or not tested yet.
 - The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for root on the host (D62): never add a route that answers with either. What the kit holds changes only through `Vault`, which then makes a new version (`kit.changed`).
 - A `Kind`'s value is part of what each secret is encrypted with: never rename one (`shared/secrets_contract.py`).
 

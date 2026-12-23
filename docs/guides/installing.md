@@ -82,6 +82,19 @@ sudo jess rotate-key
 
 It encrypts every value again, which stops Jess's connections and keys for a few seconds, and prints the new kit. If it fails or is interrupted, everything still opens: run it again. It doesn't run beside an update, and after an interrupted one it asks you to run `sudo jess update` first. A copy of the vault made before opens only with the kit of its time, so keep the old kit as long as you keep such a backup.
 
+## Without the vault
+
+When the vault can't be opened (its key is lost or wrong, or its file is damaged), Jess starts with everything else. Settings, Connections lists the keys to bring back, and what needs one waits.
+
+- **You have the key**, in the recovery kit of that vault: put the kit's `Vault key` line, without its name, in `/srv/jess/config/vault-key/master.key` (owner `jess`, mode `400`), then run `sudo docker compose --env-file /srv/jess/config/.env -f /srv/jess/config/compose.yaml restart secrets`. Everything is back within seconds, with nothing to enter.
+- **You don't**: start again without the old vault.
+
+```sh
+sudo jess new-vault
+```
+
+It makes an empty vault with a new key, and refuses while the vault opens. Nothing is deleted: the old vault stays in `/srv/jess/vault/` and its key file, if there was one, in `config/vault-key/`, with the time in their names. Then enter each key in Settings, Connections, and save the new recovery kit. Jess never starts a new vault by itself (D73).
+
 ## The review
 
 | Item | `ok` when | The fix offered |
@@ -122,8 +135,8 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
 | `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
-| `vault/` | `jess:jess` | `700` | the vault's encrypted store, mounted into `secrets`, read-only into its one-shot `secrets-key`, and into `secrets-rotate` while `jess rotate-key` runs (tech §6.1) |
-| `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` replaces, and `secrets` reads at every start, mounted read-only |
+| `vault/` | `jess:jess` | `700` | the vault's encrypted store, mounted into `secrets`, read-only into its one-shot `secrets-key`, and into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs (tech §6.1) |
+| `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |
 | `recovery-kit.txt` | `root:root` | `600` | written by `jess recovery-kit` and `jess rotate-key`: [the recovery kit](#the-recovery-kit) |
 | `/opt/jess/<version>/` | `root:root` | `755` | the host tools: `source/` and `venv/`; uv's Pythons in `/opt/jess/python/` |
 | `/usr/local/bin/jess` | | | a link to `/opt/jess/<version>/venv/bin/jess` |
@@ -176,4 +189,4 @@ Generated passwords and tokens are written straight into their files, and an aut
 
 The decisions are separate from the system calls. `server.py` reads the facts; `review.py`, `fixes.py`, `ssh.py`, `layout.py`, `stack.py`, `tailnet.py` and `host_tools.py` turn them into actions (`actions.py`): plain data that `--dry-run` lists and the run applies one at a time through a `Machine`. Only `system.py` touches the server. The tests (`host/tests/test_install*.py`) run the installer against a fake machine, without Docker or root: the owners and modes, a second run, `--dry-run`, declined fixes, SSH, a failed verification, unsupported systems and secrets.
 
-CI's `install` job runs it for real on a disposable runner, with Tailscale and cosign faked (`tests/host/fake_tailscale.py`, `fake_cosign.py`) and the image built from the change, served by a local registry that also stands for an unrelated container: Jess becomes healthy, the folders match tech §1.14, the self-check passes, the recovery kit holds the vault's key for root alone and a new key makes a new kit, the unrelated container and Docker are untouched, and a second run and `--dry-run` change nothing.
+CI's `install` job runs it for real on a disposable runner, with Tailscale and cosign faked (`tests/host/fake_tailscale.py`, `fake_cosign.py`) and the image built from the change, served by a local registry that also stands for an unrelated container: Jess becomes healthy, the folders match tech §1.14, the self-check passes, the recovery kit holds the vault's key for root alone and a new key makes a new kit, a wrong key leaves Jess running until `jess new-vault`, the unrelated container and Docker are untouched, and a second run and `--dry-run` change nothing.

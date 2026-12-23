@@ -23,7 +23,7 @@ async def first_backup_pass(database: Database, now: datetime) -> bool:
         if await is_read_only(session) or await act_for_instance_user(session) is None:
             return False
         worked = await try_first(session, nightly.ROUTINE, now)
-        return await off_site.has_bucket(session) and await try_first(session, off_site.ROUTINE, now) and worked
+        return await off_site.BUCKET.present(session) and await try_first(session, off_site.ROUTINE, now) and worked
 
 
 async def turn_on_backups(database: Database) -> None:

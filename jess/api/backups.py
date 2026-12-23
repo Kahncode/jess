@@ -7,8 +7,10 @@ from fastapi import APIRouter, Request
 
 from jess.api.dependencies import Session
 from jess.api.secrets import SecureField
+from jess.commands.backups.off_site import CONNECTION
 from jess.commands.backups.read import BackupsView, read_backups
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.reconnect import lost_secret
 from jess.db.user import require_user
 from jess.settings import JessSettings
 
@@ -30,7 +32,8 @@ async def open_bucket_field(request: Request, session: Session) -> SecureField:
     Open a secure field for the backup bucket: its address, name, key ID and key, as one JSON value (`Bucket`).
 
     It is tested before it is saved, in place of the one there was: a bucket that fails answers `bucket_refused`, with
-    the `test`.
+    the `test`. One the vault lost comes back this way.
     """
     client: SecretsClient = request.app.state.secrets
-    return SecureField.of(await client.open_bucket_field(await require_user(session)))
+    lost = await lost_secret(session, CONNECTION)
+    return SecureField.of(await client.open_bucket_field(await require_user(session), lost))

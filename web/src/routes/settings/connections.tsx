@@ -1,6 +1,6 @@
 // Settings, Connections (setup-connections.js): for now, the keys and logins that belong to no connection, each with
 // what it is for, when it was used and where it may go, Replace and Delete. Its value is never shown. The accounts by
-// space come with M4.
+// space come with M4. After a restore without the vault, the reconnect checklist takes its place (reconnect.tsx).
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
@@ -13,19 +13,18 @@ import { SecretInput } from "@/components/field";
 import { Icon } from "@/components/icon";
 import { saveValue } from "@/lib/secure-field";
 import { BUCKET_SETUP } from "@/routes/settings/backups-data";
-import { factsOf, type Secret, secretsQuery } from "@/routes/settings/connections-data";
+import {
+  factsOf,
+  isWaiting,
+  REFUSED,
+  type Secret,
+  secretsQuery,
+} from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
 import { Said } from "@/routes/settings/parts";
+import { ReconnectPage } from "@/routes/settings/reconnect";
 import { useFormat } from "@/shell/format";
 import { useSay } from "@/shell/undo-context";
-
-const REFUSED = {
-  not_found: "It was deleted already.",
-  invalid_value: "I can't save that: it is empty, too long or not text.",
-  secrets_unavailable: "My vault doesn't answer, so nothing changed. Try again.",
-  vault_cannot_open: "I can't open my vault, so nothing changed.",
-  updating: "I'm updating, back shortly. Nothing changed.",
-};
 
 function useSecretWrites(secret: Secret, onDone: () => void) {
   const say = useSay();
@@ -235,10 +234,15 @@ function useAddress() {
   return { opened: search.open, replacing: search.replace === true, show };
 }
 
+/** The page: while the vault lost keys, the checklist that brings them back. */
 export function ConnectionsPage() {
-  const { opened, replacing, show } = useAddress();
   const { data } = useQuery(secretsQuery);
   if (!data) return null;
+  return data.some(isWaiting) ? <ReconnectPage secrets={data} /> : <SecretsPage data={data} />;
+}
+
+function SecretsPage({ data }: { data: Secret[] }) {
+  const { opened, replacing, show } = useAddress();
   const secrets = data.filter((secret) => secret.standalone);
   // Any secret, not only a listed one: "Reconnect" on a card opens a connection's
   const chosen = data.find((secret) => secret.id === opened);

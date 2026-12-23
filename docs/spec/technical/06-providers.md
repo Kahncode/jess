@@ -11,7 +11,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Vault master key:** a root-only file on the host (`config/`), mounted read-only into `secrets` only. Generated on first run; its copy goes in the recovery kit; **never in the bucket** (§2.8). A restart needs nothing from you.
   - **Key file checks** at every start: owned by the expected user, not readable by group or others, a regular file and not a symlink (opened with `O_NOFOLLOW`).
   - **A key-check row** (a known value encrypted with the key) tells "wrong key" apart from "damaged data".
-  - **Never a new key over existing data:** `secrets` refuses to generate a master key when encrypted values already exist, so a missing key file can't silently orphan the vault; it starts in the "vault can't be opened" mode instead (§2.8, level 4).
+  - **Never a new key over existing data:** `secrets` refuses to generate a master key when encrypted values already exist, so a missing key file can't silently orphan the vault; it starts in the "vault can't be opened" mode instead (§2.8, level 4). Only `sudo jess new-vault` starts a new vault, and it keeps the old one and its key file (D73).
 - **Secret inventory (unencrypted, in Postgres):** one row per secret, written whenever a secret is added, changed or removed. It holds everything except the value:
   - name and kind (OAuth token, API key, website login, card, bot token, heartbeat URL, bucket key);
   - the connection and space it belongs to, and the scopes granted;

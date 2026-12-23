@@ -7,7 +7,7 @@
 - `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
 - `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
-- `secrets [serve|create-key|recovery-kit|rotate-key|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
+- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
   (`jess_secrets.main`).
 - `backups [run|now|install-wal-g]`: the `backups` container's process, which imports nothing of `jess` either
   (`jess_backups.main`).
@@ -25,7 +25,7 @@ SECRETS_UMASK = 0o077
 # The database's backups are read through the group, and written by PostgreSQL's user alone
 BACKUPS_UMASK = 0o027
 _UMASKS = {"secrets": SECRETS_UMASK, "backups": BACKUPS_UMASK}
-SECRETS_ACTIONS = ("serve", "create-key", "recovery-kit", "rotate-key", "healthcheck")
+SECRETS_ACTIONS = ("serve", "create-key", "recovery-kit", "rotate-key", "new-vault", "healthcheck")
 
 
 def _api(*, reload: bool) -> None:

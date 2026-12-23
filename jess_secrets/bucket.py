@@ -45,21 +45,27 @@ def read_bucket(vault: Vault, user: UUID) -> SavedBucket:
     return SavedBucket(ids[-1], bucket)
 
 
-async def save_bucket(vault: Vault, client: httpx2.AsyncClient, user: UUID, value: str) -> UUID:
-    """Test the bucket typed into a secure field, then save it in place of the one there was. Return its secret's id."""
+async def save_bucket(
+    vault: Vault, client: httpx2.AsyncClient, user: UUID, value: str, lost_id: UUID | None = None
+) -> UUID:
+    """
+    Test the bucket typed into a secure field, then save it in place of the one there was. Return its secret's id.
+
+    `lost_id`: the one it had in a vault that was lost, used again when this vault holds no bucket.
+    """
     bucket = kit.bucket_of(value)
     test = await check_bucket(S3(bucket, client))
     if not test.passed:
         raise BucketRefusedError(test)
-    return await run_in_threadpool(_save, vault, user, bucket)
+    return await run_in_threadpool(_save, vault, user, bucket, lost_id)
 
 
-def _save(vault: Vault, user: UUID, bucket: Bucket) -> UUID:
+def _save(vault: Vault, user: UUID, bucket: Bucket, lost_id: UUID | None) -> UUID:
     value = bucket.model_dump_json()
     try:
         old = read_bucket(vault, user)
     except SecretNotFoundError:
-        return vault.store(user=user, details=_details(bucket), value=value)
+        return vault.store(user=user, details=_details(bucket), value=value, secret_id=lost_id)
     if (old.bucket.address, old.bucket.name) == (bucket.address, bucket.name):
         vault.replace(old.secret_id, value, user=user)
         return old.secret_id

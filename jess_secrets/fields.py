@@ -33,6 +33,8 @@ class FieldClosedError(VaultError):
 class NewSecret:
     user: UUID
     details: SecretDetails
+    # The one it had in a vault that was lost
+    secret_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,8 @@ class NewBucket:
     """The backup bucket: tested before it is saved (`jess_secrets.bucket`), so no other field takes one."""
 
     user: UUID
+    # The one its key had in a vault that was lost
+    secret_id: UUID | None = None
 
 
 type Purpose = NewSecret | NewValue | NewBucket
@@ -101,7 +105,9 @@ class Fields:
     def save(self, purpose: NewSecret | NewValue, value: str) -> UUID:
         """Put the value in the vault. The secret's id."""
         if isinstance(purpose, NewSecret):
-            return self.vault.store(user=purpose.user, details=purpose.details, value=value)
+            return self.vault.store(
+                user=purpose.user, details=purpose.details, value=value, secret_id=purpose.secret_id
+            )
         self.vault.replace(purpose.secret_id, value, user=purpose.user, expires_at=purpose.expires_at)
         return purpose.secret_id
 

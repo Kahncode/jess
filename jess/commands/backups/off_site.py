@@ -6,18 +6,22 @@ fails shows in Automations and in the Inbox like any failed routine. The worker 
 """
 
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
-from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
-from jess.commands.runs.registry import Need, Outcome, Routine, RunResult, register_routine
-from jess.commands.secrets.client import SecretsClient
-from jess.db.secret_models import SecretRow
+from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
+from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
+from jess.commands.secrets.inventory import SecretView
+from jess.commands.secrets.reconnect import needs_secret, register_test
 from jess.db.user import require_user
 from jess.settings import get_settings
-from shared.secrets_contract import CopyProblem, Kind
+from shared.secrets_contract import CopyProblem
 
+# The connection of the bucket's key, as `secrets` saves it (`jess_secrets.bucket`)
+CONNECTION = "backups"
+BUCKET = needs_secret(CONNECTION, "the backup bucket")
 _WHY = {
     CopyProblem.REFUSED: "The bucket refuses my key, or what I send",
     CopyProblem.NO_ANSWER: "The bucket doesn't answer",
@@ -32,8 +36,15 @@ def next_copy(after: datetime) -> datetime:
     return midnight + ((after - midnight) // every + 1) * every
 
 
-async def has_bucket(session: AsyncSession) -> bool:
-    return bool((await session.execute(select(exists().where(SecretRow.kind == Kind.BUCKET_KEY)))).scalar_one())
+async def bucket_works(client: SecretsClient, user: UUID, secret: SecretView) -> bool:
+    """The key's test call: `secrets` saves a bucket only once it passed the setup's test, so one it holds works."""
+    try:
+        return (await client.bucket(user)).secret_id == secret.id
+    except SecretNotFoundError:
+        return False
+
+
+register_test(CONNECTION, bucket_works)
 
 
 async def copy_off_site(session: AsyncSession, secrets: SecretsClient) -> Outcome:
@@ -62,6 +73,6 @@ ROUTINE = register_routine(
         label="the copy of your backups to your bucket",
         script=_script,
         next_time=next_copy,
-        needs=(Need(what="the backup bucket", present=has_bucket),),
+        needs=(BUCKET,),
     )
 )

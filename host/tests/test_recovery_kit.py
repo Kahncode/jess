@@ -1,4 +1,4 @@
-"""`jess recovery-kit` and `jess rotate-key`: the kit for root alone, and `secrets` running again whatever happened."""
+"""`jess recovery-kit`, `jess rotate-key` and `jess new-vault`: the kit for root alone, and `secrets` running again whatever happened."""
 
 import io
 import subprocess
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from jess_host.recovery_kit import KIT_FILE, recovery_kit
-from jess_host.rotate_key import rotate_key
+from jess_host.rotate_key import new_vault, rotate_key
 from jess_host.update.command import only_one
 from jess_host.update.context import updates_folder
 from jess_host.update.ports import Release
@@ -82,6 +82,18 @@ def test_a_rotation_always_starts_secrets_again_and_prints_the_kit_only_once_it_
 
     assert rotate_key(root, out, io.StringIO(), docker) == code
     assert (docker.ran, KIT in out.getvalue()) == (ran, code == 0)
+
+
+@pytest.mark.parametrize(("answers", "code"), [({}, 0), ({"run": (1, "")}, 1)], ids=["works", "refused"])
+def test_a_new_vault_is_asked_of_the_one_shot_and_secrets_starts_again(
+    root: Path, answers: dict[str, tuple[int, str]], code: int
+) -> None:
+    docker = Docker(**answers)
+
+    assert new_vault(root, io.StringIO(), io.StringIO(), docker) == code
+    assert docker.ran == ["stop", "run", "up"]
+    at = docker.arguments.index("secrets-rotate")
+    assert docker.arguments[at + 1 : at + 3] == ["secrets", "new-vault"]
 
 
 def test_no_rotation_beside_an_update_or_after_an_interrupted_one(root: Path) -> None:

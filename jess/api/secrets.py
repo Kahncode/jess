@@ -17,19 +17,39 @@ from jess.api.dependencies import Session
 from jess.api.guard import USER_STATE, relayed
 from jess.api.web_app import API_PREFIX
 from jess.api.written import Written
-from jess.commands.secrets.client import InvalidValueError, SecretNotFoundError, SecretsClient
+from jess.commands.secrets.client import (
+    InvalidValueError,
+    SecretNotFoundError,
+    SecretsClient,
+    SecretsUnavailableError,
+    VaultCannotOpenError,
+)
 from jess.commands.secrets.inventory import SecretView, list_secrets, read_secret
+from jess.commands.secrets.reconnect import forget_lost, try_secret
 from jess.commands.secrets.recording import record_secret_events
 from jess.db.database import Database
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user
-from shared.secrets_contract import MAX_VALUE_BYTES, VALUE_MEDIA_TYPE, BucketTest, Expiry, OpenedField, SecretDetails
+from shared.secrets_contract import (
+    MAX_VALUE_BYTES,
+    VALUE_MEDIA_TYPE,
+    BucketTest,
+    Expiry,
+    Kind,
+    OpenedField,
+    SecretDetails,
+)
 
 router = APIRouter(tags=["secrets"])
 _FIELDS = "/secure-fields"
 _REFUSED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.NOT_FOUND: {"description": "No such secret"},
     HTTPStatus.SERVICE_UNAVAILABLE: {"description": "The vault doesn't answer, or can't be opened"},
+}
+_NOT_BACK: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.CONFLICT: {"description": "`no_test`: nothing here can test it"},
+    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`key_refused`: the service refused it"},
+    HTTPStatus.BAD_GATEWAY: {"description": "`no_answer`: the service didn't answer"},
 }
 _VALUE_BODY = {
     "requestBody": {
@@ -77,6 +97,23 @@ def _client(request: Request) -> SecretsClient:
     return request.app.state.secrets
 
 
+class VaultView(BaseModel):
+    # `cannot_open`: its keys are to bring back, in a new vault started on the server. `unavailable`: it doesn't answer
+    state: Literal["open", "cannot_open", "unavailable"]
+
+
+@router.get("/vault")
+async def get_vault(request: Request) -> VaultView:
+    """Whether the vault can be opened (tech §2.8, level 4)."""
+    try:
+        await _client(request).recovery_kit()
+    except VaultCannotOpenError:
+        return VaultView(state="cannot_open")
+    except SecretsUnavailableError:
+        return VaultView(state="unavailable")
+    return VaultView(state="open")
+
+
 @router.get("/secrets")
 async def get_secrets(session: Session) -> list[SecretView]:
     """Every secret, the oldest first: what it is, never its value."""
@@ -91,9 +128,23 @@ async def open_field(request: Request, session: Session, body: SecretDetails) ->
 
 @router.post("/secrets/{secret_id}/fields", responses=_REFUSED)
 async def open_replacement(request: Request, session: Session, secret_id: UUID, body: NewValue) -> SecureField:
-    """Open a secure field for a secret's new value. It keeps its connection and its allowed hosts."""
-    user_id = await require_user(session)
-    return SecureField.of(await _client(request).open_replacement(user_id, secret_id, body.expires_at))
+    """Open a secure field for a secret's new value, one the vault lost included. It keeps its connection and hosts."""
+    user_id, client = await require_user(session), _client(request)
+    try:
+        return SecureField.of(await client.open_replacement(user_id, secret_id, body.expires_at))
+    except SecretNotFoundError:
+        secret = await read_secret(session, secret_id)
+        if not secret.waiting:
+            raise
+    details = secret.model_dump(include=set(SecretDetails.model_fields)) | {"expires_at": body.expires_at}
+    return SecureField.of(await client.open_field(user_id, SecretDetails.model_validate(details), secret_id))
+
+
+@router.post("/secrets/{secret_id}/try", responses=_REFUSED | _NOT_BACK)
+async def try_again(request: Request, session: Session, secret_id: UUID) -> Written[SecretView]:
+    """Try a secret that was missing with one request to its service: once it works, what needs it runs again."""
+    await refuse_while_read_only(session)
+    return Written(change_set_id=None, value=await try_secret(session, _client(request), secret_id))
 
 
 @router.delete("/secrets/{secret_id}", responses=_REFUSED)
@@ -104,6 +155,7 @@ async def delete_secret(request: Request, session: Session, secret_id: UUID) -> 
     with contextlib.suppress(SecretNotFoundError):  # deleted already by a request cut short: recorded now
         await client.delete(await require_user(session), secret_id)
     await record_secret_events(session, client)
+    await forget_lost(session, secret_id)
     return Written(change_set_id=None, value=None)
 
 
@@ -121,7 +173,10 @@ async def save_value(request: Request, token: Token) -> SecretView:
         await refuse_while_read_only(session)
         secret_id = await client.save(token, content)
         await record_secret_events(session, client)
-        return await read_secret(session, secret_id)
+        secret = await read_secret(session, secret_id)
+        if secret.waiting and secret.kind is Kind.BUCKET_KEY:  # tested before it was saved, so it is back
+            return await try_secret(session, client, secret_id)
+        return secret
 
 
 async def _value(request: Request) -> bytes:

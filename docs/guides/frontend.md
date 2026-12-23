@@ -204,6 +204,7 @@ The testing rules of the run apply: a test earns its place. Vitest, with jsdom f
 - IndexedDB is `fake-indexeddb`, empty for each test (`src/test/setup.ts`).
 - Logic with branches gets its own table of cases, beside its file: `src/lib/format.test.ts`, `src/shell/keys.test.ts`.
 - Rules about the built output (layers, tokens) build it in the test: `web/tests/styles.test.ts`.
+- What depends on the styles, such as a closed dialog being hidden, renders the component with the real stylesheet, imported with `?inline`, and reads the computed style: `src/components/confirm.test.tsx`.
 - What serves the app is tested in Python: `tests/test_web_app.py`. CI also starts the image and fetches `/`, an app address and an unknown API address.
 
 ## Components
