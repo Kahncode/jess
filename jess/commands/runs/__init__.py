@@ -8,6 +8,6 @@ The time engine's runs (tech §3.1): routines registered in code, the runs of th
 - `read`: the routines and their last runs.
 """
 
-from jess.commands.runs import read, registry, routines, running, starting
+from jess.commands.runs import alerts, cards, policy, read, registry, routines, running, starting
 
-__all__ = ["read", "registry", "routines", "running", "starting"]
+__all__ = ["alerts", "cards", "policy", "read", "registry", "routines", "running", "starting"]

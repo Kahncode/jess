@@ -1,19 +1,32 @@
 """
-A run's job (tech §3.1): it runs the routine's script, records its result and output, and moves its wake on.
+A run's job (tech §3.1): the preflight, the skip when nothing changed, the script, its result, and its wake moved on.
 
 All in the job's transaction: the script's writes commit with its result, or not at all. A script that raises rolls
 its own writes back and ends `failed`, with the error as its output. A job cut short (an update's interrupt, a worker
 stopped) records nothing: its run stays running until the worker's loop marks it interrupted
 (`jess.commands.runs.starting`).
+
+A run from its wake that is blocked or skipped waits for the routine's next time; one that failed is retried with
+backoff (`jess.commands.runs.policy`). What it then raises or closes in the Inbox is `jess.commands.runs.alerts`'.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, execute
+from jess.commands.runs.alerts import after_blocked, after_run
+from jess.commands.runs.policy import (
+    failed_in_a_row,
+    next_due,
+    preflight,
+    signature,
+    sources_digest,
+    unchanged_since_it_worked,
+)
 from jess.commands.runs.registry import ROUTINES, Outcome, Routine, RunResult
 from jess.commands.runs.routines import TurnOnRoutine, is_on
 from jess.db.time_models import OUTPUT_LENGTH, Run, Wake
@@ -21,27 +34,33 @@ from jess.jobs import job
 from shared.core.logging import get_logger
 
 
-async def record_outcome(session: AsyncSession, run_id: UUID, outcome: Outcome) -> datetime:
-    """Record how the run ended, once, and return when."""
+async def _finish(session: AsyncSession, run_id: UUID, **values: Any) -> Run:  # noqa: ANN401 - the run's columns
+    values["output"] = values["output"][:OUTPUT_LENGTH]
     statement = (
         update(Run)
         .where(Run.id == run_id, Run.status == "running")
-        .values(
-            status="finished",
-            result=outcome.result.value,
-            output=outcome.output[:OUTPUT_LENGTH],
-            finished_at=datetime.now(UTC),
-        )
-        .returning(Run.finished_at)
+        .values(**values, finished_at=datetime.now(UTC))
+        .returning(Run)
+        .execution_options(populate_existing=True)
     )
-    finished_at = (await session.execute(statement)).scalar_one()
-    assert finished_at is not None  # noqa: S101 - the update sets it
-    return finished_at
+    return (await session.execute(statement)).scalar_one()
 
 
-async def _run_script(session: AsyncSession, routine: Routine | None, name: str) -> Outcome:
-    if routine is None:
-        return Outcome(result=RunResult.FAILED, output=f"The routine {name} is no longer in Jess")
+async def record_outcome(session: AsyncSession, run_id: UUID, outcome: Outcome, digest: str | None = None) -> Run:
+    """Record how the run ended, once, with the markers of its routine's sources it ran with."""
+    failed = outcome.result is RunResult.FAILED
+    return await _finish(
+        session,
+        run_id,
+        status="finished",
+        result=outcome.result.value,
+        output=outcome.output,
+        signature=signature(outcome.output) if failed else None,
+        sources_digest=digest,
+    )
+
+
+async def _run_script(session: AsyncSession, routine: Routine) -> Outcome:
     try:
         async with session.begin_nested():
             return await routine.script(session)
@@ -49,12 +68,17 @@ async def _run_script(session: AsyncSession, routine: Routine | None, name: str)
         return Outcome(result=RunResult.FAILED, output=f"{type(error).__name__}: {error}")
 
 
-async def _move_wake(session: AsyncSession, run: Run, routine: Routine | None, after: datetime) -> None:
-    """The wake the run was claimed from, at the routine's next time; gone when there is none."""
+async def _move_wake(session: AsyncSession, run: Run, routine: Routine | None) -> datetime | None:
+    """The wake the run was claimed from, at the routine's next time or retry; gone when there is none. Return it."""
     wake = await session.get(Wake, run.wake_id, with_for_update=True)
     if wake is None or wake.run_id != run.id:
-        return  # the routine was turned off meanwhile, and its wake went with it
-    due_at = routine.next_time(after) if routine else None
+        return None  # the routine was turned off meanwhile, and its wake went with it
+    after = run.finished_at
+    assert after is not None  # noqa: S101 - the run is finished
+    failures = 0
+    if run.result == RunResult.FAILED.value and (streak := await failed_in_a_row(session, run.routine)):
+        failures = streak.count
+    due_at = next_due(routine, failures=failures, after=after)
     if due_at is not None and due_at <= after:
         get_logger().warning("A routine's next time is not after its run: it stops", routine=run.routine)
         due_at = None
@@ -62,6 +86,19 @@ async def _move_wake(session: AsyncSession, run: Run, routine: Routine | None, a
         await session.execute(delete(Wake).where(Wake.id == wake.id))
     else:
         await session.execute(update(Wake).where(Wake.id == wake.id).values(due_at=due_at, run_id=None))
+    return due_at
+
+
+async def _run(session: AsyncSession, run: Run, routine: Routine | None) -> tuple[Run, list[str]]:
+    """Run it past the preflight and the skip, and record how it ended. Return it, with what it missed."""
+    if missing := await preflight(session, routine):
+        return await _finish(session, run.id, status="blocked", output=f"Missing: {', '.join(missing)}"), missing
+    assert routine is not None  # noqa: S101 - the preflight checks it
+    digest = await sources_digest(session, routine)
+    if run.trigger == "wake" and await unchanged_since_it_worked(session, run, digest):
+        output = "Skipped: nothing it reads changed since its last run"
+        return await _finish(session, run.id, status="skipped", output=output, sources_digest=digest), []
+    return await record_outcome(session, run.id, await _run_script(session, routine), digest), []
 
 
 @job(name="runs.run")
@@ -72,9 +109,12 @@ async def run_routine(session: AsyncSession, run_id: str) -> None:
     if run is None or run.status != "running":
         return  # marked interrupted already: its wake is due again
     routine = ROUTINES.get(run.routine)
-    outcome = await _run_script(session, routine, run.routine)
-    finished_at = await record_outcome(session, run.id, outcome)
+    run, missing = await _run(session, run, routine)
     if run.trigger == "wake":
-        await _move_wake(session, run, routine, finished_at)
-    elif outcome.result is not RunResult.FAILED and routine and not await is_on(session, run.routine):
+        due_at = await _move_wake(session, run, routine)
+        if missing:
+            await after_blocked(session, run, missing, due_at)
+        elif run.status == "finished":
+            await after_run(session, run, due_at)
+    elif run.result not in {None, RunResult.FAILED.value} and routine and not await is_on(session, run.routine):
         await execute(session, TurnOnRoutine(name=run.routine, run_id=run.id), actor=Actor.JESS)

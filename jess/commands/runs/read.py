@@ -19,8 +19,8 @@ class RunView(BaseModel):
     id: UUID
     # What started it: its wake, or a test-fire
     trigger: Literal["wake", "test_fire"]
-    status: Literal["running", "finished", "interrupted"]
-    # Set once it finished; an interrupted run has none
+    status: Literal["running", "finished", "interrupted", "skipped", "blocked"]
+    # Set once it finished; an interrupted, skipped or blocked run has none
     result: RunResult | None
     output: str | None
     started_at: datetime
