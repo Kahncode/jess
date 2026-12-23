@@ -108,10 +108,7 @@ export function Guides() {
       </Part>
       <Part name="Its test: a failure names the step that fixes it">
         <div className="card">
-          <GuideResults
-            test={R2.test}
-            results={{ write_read: null, lock: "not_locked", expiry: null }}
-          />
+          <GuideResults test={R2.test} results={{ write_read: "cannot_write" }} />
         </div>
       </Part>
     </>

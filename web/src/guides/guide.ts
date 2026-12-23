@@ -30,9 +30,6 @@ export interface Finding {
   note?: string;
 }
 
-/** What the API's test answers for a check that waited on another that failed. */
-export type NotTested = "not_tested";
-
 export interface GuideTest<C extends string, P extends string> {
   button: string;
   /** Each check of the test, in order, once it passed. */
@@ -55,4 +52,4 @@ export interface Guide<
 }
 
 /** What the test found: for each check, its problem, or null once passed. */
-export type Results<C extends string, P extends string> = Readonly<Record<C, P | NotTested | null>>;
+export type Results<C extends string, P extends string> = Readonly<Record<C, P | null>>;

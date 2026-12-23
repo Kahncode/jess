@@ -98,14 +98,14 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | Worst-case data loss | None while Postgres still runs (its last changes are saved first); up to a minute if `db/` is lost | Up to the copy interval (default 1 hour) |
 
 **Off-site deletion rules (no code can wipe the backups):**
-- **Bucket lock:** an R2 lock rule on the backup prefix (e.g. 30 days) makes R2 itself refuse to delete recent backups, whatever any code or a stolen key asks.
-- **No automatic deletion.** R2 lifecycle rules only expire by age, which would delete everything after an idle period, so the bucket has no expiry rule (setup checks this). Jess never prunes off-site backups on its own.
+- **Bucket lock:** you add it, following the guide: an R2 lock rule on the backup prefix (e.g. 30 days) makes R2 itself refuse to delete recent backups, whatever any code or a stolen key asks. Jess doesn't check it (D73).
+- **No automatic deletion.** R2 lifecycle rules only expire by age, which would delete everything after an idle period, so the guide tells you to add no expiry rule. Jess doesn't check it (D73). Jess never prunes off-site backups on its own.
 - **Size watch:** Jess tracks the size of its own backup prefix against a threshold you set (the R2 free quota may be shared with other uses). Near the threshold it shows a decision card ("Backups use 4.6 GB of your 5 GB limit. Delete backups older than a month?"). It proposes keeping the last month by default, which "Change it" widens; backups under the bucket's 30-day lock are never proposed. How cleanup works beyond that is decided later.
 - Local pruning is fine to automate: the off-site copy keeps everything.
 
 Other rules:
 - **Who does what:** wal-g runs beside Postgres and writes only the local tier, with no network: Postgres archives its changes with it, and the `backups` container makes the full backups (D72). `jess` bundles the data repo, and `secrets` writes the vault's snapshots, the one folder of `backups/` it may write. The off-site copy runs in `secrets`, which holds the bucket key and is the only container that reaches the internet; it mounts `backups/` read-only. `jess` never holds the bucket key (D63).
-- **Backups use the S3 API only, never a provider's own API or SDK** (D65). Any S3-compatible bucket works; R2 and B2 differ only in the setup instructions written for you. A test fails on a provider-specific client or address in the backup code. What setup checks is checked through S3 calls or their effect: the lock by trying to delete the fresh test object, which must be refused; the expiry rule by reading the bucket's lifecycle configuration. A bucket that can't answer a check is refused, so it never passes by default.
+- **Backups use the S3 API only, never a provider's own API or SDK** (D65). Any S3-compatible bucket works; R2 and B2 differ only in the setup instructions written for you. A test fails on a provider-specific client or address in the backup code. Setup tests one thing, that the key can write an object to the bucket and read it back; a bucket that fails is refused. The copy never deletes anything there.
 - Nothing is uploaded when nothing changed.
 - **Off-site target:** Cloudflare R2 by default (free tier covers a personal instance), Backblaze B2 as the alternative; at a different provider from the VPS. The data repo goes there as a git bundle, not to a code host.
 - The updater's pre-update `pg_dump` (§1.10) is part of the local tier.
@@ -117,8 +117,8 @@ Other rules:
 - **Regenerated whenever its contents change** (bucket added or changed, master key rotated); an Inbox card asks you to run the command again and type the new check code. The kit carries a version and date, so you can tell which one is current.
 
 **Backup setup (during onboarding or later, Settings → Backups):**
-1. Follow the guide for R2, B2 or another provider (§5.6): create the bucket and an access key limited to it, and add the lock rule on the backup prefix.
-2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes and reads a test object, checks that deleting it is refused (the lock), and checks there is no expiry rule on the bucket.
+1. Follow the guide for R2, B2 or another provider (§5.6): create the bucket and an access key limited to it, add the lock rule on the backup prefix, and add no rule that deletes files.
+2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes a test object and reads it back; a failed test names the step that fixes it.
 3. Optionally add the outside heartbeat checks (§1.15).
 4. Save the regenerated recovery kit, which now includes the bucket access.
 

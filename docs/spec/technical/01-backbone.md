@@ -242,7 +242,6 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - each run kind's egress policy, and that no token or key sits in the environment of `jess`, `sandbox` or `brain`;
   - the sandbox hardening and per-run isolation settings (§1.6);
   - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);
-  - the backup bucket's lock rule and the absence of an expiry rule (§2.8);
   - the send probe: a drafts-only Gmail token can't send (§1.5);
   - that Syncthing shares only `brain/` (§6.2), and that the tailnet is the only listener (§1.9): Jess listening publicly is a failure, another program or SSH doing so is a warning;
   - when the home route is on: `home-exit` reachable only from `egress`, no other tailnet address reachable through it, and its public IP different from the VPS's (§5.5).

@@ -157,8 +157,7 @@ export function GuideResults<C extends string, P extends string>({
       <Lines>
         {(Object.keys(test.checks) as C[]).map((check) => {
           const found = results[check];
-          if (found === "not_tested") return null;
-          const { text, note } = found === null ? test.checks[check] : test.problems[found as P];
+          const { text, note } = found === null ? test.checks[check] : test.problems[found];
           return (
             <Line
               key={check}

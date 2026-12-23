@@ -126,7 +126,6 @@ async def test_a_file_that_changed_goes_beside_the_one_there_and_a_deleted_one_s
     assert sorted(held.values()) == [b"first", b"second"]
     assert held["jess/vault/vault-2026-12-23.db"] == b"first"
     assert "jess/db/wal_005/01 é.zst" in server.bucket.objects
-    assert not [call for call in server.bucket.calls if call.startswith("DELETE")]
 
 
 async def test_a_file_being_written_waits_for_the_next_copy(server: Server) -> None:
@@ -212,13 +211,13 @@ async def test_a_bucket_is_set_up_then_copied_to_by_itself(
 ) -> None:
     monkeypatch.setattr(routine, "SecretsClient", lambda _: jess.client())
     assert (await jess.api.get("/api/backups")).json()["bucket"] is None
-    jess.server.bucket.locked = False
+    jess.server.bucket.refuses["GET"] = refusal(403, "AccessDenied")
     refused = await jess.set_up()
     assert (refused.status_code, refused.json()["error"]) == (422, "bucket_refused")
-    assert refused.json()["test"] == {"write_read": None, "lock": "not_locked", "expiry": None}
+    assert refused.json()["test"] == {"write_read": "cannot_read"}
     assert (await jess.api.get("/api/secrets")).json() == []
 
-    jess.server.bucket.locked = True
+    del jess.server.bucket.refuses["GET"]
     assert (await jess.set_up()).json()["name"] == "Backup bucket key"
     await first_backup_pass(database, datetime.now(UTC))
     await run_worker(settings, wait=False, install_signal_handlers=False)
@@ -258,9 +257,9 @@ async def test_the_bucket_key_is_never_outside_secrets(
     """
     caplog.set_level(logging.DEBUG)
     with capture_logs() as events:
-        jess.server.bucket.locked = False
+        jess.server.bucket.refuses["GET"] = refusal(403, "AccessDenied")
         answers = [await jess.set_up()]
-        jess.server.bucket.locked = True
+        del jess.server.bucket.refuses["GET"]
         answers.append(await jess.set_up())
         copied = await jess.app.state.secrets.copy_to_bucket(user_id)
         jess.server.write_settled("db/wal_005/02.zst", "more")

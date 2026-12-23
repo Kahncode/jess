@@ -177,26 +177,16 @@ class BucketProblem(StrEnum):
     NO_BUCKET = "no_bucket"
     CANNOT_WRITE = "cannot_write"
     CANNOT_READ = "cannot_read"
-    # Deleting the test object worked, or its answer doesn't say
-    NOT_LOCKED = "not_locked"
-    LOCK_UNKNOWN = "lock_unknown"
-    # A rule deletes old files, or the bucket doesn't say
-    EXPIRES = "expires"
-    EXPIRY_UNKNOWN = "expiry_unknown"
-    # An earlier check failed
-    NOT_TESTED = "not_tested"
 
 
 class BucketTest(_Data):
-    """Each check of a bucket, None once passed (tech §2.8). One that passed them all is saved, and no other."""
+    """The check of a bucket, None once passed (tech §2.8). One that passed is saved, and no other."""
 
     write_read: BucketProblem | None
-    lock: BucketProblem | None
-    expiry: BucketProblem | None
 
     @property
     def passed(self) -> bool:
-        return self.write_read is None and self.lock is None and self.expiry is None
+        return self.write_read is None
 
 
 class OpenBucket(_Data):

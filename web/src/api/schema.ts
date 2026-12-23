@@ -1761,7 +1761,7 @@ export interface components {
          * @description What the setup's test found wrong with a bucket. The app's guide names the step that fixes each (tech §5.6).
          * @enum {string}
          */
-        BucketProblem: "no_answer" | "wrong_key" | "no_bucket" | "cannot_write" | "cannot_read" | "not_locked" | "lock_unknown" | "expires" | "expiry_unknown" | "not_tested";
+        BucketProblem: "no_answer" | "wrong_key" | "no_bucket" | "cannot_write" | "cannot_read";
         /**
          * BucketRefused
          * @description The backup bucket typed into its field failed its test: what each check found. It wasn't saved.
@@ -1778,11 +1778,9 @@ export interface components {
         };
         /**
          * BucketTest
-         * @description Each check of a bucket, None once passed (tech §2.8). One that passed them all is saved, and no other.
+         * @description The check of a bucket, None once passed (tech §2.8). One that passed is saved, and no other.
          */
         BucketTest: {
-            expiry: components["schemas"]["BucketProblem"] | null;
-            lock: components["schemas"]["BucketProblem"] | null;
             write_read: components["schemas"]["BucketProblem"] | null;
         };
         /**

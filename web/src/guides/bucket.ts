@@ -1,20 +1,19 @@
 // The backup bucket's guides (setup-backups.js), one per provider, and one for any other S3 provider, without links.
-// Backups know no provider (D65): only these words do. Each address is one the provider's documentation gives.
+// Backups know no provider (D65): only these words do. Nothing checks the lock rule, or that no rule deletes (D73): step 1
+// says both. Each address is one the provider's documentation gives.
 
 import type { Schemas } from "@/api/client";
-import type { Guide, GuideTest, NotTested, Sentence } from "@/guides/guide";
+import type { Guide, GuideTest, Sentence } from "@/guides/guide";
 
 export type BucketField = "address" | "name" | "keyId" | "key" | "limit";
 type Check = keyof Schemas["BucketTest"];
-type Problem = Exclude<Schemas["BucketProblem"], NotTested>;
+type Problem = Schemas["BucketProblem"];
 export type BucketGuide = Guide<BucketField, Check, Problem> & { test: GuideTest<Check, Problem> };
 
 const TEST: GuideTest<Check, Problem> = {
   button: "Test the bucket",
   checks: {
     write_read: { text: "I can write and read it" },
-    lock: { text: "Deleting is refused", note: "It is locked" },
-    expiry: { text: "Nothing deletes old backups", note: "No expiry rule" },
   },
   problems: {
     no_answer: {
@@ -40,26 +39,6 @@ const TEST: GuideTest<Check, Problem> = {
     cannot_read: {
       text: "I can't read what I wrote",
       note: "Make a key that may read and write there, as in step 2, then test again.",
-      step: 2,
-    },
-    not_locked: {
-      text: "Deleting worked",
-      note: "So the bucket is not locked. Add the lock rule of step 1, then test again.",
-      step: 1,
-    },
-    lock_unknown: {
-      text: "I can't tell if it is locked",
-      note: "Check the lock rule of step 1, then test again.",
-      step: 1,
-    },
-    expires: {
-      text: "A rule deletes old backups",
-      note: "Remove the rule that deletes old files, as in step 1, then test again.",
-      step: 1,
-    },
-    expiry_unknown: {
-      text: "I can't tell if a rule deletes old backups",
-      note: "This key can't read the bucket's rules. Make one that can, in step 2, then test again.",
       step: 2,
     },
   },
@@ -125,7 +104,7 @@ export const BUCKET_GUIDES: readonly BucketGuide[] = [
     [
       "Make it in ",
       { text: "Backblaze, Application Keys", href: B2 },
-      ". It may read and write there, read the bucket's lifecycle rules, and nothing elsewhere.",
+      ". It may read and write there, and nowhere else.",
     ],
   ),
   guide(
@@ -134,6 +113,6 @@ export const BUCKET_GUIDES: readonly BucketGuide[] = [
     [
       `Make it at any provider with an S3 address. Lock its files for 30 days, so nobody can delete a recent backup. ${NO_EXPIRY}`,
     ],
-    ["It may read and write there, read the bucket's lifecycle rules, and nothing elsewhere."],
+    ["It may read and write there, and nowhere else."],
   ),
 ];

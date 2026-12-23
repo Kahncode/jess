@@ -73,9 +73,7 @@ function BucketFacts({ bucket, onSetUp }: { bucket: Bucket; onSetUp: () => void 
           onReplace={onSetUp}
         />
       )}
-      <p className="small muted">
-        The bucket refuses to delete a backup for 30 days, whoever asks, me included.
-      </p>
+      <p className="small muted">I never delete a backup there on my own.</p>
       <div>
         <Button action="edit" onClick={onSetUp}>
           Change the bucket

@@ -65,7 +65,7 @@ it("shows the latest backups, where they go, and how to come back from a lost se
 it("names the step that fixes a failed test, then saves the bucket and asks for the new kit", async () => {
   const jess = fakeOnboarding({
     kit: kit({ saved_at: "2026-12-12T09:00:00Z" }),
-    tests: [{ write_read: null, lock: "not_locked", expiry: null }],
+    tests: [{ write_read: "cannot_write" }],
     settings: { shortcuts: {}, backup_limit_gb: 5 },
   });
   const { queryClient } = renderAt("/settings/backups");
@@ -82,8 +82,7 @@ it("names the step that fixes a failed test, then saves the bucket and asks for 
   fireEvent.click(screen.getByRole("button", { name: "Backblaze B2" }));
   fireEvent.click(screen.getByRole("button", { name: "Test the bucket" }));
 
-  expect(await screen.findByText(/Add the lock rule of step 1, then test again/)).toBeVisible();
-  expect(screen.getByText("I can write and read it")).toBeInTheDocument();
+  expect(await screen.findByText(/as in step 2, then test again/)).toBeVisible();
   expect(screen.queryByText("Then save your new kit")).not.toBeInTheDocument();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Test the bucket" })).not.toHaveAttribute(

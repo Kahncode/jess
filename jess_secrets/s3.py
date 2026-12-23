@@ -2,7 +2,7 @@
 The backup bucket's S3 API, and nothing else of its provider (tech §2.8, D65).
 
 The few calls backups need, signed with AWS Signature Version 4 and sent to the bucket's own host only, over HTTPS. There
-is no call that deletes a backup: `delete_version` is for the setup's fresh test object, which the bucket must refuse.
+is no call that deletes: nothing here can lose a backup (D73).
 An answer that isn't the expected one raises `S3Error`, with the status and S3's own code, never the provider's words.
 """
 
@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 
 from shared.secrets_contract import Bucket
 
-# Where backups go in the bucket: a lock rule on it covers the setup's test object too
+# Where backups go in the bucket, the setup's test object too
 BACKUPS_PREFIX = "jess/"
 _CHUNK = 1024 * 1024
 _MAX_ANSWER_BYTES = 8 * 1024 * 1024
@@ -103,12 +103,11 @@ class S3:
         found = _REGION.match(bucket.address)
         self._signer = Signer(bucket.key_id, bucket.key, found["region"] if found else _DEFAULT_REGION)
 
-    async def put(self, key: str, content: Content) -> str | None:
-        """Write an object. Its version, in a bucket that keeps them. The bucket refuses what arrives different."""
+    async def put(self, key: str, content: Content) -> None:
+        """Write an object. The bucket refuses what arrives different."""
         # A bucket that locks what is written may insist on its MD5
         headers = {"content-md5": base64.b64encode(content.md5).decode()}
-        answer = await self._send("PUT", key, headers=headers, content=content)
-        return answer.headers.get("x-amz-version-id")
+        await self._send("PUT", key, headers=headers, content=content)
 
     async def get(self, key: str) -> bytes:
         return (await self._send("GET", key)).content
@@ -123,14 +122,6 @@ class S3:
             raise
         return answer.headers.get("etag", "").strip('"')
 
-    async def delete_version(self, key: str, version: str | None) -> None:
-        """
-        Delete an object itself. Only for the setup's test object, which a locked bucket refuses.
-
-        With its version when it has one: without, a bucket that keeps versions only hides the object, locked or not.
-        """
-        await self._send("DELETE", key, query={"versionId": version} if version else {})
-
     async def size(self, prefix: str) -> int:
         """The bytes of every object under the prefix."""
         total, token = 0, ""
@@ -141,23 +132,6 @@ class S3:
             token = root.findtext("{*}NextContinuationToken") or ""
             if not token:
                 return total
-
-    async def deletes_old_objects(self) -> bool:
-        """Whether a rule in use deletes objects by their age. Unfinished uploads aren't objects."""
-        try:
-            answer = await self._send("GET", "", query={"lifecycle": ""})
-        except S3Error as error:
-            if (error.status, error.code) == (HTTPStatus.NOT_FOUND, "NoSuchLifecycleConfiguration"):
-                return False
-            raise
-        root = _xml(answer)
-        if root.tag.rpartition("}")[2] != "LifecycleConfiguration":
-            raise S3Error(answer.status_code)
-        return any(
-            rule.findtext("{*}Status") != "Disabled"
-            and (rule.find("{*}Expiration") is not None or rule.find("{*}NoncurrentVersionExpiration") is not None)
-            for rule in root.iterfind("{*}Rule")
-        )
 
     async def _send(
         self,

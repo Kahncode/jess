@@ -98,7 +98,7 @@ export function useBucketSetup() {
         }),
       );
       clear();
-      setTest({ write_read: null, lock: null, expiry: null });
+      setTest({ write_read: null });
       await setLimit(parseInt(typed.limit, 10));
     } catch (error) {
       const failed = failedTest(error);
