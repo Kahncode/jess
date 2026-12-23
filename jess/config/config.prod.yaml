@@ -26,6 +26,11 @@ worker:
 web:
   dist: "/app/web"
 
+# The vault and the broker, on the `secrets` network (tech §1.2), with the service credential of config/secrets/
+secrets:
+  url: "http://secrets:8082"
+  token_file: "/run/secrets/secrets_token"
+
 # The data folder, mounted by deploy/compose.yaml: the user's theme is in its theme/ (tech §1.13, §1.19)
 data:
   root: "/srv/jess/data"

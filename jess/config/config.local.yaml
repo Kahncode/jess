@@ -14,6 +14,11 @@ database:
 web:
   address: "http://localhost:5173"
 
+# The `secrets` service, run beside it with `python -m jess secrets` (jess_secrets/config/config.local.yaml)
+secrets:
+  url: "http://127.0.0.1:8082"
+  token_file: ".tmp/jess/config/secrets/secrets_token"
+
 # The data folder (tech §1.13), as `uv run scripts/stack.py` prepares it: the user's theme is in its theme/
 data:
   root: ".tmp/jess/data"

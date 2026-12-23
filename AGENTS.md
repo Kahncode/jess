@@ -28,7 +28,7 @@ jess/
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
-├── jess_secrets/          the `secrets` container: the encrypted vault and its service, in the image; never imports `jess`
+├── jess_secrets/          the `secrets` container: the encrypted vault, the broker and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests
@@ -142,7 +142,7 @@ These shape almost every change. The cited sections of `docs/spec/technical/` ho
 - **Typed facets:** anything code acts on is a typed column with constraints. JSONB is only for data code never decides on (§2.1).
 - **Ids and times:** UUIDv7; `timestamptz` in UTC; date-only values are dates in the user's time zone. Every row has `user_id` (§2.1).
 - **Typed model output:** validated, one retry, then a typed failure. Code never parses free text from a model (§4.2).
-- **API:** every write carries an idempotency key; the TypeScript client is generated from the OpenAPI schema (§1.16).
+- **API:** every write carries an idempotency key, except the one that relays a secret's value (D66); the TypeScript client is generated from the OpenAPI schema (§1.16).
 - **Migrations:** tested up and down. From 1.0, also expand/contract, so the previous image still runs on the migrated database (§1.10, D42).
 - **Fail closed:** when a calendar, policy or credential can't be read, stop and say why.
 

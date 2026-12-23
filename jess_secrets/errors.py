@@ -1,0 +1,33 @@
+"""Whether the vault can be opened, and why a secret is refused: nothing here holds a value."""
+
+from enum import StrEnum
+
+
+class State(StrEnum):
+    OPEN = "open"
+    # The "vault can't be opened" mode (tech §2.8, level 4), and why
+    KEY_MISSING = "key_missing"
+    WRONG_KEY = "wrong_key"
+    DAMAGED = "damaged"
+
+
+class VaultError(Exception):
+    pass
+
+
+class VaultClosedError(VaultError):
+    def __init__(self, state: State) -> None:
+        super().__init__(f"the vault can't be opened: {state}")
+        self.state = state
+
+
+class SecretNotFoundError(VaultError):
+    pass
+
+
+class WrongConnectionError(VaultError):
+    """A secret asked for by another connection or user than its own: refused before it is decrypted."""
+
+
+class DamagedSecretError(VaultError):
+    """The key is right, as the key check shows, but this value doesn't decrypt: its row was changed or damaged."""

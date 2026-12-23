@@ -23,14 +23,16 @@ from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
+from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace, list_spaces
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.database import Database
-from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user
+from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
 from tests.conftest import ScratchDatabase, signed_in_token
+from tests.secrets_service import FakeVault, added, used
 
 USER_TABLES: LiteralString = """
     SELECT table_name::text FROM information_schema.columns
@@ -72,6 +74,7 @@ async def fill(session: AsyncSession) -> None:
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)
+    await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
     happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
     await record_result(
         session,

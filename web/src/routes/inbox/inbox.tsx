@@ -12,6 +12,7 @@ import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop, Refused } from "@/routes/inbox/parts";
 import { TimeAside } from "@/routes/inbox/beside";
 import { UpdateAside } from "@/routes/inbox/update-card";
+import { opensSecret } from "@/routes/settings/connections-data";
 import { opensStep, stepAddress } from "@/routes/setup/data";
 import { useAnswers } from "@/shell/answers-context";
 import type { ShortcutAction } from "@/shell/keys";
@@ -170,6 +171,9 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
               // Something new to set up: its step opens, then the Inbox again
               const step = opensStep(card, value);
               if (step) void router.navigate({ href: stepAddress(step, "/inbox") });
+              // A secret about to stop working: it opens in Settings, ready for its new value
+              const secret = opensSecret(card, value);
+              if (secret) void router.navigate({ href: secret });
             }}
             onDone={flow.done}
           />

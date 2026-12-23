@@ -4,20 +4,36 @@ The vault: secrets encrypted with the master key, in their own SQLite file in `v
 Each row holds a secret's nonce and ciphertext beside what it is bound to: its user, its connection and its kind,
 which are its associated data with its id and the vault version. A key-check row, a known value encrypted with the
 key, tells a wrong key apart from damaged data. Values are only ever decrypted for their own connection (`use`), by
-the code of `secrets` itself: the service never returns one.
+the code of `secrets` itself: the service never returns one. A secret's allowed hosts are encrypted with its value, so
+changing them in the file, or in a copy of it, breaks the secret instead of sending it elsewhere.
+
+Every change, and every use, also writes an event in the same transaction (`jess_secrets.events`), which `jess` records
+in the inventory and in Activity.
 """
 
+import json
 import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from enum import StrEnum
 from pathlib import Path
 from uuid import UUID, uuid7
 
+from pydantic import AwareDatetime
+
+from jess_secrets import events
 from jess_secrets.crypto import UnsealError, key_check_data, seal, secret_data, unseal
+from jess_secrets.errors import (
+    DamagedSecretError,
+    SecretNotFoundError,
+    State,
+    VaultClosedError,
+    VaultError,
+    WrongConnectionError,
+)
+from shared.secrets_contract import Added, Happened, Removed, Replaced, SecretDetails, SecretEvent, Used
 
 # Part of every value's associated data: a vault written by another version is never read as this one
 VAULT_VERSION = 1
@@ -36,48 +52,18 @@ _SCHEMA = (
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )""",
+    events.SCHEMA,
 )
 
 
-class State(StrEnum):
-    OPEN = "open"
-    # The "vault can't be opened" mode (tech §2.8, level 4), and why
-    KEY_MISSING = "key_missing"
-    WRONG_KEY = "wrong_key"
-    DAMAGED = "damaged"
+@dataclass(frozen=True)
+class Secret:
+    value: str = field(repr=False)
+    # The only places it may be sent
+    allowed_hosts: frozenset[str]
 
-
-class Kind(StrEnum):
-    """What a secret is (tech §6.1). Part of its associated data: never rename one."""
-
-    OAUTH_TOKEN = "oauth_token"  # noqa: S105 - a kind's name
-    API_KEY = "api_key"
-    WEBSITE_LOGIN = "website_login"
-    CARD = "card"
-    BOT_TOKEN = "bot_token"  # noqa: S105
-    HEARTBEAT_URL = "heartbeat_url"
-
-
-class VaultError(Exception):
-    pass
-
-
-class VaultClosedError(VaultError):
-    def __init__(self, state: State) -> None:
-        super().__init__(f"the vault can't be opened: {state}")
-        self.state = state
-
-
-class SecretNotFoundError(VaultError):
-    pass
-
-
-class WrongConnectionError(VaultError):
-    """A secret asked for by another connection or user than its own: refused before it is decrypted."""
-
-
-class DamagedSecretError(VaultError):
-    """The key is right, as the key check shows, but this value doesn't decrypt: its row was changed or damaged."""
+    def content(self) -> bytes:
+        return json.dumps({"value": self.value, "allowed_hosts": sorted(self.allowed_hosts)}).encode()
 
 
 @dataclass(frozen=True)
@@ -91,6 +77,13 @@ class _Row:
 
     def associated(self) -> bytes:
         return secret_data(VAULT_VERSION, self.user, self.connection, self.id, self.kind)
+
+    def unsealed(self, key: bytes) -> Secret:
+        try:
+            content = json.loads(unseal(key, self.nonce, self.ciphertext, self.associated()))
+            return Secret(value=content["value"], allowed_hosts=frozenset(content["allowed_hosts"]))
+        except UnsealError, ValueError, KeyError, TypeError:
+            raise DamagedSecretError from None
 
 
 class Vault:
@@ -111,45 +104,73 @@ class Vault:
             state = State.DAMAGED
         return cls(path, key, state)
 
-    def store(self, *, user: UUID, connection: str, kind: Kind, value: str) -> UUID:
+    def store(self, *, user: UUID, details: SecretDetails, value: str) -> UUID:
         key = self._open_key()
         secret_id, now = uuid7(), _now()
-        nonce, ciphertext = seal(key, value.encode(), secret_data(VAULT_VERSION, user, connection, secret_id, kind))
+        content = Secret(value, frozenset(details.allowed_hosts)).content()
+        associated = secret_data(VAULT_VERSION, user, details.connection, secret_id, details.kind)
+        nonce, ciphertext = seal(key, content, associated)
         with _transaction(self._path) as db:
             db.execute(
                 "INSERT INTO secrets VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (str(secret_id), str(user), connection, kind, nonce, ciphertext, now, now),
+                (str(secret_id), str(user), details.connection, details.kind, nonce, ciphertext, now, now),
             )
+            events.write_event(db, user=user, secret_id=secret_id, at=now, happened=Added(secret=details))
         return secret_id
 
-    def replace(self, secret_id: UUID, value: str) -> None:
-        """A new value for the secret, bound as it was, under a new nonce."""
-        key = self._open_key()
+    def replace(self, secret_id: UUID, value: str, *, user: UUID, expires_at: AwareDatetime | None = None) -> None:
+        """A new value for the secret, bound as it was, for the same hosts, under a new nonce."""
+        key, now = self._open_key(), _now()
         with _transaction(self._path) as db:
-            row = _read(db, secret_id)
-            nonce, ciphertext = seal(key, value.encode(), row.associated())
+            row = _owned(db, secret_id, user)
+            content = Secret(value, row.unsealed(key).allowed_hosts).content()
+            nonce, ciphertext = seal(key, content, row.associated())
             db.execute(
                 "UPDATE secrets SET nonce = ?, ciphertext = ?, updated_at = ? WHERE id = ?",
-                (nonce, ciphertext, _now(), str(secret_id)),
+                (nonce, ciphertext, now, str(secret_id)),
             )
+            events.write_event(db, user=user, secret_id=secret_id, at=now, happened=Replaced(expires_at=expires_at))
 
-    def delete(self, secret_id: UUID) -> None:
+    def delete(self, secret_id: UUID, *, user: UUID) -> None:
         self._open_key()
         with _transaction(self._path) as db:
-            if db.execute("DELETE FROM secrets WHERE id = ?", (str(secret_id),)).rowcount == 0:
-                raise SecretNotFoundError
+            _owned(db, secret_id, user)
+            db.execute("DELETE FROM secrets WHERE id = ?", (str(secret_id),))
+            events.write_event(db, user=user, secret_id=secret_id, at=_now(), happened=Removed())
 
-    def use(self, secret_id: UUID, *, user: UUID, connection: str) -> str:
-        """The value, for its own connection only. The broker's: it never leaves `secrets`."""
+    def use(self, secret_id: UUID, *, user: UUID, connection: str) -> Secret:
+        """The secret, for its own connection only. The broker's: its value never leaves `secrets` but to its hosts."""
         key = self._open_key()
         with _transaction(self._path) as db:
             row = _read(db, secret_id)
         if (row.user, row.connection) != (user, connection):
             raise WrongConnectionError
-        try:
-            return unseal(key, row.nonce, row.ciphertext, row.associated()).decode()
-        except UnsealError, UnicodeDecodeError:
-            raise DamagedSecretError from None
+        return row.unsealed(key)
+
+    def record_use(self, secret_id: UUID, *, connection: str, run: UUID | None, host: str) -> None:
+        """Write a use down, before it happens: nothing is sent when it can't be."""
+        happened: Happened = Used(connection=connection, run=run, host=host)
+        with _transaction(self._path) as db:
+            user = _read(db, secret_id).user
+            events.write_event(db, user=user, secret_id=secret_id, at=_now(), happened=happened)
+
+    def events(self, after: int) -> list[SecretEvent]:
+        self._open_key()
+        with _transaction(self._path) as db:
+            return events.read_events(db, after)
+
+    def forget_events(self, up_to: int) -> None:
+        self._open_key()
+        with _transaction(self._path) as db:
+            events.forget_events(db, up_to)
+
+    def check_open(self) -> None:
+        self._open_key()
+
+    def check_owner(self, secret_id: UUID, user: UUID) -> None:
+        self._open_key()
+        with _transaction(self._path) as db:
+            _owned(db, secret_id, user)
 
     def _open_key(self) -> bytes:
         if self._key is None:
@@ -226,6 +247,13 @@ def _read(db: sqlite3.Connection, secret_id: UUID) -> _Row:
         return _Row(UUID(found[0]), UUID(found[1]), found[2], found[3], found[4], found[5])
     except ValueError, TypeError:
         raise DamagedSecretError from None
+
+
+def _owned(db: sqlite3.Connection, secret_id: UUID, user: UUID) -> _Row:
+    row = _read(db, secret_id)
+    if row.user != user:
+        raise SecretNotFoundError
+    return row
 
 
 @contextmanager

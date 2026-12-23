@@ -1,52 +1,64 @@
 """
-The service `jess` calls on the `secrets` network: store, replace and delete a secret. Values go in, never out.
+The service `jess` calls on the `secrets` network. A value goes in through a secure field, never out.
+
+It opens secure fields, deletes a secret, sends requests with one (the broker) and says what happened to each.
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
-`secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. Using
-a secret is the vault's own (`Vault.use`), for its connection alone, and never answers with the value. While the vault
-can't be opened, `/health` says why and every other route answers 503.
+`secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
+the vault can't be opened, `/health` says why and every other route answers 503.
 
 Requests are logged without their bodies, and a refused body is answered without what it held, so a value never
 reaches a log or comes back out.
 """
 
 import hmac
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import FastAPI, Request, Response, status
+import httpx2
+from fastapi import FastAPI, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, SecretStr
+from starlette.concurrency import run_in_threadpool
 
-from jess_secrets.vault import Kind, SecretNotFoundError, State, Vault, VaultClosedError
+from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, RefusedHeaderError, new_client
+from jess_secrets.errors import (
+    DamagedSecretError,
+    SecretNotFoundError,
+    State,
+    VaultClosedError,
+    VaultError,
+    WrongConnectionError,
+)
+from jess_secrets.fields import FieldClosedError, Fields, InvalidValueError, NewSecret, NewValue
+from jess_secrets.vault import Vault
 from shared.core.logging import RequestIDLoggerMiddleware
+from shared.secrets_contract import (
+    MAX_VALUE_BYTES,
+    ForwardRequest,
+    ForwardResponse,
+    OpenedField,
+    OpenField,
+    OpenReplacement,
+    Saved,
+    SecretEvent,
+)
 
 HEALTH_PATH = "/health"
-# A connection's id, as `jess` names it: plain, so it reads the same in the associated data and in the logs
-Connection = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._:-]{0,127}$")]
-# A value: a token, a key, a login as JSON. 64 KiB is more than any of them needs
-Value = Annotated[SecretStr, Field(min_length=1, max_length=64 * 1024)]
-
-
-class _Body(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class NewSecret(_Body):
-    user: UUID
-    connection: Connection
-    kind: Kind
-    value: Value
-
-
-class NewValue(_Body):
-    value: Value
-
-
-class Stored(BaseModel):
-    id: UUID
+# The status and the `error` code of each refusal
+_REFUSALS: dict[type[VaultError], tuple[int, str]] = {
+    SecretNotFoundError: (status.HTTP_404_NOT_FOUND, "not_found"),
+    FieldClosedError: (status.HTTP_410_GONE, "field_closed"),
+    InvalidValueError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_value"),
+    WrongConnectionError: (status.HTTP_403_FORBIDDEN, "wrong_connection"),
+    RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
+    RefusedHeaderError: (status.HTTP_403_FORBIDDEN, "header_not_allowed"),
+    NoAnswerError: (status.HTTP_502_BAD_GATEWAY, "no_answer"),
+    DamagedSecretError: (status.HTTP_503_SERVICE_UNAVAILABLE, "damaged_secret"),
+}
 
 
 class Health(BaseModel):
@@ -56,9 +68,19 @@ class Health(BaseModel):
     reason: State | None = None
 
 
-def create_app(vault: Vault, token: SecretStr) -> FastAPI:
-    app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None)
+def create_app(vault: Vault, token: SecretStr, client: httpx2.AsyncClient | None = None) -> FastAPI:
+    """The service. `client` is what the broker sends with: tests give their own."""
+    client = client or new_client()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        yield
+        await client.aclose()
+
+    app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     _add_routes(app, vault)
+    _add_field_routes(app, Fields(vault))
+    _add_broker(app, Broker(vault, client))
     _add_errors(app)
 
     @app.middleware("http")
@@ -85,20 +107,46 @@ def _add_routes(app: FastAPI, vault: Vault) -> None:
             return Health(vault="open")
         return Health(vault="cannot_open", reason=vault.state)
 
-    @app.post("/secrets", status_code=status.HTTP_201_CREATED)
-    def store(body: NewSecret) -> Stored:
-        secret_id = vault.store(
-            user=body.user, connection=body.connection, kind=body.kind, value=body.value.get_secret_value()
-        )
-        return Stored(id=secret_id)
-
-    @app.put("/secrets/{secret_id}", status_code=status.HTTP_204_NO_CONTENT)
-    def replace(secret_id: UUID, body: NewValue) -> None:
-        vault.replace(secret_id, body.value.get_secret_value())
-
     @app.delete("/secrets/{secret_id}", status_code=status.HTTP_204_NO_CONTENT)
-    def delete(secret_id: UUID) -> None:
-        vault.delete(secret_id)
+    def delete(secret_id: UUID, user: UUID) -> None:
+        vault.delete(secret_id, user=user)
+
+    @app.get("/events")
+    def events(after: Annotated[int, Query(ge=0)] = 0) -> list[SecretEvent]:
+        """What happened since that one, in order, a page at most."""
+        return vault.events(after)
+
+    @app.delete("/events", status_code=status.HTTP_204_NO_CONTENT)
+    def forget(up_to: Annotated[int, Query(ge=1)]) -> None:
+        """`jess` recorded the events up to this one."""
+        vault.forget_events(up_to)
+
+
+def _add_field_routes(app: FastAPI, fields: Fields) -> None:
+    @app.post("/fields", status_code=status.HTTP_201_CREATED)
+    async def open_field(body: OpenField) -> OpenedField:
+        return fields.open(NewSecret(body.user, body.secret))
+
+    @app.post("/secrets/{secret_id}/fields", status_code=status.HTTP_201_CREATED)
+    async def open_replacement(secret_id: UUID, body: OpenReplacement) -> OpenedField:
+        return fields.open(NewValue(body.user, secret_id, body.expires_at))
+
+    @app.post("/fields/{token}")
+    async def save(token: str, request: Request) -> Saved:
+        """The value is the body, as it is: no JSON to parse, so nothing to repeat in an error."""
+        content = bytearray()
+        async for chunk in request.stream():
+            content += chunk
+            if len(content) > MAX_VALUE_BYTES:
+                raise InvalidValueError
+        return Saved(id=await run_in_threadpool(fields.save, token, bytes(content)))
+
+
+def _add_broker(app: FastAPI, broker: Broker) -> None:
+    @app.post("/forward")
+    async def forward(body: ForwardRequest) -> ForwardResponse:
+        """The service's answer, whatever its status; a refusal has a code of its own."""
+        return await broker.forward(body)
 
 
 def _add_errors(app: FastAPI) -> None:
@@ -114,6 +162,7 @@ def _add_errors(app: FastAPI) -> None:
             {"error": "vault_cannot_open", "reason": error.state}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE
         )
 
-    @app.exception_handler(SecretNotFoundError)
-    async def _not_found(_request: Request, _error: SecretNotFoundError) -> JSONResponse:
-        return JSONResponse({"error": "not_found"}, status_code=status.HTTP_404_NOT_FOUND)
+    @app.exception_handler(VaultError)
+    async def _refused(_request: Request, error: VaultError) -> JSONResponse:
+        code, name = _REFUSALS[type(error)]
+        return JSONResponse({"error": name}, status_code=code)

@@ -6,7 +6,7 @@ import { Button } from "@/components/button";
 import { DecisionCard } from "@/components/decision";
 import { Fact } from "@/components/fact";
 import { FailureCard } from "@/components/failure";
-import { Field, JessBar, SecretField } from "@/components/field";
+import { Field, JessBar, SecretField, SecretInput } from "@/components/field";
 import { Markdown } from "@/components/markdown";
 import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
@@ -77,6 +77,16 @@ export function Fields() {
             saved="02/12/26"
             hint="Kept in your vault. The model never sees it."
             onReplace={ignore}
+          />
+        </div>
+      </Part>
+      <Part name="Secret field: a new value">
+        <div className="card">
+          <SecretInput
+            label="New OpenRouter key"
+            hint="Goes straight to your vault. I never see it."
+            onSave={() => Promise.resolve()}
+            onClose={ignore}
           />
         </div>
       </Part>

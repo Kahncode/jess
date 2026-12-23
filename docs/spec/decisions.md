@@ -280,6 +280,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* R2's and B2's own APIs for the lock rules; trusting the setup without checking.
 *Became:* [tech §2.8].
 
+**D66. A secret's value passes through `jess` unread, on a one-time path that `secrets` gives.** The browser posts it to a path good once; `jess` relays the bytes to `secrets` and never parses, logs, hashes or stores them.
+*Why:* `jess` serves the page the value is typed in, so a compromised `jess` could read it whatever path it takes: another path adds exposure and no protection. What the relay must prevent is a value kept by accident, in a log, an idempotency record or a prompt, and tests check that.
+*Rejected:* publishing `secrets` on the tailnet with its own address (one more door to the container that holds everything); encrypting the value in the browser for `secrets` (the page doing it comes from `jess`); a normal API field (it would be parsed, and its body hashed for idempotency).
+*Became:* [tech §6.1].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

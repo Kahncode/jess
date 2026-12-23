@@ -6,6 +6,7 @@ import { automationsScreen } from "@/routes/automations/screen";
 import { useInboxCount } from "@/routes/inbox/data";
 import { inboxScreen } from "@/routes/inbox/screen";
 import { projectsScreen } from "@/routes/projects/screen";
+import { connectionsPage } from "@/routes/settings/connections-page";
 import { devices, keys, spaces, you } from "@/routes/settings/pages";
 import { themePage } from "@/routes/settings/theme-page";
 import { updatesPage } from "@/routes/settings/updates-page";
@@ -25,6 +26,7 @@ export const SCREENS = [
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   you,
   spaces,
+  connectionsPage,
   keys,
   themePage,
   devices,

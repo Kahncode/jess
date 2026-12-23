@@ -1,0 +1,76 @@
+"""The `secrets` service for tests: the real one over ASGI, sending to a stand-in for the outside, or its events alone."""
+
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import httpx2
+from fastapi import FastAPI
+from pydantic import HttpUrl, SecretStr
+
+from jess.commands.secrets.client import SecretsClient
+from jess.settings import SecretsSettings
+from jess_secrets.api import create_app
+from jess_secrets.vault import Vault
+from shared.secrets_contract import Added, Happened, Kind, SecretDetails, SecretEvent, Used
+
+TOKEN = "the-service-credential"  # noqa: S105 - the tests' own
+HOST = "openrouter.ai"
+
+
+def details(connection: str = "openrouter", kind: Kind = Kind.API_KEY, **given: Any) -> SecretDetails:  # noqa: ANN401
+    values: dict[str, Any] = {
+        "name": "OpenRouter key",
+        "purpose": "For my models",
+        "standalone": True,
+        "allowed_hosts": [HOST],
+        "get_again": "OpenRouter, Keys, Create key",
+    }
+    return SecretDetails.model_validate(values | {"connection": connection, "kind": kind} | given)
+
+
+def service(vault: Vault, outside: Callable[[httpx2.Request], httpx2.Response] | None = None) -> FastAPI:
+    """`outside` answers what the broker sends; with none, sending fails."""
+    transport = httpx2.MockTransport(outside or (lambda _: httpx2.Response(500)))
+    return create_app(vault, SecretStr(TOKEN), httpx2.AsyncClient(transport=transport))
+
+
+def client_of(app: FastAPI, folder: Path) -> SecretsClient:
+    """Jess's client, calling this service."""
+    token_file = folder / "secrets_token"
+    token_file.write_text(TOKEN, encoding="utf-8")
+    settings = SecretsSettings(url=HttpUrl("http://secrets:8082"), token_file=token_file)
+    return SecretsClient(settings, httpx2.ASGITransport(app))
+
+
+SECRET_ID = uuid.uuid7()
+
+
+def _event(seq: int, user: UUID, happened: Happened) -> SecretEvent:
+    at = datetime(2026, 12, 20, 9, seq, tzinfo=UTC)
+    return SecretEvent(seq=seq, id=uuid.uuid7(), user=user, secret_id=SECRET_ID, at=at, happened=happened)
+
+
+def added(user: UUID) -> SecretEvent:
+    return _event(1, user, Added(secret=details()))
+
+
+def used(user: UUID) -> SecretEvent:
+    return _event(2, user, Used(connection="openrouter", run=None, host=HOST))
+
+
+class FakeVault(SecretsClient):
+    """Events only, with no service behind."""
+
+    def __init__(self, waiting: list[SecretEvent]) -> None:
+        super().__init__(SecretsSettings())
+        self.waiting = waiting
+
+    async def events(self, after: int) -> list[SecretEvent]:
+        return [event for event in self.waiting if event.seq > after]
+
+    async def forget_events(self, up_to: int) -> None:
+        self.waiting = [event for event in self.waiting if event.seq > up_to]
