@@ -662,6 +662,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Routines
+         * @description Every routine, on or not yet, with its next time and its last runs, the latest first.
+         */
+        get: operations["get_routines_api_routines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -2119,6 +2139,51 @@ export interface components {
          * @enum {string}
          */
         ReviewRhythm: "weekly" | "monthly" | "quarterly" | "yearly";
+        /** RoutineView */
+        RoutineView: {
+            /** Name */
+            name: string;
+            /** Next At */
+            next_at: string | null;
+            /** On */
+            on: boolean;
+            /** Runs */
+            runs: components["schemas"]["RunView"][];
+        };
+        /**
+         * RunResult
+         * @description How a run ended (features §8): typed, never a string a model wrote.
+         * @enum {string}
+         */
+        RunResult: "deliver" | "silent" | "progress" | "failed" | "needs_you";
+        /** RunView */
+        RunView: {
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Output */
+            output: string | null;
+            result: components["schemas"]["RunResult"] | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "finished" | "interrupted";
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "wake" | "test_fire";
+        };
         /**
          * SettingsView
          * @description Every setting, with its default while the user never changed it. Off and asking are the safe positions.
@@ -4094,6 +4159,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_routines_api_routines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineView"][];
                 };
             };
         };

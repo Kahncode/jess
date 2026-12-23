@@ -1,0 +1,108 @@
+"""
+The time engine (tech §3.1, §2.4): the routines turned on, the wakes the worker claims, and the runs it records.
+
+- `routines`: a routine registered in code exists here only once a test-fire worked. Written by commands.
+- `wakes`: the next time something needs attention. The engine's own schedule, rewritten on every claim and run, so
+  the command layer doesn't record it: what you change (a routine) is recorded where you change it.
+- `runs`: every run, with what started it, its result and its output. History, never deleted.
+"""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Text, UniqueConstraint, Uuid, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from jess.db.base import Base, created_at_column, user_id_column
+
+ROUTINE_NAME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
+ROUTINE_NAME_LENGTH = 100
+WAKE_KINDS = "('routine')"
+RUN_KINDS = "('script')"
+TRIGGERS = "('wake', 'test_fire')"
+STATUSES = "('running', 'finished', 'interrupted')"
+RESULTS = "('deliver', 'silent', 'progress', 'failed', 'needs_you')"
+OUTPUT_LENGTH = 100_000
+
+
+class Routine(Base):
+    """A routine registered in code (`jess.commands.runs.routines`), turned on by a test-fire that worked."""
+
+    __tablename__ = "routines"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name"),
+        CheckConstraint(f"name ~ '{ROUTINE_NAME}' AND length(name) <= {ROUTINE_NAME_LENGTH}", name="name"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    name: Mapped[str] = mapped_column(Text)
+    # The test-fire that turned it on
+    tested_run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class Wake(Base):
+    """
+    The next time something needs attention, its kind and what it is for.
+
+    `run_id` is the run that claimed it: while it is set, the wake isn't due. A routine's wake goes with the routine.
+    """
+
+    __tablename__ = "wakes"
+    __table_args__ = (
+        CheckConstraint(f"kind IN {WAKE_KINDS}", name="kind"),
+        CheckConstraint("(kind = 'routine') = (routine_id IS NOT NULL)", name="routine"),
+        # One wake per routine: its next time
+        Index("uq_wakes_routine_id", "routine_id", unique=True),
+        Index("ix_wakes_due_at", "due_at", postgresql_where=text("run_id IS NULL")),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    kind: Mapped[str] = mapped_column(Text)
+    routine_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("routines.id", ondelete="CASCADE"))
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class Run(Base):
+    """
+    One run: what started it (a wake, or a test-fire), its job, and once it ends, its result and output.
+
+    A run whose job ended without recording a result is `interrupted`, and has none. Model and agent runs (M6) add
+    their columns here.
+    """
+
+    __tablename__ = "runs"
+    __table_args__ = (
+        CheckConstraint(f"kind IN {RUN_KINDS}", name="kind"),
+        CheckConstraint(f"trigger IN {TRIGGERS}", name="trigger"),
+        CheckConstraint(f"status IN {STATUSES}", name="status"),
+        CheckConstraint(f"result IN {RESULTS}", name="result"),
+        CheckConstraint(f"routine ~ '{ROUTINE_NAME}' AND length(routine) <= {ROUTINE_NAME_LENGTH}", name="routine"),
+        CheckConstraint(f"length(output) <= {OUTPUT_LENGTH}", name="output"),
+        CheckConstraint(
+            "(status = 'finished') = (result IS NOT NULL AND output IS NOT NULL AND finished_at IS NOT NULL)",
+            name="finished",
+        ),
+        CheckConstraint("(trigger = 'wake') = (wake_id IS NOT NULL)", name="wake"),
+        Index("ix_runs_user_id_routine_started_at", "user_id", "routine", "started_at"),
+        Index("ix_runs_status", "status", postgresql_where=text("status = 'running'")),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    kind: Mapped[str] = mapped_column(Text)
+    trigger: Mapped[str] = mapped_column(Text)
+    routine: Mapped[str] = mapped_column(Text)
+    # The wake it was claimed from; none for a test-fire. Not a key: the wake moves on, or goes
+    wake_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The queue's job that runs it (`procrastinate_jobs`)
+    job_id: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(Text)
+    result: Mapped[str | None] = mapped_column(Text)
+    output: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime] = created_at_column()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,0 +1,75 @@
+"""
+Routines, as code registers them: a name, the script it runs, and how its next time is computed (tech §3.1).
+
+A routine registered here is off until a test-fire of it worked (`jess.commands.runs.routines`): only then is it in
+the database, with its wake. Register each routine once, at import, from a module the worker imports (`jess.commands`).
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.db.time_models import ROUTINE_NAME, ROUTINE_NAME_LENGTH
+
+RoutineName = Annotated[str, StringConstraints(pattern=ROUTINE_NAME, max_length=ROUTINE_NAME_LENGTH)]
+_NAME = TypeAdapter(RoutineName)
+
+
+class RunResult(StrEnum):
+    """How a run ended (features §8): typed, never a string a model wrote."""
+
+    # Something to show you
+    DELIVER = "deliver"
+    # It ran, and there is nothing to say
+    SILENT = "silent"
+    # It moved something forward
+    PROGRESS = "progress"
+    FAILED = "failed"
+    NEEDS_YOU = "needs_you"
+
+
+class Outcome(BaseModel):
+    """What a script returns: its result, and its output, kept with the run."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    result: RunResult
+    output: str = ""
+
+
+# A script runs in its run's transaction: its writes commit with its result, or not at all
+type Script = Callable[[AsyncSession], Awaitable[Outcome]]
+# The routine's next time after a moment, later than it; None: it has no next time
+type NextTime = Callable[[datetime], datetime | None]
+
+
+@dataclass(frozen=True)
+class Routine:
+    name: str
+    script: Script
+    next_time: NextTime
+
+
+ROUTINES: dict[str, Routine] = {}
+
+
+class RoutineNameError(ValueError):
+    pass
+
+
+def register_routine(routine: Routine) -> Routine:
+    """Register a routine under its name, stored with its runs: never rename it. Registering it again is harmless."""
+    try:
+        _NAME.validate_python(routine.name)
+    except ValidationError as error:
+        msg = f"{routine.name!r} is not a routine's name: lowercase words joined by dots"
+        raise RoutineNameError(msg) from error
+    registered = ROUTINES.setdefault(routine.name, routine)
+    if registered is not routine:
+        msg = f"Two routines are named {routine.name}"
+        raise RoutineNameError(msg)
+    return routine

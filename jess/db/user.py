@@ -21,8 +21,9 @@ USER_SETTING = "jess.user_id"
 
 # Tables with a `user_id` that commands don't write, so the command layer doesn't record them: its own history and the
 # event log it writes for each change set, the items' update log and the updates' results (history too, append-only),
-# and what sign-in and idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
-# `user_id` is recorded (tests/test_user_data.py)
+# the time engine's schedule and its runs (`jess.db.time_models`), and what sign-in and idempotency keep (passkeys are
+# never undone: an undo would bring back one you removed). Every other table with a `user_id` is recorded, as
+# tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
     {
         "users",
@@ -34,6 +35,8 @@ BOOKKEEPING_TABLES = frozenset(
         "passkeys",
         "idempotency_keys",
         "update_results",
+        "wakes",
+        "runs",
     }
 )
 
@@ -69,7 +72,7 @@ async def require_user(session: AsyncSession) -> UUID:
 
 async def act_for_instance_user(session: AsyncSession) -> UUID | None:
     """
-    Act for the instance's one user, for the admin API alone: the updater's token is what gives it.
+    Act for the instance's one user, for the admin API and the worker's loop over wakes alone.
 
     None before the user exists, with the first passkey.
     """

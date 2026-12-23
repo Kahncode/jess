@@ -38,6 +38,7 @@ from jess.db.event_models import Event
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 from jess.db.onboarding_models import Onboarding, OnboardingMark
 from jess.db.planning_models import ItemWindow, Measure, MeasureReading, PlannedBlock
+from jess.db.time_models import Routine, Run, Wake
 from jess.db.update_models import UpdateOffer, UpdateResult
 
 __all__ = [
@@ -62,6 +63,8 @@ __all__ = [
     "Passkey",
     "PasskeyChallenge",
     "PlannedBlock",
+    "Routine",
+    "Run",
     "SetupCode",
     "Shortcut",
     "SignInSession",
@@ -72,6 +75,7 @@ __all__ = [
     "User",
     "UserSettings",
     "WaitingOn",
+    "Wake",
     "WorkerTick",
 ]
 
