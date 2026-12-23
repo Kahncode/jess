@@ -31,6 +31,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SecretsSettings
     config.write_text(
         f'app_name: "Jess secrets (tests)"\napp_version: "0.0.0+test"\napp_environment: "local"\n'
         f'vault:\n  file: "{root / "vault" / "vault.db"}"\n  key_file: "{root / "vault-key" / "master.key"}"\n'
+        f'  backups: "{root / "vault"}"\n'
         f'service:\n  token_file: "{root / "secrets" / "secrets_token"}"\n',
         encoding="utf-8",
     )
@@ -105,7 +106,9 @@ async def test_the_key_is_made_on_the_first_start_only_and_never_over_stored_val
     assert not os.path.lexists(key_file)  # noqa: ASYNC240 - a file of the test's own folder
     vault = Vault.open(settings.vault.file, read_key(key_file))
     assert vault.state is State.KEY_MISSING
-    async with AsyncClient(transport=ASGITransport(create_app(vault, SecretStr("t"))), base_url="http://s") as client:
+    async with AsyncClient(
+        transport=ASGITransport(create_app(vault, SecretStr("t"), key_file.parent)), base_url="http://s"
+    ) as client:
         health = await client.get("/health")
         body = {"user": str(USER), "secret": details().model_dump(mode="json")}
         refused = await client.post("/fields", headers={"Authorization": "Bearer t"}, json=body)

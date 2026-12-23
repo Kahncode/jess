@@ -124,7 +124,13 @@ def serve(settings: SecretsSettings) -> int:
         vault = Vault.open(settings.vault.file, key)
         if vault.state is not State.OPEN:
             log.error("The vault can't be opened: secrets runs without it", reason=vault.state)
-        uvicorn.run(create_app(vault, token), host=service.host, port=service.port, loop=UVICORN_LOOP, log_config=None)
+        uvicorn.run(
+            create_app(vault, token, settings.vault.backups),
+            host=service.host,
+            port=service.port,
+            loop=UVICORN_LOOP,
+            log_config=None,
+        )
     return 0
 
 

@@ -1,8 +1,8 @@
 """
 The service `jess` calls on the `secrets` network. A value goes in through a secure field, never out.
 
-It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, and checks
-the recovery kit's code.
+It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
+vault's nightly snapshot, and checks the recovery kit's code.
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -13,8 +13,11 @@ reaches a log or comes back out.
 """
 
 import hmac
+import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
@@ -29,6 +32,7 @@ from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, Refu
 from jess_secrets.errors import (
     DamagedSecretError,
     InvalidValueError,
+    NotBackedUpError,
     SecretNotFoundError,
     State,
     VaultClosedError,
@@ -38,7 +42,8 @@ from jess_secrets.errors import (
 from jess_secrets.fields import FieldClosedError, Fields, NewSecret, NewValue
 from jess_secrets.kit import WrongCodeError
 from jess_secrets.vault import Vault
-from shared.core.logging import RequestIDLoggerMiddleware
+from shared.backups import nightly_file
+from shared.core.logging import RequestIDLoggerMiddleware, get_logger
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     CheckCode,
@@ -63,6 +68,7 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
     RefusedHeaderError: (status.HTTP_403_FORBIDDEN, "header_not_allowed"),
     NoAnswerError: (status.HTTP_502_BAD_GATEWAY, "no_answer"),
+    NotBackedUpError: (status.HTTP_503_SERVICE_UNAVAILABLE, "not_backed_up"),
     DamagedSecretError: (status.HTTP_503_SERVICE_UNAVAILABLE, "damaged_secret"),
 }
 
@@ -74,8 +80,8 @@ class Health(BaseModel):
     reason: State | None = None
 
 
-def create_app(vault: Vault, token: SecretStr, client: httpx2.AsyncClient | None = None) -> FastAPI:
-    """The service. `client` is what the broker sends with: tests give their own."""
+def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.AsyncClient | None = None) -> FastAPI:
+    """The service. `backups`: where the vault's snapshots go. `client` is what the broker sends with: tests give their own."""
     client = client or new_client()
 
     @asynccontextmanager
@@ -85,6 +91,7 @@ def create_app(vault: Vault, token: SecretStr, client: httpx2.AsyncClient | None
 
     app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     _add_routes(app, vault)
+    _add_backups(app, vault, backups)
     _add_field_routes(app, Fields(vault))
     _add_kit_routes(app, vault)
     _add_broker(app, Broker(vault, client))
@@ -127,6 +134,18 @@ def _add_routes(app: FastAPI, vault: Vault) -> None:
     def forget(up_to: Annotated[int, Query(ge=1)]) -> None:
         """`jess` recorded the events up to this one."""
         vault.forget_events(up_to)
+
+
+def _add_backups(app: FastAPI, vault: Vault, folder: Path) -> None:
+    @app.post("/backup", status_code=status.HTTP_204_NO_CONTENT)
+    def back_up() -> None:
+        """Write tonight's snapshot of the vault, and delete the old ones. A vault that can't be opened deletes none."""
+        try:
+            with nightly_file(folder, "vault.db", datetime.now(UTC)) as path:
+                vault.write_snapshot(path)
+        except (OSError, sqlite3.Error) as error:
+            get_logger().error("The vault's snapshot failed", problem=str(error))
+            raise NotBackedUpError from None
 
 
 def _add_field_routes(app: FastAPI, fields: Fields) -> None:

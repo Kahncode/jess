@@ -9,7 +9,7 @@ from jess_host.update import health
 from jess_host.update.cleanup import cleanup
 from jess_host.update.context import Context
 from jess_host.update.ports import UpdateError
-from jess_host.update.snapshot import CONFIG, DATABASE, complete
+from jess_host.update.snapshot import CONFIG, DATABASE, VAULT, complete
 from jess_host.update.state import Kind, Phase
 
 
@@ -78,6 +78,7 @@ def rollback(context: Context) -> int:
         instance.stop()
         instance.restore_config(folder / CONFIG)
         repair(context)  # the new release's layout may have changed a folder outside config/
+        instance.restore_vault(folder / VAULT)
         instance.start_database()
         instance.restore_database(folder / DATABASE)
         started = instance.now()
@@ -130,7 +131,8 @@ def recovery_steps(context: Context) -> list[str]:
         ),
         (
             f"By hand instead: the snapshot is {folder}. `{CONFIG}/` goes back over config/, whose "
-            f"vault-key/ you keep: the snapshot has no copy of the vault's master key. `{DATABASE}` is a "
+            f"vault-key/ you keep: the snapshot has no copy of the vault's master key. `{VAULT}/` holds the vault's file, "
+            f"which goes back into vault/, the jess user's alone. `{DATABASE}` is a "
             "`pg_dump --format custom` of the jess database, and manifest.json names the image "
             f"({attempt.previous.image})."
         ),

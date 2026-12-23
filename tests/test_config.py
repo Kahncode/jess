@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from jess.settings import JessSettings
+from jess_backups.settings import BackupsSettings
 from jess_secrets.settings import SecretsSettings
 
 ROOT = Path(__file__).parents[1]
@@ -44,6 +45,11 @@ def test_every_config_file_loads(path: Path, monkeypatch: pytest.MonkeyPatch) ->
 def test_every_secrets_config_file_loads(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CONFIG_YAML_PATH", str(path))
     assert path.name == f"config.{SecretsSettings.load().app_environment}.yaml"
+
+
+def test_the_backups_config_file_loads(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CONFIG_YAML_PATH", str(ROOT / "jess_backups" / "config" / "config.prod.yaml"))
+    BackupsSettings.load()
 
 
 def test_environment_variables_win_over_the_file(config: Config, monkeypatch: pytest.MonkeyPatch) -> None:

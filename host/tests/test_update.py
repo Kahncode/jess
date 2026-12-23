@@ -44,6 +44,7 @@ def assert_running(instance: FakeInstance, version: str) -> None:
     """Jess runs this release whole, with the data it had, and isn't paused."""
     assert (instance.running, instance.configured, instance.link) == (version, version, version)
     assert instance.database["data"] == DATA
+    assert instance.vault == version
     assert instance.database["pause"] == "none"
 
 
@@ -149,8 +150,13 @@ def test_a_release_that_cant_be_checked_or_staged_is_refused_before_jess_is_paus
 
 @pytest.mark.parametrize(
     "options",
-    [{"corrupt_dump": True}, {"fail": {"dump_database": "pg_dump: error"}}, {"fail": {"copy_config": "No space"}}],
-    ids=["unreadable-dump", "dump-fails", "config-copy-fails"],
+    [
+        {"corrupt_dump": True},
+        {"fail": {"dump_database": "pg_dump: error"}},
+        {"fail": {"copy_config": "No space"}},
+        {"fail": {"copy_vault": "database is locked"}},
+    ],
+    ids=["unreadable-dump", "dump-fails", "config-copy-fails", "vault-copy-fails"],
 )
 def test_a_failed_snapshot_stops_the_update_and_jess_resumes(root: Path, options: dict[str, object]) -> None:
     instance = fake(root, Image("0.2.0"), **options)  # type: ignore[arg-type]

@@ -76,6 +76,15 @@ class DataSettings(Section):
     root: Path | None = None
 
 
+class BackupsSettings(Section):
+    """The local backups' folders, in `backups/` (tech §2.8). None, as in development: Jess makes no backup."""
+
+    # The data folder's nightly bundles, which the worker writes
+    data: Path | None = None
+    # The database's, which `backups` and PostgreSQL write: Jess only reads when the last one was
+    database: Path | None = None
+
+
 class SecretsSettings(Section):
     """The `secrets` container (tech §1.2). Without its address and credential, whatever needs a secret is refused."""
 
@@ -91,6 +100,7 @@ class JessSettings(Settings):
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
     data: DataSettings = DataSettings()
+    backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
 
 

@@ -113,7 +113,12 @@ def test_a_bundle_restores_the_same_history(repo: DataRepo, tmp_path: Path) -> N
     assert len(_log(restored)) == 3
 
 
-def test_a_git_killed_half_way_blocks_nothing(repo: DataRepo) -> None:
+def test_a_git_killed_half_way_blocks_nothing(repo: DataRepo, tmp_path: Path) -> None:
     (repo.root / ".git" / "index.lock").touch()
     _write(repo, {"files/plan.md": b"plan"})
     assert repo.commit(Area.FILES, "a plan")
+
+    bundle = tmp_path / "data é.bundle"
+    bundle.with_name(f"{bundle.name}.lock").touch()
+    repo.write_bundle(bundle)
+    assert bundle.is_file()

@@ -14,7 +14,7 @@ from jess_host.install import host_tools, layout, release, stack
 from jess_host.install.actions import Action, apply_all
 from jess_host.install.machine import InstallError
 from jess_host.install.system import SystemMachine
-from jess_host.update import api, config_folder, database, folders, registry
+from jess_host.update import api, config_folder, database, folders, registry, vault_file
 from jess_host.update.context import updates_folder
 from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
 
@@ -169,6 +169,9 @@ class SystemInstance:
     def copy_config(self, folder: Path) -> None:
         config_folder.copy(self._root, folder, self._command)
 
+    def copy_vault(self, folder: Path) -> None:
+        vault_file.copy(self._root, folder)
+
     # The stack
     def install_release(self, target: Release) -> None:
         deploy = self.updates / "releases" / target.version / "deploy"
@@ -184,6 +187,13 @@ class SystemInstance:
 
     def restore_config(self, folder: Path) -> None:
         config_folder.restore(self._root, folder, self._command)
+
+    def restore_vault(self, folder: Path) -> None:
+        try:
+            vault_file.restore(self._root, folder)
+        except OSError as error:
+            msg = f"The vault can't be restored: {error}"
+            raise UpdateError(msg) from error
 
     def start(self) -> None:
         self._apply([stack.start(self._root)])

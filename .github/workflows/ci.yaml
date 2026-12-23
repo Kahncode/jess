@@ -125,7 +125,8 @@ jobs:
   stack:
     # The production Compose file (deploy/compose.yaml) on the image built here: a failed migration keeps the API and
     # the worker stopped; then the stack starts healthy, serves the web app, owns its files as configured, keeps
-    # PostgreSQL to `jess` and the passwords out of every environment, and passes the security self-check
+    # PostgreSQL to `jess` and the passwords out of every environment, restores its database to a moment seconds before a
+    # change, and passes the security self-check
     runs-on: ubuntu-latest
     env:
       JESS_ROOT: ${{ github.workspace }}/.tmp/jess
@@ -235,6 +236,38 @@ jobs:
           with urllib.request.urlopen("http://secrets:8082/health", timeout=5) as response:
               assert json.load(response)["vault"] == "open"
           EOF
+      - name: The last 7 full backups of the database stay, and it restores to a moment seconds before a change
+        run: |
+          query() { $COMPOSE exec -T --user postgres postgres psql --dbname jess --quiet --tuples-only --no-align --command "$1"; }
+          query "CREATE TABLE ci_backups (note text); INSERT INTO ci_backups VALUES ('kept')"
+          for _ in 1 2 3 4 5 6 7 8; do $COMPOSE exec -T backups python -m jess backups now; done
+          kept=$(find "$JESS_ROOT/backups/db/basebackups_005" -name '*_backup_stop_sentinel.json' | wc -l)
+          [ "$kept" = 7 ] || { echo "$kept full backups, not 7" >&2; exit 1; }
+          moment=$(query "SELECT clock_timestamp()")
+          sleep 1
+          query "DELETE FROM ci_backups"
+          segment=$(query "SELECT pg_walfile_name(pg_switch_wal())")
+          timeout 60 bash -c "until [ -e '$JESS_ROOT/backups/db/wal_005/$segment.zst' ]; do sleep 1; done"
+          # The off-site copy reads them through the group (tech §1.14)
+          closed=$(find "$JESS_ROOT/backups/db" ! -perm -g+r)
+          [ -z "$closed" ] || { echo "closed to the group: $closed" >&2; exit 1; }
+          postgres=$(docker inspect --format '{{.Config.Image}}' "$($COMPOSE ps --quiet postgres)")
+          restored=$(docker run --rm --interactive --network none --user postgres --env MOMENT="$moment" \
+            --env WALG_FILE_PREFIX=/srv/jess/backups/db --volume "$JESS_ROOT/backups/db:/srv/jess/backups/db:ro" \
+            --volume jess_wal-g:/opt/wal-g:ro --entrypoint timeout "$postgres" 120 bash -s <<'EOF'
+          set -e
+          /opt/wal-g/wal-g backup-fetch /tmp/restored LATEST >&2
+          chmod 700 /tmp/restored
+          touch /tmp/restored/recovery.signal
+          pg_ctl --pgdata /tmp/restored --wait --log /tmp/restored.log --options "-c listen_addresses='' -k /tmp \
+            -c restore_command='/opt/wal-g/wal-g wal-fetch \"%f\" \"%p\"' -c recovery_target_time='$MOMENT' \
+            -c recovery_target_action=promote" start >&2 || { cat /tmp/restored.log >&2; exit 1; }
+          query() { psql --host /tmp --username postgres --dbname jess --tuples-only --no-align --command "$1"; }
+          until [ "$(query 'SELECT pg_is_in_recovery()')" = f ]; do sleep 0.5; done
+          query 'SELECT note FROM ci_backups'
+          EOF
+          )
+          [ "$restored" = kept ] || { echo "restored: $restored" >&2; exit 1; }
       - name: Only the jess containers reach PostgreSQL
         run: |
           postgres=$($COMPOSE ps --quiet postgres)
@@ -357,6 +390,9 @@ jobs:
           expected=(
             "$JESS_ROOT $jess 750"
             "$JESS_ROOT/backups $jess 2770"
+            "$JESS_ROOT/backups/db 999:$(id -g jess) 2750"
+            "$JESS_ROOT/backups/vault $jess 700"
+            "$JESS_ROOT/backups/data $jess 2770"
             "$JESS_ROOT/config 0:$(id -g jess) 750"
             "$JESS_ROOT/config/secrets 0:0 700"
             "$JESS_ROOT/config/secrets/db_app_password 0:0 444"
@@ -371,12 +407,15 @@ jobs:
             "$JESS_ROOT/workspaces $jess 2770"
           )
           diff <(printf '%s\n' "${expected[@]}") \
-            <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,config,config/secrets} \
+            <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,backups/db,backups/vault,backups/data,config,config/secrets} \
             "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token} \
             "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,vault,workspaces})
           # The user who ran sudo joined the group
           grep -qw jess <<<"$(id -nG "$USER")"
           sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
+      - name: Once there is a user, the nightly backup turns itself on, and backs up the files and the vault
+        run: |
+          timeout 180 sudo bash -c "until ls $JESS_ROOT/backups/data/data-*.bundle $JESS_ROOT/backups/vault/vault-*.db; do sleep 3; done"
       - name: The recovery kit holds the key, for root alone, and a new key makes a new kit
         run: |
           kit="$JESS_ROOT/recovery-kit.txt"

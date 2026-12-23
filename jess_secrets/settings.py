@@ -17,6 +17,8 @@ class VaultSettings(Section):
     file: Path
     # The master key, in its own folder of config/, mounted read-only (tech §6.1)
     key_file: Path
+    # The vault's nightly snapshots, in backups/ (tech §2.8)
+    backups: Path
 
 
 class ServiceSettings(Section):

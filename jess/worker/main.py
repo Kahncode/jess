@@ -1,7 +1,8 @@
 """
-The worker: procrastinate's worker on Jess's jobs, in one process with the tick and two loops.
+The worker: procrastinate's worker on Jess's jobs, in one process with the tick and three loops.
 
-One claims the wakes that come due; the other records what happened to the secrets of the vault.
+One claims the wakes that come due; one records what happened to the secrets of the vault; one turns the nightly backups
+on, then ends.
 """
 
 import asyncio
@@ -14,6 +15,7 @@ from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database, libpq_url
 from jess.jobs.queue import DATABASE_CONTEXT_KEY, job_app
 from jess.settings import JessSettings
+from jess.worker.first_backup import turn_on_backups
 from jess.worker.secret_events import watch_secret_events
 from jess.worker.tick import WORKER_NAME, tick_forever
 from jess.worker.wakes import claim_pass, utc_now, watch_wakes
@@ -44,6 +46,8 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
     secrets = SecretsClient(settings.secrets)
     if wait and settings.secrets.url is not None:
         background.append(asyncio.create_task(watch_secret_events(database, secrets)))
+    if wait and settings.backups.data is not None:
+        background.append(asyncio.create_task(turn_on_backups(database)))
     if wait:
         background.append(asyncio.create_task(watch_wakes(database, libpq_url(settings.database.app_url()), restart)))
     try:

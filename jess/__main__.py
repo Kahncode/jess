@@ -9,6 +9,8 @@
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
 - `secrets [serve|create-key|recovery-kit|rotate-key|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
   (`jess_secrets.main`).
+- `backups [run|now|install-wal-g]`: the `backups` container's process, which imports nothing of `jess` either
+  (`jess_backups.main`).
 """
 
 import argparse
@@ -20,6 +22,9 @@ from collections.abc import Sequence
 UMASK = 0o002
 # The vault and its key stay owner-only (tech §1.14)
 SECRETS_UMASK = 0o077
+# The database's backups are read through the group, and written by PostgreSQL's user alone
+BACKUPS_UMASK = 0o027
+_UMASKS = {"secrets": SECRETS_UMASK, "backups": BACKUPS_UMASK}
 SECRETS_ACTIONS = ("serve", "create-key", "recovery-kit", "rotate-key", "healthcheck")
 
 
@@ -65,11 +70,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     commands.add_parser("setup-code", help="print a new setup code, which creates a passkey; it replaces the last one")
     secrets = commands.add_parser("secrets", help="run the secrets container: its vault and its service")
     secrets.add_argument("action", nargs="?", default="serve", choices=SECRETS_ACTIONS)
+    backups = commands.add_parser("backups", help="run the backups container: the database's nightly full backup")
+    backups.add_argument("action", nargs="?", default="run", choices=["run", "now", "install-wal-g"])
     migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
     migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
 
     args = parser.parse_args(argv)
-    os.umask(SECRETS_UMASK if args.command == "secrets" else UMASK)
+    os.umask(_UMASKS.get(args.command, UMASK))
     match args.command:
         case "api":
             _api(reload=args.reload)
@@ -93,6 +100,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             from jess_secrets.main import main as secrets_main  # noqa: PLC0415
 
             sys.exit(secrets_main(args.action))
+        case "backups":
+            from jess_backups.main import main as backups_main  # noqa: PLC0415
+
+            sys.exit(backups_main(args.action))
         case "migrate":
             from jess.migrate import main as migrate_main  # noqa: PLC0415
 

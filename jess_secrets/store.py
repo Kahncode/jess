@@ -131,22 +131,33 @@ def transaction(path: Path, *, create: bool = False) -> Iterator[sqlite3.Connect
     if create:
         # Owner-only from the start, whatever the umask; never through a symlink
         os.close(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, _FILE_MODE))
-    elif not os.path.lexists(path):
+    with _connection(path) as db:
+        try:
+            # A deleted value's bytes are overwritten, not left in free pages
+            db.execute("PRAGMA secure_delete = ON")
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+
+
+@contextmanager
+def _connection(path: Path) -> Iterator[sqlite3.Connection]:
+    if not os.path.lexists(path):
         # Gone since the vault was opened: never a new, empty one in its place
         raise VaultClosedError(State.DAMAGED)
-    db = sqlite3.connect(path, timeout=5, isolation_level=None)
-    try:
-        # A deleted value's bytes are overwritten, not left in free pages
-        db.execute("PRAGMA secure_delete = ON")
-        db.execute("BEGIN IMMEDIATE")
+    with closing(sqlite3.connect(path, timeout=5, isolation_level=None)) as db:
         yield db
-        db.execute("COMMIT")
-    except BaseException:
-        if db.in_transaction:
-            db.execute("ROLLBACK")
-        raise
-    finally:
-        db.close()
+
+
+def copy_file(path: Path, to: Path) -> None:
+    """Copy the whole vault to a new file, as it is at one moment even while values are written."""
+    os.close(os.open(to, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, _FILE_MODE))
+    with _connection(path) as source, closing(sqlite3.connect(to)) as copy:
+        source.backup(copy)
 
 
 def now_text() -> str:

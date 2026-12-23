@@ -126,6 +126,8 @@ class DataRepo:
     def write_bundle(self, path: Path) -> None:
         """Write the whole history to one file, all of it or nothing. It holds what is committed only."""
         with self._open():
+            # git's own lock beside the file, which one killed half-way leaves: it would refuse every later bundle
+            Path(f"{path.absolute()}.lock").unlink(missing_ok=True)
             self._git("bundle", "create", "--quiet", str(path.absolute()), "--all")
 
     @contextmanager
