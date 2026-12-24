@@ -1,5 +1,5 @@
 """
-Confirming that Jess goes back to a time (tech §2.8, D75): Jess's API, the real `secrets` service, and an authenticator.
+Confirming that Jess goes back to a time (tech §2.8, D76): Jess's API, the real `secrets` service, and an authenticator.
 
 What counts is the approval, the file only `secrets` can write and only the host updater reads.
 """

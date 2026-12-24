@@ -71,7 +71,7 @@ def server(folder: Path, ip: str, port: int) -> ThreadingHTTPServer:
                 asked = httpx2.Request(self.command, url, headers=list(self.headers.items()), content=body)
                 answer = bucket(asked)
                 if self.command == "PUT" and answer.is_success:
-                    bucket.written[asked.url.path.split("/", 2)[2]] = datetime.now(UTC)
+                    bucket.stored_at[asked.url.path.split("/", 2)[2]] = datetime.now(UTC)
             self.send_response(answer.status_code)
             if "etag" in answer.headers:
                 self.send_header("etag", answer.headers["etag"])

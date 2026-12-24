@@ -47,8 +47,14 @@ async def _finish(session: AsyncSession, run_id: UUID, **values: Any) -> Run:  #
     return (await session.execute(statement)).scalar_one()
 
 
-async def record_outcome(session: AsyncSession, run_id: UUID, outcome: Outcome, digest: str | None = None) -> Run:
-    """Record how the run ended, once, with the markers of its routine's sources it ran with."""
+async def record_outcome(
+    session: AsyncSession, run_id: UUID, outcome: Outcome, digest: str | None = None, *, problem: str | None = None
+) -> Run:
+    """
+    Record how the run ended, once, with the markers of its routine's sources it ran with.
+
+    `problem`: what its failure is an instance of, when its output doesn't tell.
+    """
     failed = outcome.result is RunResult.FAILED
     return await _finish(
         session,
@@ -56,7 +62,7 @@ async def record_outcome(session: AsyncSession, run_id: UUID, outcome: Outcome, 
         status="finished",
         result=outcome.result.value,
         output=outcome.output,
-        signature=signature(outcome.output) if failed else None,
+        signature=signature(problem or outcome.output) if failed else None,
         sources_digest=digest,
     )
 
@@ -100,7 +106,9 @@ async def _run(session: AsyncSession, run: Run, routine: Routine | None) -> tupl
     if run.trigger == "wake" and await unchanged_since_it_worked(session, run, digest):
         output = "Skipped: nothing it reads changed since its last run"
         return await _finish(session, run.id, status="skipped", output=output, sources_digest=digest), []
-    return await record_outcome(session, run.id, await _run_script(session, routine), digest), []
+    # A routine with its own failure card has one problem, whatever its output says
+    problem = routine.name if routine.failure_card else None
+    return await record_outcome(session, run.id, await _run_script(session, routine), digest, problem=problem), []
 
 
 @job(name="runs.run")

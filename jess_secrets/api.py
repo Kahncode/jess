@@ -2,9 +2,9 @@
 The service `jess` calls on the `secrets` network. A value goes in through a secure field, never out.
 
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
-vault's nightly snapshot, copies the local backups to your bucket (`off_site`), pings
-the heartbeat service (`heartbeat`), checks the recovery kit's code, and checks the passkey that confirms going back to a
-time (`approvals`).
+vault's nightly snapshot, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
+(`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and checks the passkey that
+confirms going back to a time (`approvals`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -33,6 +33,7 @@ from starlette.concurrency import run_in_threadpool
 from jess_secrets.approvals import Approvals, NoPasskeyError, add_approvals
 from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, RefusedHeaderError, new_client
 from jess_secrets.bucket import BucketRefusedError, save_bucket
+from jess_secrets.cleanup import Cleaner, add_cleanup
 from jess_secrets.errors import (
     DamagedSecretError,
     InvalidValueError,
@@ -40,6 +41,7 @@ from jess_secrets.errors import (
     SecretHeldError,
     SecretNotFoundError,
     State,
+    TooRecentError,
     VaultClosedError,
     VaultError,
     WrongConnectionError,
@@ -79,6 +81,7 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     # Another field brought it back first
     SecretHeldError: (status.HTTP_410_GONE, "field_closed"),
     InvalidValueError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_value"),
+    TooRecentError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "too_recent"),
     WrongCodeError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_code"),
     WrongConnectionError: (status.HTTP_403_FORBIDDEN, "wrong_connection"),
     RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
@@ -113,11 +116,13 @@ def create_app(
     client = client or new_client()
     heartbeats = Heartbeats(vault, client)
     off_site = OffSite(vault, client, backups, copied=heartbeats.after_copy)
+    cleaner = Cleaner(vault, client)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
         await off_site.stop()
+        await cleaner.stop()
         await client.aclose()
 
     app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -125,6 +130,7 @@ def create_app(
     _add_backups(app, vault, backups / "vault")
     _add_field_routes(app, Fields(vault), client, heartbeats)
     _add_bucket(app, off_site)
+    add_cleanup(app, cleaner)
     _add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
     add_approvals(app, Approvals(vault, rp))

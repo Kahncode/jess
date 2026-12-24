@@ -1,5 +1,5 @@
 """
-What was confirmed with a passkey, as `secrets` writes it in its own folder (tech §2.8, D75).
+What was confirmed with a passkey, as `secrets` writes it in its own folder (tech §2.8, D76).
 
 Only `secrets` mounts vault/, so a compromised `jess` can't write one. It is read as something a container wrote all the
 same: never through a link, bounded, and each part checked. An approval works once, and only while it is fresh.

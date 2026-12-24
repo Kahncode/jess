@@ -30,7 +30,7 @@ def _full(bucket: FakeBucket, name: str, ended: datetime, last_segment: int, *, 
     ending = {"FinishTime": ended.isoformat(), "FinishLSN": last_segment * SEGMENT + 80}
     bucket.objects[f"{folder}/tar_partitions/part_1.tar.zst"] = name.encode()
     bucket.objects[f"{folder}_backup_stop_sentinel.json"] = json.dumps(ending).encode()
-    bucket.written[f"{folder}_backup_stop_sentinel.json"] = ended + copied
+    bucket.stored_at[f"{folder}_backup_stop_sentinel.json"] = ended + copied
 
 
 @pytest.fixture
@@ -95,8 +95,9 @@ def _lost_server(bucket: FakeBucket, folder: Path) -> tuple[str, bytes]:
     vault.write_snapshot(snapshot)
     night = "jess/vault/vault-2026-12-22.db"
     bucket.objects[night] = b"the first of the night"
+    bucket.stored_at[night] = DAY + timedelta(days=2)
     bucket.objects[f"{night}.{'a' * 32}"] = snapshot.read_bytes()
-    bucket.written[f"{night}.{'a' * 32}"] = DAY + timedelta(days=3)
+    bucket.stored_at[f"{night}.{'a' * 32}"] = DAY + timedelta(days=3)
     bucket.objects["jess/data/data-2026-12-22.bundle"] = b"files"
     bucket.objects["jess/release.json"] = b'{"version": "0.4.0"}'
     return vault.write_kit(""), key

@@ -1,5 +1,5 @@
 """
-The passkeys that may confirm going back to a time (tech §2.8, D75), kept in the vault's file.
+The passkeys that may confirm going back to a time (tech §2.8, D76), kept in the vault's file.
 
 `jess` reports each passkey it creates, and could report one of its own. So a passkey is only taken once the server asked
 for it: `jess setup-code`, run as root, opens a window of 15 minutes for one passkey (`expect`), the time its code works.

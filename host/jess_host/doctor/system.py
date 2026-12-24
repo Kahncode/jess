@@ -33,13 +33,18 @@ class SystemHost:
             return None
         except OSError as error:
             raise FactUnavailableError(str(error)) from error
-        return PathInfo(uid=info.st_uid, gid=info.st_gid, mode=info.st_mode, is_dir=path.is_dir())
+        return PathInfo(
+            uid=info.st_uid, gid=info.st_gid, mode=info.st_mode, is_dir=path.is_dir(), is_link=path.is_symlink()
+        )
 
     def read_text(self, path: Path) -> str | None:
         try:
             return path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return None
+        except UnicodeDecodeError as error:
+            msg = f"{path} isn't text"  # never what it holds: it may be a damaged key
+            raise FactUnavailableError(msg) from error
         except OSError as error:
             raise FactUnavailableError(str(error)) from error
 

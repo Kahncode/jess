@@ -36,9 +36,12 @@ from shared.secrets_contract import (
     BucketTest,
     BucketView,
     CheckCode,
+    Cleanup,
+    CleanupView,
     ForwardRequest,
     ForwardResponse,
     Held,
+    OldBackups,
     OpenedField,
     OpenField,
     OpenReplacement,
@@ -139,6 +142,16 @@ class SecretsClient:
         path = f"/bucket/copy?user={user}"
         return BucketView.model_validate_json(await self._call("POST", path, wait=_BUCKET_TIMEOUT_SECONDS))
 
+    async def old_backups(self, asked: Cleanup) -> OldBackups:
+        """What this cleanup would delete in the bucket: nothing is. SecretNotFoundError: another bucket took its place."""
+        answer = await self._call("POST", "/bucket/old", body=asked.model_dump_json(), wait=_BUCKET_TIMEOUT_SECONDS)
+        return OldBackups.model_validate_json(answer)
+
+    async def delete_old_backups(self, asked: Cleanup) -> CleanupView:
+        """Have `secrets` delete them, after a yes only. A long cleanup goes on after the answer: ask again."""
+        answer = await self._call("POST", "/bucket/cleanup", body=asked.model_dump_json(), wait=_BUCKET_TIMEOUT_SECONDS)
+        return CleanupView.model_validate_json(answer)
+
     async def open_heartbeat_field(self, user: UUID, secret_id: UUID | None = None) -> OpenedField:
         """`secret_id`: of the addresses the vault lost, which come back under it."""
         body = OpenSetup(user=user, id=secret_id).model_dump_json()
@@ -162,7 +175,7 @@ class SecretsClient:
         return RecoveryKit.model_validate_json(await self._call("POST", "/recovery-kit/check", body=body))
 
     async def trust_passkey(self, new: NewPasskey) -> bool:
-        """Report a passkey just created. Whether it may confirm going back: only one the server asked for (D75)."""
+        """Report a passkey just created. Whether it may confirm going back: only one the server asked for (D76)."""
         answer = await self._call("POST", "/passkeys", body=new.model_dump_json())
         return Trusted.model_validate_json(answer).trusted
 

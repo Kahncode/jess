@@ -57,7 +57,7 @@ def _expected(root: Path, run: Run) -> bool:
     """
     Tell `secrets` that this server asks for a passkey, so the one this code creates may confirm going back to a time.
 
-    From here and not through Jess, which could otherwise add a passkey of its own to those that confirm (D75).
+    From here and not through Jess, which could otherwise add a passkey of its own to those that confirm (D76).
     """
     try:
         return (

@@ -9,11 +9,12 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.templates import ChoosePayload
 from jess.commands.runs.late import ALWAYS, LateLimit
 from jess.db.time_models import ROUTINE_NAME, ROUTINE_NAME_LENGTH
 
@@ -71,6 +72,19 @@ class Source:
 
 
 @dataclass(frozen=True)
+class Failing:
+    """A routine that keeps failing: since when, and what its last failed run says."""
+
+    # `twice`: the first card; `again`: after Try it now; `lasting`: once a day since
+    how: Literal["twice", "again", "lasting"]
+    since: datetime
+    output: str
+
+
+type FailureCard = Callable[[AsyncSession, Failing], Awaitable[ChoosePayload]]
+
+
+@dataclass(frozen=True)
 class Routine:
     name: str
     # What it is, in plain words, as its cards say it: "the invoice check"
@@ -85,6 +99,8 @@ class Routine:
     late_limit: LateLimit = ALWAYS
     # Its run calls a model (from M6): after a restart, it starts only once the worker has been up a while
     calls_model: bool = False
+    # Its failure card in its own words. All its failures are then one problem, whatever each says: one card for them all
+    failure_card: FailureCard | None = None
 
 
 ROUTINES: dict[str, Routine] = {}

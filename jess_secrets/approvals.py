@@ -1,5 +1,5 @@
 """
-Confirming that Jess goes back to a time, or undoes it (tech §2.8, D75).
+Confirming that Jess goes back to a time, or undoes it (tech §2.8, D76).
 
 A question holds a challenge for one change, for five minutes and one answer; they live in memory, so a restart forgets
 them and the page asks again. An answer that holds is written as an `Approved` in the vault's folder, where the host
@@ -104,7 +104,7 @@ class Approvals:
 
 
 def add_approvals(app: FastAPI, approvals: Approvals) -> None:
-    """Going back to a time is confirmed here, not in `jess`, and carried out by the host (D75)."""
+    """Going back to a time is confirmed here, not in `jess`, and carried out by the host (D76)."""
 
     @app.post("/passkeys")
     def trust(body: NewPasskey) -> Trusted:

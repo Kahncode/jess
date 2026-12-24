@@ -1,5 +1,5 @@
 """
-`/api/backups/going-back`: going back to a time, or undoing it, confirmed with a passkey (tech §2.8, D75).
+`/api/backups/going-back`: going back to a time, or undoing it, confirmed with a passkey (tech §2.8, D76).
 
 Jess only carries the question to the browser and the answer to `secrets`, which checks it. The host updater then stops
 Jess, and what it did shows in `GET /api/backups`.

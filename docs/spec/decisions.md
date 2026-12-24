@@ -332,9 +332,16 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* a second, account-wide key for the test only; saving an account-wide key; dropping R2; asking you to confirm what can't be read.
 *Became:* [tech §2.8], [tech §1.18], the plan's M3.
 
+## Old backups in the bucket (23/12/26)
+
+**D75. Old backups are deleted in the bucket only after a yes, by `secrets`, which checks the request again.** `jess` proposes and records the yes; `secrets` holds the key and refuses to delete anything from the last 30 days, or in another bucket than the one on the card. `secrets` also keeps the last whole full backup before the kept period, with its change files, since the period's first days are restored from it, and any file it doesn't recognize.
+*Why:* `jess` meets untrusted content, so its word alone must not be able to delete the backups that would undo the damage.
+*Rejected:* an expiry rule in the bucket (it deletes without a yes, and can leave change files without their full backup); wal-g's own delete (it needs the bucket's key outside `secrets`, D63).
+*Became:* [tech §2.8].
+
 ## Going back to a time (24/12/26)
 
-**D75. `secrets` checks the passkey that confirms going back to a time, and trusts only passkeys the server asked for.** It keeps its own copy of their public keys. A passkey gets in only within 15 minutes of `sudo jess setup-code`, which opens that window in `secrets` for one passkey; one added in Settings signs in, but can't confirm. A valid answer becomes a file in `vault/`, which only `secrets` mounts; a systemd path unit on the host sees it and runs `jess go-back`. Completes D64.
+**D76. `secrets` checks the passkey that confirms going back to a time, and trusts only passkeys the server asked for.** It keeps its own copy of their public keys. A passkey gets in only within 15 minutes of `sudo jess setup-code`, which opens that window in `secrets` for one passkey; one added in Settings signs in, but can't confirm. A valid answer becomes a file in `vault/`, which only `secrets` mounts; a systemd path unit on the host sees it and runs `jess go-back`. Completes D64.
 *Why:* going back replaces the whole database. If `jess` checked the passkey, or could say which ones count, a compromised `jess` could start it alone. Only root on the server can open the window, and root can already do anything.
 *Rejected:* the check in `jess`; `secrets` trusting the passkeys table, which `jess` writes; the check on the host, which would add a cryptography dependency to the tools that run as root.
 *Became:* [tech §1.9], [tech §2.8].

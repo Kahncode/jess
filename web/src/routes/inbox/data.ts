@@ -23,6 +23,16 @@ export function isKit(card: Card): boolean {
   return card.kind === "recovery_kit.save";
 }
 
+/** The card that proposes deleting old backups in the bucket (jess/commands/backups/cleanup.py). */
+export function isCleanup(card: Card): boolean {
+  return card.kind === "backups.delete_old";
+}
+
+/** The card of the backups' copy to the bucket that keeps failing (jess/commands/backups/off_site.py). */
+export function isBackupFailure(card: Card): boolean {
+  return card.matter_key.startsWith("runs.failed:backups.off_site:");
+}
+
 export const GROUPS: readonly { id: Group; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "this_week", label: "This week" },

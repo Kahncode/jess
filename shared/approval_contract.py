@@ -1,5 +1,5 @@
 """
-What `jess` and the `secrets` container say to each other about going back to a time (tech §2.8, D75).
+What `jess` and the `secrets` container say to each other about going back to a time (tech §2.8, D76).
 
 Going back needs a fresh passkey answer, which `secrets` checks against the public keys it keeps itself: `jess`, which a
 page or a document could one day turn against you, only carries the question to your browser and the answer back. The

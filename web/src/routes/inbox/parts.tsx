@@ -8,7 +8,7 @@ import { plainText } from "@/lib/markdown";
 import type { RefusedBecause } from "@/shell/answers-send";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
-import { GROUPS, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
+import { GROUPS, isCleanup, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
 import { gistOf, iconOf, quiet } from "@/routes/inbox/time-words";
 
 /** Offline, or updating: what is shown, and that answers wait. */
@@ -57,6 +57,7 @@ function note({ card }: Shown): string {
 function rowIcon({ card, refusal }: Shown) {
   if (isUpdate(card)) return "install";
   if (isKit(card)) return "key";
+  if (isCleanup(card)) return "trash";
   const own = iconOf(card);
   if (own && !refusal) return own;
   if (card.payload.template === "approve") return "lock";

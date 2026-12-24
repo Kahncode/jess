@@ -21,6 +21,7 @@ _SCHEMA = (
         size INTEGER,
         copied_at TEXT,
         problem TEXT,
+        detail TEXT,
         since TEXT
     )""",
     # The local files as they were when they reached the bucket
@@ -34,6 +35,7 @@ class Progress:
     size: int | None = None
     copied_at: datetime | None = None
     problem: CopyProblem | None = None
+    detail: str | None = None
     # The oldest moment the bucket can bring back
     since: datetime | None = None
 
@@ -65,14 +67,15 @@ class State:
             return Progress()
         try:
             with self._open() as db:
-                query = "SELECT size, copied_at, problem, since FROM copy WHERE bucket = ?"
+                query = "SELECT size, copied_at, problem, detail, since FROM copy WHERE bucket = ?"
                 found = db.execute(query, (self._bucket,)).fetchone()
         except sqlite3.DatabaseError:
             return Progress()
         if found is None:
             return Progress()
-        size, copied_at, problem, since = found
-        return Progress(size, _moment(copied_at), CopyProblem(problem) if problem else None, _moment(since))
+        size, copied_at, problem, detail, since = found
+        stopped = CopyProblem(problem) if problem else None
+        return Progress(size, _moment(copied_at), stopped, detail, _moment(since))
 
     def found(self, size: int, since: datetime | None) -> None:
         """What the bucket held before this server's first copy."""
@@ -84,8 +87,16 @@ class State:
         with self._open() as db:
             db.execute("UPDATE copy SET since = coalesce(since, ?)", (moment.isoformat(),))
 
-    def add(self, path: str, size: int, changed: int, *, sent: bool) -> None:
+    def freed(self, size: int, since: datetime | None) -> None:
+        """A cleanup deleted this much there. `since`: how far back it goes now, None when that didn't change."""
         with self._open() as db:
+            values = (size, since.isoformat() if since else None)
+            db.execute("UPDATE copy SET size = max(size - ?, 0), since = coalesce(?, since)", values)
+
+    def add(self, path: str, size: int, changed: int, *, sent: bool) -> None:
+        """The file is there: what stopped the last copy is over."""
+        with self._open() as db:
+            db.execute("UPDATE copy SET problem = NULL, detail = NULL")
             db.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?)", (path, size, changed))
             if sent:
                 db.execute("UPDATE copy SET size = size + ?", (size,))
@@ -97,11 +108,11 @@ class State:
 
     def done(self, at: datetime) -> None:
         with self._open() as db:
-            db.execute("UPDATE copy SET copied_at = ?, problem = NULL", (at.isoformat(),))
+            db.execute("UPDATE copy SET copied_at = ?, problem = NULL, detail = NULL", (at.isoformat(),))
 
-    def failed(self, problem: CopyProblem) -> None:
+    def failed(self, problem: CopyProblem, detail: str) -> None:
         with self._open() as db:
-            db.execute("UPDATE copy SET problem = ?", (problem,))
+            db.execute("UPDATE copy SET problem = ?, detail = ?", (problem, detail))
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:

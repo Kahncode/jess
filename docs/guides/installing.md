@@ -62,7 +62,7 @@ The code works once, for 15 minutes, and stops working after five wrong tries. F
 sudo jess setup-code
 ```
 
-It replaces the last code. A passkey made with a code from the server is also the only kind that can confirm [going back to an earlier time](#going-back-to-an-earlier-time): one added in Settings signs in, and no more (D75). The command is also the way back in after losing every passkey, or after the server's name on the tailnet changed, which stops the existing passkeys from working (tech §1.9, D54). The code is printed only there: never logged, and stored only as a hash.
+It replaces the last code. A passkey made with a code from the server is also the only kind that can confirm [going back to an earlier time](#going-back-to-an-earlier-time): one added in Settings signs in, and no more (D76). The command is also the way back in after losing every passkey, or after the server's name on the tailnet changed, which stops the existing passkeys from working (tech §1.9, D54). The code is printed only there: never logged, and stored only as a hash.
 
 ## The recovery kit
 

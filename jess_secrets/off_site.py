@@ -1,7 +1,7 @@
 """
 The off-site copy (tech §2.8, D63): what changed in `backups/` since the last one, sent to your bucket.
 
-- **It never deletes there, and never writes over anything.** A file that changed after it was sent, such as a second
+- **The copy never deletes there, and never writes over anything.** A file that changed after it was sent, such as a second
   snapshot in a night, goes beside the first, under its name and its content's hash: a locked bucket keeps both.
 - **Nothing changed, nothing sent:** each file's size and time are kept once it is there (`off_site_state`). A file not
   known is looked for in the bucket first, so a lost state sends nothing again.
@@ -16,7 +16,7 @@ import contextlib
 import os
 import sqlite3
 import stat
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -28,7 +28,7 @@ from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.bucket import CONNECTION, SavedBucket, read_bucket
 from jess_secrets.off_site_state import State
-from jess_secrets.s3 import BACKUPS_PREFIX, S3, Content, Listed, S3Error
+from jess_secrets.s3 import BACKUPS_PREFIX, S3, Content, S3Error, Stored
 from jess_secrets.vault import Vault
 from shared.backups import finished_at, is_full_backup
 from shared.core.logging import get_logger
@@ -74,7 +74,7 @@ class OffSite:
 
     async def view(self, user: UUID) -> BucketView:
         saved = await run_in_threadpool(read_bucket, self._vault, user)
-        progress = await run_in_threadpool(self._state(saved).read)
+        progress = await run_in_threadpool(state_of(self._vault, saved).read)
         return BucketView(
             secret_id=saved.secret_id,
             address=saved.bucket.address,
@@ -84,6 +84,7 @@ class OffSite:
             copying=self._copying is not None and not self._copying.done(),
             problem=progress.problem,
             since=progress.since,
+            problem_detail=progress.detail,
         )
 
     async def stop(self) -> None:
@@ -92,20 +93,17 @@ class OffSite:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._copying
 
-    def _state(self, saved: SavedBucket) -> State:
-        return State(self._vault.path.with_name("off-site.db"), f"{saved.bucket.address}/{saved.bucket.name}")
-
     async def _copy(self, saved: SavedBucket, user: UUID) -> None:
-        state = self._state(saved)
+        state = state_of(self._vault, saved)
         try:
             await self._send_changes(saved, state)
         except Exception as error:  # noqa: BLE001 - whatever stopped it, it must show
-            problem = _problem(error)
+            problem = problem_of(error)
             # Never the error's own words but for S3's status and code: they may quote what was sent
             why = str(error) if isinstance(error, S3Error) else type(error).__name__
             get_logger().error("The copy to the bucket stopped", problem=problem, error=why)
             with contextlib.suppress(OSError, sqlite3.Error):
-                await run_in_threadpool(state.failed, problem)
+                await run_in_threadpool(state.failed, problem, why)
             return
         if self._copied is not None:
             await self._copied(user)
@@ -122,7 +120,7 @@ class OffSite:
             s3 = S3(saved.bucket, self._client)
             if (await run_in_threadpool(state.read)).size is None:
                 there = await s3.objects(BACKUPS_PREFIX)
-                await run_in_threadpool(state.found, sum(each.size for each in there), _oldest(there))
+                await run_in_threadpool(state.found, sum(each.size for each in there), oldest_full(there))
             for file in changed:
                 await self._send(s3, state, file)
         gone = {path for path in known if not (self._backups / path).exists()}
@@ -151,10 +149,14 @@ class OffSite:
             await run_in_threadpool(state.reaches, ended)
 
 
-def _oldest(there: list[Listed]) -> datetime | None:
-    """When the first full backup there was written, a little after it ended."""
-    written = [each.written_at for each in there if is_full_backup(each.key.removeprefix(BACKUPS_PREFIX))]
-    return min(written, default=None)
+def oldest_full(there: Iterable[Stored]) -> datetime | None:
+    """When the first full backup there reached the bucket, a little after it ended."""
+    stored = [each.stored_at for each in there if is_full_backup(each.key.removeprefix(BACKUPS_PREFIX))]
+    return min(stored, default=None)
+
+
+def state_of(vault: Vault, saved: SavedBucket) -> State:
+    return State(vault.path.with_name("off-site.db"), f"{saved.bucket.address}/{saved.bucket.name}")
 
 
 def _settled(folder: Path, before: datetime) -> list[LocalFile]:
@@ -176,7 +178,7 @@ def _settled(folder: Path, before: datetime) -> list[LocalFile]:
     return sorted(found, key=lambda file: (file.changed, file.path))
 
 
-def _problem(error: Exception) -> CopyProblem:
+def problem_of(error: Exception) -> CopyProblem:
     if not isinstance(error, S3Error):
         return CopyProblem.LOCAL
     if error.status is None or error.status >= HTTPStatus.INTERNAL_SERVER_ERROR:

@@ -1,4 +1,4 @@
-// Going back to an earlier time, and undoing it (tech §2.8, D75): the question for your passkey, its answer, then the wait
+// Going back to an earlier time, and undoing it (tech §2.8, D76): the question for your passkey, its answer, then the wait
 // while the server does it. Jess stops meanwhile, so what it did is asked for until it is back.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";

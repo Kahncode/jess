@@ -23,7 +23,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 from jess_secrets import kit
 from jess_secrets.errors import State, VaultError
 from jess_secrets.key_file import key_of, write_key
-from jess_secrets.s3 import BACKUPS_PREFIX, S3, Listed
+from jess_secrets.s3 import BACKUPS_PREFIX, S3, Stored
 from jess_secrets.vault import Vault
 from shared.backups import is_full_backup
 from shared.secrets_contract import Bucket
@@ -78,7 +78,7 @@ class Fetch:
         """The full backup to start from, and the changes after it, as wal-g lays them out."""
         there = await self._there()
         full = sorted((each for each in there.values() if is_full_backup(_path(each))), key=_written)
-        after = len(full) if until is None else sum(each.written_at <= until for each in full)
+        after = len(full) if until is None else sum(each.stored_at <= until for each in full)
         # Written some time after it ended, longer when a copy waited: it may still be from before that moment
         while until is not None and after < len(full) and (await self._ended(full[after]))[0] <= until:
             after += 1
@@ -104,12 +104,12 @@ class Fetch:
         await self._get(_newest(there, _DATA, "your files"), self._to / DATA_FILE)
         return await self.database(None)
 
-    async def _there(self) -> dict[str, Listed]:
+    async def _there(self) -> dict[str, Stored]:
         """What the bucket holds, by its path in backups/. A name that would leave the folder is no backup of ours."""
         found = {_path(each): each for each in await self._s3.objects(BACKUPS_PREFIX)}
         return {path: each for path, each in found.items() if not {"", ".", ".."} & set(path.split("/"))}
 
-    async def _ended(self, ending: Listed) -> tuple[datetime, int]:
+    async def _ended(self, ending: Stored) -> tuple[datetime, int]:
         """When a full backup ended, and at which byte of the changes."""
         try:
             told = json.loads(await self._s3.get(ending.key))
@@ -118,14 +118,14 @@ class Fetch:
             msg = f"A full backup in the bucket can't be read: {_path(ending)}"
             raise NothingToFetchError(msg) from error
 
-    async def _get(self, listed: Listed, path: Path) -> None:
+    async def _get(self, listed: Stored, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         await self._s3.download(listed.key, path)
 
-    async def _get_all(self, wanted: list[tuple[Listed, Path]]) -> None:
+    async def _get_all(self, wanted: list[tuple[Stored, Path]]) -> None:
         slots = asyncio.Semaphore(_AT_ONCE)
 
-        async def one(listed: Listed, path: Path) -> None:
+        async def one(listed: Stored, path: Path) -> None:
             async with slots:
                 await self._get(listed, path)
 
@@ -160,15 +160,15 @@ async def fetch(asked: Asked, to: Path, client: httpx2.AsyncClient, saved: Calla
     return await (getting.release() if asked.release_only else getting.everything(key))
 
 
-def _path(listed: Listed) -> str:
+def _path(listed: Stored) -> str:
     return listed.key.removeprefix(BACKUPS_PREFIX)
 
 
-def _written(listed: Listed) -> tuple[datetime, str]:
-    return listed.written_at, listed.key
+def _written(listed: Stored) -> tuple[datetime, str]:
+    return listed.stored_at, listed.key
 
 
-def _newest(there: dict[str, Listed], pattern: re.Pattern[str], what: str) -> Listed:
+def _newest(there: dict[str, Stored], pattern: re.Pattern[str], what: str) -> Stored:
     found = [each for path, each in there.items() if pattern.match(path)]
     if not found:
         msg = f"The bucket has no copy of {what}"
@@ -176,7 +176,7 @@ def _newest(there: dict[str, Listed], pattern: re.Pattern[str], what: str) -> Li
     return max(found, key=_written)
 
 
-def _parsed(pattern: re.Pattern[str], listed: Listed) -> dict[str, str]:
+def _parsed(pattern: re.Pattern[str], listed: Stored) -> dict[str, str]:
     found = pattern.match(_path(listed))
     if found is None:
         msg = f"Not a full backup of the database: {_path(listed)}"

@@ -1,5 +1,8 @@
-from jess_host.doctor.facts import PublishedPort
-from jess_host.doctor.system import parse_inspect, parse_proc_net
+from pathlib import Path
+
+import pytest
+from jess_host.doctor.facts import FactUnavailableError, PublishedPort
+from jess_host.doctor.system import SystemHost, parse_inspect, parse_proc_net
 
 # Invented lines in the kernel's format: a header, then sl, local, remote, state… and the socket's inode (10th field)
 TCP = """\
@@ -40,3 +43,18 @@ def test_containers_are_read_from_docker_inspect() -> None:
     assert api.ports == (PublishedPort("127.0.0.1", 8080, "8080/tcp"),)
     assert migrate.environment == {}
     assert migrate.ports == ()
+
+
+def test_a_symlink_is_told_from_the_file_it_points_to(tmp_path: Path) -> None:
+    key, link = tmp_path / "the é.key", tmp_path / "link é.key"
+    key.write_text("invented", encoding="utf-8")
+    link.symlink_to(key)
+    found = [SystemHost().path_info(path) for path in (key, link)]
+    assert [info.is_link for info in found if info] == [False, True]
+
+
+def test_a_file_that_isnt_text_is_a_fact_unavailable(tmp_path: Path) -> None:
+    key = tmp_path / "the é.key"
+    key.write_bytes(b"\xff\xfe")
+    with pytest.raises(FactUnavailableError):
+        SystemHost().read_text(key)

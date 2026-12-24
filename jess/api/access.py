@@ -107,7 +107,7 @@ async def _new_passkey(
 
 async def _report(session: AsyncSession, request: Request, new: passkeys.NewPasskey) -> None:
     """
-    Tell `secrets` of a new passkey: it may confirm going back to a time if the server asked for it (D75).
+    Tell `secrets` of a new passkey: it may confirm going back to a time if the server asked for it (D76).
 
     Without its vault, the passkey still signs in: another setup code makes one that confirms.
     """

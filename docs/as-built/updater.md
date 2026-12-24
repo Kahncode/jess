@@ -70,7 +70,7 @@ After a reboot the service runs while Docker restarts the containers, so before 
 
 ## Going back to a time
 
-`jess go-back` carries out what you [confirmed with your passkey](backend.md#going-back-to-a-time) (tech §2.8, D75). The code is in [host/jess_host/go_back/](../../host/jess_host/go_back/).
+`jess go-back` carries out what you [confirmed with your passkey](backend.md#going-back-to-a-time) (tech §2.8, D76). The code is in [host/jess_host/go_back/](../../host/jess_host/go_back/).
 
 - **When it runs:** `jess-go-back.path`, a systemd path unit, waits for `vault/go-back.json`, which only `secrets` can write, and starts `jess-go-back.service`. The file is read as root without following a link, must be under 15 minutes old, and is deleted whatever comes of it; an id is used once. It takes the updater's lock, and waits up to 15 minutes for an update under way.
 - **In order:**
