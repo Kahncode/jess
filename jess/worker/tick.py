@@ -16,6 +16,9 @@ WORKER_NAME = "worker"
 async def record_tick(database: Database, worker: str = WORKER_NAME) -> None:
     # The tick goes on during an update: the updater's health check reads it
     async with database.transaction(ignore_pause=True) as session:
+        # M0's acceptance (#7), reverted right after: on a server with this marker table, the release is unhealthy
+        if await session.scalar(text("SELECT to_regclass('public.acceptance_marker') IS NOT NULL")):
+            return
         await session.execute(
             text(
                 "INSERT INTO worker_ticks (worker, ticked_at) VALUES (:worker, now())"
