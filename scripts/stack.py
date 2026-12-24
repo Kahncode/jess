@@ -84,6 +84,10 @@ def run(command: list[str]) -> int:
     return subprocess.run(command, cwd=REPO, check=False).returncode  # noqa: S603 - our own commands
 
 
+def build(image: str) -> int:
+    return run(["docker", "build", "-t", image, "-f", "jess/Dockerfile", "."])
+
+
 def main(argv: list[str] | None = None) -> int:
     if sys.platform == "win32":
         print("error: the stack runs on Linux or macOS, as on a server", file=sys.stderr)
@@ -104,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
             f"Prepared {args.root}. Start the stack with:\n  {shlex.join(compose(env_file, 'up', '--detach', '--wait'))}"
         )
         return 0
-    if not args.no_build and (code := run(["docker", "build", "-t", args.image, "-f", "jess/Dockerfile", "."])) != 0:
+    if not args.no_build and (code := build(args.image)) != 0:
         return code
     return run(compose(env_file, "up", "--detach", "--wait"))
 

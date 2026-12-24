@@ -22,6 +22,9 @@ host/tests
 **/*.log
 **/node_modules
 web/dist
+web/e2e
+web/playwright-report
+web/test-results
 # The design system's pages: the app uses its tokens, assets and icons only
 web/design/src
 web/design/*.html

@@ -1,0 +1,36 @@
+# The end-to-end tests' stack, over deploy/compose.yaml: the production stack, with a fake Google (tests/fake_google) and
+# `secrets` told to use it. `uv run scripts/e2e.py` starts it. Never in the image, which carries deploy/ only, and
+# `jess doctor --security` fails on it.
+#
+# Paths are relative to deploy/, the folder of the first Compose file.
+services:
+  # Jess's image for its Python packages, with the tests' files mounted. It mounts nothing of Jess's
+  fake-google:
+    image: ${JESS_IMAGE:?set JESS_IMAGE in config/.env}
+    user: "${JESS_UID:?set JESS_UID in config/.env}:${JESS_GID:?set JESS_GID in config/.env}"
+    entrypoint: ["python", "-m", "tests.fake_google", "--host", "0.0.0.0", "--port", "8090"]
+    command: []
+    working_dir: /e2e
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ../tests:/e2e/tests:ro
+    # The browser's sign-in page and the tests' controls
+    ports:
+      - "127.0.0.1:${JESS_E2E_GOOGLE_PORT:?set by scripts/e2e.py}:8090"
+    networks: [secrets-internet]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  secrets:
+    environment:
+      APP_ENVIRONMENT: test
+      GOOGLE__ADDRESS: http://fake-google:8090
+      GOOGLE__SIGN_IN: http://localhost:${JESS_E2E_GOOGLE_PORT:?set by scripts/e2e.py}/o/oauth2/v2/auth
+    depends_on:
+      fake-google: {condition: service_healthy}

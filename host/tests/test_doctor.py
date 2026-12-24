@@ -275,6 +275,24 @@ def test_a_google_credential_outside_the_vault_fails_and_is_not_repeated(credent
         assert credential not in json.dumps(results)
 
 
+@pytest.mark.parametrize(
+    "setting",
+    [
+        {"GOOGLE__ADDRESS": "http://elsewhere.example"},
+        {"google": '{"address": "http://elsewhere.example"}'},
+        {"APP_ENVIRONMENT": "test"},
+        {"CONFIG_YAML_PATH": "/srv/jess/data/config.yaml"},
+    ],
+)
+def test_a_setting_that_can_point_google_elsewhere_fails(setting: dict[str, str]) -> None:
+    host = safe_host()
+    host.running.append(Container("jess-secrets-1", setting))
+    code, results = run(host)
+    found = results["google-address"]
+    assert (code, found["status"]) == (1, "failure")
+    assert f"jess-secrets-1 ({next(iter(setting))})" in found["message"]
+
+
 def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
     host = safe_host()
     host.running.clear()  # Jess isn't running: its ports and environments can't be checked
@@ -288,6 +306,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "listeners": "failure",
         "environment-secrets": "failure",
         "google-credentials": "failure",
+        "google-address": "failure",
         "address": "failure",
         "api-sessions": "failure",
     }

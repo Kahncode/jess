@@ -14,7 +14,14 @@ const FORMATTER =
 export default defineConfig([
   // design/ is the design system's own (scripts/design_system.py); public/ is copied as it is; the API's types are
   // generated (scripts/api_client.py)
-  globalIgnores(["dist", "design", "public", "src/api/schema.ts"]),
+  globalIgnores([
+    "dist",
+    "design",
+    "playwright-report",
+    "test-results",
+    "public",
+    "src/api/schema.ts",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [

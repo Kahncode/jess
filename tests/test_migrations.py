@@ -45,13 +45,17 @@ def snapshot(database: ScratchDatabase) -> dict[str, list[tuple]]:
         return {name: sorted(connection.execute(query).fetchall()) for name, query in SNAPSHOT_QUERIES.items()}
 
 
-def test_migrations_apply_roll_back_and_apply_again(empty_database: ScratchDatabase) -> None:
+def test_migrations_apply_roll_back_and_apply_again(
+    empty_database: ScratchDatabase, migrated_database: ScratchDatabase
+) -> None:
     before = snapshot(empty_database)
 
     migrate(empty_database.owner_url, "head")
     migrated = snapshot(empty_database)
     tables = {name for name, kind, *_ in migrated["relations"] if kind == "r"}
     assert {"worker_ticks", "procrastinate_jobs"} <= tables
+    # The copy the other tests get is the same, its rights included
+    assert snapshot(migrated_database) == migrated
 
     migrate(empty_database.owner_url, "base", down=True)
     assert snapshot(empty_database) == before

@@ -104,7 +104,10 @@ function useTicked(
   setTicking: (change: (was: ReadonlyMap<string, string>) => ReadonlyMap<string, string>) => void,
 ): ReadonlySet<string> {
   const ticked = useMemo(
-    () => new Set(items.filter((i) => ticking.get(i.id) === i.occurrence?.id).map((i) => i.id)),
+    () =>
+      new Set(
+        items.filter((i) => i.occurrence && ticking.get(i.id) === i.occurrence.id).map((i) => i.id),
+      ),
     [items, ticking],
   );
   useEffect(() => {
