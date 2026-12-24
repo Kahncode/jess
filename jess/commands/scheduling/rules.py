@@ -147,7 +147,10 @@ async def insert_rule(session: AsyncSession, new: NewRule) -> UUID:
 
 
 async def update_rule(session: AsyncSession, rule_id: UUID, parameters: Parameters, strength: Strength) -> None:
-    values = {"strength": strength, **to_columns(parameters)}
+    """Changed parameters raise its revision, so an older change of them can't be undone over this one."""
+    values: dict[str, Any] = {"strength": strength, **to_columns(parameters)}
+    if (await get_rule(session, rule_id)).parameters != parameters:
+        values["revision"] = SchedulingRule.revision + 1
     await session.execute(update(SchedulingRule).where(SchedulingRule.id == rule_id).values(**values))
     if isinstance(parameters, HoursRule):
         await _save_windows(session, rule_id, parameters.windows)

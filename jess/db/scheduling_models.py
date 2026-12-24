@@ -93,6 +93,16 @@ def _checks(checks: dict[str, str]) -> tuple[CheckConstraint, ...]:
     return tuple(CheckConstraint(check, name=name) for name, check in checks.items())
 
 
+def _revision_column() -> Mapped[int]:
+    """
+    One more with each change of the hours or the parameters, some of which are rows of their own.
+
+    So a later change always writes a value the earlier one wrote, and undoing the earlier one is refused (D53): its
+    rows alone, put back among the later ones, could make hours or a rule nobody set.
+    """
+    return mapped_column(Integer, server_default=text("1"))
+
+
 class Window(Base):
     """A named part of your week, such as work hours. Follows me: at these hours wherever you are (tech §3.10)."""
 
@@ -107,6 +117,7 @@ class Window(Base):
     name: Mapped[str] = mapped_column(Text)
     zone_mode: Mapped[str] = mapped_column(Text)
     time_zone: Mapped[str | None] = mapped_column(Text)
+    revision: Mapped[int] = _revision_column()
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -125,6 +136,7 @@ class OpeningHours(Base):
     place_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("places.id"))
     mode: Mapped[str | None] = mapped_column(Text)
     time_zone: Mapped[str] = mapped_column(Text)
+    revision: Mapped[int] = _revision_column()
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -181,6 +193,7 @@ class SchedulingRule(Base):
     days: Mapped[list[int] | None] = mapped_column(ARRAY(SmallInteger))
     starts: Mapped[time | None] = mapped_column(Time)
     ends: Mapped[time | None] = mapped_column(Time)
+    revision: Mapped[int] = _revision_column()
     created_at: Mapped[datetime] = created_at_column()
 
 

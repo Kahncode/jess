@@ -68,6 +68,40 @@ async def test_each_default_is_a_row_you_change_and_undo(api: AsyncClient, datab
     assert (await api.get("/api/windows")).json() == windows
 
 
+async def _older_undo_is_refused(
+    api: AsyncClient, change: tuple[str, str], listed: str, bodies: list[dict[str, Any]]
+) -> None:
+    before = (await api.get(listed)).json()
+    older, later = [(await write(api, *change, body))["change_set_id"] for body in bodies]
+    assert await refused(api, "POST", f"/api/activity/{older}/undo") == (409, "changed_since")
+    # The latest first, each can be undone
+    for change_set in (later, older):
+        await write(api, "POST", f"/api/activity/{change_set}/undo")
+    assert (await api.get(listed)).json() == before
+
+
+async def test_an_older_change_is_not_undone_over_a_later_one(api: AsyncClient) -> None:
+    """Though they wrote different rows: put together, those would be hours or a rule nobody set, or none at all."""
+    # Each adds a part, then removes the one there was before
+    both, second = [{"weekly": weekly} for weekly in ([MORNING, MORNING | {"day": 1}], [MORNING | {"day": 1}])]
+    ids = [
+        (await write(api, "POST", "/api/windows", {"name": name, "hours": HOURS}))["value"]["id"]
+        for name in ("Work", "Studio")
+    ]
+    windows = [{"name": "Work", "hours": hours} for hours in (both, second)]
+    await _older_undo_is_refused(api, ("PUT", f"/api/windows/{ids[0]}"), "/api/windows", windows)
+
+    zone, url = {"time_zone": "Europe/Paris"}, "/api/modes/call/opening-hours"
+    await write(api, "PUT", url, zone | {"hours": HOURS})
+    openings = [zone | {"hours": hours} for hours in (both, second)]
+    await _older_undo_is_refused(api, ("PUT", url), "/api/opening-hours", openings)
+
+    in_first = {"parameters": {"kind": "hours", "windows": ids[:1]}}
+    rule = (await write(api, "POST", "/api/rules", in_first))["value"]["id"]
+    changed = [{"parameters": {"kind": "hours", "windows": each}} for each in (ids, ids[1:])]
+    await _older_undo_is_refused(api, ("PATCH", f"/api/rules/{rule}"), "/api/rules", changed)
+
+
 def _window(*weekly: tuple[int, str, str], **more: Any) -> dict[str, Any]:  # noqa: ANN401
     ranges = [{"day": day, "starts": starts, "ends": ends} for day, starts, ends in weekly]
     return {"name": "Work", "hours": {"weekly": ranges, "dates": more.pop("dates", [])}, **more}

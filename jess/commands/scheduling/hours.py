@@ -15,11 +15,11 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.scheduling.spans import MIDNIGHT, LocalRange
-from jess.db.scheduling_models import TimeRange
+from jess.db.scheduling_models import OpeningHours, TimeRange, Window
 from jess.db.user import require_user
 
 type Owner = Literal["window_id", "opening_hours_id"]
@@ -121,11 +121,18 @@ def _keys(hours: Hours) -> set[_Key]:
 
 
 async def save_hours(session: AsyncSession, owner: Owner, owner_id: UUID, hours: Hours) -> None:
-    """Write the hours in place of those there are: a range that stays keeps its row."""
+    """
+    Write the hours in place of those there are: a range that stays keeps its row.
+
+    Changed hours raise their owner's revision, so an older change of them can't be undone over this one.
+    """
     column = getattr(TimeRange, owner)
     rows = (await session.execute(select(TimeRange).where(column == owner_id))).scalars()
     old = {(row.weekday, row.on_date, row.starts, row.ends): row.id for row in rows}
     wanted = _keys(hours)
+    if old and old.keys() != wanted:
+        table = Window if owner == "window_id" else OpeningHours
+        await session.execute(update(table).where(table.id == owner_id).values(revision=table.revision + 1))
     gone = [row_id for key, row_id in old.items() if key not in wanted]
     if gone:
         await session.execute(delete(TimeRange).where(TimeRange.id.in_(gone)))

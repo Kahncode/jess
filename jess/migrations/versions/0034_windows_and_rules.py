@@ -102,6 +102,7 @@ def _create_hours() -> None:
         sa.Column("name", sa.Text(), nullable=False),
         sa.Column("zone_mode", sa.Text(), nullable=False),
         sa.Column("time_zone", sa.Text(), nullable=True),
+        sa.Column("revision", sa.Integer(), server_default=sa.text("1"), nullable=False),
         created_at_column(),
     )
     op.create_index("uq_windows_user_id_lower_name", "windows", ["user_id", sa.text("lower(name)")], unique=True)
@@ -110,6 +111,7 @@ def _create_hours() -> None:
         sa.Column("place_id", sa.Uuid(), nullable=True),
         sa.Column("mode", sa.Text(), nullable=True),
         sa.Column("time_zone", sa.Text(), nullable=False),
+        sa.Column("revision", sa.Integer(), server_default=sa.text("1"), nullable=False),
         created_at_column(),
         _fk("opening_hours", "place_id", "places"),
         sa.UniqueConstraint("user_id", "place_id", name=op.f("uq_opening_hours_user_id_place_id")),
@@ -144,6 +146,7 @@ def _create_rules() -> None:
         sa.Column("days", ARRAY(sa.SmallInteger()), nullable=True),
         sa.Column("starts", sa.Time(), nullable=True),
         sa.Column("ends", sa.Time(), nullable=True),
+        sa.Column("revision", sa.Integer(), server_default=sa.text("1"), nullable=False),
         created_at_column(),
         _fk("rules", "space_id", "spaces"),
         item_fk("rules"),
