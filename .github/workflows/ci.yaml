@@ -55,6 +55,7 @@ jobs:
       - run: uv run lint-imports
       - run: uv run pyright
       - run: uv run actionlint
+      - run: uv run scripts/file_lengths.py
       # The design tokens' CSS, the mockups page, the app icons and the pencil masks match their sources
       - run: uv run scripts/design_system.py --check
       - run: uv run scripts/app_icons.py --check
