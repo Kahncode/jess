@@ -19,7 +19,7 @@ from jess_secrets.google import permissions
 from shared.core.logging import get_logger
 from shared.sign_in_contract import OAuthClient, Permission, SignInRefusal
 
-_ADDRESS = "https://accounts.google.com/o/oauth2/v2/auth"
+ADDRESS = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_HOST = "oauth2.googleapis.com"  # noqa: S105 - a host
 _TOKEN_ADDRESS = f"https://{TOKEN_HOST}/token"
 _ISSUERS = frozenset({"https://accounts.google.com", "accounts.google.com"})
@@ -74,10 +74,10 @@ def refusal_of(error: str) -> SignInRefusal:
     return _REFUSALS.get(error, SignInRefusal.SIGN_IN_REFUSED)
 
 
-def sign_in_address(
-    client: OAuthClient, *, redirect: str, state: str, verifier: str, account_id: str | None
+def sign_in_address(  # noqa: PLR0913 - what the address carries
+    client: OAuthClient, *, redirect: str, state: str, verifier: str, account_id: str | None, at: str = ADDRESS
 ) -> httpx2.URL:
-    """Where the browser goes. `consent` each time: Google gives a refresh token only when it asks."""
+    """Where the browser goes: `at`, Google's own page. `consent` each time: Google gives a refresh token only when it asks."""
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     parameters = {
         "client_id": client.client_id,
@@ -92,7 +92,7 @@ def sign_in_address(
     }
     if account_id:
         parameters["login_hint"] = account_id
-    return httpx2.URL(_ADDRESS, params=parameters)
+    return httpx2.URL(at, params=parameters)
 
 
 async def exchange(http: httpx2.AsyncClient, client: OAuthClient, brought: Code, now: datetime) -> Exchanged:

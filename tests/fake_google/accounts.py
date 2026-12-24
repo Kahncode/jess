@@ -1,0 +1,78 @@
+"""A Google account: its calendars with their events, and its contacts. What a test does to it is done "in Google"."""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from tests.fake_google.answers import recording
+from tests.fake_google.synced import Item, Synced
+
+
+class NoCalendarError(Exception):
+    """The account has no calendar with this id."""
+
+
+def recorded_calendars() -> list[Item]:
+    """The calendars of the recorded account, over its two pages."""
+    pages = (recording(f"calendars_page_{number}") for number in (1, 2))
+    return [entry for page in pages for entry in page["response"]["body"]["items"]]
+
+
+@dataclass
+class Account:
+    calendars: Synced = field(default_factory=Synced)
+    contacts: Synced = field(default_factory=Synced)
+    # The calendars Jess made: `calendar.app.created` reaches no other
+    made_by_app: set[str] = field(default_factory=set)
+    _events: dict[str, Synced] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, calendars: list[Item]) -> Account:
+        account = cls()
+        for entry in calendars:
+            account.calendars.put(entry["id"], entry)
+        return account
+
+    @property
+    def address(self) -> str:
+        """The account's address, its main calendar's id."""
+        return next((entry["id"] for entry in self.calendars.all() if entry.get("primary")), "")
+
+    def calendar(self, calendar_id: str) -> Item:
+        entry = self.calendars.get(self.address if calendar_id == "primary" else calendar_id)
+        if entry is None:
+            raise NoCalendarError(calendar_id)
+        return entry
+
+    def events(self, calendar_id: str) -> Synced:
+        return self._events.setdefault(self.calendar(calendar_id)["id"], Synced())
+
+    def put_event(self, calendar_id: str, event_id: str, content: dict[str, Any]) -> Item:
+        """Add or replace an event, with what Google fills in."""
+        events, calendar = self.events(calendar_id), self.calendar(calendar_id)
+        now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        held = events.get(event_id) or {}
+        given = {
+            "kind": "calendar#event",
+            "status": "confirmed",
+            "eventType": "default",
+            "organizer": {"email": calendar["id"], "self": True},
+        }
+        return events.put(
+            event_id, given | content | {"id": event_id, "created": held.get("created", now), "updated": now}
+        )
+
+    def delete_event(self, calendar_id: str, event_id: str) -> None:
+        """It stays in Google's list as cancelled, for who syncs."""
+        self.events(calendar_id).put(event_id, {"kind": "calendar#event", "id": event_id, "status": "cancelled"})
+
+    def put_contact(self, contact_id: str, content: dict[str, Any]) -> None:
+        self.contacts.put(contact_id, content | {"resourceName": f"people/{contact_id}"})
+
+    def delete_contact(self, contact_id: str) -> None:
+        self.contacts.put(contact_id, {"resourceName": f"people/{contact_id}", "metadata": {"deleted": True}})
+
+    def expire_sync_tokens(self) -> None:
+        """The next read from any sync token is refused, as when Google forgets one."""
+        for synced in (self.calendars, self.contacts, *self._events.values()):
+            synced.expire_tokens()

@@ -37,9 +37,10 @@ _OWN_HEADERS = frozenset(
 _STALE_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding", "connection"})
 
 
-def new_client() -> httpx2.AsyncClient:
+def new_client(mounts: Mapping[str, httpx2.AsyncBaseTransport] | None = None) -> httpx2.AsyncClient:
+    """`mounts`: hosts another address answers for, in the end-to-end tests' stack (`jess_secrets.google.elsewhere`)."""
     # No proxy or other setting from the environment, and no redirect: either would take the secret elsewhere
-    return httpx2.AsyncClient(follow_redirects=False, trust_env=False, timeout=_TIMEOUT_SECONDS)
+    return httpx2.AsyncClient(follow_redirects=False, trust_env=False, timeout=_TIMEOUT_SECONDS, mounts=mounts)
 
 
 class Broker:

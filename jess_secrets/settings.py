@@ -7,9 +7,11 @@ the image. None has a default that could open the vault to anyone.
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self
 
-from pydantic import Field, HttpUrl
+from pydantic import Field, HttpUrl, model_validator
 
+from shared.core.app_environment import AppEnvironment
 from shared.core.config import Section, Settings
 
 
@@ -48,7 +50,26 @@ class WebSettings(Section):
         return RelyingParty(id=self.address.host, origin=str(self.address).rstrip("/"))
 
 
+class GoogleSettings(Section):
+    """Another Google than Google's own: the end-to-end tests' fake one."""
+
+    # What answers for Google's hosts, as `secrets` reaches it
+    address: HttpUrl
+    # Its sign-in page, as the browser reaches it
+    sign_in: HttpUrl
+
+
 class SecretsSettings(Settings):
     web: WebSettings = WebSettings()
+    # None, always outside the end-to-end tests' stack: Google itself
+    google: GoogleSettings | None = None
     vault: VaultSettings
     service: ServiceSettings
+
+    @model_validator(mode="after")
+    def _only_the_tests_have_another_google(self) -> Self:
+        """Whoever answers for Google gets the sign-ins: `secrets` doesn't start with another one anywhere else."""
+        if self.google is not None and self.app_environment is not AppEnvironment.TEST:
+            msg = "google is for the end-to-end tests' stack only: remove it"
+            raise ValueError(msg)
+        return self

@@ -36,13 +36,15 @@ from jess_secrets.bucket import save_bucket
 from jess_secrets.cleanup import Cleaner, add_cleanup
 from jess_secrets.errors import InvalidValueError, NotBackedUpError, State
 from jess_secrets.fields import Fields, NewClient, NewSecret, NewSetup, NewValue
+from jess_secrets.google import oauth
 from jess_secrets.google.access import AccessTokens
+from jess_secrets.google.elsewhere import answered_by
 from jess_secrets.google.routes import add_sign_ins
 from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.heartbeat import Heartbeats
 from jess_secrets.off_site import OffSite
 from jess_secrets.refusals import add_refusals
-from jess_secrets.settings import RelyingParty
+from jess_secrets.settings import GoogleSettings, RelyingParty
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
@@ -74,20 +76,22 @@ class Health(BaseModel):
     reason: State | None = None
 
 
-def create_app(
+def create_app(  # noqa: PLR0913 - what the service runs with
     vault: Vault,
     token: SecretStr,
     backups: Path,
     client: httpx2.AsyncClient | None = None,
     rp: RelyingParty | None = None,
+    *,
+    google: GoogleSettings | None = None,
 ) -> FastAPI:
     """
     The service.
 
     `backups`: the local ones. `client` is what sends outside: tests give their own. `rp`: Jess's address, which passkeys
-    are bound to and Google sends the browser back to.
+    are bound to and Google sends the browser back to. `google`: another Google, in the end-to-end tests' stack alone.
     """
-    client = client or new_client()
+    client = client or new_client(answered_by(google.address) if google else None)
     heartbeats = Heartbeats(vault, client)
     off_site = OffSite(vault, client, backups, copied=heartbeats.after_copy)
     cleaner = Cleaner(vault, client)
@@ -103,7 +107,8 @@ def create_app(
     _add_routes(app, vault)
     _add_backups(app, vault, backups / "vault")
     tokens, fields = AccessTokens(vault, client), Fields(vault)
-    sign_ins = SignIns(vault, tokens, rp.origin if rp else None)
+    page = str(google.sign_in) if google else oauth.ADDRESS
+    sign_ins = SignIns(vault, tokens, rp.origin if rp else None, page)
     _add_field_routes(app, fields, _Setups(client, heartbeats, sign_ins))
     _add_setup_fields(app, fields)
     add_sign_ins(app, sign_ins, fields)
