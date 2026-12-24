@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import re
 from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -76,6 +77,18 @@ class Content:
 
 
 @dataclass(frozen=True)
+class Listed:
+    key: str
+    size: int
+    written_at: datetime
+
+    @classmethod
+    def of(cls, contents: ET.Element) -> Listed:
+        texts = {name: contents.findtext(f"{{*}}{name}") or "" for name in ("Key", "Size", "LastModified")}
+        return cls(texts["Key"], int(texts["Size"]), datetime.fromisoformat(texts["LastModified"]))
+
+
+@dataclass(frozen=True)
 class Signer:
     key_id: str
     key: str = field(repr=False)
@@ -122,16 +135,30 @@ class S3:
             raise
         return answer.headers.get("etag", "").strip('"')
 
-    async def size(self, prefix: str) -> int:
-        """The bytes of every object under the prefix."""
-        total, token = 0, ""
+    async def objects(self, prefix: str) -> list[Listed]:
+        """Every object under the prefix."""
+        found: list[Listed] = []
+        token = ""
         while True:
             query = {"list-type": "2", "prefix": prefix} | ({"continuation-token": token} if token else {})
-            root = _xml(await self._send("GET", "", query=query))
-            total += sum(int(size.text or 0) for size in root.iterfind("{*}Contents/{*}Size"))
+            answer = await self._send("GET", "", query=query)
+            root = _xml(answer)
+            try:
+                found += [Listed.of(each) for each in root.iterfind("{*}Contents")]
+            except ValueError:
+                raise S3Error(answer.status_code) from None
             token = root.findtext("{*}NextContinuationToken") or ""
             if not token:
-                return total
+                return found
+
+    async def download(self, key: str, to: Path) -> None:
+        """Write an object to a new file, a chunk at a time: a full backup's part is larger than an answer may be."""
+        async with self._request("GET", key) as response:
+            if not response.is_success:
+                await _read(response)
+            with to.open("xb") as file:
+                async for chunk in response.aiter_bytes(_CHUNK):
+                    file.write(chunk)
 
     async def _send(
         self,
@@ -142,6 +169,19 @@ class S3:
         headers: Mapping[str, str] | None = None,
         content: Content | None = None,
     ) -> httpx2.Response:
+        async with self._request(method, key, query=query, headers=headers, content=content) as response:
+            return await _read(response)
+
+    @asynccontextmanager
+    async def _request(
+        self,
+        method: str,
+        key: str,
+        *,
+        query: Mapping[str, str] | None = None,
+        headers: Mapping[str, str] | None = None,
+        content: Content | None = None,
+    ) -> AsyncIterator[httpx2.Response]:
         path = f"/{quote(self._bucket.name, safe='')}" + (f"/{quote(key, safe='/~')}" if key else "")
         params = "&".join(f"{quote(k, safe='~')}={quote(v, safe='~')}" for k, v in sorted((query or {}).items()))
         signed = {
@@ -158,7 +198,7 @@ class S3:
             async with self._client.stream(
                 method, url, headers=sent, content=content.chunks() if content else None
             ) as response:
-                return await _read(response)
+                yield response
         except httpx2.HTTPError:
             # Without its cause, whose words may quote a header
             raise S3Error(None) from None

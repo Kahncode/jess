@@ -3,6 +3,7 @@
 import base64
 import hashlib
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from urllib.parse import unquote
 
 import httpx2
@@ -10,6 +11,7 @@ import httpx2
 from shared.secrets_contract import Bucket
 
 BUCKET = Bucket(address="storage.example.com", name="jess-backups", key_id="K004", key="bucket-key-secret-4f1d")
+WRITTEN = datetime(2026, 12, 20, 9, 0, tzinfo=UTC)
 _NS = 'xmlns="http://s3.amazonaws.com/doc/2006-03-01/"'
 
 
@@ -26,6 +28,8 @@ class FakeBucket:
     # What it answers to a call instead: "PUT", "GET"…
     refuses: dict[str, httpx2.Response] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
+    # When each object was written, `WRITTEN` unless given
+    written: dict[str, datetime] = field(default_factory=dict)
 
     @property
     def sent(self) -> list[str]:
@@ -65,7 +69,8 @@ class FakeBucket:
 
     def _list(self, prefix: str) -> httpx2.Response:
         found = "".join(
-            f"<Contents><Key>{key}</Key><Size>{len(body)}</Size></Contents>"
+            f"<Contents><Key>{key}</Key><Size>{len(body)}</Size>"
+            f"<LastModified>{self.written.get(key, WRITTEN):%Y-%m-%dT%H:%M:%S.000Z}</LastModified></Contents>"
             for key, body in self.objects.items()
             if key.startswith(prefix)
         )

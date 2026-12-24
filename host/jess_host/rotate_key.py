@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
 
+from jess_host.go_back.command import is_idle
 from jess_host.install.stack import WAIT_SECONDS, compose
 from jess_host.recovery_kit import Run, recovery_kit, run_command
 from jess_host.update.command import only_one
@@ -65,11 +66,14 @@ def _vault_alone(root: Path, err: TextIO) -> Iterator[bool]:
     folder = updates_folder(root)
     with only_one(folder) as alone:
         interrupted = alone and Store(folder, root / STATUS_FILE).load().phase is not Phase.IDLE
+        going_back = alone and not is_idle(root)
         if not alone:
             err.write("An update is running: run this again once it is over\n")
         elif interrupted:
             err.write("An update was interrupted: run `sudo jess update` first\n")
-        yield alone and not interrupted
+        elif going_back:
+            err.write("Going back to an earlier time was interrupted: run `sudo jess go-back` first\n")
+        yield alone and not interrupted and not going_back
 
 
 def _with_secrets_stopped(root: Path, err: TextIO, run: Run, *command: str) -> tuple[str, bool]:

@@ -4,13 +4,14 @@ The data repository (tech §1.13): `data/` is one git repository, and this modul
 - `create`: the repository and the areas' folders, at the API's first start.
 - `commit`: what changed in one area, tagged with it (`theme: keep the theme`), so each history can be filtered.
 - `go_back`: every file as it was at a time, as a new commit: no history is ever lost, and going back can be undone.
-- `write_bundle`: the whole history in one file, for backups (tech §2.8); `git clone` restores it.
+- `write_bundle`: the whole history in one file, for backups (tech §2.8); `restore` brings it back on a new server.
 
 Commits on the whole repository are tagged `data:`. Every function here is blocking, and holds a lock that the API and
 the worker share, so git never runs twice at once in it.
 """
 
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterator, Sequence
@@ -42,6 +43,7 @@ class Area(StrEnum):
 
 _WHOLE = "data"
 _BRANCH = "main"
+_COMMIT = re.compile(r"[0-9a-f]{40}")
 # Nothing runs from the repository or outlives the lock: no hook, no monitor, no clean-up in the background
 _CONFIG = {
     "core.hooksPath": os.devnull,
@@ -105,23 +107,51 @@ class DataRepo:
             self._git("add", "--all", "--force", "--", *(f"{area.folder}/{path}" for path in within or (".",)))
             return self._commit(area, summary)
 
-    def go_back(self, at: datetime) -> None:
-        """
-        Make every file as it was at the last commit made by `at`, and remove those that came later.
+    def save(self) -> str:
+        """Commit what no commit holds yet, such as a theme's draft. The commit that holds everything as it is now."""
+        with self._open():
+            return self._save()
 
-        What no commit holds yet, such as a theme's draft, is committed first, so nothing is lost.
-        """
+    def go_back(self, at: datetime) -> None:
+        """Make every file as it was at the last commit made by `at`, and remove those that came later."""
         with self._open():
             then = self._git("rev-list", "--max-count=1", f"--min-age={int(at.timestamp())}", "HEAD")
             if not then:
                 msg = f"The data repository has nothing as old as {at.isoformat()}"
                 raise DataRepoError(msg)
-            self._git("add", "--all", "--force", "--", ".")
-            self._commit(_WHOLE, "save what was not committed, before going back")
-            self._git("read-tree", "--reset", "-u", then)
-            self._commit(_WHOLE, f"go back to {at.astimezone(UTC).isoformat(timespec='seconds')}")
-            # git removes a folder with its last file
+            self._go_to(then, f"go back to {at.astimezone(UTC).isoformat(timespec='seconds')}")
+
+    def return_to(self, commit: str) -> None:
+        """Make every file as this commit has it: how going back is undone."""
+        if not _COMMIT.fullmatch(commit):
+            msg = f"Not a commit: {commit!r}"
+            raise DataRepoError(msg)
+        with self._open():
+            self._go_to(commit, "undo going back")
+
+    def restore(self, bundle: Path) -> None:
+        """The whole history from a bundle, on a new server: never over a history there is."""
+        with self._open():
+            if self._git("rev-list", "--count", "HEAD") != "1" or self._git("ls-files"):
+                msg = "The data repository has a history already"
+                raise DataRepoError(msg)
+            self._git("fetch", "--quiet", str(bundle.absolute()), f"+refs/heads/{_BRANCH}:refs/restored/{_BRANCH}")
+            self._git("reset", "--hard", "--quiet", f"refs/restored/{_BRANCH}")
+            self._git("update-ref", "-d", f"refs/restored/{_BRANCH}")
             self._make_folders()
+
+    def _save(self) -> str:
+        self._git("add", "--all", "--force", "--", ".")
+        self._commit(_WHOLE, "save what was not committed, before going back")
+        return self._git("rev-parse", "HEAD")
+
+    def _go_to(self, commit: str, summary: str) -> None:
+        """Every file as the commit has it, as a new commit. What no commit holds yet is committed first, never lost."""
+        self._save()
+        self._git("read-tree", "--reset", "-u", commit)
+        self._commit(_WHOLE, summary)
+        # git removes a folder with its last file
+        self._make_folders()
 
     def write_bundle(self, path: Path) -> None:
         """Write the whole history to one file, all of it or nothing. It holds what is committed only."""

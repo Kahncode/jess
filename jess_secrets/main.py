@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | healthcheck]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | expect-passkey | fetch | healthcheck]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -14,12 +14,19 @@
   (`jess_secrets.rotation`).
 - `new-vault`: a new, empty vault in the place of one that can't be opened, which is kept beside it, for
   `jess new-vault` on the host, in the same one-shot container (`jess_secrets.fresh`).
+- `expect-passkey`: the next passkey created may confirm going back to a time, for `jess setup-code` on the host
+  (`jess_secrets.passkeys`).
+- `fetch`: backups brought back from the bucket, in a one-shot container of its own, for `jess go-back` and
+  `jess restore` on the host (`jess_secrets.fetch`).
 - `healthcheck`: exit 0 when `/health` answers on the service's port, the container's health check.
 """
 
+import asyncio
+import sqlite3
 import sys
 import urllib.request
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 
@@ -34,8 +41,11 @@ from jess_secrets.settings import SecretsSettings
 from jess_secrets.store import has_encrypted_values, vault_lock
 from jess_secrets.vault import Vault
 from shared.core.logging import configure_logging, get_logger
+from shared.secrets_contract import Bucket
 
 _HEALTH_TIMEOUT_SECONDS = 3
+# Where a one-shot of `fetch` has the folder to fill
+FETCHED = Path("/fetched")
 _MAX_KIT_CHARACTERS = 64 * 1024
 
 
@@ -44,12 +54,15 @@ def main(command: str) -> int:
     if command == "healthcheck":
         return healthcheck(settings)
     # These configure no logging: the first prints the master key where logs would go
-    if command == "recovery-kit":
-        return recovery_kit(settings, sys.stdin, sys.stdout, sys.stderr)
-    if command == "rotate-key":
-        return rotate_key(settings, sys.stderr)
-    if command == "new-vault":
-        return new_vault(settings, sys.stderr)
+    unlogged: dict[str, Callable[[], int]] = {
+        "recovery-kit": lambda: recovery_kit(settings, sys.stdin, sys.stdout, sys.stderr),
+        "rotate-key": lambda: rotate_key(settings, sys.stderr),
+        "new-vault": lambda: new_vault(settings, sys.stderr),
+        "expect-passkey": lambda: expect_passkey(settings, sys.stderr),
+        "fetch": lambda: fetch(settings, FETCHED, sys.stdin, sys.stdout, sys.stderr),
+    }
+    if command in unlogged:
+        return unlogged[command]()
     configure_logging(settings)
     if command == "create-key":
         return create_key(settings)
@@ -94,6 +107,44 @@ def rotate_key(settings: SecretsSettings, err: TextIO) -> int:
 
 def new_vault(settings: SecretsSettings, err: TextIO) -> int:
     return _alone(lambda: start_again(settings.vault.file, settings.vault.key_file), err)
+
+
+def expect_passkey(settings: SecretsSettings, err: TextIO) -> int:
+    from jess_secrets.passkeys import expect  # noqa: PLC0415 - WebAuthn, for the commands that need it
+
+    try:
+        with vault_lock(settings.vault.file):
+            expect(settings.vault.file, datetime.now(UTC))
+    except (VaultError, OSError, sqlite3.Error) as error:
+        err.write(f"{_reason(error)}\n")
+        return 1
+    return 0
+
+
+def fetch(settings: SecretsSettings, to: Path, asked: TextIO, out: TextIO, err: TextIO) -> int:
+    from jess_secrets import fetch as fetching  # noqa: PLC0415 - the bucket, for the commands that need it
+    from jess_secrets.broker import new_client  # noqa: PLC0415
+    from jess_secrets.s3 import S3Error  # noqa: PLC0415
+
+    def saved() -> Bucket:
+        with vault_lock(settings.vault.file):
+            return Vault.open(settings.vault.file, read_key(settings.vault.key_file)).bucket()
+
+    async def run() -> fetching.Fetched:
+        async with new_client() as client:
+            return await fetching.fetch(fetching.Asked.model_validate_json(asked.read()), to, client, saved)
+
+    try:
+        found = asyncio.run(run())
+    except S3Error as error:
+        # S3's status and code, never the provider's words, which may quote what was sent
+        err.write(f"the bucket refused, or didn't answer: {error}\n")
+        return 1
+    except (KeyFileError, VaultError, OSError) as error:
+        err.write(f"{_reason(error)}\n")
+        return 1
+    out.write(found.model_dump_json() + "\n")
+    return 0
 
 
 def _alone(change: Callable[[], None], err: TextIO) -> int:
@@ -142,7 +193,7 @@ def serve(settings: SecretsSettings) -> int:
         if vault.state is not State.OPEN:
             log.error("The vault can't be opened: secrets runs without it", reason=vault.state)
         uvicorn.run(
-            create_app(vault, token, settings.vault.backups),
+            create_app(vault, token, settings.vault.backups, rp=settings.web.relying_party()),
             host=service.host,
             port=service.port,
             loop=UVICORN_LOOP,

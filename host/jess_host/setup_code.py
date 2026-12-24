@@ -43,12 +43,29 @@ def setup_code(root: Path, out: TextIO, err: TextIO, run: Run = _run) -> int:
         err.write(f"Couldn't get a setup code: {reason}\n")
         return 1
     address = _address(root) or "Jess"
+    if not _expected(root, run):
+        err.write("The vault doesn't answer: the passkey will sign in, but not confirm going back to a time.\n")
     out.write(
         f"Setup code: {code}\n"
         f"It works once, for 15 minutes. Open {address}, choose Use a code, and type it to create a passkey.\n"
     )
     out.flush()
     return 0
+
+
+def _expected(root: Path, run: Run) -> bool:
+    """
+    Tell `secrets` that this server asks for a passkey, so the one this code creates may confirm going back to a time.
+
+    From here and not through Jess, which could otherwise add a passkey of its own to those that confirm (D75).
+    """
+    try:
+        return (
+            run(compose(root, "exec", "-T", "secrets", "python", "-m", "jess", "secrets", "expect-passkey")).returncode
+            == 0
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return False
 
 
 def _address(root: Path) -> str | None:

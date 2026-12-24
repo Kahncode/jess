@@ -124,6 +124,43 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # `jess go-back` and `jess restore` alone run it, with the folder to fill mounted at PostgreSQL's (tech §2.8): the
+  # database as it was at a moment, from the backups, by the same PostgreSQL and wal-g (postgres/restore.sh). It writes
+  # to the backups only the new timeline that starts there. Never part of `up`, and it reaches no network
+  postgres-restore:
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    profiles: [restore]
+    entrypoint: ["sh", "/etc/jess/restore.sh"]
+    user: "999:999"
+    environment:
+      <<: *wal-g
+      HBA_FILE: /etc/jess/pg_hba.conf
+      SECRETS: /run/secrets
+    secrets:
+      - db_owner_password
+      - db_app_password
+    volumes:
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/backups/db
+        target: /srv/jess/backups/db
+        bind: {create_host_path: false}
+      - wal-g:/opt/wal-g:ro
+      - ./postgres/pg_hba.conf:/etc/jess/pg_hba.conf:ro
+      - ./postgres/restore.sh:/etc/jess/restore.sh:ro
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      wal-g: {condition: service_completed_successfully}
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+    restart: "no"
+    logging: *logging
+
   # The database's nightly full backup, and the last 7 kept (jess_backups, tech §2.8). As PostgreSQL's user, whose files
   # it reads, and through its socket: no network. A backup that fails never makes it unhealthy, which would roll an
   # update back: Jess's nightly backup says so
@@ -298,13 +335,41 @@ services:
         limits: {cpus: "0.5", memory: 256M}
     restart: "no"
 
+  # `jess go-back` alone runs it, for a moment older than the backups on this server: it brings them back from the bucket,
+  # whose key is in the vault, to the folder mounted at /fetched (jess_secrets.fetch). Never part of `up`
+  secrets-fetch:
+    <<: *jess
+    profiles: [restore]
+    command: ["secrets", "fetch"]
+    environment: *secrets-config
+    volumes:
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/vault
+        target: /srv/jess/vault
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/vault-key
+        target: /run/jess/vault-key
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [secrets-internet]
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+    restart: "no"
+
   # The vault, secure fields and the broker: every credential (tech §1.2, §6.1). The only container that
   # runs with vault/, and the key read-only. Reached by Jess on the `secrets` network with the service credential; reaches
   # the internet itself
   secrets:
     <<: *jess
     command: ["secrets"]
-    environment: *secrets-config
+    environment:
+      <<: *secrets-config
+      # The passkey that confirms going back to a time is bound to it, and is checked here (D75)
+      WEB__ADDRESS: ${JESS_ADDRESS:?set JESS_ADDRESS in config/.env}
     secrets: [secrets_token]
     volumes:
       - type: bind

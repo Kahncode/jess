@@ -1,15 +1,18 @@
 """Jess itself: its user and folders, the verified image, its files, the stack, and the app on the tailnet."""
 
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from jess_host.install import host_tools, layout, release, stack, tailnet
+from jess_host.go_back import unit
+from jess_host.install import host_tools, layout, release, release_note, stack, tailnet
 from jess_host.install.actions import describe
 from jess_host.install.machine import InstallError
 from jess_host.install.review import review
 from jess_host.install.server import Facts, Tool
 from jess_host.install.ssh import Exposure, ssh_state
 from jess_host.update import timer
+from jess_host.update.state import timestamp
 
 if TYPE_CHECKING:
     from jess_host.install.run import Session
@@ -18,12 +21,21 @@ DEFAULT_APP_PORT = "8080"
 
 
 def install_jess(session: Session, address: str) -> None:
+    options = session.options
+    session.say(f"Installing Jess {options.version} in {options.root}.")
+    place(session, address, f"Install Jess {options.version}?")
+    if session.changes or not stack.running(session.machine, options.root):
+        session.apply([stack.start(options.root)])
+    open_to_tailnet(session)
+
+
+def place(session: Session, address: str, question: str) -> None:
+    """All that Jess needs to start: its user, folders and secrets, the verified image, its files and host tools."""
     options, machine, root = session.options, session.machine, session.options.root
-    session.say(f"Installing Jess {options.version} in {root}.")
     first = layout.changes(machine, root)
     for line in describe(first):
         session.say(line)
-    if not session.asker.confirm(f"Install Jess {options.version}?"):
+    if not session.asker.confirm(question):
         msg = "You chose not to install Jess"
         raise InstallError(msg)
     session.apply(first)
@@ -33,12 +45,17 @@ def install_jess(session: Session, address: str) -> None:
     with release.image_files(machine, image) as files:
         session.apply(stack.files(machine, root, files / "deploy"))
         session.apply(layout.env_file(machine, root, _env(layout.ids(machine), root, image, address)))
+        session.apply(release_note.actions(machine, root, options.version, timestamp(time.time())))
         session.apply(host_tools.install(machine, options.version, files))
     session.apply(host_tools.link(machine, options.version))
-    if session.changes or not stack.running(machine, root):
-        session.apply([stack.start(root)])
+
+
+def open_to_tailnet(session: Session) -> None:
+    """Once Jess runs: the app on the tailnet, and what systemd runs for it."""
+    machine, root = session.machine, session.options.root
     _serve(session)
     session.apply(timer.actions(machine, root, layout.env_values(machine, root).get(timer.SETTING)))
+    session.apply(unit.actions(machine, root))
 
 
 def address(facts: Facts) -> str:
@@ -84,23 +101,32 @@ def _app_port(session: Session) -> int:
 
 
 def finish(session: Session, facts: Facts) -> int:
+    checked = self_check(session)
+    if not session.changes:
+        session.say(f"\nNothing changed: Jess {session.options.version} was already installed as it should be.")
+    session.say(f"\nJess is at {address(facts)}, from your devices on the tailnet.")
+    code = setup_code(session)
+    return 0 if checked and code else 1
+
+
+def self_check(session: Session) -> bool:
     session.say("\nThe security self-check:")
     checked = session.machine.run(
         [str(host_tools.COMMAND), "doctor", "--security", "--root", str(session.options.root)], interactive=True
     )
-    if not session.changes:
-        session.say(f"\nNothing changed: Jess {session.options.version} was already installed as it should be.")
-    session.say(f"\nJess is at {address(facts)}, from your devices on the tailnet.")
+    if checked.code != 0:
+        session.say("The self-check found a failure: fix it as it says, then run `sudo jess doctor --security`.")
+    return checked.code == 0
+
+
+def setup_code(session: Session) -> bool:
     # Printed by the command straight to the terminal: the installer never holds the code
     code = session.machine.run(
         [str(host_tools.COMMAND), "setup-code", "--root", str(session.options.root)], interactive=True
     )
     if code.code != 0:
         session.say("No setup code: run `sudo jess setup-code` once Jess runs.")
-    if checked.code != 0:
-        session.say("The self-check found a failure: fix it as it says, then run `sudo jess doctor --security`.")
-        return 1
-    return 0 if code.code == 0 else 1
+    return code.code == 0
 
 
 def dry_run(session: Session, facts: Facts) -> int:
@@ -139,7 +165,7 @@ def _dry_image(session: Session, facts: Facts) -> list[str]:
         f"  - Install the host tools {options.version} in {host_tools.HOST_TOOLS / options.version}, if they aren't",
         "  - Start Jess, unless it already runs as it should",
         "  - Serve the app over HTTPS on the tailnet, unless it already is",
-        "  - Write and turn on the updater's systemd service and timer, unless they already are",
+        "  - Write and turn on the systemd units of the updater and of going back to a time, unless they already are",
     ]
     if facts.docker is not Tool.WORKS or not facts.tailscale.signed_in:
         return pending
@@ -153,5 +179,6 @@ def _dry_image(session: Session, facts: Facts) -> list[str]:
         and stack.running(machine, root)
         and tailnet.read_serve(machine).configured
         and not timer.actions(machine, root, layout.env_values(machine, root).get(timer.SETTING))
+        and not unit.actions(machine, root)
     )
     return [] if installed else pending

@@ -206,7 +206,7 @@ def test_secrets_started_during_a_rotation_opens_the_vault_with_the_key_file_it_
         at_the_lock.set()
         return store.vault_lock(path)
 
-    def create_app(vault: Vault, _token: object, _backups: Path) -> None:
+    def create_app(vault: Vault, _token: object, _backups: Path, *, rp: object) -> None:  # noqa: ARG001
         served.append(vault.state)
 
     monkeypatch.setattr(main, "vault_lock", lock)

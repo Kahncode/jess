@@ -63,7 +63,7 @@ class FakeInstance:
         self.pulled |= {self.configured}
         self.folders |= self.registry[self.configured].layout
 
-    def _step(self, name: str) -> None:
+    def step(self, name: str) -> None:
         self.calls += 1
         self.trace.append((name, str(self.database["pause"])))
         if self.kill_at is not None and self.calls == self.kill_at:
@@ -82,27 +82,27 @@ class FakeInstance:
 
     def tags(self, repository: str) -> list[str]:
         assert repository == REPOSITORY
-        self._step("tags")
+        self.step("tags")
         return [*self.registry, "latest", "1.0.0-rc.1"]
 
     def pull(self, repository: str, version: str) -> Release:
-        self._step("pull")
+        self.step("pull")
         self.pulled.add(version)
         return Release(version, f"{repository}@{self.registry[version].digest}")
 
     def verify(self, target: Release) -> None:
-        self._step("verify")
+        self.step("verify")
         if not self.registry[target.version].signed:
             msg = "no matching signatures"
             raise UpdateError(msg)
 
     def stage(self, target: Release) -> None:
-        self._step("stage")
+        self.step("stage")
         (self.root / "updates" / "releases" / target.version).mkdir(parents=True, exist_ok=True)
         self.tools.add(target.version)
 
     def notes(self, target: Release) -> str:
-        self._step("notes")
+        self.step("notes")
         return self.registry[target.version].notes
 
     def disk(self) -> Disk:
@@ -114,14 +114,14 @@ class FakeInstance:
         return fixed
 
     def apply_layout(self, version: str) -> list[str]:
-        self._step("apply_layout")
+        self.step("apply_layout")
         assert version in self.tools
         before = dict(self.folders)
         self.folders |= self.registry[version].layout
         return [f"Create {name}" for name, mode in self.folders.items() if before.get(name) != mode]
 
     def doctor(self, version: str) -> dict[str, str]:
-        self._step("doctor")
+        self.step("doctor")
         if version not in self.tools:
             msg = f"no host tools {version}"
             raise UpdateError(msg)
@@ -135,34 +135,34 @@ class FakeInstance:
         return PauseStatus(Pause(str(self.database["pause"])), running)
 
     def drain(self) -> None:
-        self._step("drain")
+        self.step("drain")
         self._api()
         if self.database["pause"] == "none":
             self.database["pause"] = "draining"
 
     def interrupt(self) -> int:
-        self._step("interrupt")
+        self.step("interrupt")
         self.jobs_until = self.clock
         return 2
 
     def read_only(self) -> None:
-        self._step("read_only")
+        self.step("read_only")
         self._api()
         self.database["pause"] = "read_only"
 
     def resume(self) -> None:
-        self._step("resume")
+        self.step("resume")
         self._api()
         self.database["pause"] = "none"
 
     # Updates that ask first, and the results
     def update_mode(self) -> Mode:
-        self._step("update_mode")
+        self.step("update_mode")
         self._api()
         return self.mode
 
     def offer(self, target: Release, running: str, notes: str) -> None:
-        self._step("offer")
+        self.step("offer")
         self._api()
         assert running == self.configured
         assert notes
@@ -170,23 +170,23 @@ class FakeInstance:
             self.offered.append(target.image)
 
     def answer(self, target: Release) -> Answer | None:
-        self._step("answer")
+        self.step("answer")
         self._api()
         assert target.image in self.offered
         return self.answers.get(target.image)
 
     def report(self, result: dict[str, str | None]) -> None:
-        self._step("report")
+        self.step("report")
         self._api()
         self.reported.setdefault(str(result["id"]), result)
 
     # The snapshot
     def dump_database(self, path: Path) -> None:
-        self._step("dump_database")
+        self.step("dump_database")
         path.write_text("not a dump" if self.corrupt_dump else json.dumps(self.database), encoding="utf-8")
 
     def check_dump(self, path: Path) -> None:
-        self._step("check_dump")
+        self.step("check_dump")
         try:
             json.loads(path.read_text(encoding="utf-8"))
         except ValueError as error:
@@ -194,31 +194,31 @@ class FakeInstance:
             raise UpdateError(msg) from error
 
     def copy_config(self, folder: Path) -> None:
-        self._step("copy_config")
+        self.step("copy_config")
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "release").write_text(self.configured, encoding="utf-8")
 
     def copy_vault(self, folder: Path) -> None:
-        self._step("copy_vault")
+        self.step("copy_vault")
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "vault.db").write_text(self.vault, encoding="utf-8")
 
     # The stack
     def install_release(self, target: Release) -> None:
-        self._step("install_release")
+        self.step("install_release")
         self.configured = target.version
 
     def restore_config(self, folder: Path) -> None:
-        self._step("restore_config")
+        self.step("restore_config")
         self.configured = (folder / "release").read_text(encoding="utf-8")
 
     def restore_vault(self, folder: Path) -> None:
-        self._step("restore_vault")
+        self.step("restore_vault")
         assert self.running is None, "the vault is restored while Jess is stopped"
         self.vault = (folder / "vault.db").read_text(encoding="utf-8")
 
     def start(self) -> None:
-        self._step("start")
+        self.step("start")
         self.database_up, self.booting = True, 0
         image, schema = self.registry[self.configured], str(self.database["schema"])
         if _key(schema) > _key(image.version) and self.registry[schema].breaks_previous:
@@ -236,17 +236,17 @@ class FakeInstance:
             raise UpdateError(msg)
 
     def start_database(self) -> None:
-        self._step("start_database")
+        self.step("start_database")
         self.database_up = True
 
     def restore_database(self, path: Path) -> None:
-        self._step("restore_database")
+        self.step("restore_database")
         assert self.database_up
         assert self.running is None, "the database is restored while Jess is stopped"
         self.database = json.loads(path.read_text(encoding="utf-8"))
 
     def stop(self) -> None:
-        self._step("stop")
+        self.step("stop")
         self.running = None
         self.database_up = False
 
@@ -261,7 +261,7 @@ class FakeInstance:
         return Health(self.running, ready=ready, seconds_since_tick=0.0 if ready else None)
 
     def link_tools(self, version: str) -> None:
-        self._step("link_tools")
+        self.step("link_tools")
         assert version in self.tools
         self.link = version
 
@@ -272,21 +272,21 @@ class FakeInstance:
         ]
 
     def remove_image(self, reference: str) -> None:
-        self._step("remove_image")
+        self.step("remove_image")
         self.pulled.discard(reference.rpartition(":")[2])
 
     def tool_versions(self) -> list[str]:
         return sorted(self.tools)
 
     def remove_tools(self, version: str) -> None:
-        self._step("remove_tools")
+        self.step("remove_tools")
         self.tools.discard(version)
 
     def remove_staged(self, version: str) -> None:
         shutil.rmtree(self.root / "updates" / "releases" / version)
 
     def remove_snapshot(self, name: str) -> None:
-        self._step("remove_snapshot")
+        self.step("remove_snapshot")
         shutil.rmtree(self.root / "updates" / "snapshots" / name, ignore_errors=True)
 
     # Time and the journal

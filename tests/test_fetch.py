@@ -1,0 +1,134 @@
+"""Backups fetched back from the bucket (tech §2.8), as `python -m jess secrets fetch` does for the host tools."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import UUID
+
+import httpx2
+import pytest
+
+from jess_secrets.crypto import new_key
+from jess_secrets.fetch import Asked, Fetched, NothingToFetchError, fetch
+from jess_secrets.key_file import read_key
+from jess_secrets.vault import Vault
+from shared.secrets_contract import Kind
+from tests.fake_bucket import BUCKET, FakeBucket
+from tests.secrets_service import details
+
+DAY = datetime(2026, 12, 20, 2, 0, tzinfo=UTC)
+SEGMENT = 16 * 1024 * 1024
+FIRST, SECOND, OTHER_LINE = (
+    "base_000000010000000000000002",
+    "base_000000010000000000000006",
+    "base_000000020000000000000008",
+)
+
+
+def _full(bucket: FakeBucket, name: str, ended: datetime, last_segment: int, *, copied: timedelta) -> None:
+    folder = f"jess/db/basebackups_005/{name}"
+    ending = {"FinishTime": ended.isoformat(), "FinishLSN": last_segment * SEGMENT + 80}
+    bucket.objects[f"{folder}/tar_partitions/part_1.tar.zst"] = name.encode()
+    bucket.objects[f"{folder}_backup_stop_sentinel.json"] = json.dumps(ending).encode()
+    bucket.written[f"{folder}_backup_stop_sentinel.json"] = ended + copied
+
+
+@pytest.fixture
+def bucket() -> FakeBucket:
+    """Two nights on one timeline, the second copied hours late, and one on the timeline going back started."""
+    bucket = FakeBucket()
+    _full(bucket, FIRST, DAY, 2, copied=timedelta(minutes=5))
+    _full(bucket, SECOND, DAY + timedelta(days=1), 6, copied=timedelta(hours=9))
+    _full(bucket, OTHER_LINE, DAY + timedelta(days=2), 8, copied=timedelta(minutes=5))
+    for number in range(1, 9):
+        bucket.objects[f"jess/db/wal_005/0000000100000000{number:08X}.zst"] = b"changes"
+    bucket.objects["jess/db/wal_005/000000020000000000000008.zst"] = b"changes"
+    bucket.objects["jess/db/wal_005/00000002.history.zst"] = b"history"
+    bucket.objects["jess/db/../../escaped"] = b"no"
+    return bucket
+
+
+async def _fetch(bucket: FakeBucket, to: Path, asked: Asked) -> Fetched:
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(bucket)) as client:
+        return await fetch(asked, to, client, lambda: BUCKET)
+
+
+def _changes(to: Path) -> list[str]:
+    return sorted(path.name.removesuffix(".zst") for path in (to / "db" / "wal_005").iterdir())
+
+
+@pytest.mark.parametrize(
+    ("after", "backup", "changes"),
+    [
+        (timedelta(hours=10), FIRST, [2, 3, 4, 5, 6]),
+        # Ended before that moment, though it reached the bucket after it
+        (timedelta(days=1, hours=2), SECOND, [6, 7, 8]),
+    ],
+)
+async def test_a_moment_gets_the_full_backup_before_it_and_the_changes_up_to_the_next(
+    bucket: FakeBucket, tmp_path: Path, after: timedelta, backup: str, changes: list[int]
+) -> None:
+    to = tmp_path / "fetched é"
+
+    fetched = await _fetch(bucket, to, Asked(until=DAY + after))
+
+    assert fetched.backup == backup
+    segments = [f"0000000100000000{number:08X}" for number in changes]
+    # Every timeline's history too: the next one must not take the name of one before
+    assert _changes(to) == sorted([*segments, "00000002.history"])
+    assert [path.name for path in to.rglob("part_1.tar.zst")] == ["part_1.tar.zst"]
+    assert not (tmp_path / "escaped").exists()
+
+
+async def test_a_moment_before_every_full_backup_fetches_nothing(bucket: FakeBucket, tmp_path: Path) -> None:
+    with pytest.raises(NothingToFetchError):
+        await _fetch(bucket, tmp_path, Asked(until=DAY - timedelta(minutes=1)))
+
+
+def _lost_server(bucket: FakeBucket, folder: Path) -> tuple[str, bytes]:
+    """What a server left in its bucket, with a second snapshot of its vault that night. Its kit and its key."""
+    key = new_key()
+    vault = Vault.open(folder / "vault.db", key)
+    bucket_key = details("backups", Kind.BUCKET_KEY, allowed_hosts=[BUCKET.address])
+    vault.store(user=UUID(int=1), details=bucket_key, value=BUCKET.model_dump_json())
+    snapshot = folder / "snapshot.db"
+    vault.write_snapshot(snapshot)
+    night = "jess/vault/vault-2026-12-22.db"
+    bucket.objects[night] = b"the first of the night"
+    bucket.objects[f"{night}.{'a' * 32}"] = snapshot.read_bytes()
+    bucket.written[f"{night}.{'a' * 32}"] = DAY + timedelta(days=3)
+    bucket.objects["jess/data/data-2026-12-22.bundle"] = b"files"
+    bucket.objects["jess/release.json"] = b'{"version": "0.4.0"}'
+    return vault.write_kit(""), key
+
+
+async def test_a_new_server_gets_the_newest_of_everything_with_its_kit(bucket: FakeBucket, tmp_path: Path) -> None:
+    kit, key = _lost_server(bucket, tmp_path)
+    to = tmp_path / "fetched é"
+    to.mkdir()
+
+    release = await _fetch(bucket, to, Asked(kit=kit, release_only=True))
+    fetched = await _fetch(bucket, to, Asked(kit=kit))
+
+    assert release.release == {"version": "0.4.0"}
+    assert fetched.backup == OTHER_LINE
+    assert _changes(to) == ["00000002.history", "000000020000000000000008"]
+    assert Vault.open(to / "vault.db", read_key(to / "master.key")).bucket() == BUCKET
+    assert read_key(to / "master.key") == key
+    assert (to / "data.bundle").read_bytes() == b"files"
+
+
+async def test_a_kit_that_is_old_or_cut_short_is_refused_before_anything_is_used(
+    bucket: FakeBucket, tmp_path: Path
+) -> None:
+    kit, _ = _lost_server(bucket, tmp_path)
+    old = kit.replace(_line(kit), f"Vault key: {'A' * 43}=")
+
+    with pytest.raises(NothingToFetchError, match="newest recovery kit"):
+        await _fetch(bucket, tmp_path / "old", Asked(kit=old))
+    with pytest.raises(NothingToFetchError, match="whole recovery kit"):
+        await _fetch(bucket, tmp_path / "cut", Asked(kit="\n".join(kit.splitlines()[:-1])))
+
+
+def _line(kit: str) -> str:
+    return next(line for line in kit.splitlines() if line.startswith("Vault key: "))

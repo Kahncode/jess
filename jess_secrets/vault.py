@@ -21,10 +21,16 @@ from uuid import UUID, uuid7
 from pydantic import AwareDatetime
 
 from jess_secrets import events, kit
-from jess_secrets.crypto import UnsealError, key_check_data, seal, secret_data, unseal
-from jess_secrets.errors import SecretHeldError, State, VaultClosedError, VaultError, WrongConnectionError
+from jess_secrets.crypto import seal, secret_data
+from jess_secrets.errors import (
+    SecretHeldError,
+    SecretNotFoundError,
+    State,
+    VaultClosedError,
+    WrongConnectionError,
+)
+from jess_secrets.key_check import check_key
 from jess_secrets.store import (
-    SCHEMA,
     VAULT_VERSION,
     Secret,
     all_rows,
@@ -36,6 +42,7 @@ from jess_secrets.store import (
 )
 from shared.secrets_contract import (
     Added,
+    Bucket,
     Happened,
     Held,
     Kind,
@@ -46,8 +53,6 @@ from shared.secrets_contract import (
     SecretEvent,
     Used,
 )
-
-KEY_CHECK = b"the jess vault key"
 
 
 class Vault:
@@ -62,7 +67,7 @@ class Vault:
         if key is None:
             return cls(path, None, State.KEY_MISSING)
         try:
-            state = _check_key(path, key)
+            state = check_key(path, key)
         except sqlite3.DatabaseError, OSError:
             # OSError: a symlink, a folder or a file this user can't read and write in the vault's place
             state = State.DAMAGED
@@ -187,9 +192,15 @@ class Vault:
         """The kit itself, master key included: for `python -m jess secrets recovery-kit` alone, never for a route."""
         key = self._open_key()
         with transaction(self.path) as db:
-            buckets = [row for row in all_rows(db) if row.kind == Kind.BUCKET_KEY]
-            bucket = kit.bucket_of(buckets[-1].unsealed(key).value) if buckets else None
-            return kit.write(db, key, bucket, last, now_text())
+            return kit.write(db, key, _bucket(db, key), last, now_text())
+
+    def bucket(self) -> Bucket:
+        """The backup bucket, its key included: for `python -m jess secrets fetch` alone, never for a route."""
+        key = self._open_key()
+        with transaction(self.path) as db:
+            if (bucket := _bucket(db, key)) is None:
+                raise SecretNotFoundError
+        return bucket
 
     def check_open(self) -> None:
         self._open_key()
@@ -205,6 +216,11 @@ class Vault:
         return self._key
 
 
+def _bucket(db: sqlite3.Connection, key: bytes) -> Bucket | None:
+    buckets = [row for row in all_rows(db) if row.kind == Kind.BUCKET_KEY]
+    return kit.bucket_of(buckets[-1].unsealed(key).value) if buckets else None
+
+
 def _delete(db: sqlite3.Connection, secret_id: UUID, user: UUID, now: str) -> str:
     """Delete a secret of the user's. Its kind."""
     row = owned_row(db, secret_id, user)
@@ -217,81 +233,3 @@ def _kit_follows(db: sqlite3.Connection, kind: str, now: str) -> None:
     """The kit holds the bucket's key: a change of it makes a new version."""
     if kind == Kind.BUCKET_KEY:
         kit.changed(db, now)
-
-
-def _check_key(path: Path, key: bytes) -> State:
-    with transaction(path, create=True) as db:
-        for statement in SCHEMA:
-            db.execute(statement)
-        meta = _meta(db)
-        if not meta and db.execute("SELECT count(*) FROM secrets").fetchone()[0] == 0:
-            db.execute("INSERT INTO meta VALUES ('version', ?)", (str(VAULT_VERSION),))
-            _write_key_check(db, key, "key_check")
-            meta = _meta(db)
-        if meta.get("version") != str(VAULT_VERSION):
-            return State.DAMAGED
-        state = _state_of(meta, key, "key_check")
-        if state is State.OPEN:
-            _drop_rotation(db)
-        elif _state_of(meta, key, "next_key_check") is State.OPEN:
-            state = _finish_rotation(db)
-        if state is State.OPEN:
-            kit.start(db, now_text())
-        if state is State.WRONG_KEY and _decrypts_a_secret(db, key):
-            # A key that still decrypts a secret is the right one: the key check itself is damaged
-            return State.DAMAGED
-        return state
-
-
-def _meta(db: sqlite3.Connection) -> dict[str, bytes]:
-    return dict(db.execute("SELECT name, value FROM meta").fetchall())
-
-
-def _state_of(meta: dict[str, bytes], key: bytes, name: str) -> State:
-    if name not in meta or f"{name}_nonce" not in meta:
-        return State.DAMAGED
-    try:
-        checked = unseal(key, meta[f"{name}_nonce"], meta[name], key_check_data(VAULT_VERSION))
-    except UnsealError:
-        return State.WRONG_KEY
-    return State.OPEN if checked == KEY_CHECK else State.DAMAGED
-
-
-def _write_key_check(db: sqlite3.Connection, key: bytes, name: str) -> None:
-    nonce, ciphertext = seal(key, KEY_CHECK, key_check_data(VAULT_VERSION))
-    db.executemany("INSERT INTO meta VALUES (?, ?)", [(f"{name}_nonce", nonce), (name, ciphertext)])
-
-
-def prepare_key_check(db: sqlite3.Connection, key: bytes) -> None:
-    """The next key's own check, which tells that a rotation got as far as its key file (`jess_secrets.rotation`)."""
-    _write_key_check(db, key, "next_key_check")
-
-
-def _drop_rotation(db: sqlite3.Connection) -> None:
-    """The old key is still the vault's: what a rotation prepared is of no use."""
-    db.execute("DELETE FROM rotation")
-    db.execute("DELETE FROM meta WHERE name IN ('next_key_check', 'next_key_check_nonce')")
-
-
-def _finish_rotation(db: sqlite3.Connection) -> State:
-    """The new key's file is in place: its ciphertexts come into use, all of them or none."""
-    db.execute(
-        "UPDATE secrets SET (nonce, ciphertext) = (SELECT nonce, ciphertext FROM rotation WHERE rotation.id = secrets.id)"
-    )
-    db.execute("DELETE FROM meta WHERE name IN ('key_check', 'key_check_nonce')")
-    db.execute("UPDATE meta SET name = substr(name, 6) WHERE name IN ('next_key_check', 'next_key_check_nonce')")
-    _drop_rotation(db)
-    kit.start(db, now_text())
-    kit.changed(db, now_text())
-    return State.OPEN
-
-
-def _decrypts_a_secret(db: sqlite3.Connection, key: bytes) -> bool:
-    for (secret_id,) in db.execute("SELECT id FROM secrets").fetchall():
-        try:
-            row = read_row(db, UUID(secret_id))
-            unseal(key, row.nonce, row.ciphertext, row.associated())
-        except UnsealError, VaultError, ValueError, TypeError, AttributeError:
-            continue
-        return True
-    return False

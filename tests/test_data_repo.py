@@ -52,6 +52,35 @@ def _write(repo: DataRepo, files: dict[str, bytes]) -> None:
         path.write_bytes(content)
 
 
+def test_going_back_is_undone_from_the_commit_saved_before_it(repo: DataRepo, clock: Clock) -> None:
+    _write(repo, {"brain/people.md": b"Someone"})
+    repo.commit(Area.BRAIN, "add people")
+    clock.now += timedelta(hours=1)
+    _write(repo, {"brain/people.md": b"Someone else", "files/draft.txt": b"Not committed"})
+
+    left = repo.save()
+    repo.go_back(START)
+    assert _files(repo.root) == {"brain/people.md": b"Someone"}
+    repo.return_to(left)
+
+    assert _files(repo.root) == {"brain/people.md": b"Someone else", "files/draft.txt": b"Not committed"}
+
+
+def test_a_bundle_brings_the_whole_history_back_but_never_over_another(repo: DataRepo, tmp_path: Path) -> None:
+    _write(repo, {"brain/people.md": b"Someone"})
+    repo.commit(Area.BRAIN, "add people")
+    bundle = tmp_path / "data é.bundle"
+    repo.write_bundle(bundle)
+    new = DataRepo(tmp_path / "new sérver")
+    new.root.mkdir()
+
+    new.restore(bundle)
+
+    assert (_files(new.root), _log(new.root)) == (_files(repo.root), _log(repo.root))
+    with pytest.raises(DataRepoError):
+        new.restore(bundle)
+
+
 def test_a_commit_holds_its_area_alone(repo: DataRepo) -> None:
     repo.create()  # a later start changes nothing
     _write(repo, {"skills/triage/SKILL.md": b"Sort", "brain/people.md": b"Someone"})

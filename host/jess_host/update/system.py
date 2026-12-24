@@ -10,13 +10,14 @@ from pathlib import Path
 from typing import TextIO
 
 from jess_host.image_signature import verify_image
-from jess_host.install import host_tools, layout, release, stack
+from jess_host.install import host_tools, layout, release, release_note, stack
 from jess_host.install.actions import Action, apply_all
 from jess_host.install.machine import InstallError
 from jess_host.install.system import SystemMachine
 from jess_host.update import api, config_folder, database, folders, registry, vault_file
 from jess_host.update.context import updates_folder
 from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
+from jess_host.update.state import timestamp
 
 PROJECT = "jess"
 VERSION_LABEL = "org.opencontainers.image.version"
@@ -182,6 +183,7 @@ class SystemInstance:
             [
                 *stack.files(self.machine, self._root, deploy),
                 *layout.env_file(self.machine, self._root, {"JESS_IMAGE": target.image}),
+                *release_note.actions(self.machine, self._root, target.version, timestamp(self.now())),
             ]
         )
 

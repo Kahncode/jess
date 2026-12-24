@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api import idempotency
 from jess.commands import COMMANDS, Actor, execute, undo
+from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
@@ -31,6 +32,7 @@ from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user
 from jess.jobs import defer, job
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
+from shared.approval_contract import Action
 from tests.conftest import ScratchDatabase, signed_in_token
 from tests.secrets_service import FakeVault, added, used
 
@@ -82,6 +84,8 @@ async def fill(session: AsyncSession) -> None:
             id=uuid.uuid7(), outcome="updated", version="0.2.0", from_version="0.1.0", happened_at=happened_at
         ),
     )
+    undone = ReportedGoBack(id=uuid.uuid7(), action=Action.UNDO, outcome="done", happened_at=happened_at)
+    await record_going_back(session, undone)
 
 
 async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:

@@ -32,7 +32,7 @@ def test_only_jess_reaches_postgres(services: dict[str, dict[str, Any]]) -> None
 
 def test_the_api_and_the_worker_never_get_the_owners_password(services: dict[str, dict[str, Any]]) -> None:
     getters = {name for name, service in services.items() if "db_owner_password" in service.get("secrets", [])}
-    assert getters == {"postgres", "migrate"}
+    assert getters == {"postgres", "postgres-restore", "migrate"}
 
 
 def test_every_folder_and_secret_it_mounts_is_in_the_host_tools_layout(services: dict[str, dict[str, Any]]) -> None:
@@ -58,11 +58,13 @@ def test_only_secrets_mounts_the_vault_and_its_key(services: dict[str, dict[str,
         "secrets-key": {("vault", True), ("config/vault-key", False)},
         "secrets": {("vault", False), ("config/vault-key", True), ("backups", True), ("backups/vault", False)},
         "secrets-rotate": {("vault", False), ("config/vault-key", False)},
+        "secrets-fetch": {("vault", False), ("config/vault-key", True)},
     }
     for one_shot in ("secrets-key", "secrets-rotate"):
         assert "networks" not in services[one_shot]
         assert services[one_shot]["network_mode"] == "none"
-    assert services["secrets-rotate"]["profiles"]  # never started with the stack
+    for asked_for in ("secrets-rotate", "secrets-fetch", "postgres-restore"):
+        assert services[asked_for]["profiles"]  # never started with the stack
     assert services["secrets"]["networks"] == ["secrets", "secrets-internet"]
 
 
@@ -75,10 +77,15 @@ def test_the_database_s_backups_are_made_with_no_network_and_never_written_by_je
         for mount in _mounts(service)
         if mount["source"].endswith(("/backups/db", "/backups")) and not mount.get("read_only")
     }
-    assert writers == {"postgres", "backups"}
-    assert (services["backups"]["network_mode"], services["wal-g"]["network_mode"]) == ("none", "none")
+    assert writers == {"postgres", "postgres-restore", "backups"}
+    for offline in ("backups", "wal-g", "postgres-restore"):
+        assert services[offline]["network_mode"] == "none"
     [files] = [mount for mount in _mounts(services["backups"]) if mount["source"].endswith("}/db")]
     assert files["read_only"]
+
+
+def test_the_restored_database_runs_on_the_same_postgresql(services: dict[str, dict[str, Any]]) -> None:
+    assert services["postgres-restore"]["image"] == services["postgres"]["image"]
 
 
 def test_the_service_credential_goes_to_jess_and_secrets_only(services: dict[str, dict[str, Any]]) -> None:

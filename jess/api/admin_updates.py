@@ -7,6 +7,8 @@ The admin API's routes for updates that ask first (tech §1.10), behind the same
 - `GET /admin/updates/offers/{version}?image=…`: the answer to that offer: `install`, `skip`, or none yet.
 - `POST /admin/updates/results`: what an update did, recorded once by its id: a line in Activity and the history.
 
+- `POST /admin/going-back/results`: what going back to a time did (tech §2.8), recorded in the same way.
+
 They act for the instance's one user, as no sign-in session can here: the token is what gives it. Before that user
 exists, the mode is the default and the others answer 409.
 """
@@ -20,6 +22,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, execute
+from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.settings import UpdateMode, read_settings
 from jess.commands.updates.offers import Image, OfferUpdate, OfferView, UpdateAnswer, Version, read_answer
 from jess.commands.updates.results import ReportedResult, record_result
@@ -27,6 +30,7 @@ from jess.db.database import Database
 from jess.db.user import act_for_instance_user
 
 router = APIRouter(prefix="/admin/updates", tags=["admin"])
+going_back_router = APIRouter(prefix="/admin/going-back", tags=["admin"])
 _NO_USER: dict[int | str, dict[str, Any]] = {HTTPStatus.CONFLICT: {"description": "Jess has no user yet"}}
 
 
@@ -83,3 +87,9 @@ async def answer(session: UserSession, version: Version, image: Annotated[Image,
 async def result(session: UserSession, body: ReportedResult) -> Recorded:
     await _require_user(session)
     return Recorded(recorded=await record_result(session, body))
+
+
+@going_back_router.post("/results", responses=_NO_USER)
+async def going_back_result(session: UserSession, body: ReportedGoBack) -> Recorded:
+    await _require_user(session)
+    return Recorded(recorded=await record_going_back(session, body))

@@ -31,7 +31,10 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS recovery_kit (
 )"""
 # No vowels, so no words, and no letter that reads as another
 _LETTERS = "BCDFGHJKMNPQRSTVWXZ"
+_FIRST_LINE = "Jess recovery kit"
 _CODE_LINE = "Check code: "
+_KEY = "Vault key"
+_BUCKET = {"Bucket address": "address", "Bucket name": "name", "Bucket key ID": "key_id", "Bucket key": "key"}
 
 
 class WrongCodeError(VaultError):
@@ -96,17 +99,12 @@ def _hash(version: int, code: str) -> str:
 
 
 def _text(kit: RecoveryKit, key: bytes, bucket: Bucket | None, code: str) -> str:
-    held = [("Vault key", base64.b64encode(key).decode())]
+    held = [(_KEY, base64.b64encode(key).decode())]
     if bucket is not None:
-        held += [
-            ("Bucket address", bucket.address),
-            ("Bucket name", bucket.name),
-            ("Bucket key ID", bucket.key_id),
-            ("Bucket key", bucket.key),
-        ]
+        held += [(name, getattr(bucket, part)) for name, part in _BUCKET.items()]
     return "\n".join(
         [
-            "Jess recovery kit",
+            _FIRST_LINE,
             f"Version {kit.version}, from {kit.made_at.astimezone(UTC):%d/%m/%Y}",
             "",
             "Keep this in your password manager. With your backups, it brings Jess back on a new server,",
@@ -118,3 +116,19 @@ def _text(kit: RecoveryKit, key: bytes, bucket: Bucket | None, code: str) -> str
             "",
         ]
     )
+
+
+def read_text(text: str) -> tuple[bytes, Bucket | None] | None:
+    """The master key, as written, and the bucket of a kit; None when it isn't a whole one. Spaces around lines go."""
+    lines = [line.strip() for line in text.strip().splitlines()]
+    if not lines or lines[0] != _FIRST_LINE or not lines[-1].startswith(_CODE_LINE.strip()):
+        return None
+    held = dict(line.split(": ", 1) for line in lines if ": " in line)
+    if _KEY not in held:
+        return None
+    if not _BUCKET.keys() & held.keys():
+        return held[_KEY].encode(), None
+    try:
+        return held[_KEY].encode(), Bucket.model_validate({part: held.get(name) for name, part in _BUCKET.items()})
+    except ValidationError:
+        return None

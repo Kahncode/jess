@@ -226,6 +226,8 @@ class BucketView(Data):
     copying: bool
     # The last copy's, None once one worked
     problem: CopyProblem | None
+    # The oldest moment the database can go back to with what is there; None: no full backup reached it yet
+    since: AwareDatetime | None
 
 
 class RecoveryKit(Data):

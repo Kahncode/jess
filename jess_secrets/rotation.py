@@ -17,9 +17,10 @@ from pathlib import Path
 
 from jess_secrets.crypto import new_key, seal
 from jess_secrets.errors import State, VaultClosedError
+from jess_secrets.key_check import prepare_key_check
 from jess_secrets.key_file import read_key, replace_key
 from jess_secrets.store import all_rows, transaction, vault_lock
-from jess_secrets.vault import Vault, prepare_key_check
+from jess_secrets.vault import Vault
 
 
 def rotate(vault_file: Path, key_file: Path) -> None:
