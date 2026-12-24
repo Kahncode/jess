@@ -224,7 +224,7 @@ A journey costs seconds each night: write one for a milestone's main flow, and l
 
 A journey that fails leaves its trace, its screenshot and the containers' logs in `web/test-results/`, and a report in `web/playwright-report/`; the workflow keeps them as `failed-journeys`. Open a trace with `pnpm --dir web exec playwright show-trace <trace.zip>`. Nothing is tried again: a journey that fails once is fixed at its cause.
 
-**The fake Google** (`tests/fake_google/`) answers the sign-in, the tokens, the calendar list, events (pages, sync tokens and their 410, etags, writes) and contacts. A new call to Google is added there with the rule Google applies to it, checked in `tests/test_fake_google.py`: a fake that forgives more than Google hides the bug. It doesn't expand repeating events: a journey gives each time as an event, with `recurringEventId`. `secrets` uses it only where `app_environment` is `test` ([as built](../as-built/stack.md#end-to-end-stack)).
+**The fake Google** (`tests/fake_google/`) answers the sign-in, the tokens, the calendar list, events (pages, sync tokens and their 410, etags, writes), contacts and their search, and Google Maps. A new call to Google is added there with the rule Google applies to it, checked in `tests/test_fake_google.py`: a fake that forgives more than Google hides the bug. It doesn't expand repeating events: a journey gives each time as an event, with `recurringEventId`. `secrets` uses it only where `app_environment` is `test` ([as built](../as-built/stack.md#end-to-end-stack)).
 
 ## Components
 
