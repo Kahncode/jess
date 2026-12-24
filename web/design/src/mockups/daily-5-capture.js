@@ -12,6 +12,7 @@
   ];
   const dump = `<div><h1>4 things from your voice note</h1><p class="muted">Today, 09:40. Three are sorted, one needs you. <button class="d-link">Read the note</button></p></div><div>${question({ q: 'Is "the thing for Saturday" the party or the market?', why: 'Both are on Saturday 19/12.', options: ['The party', 'The market', 'Something else'], by: 'Decide by Friday', across: true })}</div>${section('Sorted', `<div class="d-list" data-from="jess">${SORTED.map(([t, n]) => `<div class="d-row d-plain"><span>${t}<br><span class="small muted">${n}</span></span><button class="btn sm">Change</button></div>`).join('')}</div>`, `<button class="btn sm">${icon('undo')}Undo all</button>`)}`;
 
+  const day = [item('09:00', 'Draft the workshop outline', 'Northwind', '90 min'), item('11:00', 'Review the pricing page', 'Northwind', '45 min'), item('14:30', 'Call the bank about the rate', 'Open 09:00 to 16:00', '20 min'), item('17:11', 'Pick up the parcel', 'On your way home', '10 min')].join('');
   const behind = `<div><h1>Two answers before 18:00</h1><p class="muted">Tuesday 15/12/26. Your day is planned, with 1 h 20 to spare.</p></div><div class="two"><div>${dentist}</div><div class="items">${day}</div></div>`;
   const BOX = { Typing: textBox, Listening: voiceBox }, REVIEW = { 'Review a voice note': dump };
 

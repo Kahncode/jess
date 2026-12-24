@@ -37,7 +37,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), leaving for another site's sign-in and coming back (`leaving.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
-| `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources |
+| `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources, the mockups page's scripts |
 | `web/e2e/` | The [end-to-end journeys](#end-to-end-journeys): the real stack, in a browser |
 | `web/vite.config.ts` | Vite, the dev server's proxy, the manifest and the service worker, and Vitest |
 

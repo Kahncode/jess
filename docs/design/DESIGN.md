@@ -13,7 +13,7 @@ The rules for how Jess looks and moves. Read this before designing, planning or 
 | [mockups.html](../../web/design/mockups.html) | The core screens, desktop and phone, with their states: the reference for the screens. Generated from `components.css` and `src/` |
 | `web/design/tokens.css` | The tokens as CSS variables, for the app to import. Generated |
 | [icons/](../../web/design/icons/) | The app icons. Generated |
-| [design_system.py](../../scripts/design_system.py) | Writes `mockups.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low |
+| [design_system.py](../../scripts/design_system.py) | Writes `mockups.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low; [mockups.test.ts](../../web/tests/mockups.test.ts) fails when a script of the page throws or uses a name nothing defines |
 
 **To change something:** edit `tokens.json` or `components.css`, run `uv run scripts/design_system.py`, and look at the gallery in both modes. A new component or variant goes into the gallery in the same change as the code.
 
