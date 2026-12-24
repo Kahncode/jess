@@ -2,6 +2,7 @@
 
 import { api, dataOf, type Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
+import { MAPS_KEY } from "@/routes/connect/search";
 import { BUCKET_SETUP, HEARTBEAT_SETUP } from "@/routes/settings/backups-data";
 import { inSentence } from "@/routes/settings/device-names";
 import { liveQuery } from "@/shell/live";
@@ -28,9 +29,13 @@ export function isWaiting(secret: Secret): boolean {
   return secret.missing_since !== null && secret.back_at === null;
 }
 
+/** The address of the Google Maps key's setup. */
+export const MAPS_SETUP = `/settings/connections?open=${MAPS_KEY}`;
+
 /** Where a secret tested before it is saved gets its new value: its own setup. Undefined for any other. */
 export function setupOf(secret: Secret): string | undefined {
   if (secret.kind === "bucket_key") return BUCKET_SETUP;
+  if (secret.kind === "maps_key") return MAPS_SETUP;
   return secret.kind === "heartbeat_url" ? HEARTBEAT_SETUP : undefined;
 }
 

@@ -129,8 +129,9 @@ it("brings each lost key back with its new value and a test call, and says why o
 });
 
 it.each([
-  ["bucket_key", "bucket"],
-  ["heartbeat_url", "heartbeat"],
+  ["bucket_key", "/settings/backups?open=bucket"],
+  ["heartbeat_url", "/settings/backups?open=heartbeat"],
+  ["maps_key", "/settings/connections?open=maps-key"],
 ] as const)("brings a %s back through its setup, which tests it", async (kind, setup) => {
   const lost = { missing_since: "2026-12-20T08:00:00Z", kind };
   fakeSettings({ secrets: [{ ...secret("b", "What was lost"), ...lost }] });
@@ -139,7 +140,7 @@ it.each([
   fireEvent.click(await screen.findByRole("button", { name: /^Enter the key/ }));
 
   await waitFor(() => {
-    expect(router.state.location.href).toBe(`/settings/backups?open=${setup}`);
+    expect(router.state.location.href).toBe(setup);
   });
   expect(screen.queryByLabelText("New What was lost")).toBeNull();
 });

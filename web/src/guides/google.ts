@@ -35,7 +35,8 @@ export function projectOf(clientId: string): string | null {
   return /^\s*([0-9]{6,20})[-.]/.exec(clientId)?.[1] ?? null;
 }
 
-function switchOn(api: string, project: string | null): string {
+/** Google's page that switches an API on, in this project once it is known. */
+export function switchOn(api: string, project: string | null): string {
   return project
     ? `https://console.developers.google.com/apis/api/${api}/overview?project=${project}`
     : `https://console.cloud.google.com/flows/enableapi?apiid=${api}`;

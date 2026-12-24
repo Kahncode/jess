@@ -1,0 +1,213 @@
+// Choose a place (plan-item-1-where.js, features §3): what Google Maps finds, then yours, home and your contacts. What you
+// type is always good enough: without a key, or when nothing is found, it is kept as it is.
+
+import { useRouter } from "@tanstack/react-router";
+import { type ReactNode, type SubmitEvent, useState } from "react";
+
+import { Button } from "@/components/button";
+import { Icon } from "@/components/icon";
+import { MAPS_SETUP } from "@/routes/settings/connections-data";
+import { useFormat } from "@/shell/format";
+import type { Detail } from "../data";
+import {
+  type Choice,
+  type Place,
+  placeText,
+  suggestedNote,
+  suggestedText,
+  usePlaces,
+} from "../places";
+import type { More } from "./more";
+
+interface Option {
+  key: string;
+  name: string;
+  note: string;
+  on?: boolean;
+  choice: Choice;
+}
+
+type Choose = (choice: Choice, name: string) => void;
+type Places = ReturnType<typeof usePlaces>;
+
+function Group({ label, options, choose }: { label: string; options: Option[]; choose: Choose }) {
+  if (!options.length) return null;
+  return (
+    <div className="p-field" role="group" aria-label={label}>
+      <span className="label">{label}</span>
+      <div className="opts">
+        {options.map(({ key, name, note, on = false, choice }) => (
+          <button
+            key={key}
+            type="button"
+            className="opt"
+            aria-pressed={on}
+            onClick={() => {
+              choose(choice, name);
+            }}
+          >
+            <i />
+            <span>
+              {name}
+              {note && (
+                <>
+                  <br />
+                  <span className="small muted">{note}</span>
+                </>
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function useFound({ found }: Places, lookup: string): Option[] {
+  const format = useFormat();
+  return found.map((each) => ({
+    key: each.ref,
+    name: suggestedText(each),
+    note: suggestedNote(format, each),
+    choice: { source: "google", ref: each.ref, name: each.name, address: each.address, lookup },
+  }));
+}
+
+function usedOption(place: Place, now: Place | null): Option {
+  const contact = place.source === "contact";
+  return {
+    key: place.id,
+    name: contact ? (place.name ?? place.address) : placeText(place),
+    note: contact ? "From your contacts" : "",
+    on: place.id === now?.id,
+    choice: { place_id: place.id },
+  };
+}
+
+/** Home, the places you used, then your contacts: one with several addresses says which. */
+function yourOptions({ yours, contacts }: Places, now: Place | null): Option[] {
+  const home: Option[] = yours?.home
+    ? [
+        {
+          key: "home",
+          name: "Home",
+          note: yours.home,
+          on: now?.source === "home",
+          choice: { source: "home" },
+        },
+      ]
+    : [];
+  const used = yours?.used ?? [];
+  const isUsed = (name: string, address: string) =>
+    used.some((place) => place.name === name && place.address === address);
+  const several = (ref: string) => contacts.filter((each) => each.ref === ref).length > 1;
+  const found = contacts
+    .filter(({ name, address }) => !isUsed(name, address))
+    .map(({ ref, name, address }) => ({
+      key: `${ref} ${address}`,
+      name,
+      note: several(ref) ? `From your contacts. ${address}` : "From your contacts",
+      choice: { source: "contact" as const, ref, name, address },
+    }));
+  return [...home, ...used.map((place) => usedOption(place, now)), ...found];
+}
+
+/** Whether places are looked up; when they aren't, why, and the way to change it. */
+function Note({ places }: { places: Places }) {
+  const router = useRouter();
+  const setUp = (label: string) => (
+    <button
+      type="button"
+      className="link"
+      onClick={() => void router.navigate({ href: MAPS_SETUP })}
+    >
+      {label}
+    </button>
+  );
+  const words: Record<NonNullable<Places["maps"]>, ReactNode> = {
+    worked: "Places from Google Maps.",
+    no_key: (
+      <>
+        I keep the address as you type it. To look places up, I need a Google Maps key.{" "}
+        {setUp("Set it up")}
+      </>
+    ),
+    key_refused: (
+      <>
+        I keep the address as you type it. Google refuses my Maps key, so I can&apos;t look places
+        up. {setUp("Check the key")}
+      </>
+    ),
+    no_answer: "I keep the address as you type it. Google Maps doesn't answer right now.",
+  };
+  if (!places.maps) return null;
+  return (
+    <p className="small muted" role="status">
+      {words[places.maps]}
+      {places.contactsUnread && " I couldn't read all your contacts."}
+    </p>
+  );
+}
+
+export function PlacePanel({ item, more }: { item: Detail; more: More }) {
+  const [typed, setTyped] = useState("");
+  const [lookup] = useState(() => crypto.randomUUID());
+  const places = usePlaces(typed, lookup);
+  const found = useFound(places, lookup);
+  const close = () => {
+    more.setPanel(null);
+  };
+  const choose: Choose = (choice, name) => {
+    close();
+    more.run((w) => w.place(item.id, choice, name));
+  };
+  const keep = (event: SubmitEvent) => {
+    event.preventDefault();
+    const address = typed.trim();
+    if (address) choose({ source: "typed", address }, address);
+  };
+  const nothing = places.settled && typed.trim() !== "" && !found.length;
+  const asTyped = places.maps !== undefined && (places.maps !== "worked" || nothing);
+  return (
+    <form className="card" aria-label="Where is it?" onSubmit={keep}>
+      <h3>Where is it?</h3>
+      <div className="field">
+        <Icon name="search" />
+        <input
+          aria-label="Place or address"
+          value={typed}
+          required
+          maxLength={200}
+          autoFocus
+          autoComplete="off"
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+        />
+      </div>
+      <Group label="Found" options={found} choose={choose} />
+      <Group label="Yours" options={yourOptions(places, item.place)} choose={choose} />
+      <Note places={places} />
+      <div className="flex flex-wrap gap-2">
+        {asTyped && (
+          <Button type="submit" action="confirm">
+            Use this address
+          </Button>
+        )}
+        {item.place && (
+          <Button
+            action="delete"
+            onClick={() => {
+              choose({ place_id: null }, "");
+            }}
+          >
+            Remove it
+          </Button>
+        )}
+        <Button action="close" onClick={close}>
+          Leave it
+        </Button>
+      </div>
+    </form>
+  );
+}

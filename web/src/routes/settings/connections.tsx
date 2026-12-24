@@ -17,10 +17,11 @@ import {
   healthOf,
   signInText,
 } from "@/routes/connect/data";
-import { type ConnectSearch, NEW_GOOGLE } from "@/routes/connect/search";
+import { type ConnectSearch, MAPS_KEY, NEW_GOOGLE } from "@/routes/connect/search";
 import { AccountPane, AddPane } from "@/routes/settings/account-pane";
 import { ConnectPage } from "@/routes/settings/connect-page";
 import { isWaiting, type Secret, secretsQuery } from "@/routes/settings/connections-data";
+import { MapsKeyPage } from "@/routes/settings/maps-key";
 import { ReconnectPage } from "@/routes/settings/reconnect";
 import { SecretPane } from "@/routes/settings/secret-pane";
 import { useFormat } from "@/shell/format";
@@ -162,6 +163,17 @@ export function ConnectionsPage() {
   if (!secrets || !connections) return null;
   const connecting = connectingOf(search, connections);
   if (connecting) return <ConnectPage connecting={connecting} onShow={show} />;
+  if (search.open === MAPS_KEY)
+    return (
+      <MapsKeyPage
+        onBack={() => {
+          show();
+        }}
+        onDone={(id) => {
+          show({ open: id });
+        }}
+      />
+    );
   if (secrets.some(isWaiting)) return <ReconnectPage secrets={secrets} />;
   return <Panes secrets={secrets} connections={connections} />;
 }
@@ -200,6 +212,9 @@ function OpenPane({ opened, connections }: { opened: Opened; connections: Connec
       <AddPane
         onGoogle={() => {
           show({ open: NEW_GOOGLE });
+        }}
+        onMaps={() => {
+          show({ open: MAPS_KEY });
         }}
       />
     );

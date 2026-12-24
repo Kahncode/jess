@@ -23,6 +23,7 @@ import { JessPart } from "./jess-part";
 import { KIND_WORD, type More, moreEntries, useMore } from "./more";
 import { Notes } from "./notes";
 import { LabelsPanel, MovePanel, WaitPanel } from "./panels";
+import { PlacePanel } from "./place-panel";
 import { RemindPanel } from "./remind-panel";
 import { RepeatPanel } from "./repeat-panel";
 import { MoveOnePanel, TimesPart } from "./times";
@@ -140,6 +141,7 @@ function Opened({ item, more, finish }: { item: Detail; more: More; finish: Fini
       {more.panel === "wait" && <WaitPanel item={item} more={more} />}
       {more.panel === "repeat" && <RepeatPanel item={item} more={more} />}
       {more.panel === "remind" && <RemindPanel item={item} more={more} />}
+      {more.panel === "place" && <PlacePanel item={item} more={more} />}
       {more.panel === "move-one" && more.moving && (
         <MoveOnePanel key={more.moving.id} item={item} occurrence={more.moving} more={more} />
       )}

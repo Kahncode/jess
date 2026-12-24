@@ -1,5 +1,5 @@
 // The More menu of a page (plan-item-1-more.js) and what it opens under the page's buttons: waiting on someone,
-// repeating and reminding, the labels, moving, moving one time, and the question before finishing a project with open
+// repeating and reminding, the place, the labels, moving, moving one time, and the question before finishing a project with open
 // tasks.
 
 import { useState } from "react";
@@ -12,7 +12,7 @@ import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { type ItemWrites, useItemWrites } from "../writes";
 
-export type Panel = "wait" | "repeat" | "remind" | "labels" | "move" | "move-one" | null;
+export type Panel = "wait" | "repeat" | "remind" | "labels" | "move" | "move-one" | "place" | null;
 
 const FAILED = "That didn't go through. Try again.";
 
@@ -103,7 +103,7 @@ function lifeEntries(
   return { head, tail };
 }
 
-/** Repeating, on a task or a project, and reminding, on a task. */
+/** Repeating, on a task or a project; reminding and where it happens, on a task. */
 function timeEntries(item: Detail, more: More): (Choice | false)[] {
   const open = OPEN.includes(item.status);
   return [
@@ -116,6 +116,11 @@ function timeEntries(item: Detail, more: More): (Choice | false)[] {
       item.preset === "task" &&
       choice("remind", "Remind me", "bell", () => {
         more.setPanel("remind");
+      }),
+    open &&
+      item.preset === "task" &&
+      choice("place", item.place ? "Change the place" : "Choose a place", "pin", () => {
+        more.setPanel("place");
       }),
   ];
 }

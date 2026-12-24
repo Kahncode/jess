@@ -10,6 +10,7 @@ type Item = Schemas["ItemSummary"];
 interface Stored extends Item {
   body: string;
   body_revision_id: string | null;
+  place?: Schemas["PlaceView"] | null;
 }
 
 export function item(id: string, more: Partial<Stored> = {}): Stored {
@@ -50,6 +51,8 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
 }
 
 const OPEN = new Set(["not_started", "planned", "in_progress", "waiting", "paused"]);
+type Named = Pick<Schemas["PlaceView"], "source"> & Partial<Schemas["PlaceView"]>;
+
 export class FakeItems {
   readonly items = new Map<string, Stored>();
   readonly times = new FakeTimes();
@@ -70,6 +73,7 @@ export class FakeItems {
   private detail(stored: Stored) {
     const parent = stored.parent_id ? this.items.get(stored.parent_id) : undefined;
     return {
+      place: null,
       ...stored,
       parent: parent ? { id: parent.id, title: parent.title } : null,
       children: this.under(stored.id),
@@ -133,7 +137,12 @@ export class FakeItems {
         );
       this.saveBody(id, answer.body.body as string);
     }
+    if (method === "PUT" && action === "place") {
+      const { source, name = null, address = "12 Example Street" } = answer.body as Named;
+      stored.place = { id: "p-new", source, name, address, untrusted: source !== "typed" };
+    }
     if (method === "PATCH" && action === "") Object.assign(stored, answer.body);
+    if (method === "PATCH" && "place_id" in answer.body) stored.place = null;
     return this.written(stored);
   }
 

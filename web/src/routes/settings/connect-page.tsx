@@ -23,7 +23,8 @@ import { spacesQuery } from "@/shell/queries";
 
 type Show = (search?: ConnectSearch) => void;
 
-function Frame({
+/** A page that takes the place of Connections, with the way back. */
+export function PageFrame({
   title,
   about,
   onBack,
@@ -53,7 +54,7 @@ function BlockedPage({ connection, onBack }: { connection: Connection; onBack: (
   const { busy, refused, signIn } = useConnect(null);
   const about = `${useForSpace(connection.space_id)} Not connected yet.`;
   return (
-    <Frame title={accountName(connection.kind)} about={about} onBack={onBack}>
+    <PageFrame title={accountName(connection.kind)} about={about} onBack={onBack}>
       <Blocked clientId={connection.client_id} refused={refused} />
       <div>
         <Button
@@ -65,7 +66,7 @@ function BlockedPage({ connection, onBack }: { connection: Connection; onBack: (
           Try again
         </Button>
       </div>
-    </Frame>
+    </PageFrame>
   );
 }
 
@@ -80,7 +81,7 @@ function TestPage({
   const connected = isConnected(connection) && connection.problem === null;
   const state = connected ? (justNow ? "Connected just now." : "") : "Not working yet.";
   return (
-    <Frame
+    <PageFrame
       title={accountName(connection.kind)}
       about={`${space} ${state}`.trim()}
       onBack={() => {
@@ -111,7 +112,7 @@ function TestPage({
           </>
         )}
       </AccountTest>
-    </Frame>
+    </PageFrame>
   );
 }
 
@@ -125,7 +126,7 @@ export function ConnectPage({ connecting, onShow }: { connecting: Connecting; on
     return <BlockedPage connection={connecting.connection} onBack={back} />;
   if (connecting.view === "test") return <TestPage connecting={connecting} onShow={onShow} />;
   return (
-    <Frame
+    <PageFrame
       title="Connect a Google account"
       about="About 5 minutes, once for each account."
       onBack={back}
@@ -155,6 +156,6 @@ export function ConnectPage({ connecting, onShow }: { connecting: Connecting; on
           </div>
         )}
       </ConnectGuide>
-    </Frame>
+    </PageFrame>
   );
 }

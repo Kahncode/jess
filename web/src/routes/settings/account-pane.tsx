@@ -103,20 +103,27 @@ export function AccountPane({
   );
 }
 
+function AddLine({ name, note, onAdd }: { name: string; note: string; onAdd: () => void }) {
+  return (
+    <button type="button" className="line link-line" onClick={onAdd}>
+      <span>
+        {name}
+        <br />
+        <span className="small muted">{note}</span>
+      </span>
+      <Icon name="right" />
+    </button>
+  );
+}
+
 /** Add a connection: every service there is a way to connect. */
-export function AddPane({ onGoogle }: { onGoogle: () => void }) {
+export function AddPane({ onGoogle, onMaps }: { onGoogle: () => void; onMaps: () => void }) {
   return (
     <section aria-label="Add a connection">
       <h2>Add a connection</h2>
       <Lines>
-        <button type="button" className="line link-line" onClick={onGoogle}>
-          <span>
-            Google
-            <br />
-            <span className="small muted">Calendars and contacts</span>
-          </span>
-          <Icon name="right" />
-        </button>
+        <AddLine name="Google" note="Calendars and contacts" onAdd={onGoogle} />
+        <AddLine name="Google Maps" note="Places, with a key of yours" onAdd={onMaps} />
       </Lines>
     </section>
   );
