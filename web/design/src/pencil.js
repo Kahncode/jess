@@ -178,4 +178,5 @@ function sound(seconds = 0.16, volume = 0.12) {
   source.connect(filter).connect(gain).connect(audio.destination);
   source.start();
 }
-const buzz = pattern => navigator.vibrate?.(pattern);
+// Browsers refuse it, with an error in the console, until the page has been touched: a screen also draws marks as it opens
+const buzz = pattern => navigator.userActivation?.hasBeenActive && navigator.vibrate?.(pattern);

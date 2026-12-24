@@ -64,7 +64,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-fit-day { display: grid; gap: 4px; margin-top: 8px; }
 .d-fit-day > div { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px; padding: 5px 8px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper-raised); font-size: 14px; line-height: 20px; }
 .d-fit-day .on { border: 1.5px dashed var(--accent); }
-.d-change { display: grid; gap: 6px; }
+.d-change { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .d-back { justify-self: start; display: inline-flex; gap: 6px; align-items: center; min-height: 32px; }
 .d-band { display: flex; gap: 10px; align-items: center; background: var(--paper-sunken); border-radius: var(--radius); padding: 10px 14px; }
 .app .d-band { border-radius: 0; padding-inline: 24px; border-bottom: 1px solid var(--line); }

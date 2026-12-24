@@ -2,6 +2,7 @@
 (() => {
   const { row, section, question, dentist, empty, count, answers, frames, INBOX } = DAILY;
   const event = (time, name, note, right) => `<div class="d-event">${icon('cal')}<span class="num muted">${time}</span><span>${name}<br><span class="small muted">${note}</span></span><span class="small muted num">${right}</span></div>`;
+  const travel = '<div class="travel hatch small"><span class="num">12:10</span><span>Bike to lunch, 15 min</span></div>';
   const dayList = `<div class="items">${item('09:00', 'Draft the workshop outline', 'Northwind', '90 min')}${item('11:00', 'Review the pricing page', 'Northwind', '45 min')}</div>${travel}${event('12:30', 'Lunch with Tom', 'Café on the square', '60 min')}<div class="items" style="border-top:1px solid var(--line)">${item('14:30', 'Call the bank about the rate', 'Open 09:00 to 16:00', '20 min')}${item('17:11', 'Pick up the parcel', 'On your way home', '10 min')}</div>`;
   const yourDay = `<section class="col rel d-day" data-day><h2>Your day</h2><div class="row" style="gap:16px;min-height:24px;margin-top:8px"><div class="tally" aria-hidden="true"></div><span class="small muted num" data-count></span></div><div data-from="setup">${dayList}</div><form class="d-add"><div class="field"><input aria-label="Add to today" placeholder="Add to today"></div><button class="btn">${icon('plus')}Add</button></form></section>`;
 

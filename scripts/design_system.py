@@ -92,8 +92,12 @@ def build_files(tokens: dict) -> dict[Path, str]:
     mockups = SOURCE / "mockups"
     sheets = [SOURCE / "base.css", COMPONENTS, SOURCE / "page.css", *sorted(mockups.glob("*.css"))]
     shared = [SOURCE / name for name in ("actions.js", "pencil.js", "moments.js", "screens.js")]
-    groups = sorted(path for path in mockups.glob("*.js") if path.name not in ("shell.js", "start.js"))
-    scripts = [*shared, mockups / "shell.js", *groups, mockups / "start.js"]
+    kits = sorted(mockups.glob("*-0-kit.js"))
+    first = [*shared, mockups / "shell.js", *kits]
+    last = mockups / "start.js"
+    groups = sorted(path for path in mockups.glob("*.js") if path not in (*first, last))
+    # The kits come before every screen: a screen uses the kits of other groups too
+    scripts = [*first, *groups, last]
     styles = [css, *(inline(sheet) for sheet in sheets)]
     return {
         DESIGN / "tokens.css": css,
