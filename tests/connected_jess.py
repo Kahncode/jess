@@ -1,0 +1,61 @@
+"""Jess's API with a Google account to connect: what you do in Settings and at Google, for the tests."""
+
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
+
+from httpx2 import AsyncClient, Response
+
+from shared.secrets_contract import VALUE_MEDIA_TYPE
+from shared.sign_in_contract import REDIRECT_PATH
+from tests.conftest import ADDRESS, write_headers
+from tests.fake_google import CLIENT, FakeGoogle
+
+VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_MEDIA_TYPE}
+
+
+@dataclass
+class ConnectedJess:
+    api: AsyncClient
+    # As the browser comes back from Google: from another site, so without the session's cookie
+    returning: AsyncClient
+    google: FakeGoogle
+    space: UUID
+
+    async def write(self, path: str, body: dict[str, Any] | None = None) -> Response:
+        return await self.api.post(path, headers=write_headers(), json=body or {})
+
+    async def add(self) -> str:
+        """A connection with its app's client ID and secret."""
+        body = {"provider": "google", "kind": "personal", "space_id": str(self.space)}
+        connection_id = (await self.write("/api/connections", body)).json()["value"]["id"]
+        saved = await self.give_client(connection_id)
+        assert saved.status_code == 200, saved.text
+        return connection_id
+
+    async def give_client(self, connection_id: str, value: str = CLIENT) -> Response:
+        opened = await self.write(f"/api/connections/{connection_id}/client/fields")
+        return await self.api.post(opened.json()["path"], headers=VALUE_HEADERS, content=value.encode())
+
+    async def address(self, connection_id: str) -> str:
+        return (await self.write(f"/api/connections/{connection_id}/sign-in")).json()["address"]
+
+    async def come_back(self, brought: dict[str, str]) -> dict[str, str]:
+        """What the page is told, once the redirect was followed."""
+        back = await self.returning.get(REDIRECT_PATH, params=brought)
+        assert back.status_code == 303, back.text
+        to = urlsplit(back.headers["location"])
+        assert (to.netloc, to.path) == ("", "/settings/connections")
+        return {name: value for name, (value,) in parse_qs(to.query).items()}
+
+    async def sign_in(self, connection_id: str, account: str, **given: str) -> dict[str, str]:
+        return await self.come_back(self.google.consent(await self.address(connection_id), account, **given))
+
+    async def test(self, connection_id: str) -> dict[str, Any]:
+        tried = await self.write(f"/api/connections/{connection_id}/test")
+        assert tried.status_code == 200, tried.text
+        return tried.json()["value"]
+
+    async def list(self) -> list[dict[str, Any]]:
+        return (await self.api.get("/api/connections")).json()

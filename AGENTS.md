@@ -29,7 +29,7 @@ jess/
 ├── .github/               CI (`ci-ok` is the one required check), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
-├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the backups' copy to an S3 bucket, the outside heartbeat's pings and their service, in the image; never imports `jess`
+├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests
@@ -57,7 +57,7 @@ jess/
     └── research/          evidence: competitors and user setups
 ```
 
-Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests. Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md); before changing the installer, [docs/guides/installing.md](docs/guides/installing.md).
+Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests; before using a secret or reaching a user's account, [docs/guides/secrets-and-providers.md](docs/guides/secrets-and-providers.md). Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md); before changing the installer, [docs/guides/installing.md](docs/guides/installing.md).
 
 ---
 
@@ -124,7 +124,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
-- `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`.
+- `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
 - `uv run actionlint`: the workflows.

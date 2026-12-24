@@ -13,7 +13,7 @@ const icons = join(design, "icons");
 
 // The addresses that belong to the API, not the app (docs/guides/frontend.md, Addresses). The dev server forwards them to
 // the API (`JESS_API_URL`, the local one by default), and the service worker never answers a navigation to them.
-const API_PATHS = ["/api", "/health", "/ready", "/docs", "/redoc", "/openapi.json"];
+const API_PATHS = ["/api", "/oauth", "/health", "/ready", "/docs", "/redoc", "/openapi.json"];
 const target = process.env.JESS_API_URL ?? "http://127.0.0.1:8080";
 const forward: ProxyOptions = { target, changeOrigin: false };
 const proxy = Object.fromEntries(API_PATHS.map((path) => [path, forward]));

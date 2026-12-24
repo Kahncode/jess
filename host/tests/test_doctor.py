@@ -33,6 +33,7 @@ class FakeHost:
     # What each route answers without a session, by "METHOD URL": 401 unless set
     answers: dict[str, int] = field(default_factory=dict)
     asked: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
+    logged: dict[str, str] = field(default_factory=dict)
 
     def path_info(self, path: Path) -> PathInfo | None:
         return self.paths.get(path)
@@ -48,6 +49,9 @@ class FakeHost:
 
     def containers(self, project: str) -> list[Container]:  # noqa: ARG002
         return self.running
+
+    def logs(self, container: str) -> str:
+        return self.logged.get(container, "")
 
     def api_routes(self, container: str) -> list[ApiRoute]:
         assert container == "jess-api-1"
@@ -252,6 +256,25 @@ def test_where_a_secret_is_mounted_is_not_a_secret() -> None:
     assert results["environment-secrets:jess-api-1"]["status"] == "pass"
 
 
+@pytest.mark.parametrize("credential", ["GOCSPX" + "-" + "a1B2" * 7, "ya29" + "." + "a0Ab" * 10, "1//0" + "3dEf" * 10])
+def test_a_google_credential_outside_the_vault_fails_and_is_not_repeated(credential: str) -> None:
+    def place(host: FakeHost, where: str) -> None:
+        if where == "environment":
+            host.running[0] = replace(host.running[0], environment={"NOTE": credential})
+        elif where == "log":
+            host.logged["jess-api-1"] = f"GET /oauth?x={credential} 200"
+        else:
+            host.files[ROOT / "config" / "notes.txt"] = f"google: {credential}"
+
+    for where in ("environment", "log", "notes.txt"):
+        host = safe_host()
+        place(host, where)
+        code, results = run(host)
+        found = results["google-credentials"]
+        assert (code, found["status"], where in found["message"]) == (1, "failure", True)
+        assert credential not in json.dumps(results)
+
+
 def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
     host = safe_host()
     host.running.clear()  # Jess isn't running: its ports and environments can't be checked
@@ -264,6 +287,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "vault-key": "failure",
         "listeners": "failure",
         "environment-secrets": "failure",
+        "google-credentials": "failure",
         "address": "failure",
         "api-sessions": "failure",
     }

@@ -13,6 +13,7 @@ from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
 from jess.api.automations import router as automations_router
 from jess.api.backups import router as backups_router
+from jess.api.connections import router as connections_router
 from jess.api.decisions import router as decisions_router
 from jess.api.errors import command_refused
 from jess.api.events import router as events_router
@@ -22,6 +23,7 @@ from jess.api.health import router as health_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
 from jess.api.manifest import router as manifest_router
+from jess.api.oauth import router as oauth_router
 from jess.api.onboarding import router as onboarding_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
@@ -62,6 +64,8 @@ async def _updating(_request: Request, _error: Exception) -> JSONResponse:
 def add_routes(app: FastAPI) -> None:
     """Every route of the API. `python -m jess routes` lists those under /api from here (`jess.api.listing`)."""
     app.include_router(health_router)
+    # A provider sends the browser there, without its session: its one-time state is what is checked
+    app.include_router(oauth_router)
     # Under /api, behind the guard (jess.api.guard). A refused command answers its own status
     app.add_exception_handler(CommandError, command_refused)
     routers = (
@@ -81,6 +85,7 @@ def add_routes(app: FastAPI) -> None:
         reminders_router,
         automations_router,
         secrets_router,
+        connections_router,
         backups_router,
         going_back_router,
         recovery_kit_router,

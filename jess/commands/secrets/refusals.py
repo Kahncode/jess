@@ -5,6 +5,7 @@ from typing import Any
 from jess.commands.layer import CommandError, NotFoundError
 from shared.heartbeat_contract import HeartbeatTest
 from shared.secrets_contract import BucketTest
+from shared.sign_in_contract import SignInRefusal
 
 
 class SecretsUnavailableError(CommandError):
@@ -109,3 +110,17 @@ class NoAnswerError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("The service this key is for didn't answer")
+
+
+class SignInFailedError(CommandError):
+    """A sign-in at a provider, or a request with one, was refused (tech §5.1). `connection`: whose, once known."""
+
+    code = "sign_in_failed"
+
+    def __init__(self, refusal: SignInRefusal, connection: str | None = None) -> None:
+        super().__init__("The sign-in didn't work, so nothing was saved or changed")
+        self.refusal = refusal
+        self.connection = connection
+
+    def details(self) -> dict[str, Any]:
+        return {"refusal": self.refusal.value}

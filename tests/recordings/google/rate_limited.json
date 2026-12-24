@@ -1,0 +1,27 @@
+{
+  "about": "Too many requests, told with a 403 as Calendar does",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true"
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "error": {
+        "code": 403,
+        "message": "Rate Limit Exceeded",
+        "errors": [
+          {
+            "message": "Rate Limit Exceeded",
+            "domain": "usageLimits",
+            "reason": "rateLimitExceeded"
+          }
+        ],
+        "status": "PERMISSION_DENIED"
+      }
+    }
+  }
+}

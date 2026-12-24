@@ -1,0 +1,38 @@
+{
+  "about": "The Calendar API isn't switched on in the app's project",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true"
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "error": {
+        "code": 403,
+        "message": "Google Calendar API has not been used in project 123456789012 before or it is disabled.",
+        "errors": [
+          {
+            "message": "Google Calendar API has not been used in project 123456789012 before or it is disabled.",
+            "domain": "usageLimits",
+            "reason": "accessNotConfigured"
+          }
+        ],
+        "status": "PERMISSION_DENIED",
+        "details": [
+          {
+            "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+            "reason": "SERVICE_DISABLED",
+            "domain": "googleapis.com",
+            "metadata": {
+              "service": "calendar-json.googleapis.com",
+              "consumer": "projects/123456789012"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

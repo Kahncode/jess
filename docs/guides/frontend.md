@@ -44,7 +44,7 @@ Imports use the `@/` alias for `web/src/`.
 
 ## Addresses
 
-The app and the API share one origin. The API owns `/api/...` (every future route goes under it), `/health`, `/ready` and, in development, `/docs`, `/redoc` and `/openapi.json`. The app owns every other address.
+The app and the API share one origin. The API owns `/api/...` (every future route goes under it), `/oauth/...` (where a provider sends the browser back after a sign-in), `/health`, `/ready` and, in development, `/docs`, `/redoc` and `/openapi.json`. The app owns every other address.
 
 - **Development:** Vite serves the app and forwards the API's addresses to the API, at `JESS_API_URL` (default `http://127.0.0.1:8080`, where `python -m jess api` listens). The list is `API_PATHS` in `vite.config.ts`.
 - **Production:** the API serves the built app from its own image (`jess/api/web_app.py`, enabled by `web.dist` in the settings). A route of the API always wins. Any other address gets a file of `web/dist/` if one has that path, a 404 if its last segment has a dot (a missing script must not get the page), and the page otherwise, where the router takes over. An unknown address under `/api` is a 404, as without the app.

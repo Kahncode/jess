@@ -77,6 +77,10 @@ class Host(Protocol):
         """The containers of a Compose project, running or not."""
         ...
 
+    def logs(self, container: str) -> str:
+        """The last lines a container logged."""
+        ...
+
     def api_routes(self, container: str) -> list[ApiRoute]:
         """The API's routes under /api, from the app in this container."""
         ...

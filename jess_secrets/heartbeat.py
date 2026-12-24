@@ -19,8 +19,8 @@ import httpx2
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from jess_secrets.broker import NoAnswerError, RefusedAddressError, address_of
-from jess_secrets.errors import InvalidValueError, SecretNotFoundError, VaultError
+from jess_secrets.broker import address_of
+from jess_secrets.errors import InvalidValueError, NoAnswerError, RefusedAddressError, SecretNotFoundError, VaultError
 from jess_secrets.vault import Vault
 from shared.core.logging import get_logger
 from shared.heartbeat_contract import Heartbeat, HeartbeatTest, HeartbeatView, PingProblem, Sign

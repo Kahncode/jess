@@ -336,6 +336,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Connections
+         * @description Every connected account, the oldest first, with its calendars and what its secrets are.
+         */
+        get: operations["get_connections_api_connections_get"];
+        put?: never;
+        /**
+         * Add Connection
+         * @description Add an account to connect. Then its app's client ID and secret, and the sign-in.
+         */
+        post: operations["add_connection_api_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}/client/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Client
+         * @description Open a secure field for the app's client ID and secret, as the JSON `{"client_id": …, "client_secret": …}`.
+         */
+        post: operations["open_client_api_connections__connection_id__client_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In
+         * @description Start a sign-in, the first one or another. The provider sends the browser back to Settings, Connections.
+         */
+        post: operations["sign_in_api_connections__connection_id__sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Now
+         * @description Read the account now: its calendars are updated, or what is wrong is said and kept.
+         */
+        post: operations["try_now_api_connections__connection_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions": {
         parameters: {
             query?: never;
@@ -1674,6 +1758,12 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AccountKind
+         * @description Whose account it is, which says what app it needs (D69). Stored: never rename one.
+         * @enum {string}
+         */
+        AccountKind: "personal" | "work";
+        /**
          * Action
          * @enum {string}
          */
@@ -1690,6 +1780,19 @@ export interface components {
          * @enum {string}
          */
         Actor: "you" | "jess" | "system";
+        /**
+         * AddConnection
+         * @description An account to connect, in a space. It has nothing to read until its first sign-in.
+         */
+        AddConnection: {
+            kind: components["schemas"]["AccountKind"];
+            provider: components["schemas"]["Provider"];
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+        };
         /**
          * AfterDone
          * @description After it was last done: every so many days, weeks, months or years, counted from the day it was done.
@@ -1728,6 +1831,12 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /**
+         * Api
+         * @description A part of the provider that is switched on by itself.
+         * @enum {string}
+         */
+        Api: "calendars" | "contacts";
         /** ApproveAnswer */
         ApproveAnswer: {
             /** Approved */
@@ -1899,6 +2008,21 @@ export interface components {
             since: string | null;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** CalendarView */
+        CalendarView: {
+            /** Color */
+            color: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Main */
+            main: boolean;
+            /** Name */
+            name: string;
+            role: components["schemas"]["Role"];
         };
         /**
          * CeremonyView
@@ -2118,6 +2242,39 @@ export interface components {
             title: string;
             /** Yes Label */
             yes_label: string;
+        };
+        /** ConnectionView */
+        ConnectionView: {
+            /** Calendars */
+            calendars: components["schemas"]["CalendarView"][];
+            /** Ends At */
+            ends_at: string | null;
+            /** Granted */
+            granted: components["schemas"]["Permission"][];
+            health: components["schemas"]["Health"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["AccountKind"];
+            /** Last Read At */
+            last_read_at: string | null;
+            /** Missing */
+            missing: components["schemas"]["Permission"][];
+            /** Name */
+            name: string;
+            problem: components["schemas"]["Problem"] | null;
+            /** Project */
+            project: string | null;
+            provider: components["schemas"]["Provider"];
+            /** Secrets */
+            secrets: components["schemas"]["SecretView"][];
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
         };
         /**
          * CopyProblem
@@ -2397,6 +2554,11 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * Health
+         * @enum {string}
+         */
+        Health: "working" | "expiring" | "broken";
         /**
          * HeartbeatRefused
          * @description A test ping to the addresses typed into their field didn't arrive: which one, and why. Neither was saved.
@@ -2801,7 +2963,7 @@ export interface components {
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
          * @enum {string}
          */
-        "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key";
+        "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key" | "oauth_client";
         /** LabelListed */
         LabelListed: {
             /**
@@ -3225,6 +3387,12 @@ export interface components {
         };
         Payload: components["schemas"]["ChoosePayload"] | components["schemas"]["ApprovePayload"] | components["schemas"]["ConfirmPayload"] | components["schemas"]["FillInPayload"];
         /**
+         * Permission
+         * @description What Jess asks an account for, in its own terms. Stored: never rename one.
+         * @enum {string}
+         */
+        Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read";
+        /**
          * PingProblem
          * @description What the setup's test ping found wrong with an address. The app's guide names the step that fixes each.
          * @enum {string}
@@ -3240,6 +3408,23 @@ export interface components {
          * @enum {string}
          */
         Priority: "urgent" | "high" | "medium" | "low";
+        /**
+         * Problem
+         * @description Stored with the connection (`connections.problem`): never rename one.
+         * @enum {string}
+         */
+        Problem: "not_signed_in" | "sign_in_ended" | "client_refused" | "permission_missing" | "api_switched_off" | "refused_by_organization" | "rate_limited" | "unreachable";
+        /**
+         * ProblemView
+         * @description What went wrong, typed: the setup's guide names the step that fixes each (tech §5.6).
+         */
+        ProblemView: {
+            api?: components["schemas"]["Api"] | null;
+            permission?: components["schemas"]["Permission"] | null;
+            problem: components["schemas"]["Problem"];
+            /** Project */
+            project?: string | null;
+        };
         /**
          * Progress
          * @description Progress against the known work under an item: its leaves, the items with nothing under them, but dropped ones.
@@ -3265,6 +3450,12 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * Provider
+         * @description Stored, and part of what each secret is encrypted with (`connection_name`): never rename one.
+         * @enum {string}
+         */
+        Provider: "google";
         /**
          * Question
          * @description What the browser passes to `navigator.credentials.get()`, as JSON.
@@ -3428,6 +3619,12 @@ export interface components {
          * @enum {string}
          */
         ReviewRhythm: "weekly" | "monthly" | "quarterly" | "yearly";
+        /**
+         * Role
+         * @description What the account may do with a calendar. Stored: never rename one.
+         * @enum {string}
+         */
+        Role: "owner" | "writer" | "reader" | "free_busy";
         /**
          * RunResult
          * @description How a run ended (features §8): typed, never a string a model wrote.
@@ -3636,6 +3833,16 @@ export interface components {
             /** Fresh */
             fresh: boolean;
         };
+        /**
+         * SignInAddress
+         * @description The provider's address to open in this window: good once, within `seconds`.
+         */
+        SignInAddress: {
+            /** Address */
+            address: string;
+            /** Seconds */
+            seconds: number;
+        };
         /** SignInRequest */
         SignInRequest: {
             /**
@@ -3763,6 +3970,11 @@ export interface components {
              * @enum {string}
              */
             kind: "time.passed";
+        };
+        /** TriedConnection */
+        TriedConnection: {
+            connection: components["schemas"]["ConnectionView"];
+            problem: components["schemas"]["ProblemView"] | null;
         };
         /** @enum {string} */
         UndoState: "available" | "changed_since" | "undone" | "not_undoable";
@@ -3912,6 +4124,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["CeremonyView"];
         };
+        /** Written[ConnectionView] */
+        Written_ConnectionView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ConnectionView"];
+        };
         /** Written[DecisionView] */
         Written_DecisionView_: {
             /** Change Set Id */
@@ -4041,6 +4261,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["ThemeView"];
         };
+        /** Written[TriedConnection] */
+        Written_TriedConnection_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["TriedConnection"];
+        };
         /** Written[UUID] */
         Written_UUID_: {
             /** Change Set Id */
@@ -4123,7 +4351,7 @@ export interface components {
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
          * @enum {string}
          */
-        shared__secrets_contract__Kind: "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key";
+        shared__secrets_contract__Kind: "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key" | "oauth_client";
     };
     responses: never;
     parameters: never;
@@ -4809,6 +5037,208 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_connections_api_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"][];
+                };
+            };
+        };
+    };
+    add_connection_api_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddConnection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ConnectionView_"];
+                };
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_client_api_connections__connection_id__client_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sign_in_api_connections__connection_id__sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInAddress"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `sign_in_failed`: `refusal` says why, such as `client_refused` with no app */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    try_now_api_connections__connection_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_TriedConnection_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */

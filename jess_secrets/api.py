@@ -4,7 +4,7 @@ The service `jess` calls on the `secrets` network. A value goes in through a sec
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
 vault's nightly snapshot, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
 (`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and checks the passkey that
-confirms going back to a time (`approvals`).
+confirms going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -18,6 +18,7 @@ import hmac
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -25,32 +26,22 @@ from uuid import UUID
 
 import httpx2
 from fastapi import FastAPI, Query, Request, Response, status
-from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, SecretStr
 from starlette.concurrency import run_in_threadpool
 
-from jess_secrets.approvals import Approvals, NoPasskeyError, add_approvals
-from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, RefusedHeaderError, new_client
-from jess_secrets.bucket import BucketRefusedError, save_bucket
+from jess_secrets.approvals import Approvals, add_approvals
+from jess_secrets.broker import Broker, new_client
+from jess_secrets.bucket import save_bucket
 from jess_secrets.cleanup import Cleaner, add_cleanup
-from jess_secrets.errors import (
-    DamagedSecretError,
-    InvalidValueError,
-    NotBackedUpError,
-    SecretHeldError,
-    SecretNotFoundError,
-    State,
-    TooRecentError,
-    VaultClosedError,
-    VaultError,
-    WrongConnectionError,
-)
-from jess_secrets.fields import FieldClosedError, Fields, NewSecret, NewSetup, NewValue
-from jess_secrets.heartbeat import HeartbeatRefusedError, Heartbeats
-from jess_secrets.kit import WrongCodeError
+from jess_secrets.errors import InvalidValueError, NotBackedUpError, State
+from jess_secrets.fields import Fields, NewClient, NewSecret, NewSetup, NewValue
+from jess_secrets.google.access import AccessTokens
+from jess_secrets.google.routes import add_sign_ins
+from jess_secrets.google.sign_ins import SignIns
+from jess_secrets.heartbeat import Heartbeats
 from jess_secrets.off_site import OffSite
-from jess_secrets.passkeys import PasskeyRefusedError
+from jess_secrets.refusals import add_refusals
 from jess_secrets.settings import RelyingParty
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
@@ -74,24 +65,6 @@ from shared.secrets_contract import (
 )
 
 HEALTH_PATH = "/health"
-# The status and the `error` code of each refusal
-_REFUSALS: dict[type[VaultError], tuple[int, str]] = {
-    SecretNotFoundError: (status.HTTP_404_NOT_FOUND, "not_found"),
-    FieldClosedError: (status.HTTP_410_GONE, "field_closed"),
-    # Another field brought it back first
-    SecretHeldError: (status.HTTP_410_GONE, "field_closed"),
-    InvalidValueError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_value"),
-    TooRecentError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "too_recent"),
-    WrongCodeError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_code"),
-    WrongConnectionError: (status.HTTP_403_FORBIDDEN, "wrong_connection"),
-    RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
-    RefusedHeaderError: (status.HTTP_403_FORBIDDEN, "header_not_allowed"),
-    NoAnswerError: (status.HTTP_502_BAD_GATEWAY, "no_answer"),
-    NotBackedUpError: (status.HTTP_503_SERVICE_UNAVAILABLE, "not_backed_up"),
-    NoPasskeyError: (status.HTTP_409_CONFLICT, "no_confirming_passkey"),
-    PasskeyRefusedError: (status.HTTP_403_FORBIDDEN, "passkey_refused"),
-    DamagedSecretError: (status.HTTP_503_SERVICE_UNAVAILABLE, "damaged_secret"),
-}
 
 
 class Health(BaseModel):
@@ -111,7 +84,8 @@ def create_app(
     """
     The service.
 
-    `backups`: the local ones. `client` is what sends outside: tests give their own. `rp`: what passkeys are bound to.
+    `backups`: the local ones. `client` is what sends outside: tests give their own. `rp`: Jess's address, which passkeys
+    are bound to and Google sends the browser back to.
     """
     client = client or new_client()
     heartbeats = Heartbeats(vault, client)
@@ -128,14 +102,18 @@ def create_app(
     app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     _add_routes(app, vault)
     _add_backups(app, vault, backups / "vault")
-    _add_field_routes(app, Fields(vault), client, heartbeats)
+    tokens, fields = AccessTokens(vault, client), Fields(vault)
+    sign_ins = SignIns(vault, tokens, rp.origin if rp else None)
+    _add_field_routes(app, fields, _Setups(client, heartbeats, sign_ins))
+    _add_setup_fields(app, fields)
+    add_sign_ins(app, sign_ins, fields)
     _add_bucket(app, off_site)
     add_cleanup(app, cleaner)
     _add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
     add_approvals(app, Approvals(vault, rp))
-    _add_broker(app, Broker(vault, client))
-    _add_errors(app)
+    _add_broker(app, Broker(vault, client, tokens))
+    add_refusals(app)
 
     @app.middleware("http")
     async def _service_credential(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -217,7 +195,16 @@ def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:
         await heartbeats.send(user, Sign.ALIVE)
 
 
-def _add_field_routes(app: FastAPI, fields: Fields, client: httpx2.AsyncClient, heartbeats: Heartbeats) -> None:
+@dataclass(frozen=True)
+class _Setups:
+    """What saves a value of its own kind."""
+
+    client: httpx2.AsyncClient
+    heartbeats: Heartbeats
+    sign_ins: SignIns
+
+
+def _add_field_routes(app: FastAPI, fields: Fields, setups: _Setups) -> None:
     @app.post("/fields", status_code=status.HTTP_201_CREATED)
     async def open_field(body: OpenField) -> OpenedField:
         return fields.open(NewSecret(body.user, body.secret, body.id))
@@ -225,14 +212,6 @@ def _add_field_routes(app: FastAPI, fields: Fields, client: httpx2.AsyncClient, 
     @app.post("/secrets/{secret_id}/fields", status_code=status.HTTP_201_CREATED)
     async def open_replacement(secret_id: UUID, body: OpenReplacement) -> OpenedField:
         return fields.open(NewValue(body.user, secret_id, body.expires_at))
-
-    @app.post("/bucket/fields", status_code=status.HTTP_201_CREATED)
-    async def open_bucket(body: OpenSetup) -> OpenedField:
-        return fields.open(NewSetup(body.user, Kind.BUCKET_KEY, body.id))
-
-    @app.post("/heartbeat/fields", status_code=status.HTTP_201_CREATED)
-    async def open_heartbeat(body: OpenSetup) -> OpenedField:
-        return fields.open(NewSetup(body.user, Kind.HEARTBEAT_URL, body.id))
 
     @app.post("/fields/{token}")
     async def save(token: str, request: Request) -> Saved:
@@ -243,11 +222,24 @@ def _add_field_routes(app: FastAPI, fields: Fields, client: httpx2.AsyncClient, 
             if len(content) > MAX_VALUE_BYTES:
                 raise InvalidValueError
         purpose, value = await run_in_threadpool(fields.take, token, bytes(content))
+        if isinstance(purpose, NewClient):
+            save_client = setups.sign_ins.save_client
+            return Saved(id=await run_in_threadpool(save_client, purpose.account, value, purpose.secret_id))
         if not isinstance(purpose, NewSetup):
             return Saved(id=await run_in_threadpool(fields.save, purpose, value))
         if purpose.kind is Kind.HEARTBEAT_URL:
-            return Saved(id=await heartbeats.save(purpose.user, value, purpose.secret_id))
-        return Saved(id=await save_bucket(fields.vault, client, purpose.user, value, purpose.secret_id))
+            return Saved(id=await setups.heartbeats.save(purpose.user, value, purpose.secret_id))
+        return Saved(id=await save_bucket(fields.vault, setups.client, purpose.user, value, purpose.secret_id))
+
+
+def _add_setup_fields(app: FastAPI, fields: Fields) -> None:
+    @app.post("/bucket/fields", status_code=status.HTTP_201_CREATED)
+    async def open_bucket(body: OpenSetup) -> OpenedField:
+        return fields.open(NewSetup(body.user, Kind.BUCKET_KEY, body.id))
+
+    @app.post("/heartbeat/fields", status_code=status.HTTP_201_CREATED)
+    async def open_heartbeat(body: OpenSetup) -> OpenedField:
+        return fields.open(NewSetup(body.user, Kind.HEARTBEAT_URL, body.id))
 
 
 def _add_kit_routes(app: FastAPI, vault: Vault) -> None:
@@ -267,29 +259,3 @@ def _add_broker(app: FastAPI, broker: Broker) -> None:
     async def forward(body: ForwardRequest) -> ForwardResponse:
         """The service's answer, whatever its status; a refusal has a code of its own."""
         return await broker.forward(body)
-
-
-def _add_errors(app: FastAPI) -> None:
-    @app.exception_handler(RequestValidationError)
-    async def _invalid(_request: Request, error: RequestValidationError) -> JSONResponse:
-        # Where and what, never the input: the input may be the value
-        fields = [{"loc": list(item["loc"]), "type": item["type"]} for item in error.errors()]
-        return JSONResponse({"error": "invalid", "fields": fields}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
-
-    @app.exception_handler(VaultClosedError)
-    async def _closed(_request: Request, error: VaultClosedError) -> JSONResponse:
-        return JSONResponse(
-            {"error": "vault_cannot_open", "reason": error.state}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE
-        )
-
-    @app.exception_handler(BucketRefusedError)
-    @app.exception_handler(HeartbeatRefusedError)
-    async def _test_failed(_request: Request, error: BucketRefusedError | HeartbeatRefusedError) -> JSONResponse:
-        name = "bucket_refused" if isinstance(error, BucketRefusedError) else "heartbeat_refused"
-        test = error.test.model_dump(mode="json")
-        return JSONResponse({"error": name, "test": test}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
-
-    @app.exception_handler(VaultError)
-    async def _refused(_request: Request, error: VaultError) -> JSONResponse:
-        code, name = _REFUSALS[type(error)]
-        return JSONResponse({"error": name}, status_code=code)

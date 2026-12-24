@@ -1,0 +1,27 @@
+{
+  "about": "Google is down",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true"
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "error": {
+        "code": 503,
+        "message": "The service is currently unavailable.",
+        "errors": [
+          {
+            "message": "The service is currently unavailable.",
+            "domain": "global",
+            "reason": "backendError"
+          }
+        ],
+        "status": "UNAVAILABLE"
+      }
+    }
+  }
+}

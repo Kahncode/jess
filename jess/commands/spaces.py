@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
-from jess.db.models import Item, Space
+from jess.db.models import Connection, Item, Space
 from jess.db.user import require_user
 
 SpaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -158,8 +158,8 @@ class RemoveSpace(Command[None]):
     """
     Remove a space: refused for the last one, and while anything is in it.
 
-    Every table that holds a space's rows refers to it. `move_to_space_id` moves every item in it to that space first,
-    finished and dropped ones included.
+    Every table that holds a space's rows refers to it. `move_to_space_id` moves every item in it, finished and
+    dropped ones included, and its connected accounts to that space first.
     """
 
     command = "spaces.remove"
@@ -178,8 +178,9 @@ class RemoveSpace(Command[None]):
         target = spaces.get(self.move_to_space_id)
         if target is None or self.move_to_space_id == self.space_id:
             raise SpaceNotFoundError
-        moved = update(Item).where(Item.space_id == self.space_id).values(space_id=self.move_to_space_id)
-        await session.execute(moved)
+        for held in (Item, Connection):
+            moved = update(held).where(held.space_id == self.space_id).values(space_id=self.move_to_space_id)
+            await session.execute(moved)
         return await self._remove(session, name, f', after moving everything in it to "{target}"')
 
     async def _remove(self, session: AsyncSession, name: str, after: str) -> Done[None]:

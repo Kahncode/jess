@@ -7,6 +7,7 @@ uses, or a change whose request was cut short. An event's id is its Activity ent
 of an earlier transaction are then forgotten in the vault.
 """
 
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text, update
@@ -57,7 +58,9 @@ async def _record(session: AsyncSession, event: SecretEvent) -> None:
             await _add(session, event, happened, known=row is not None)
             summary = f"Saved {name} in your vault"
         case Replaced():
-            values = {"saved_at": event.at, "expires_at": happened.expires_at}
+            values: dict[str, Any] = {"saved_at": event.at, "expires_at": happened.expires_at}
+            if happened.scopes is not None:
+                values["scopes"] = happened.scopes
             await session.execute(update(SecretRow).where(this).values(**values))
             summary = f"Replaced {name} in your vault"
         case Removed():
@@ -84,6 +87,7 @@ async def _add(session: AsyncSession, event: SecretEvent, added: Added, *, known
     if known:  # a secret the vault had lost, under its own id (`jess.commands.secrets.reconnect`)
         # The backup bucket may be another one now, elsewhere
         places = {"allowed_hosts": added.secret.allowed_hosts, "get_again": added.secret.get_again}
+        places["scopes"] = added.secret.scopes
         again = {"saved_at": event.at, "expires_at": added.secret.expires_at, **places}
         await session.execute(update(SecretRow).where(SecretRow.id == event.secret_id).values(**again))
         return

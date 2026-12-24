@@ -47,7 +47,11 @@ class KeyRefusedError(CommandError):
 
 
 def register_test(connection: str, test: SecretTest) -> None:
-    """The test call of a connection's secrets. Registering it again is harmless."""
+    """
+    The test call of a connection's secrets, or, with a provider's name, of all its accounts'. Again is harmless.
+
+    An account's connection is named after its provider: `google:<id>`.
+    """
     if TESTS.setdefault(connection, test) is not test:
         msg = f"Two test calls for {connection}"
         raise ValueError(msg)
@@ -112,7 +116,7 @@ async def try_secret(session: AsyncSession, client: SecretsClient, secret_id: UU
     secret = await read_secret(session, secret_id)
     if not secret.waiting:
         return secret
-    test = TESTS.get(secret.connection)
+    test = TESTS.get(secret.connection.partition(":")[0])
     if test is None:
         raise NoTestError
     if not await test(client, await require_user(session), secret):

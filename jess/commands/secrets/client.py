@@ -23,6 +23,7 @@ from jess.commands.secrets.refusals import (
     PasskeyRefusedError,
     SecretNotFoundError,
     SecretsUnavailableError,
+    SignInFailedError,
     VaultCannotOpenError,
     VaultNotBackedUpError,
     WrongCodeError,
@@ -51,14 +52,24 @@ from shared.secrets_contract import (
     SecretDetails,
     SecretEvent,
 )
+from shared.sign_in_contract import (
+    FinishSignIn,
+    OpenClient,
+    SignedInAccount,
+    SignInRefusal,
+    StartedSignIn,
+    StartSignIn,
+)
 
 _TIMEOUT_SECONDS = 10
 # `secrets` answers these once the bucket did, or after a minute without an answer from it
 _BUCKET_TIMEOUT_SECONDS = 75
 # Longer than a sign waits for the heartbeat service
 _SIGN_SECONDS = 20
-# Longer than the broker waits for the service
-_FORWARD_SECONDS = 70
+# Longer than `secrets` waits for a provider to exchange a code
+_SIGN_IN_SECONDS = 30
+# Longer than the broker waits for the service, after refreshing a sign-in
+_FORWARD_SECONDS = 90
 _HELD: TypeAdapter[list[Held]] = TypeAdapter(list[Held])
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
@@ -165,6 +176,27 @@ class SecretsClient:
         """Have `secrets` tell the heartbeat service that Jess is running. SecretNotFoundError: none is set up."""
         await self._call("POST", f"/heartbeat/alive?user={user}", wait=_SIGN_SECONDS)
 
+    async def open_client_field(self, asked: OpenClient) -> OpenedField:
+        """A field for the client ID and secret of a connection's app."""
+        return OpenedField.model_validate_json(
+            await self._call("POST", "/clients/fields", body=asked.model_dump_json())
+        )
+
+    async def start_sign_in(self, asked: StartSignIn) -> StartedSignIn:
+        """The provider's address to open. SignInFailedError: the connection has no client ID and secret yet."""
+        return StartedSignIn.model_validate_json(await self._call("POST", "/sign-ins", body=asked.model_dump_json()))
+
+    async def finish_sign_in(self, brought: FinishSignIn) -> SignedInAccount:
+        """Pass on what the redirect brought. The account, once `secrets` holds its sign-in."""
+        body = brought.model_dump_json()
+        answer = await self._call("POST", "/sign-ins/finish", body=body, wait=_SIGN_IN_SECONDS)
+        return SignedInAccount.model_validate_json(answer)
+
+    async def signed_in_account(self, user: UUID, connection: str) -> SignedInAccount:
+        """The account a connection is signed in to. SecretNotFoundError: none, or its sign-in was lost."""
+        path = f"/accounts?user={user}&connection={connection}"
+        return SignedInAccount.model_validate_json(await self._call("GET", path))
+
     async def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it is saved: the kit itself never leaves `secrets` but to the host (D62)."""
         return RecoveryKit.model_validate_json(await self._call("GET", "/recovery-kit"))
@@ -207,6 +239,9 @@ class SecretsClient:
             raise BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
         if code == HeartbeatRefusedError.code:
             raise HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
+        if code == SignInFailedError.code:
+            failed = response.json()
+            raise SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
         raise self._ERRORS.get(code, SecretsUnavailableError)
 
     def _token(self) -> str:
