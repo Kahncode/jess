@@ -5,7 +5,8 @@ The server is either:
 
 - by default, a throwaway server the tests start from PostgreSQL's binaries (`pg_ctl` found through `pg_config`,
   `PATH` or the Windows install folder), so an installed PostgreSQL is enough, without Docker;
-- with `JESS_TEST_DATABASE_URL`, a superuser URL, on that server instead, such as the one of compose.dev.yaml.
+- with `JESS_TEST_DATABASE_URL`, a superuser URL, on that server instead, such as the one of compose.dev.yaml, in one
+  process (`-n 0`).
 """
 
 import os
@@ -49,6 +50,18 @@ ADDRESS = "https://jess.test"
 postgresql_proc = factories.postgresql_proc(port=None)
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    """
+    Refuse several processes on one server.
+
+    The event log waits for every transaction before an event, and PostgreSQL counts those of the whole
+    server (`jess.db.events`): one process's transactions would hold back another's events.
+    """
+    if os.environ.get("JESS_TEST_DATABASE_URL") and config.getoption("numprocesses", None):
+        msg = "The tests can't share the server of JESS_TEST_DATABASE_URL: add -n 0"
+        raise pytest.UsageError(msg)
+
+
 def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> Mapping[str, object]:  # noqa: ARG001
     """Async tests run on the loop Jess runs on, which psycopg needs on Windows."""
     return {"selector": new_event_loop}
@@ -63,8 +76,6 @@ def server_url(request: pytest.FixtureRequest) -> URL:
         proc = request.getfixturevalue("postgresql_proc")
         url = URL.create("postgresql", proc.user, proc.password or None, proc.host, proc.port, "postgres")
     with psycopg.connect(_libpq(url), autocommit=True) as connection:
-        # The test processes share the server of JESS_TEST_DATABASE_URL: one at a time creates the accounts
-        connection.execute("SELECT pg_advisory_lock(152)")
         connection.execute(ROLES_SQL.read_bytes())
     return url
 
