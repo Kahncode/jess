@@ -2,7 +2,7 @@
 The providers of your accounts, behind Jess's own typed interfaces (tech §5.1, D67).
 
 - `problems`: every way a provider can fail, typed, and what each means for the connection.
-- `calendars`: the interface for calendars, with its own types. Contacts, mail and files join it, each its own.
+- `calendars`: the interface for calendars, with its own types, and `events`, what one holds. Contacts, mail and files join it, each its own.
 - `link`: how an adapter reaches its provider: through the broker of `secrets`, never by itself.
 - `registry`: the adapter of a connection. The only module that imports one: CI refuses any other (`pyproject.toml`).
 - `google`: the Google adapter, on its REST APIs. Only it knows Google's addresses, fields and errors.

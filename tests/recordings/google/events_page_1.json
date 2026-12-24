@@ -1,0 +1,78 @@
+{
+  "about": "The first page of a calendar's events: one of yours, and an invitation you declined",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/alex.example%40gmail.com/events?singleEvents=true"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "kind": "calendar#events",
+      "nextPageToken": "page-2",
+      "items": [
+        {
+          "id": "dentist1",
+          "status": "confirmed",
+          "etag": "\"dentist1\"",
+          "iCalUID": "dentist1@google.com",
+          "start": {
+            "dateTime": "2027-01-04T09:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "end": {
+            "dateTime": "2027-01-04T09:30:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "eventType": "default",
+          "summary": "Dentist",
+          "description": "Bring the\u0000 card",
+          "location": "1 Example Street",
+          "creator": {
+            "email": "alex.example@gmail.com",
+            "self": true
+          },
+          "organizer": {
+            "email": "alex.example@gmail.com",
+            "self": true
+          }
+        },
+        {
+          "id": "weekly1_20270105T100000Z",
+          "status": "confirmed",
+          "etag": "\"weekly1_20270105T100000Z\"",
+          "iCalUID": "weekly1@google.com",
+          "start": {
+            "dateTime": "2027-01-05T11:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "end": {
+            "dateTime": "2027-01-05T12:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "eventType": "default",
+          "recurringEventId": "weekly1",
+          "summary": "Team weekly",
+          "creator": {
+            "email": "Sam@example.org"
+          },
+          "organizer": {
+            "email": "sam@example.org"
+          },
+          "guestsCanModify": true,
+          "attendees": [
+            {
+              "responseStatus": "accepted"
+            },
+            {
+              "self": true,
+              "responseStatus": "declined"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

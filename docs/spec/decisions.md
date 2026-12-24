@@ -346,6 +346,18 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* the check in `jess`; `secrets` trusting the passkeys table, which `jess` writes; the check on the host, which would add a cryptography dependency to the tools that run as root.
 *Became:* [tech §1.9], [tech §2.8].
 
+## The calendar copy (24/12/26)
+
+**D77. The copy of the calendars isn't written by commands.** `calendar_events` and `calendar_syncs` follow the provider, as the secret inventory follows the vault: no change set, no Activity entry, no undo. Open screens hear of a change through the event log all the same.
+*Why:* Google is the source of truth. Undoing a sync would put back a meeting you moved, and planning would then be wrong. The nightly read alone would fill Activity with what entered and left the range.
+*Rejected:* recording each sync as a change set; recording it but refusing its undo, which still stores each event's text twice.
+*Became:* [tech §2.1], [tech §2.3].
+
+**D78. A secret's uses outside a run are told once a day, for each connection and host.** Uses in a run are each recorded.
+*Why:* the calendars are read every minute or two, several requests each time: thousands of entries a day would hide everything else in Activity.
+*Rejected:* leaving such uses out of Activity: you would no longer see that a secret is in use.
+*Became:* [tech §6.1].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

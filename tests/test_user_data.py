@@ -15,14 +15,16 @@ import psycopg
 import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api import idempotency
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
-from jess.commands.connections.commands import AddConnection
+from jess.commands.calendars.reading import EventsRead, period_to_copy
+from jess.commands.calendars.saving import save_events
+from jess.commands.connections.commands import SaveCalendars
 from jess.commands.connections.reading import mark_read
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
@@ -30,9 +32,11 @@ from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace, list_spaces
 from jess.commands.updates.results import ReportedResult, record_result
+from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
+from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
 from shared.approval_contract import Action
@@ -73,7 +77,7 @@ async def fill(session: AsyncSession) -> None:
     assert undone.change_set_id is not None
     await undo(session, undone.change_set_id, actor=Actor.YOU)
     await record_failure(session, actor=Actor.JESS, summary="Couldn't read a calendar", failure="Signed out")
-    await mark_read(session, (await execute(session, await AddConnection.example(session), actor=Actor.YOU)).value)
+    await fill_calendar(session)
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_planning_tables(session, item.id)
@@ -92,6 +96,21 @@ async def fill(session: AsyncSession) -> None:
     await record_going_back(session, undone)
     tested = ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at)
     await record_restore_test(session, tested)
+
+
+async def fill_calendar(session: AsyncSession) -> None:
+    """An account that was read, with an event in its calendar."""
+    account = await SaveCalendars.example(session)
+    await execute(session, account, actor=Actor.JESS)
+    await mark_read(session, account.connection_id)
+    query = select(CalendarRow).where(CalendarRow.connection_id == account.connection_id)
+    calendar = (await session.execute(query)).scalar_one()
+    now = datetime(2026, 12, 24, tzinfo=UTC)
+    event = CalendarEvent(
+        external_id="dentist", starts_at=now, ends_at=now, busy=True, status=EventStatus.CONFIRMED, etag=""
+    )
+    read = EventsRead(ReadEvents(events=(event,), token="1"), whole=period_to_copy(now))  # noqa: S106
+    await save_events(session, calendar, read, frozenset(), now)
 
 
 async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:

@@ -1,10 +1,13 @@
 """
 Reading an account (tech §5.1): its calendars now, and what went wrong when it can't be read.
 
+`jess.commands.calendars` reads what is in them.
+
 A problem that lasts marks the connection broken; one that passes, such as no answer, only leaves it unread. Either
 way nothing that was read is deleted.
 """
 
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -21,7 +24,7 @@ from jess.commands.secrets.inventory import SecretView
 from jess.commands.secrets.reconnect import register_test, try_secret
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.secrets.refusals import NoAnswerError
-from jess.db.connection_models import ConnectionRead
+from jess.db.connection_models import Connection, ConnectionRead
 from jess.db.user import require_user
 from jess.providers.problems import (
     PASSING,
@@ -63,12 +66,27 @@ async def try_connection(session: AsyncSession, client: SecretsClient, connectio
     """
     row = await read_row(session, connection_id)
     try:
+        account = await signed_in(session, client, row)
+    except NotSignedInError as error:
+        return await _failed(session, connection_id, error)
+    return await read_account(session, client, connection_id, account)
+
+
+async def signed_in(session: AsyncSession, client: SecretsClient, row: Connection) -> SignedInAccount:
+    """The account as the vault holds it, recorded here if that was cut short. Raises `NotSignedInError`."""
+    try:
         account = await client.signed_in_account(await require_user(session), vault_name(row))
     except SecretNotFoundError:
-        return await _failed(session, connection_id, NotSignedInError())
+        raise NotSignedInError from None
     if (row.account_id, row.granted, row.project) != (account.account_id, account.granted, account.project):
-        await save_account(session, client, connection_id, account)
-    return await read_account(session, client, connection_id, account)
+        await save_account(session, client, row.id, account)
+    return account
+
+
+def events_refused(account: SignedInAccount) -> ProviderError | None:
+    """The permission to read events, if it was left unticked: no request is needed to know."""
+    allowed = Permission.EVENTS_READ in account.granted
+    return None if allowed else PermissionMissingError(Permission.EVENTS_READ)
 
 
 async def save_account(
@@ -92,13 +110,15 @@ async def read_account(
         read = await calendars_through(client, account).list_calendars()
     except ProviderError as error:
         return await _failed(session, connection_id, error)
-    await execute(session, SaveCalendars(connection_id=connection_id, read=read), actor=Actor.JESS)
+    refused = events_refused(account)
+    saved = SaveCalendars(connection_id=connection_id, read=read, problem=refused.problem if refused else None)
+    await execute(session, saved, actor=Actor.JESS)
     await mark_read(session, connection_id)
     # Lost with an old vault, and back: this read used both
     for secret in (await read_connection(session, connection_id)).secrets:
         if secret.waiting:
             await try_secret(session, client, secret.id)
-    return None
+    return ProblemView.of(refused) if refused else None
 
 
 async def _failed(session: AsyncSession, connection_id: UUID, error: ProviderError) -> ProblemView:
@@ -107,13 +127,18 @@ async def _failed(session: AsyncSession, connection_id: UUID, error: ProviderErr
 
 
 async def mark_read(session: AsyncSession, connection_id: UUID) -> None:
+    """The account's calendars were read. Their events are next, at once (`jess.commands.calendars.polling`)."""
     at = await database_now(session)
+    values = {"last_read_at": at, "next_read_at": at, "failures": 0, "problem": None, "wait_until": None}
+    await save_reading(session, connection_id, values)
+
+
+async def save_reading(session: AsyncSession, connection_id: UUID, values: dict[str, Any]) -> None:
+    """`values`: columns of `connection_reads`, `next_read_at` among them."""
     row = insert(ConnectionRead).values(
-        connection_id=connection_id, user_id=await require_user(session), last_read_at=at
+        **{"failures": 0} | values, connection_id=connection_id, user_id=await require_user(session)
     )
-    await session.execute(
-        row.on_conflict_do_update(index_elements=[ConnectionRead.connection_id], set_={"last_read_at": at})
-    )
+    await session.execute(row.on_conflict_do_update(index_elements=[ConnectionRead.connection_id], set_=values))
 
 
 async def sign_in_works(client: SecretsClient, user: UUID, secret: SecretView) -> bool:

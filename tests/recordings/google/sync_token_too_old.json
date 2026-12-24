@@ -1,0 +1,26 @@
+{
+  "about": "A sync token Google no longer takes",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/alex.example%40gmail.com/events?singleEvents=true&syncToken=sync-0"
+  },
+  "response": {
+    "status": 410,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "error": {
+        "code": 410,
+        "message": "Sync token is no longer valid, a full sync is required.",
+        "errors": [
+          {
+            "message": "Sync token is no longer valid, a full sync is required.",
+            "domain": "calendar",
+            "reason": "fullSyncRequired"
+          }
+        ]
+      }
+    }
+  }
+}

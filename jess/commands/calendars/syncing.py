@@ -1,0 +1,206 @@
+"""
+Syncing accounts (tech §2.3): the copy of their calendars, brought up to date with the provider.
+
+One sync at a time for each account, under a lock. All requests are made before anything is written: a transaction that
+wrote holds back the live stream until it ends (`jess.db.events`), so none waits for a provider after its first write.
+"""
+
+import asyncio
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.calendars.days import zone_or_utc
+from jess.commands.calendars.reading import AccountRead, period_to_copy, read_account
+from jess.commands.calendars.saving import save_events, save_problem, your_addresses
+from jess.commands.connections.broker import calendars_through
+from jess.commands.connections.commands import RecordProblem, SaveCalendars
+from jess.commands.connections.reading import events_refused, save_reading, signed_in
+from jess.commands.connections.views import read_row
+from jess.commands.layer import Actor, execute
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.refusals import SecretsUnavailableError, VaultCannotOpenError
+from jess.db.calendar_models import CalendarSync
+from jess.db.connection_models import CalendarRow, ConnectionRead
+from jess.providers.calendars import CalendarProvider
+from jess.providers.problems import (
+    LASTING,
+    OF_ONE_CALENDAR,
+    Problem,
+    ProviderError,
+    RateLimitedError,
+    UnreachableError,
+)
+from shared.sign_in_contract import SignedInAccount
+
+# Between two reads of an account that work
+INTERVAL = timedelta(seconds=90)
+# The longest wait after failures in a row; a provider that asks for more gets it, up to a day
+LONGEST_WAIT, LONGEST_ASKED = timedelta(minutes=15), timedelta(days=1)
+# Each calendar is read whole once a night, at the first read after this time where you are
+NIGHT = time(4)
+_LOCK = "hashtextextended('calendars:' || :id, 0)"
+
+
+class UnreadCalendar(BaseModel):
+    """A calendar that couldn't be read, and why."""
+
+    account: str
+    # None: the account's list itself was never read
+    calendar_id: UUID | None = None
+    calendar: str | None = None
+    problem: Problem
+
+
+@dataclass(frozen=True)
+class _Ready:
+    """What the reading of an account needs, or what already stops it."""
+
+    connection_id: UUID
+    provider: CalendarProvider | None = None
+    account: SignedInAccount | None = None
+    tokens: Mapping[str, str] | None = None
+    error: ProviderError | None = None
+    # The provider asked to wait and the wait isn't over: nothing is asked, and nothing new is learned
+    waiting: bool = False
+
+
+async def try_lock(session: AsyncSession, connection_id: UUID) -> bool:
+    """Whether no other sync of the account is under way. It is then this transaction's, until it ends."""
+    query = text(f"SELECT pg_try_advisory_xact_lock({_LOCK})")
+    return bool((await session.execute(query, {"id": str(connection_id)})).scalar_one())
+
+
+async def sync_accounts(
+    session: AsyncSession, client: SecretsClient, connection_ids: Iterable[UUID], now: datetime
+) -> list[UnreadCalendar]:
+    """Read each account now, all at once, and save what it gave. The calendars that couldn't be read."""
+    ids = sorted(connection_ids)
+    for connection_id in ids:  # in one order, so two syncs never wait for each other
+        await session.execute(text(f"SELECT pg_advisory_xact_lock({_LOCK})"), {"id": str(connection_id)})
+    night = _last_night(now, await zone_or_utc(session))
+    ready = [await _prepare(session, client, connection_id, now, night) for connection_id in ids]
+    reads = await asyncio.gather(*(_read(each, now) for each in ready))
+    unread, changed = [], False
+    for account, read in zip(ready, reads, strict=True):
+        if not account.waiting:
+            changed |= await _save(session, account.connection_id, read, now)
+        unread += await _unread(session, account.connection_id, read)
+    if changed:
+        await session.execute(text("SELECT jess_calendar_changed()"))
+    return unread
+
+
+def _last_night(now: datetime, zone: ZoneInfo) -> datetime:
+    here = now.astimezone(zone)
+    night = datetime.combine(here.date(), NIGHT, zone)
+    return night if night <= here else datetime.combine(here.date() - timedelta(days=1), NIGHT, zone)
+
+
+async def _prepare(
+    session: AsyncSession, client: SecretsClient, connection_id: UUID, now: datetime, night: datetime
+) -> _Ready:
+    waits = select(ConnectionRead.wait_until).where(ConnectionRead.connection_id == connection_id)
+    wait_until = (await session.execute(waits)).scalar_one_or_none()
+    if wait_until is not None and wait_until > now:
+        return _Ready(connection_id, error=RateLimitedError(), waiting=True)
+    try:
+        account = await signed_in(session, client, await read_row(session, connection_id))
+    except ProviderError as error:
+        return _Ready(connection_id, error=error)
+    except SecretsUnavailableError, VaultCannotOpenError:
+        return _Ready(connection_id, error=UnreachableError())
+    query = (
+        select(CalendarRow.external_id, CalendarSync.token)
+        .join(CalendarSync, CalendarSync.calendar_id == CalendarRow.id)
+        .where(CalendarRow.connection_id == connection_id)
+        .where(CalendarSync.token.is_not(None), CalendarSync.whole_read_at >= night)
+    )
+    tokens = {external_id: token for external_id, token in (await session.execute(query)).all() if token}
+    return _Ready(connection_id, calendars_through(client, account), account, tokens)
+
+
+async def _read(ready: _Ready, now: datetime) -> AccountRead:
+    if ready.provider is None or ready.account is None:
+        return AccountRead(error=ready.error or UnreachableError())
+    refused = events_refused(ready.account)
+    return await read_account(ready.provider, ready.tokens or {}, period_to_copy(now), refused)
+
+
+async def _save(session: AsyncSession, connection_id: UUID, read: AccountRead, now: datetime) -> bool:
+    """Whether open screens have something new to show."""
+    stopped = _stopped(read)
+    news = await _plan_next(session, connection_id, stopped, now, listed=read.calendars is not None)
+    if read.calendars is None:
+        if stopped is not None and stopped.problem in LASTING:
+            await execute(
+                session, RecordProblem(connection_id=connection_id, problem=stopped.problem), actor=Actor.JESS
+            )
+        return news
+    problem = stopped.problem if stopped else None
+    saved = SaveCalendars(connection_id=connection_id, read=read.calendars, problem=problem)
+    await execute(session, saved, actor=Actor.JESS)
+    yours = await your_addresses(session)
+    for calendar in await _calendars(session, connection_id):
+        match read.events[calendar.external_id]:
+            case ProviderError() as error:
+                news |= await save_problem(session, calendar, error)
+            case got:
+                news |= await save_events(session, calendar, got, yours, now)
+    return news
+
+
+def _stopped(read: AccountRead) -> ProviderError | None:
+    """What stopped the whole account: never one calendar's own problem, which leaves the others at their pace."""
+    if read.error is not None:
+        return read.error
+    errors = [each for each in read.events.values() if isinstance(each, ProviderError)]
+    return next((error for error in errors if error.problem not in OF_ONE_CALENDAR), None)
+
+
+async def _plan_next(
+    session: AsyncSession, connection_id: UUID, stopped: ProviderError | None, now: datetime, *, listed: bool
+) -> bool:
+    """When the account is read next: later after each failure in a row. Whether its problem isn't the one it had."""
+    query = select(ConnectionRead.failures, ConnectionRead.problem).where(ConnectionRead.connection_id == connection_id)
+    before = (await session.execute(query)).one_or_none()
+    problem = stopped.problem if stopped else None
+    failures = (before.failures if before else 0) + 1 if stopped else 0
+    wait = min(INTERVAL * 2 ** min(failures, 10), LONGEST_WAIT)
+    limited = isinstance(stopped, RateLimitedError)
+    if isinstance(stopped, RateLimitedError) and stopped.retry_after:
+        wait = max(wait, min(timedelta(seconds=stopped.retry_after), LONGEST_ASKED))
+    values = {
+        "next_read_at": now + wait,
+        "failures": failures,
+        "problem": problem,
+        "wait_until": now + wait if limited else None,
+    }
+    await save_reading(session, connection_id, values | ({"last_read_at": now} if listed else {}))
+    return (before.problem if before else None) != problem
+
+
+async def _calendars(session: AsyncSession, connection_id: UUID) -> list[CalendarRow]:
+    query = select(CalendarRow).where(CalendarRow.connection_id == connection_id).order_by(CalendarRow.id)
+    return list((await session.execute(query.execution_options(populate_existing=True))).scalars())
+
+
+async def _unread(session: AsyncSession, connection_id: UUID, read: AccountRead) -> list[UnreadCalendar]:
+    account = (await read_row(session, connection_id)).name
+    calendars = await _calendars(session, connection_id)
+    if read.error is not None and not calendars:
+        return [UnreadCalendar(account=account, problem=read.error.problem)]
+    unread = []
+    for each in calendars:
+        failed = read.error or read.events[each.external_id]
+        if isinstance(failed, ProviderError):
+            unread.append(
+                UnreadCalendar(account=account, calendar_id=each.id, calendar=each.name, problem=failed.problem)
+            )
+    return unread

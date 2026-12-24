@@ -25,7 +25,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
   - **the reconnect checklist** after a restore where the vault can't be opened (§2.8, level 4), or after you rotate everything following a suspected leak: one card per secret with what it was for and a button that opens the right sign-in or a secure field; Jess ticks each one off with a test call, and anything needing a missing secret waits until it's back;
   - expiry warnings (a token that expires within a week becomes a "reconnect" card before it breaks).
 - **Rotation:** `sudo jess rotate-key` re-encrypts all values with a new master key inside `secrets`, then asks you to save the new recovery kit.
-- **Audit:** every secret use is recorded (which connection, which run, which effect, which host for placeholder swaps) in Jess's Activity and `effects` journal; values are never shown.
+- **Audit:** every secret use is recorded (which connection, which run, which effect, which host for placeholder swaps) in Jess's Activity and `effects` journal; values are never shown. Outside a run, such as the calendars' reads every minute or two, the first use of each day is, for each connection and host (D78).
 - **Not chosen:** OpenBao (a full Vault-style service with unsealing, policies and its own upgrades; more than one person needs), Infisical (needs PostgreSQL and Redis), Vaultwarden / Bitwarden as the machine vault (a password manager hands credentials to people, not processes). Bitwarden is an **import source** for website logins.
 - Trade-off accepted: root on the VPS can decrypt the vault, but root on the VPS can already read everything.
 

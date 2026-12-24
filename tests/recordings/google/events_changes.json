@@ -1,0 +1,46 @@
+{
+  "about": "What changed since a sync token: one event moved, one deleted",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/alex.example%40gmail.com/events?singleEvents=true&syncToken=sync-1"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "kind": "calendar#events",
+      "nextSyncToken": "sync-2",
+      "items": [
+        {
+          "id": "dentist1",
+          "status": "confirmed",
+          "etag": "\"dentist1\"",
+          "iCalUID": "dentist1@google.com",
+          "start": {
+            "dateTime": "2027-01-06T09:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "end": {
+            "dateTime": "2027-01-06T09:30:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "eventType": "default",
+          "summary": "Dentist",
+          "creator": {
+            "email": "alex.example@gmail.com"
+          },
+          "organizer": {
+            "email": "alex.example@gmail.com"
+          }
+        },
+        {
+          "id": "trip1",
+          "status": "cancelled",
+          "etag": "\"gone\""
+        }
+      ]
+    }
+  }
+}

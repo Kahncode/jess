@@ -1,5 +1,5 @@
 """
-Fixtures. Database tests run on a real PostgreSQL, one fresh database per test.
+Fixtures. Database tests run on a real PostgreSQL, one fresh database per test: a copy of one migrated once.
 
 The server is either:
 
@@ -11,6 +11,7 @@ The server is either:
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -99,27 +100,52 @@ def migrate(url: URL, revision: str, *, down: bool = False) -> None:
     engine.dispose()
 
 
-@pytest.fixture
-def empty_database(server_url: URL) -> Iterator[ScratchDatabase]:
-    """A new database owned by the owner account, with no migration applied, dropped after the test."""
+@contextmanager
+def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterator[ScratchDatabase]:
+    """A new database owned by the owner account, a copy of the template, dropped at the end."""
     name = f"jess_test_{uuid.uuid4().hex}"
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {} OWNER {}").format(sql.Identifier(name), sql.Identifier(OWNER)))
-    database = ScratchDatabase(
+        admin.execute(
+            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
+                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template or "template1")
+            )
+        )
+        # PostgreSQL copies everything but the grants on the database itself, which the migrations change
+        if template:
+            admin.execute(
+                "UPDATE pg_database SET datacl = (SELECT datacl FROM pg_database WHERE datname = %s) WHERE datname = %s",
+                (template, name),
+            )
+    yield ScratchDatabase(
         admin_url=server_url.set(database=name),
         owner_url=server_url.set(username=OWNER, password=OWNER_PASSWORD, database=name),
         app_url=server_url.set(username=APP, password=APP_PASSWORD, database=name),
     )
-    yield database
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
         admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 @pytest.fixture
-def migrated_database(empty_database: ScratchDatabase) -> ScratchDatabase:
-    """A new database, migrated to the latest revision."""
-    migrate(empty_database.owner_url, "head")
-    return empty_database
+def empty_database(server_url: URL) -> Iterator[ScratchDatabase]:
+    """A new database owned by the owner account, with no migration applied, dropped after the test."""
+    with _scratch_database(server_url) as database:
+        yield database
+
+
+@pytest.fixture(scope="session")
+def migrated_template(server_url: URL) -> Iterator[str]:
+    """The name of a database migrated once for the run, only ever copied: replaying every migration is slow."""
+    with _scratch_database(server_url) as database:
+        migrate(database.owner_url, "head")
+        assert database.owner_url.database is not None
+        yield database.owner_url.database
+
+
+@pytest.fixture
+def migrated_database(server_url: URL, migrated_template: str) -> Iterator[ScratchDatabase]:
+    """A new database at the latest revision, dropped after the test."""
+    with _scratch_database(server_url, template=migrated_template) as database:
+        yield database
 
 
 @pytest.fixture

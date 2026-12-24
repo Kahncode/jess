@@ -15,7 +15,7 @@ from jess.commands.spaces import CreateSpace, SpaceNotFoundError
 from jess.db.connection_models import CalendarRow, Connection
 from jess.db.user import require_user
 from jess.providers.calendars import AccountCalendars, Calendar, Role
-from jess.providers.problems import PASSING, Problem
+from jess.providers.problems import LASTING, Problem
 from shared.sign_in_contract import AccountId, Permission, Provider
 
 _NAME_LENGTH = 320
@@ -128,16 +128,21 @@ class SaveSignIn(Command[None]):
 
 
 class SaveCalendars(Command[None]):
-    """The account was read: its calendars, as they are now. One it no longer has goes."""
+    """The account was read: its calendars, as they are now. One it no longer has goes, with its events."""
 
     command = "connections.save_calendars"
     connection_id: UUID
     read: AccountCalendars
+    # What stops the reading of their events, if it lasts: the connection is broken, though its calendars are known
+    problem: Problem | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         connection = await read_row(session, self.connection_id, lock=True)
         name = (self.read.address or connection.name)[:_NAME_LENGTH]
-        await _change(session, connection, name=name, health=Health.WORKING, problem=None)
+        problem = self.problem if self.problem in LASTING else None
+        await _change(
+            session, connection, name=name, health=Health.BROKEN if problem else Health.WORKING, problem=problem
+        )
         query = select(CalendarRow).where(CalendarRow.connection_id == connection.id)
         rows = (await session.execute(query.execution_options(populate_existing=True))).scalars().all()
         known = {row.external_id: row for row in rows}
@@ -147,7 +152,8 @@ class SaveCalendars(Command[None]):
         # The main one last, so there are never two
         for calendar in sorted(now.values(), key=lambda each: each.main):
             await self._save(session, calendar, known.get(calendar.external_id))
-        return Done(f"Read the calendars of {name}: {len(now)}", None, space_id=connection.space_id)
+        summary = f"{name} {_WHY[problem]}" if problem else f"Read the calendars of {name}: {len(now)}"
+        return Done(summary, None, space_id=connection.space_id)
 
     async def _save(self, session: AsyncSession, calendar: Calendar, row: CalendarRow | None) -> None:
         values = calendar.model_dump(exclude={"external_id"})
@@ -173,7 +179,7 @@ class RecordProblem(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         connection = await read_row(session, self.connection_id, lock=True)
-        if self.problem not in PASSING:
+        if self.problem in LASTING:
             await _change(session, connection, health=Health.BROKEN, problem=self.problem)
         why = _WHY.get(self.problem, "couldn't be read just now")
         return Done(f"{connection.name} {why}", None, space_id=connection.space_id)

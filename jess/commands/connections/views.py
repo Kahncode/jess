@@ -101,7 +101,8 @@ class _Around(BaseModel):
 
     now: datetime
     calendars: dict[UUID, list[CalendarView]] = {}
-    read_at: dict[UUID, datetime]
+    # None for an account that was tried and never read
+    read_at: dict[UUID, datetime | None]
     secrets: dict[str, list[SecretView]] = {}
 
     @classmethod
