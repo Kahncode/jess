@@ -198,9 +198,7 @@ class OpenSetup(Data):
     """
     A secure field for what is tested before it is saved: the backup bucket, the heartbeat's addresses, the Maps key.
 
-    It takes the place of the one there was.
-
-    `id`: of the one the inventory knows and the vault lost.
+    It takes the place of the one there was. `id`: of the one the inventory knows and the vault lost.
     """
 
     user: UUID
