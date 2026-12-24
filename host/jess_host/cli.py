@@ -207,6 +207,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
+def _leave_the_folder(root: Path) -> Path:
+    """`root`, from `/` on: a rollback replaces folders, and run from one of them, every later command fails."""
+    root = root.absolute()
+    os.chdir("/")
+    return root
+
+
 def _update(args: argparse.Namespace) -> int:
     from jess_host.update.command import run_status, run_update  # noqa: PLC0415
 
@@ -215,13 +222,13 @@ def _update(args: argparse.Namespace) -> int:
     from jess_host.update.flow import How  # noqa: PLC0415
 
     how = How.CHECK if args.check else How.SCHEDULED if args.scheduled else How.BY_HAND
-    return run_update(args.root, retry_rollback=args.rollback, out=sys.stdout, how=how)
+    return run_update(_leave_the_folder(args.root), retry_rollback=args.rollback, out=sys.stdout, how=how)
 
 
 def _go_back(args: argparse.Namespace) -> int:
     from jess_host.go_back.command import run_go_back  # noqa: PLC0415
 
-    return run_go_back(args.root, sys.stdout)
+    return run_go_back(_leave_the_folder(args.root), sys.stdout)
 
 
 def _vault(args: argparse.Namespace) -> int:
