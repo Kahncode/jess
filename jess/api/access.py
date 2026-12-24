@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import JSONResponse, Response
 
 from jess.access import devices, passkeys
-from jess.access.devices import DeviceView, PasskeyView
+from jess.access.devices import DeviceReport, DeviceView, PasskeyView
 from jess.access.passkeys import Ceremony, Purpose, RelyingParty
 from jess.access.setup_codes import Redeemed, instance_is_fresh, redeem
 from jess.api.dependencies import Session
@@ -203,6 +203,13 @@ async def get_session(session: Session, request: Request) -> DeviceView:
     """The asking device's session: answers 401 once it is signed out."""
     current = await current_session(session, request.cookies.get(SESSION_COOKIE))
     return next(device for device in await devices.list_devices(session, current) if device.current)
+
+
+@router.put("/session")
+async def report_session(session: Session, request: Request, body: DeviceReport) -> Written[None]:
+    """What the app says of the asking device, for its name in the list: told when it opens, once signed in."""
+    await devices.report_device(session, await current_session(session, request.cookies.get(SESSION_COOKIE)), body)
+    return Written(change_set_id=None, value=None)
 
 
 @router.get("/devices")
