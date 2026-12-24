@@ -1,13 +1,17 @@
 """An account's requests, through the broker of `secrets`, which holds its token (tech §1.5)."""
 
+import base64
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any, Literal
 from uuid import UUID
 
 import httpx2
 
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import (
+    AddressNotAllowedError,
     NoAnswerError,
     SecretNotFoundError,
     SecretsUnavailableError,
@@ -25,6 +29,7 @@ from jess.providers.problems import (
     UnreachableError,
 )
 from jess.providers.registry import calendars_of
+from jess.providers.writing import WriteRefusedError
 from shared.secrets_contract import ForwardRequest, ForwardResponse
 from shared.sign_in_contract import Provider, SignedInAccount, SignInRefusal
 
@@ -43,12 +48,44 @@ class BrokerLink:
     secret_id: UUID
 
     async def get(self, address: str, parameters: Mapping[str, str]) -> Answer:
+        try:
+            return await self._forward("GET", address, parameters)
+        except AddressNotAllowedError:
+            raise UnreachableError from None
+
+    async def send(
+        self,
+        method: Literal["POST", "PATCH", "DELETE"],
+        address: str,
+        parameters: Mapping[str, str],
+        body: Mapping[str, Any] | None,
+        *,
+        etag: str | None = None,
+    ) -> Answer:
+        headers = {"If-Match": etag} if etag else {}
+        content = b"" if body is None else json.dumps(body).encode()
+        try:
+            return await self._forward(method, address, parameters, headers, content)
+        except AddressNotAllowedError:
+            raise WriteRefusedError from None
+
+    async def _forward(
+        self,
+        method: Literal["GET", "POST", "PATCH", "DELETE"],
+        address: str,
+        parameters: Mapping[str, str],
+        headers: Mapping[str, str] | None = None,
+        content: bytes = b"",
+    ) -> Answer:
         request = ForwardRequest(
             user=self.user,
             connection=self.connection,
             secret_id=self.secret_id,
-            method="GET",
+            method=method,
             url=str(httpx2.URL(address, params=dict(parameters))),
+            headers=dict(headers or {}),
+            # Encoded: the contract's type decodes it
+            body=base64.b64encode(content),
         )
         try:
             answer = await self.client.forward(request)

@@ -43,6 +43,11 @@ class FakeCalendars:
             for each in events:
                 account.put_event(calendar, each["id"], each)
 
+    def kept(self, calendar: str) -> dict[str, dict[str, Any]]:
+        """The events there now, by id, without the deleted ones."""
+        events = self._having(calendar)[0].events(calendar).all()
+        return {each["id"]: each for each in events if each["status"] != "cancelled"}
+
     def delete(self, calendar: str, event_id: str) -> None:
         """An event, or a whole series."""
         for account in self._having(calendar):

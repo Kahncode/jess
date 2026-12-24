@@ -65,7 +65,7 @@ If the server was down when something should have fired (during an update, a cra
 - **Windows:** named weekly ranges with exceptions, inherited space → project → mode → item. Reachability windows attach to places, contacts or modes (e.g. bank opening hours). Code intersects allowed and reachability windows before solving; the result is the "when it can happen" line on each item.
 - **Rule vocabulary:** common rules are built-in types with parameters (work hours, buffers, gaps, blackouts, daily and evening caps, preferred windows, per-project weekly caps, maximum task length, allowed modes). **Custom rules** described in plain words become small Python functions that Jess writes and tests in the script library (§4.6); they **run in the sandbox**, never inside the solver, and return data (allowed or penalised time ranges) that the solver consumes.
 - **Capacity:** plans to your realistic capacity plus a buffer (§3.9), not to all free calendar time.
-- **Output:** blocks with a reason each; items it couldn't place with the reason; rules it relaxed. Google writes are atomic, read back and compared, with undo [user-c §10.3].
+- **Output:** blocks with a reason each; items it couldn't place with the reason; rules it relaxed. Google writes are atomic, read back and compared, with undo [user-c §10.3]: each is noted first, a failure takes back those already made and names what it couldn't, and one cut short is checked against Google, never made again (D79).
 - **Tests:** properties checked on every run (no collisions, never in the past, hard rules respected); regression scenarios taken from real Hermes weeks; summer-time, trip and time-off cases (§1.17).
 
 ### 3.7 Travel time

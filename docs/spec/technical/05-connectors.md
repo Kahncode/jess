@@ -48,7 +48,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 **Calendar writes:**
 - **Never over your own edit:** a change or deletion carries the event's etag, and Google refuses it if the event has changed since Jess read it. Jess then re-reads and replans.
 - **Marked as Jess's:** each event Jess creates carries its item's id in a private property, so an event whose write was cut short is found at the next sync.
-- **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Google has no permission that narrow (D39 covers guests).
+- **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Google has no permission that narrow (D39 covers guests). `secrets` finds out for itself which calendar and whose event it is (D80).
 
 ### 5.2 MCP connectors
 - Pydantic AI's MCP client over streamable HTTP. OAuth handled by the Connections screen; tokens in the vault; the broker injects them.

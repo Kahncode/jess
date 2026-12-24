@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | expect-passkey | fetch | healthcheck]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | expect-passkey | fetch | write-rules | healthcheck]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -18,10 +18,13 @@
   (`jess_secrets.passkeys`).
 - `fetch`: backups brought back from the bucket, in a one-shot container of its own, for `jess go-back`,
   `jess restore` and its monthly test on the host (`jess_secrets.fetch`).
+- `write-rules`: whether this release's broker refuses each write to a calendar it must, as JSON, for
+  `jess doctor --security` (`jess_secrets.google.probe`). It needs neither the vault nor the network.
 - `healthcheck`: exit 0 when `/health` answers on the service's port, the container's health check.
 """
 
 import asyncio
+import json
 import sqlite3
 import sys
 import urllib.request
@@ -60,6 +63,7 @@ def main(command: str) -> int:
         "new-vault": lambda: new_vault(settings, sys.stderr),
         "expect-passkey": lambda: expect_passkey(settings, sys.stderr),
         "fetch": lambda: fetch(settings, FETCHED, sys.stdin, sys.stdout, sys.stderr),
+        "write-rules": lambda: write_rules(sys.stdout),
     }
     if command in unlogged:
         return unlogged[command]()
@@ -145,6 +149,13 @@ def fetch(settings: SecretsSettings, to: Path, asked: TextIO, out: TextIO, err: 
         err.write(f"{_reason(error)}\n")
         return 1
     out.write(found.model_dump_json() + "\n")
+    return 0
+
+
+def write_rules(out: TextIO) -> int:
+    from jess_secrets.google.probe import probe  # noqa: PLC0415 - for this command alone
+
+    out.write(json.dumps(asyncio.run(probe())) + "\n")
     return 0
 
 

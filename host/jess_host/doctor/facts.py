@@ -85,6 +85,10 @@ class Host(Protocol):
         """The API's routes under /api, from the app in this container."""
         ...
 
+    def write_rules(self, container: str) -> dict[str, bool]:
+        """Whether each of the broker's rules for writing to your calendars holds, from the app in this container."""
+        ...
+
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
         """The status a request gets, without following a redirect."""
         ...

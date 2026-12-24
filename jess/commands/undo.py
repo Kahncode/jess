@@ -13,8 +13,9 @@ from sqlalchemy import exists, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.changes import ChangedSince, changed_since, read_changes, restore
+from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes, restore
 from jess.commands.layer import Actor, ChangeSetRow, CommandError, NotFoundError, recording
+from jess.db.calendar_write_models import CalendarWrite
 from jess.db.models import ChangeSet
 
 # The tables whose rows make the shape of the items, parents and `blocks` links, under the user's tree lock
@@ -74,8 +75,17 @@ async def _lock(session: AsyncSession, change_set_id: UUID) -> None:
     )
 
 
-async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor) -> UUID:
-    """Undo a change set as a whole, in the session's transaction, and return the undo's change set."""
+class WroteEventsError(CommandError):
+    """It wrote in a calendar, which this undo doesn't reach (`jess.commands.calendars.undoing` does)."""
+
+    code = "wrote_events"
+
+    def __init__(self) -> None:
+        super().__init__("This wrote in your calendar: its events are to be put back with it")
+
+
+async def check_undo(session: AsyncSession, change_set_id: UUID) -> tuple[ChangeSet, list[RecordedChange]]:
+    """The change set and its changes, if it may be undone now. Its rows stay locked until the transaction ends."""
     await _lock(session, change_set_id)
     original = (await session.execute(select(ChangeSet).where(ChangeSet.id == change_set_id))).scalar_one_or_none()
     if original is None:
@@ -91,6 +101,19 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor) -> U
         await session.execute(text("SELECT jess_lock_item_tree()"))
     if changed := await changed_since(session, changes, lock=True):
         raise ChangedSinceError(changed)
+    return original, changes
+
+
+async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, events_put_back: bool = False) -> UUID:
+    """
+    Undo a change set as a whole, in the session's transaction, and return the undo's change set.
+
+    One that wrote in a calendar is refused, unless the caller put its events back (`events_put_back`).
+    """
+    original, changes = await check_undo(session, change_set_id)
+    wrote = select(exists().where(CalendarWrite.change_set_id == change_set_id))
+    if not events_put_back and (await session.execute(wrote)).scalar_one():
+        raise WroteEventsError
     row = ChangeSetRow(
         actor=actor,
         summary=f"Undid: {original.summary}",

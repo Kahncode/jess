@@ -1,7 +1,7 @@
 """The Google adapter: the contract of every calendar provider, on recorded answers, and what is Google's own."""
 
 from collections.abc import Mapping
-from typing import override
+from typing import Any, override
 
 import httpx2
 
@@ -34,6 +34,9 @@ class _Recorded:
         assert address in {CALENDAR_LIST, EVENTS}
         response = self._response(address, parameters)
         return Answer(response.status_code, response.content)
+
+    async def send(self, method: str, address: str, *_: Any, **__: Any) -> Answer:  # noqa: ANN401
+        raise AssertionError(method, address)
 
     def _response(self, address: str, parameters: Mapping[str, str]) -> httpx2.Response:
         if self.situation is Situation.UNREADABLE:

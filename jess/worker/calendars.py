@@ -1,9 +1,10 @@
-"""The worker's loop over the calendars: it queues the sync of each account that is due (`jess.commands.calendars`)."""
+"""The worker's loop over the calendars: it queues the sync of each account that is due, and the check of writes cut short (`jess.commands.calendars`)."""
 
 import asyncio
 from datetime import UTC, datetime
 
 from jess.commands.calendars.polling import queue_due
+from jess.commands.calendars.settling import queue_settling
 from jess.db.database import Database
 from jess.db.pause import is_read_only
 from jess.db.user import act_for_instance_user
@@ -17,6 +18,7 @@ async def poll_pass(database: Database, now: datetime) -> None:
     async with database.transaction() as session:
         if not await is_read_only(session) and await act_for_instance_user(session) is not None:
             await queue_due(session, now)
+            await queue_settling(session, now)
 
 
 async def watch_calendars(database: Database) -> None:

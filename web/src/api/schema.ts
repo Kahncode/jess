@@ -35,10 +35,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Undo Change Set
+         * Undo Change
          * @description Refused with 409 `changed_since`, naming what changed, once anything it wrote changed since.
+         *
+         *     Its events in your calendars are put back with it: `calendar_write_failed` when they can't be, with what is `left`.
          */
-        post: operations["undo_change_set_api_activity__change_set_id__undo_post"];
+        post: operations["undo_change_api_activity__change_set_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -400,6 +402,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections/{connection_id}/jess-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Up Calendar
+         * @description Find the Jess calendar in the account, or make it. `ask`: say which of the candidates it is, or `make_new`.
+         */
+        post: operations["set_up_calendar_api_connections__connection_id__jess_calendar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections/{connection_id}/sign-in": {
         parameters: {
             query?: never;
@@ -434,6 +456,26 @@ export interface paths {
          * @description Read the account now: its calendars are updated, or what is wrong is said and kept.
          */
         post: operations["try_now_api_connections__connection_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}/test-writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Writing
+         * @description Write an event to the Jess calendar and remove it, and check that travel time is allowed.
+         */
+        post: operations["try_writing_api_connections__connection_id__test_writes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2150,6 +2192,17 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /**
+         * Candidate
+         * @description A calendar that may be Jess's: only you know.
+         */
+        Candidate: {
+            /** Calendar Id */
+            calendar_id: string;
+            /** Name */
+            name: string;
+            why: components["schemas"]["WhyAsk"];
+        };
+        /**
          * CeremonyView
          * @description The challenge's id, to send back with the answer, and the options for `navigator.credentials`.
          */
@@ -2259,6 +2312,11 @@ export interface components {
             /** Check Code */
             check_code: string;
         };
+        /**
+         * CheckState
+         * @enum {string}
+         */
+        CheckState: "works" | "failed" | "not_here";
         /** ChooseAnswer */
         ChooseAnswer: {
             /** Option */
@@ -3072,6 +3130,28 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * JessCalendarSetup
+         * @description What came of it.
+         *
+         *     `ready`: it was found, or you said which it is. `made`: a new one. `ask`: is one of these yours? `elsewhere`: another
+         *     account has it. `problem`: the account can't be used.
+         */
+        JessCalendarSetup: {
+            /** Calendar Id */
+            calendar_id?: string | null;
+            /**
+             * Candidates
+             * @default []
+             */
+            candidates: components["schemas"]["Candidate"][];
+            problem?: components["schemas"]["ProblemView"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "made" | "ask" | "elsewhere" | "problem";
+        };
         /** KeepIn */
         KeepIn: {
             /** Months */
@@ -3141,6 +3221,27 @@ export interface components {
             state: components["schemas"]["LabelState"];
         };
         LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed");
+        /**
+         * Left
+         * @description Why a write couldn't be taken back.
+         * @enum {string}
+         */
+        Left: "changed" | "unknown";
+        /**
+         * LeftEvent
+         * @description A write of a set that failed, still there.
+         */
+        LeftEvent: {
+            /** Calendar Id */
+            calendar_id: string;
+            /** Event Id */
+            event_id: string;
+            /** Title */
+            title: string;
+            /** Was */
+            was: string;
+            why: components["schemas"]["Left"];
+        };
         /**
          * Link
          * @description `from_item` blocks `to_item`, or serves it. Already linked so: nothing changes.
@@ -3623,6 +3724,11 @@ export interface components {
              */
             worker: "ok" | "stale" | "unknown";
         };
+        /**
+         * Reason
+         * @enum {string}
+         */
+        Reason: "changed" | "refused" | "not_as_written" | "account" | "not_recorded";
         /**
          * RecoveryKit
          * @description The current version of the recovery kit, never what it holds (tech §2.8).
@@ -4240,6 +4346,11 @@ export interface components {
             version: string;
         };
         /**
+         * WhyAsk
+         * @enum {string}
+         */
+        WhyAsk: "name" | "another_jess";
+        /**
          * Window
          * @description An occurrence's flexible window: earliest, ideal and latest, each optional, in that order.
          */
@@ -4250,6 +4361,22 @@ export interface components {
             ideal?: string | null;
             /** Latest */
             latest?: string | null;
+        };
+        /** WriteCheck */
+        WriteCheck: {
+            /**
+             * Left
+             * @default []
+             */
+            left: components["schemas"]["LeftEvent"][];
+            problem?: components["schemas"]["ProblemView"] | null;
+            reason?: components["schemas"]["Reason"] | null;
+            state: components["schemas"]["CheckState"];
+        };
+        /** WritesTest */
+        WritesTest: {
+            jess_calendar: components["schemas"]["WriteCheck"];
+            travel: components["schemas"]["WriteCheck"];
         };
         /** Written[Answered] */
         Written_Answered_: {
@@ -4298,6 +4425,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["ItemView"];
+        };
+        /** Written[JessCalendarSetup] */
+        Written_JessCalendarSetup_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["JessCalendarSetup"];
         };
         /** Written[LabelView] */
         Written_LabelView_: {
@@ -4441,6 +4576,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["DecisionView"] | null;
         };
+        /** Written[WritesTest] */
+        Written_WritesTest_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["WritesTest"];
+        };
         /** Written[int] */
         Written_int_: {
             /** Change Set Id */
@@ -4449,6 +4592,19 @@ export interface components {
             summary?: string | null;
             /** Value */
             value: number;
+        };
+        /**
+         * YourAnswer
+         * @description What you said of the candidates: use this one, or make a new one.
+         */
+        YourAnswer: {
+            /**
+             * Make New
+             * @default false
+             */
+            make_new: boolean;
+            /** Use */
+            use?: string | null;
         };
         /**
          * ZoneMode
@@ -4540,7 +4696,7 @@ export interface operations {
             };
         };
     };
-    undo_change_set_api_activity__change_set_id__undo_post: {
+    undo_change_api_activity__change_set_id__undo_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5330,6 +5486,55 @@ export interface operations {
             };
         };
     };
+    set_up_calendar_api_connections__connection_id__jess_calendar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YourAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_JessCalendarSetup_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     sign_in_api_connections__connection_id__sign_in_post: {
         parameters: {
             query?: never;
@@ -5400,6 +5605,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_TriedConnection_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    try_writing_api_connections__connection_id__test_writes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritesTest_"];
                 };
             };
             /** @description No such connection */

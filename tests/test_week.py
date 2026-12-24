@@ -18,12 +18,13 @@ from tests.items import item
 
 WEEK = {"starts_at": "2027-01-04T00:00:00+01:00", "ends_at": "2027-01-11T00:00:00+01:00"}
 PLAN = """
-    INSERT INTO blocks (id, user_id, item_id, kind, starts_at, ends_at, on_date, google_event_id) VALUES
-    (uuidv7(), jess_user_id(), :item, 'work', '2027-01-05T09:00+01', '2027-01-05T10:00+01', NULL, 'block1'),
-    (uuidv7(), jess_user_id(), :item, 'travel', '2027-01-05T10:00+01', '2027-01-05T10:30+01', NULL, NULL),
-    (uuidv7(), jess_user_id(), :item, 'work', NULL, NULL, '2027-01-10', NULL),
-    (uuidv7(), jess_user_id(), :item, 'work', '2027-01-11T09:00+01', '2027-01-11T10:00+01', NULL, NULL),
-    (uuidv7(), jess_user_id(), :item, 'work', NULL, NULL, '2027-01-11', NULL)
+    INSERT INTO blocks (id, user_id, item_id, kind, starts_at, ends_at, on_date, google_calendar_id, google_event_id)
+    VALUES
+    (uuidv7(), jess_user_id(), :item, 'work', '2027-01-05T09:00+01', '2027-01-05T10:00+01', NULL, :calendar, 'block1'),
+    (uuidv7(), jess_user_id(), :item, 'travel', '2027-01-05T10:00+01', '2027-01-05T10:30+01', NULL, NULL, NULL),
+    (uuidv7(), jess_user_id(), :item, 'work', NULL, NULL, '2027-01-10', NULL, NULL),
+    (uuidv7(), jess_user_id(), :item, 'work', '2027-01-11T09:00+01', '2027-01-11T10:00+01', NULL, NULL, NULL),
+    (uuidv7(), jess_user_id(), :item, 'work', NULL, NULL, '2027-01-11', NULL, NULL)
 """
 
 
@@ -41,7 +42,7 @@ async def test_a_block_is_shown_once_with_its_task(copy: Copy) -> None:
     async with copy.database.transaction(user_id=copy.user) as session:
         task = await item(session, "Write the outline", space_id=copy.jess.space)
         async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Planned")):
-            await session.execute(text(PLAN), {"item": task.id})
+            await session.execute(text(PLAN), {"item": task.id, "calendar": ME})
 
     week = (await copy.jess.api.get("/api/calendar/events", params=WEEK)).json()
 

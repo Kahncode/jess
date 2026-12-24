@@ -18,8 +18,8 @@ regexTarget = "secret"
 regexes = ['''^(owner|app)_password$''']
 
 [[allowlists]]
-description = "An invented master key, base64 of `invented-master-key-for-tests-12`, for the self-check's tests (host/tests/test_doctor.py)"
+description = "An invented master key, base64 of `invented-master-key-for-tests-12`, for the self-check's tests (host/tests/fake_doctor_host.py; test_doctor.py in older commits)"
 condition = "AND"
-paths = ['''^host/tests/test_doctor\.py$''']
+paths = ['''^host/tests/(fake_doctor_host|test_doctor)\.py$''']
 regexTarget = "secret"
 regexes = ['''^aW52ZW50ZWQtbWFzdGVyLWtleS1mb3ItdGVzdHMtMTI=$''']

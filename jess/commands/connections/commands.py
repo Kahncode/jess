@@ -156,7 +156,7 @@ class SaveCalendars(Command[None]):
         return Done(summary, None, space_id=connection.space_id)
 
     async def _save(self, session: AsyncSession, calendar: Calendar, row: CalendarRow | None) -> None:
-        values = calendar.model_dump(exclude={"external_id"})
+        values = calendar.model_dump(exclude={"external_id", "instance"})
         if row is None:
             ids = {"id": uuid.uuid7(), "user_id": await require_user(session), "connection_id": self.connection_id}
             await session.execute(insert(CalendarRow).values(**ids, external_id=calendar.external_id, **values))

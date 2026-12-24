@@ -5,7 +5,7 @@ Items and their side tables are in `jess.db.item_models`, decision cards in `jes
 onboarding's progress in `jess.db.onboarding_models`, the tables later milestones fill in `jess.db.planning_models`,
 repeating series in `jess.db.series_models`, conditions and reminders in `jess.db.reminder_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
-`jess.db.connection_models`.
+`jess.db.connection_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`.
 Every table of user data has a `user_id`, protected by row-level security (`jess.db.user`). The ones commands write are
 recorded by the command layer's trigger (`jess.commands`); the rest are listed in `jess.db.user.BOOKKEEPING_TABLES`.
 """
@@ -38,6 +38,7 @@ from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSe
 from jess.db.backup_models import BackupCleanup, RestoreTest
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
+from jess.db.calendar_write_models import CalendarWrite, JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.decision_models import Decision
 from jess.db.event_models import Event
@@ -59,6 +60,7 @@ __all__ = [
     "CalendarEventRow",
     "CalendarRow",
     "CalendarSync",
+    "CalendarWrite",
     "Change",
     "ChangeSet",
     "Condition",
@@ -74,6 +76,7 @@ __all__ = [
     "ItemLabel",
     "ItemLink",
     "ItemWindow",
+    "JessCalendarRow",
     "Label",
     "Measure",
     "MeasureReading",

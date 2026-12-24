@@ -104,6 +104,16 @@ class PasskeyRefusedError(CommandError):
         super().__init__("The passkey's answer was refused, so nothing changed: try again")
 
 
+class AddressNotAllowedError(CommandError):
+    """The broker doesn't let this request out (tech §1.5): nothing was sent."""
+
+    status = 403
+    code = "address_not_allowed"
+
+    def __init__(self) -> None:
+        super().__init__("The vault doesn't let Jess send this, so nothing was sent")
+
+
 class NoAnswerError(CommandError):
     status = 502
     code = "no_answer"

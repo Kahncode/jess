@@ -9,7 +9,7 @@
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
-- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|healthcheck]`: the `secrets`
+- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|write-rules|healthcheck]`: the `secrets`
   container's process, which imports nothing of `jess` (`jess_secrets.main`).
 - `backups [run|now|install-wal-g]`: the `backups` container's process, which imports nothing of `jess` either
   (`jess_backups.main`).
@@ -35,6 +35,7 @@ SECRETS_ACTIONS = (
     "new-vault",
     "expect-passkey",
     "fetch",
+    "write-rules",
     "healthcheck",
 )
 

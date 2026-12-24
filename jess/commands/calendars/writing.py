@@ -1,0 +1,152 @@
+"""
+Writing a set of events (tech §3.6): all of them, with what records them in Jess, or none.
+
+Each event is read first, and nothing is written when one isn't as Jess read it. The set is then noted in the journal,
+written one event after the other, each read back and compared, and recorded by a command in the caller's transaction:
+its change set, whose undo puts the events back (`undoing`). When anything fails, those written are taken back, and what
+couldn't be is named. A set cut short by a stop is still in the journal, and `settling` checks it.
+
+No row is written before the provider has answered everything, so the live stream never waits for it.
+"""
+
+import uuid
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.calendars import journal
+from jess.commands.calendars.events import Providers, as_read
+from jess.commands.calendars.writes import CalendarWriteFailedError, EventWrite, Left, LeftEvent, Noted
+from jess.commands.layer import Actor, Command, Executed, execute, record_failure
+from jess.commands.secrets.client import SecretsClient
+from jess.db.pause import refuse_while_read_only
+from jess.providers.problems import ProviderError
+from jess.providers.writing import EventChangedError, KeptEvent, WriteError
+
+
+async def write_events[T](  # noqa: PLR0913 - what a command's run takes, and the events
+    session: AsyncSession,
+    client: SecretsClient,
+    writes: Sequence[EventWrite],
+    command: Command[T],
+    *,
+    actor: Actor,
+    now: datetime,
+) -> Executed[T]:
+    """
+    Write the events, then run the command that records them, as one change set.
+
+    The command must change something, such as the blocks' events (`LinkBlocks`): undo goes through its change set.
+    Raises `CalendarWriteFailedError`, or what the command raised: the calendars are then as before, but for what the
+    error's `left` names.
+    """
+
+    async def finish() -> tuple[UUID, Executed[T]]:
+        done = await execute(session, command, actor=actor)
+        if done.change_set_id is None:
+            msg = f"{command.command} recorded nothing, so the events it goes with could not be undone"
+            raise RuntimeError(msg)
+        return done.change_set_id, done
+
+    return await carry_out(session, client, writes, finish, now)
+
+
+@dataclass
+class _Progress:
+    """What may have been written so far, with each event's version after it: None while unknown."""
+
+    # The event being written, or the last one
+    event_id: str | None = None
+    tried: list[tuple[Noted, str | None]] = field(default_factory=list)
+
+
+async def carry_out[T](
+    session: AsyncSession,
+    client: SecretsClient,
+    writes: Sequence[EventWrite],
+    finish: Callable[[], Awaitable[tuple[UUID, T]]],
+    now: datetime,
+) -> T:
+    """Write the events, then `finish`, which gives the change set that holds them. Taken back if either fails."""
+    await refuse_while_read_only(session)
+    providers, ready = await _read_first(session, client, writes)
+    set_id = await journal.note(session, [write for write, _ in ready], now)
+    await journal.lock_writes(session)
+    if not await journal.is_open(session, set_id):
+        raise CalendarWriteFailedError(EventChangedError())
+    progress = _Progress()
+    try:
+        for write, kept in ready:
+            await _write(providers, write, kept, progress)
+        change_set_id, value = await finish()
+        await journal.close_done(session, change_set_id, {write.id: etag for write, etag in progress.tried})
+    except Exception as error:
+        left = await _take_back(session, providers, ready, progress)
+        if left or isinstance(error, ProviderError | WriteError):
+            raise CalendarWriteFailedError(error, _stopped_at(error, progress), left) from error
+        raise
+    return value
+
+
+async def _write(providers: Providers, write: Noted, kept: KeptEvent | None, progress: _Progress) -> None:
+    progress.event_id = write.event_id
+    progress.tried.append((write, None))
+    try:
+        unanswered = await providers.send(write.calendar, write.event_id, kept, write.after)
+    except ProviderError, WriteError:
+        # Refused, so it wasn't made: whatever the event says now is yours, never to be taken back
+        progress.tried.pop()
+        raise
+    after = await providers.read_back(write.calendar, write.event_id, write.after, unanswered)
+    progress.tried[-1] = (write, after.etag if after else None)
+
+
+async def _read_first(
+    session: AsyncSession, client: SecretsClient, writes: Sequence[EventWrite]
+) -> tuple[Providers, list[tuple[Noted, KeptEvent | None]]]:
+    event_id = None
+    try:
+        providers = await Providers.of(session, client, {write.calendar.account_id for write in writes})
+        ready = []
+        for write in writes:
+            event_id = write.event_id
+            kept = await providers.read(write.calendar, event_id)
+            ready.append((as_read(write, kept, uuid.uuid7()), kept))
+    except (ProviderError, WriteError) as error:
+        raise CalendarWriteFailedError(error, event_id) from error
+    return providers, ready
+
+
+def _stopped_at(error: Exception, progress: _Progress) -> str | None:
+    """The event being written when it failed: none when all were, and recording them failed."""
+    return progress.event_id if isinstance(error, ProviderError | WriteError) else None
+
+
+async def _take_back(
+    session: AsyncSession,
+    providers: Providers,
+    ready: Sequence[tuple[Noted, Any]],
+    progress: _Progress,
+) -> list[LeftEvent]:
+    """Take back what was written, the last first. What couldn't be is told in Activity, and what isn't known is checked again."""
+    states, left = {write.id: "taken_back" for write, _ in ready}, []
+    for write, etag in reversed(progress.tried):
+        if (why := await providers.take_back(write, etag)) is not None:
+            left.append(write.left(why))
+            states[write.id] = "left" if why is Left.CHANGED else "open"
+    async with journal.beside(session) as own:
+        await journal.close(own, states)
+        if left:
+            await tell_left(own, left)
+    return left
+
+
+async def tell_left(session: AsyncSession, left: Sequence[LeftEvent]) -> None:
+    summary = "Couldn't take back all of a change to your calendar that failed"
+    why = {Left.CHANGED: "it changed meanwhile", Left.UNKNOWN: "no answer yet, I'll check again"}
+    failure = "; ".join(f'"{each.title}" stays {each.was}: {why[each.why]}' for each in left)
+    await record_failure(session, actor=Actor.JESS, summary=summary, failure=failure)

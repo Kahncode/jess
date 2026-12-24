@@ -199,7 +199,9 @@ def _details(
     hosts = [oauth.TOKEN_HOST] if client else [CALENDAR_HOST, PEOPLE_HOST, oauth.TOKEN_HOST]
     return SecretDetails(
         name=f"{account.label}, app" if client else account.label,
-        purpose="To sign in to your Google account" if client else "To read your calendars and contacts",
+        purpose="To sign in to your Google account"
+        if client
+        else "To read your calendars and contacts, and write the Jess calendar",
         kind=kind,
         connection=account.connection,
         standalone=False,

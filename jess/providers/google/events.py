@@ -31,11 +31,10 @@ from jess.providers.events import (
 from jess.providers.google.answers import read
 from jess.providers.link import Link
 from jess.providers.problems import Api, CalendarClosedError, UnreachableError
+from shared.calendar_contract import JESS_PROPERTY
 from shared.core.logging import get_logger
 from shared.sign_in_contract import Permission
 
-# In the private properties of each event Jess creates: its item's id (tech §5.1)
-JESS_PROPERTY = "jess_item"
 # With descriptions of up to 8 KB, a page of more could pass what the broker takes
 _PAGE = "250"
 _MAX_PAGES = 200
@@ -63,7 +62,7 @@ _REPLIES = {
 }
 
 
-class _When(BaseModel):
+class When(BaseModel):
     day: date | None = Field(default=None, alias="date")
     at: AwareDatetime | None = Field(default=None, alias="dateTime")
 
@@ -101,13 +100,27 @@ class _Event(BaseModel):
     summary: str = ""
     description: str = ""
     location: str = ""
-    start: _When
-    end: _When
+    start: When
+    end: When
     transparency: str = "opaque"
     creator: _Person = _Person()
     organizer: _Person = _Person()
     guests_can_modify: bool = Field(default=False, alias="guestsCanModify")
     attendees: list[_Guest] = []
+    properties: _Properties = Field(default=_Properties(), alias="extendedProperties")
+
+
+class OneEvent(BaseModel):
+    """One event read by its id, a deleted one included: Google then may no longer say when it was."""
+
+    status: Literal["confirmed", "tentative", "cancelled"] = "confirmed"
+    etag: str
+    summary: str = ""
+    description: str = ""
+    location: str = ""
+    start: When | None = None
+    end: When | None = None
+    transparency: str = "opaque"
     properties: _Properties = Field(default=_Properties(), alias="extendedProperties")
 
 
@@ -169,9 +182,9 @@ def _event(event: _Event) -> CalendarEvent:
         external_id=event.id,
         series_id=event.series_id or None,
         uid=event.uid or None,
-        title=_text(event.summary, TITLE_LENGTH),
-        description=_text(event.description, DESCRIPTION_LENGTH),
-        place=_text(event.location, PLACE_LENGTH),
+        title=plain(event.summary, TITLE_LENGTH),
+        description=plain(event.description, DESCRIPTION_LENGTH),
+        place=plain(event.location, PLACE_LENGTH),
         **_times(event),
         busy=event.transparency != "transparent",
         status=EventStatus(event.status),
@@ -211,6 +224,6 @@ def page_for(link: str, address: str) -> str:
     return str(httpx2.URL(link).copy_set_param("authuser", address))
 
 
-def _text(text: str, length: int) -> str:
+def plain(text: str, length: int) -> str:
     """Without control characters, some of which PostgreSQL refuses, except the lines and tabs."""
     return "".join(each for each in text if each in "\n\t" or unicodedata.category(each) not in _CONTROL)[:length]

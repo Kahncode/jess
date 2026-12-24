@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, TypeAdapter
 
 from jess.commands.layer import CommandError
 from jess.commands.secrets.refusals import (
+    AddressNotAllowedError,
     BucketRefusedError,
     FieldClosedError,
     HeartbeatRefusedError,
@@ -30,6 +31,7 @@ from jess.commands.secrets.refusals import (
 )
 from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
+from shared.calendar_contract import UseCalendar
 from shared.core.logging import forward_request_id
 from shared.heartbeat_contract import HeartbeatTest, HeartbeatView
 from shared.secrets_contract import (
@@ -83,6 +85,7 @@ class SecretsClient:
         "invalid_value": InvalidValueError,
         "wrong_code": WrongCodeError,
         "no_answer": NoAnswerError,
+        "address_not_allowed": AddressNotAllowedError,
         "no_confirming_passkey": NoConfirmingPasskeyError,
         "passkey_refused": PasskeyRefusedError,
     }
@@ -128,6 +131,10 @@ class SecretsClient:
         return ForwardResponse.model_validate_json(
             await self._call("POST", "/forward", body=request.model_dump_json(), wait=_FORWARD_SECONDS)
         )
+
+    async def use_calendar(self, asked: UseCalendar) -> None:
+        """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""
+        await self._call("POST", "/jess-calendar", body=asked.model_dump_json(), wait=_FORWARD_SECONDS)
 
     async def events(self, after: int) -> list[SecretEvent]:
         return _EVENTS.validate_json(await self._call("GET", f"/events?after={after}"))
