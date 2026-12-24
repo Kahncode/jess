@@ -3,13 +3,14 @@
 import http.server
 import json
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 from install_fakes import FakeMachine
 from jess_host.install import layout
-from jess_host.install.machine import InstallError
+from jess_host.install.machine import Completed, InstallError
 from jess_host.update import api, registry, timer
 from jess_host.update.folders import repair
 from jess_host.update.ports import Answer, Mode, Pause, Release, UpdateError
@@ -165,6 +166,28 @@ def test_only_the_repository_s_images_with_a_digest_are_listed() -> None:
 
     assert image.digest == digest
     assert image.references == ("ghcr.io/kahncode/jess:0.2.0", f"ghcr.io/kahncode/jess@{digest}")
+
+
+@pytest.mark.parametrize(
+    ("stderr", "fails"),
+    [("Error response from daemon: No such image: x", False), ("conflict: image is being used", True)],
+    ids=["already-gone", "in-use"],
+)
+def test_an_image_reference_already_gone_counts_as_removed(
+    stderr: str,
+    fails: bool,  # noqa: FBT001
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Refusing(FakeMachine):
+        def run(self, argv: Sequence[str], **_: object) -> Completed:  # noqa: ARG002
+            return Completed(1, "", stderr)
+
+    instance = SystemInstance(tmp_path)
+    monkeypatch.setattr(instance, "machine", Refusing())
+
+    with pytest.raises(UpdateError) if fails else nullcontext():
+        instance.remove_image("ghcr.io/kahncode/jess@sha256:" + "a" * 64)
 
 
 @pytest.mark.parametrize("interrupted_at", [None, 1, 2, 3], ids=lambda at: f"rename-{at}" if at else "whole")

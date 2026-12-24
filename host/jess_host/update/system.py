@@ -229,7 +229,12 @@ class SystemInstance:
         return parse_images(listed, repository)
 
     def remove_image(self, reference: str) -> None:
-        self._command("docker", "image", "rm", reference)
+        # Removing an image's last tag takes its digest reference with it, so the next one may be gone already
+        try:
+            self._command("docker", "image", "rm", reference)
+        except UpdateError as error:
+            if "No such image" not in str(error):
+                raise
 
     def tool_versions(self) -> list[str]:
         folder = host_tools.HOST_TOOLS
