@@ -91,9 +91,15 @@ async def close_done(session: AsyncSession, change_set_id: UUID, etags: Mapping[
         await session.execute(update(CalendarWrite).where(CalendarWrite.id == write_id).values(**values))
 
 
-async def close(session: AsyncSession, states: Mapping[UUID, str]) -> None:
+async def close(session: AsyncSession, states: Mapping[UUID, str], now: datetime) -> None:
+    """
+    End writes that weren't recorded, or leave one open to be checked again.
+
+    `check_at` follows: a write settled long after it was noted may be in the copy of the calendar until its next read.
+    """
     for write_id, state in states.items():
-        await session.execute(update(CalendarWrite).where(CalendarWrite.id == write_id).values(state=state))
+        values = {"state": state, "check_at": now + CHECK_AFTER}
+        await session.execute(update(CalendarWrite).where(CalendarWrite.id == write_id).values(**values))
 
 
 async def written_by(session: AsyncSession, change_set_id: UUID) -> list[CalendarWrite]:

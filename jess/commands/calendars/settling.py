@@ -48,7 +48,7 @@ async def settle(session: AsyncSession, client: SecretsClient, now: datetime) ->
         states[write.id] = "taken_back" if why is None else "left"
         if why is not None:
             left.append(write.left(why))
-    await journal.close(session, states)
+    await journal.close(session, states, now)
     await journal.check_later(session, unknown, now)
     if left:
         await tell_left(session, left)

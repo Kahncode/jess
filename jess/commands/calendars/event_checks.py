@@ -36,7 +36,7 @@ async def _writes(session: AsyncSession, condition: Condition, state: EventState
 
 
 def _under_way(writes: list[CalendarWrite], read_at: datetime) -> bool:
-    """Whether the copy may hold what a write left that wasn't recorded: not ended yet, or just taken back."""
+    """Whether the copy may hold what a write left that wasn't recorded: not ended yet, or just settled."""
     return any(
         write.state == "open" or (write.state != "done" and write.check_at + journal.CHECK_AFTER > read_at)
         for write in writes

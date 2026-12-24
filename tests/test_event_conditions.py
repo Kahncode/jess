@@ -13,6 +13,7 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.calendars.settling import settle
 from jess.commands.calendars.writes import new_event_id
 from jess.db.database import Database
 from jess.db.models import CalendarWrite
@@ -126,8 +127,8 @@ async def test_jess_own_writes_are_not_a_change_and_yours_between_them_are(waiti
 
 
 @pytest.mark.parametrize("kind", KINDS)
-async def test_a_write_under_way_is_waited_for(waiting: Waiting, kind: str) -> None:
-    """A write that was cut short may be taken back: what the copy holds of it isn't the event yet."""
+async def test_a_write_cut_short_is_waited_for_until_a_read_after_it_was_settled(waiting: Waiting, kind: str) -> None:
+    """A deletion cut short by a long stop, copied, then taken back: the copy says it until the next read."""
     desk, block = waiting.desk, new_event_id()
     desk.jess = (await desk.set_up())["calendar_id"]
     await desk.write((block, outline(9)))
@@ -137,11 +138,24 @@ async def test_a_write_under_way_is_waited_for(waiting: Waiting, kind: str) -> N
     async with desk.copy.database.transaction(user_id=desk.copy.user) as session:
         values = {name: getattr(row, name) for name in ("user_id", "account_id", "calendar_id", "main", "event_id")}
         open_write = {"id": uuid.uuid7(), "set_id": uuid.uuid7(), "position": 0, "state": "open", "check_at": NOW}
+        open_write["etag_before"] = row.etag_after
         session.add(CalendarWrite(**values, **open_write, before=row.after, after=None))
     desk.google.remove(desk.jess, block)
-    await waiting.sync(NOW + timedelta(minutes=2))
-
+    restarted = NOW + timedelta(hours=1)
+    await waiting.sync(restarted)
     assert await waiting.check(condition) is None
+
+    async with desk.copy.database.transaction(user_id=desk.copy.user) as session:
+        await settle(session, desk.copy.jess.secrets, restarted)
+    assert desk.says(desk.jess)[block] == "Outline"
+    assert await waiting.check(condition, restarted + timedelta(minutes=1)) is None
+    await waiting.sync(restarted + timedelta(minutes=11))
+    assert await waiting.check(condition) is None
+
+    # Yours, once the wait is over
+    desk.google.remove(desk.jess, block)
+    await waiting.sync(restarted + timedelta(minutes=13))
+    assert await waiting.check(condition) == "check"
 
 
 @pytest.mark.parametrize("kind", KINDS)
