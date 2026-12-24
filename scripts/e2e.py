@@ -21,7 +21,8 @@ import stack
 
 ROOT = stack.REPO / ".tmp" / "e2e"
 OVERRIDE = stack.REPO / "tests" / "e2e" / "compose.yaml"
-RESULTS = stack.REPO / "web" / "test-results"
+WEB = stack.REPO / "web"
+RESULTS = WEB / "test-results"
 PROJECT = "jess-e2e"
 # Beside the development stack's, so both can run
 APP_PORT, ADMIN_PORT, GOOGLE_PORT = 18080, 18081, 18090
@@ -45,18 +46,20 @@ def remove(compose: list[str], image: str) -> None:
 
 
 def journeys(compose: list[str], arguments: list[str]) -> int:
-    pnpm = [shutil.which("pnpm") or "pnpm", "--dir", str(stack.REPO / "web"), "exec", "playwright"]
+    # From web/, where corepack finds the pnpm version to use
+    playwright = [shutil.which("pnpm") or "pnpm", "exec", "playwright"]
     # Does nothing when this version's browser is there
-    if (code := stack.run([*pnpm, "install", "chromium"])) != 0:
-        return code
+    install = subprocess.run([*playwright, "install", "chromium"], cwd=WEB, check=False)  # noqa: S603 - our own command
+    if install.returncode != 0:
+        return install.returncode
     # The journeys run commands in the containers, such as the one that prints a setup code (web/e2e/stack.ts)
     told = {
         "JESS_E2E_COMPOSE": json.dumps(compose),
         "JESS_E2E_ADDRESS": ADDRESS,
         "JESS_E2E_GOOGLE": f"http://localhost:{GOOGLE_PORT}",
     }
-    command = [*pnpm, "test", "--config", "e2e/playwright.config.ts", *arguments]
-    return subprocess.run(command, cwd=stack.REPO, env=os.environ | told, check=False).returncode  # noqa: S603 - our own command
+    command = [*playwright, "test", "--config", "e2e/playwright.config.ts", *arguments]
+    return subprocess.run(command, cwd=WEB, env=os.environ | told, check=False).returncode  # noqa: S603 - our own command
 
 
 def save_logs(compose: list[str]) -> None:

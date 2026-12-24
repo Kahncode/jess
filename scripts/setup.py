@@ -11,10 +11,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Each with the folder it runs in: corepack finds the pnpm version to use only from web/
 STEPS = (
-    ("uv", "sync", "--locked"),
-    ("uv", "run", "pre-commit", "install", "--install-hooks"),
-    ("pnpm", "--dir", "web", "install", "--frozen-lockfile"),
+    (".", ("uv", "sync", "--locked")),
+    (".", ("uv", "run", "pre-commit", "install", "--install-hooks")),
+    ("web", ("pnpm", "install", "--frozen-lockfile")),
 )
 INSTALL = {
     "uv": "https://docs.astral.sh/uv/getting-started/installation/",
@@ -23,13 +24,13 @@ INSTALL = {
 
 
 def main() -> int:
-    for step in STEPS:
+    for folder, step in STEPS:
         tool = shutil.which(step[0])
         if tool is None:
             print(f"error: {step[0]} is not on PATH, install it with {INSTALL[step[0]]}", file=sys.stderr)
             return 1
-        print(f"$ {shlex.join(step)}", flush=True)
-        code = subprocess.run([tool, *step[1:]], cwd=ROOT, check=False).returncode  # noqa: S603
+        print(f"{folder}$ {shlex.join(step)}", flush=True)
+        code = subprocess.run([tool, *step[1:]], cwd=ROOT / folder, check=False).returncode  # noqa: S603
         if code != 0:
             return code
     return 0
