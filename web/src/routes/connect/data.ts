@@ -84,6 +84,11 @@ export function spaceFor(kind: GoogleKind, choices: readonly SpaceChoice[]) {
   return choices.find(({ name }) => name.trim().toLowerCase() === kind);
 }
 
+/** A choice made earlier, among the spaces there are now: one to make then may have been made since. */
+export function chosenAmong(choices: readonly SpaceChoice[], { id, name }: SpaceChoice) {
+  return choices.find((each) => (id === null ? each.name === name : each.id === id));
+}
+
 /** Why a sign-in failed (`SignInRefusal`, shared/sign_in_contract.py), in words that say what to do. */
 const SIGN_IN: Readonly<Record<string, string>> = {
   sign_in_cancelled:

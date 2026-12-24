@@ -239,3 +239,55 @@ it("connects from the onboarding, comes back to it from Google, and goes on", as
     expect(router.state.location.pathname).toBe("/settings/you");
   });
 });
+
+it("makes the space you chose once, though the sign-in is refused at first", async () => {
+  const google = fakeConnections({ refusal: "no_address" });
+  const settings = fakeSettings({ spaces: [] }, google);
+  renderAt("/settings/connections?open=google");
+  fireEvent.click(await screen.findByRole("button", { name: "Work" }));
+  await typeCodes();
+  press("Sign in at Google");
+  expect(await screen.findByRole("alert")).toHaveTextContent("I don't know my own address");
+
+  google.refusal = null;
+  await typeCodes();
+  press("Sign in at Google");
+  await waitFor(() => {
+    expect(paths(google).filter((path) => path.endsWith("/sign-in"))).toHaveLength(2);
+  });
+  expect(settings.writes).toEqual([["POST /api/spaces", { name: "Work" }]]);
+  expect(google.connections).toMatchObject([{ space_id: "new-Work" }]);
+});
+
+it.each([
+  ["follows the kind when it did before", "p", "w"],
+  ["stays, and is shown, when it was another", "h", "h"],
+])("in the onboarding, the space of an unfinished account %s", async (_, before, after) => {
+  const google = fakeConnections({
+    connections: [unfinished("a", CLIENT_ID, { space_id: before })],
+  });
+  fakeOnboarding({ spaces: [...SPACES, space("h", "Household")] }, google);
+  renderAt("/setup/calendar?open=a");
+  fireEvent.click(await screen.findByRole("button", { name: /^A work or school account/ }));
+  const shown = screen.queryByRole("button", { name: "Household" });
+  if (after === "h") expect(shown).toHaveAttribute("aria-pressed", "true");
+  else expect(shown).toBeNull();
+  await typeCodes();
+  press("Sign in at Google");
+
+  await waitFor(() => {
+    expect(google.writes[0]).toEqual([
+      "PATCH /api/connections/a",
+      { kind: "work", space_id: after },
+    ]);
+  });
+});
+
+it("stays in Settings to test again, after a sign-in the onboarding never got back", async () => {
+  sessionStorage.setItem("jess-sign-in-from", "/setup/calendar");
+  const { router } = openSettings("", { connections: [connection("a")] });
+  fireEvent.click(await screen.findByRole("button", { name: "Test again" }));
+
+  expect(await screen.findByRole("heading", { name: "It works" })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/settings/connections");
+});

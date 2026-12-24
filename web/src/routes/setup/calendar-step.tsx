@@ -85,6 +85,29 @@ function Accounts({ accounts }: { accounts: readonly Connection[] }) {
   );
 }
 
+/** Before the first account: what it reads and writes. */
+function WhatItDoes() {
+  return (
+    <>
+      <Lines>
+        <Line
+          main="I read every calendar in the account"
+          note="So nothing is planned on top of a meeting"
+        />
+        <Line
+          main={`I write to one new calendar, called ${JESS_CALENDAR}`}
+          note="I leave your own events alone unless you say yes"
+        />
+        <Line
+          main="Travel time goes in your main calendar"
+          note="Marked busy, so nobody books you on the way"
+        />
+      </Lines>
+      <p className="small muted">You sign in at Google. I never see your password.</p>
+    </>
+  );
+}
+
 function Start({
   connections,
   warning,
@@ -106,29 +129,7 @@ function Start({
         I plan around what is already there. Mail can wait until you want it.
       </Say>
       {warning && <Warning>{warning}</Warning>}
-      <Card>
-        {accounts.length ? (
-          <Accounts accounts={accounts} />
-        ) : (
-          <>
-            <Lines>
-              <Line
-                main="I read every calendar in the account"
-                note="So nothing is planned on top of a meeting"
-              />
-              <Line
-                main={`I write to one new calendar, called ${JESS_CALENDAR}`}
-                note="I leave your own events alone unless you say yes"
-              />
-              <Line
-                main="Travel time goes in your main calendar"
-                note="Marked busy, so nobody books you on the way"
-              />
-            </Lines>
-            <p className="small muted">You sign in at Google. I never see your password.</p>
-          </>
-        )}
-      </Card>
+      <Card>{accounts.length ? <Accounts accounts={accounts} /> : <WhatItDoes />}</Card>
       {accounts.length ? (
         <PartEnd go="Continue" onAnother={connect} onBack={back} />
       ) : (

@@ -3,7 +3,7 @@
 
 import { createRoute, notFound, redirect } from "@tanstack/react-router";
 
-import { takeReturn } from "@/lib/leaving";
+import { forgetReturn, takeReturn } from "@/lib/leaving";
 import { broughtBack, connectSearch, type ConnectSearch } from "@/routes/connect/search";
 import { SETTINGS_PAGES } from "@/screens";
 import { frameRoute } from "@/shell/frame-route";
@@ -28,8 +28,11 @@ export const settingsPageRoute = createRoute({
     ...connectSearch(search),
     ...(search.replace === true && { replace: true }),
   }),
-  beforeLoad: ({ search }) => {
+  beforeLoad: ({ search, preload }) => {
+    if (preload) return;
     const brought = broughtBack(search);
+    // Opened otherwise than by a provider: Settings uses the same words in its own addresses from here
+    if (!brought) forgetReturn();
     const from = brought && takeReturn(brought);
     if (from) redirect({ href: from, replace: true, throw: true });
   },

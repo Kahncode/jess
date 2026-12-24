@@ -46,9 +46,15 @@ async function accountFor(connection: Connection | null, { kind, space }: Wanted
   return connection.id;
 }
 
-/** `from`: the page to come back to from the provider, null for Settings. `onAdded`: a new account is kept from here. */
-export function useConnect(from: string | null, onAdded: (id: string) => void = () => undefined) {
-  const queryClient = useQueryClient();
+async function saveCodes(id: string, { clientId, clientSecret }: NonNullable<Wanted["codes"]>) {
+  await saveValue(
+    (init) => api.POST("/api/connections/{connection_id}/client/fields", { ...at(id), ...init }),
+    JSON.stringify({ client_id: clientId, client_secret: clientSecret }),
+  );
+}
+
+/** One call at a time, and why the last was refused. */
+function useRun() {
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState("");
   const run = async (call: () => Promise<void>) => {
@@ -63,6 +69,13 @@ export function useConnect(from: string | null, onAdded: (id: string) => void = 
       setBusy(false);
     }
   };
+  return { busy, refused, run };
+}
+
+/** `from`: the page to come back to from the provider, null for Settings. `onAdded`: a new account is kept from here. */
+export function useConnect(from: string | null, onAdded: (id: string) => void = () => undefined) {
+  const queryClient = useQueryClient();
+  const { busy, refused, run } = useRun();
   const read = () =>
     Promise.all(
       [connectionsQuery, spacesQuery].map(({ queryKey }) =>
@@ -82,16 +95,11 @@ export function useConnect(from: string | null, onAdded: (id: string) => void = 
     /** `onSaved`: the codes are in the vault, their fields may be emptied. */
     connect: (connection: Connection | null, wanted: Wanted, onSaved: () => void) =>
       run(async () => {
-        const id = await accountFor(connection, wanted);
-        await read();
+        // Read even when it is refused: the space may have been made before that
+        const id = await accountFor(connection, wanted).finally(read);
         if (!connection) onAdded(id);
         if (wanted.codes) {
-          const { clientId, clientSecret } = wanted.codes;
-          await saveValue(
-            (init) =>
-              api.POST("/api/connections/{connection_id}/client/fields", { ...at(id), ...init }),
-            JSON.stringify({ client_id: clientId, client_secret: clientSecret }),
-          );
+          await saveCodes(id, wanted.codes);
           onSaved();
           await read();
         }

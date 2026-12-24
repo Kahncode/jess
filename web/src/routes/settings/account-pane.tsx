@@ -43,6 +43,21 @@ function MayUse({ account, elsewhere }: { account: Connection; elsewhere: boolea
   );
 }
 
+function About({ account, name }: { account: Connection; name: string }) {
+  const format = useFormat();
+  const about = useForSpace(account.space_id);
+  return (
+    <div>
+      <h2>{name}</h2>
+      <p className="muted">
+        {about}
+        {account.last_read_at && ` Read ${inSentence(format.ago(account.last_read_at))}.`}
+      </p>
+      <p className="small muted">{account.name}</p>
+    </div>
+  );
+}
+
 export function AccountPane({
   account,
   elsewhere,
@@ -53,21 +68,12 @@ export function AccountPane({
   elsewhere: boolean;
   onTest: () => void;
 }) {
-  const format = useFormat();
-  const about = useForSpace(account.space_id);
   const { busy, refused, signIn } = useConnect(null);
   const name = accountName(account.kind);
   return (
     <section aria-label={name}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2>{name}</h2>
-          <p className="muted">
-            {about}
-            {account.last_read_at && ` Read ${inSentence(format.ago(account.last_read_at))}.`}
-          </p>
-          <p className="small muted">{account.name}</p>
-        </div>
+        <About account={account} name={name} />
         <div className="flex flex-wrap items-center gap-2">
           {account.missing.length > 0 && (
             <Button

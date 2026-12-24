@@ -103,6 +103,14 @@ export function fakeSettings(
       return written(state.settings);
     }),
     "GET /api/spaces": () => Response.json(state.spaces),
+    "POST /api/spaces": write((_, body) => {
+      const { name } = body as { name: string };
+      if (state.spaces.some((each) => each.name === name))
+        return Response.json({ error: "space_name_taken" }, { status: 409 });
+      const made = space(`new-${name}`, name);
+      state.spaces = [...state.spaces, made];
+      return written(made);
+    }),
     "DELETE /api/spaces/*": write(),
     "GET /api/labels": () => Response.json(state.labels),
     "POST /api/labels/*/merge": write(),

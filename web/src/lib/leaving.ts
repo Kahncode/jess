@@ -12,6 +12,11 @@ export function leaveFor(address: string, from: string | null): void {
   location.assign(address);
 }
 
+/** The sign-in never came back, and you went on without it: nothing returns to where it was started. */
+export function forgetReturn(): void {
+  sessionStorage.removeItem(KEY);
+}
+
 /** Where the sign-in that just came back was started, with what came back in its address. Once: null from then on. */
 export function takeReturn(brought: Readonly<Record<string, string>>): string | null {
   const from = sessionStorage.getItem(KEY);

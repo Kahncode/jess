@@ -9,7 +9,13 @@ import { Segmented } from "@/components/segmented";
 import { LinkButton } from "@/components/button";
 import { Warning } from "@/components/surfaces";
 import { type GoogleKind, googleGuide, projectOf } from "@/guides/google";
-import { type Connection, isConnected, type SpaceChoice, spaceFor } from "@/routes/connect/data";
+import {
+  chosenAmong,
+  type Connection,
+  isConnected,
+  type SpaceChoice,
+  spaceFor,
+} from "@/routes/connect/data";
 import { KindChoice } from "@/routes/connect/kind-choice";
 import { useConnect } from "@/routes/connect/use-connect";
 import { inSentence } from "@/routes/settings/device-names";
@@ -36,12 +42,56 @@ export interface ConnectGuideProps {
   children: (busy: boolean) => ReactNode;
 }
 
-/** What was chosen: the account's kind, and its space, which follows the kind until you choose one. */
-function useChosen({ connection, spaces }: ConnectGuideProps) {
+/**
+ * What was chosen: the account's kind, and its space, which follows the kind until you choose another. `asks`: the space
+ * is shown, as it is wherever the kind alone doesn't say it.
+ */
+function useChosen({ connection, spaces, askSpace = false }: ConnectGuideProps) {
   const [kind, setKind] = useState<GoogleKind>(connection?.kind ?? "personal");
-  const [picked, setPicked] = useState(spaces.find(({ id }) => id === connection?.space_id));
+  const [choice, setChoice] = useState(() => {
+    const kept = spaces.find(({ id }) => id === connection?.space_id);
+    return kept === spaceFor(kind, spaces) ? undefined : kept;
+  });
+  const picked = choice && chosenAmong(spaces, choice);
   const guessed = spaceFor(kind, spaces);
-  return { kind, setKind, space: picked ?? guessed ?? spaces[0], setPicked, guessed };
+  return {
+    kind,
+    setKind,
+    space: picked ?? guessed ?? spaces[0],
+    setSpace: setChoice,
+    asks: askSpace || picked !== undefined || !guessed,
+  };
+}
+
+/** Whose account it is: its space, when it is asked, and its kind. */
+function Whose({
+  spaces,
+  chosen,
+}: {
+  spaces: readonly SpaceChoice[];
+  chosen: ReturnType<typeof useChosen>;
+}) {
+  const { kind, setKind, space, setSpace, asks } = chosen;
+  return (
+    <>
+      {asks && space && (
+        <section className="sec">
+          <span className="label">Space</span>
+          <div>
+            <Segmented
+              label="Space"
+              segments={spaces.map(({ name }) => ({ id: name, label: name }))}
+              value={space.name}
+              onChange={(name) => {
+                setSpace(spaces.find((each) => each.name === name));
+              }}
+            />
+          </div>
+        </section>
+      )}
+      <KindChoice kind={kind} onChange={setKind} />
+    </>
+  );
 }
 
 /** The codes: saved already, for this kind of account and this app, or to type. */
@@ -79,6 +129,15 @@ function SavedSecret({ at, onReplace }: { at: string; onReplace: () => void }) {
   );
 }
 
+/** What stands in place of the codes' fields once they are saved. */
+function savedFields({ saved, known, replace }: ReturnType<typeof useCodes>) {
+  if (!saved) return {};
+  return {
+    ...(known === null && { clientId: null }),
+    clientSecret: <SavedSecret at={saved.saved_at} onReplace={replace} />,
+  };
+}
+
 /** Google shows some refusals on its own page and never sends you back: what they mean. */
 function StoppedAtGoogle({ onBlocked }: { onBlocked: () => void }) {
   return (
@@ -91,17 +150,9 @@ function StoppedAtGoogle({ onBlocked }: { onBlocked: () => void }) {
 }
 
 export function ConnectGuide(props: ConnectGuideProps) {
-  const {
-    connection,
-    spaces,
-    warning,
-    askSpace = false,
-    from,
-    onAdded,
-    onBlocked,
-    children,
-  } = props;
-  const { kind, setKind, space, setPicked, guessed } = useChosen(props);
+  const { connection, spaces, warning, from, onAdded, onBlocked, children } = props;
+  const chosen = useChosen(props);
+  const { kind, space } = chosen;
   const codes = useCodes(props, kind);
   const { busy, refused, connect } = useConnect(from, onAdded);
   const fixed = connection !== null && (isConnected(connection) || connection.granted.length > 0);
@@ -109,54 +160,36 @@ export function ConnectGuide(props: ConnectGuideProps) {
     address: `${location.origin}${CALLBACK}`,
     project: projectOf(codes.clientId),
   });
-  const saved = codes.saved && {
-    ...(codes.known === null && { clientId: null }),
-    clientSecret: <SavedSecret at={codes.saved.saved_at} onReplace={codes.replace} />,
+  const signIn = (typed: { clientId: string; clientSecret: string }, clear: () => void) => {
+    if (!space) return;
+    void connect(connection, { kind, space, codes: codes.saved ? null : typed }, () => {
+      clear();
+      codes.keep();
+    });
   };
+  const stopped = connection && !isConnected(connection) && codes.known !== null && (
+    <StoppedAtGoogle
+      onBlocked={() => {
+        onBlocked(connection.id);
+      }}
+    />
+  );
   return (
     <>
       {(refused || warning) && <Warning>{refused || warning}</Warning>}
-      {!fixed && (askSpace || !guessed) && space && (
-        <section className="sec">
-          <span className="label">Space</span>
-          <div>
-            <Segmented
-              label="Space"
-              segments={spaces.map(({ name }) => ({ id: name, label: name }))}
-              value={space.name}
-              onChange={(name) => {
-                setPicked(spaces.find((each) => each.name === name));
-              }}
-            />
-          </div>
-        </section>
-      )}
-      {!fixed && <KindChoice kind={kind} onChange={setKind} />}
+      {!fixed && <Whose spaces={spaces} chosen={chosen} />}
       <SetupGuide
         guide={guide}
         values={{ clientId: codes.clientId }}
-        saved={saved ?? {}}
+        saved={savedFields(codes)}
         onTyped={(field, value) => {
           if (field === "clientId") codes.setClientId(value);
         }}
         busy={busy}
-        onTest={({ clientId, clientSecret }, clear) => {
-          if (!space) return;
-          const typed = codes.saved ? null : { clientId, clientSecret };
-          void connect(connection, { kind, space, codes: typed }, () => {
-            clear();
-            codes.keep();
-          });
-        }}
+        onTest={signIn}
         end={
           <>
-            {connection && !isConnected(connection) && codes.known !== null && (
-              <StoppedAtGoogle
-                onBlocked={() => {
-                  onBlocked(connection.id);
-                }}
-              />
-            )}
+            {stopped}
             {children(busy)}
           </>
         }

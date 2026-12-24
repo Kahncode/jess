@@ -166,9 +166,9 @@ export function ConnectionsPage() {
   return <Panes secrets={secrets} connections={connections} />;
 }
 
-function Panes({ secrets, connections }: { secrets: Secret[]; connections: Connection[] }) {
-  const { search, show } = useAddress();
-  const listed = secrets.filter((secret) => secret.standalone);
+/** What is open beside the list: an account, a secret, or what can be added. */
+function useOpened(secrets: readonly Secret[], connections: readonly Connection[]) {
+  const { search } = useAddress();
   const replacing = search.replace === true;
   const adding = search.open === ADD;
   // Any secret, not only a listed one: "Reconnect" on a card opens a connection's
@@ -176,29 +176,84 @@ function Panes({ secrets, connections }: { secrets: Secret[]; connections: Conne
     connections.find(({ id }) => id === search.open) ??
     secrets.find(({ id }) => id === search.open);
   // On a computer one is always open: the first, until another is chosen. Never in place of one to be replaced
-  const first = connections.find((each) => each.problem === null) ?? listed[0];
-  const open = (chosen ?? (replacing || adding ? undefined : first))?.id;
-  const account = connections.find(({ id }) => id === open);
-  const secret = secrets.find(({ id }) => id === open);
-  const onOpen = (id: string) => {
-    show({ open: id });
+  const first =
+    connections.find((each) => each.problem === null) ?? secrets.find((each) => each.standalone);
+  const id = (chosen ?? (replacing || adding ? undefined : first))?.id;
+  return {
+    id,
+    adding,
+    /** You opened it, rather than it being the first. */
+    asked: chosen !== undefined || adding,
+    replacing: chosen !== undefined && replacing,
+    account: connections.find((each) => each.id === id),
+    secret: secrets.find((each) => each.id === id),
+  };
+}
+
+type Opened = ReturnType<typeof useOpened>;
+
+function OpenPane({ opened, connections }: { opened: Opened; connections: Connection[] }) {
+  const { show } = useAddress();
+  const { adding, account, secret, replacing } = opened;
+  if (adding)
+    return (
+      <AddPane
+        onGoogle={() => {
+          show({ open: NEW_GOOGLE });
+        }}
+      />
+    );
+  if (account)
+    return (
+      <AccountPane
+        key={account.id}
+        account={account}
+        elsewhere={connections.some(
+          (each) => each !== account && each.calendars.some(({ jess }) => jess),
+        )}
+        onTest={() => {
+          show({ connected: account.id });
+        }}
+      />
+    );
+  if (!secret) return null;
+  return (
+    <SecretPane
+      key={secret.id}
+      secret={secret}
+      replacing={replacing}
+      onReplacing={(typing) => {
+        show({ open: secret.id, ...(typing && { replace: true }) });
+      }}
+    />
+  );
+}
+
+function Panes({ secrets, connections }: { secrets: Secret[]; connections: Connection[] }) {
+  const { search, show } = useAddress();
+  const opened = useOpened(secrets, connections);
+  const list = {
+    open: opened.id,
+    onOpen: (id: string) => {
+      show({ open: id });
+    },
   };
   return (
-    <div className="panes" data-open={chosen || adding ? "entry" : "list"}>
+    <div className="panes" data-open={opened.asked ? "entry" : "list"}>
       <div className="pane-list">
         {search.sign_in && <Warning>{signInText(search.sign_in)}</Warning>}
         <div className="none">
           <Button
             action="add"
             onClick={() => {
-              onOpen(ADD);
+              list.onOpen(ADD);
             }}
           >
             Add a connection
           </Button>
         </div>
-        <Accounts accounts={connections} open={open} onOpen={onOpen} />
-        <SecretList secrets={listed} open={open} onOpen={onOpen} />
+        <Accounts accounts={connections} {...list} />
+        <SecretList secrets={secrets.filter((secret) => secret.standalone)} {...list} />
       </div>
       <div className="pane">
         <button
@@ -211,35 +266,7 @@ function Panes({ secrets, connections }: { secrets: Secret[]; connections: Conne
           <Icon name="left" />
           Connections
         </button>
-        {adding && (
-          <AddPane
-            onGoogle={() => {
-              onOpen(NEW_GOOGLE);
-            }}
-          />
-        )}
-        {account && (
-          <AccountPane
-            key={account.id}
-            account={account}
-            elsewhere={connections.some(
-              (each) => each !== account && each.calendars.some(({ jess }) => jess),
-            )}
-            onTest={() => {
-              show({ connected: account.id });
-            }}
-          />
-        )}
-        {secret && (
-          <SecretPane
-            key={secret.id}
-            secret={secret}
-            replacing={secret === chosen && replacing}
-            onReplacing={(typing) => {
-              show({ open: secret.id, ...(typing && { replace: true }) });
-            }}
-          />
-        )}
+        <OpenPane opened={opened} connections={connections} />
       </div>
     </div>
   );

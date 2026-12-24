@@ -23,6 +23,22 @@ const WHY: Record<Schemas["WhyAsk"], string> = {
   another_jess: "Another assistant like me made it: one you had before, or have elsewhere",
 };
 
+/** What to press when none of the calendars there is Jess's. */
+function NoneIsMine({ only, onMake }: { only: boolean; onMake: () => void }) {
+  return (
+    <Line
+      wrap
+      main={only ? "It isn't" : "None of these"}
+      note={`I make a new one, called ${JESS_CALENDAR}, and leave what is there alone`}
+      end={
+        <Button action="add" onClick={onMake}>
+          Make a new one
+        </Button>
+      }
+    />
+  );
+}
+
 /** Is one of these mine? Nothing is used, and none is made, before you say. */
 function WhichIsMine({
   candidates,
@@ -56,20 +72,11 @@ function WhichIsMine({
             }
           />
         ))}
-        <Line
-          wrap
-          main={candidates.length === 1 ? "It isn't" : "None of these"}
-          note={`I make a new one, called ${JESS_CALENDAR}, and leave what is there alone`}
-          end={
-            <Button
-              action="add"
-              onClick={() => {
-                onSay({ make_new: true });
-              }}
-            >
-              Make a new one
-            </Button>
-          }
+        <NoneIsMine
+          only={candidates.length === 1}
+          onMake={() => {
+            onSay({ make_new: true });
+          }}
         />
       </Lines>
     </Section>
@@ -105,11 +112,10 @@ export function AccountTest({ connection, warning, from, children }: AccountTest
       Sign in again
     </Button>
   );
+  const why = signIn.refused || refused || warning;
   const body = (
     <>
-      {(signIn.refused || refused || warning) && (
-        <Warning>{signIn.refused || refused || warning}</Warning>
-      )}
+      {why && <Warning>{why}</Warning>}
       {busy && <Working words="Testing the account" />}
       {checked && (
         <Section title={titleOf(lines)}>

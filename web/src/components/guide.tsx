@@ -121,6 +121,15 @@ export interface SetupGuideProps<F extends string> {
   onTest: (values: Record<F, string>, clear: () => void) => void;
 }
 
+/** What a form's fields hold, without the spaces around it. */
+function typedIn(form: HTMLFormElement): Record<string, string> {
+  const typed: Record<string, string> = {};
+  new FormData(form).forEach((value, name) => {
+    if (typeof value === "string") typed[name] = value.trim();
+  });
+  return typed;
+}
+
 /**
  * A guide to what you set up outside Jess (features §18c): its numbered steps, each with one action and its link in the
  * sentence, then its test. A secret is read from its field when the test starts, and is in no state.
@@ -139,11 +148,7 @@ export function SetupGuide<F extends string>({
     event.preventDefault();
     if (busy) return;
     const form = event.currentTarget;
-    const typed: Record<string, string> = {};
-    new FormData(form).forEach((value, name) => {
-      if (typeof value === "string") typed[name] = value.trim();
-    });
-    onTest(typed, () => {
+    onTest(typedIn(form), () => {
       form.querySelectorAll<HTMLInputElement>("input[type=password]").forEach((input) => {
         input.value = "";
       });

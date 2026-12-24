@@ -81,12 +81,42 @@ const FIELDS = [
 
 const UNTICKED = "That box was left unticked when you signed in.";
 
+type Problems = GoogleGuide["test"]["problems"];
+
+const off = (text: string, href: string): Sentence => [
+  "Turn on ",
+  { text, href },
+  ", then test again. Google can take a few minutes.",
+];
+
+const LEFT_OUT = {
+  calendars_left_out: {
+    text: "I can't read your calendars",
+    note: `${UNTICKED} I need it to plan around them.`,
+    step: 4,
+    again: true,
+  },
+  jess_calendar_left_out: {
+    text: `I can't write to the ${JESS_CALENDAR} calendar`,
+    note: `${UNTICKED} I need it to show your planned tasks.`,
+    step: 4,
+    again: true,
+  },
+  travel_left_out: {
+    text: "I can't add travel time",
+    note: `${UNTICKED} Everything else works without it.`,
+    step: 4,
+    again: true,
+  },
+  contacts_left_out: {
+    text: "I can't read your contacts",
+    note: `${UNTICKED} Everything else works without it.`,
+    step: 4,
+    again: true,
+  },
+} satisfies Partial<Problems>;
+
 function testOf(calendar: string, people: string): GuideTest<GoogleCheck, GoogleProblem> {
-  const off = (text: string, href: string): Sentence => [
-    "Turn on ",
-    { text, href },
-    ", then test again. Google can take a few minutes.",
-  ];
   return {
     button: "Sign in at Google",
     checks: {
@@ -106,30 +136,7 @@ function testOf(calendar: string, people: string): GuideTest<GoogleCheck, Google
         note: off("People API", people),
         step: 3,
       },
-      calendars_left_out: {
-        text: "I can't read your calendars",
-        note: `${UNTICKED} I need it to plan around them.`,
-        step: 4,
-        again: true,
-      },
-      jess_calendar_left_out: {
-        text: `I can't write to the ${JESS_CALENDAR} calendar`,
-        note: `${UNTICKED} I need it to show your planned tasks.`,
-        step: 4,
-        again: true,
-      },
-      travel_left_out: {
-        text: "I can't add travel time",
-        note: `${UNTICKED} Everything else works without it.`,
-        step: 4,
-        again: true,
-      },
-      contacts_left_out: {
-        text: "I can't read your contacts",
-        note: `${UNTICKED} Everything else works without it.`,
-        step: 4,
-        again: true,
-      },
+      ...LEFT_OUT,
       app_refused: {
         text: "Google doesn't accept your app's two codes",
         note: "Bring me both again, as in step 2.",
