@@ -1,0 +1,60 @@
+{
+  "about": "A search of the contacts by the beginning of a name",
+  "request": {
+    "method": "GET",
+    "url": "https://people.googleapis.com/v1/people:searchContacts?query=Mar&readMask=names%2CemailAddresses%2Caddresses&pageSize=10"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "results": [
+        {
+          "person": {
+            "resourceName": "people/c1001",
+            "etag": "%EgUBAgMuNw==",
+            "names": [
+              {
+                "metadata": { "primary": true, "source": { "type": "CONTACT", "id": "3e9" } },
+                "displayName": "Marta Example",
+                "givenName": "Marta",
+                "familyName": "Example"
+              }
+            ],
+            "emailAddresses": [
+              { "metadata": { "primary": true }, "value": "marta@example.com" },
+              { "value": "marta@contoso.example", "type": "work", "formattedType": "Work" }
+            ],
+            "addresses": [
+              {
+                "metadata": { "primary": true },
+                "formattedValue": "Rue Basse 4\n1000 Exampleton",
+                "type": "home",
+                "formattedType": "Home",
+                "streetAddress": "Rue Basse 4",
+                "city": "Exampleton"
+              },
+              { "formattedValue": "Contoso, Quai 7, Exampleton", "type": "work", "formattedType": "Work" }
+            ]
+          }
+        },
+        {
+          "person": {
+            "resourceName": "people/c1002",
+            "etag": "%EgUBAgMuNw==",
+            "names": [{ "metadata": { "primary": true }, "displayName": "Marc Sample" }]
+          }
+        },
+        {
+          "person": {
+            "resourceName": "people/c1003",
+            "etag": "%EgUBAgMuNw==",
+            "emailAddresses": [{ "metadata": { "primary": true }, "value": "marina@example.com" }]
+          }
+        }
+      ]
+    }
+  }
+}

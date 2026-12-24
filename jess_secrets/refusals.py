@@ -21,6 +21,7 @@ from jess_secrets.errors import (
     WrongConnectionError,
 )
 from jess_secrets.fields import FieldClosedError
+from jess_secrets.google.maps import MapsKeyRefusedError
 from jess_secrets.google.oauth import SignInError
 from jess_secrets.heartbeat import HeartbeatRefusedError
 from jess_secrets.kit import WrongCodeError
@@ -45,6 +46,12 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     DamagedSecretError: (status.HTTP_503_SERVICE_UNAVAILABLE, "damaged_secret"),
 }
 
+_TEST_FAILED: dict[type[VaultError], str] = {
+    BucketRefusedError: "bucket_refused",
+    HeartbeatRefusedError: "heartbeat_refused",
+    MapsKeyRefusedError: "maps_key_refused",
+}
+
 
 def add_refusals(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
@@ -61,10 +68,14 @@ def add_refusals(app: FastAPI) -> None:
 
     @app.exception_handler(BucketRefusedError)
     @app.exception_handler(HeartbeatRefusedError)
-    async def _test_failed(_request: Request, error: BucketRefusedError | HeartbeatRefusedError) -> JSONResponse:
-        name = "bucket_refused" if isinstance(error, BucketRefusedError) else "heartbeat_refused"
+    @app.exception_handler(MapsKeyRefusedError)
+    async def _test_failed(
+        _request: Request, error: BucketRefusedError | HeartbeatRefusedError | MapsKeyRefusedError
+    ) -> JSONResponse:
         test = error.test.model_dump(mode="json")
-        return JSONResponse({"error": name, "test": test}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
+        return JSONResponse(
+            {"error": _TEST_FAILED[type(error)], "test": test}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT
+        )
 
     @app.exception_handler(SignInError)
     async def _sign_in_failed(_request: Request, error: SignInError) -> JSONResponse:

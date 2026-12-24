@@ -74,7 +74,10 @@ class RuleBrokenError(CommandError):
 
 
 # The database's own keys that hold a rule, by name: the rule the API names
-_RULE_KEYS = {"fk_items_parent_id_items": ("parent_space", "An item is always in its parent's space")}
+_RULE_KEYS = {
+    "fk_items_parent_id_items": ("parent_space", "An item is always in its parent's space"),
+    "fk_items_place_id_places": ("known_place", "An item's place stays while an item happens there"),
+}
 
 
 @dataclass(frozen=True)

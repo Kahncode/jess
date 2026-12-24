@@ -858,6 +858,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Place
+         * @description Where the item happens. One of your places by its id, or none: change its `place_id`.
+         */
+        put: operations["set_place_api_items__item_id__place_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/reminders": {
         parameters: {
             query?: never;
@@ -1286,6 +1306,89 @@ export interface paths {
          * @description Remove a passkey, signing out the devices that used it, this one included. 409 `last_passkey` for the last.
          */
         delete: operations["remove_passkey_api_passkeys__passkey_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Places
+         * @description Home, and a few of the places you used: those that hold what is typed first.
+         */
+        get: operations["get_places_api_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contacts
+         * @description Your contacts' addresses, by name. Ask once with nothing typed, so the accounts are ready.
+         */
+        get: operations["get_contacts_api_places_contacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Found
+         * @description Google Maps' suggestions. `lookup`: the same until a place is chosen, as Google bills them together.
+         */
+        get: operations["get_found_api_places_found_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/maps-key/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Maps Key Field
+         * @description Open a secure field for the Google Maps key.
+         *
+         *     It is tested before it is saved, in place of the one there was: one that fails answers `maps_key_refused`, with the
+         *     `test`. One the vault lost comes back this way.
+         */
+        post: operations["open_maps_key_field_api_places_maps_key_fields_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2611,6 +2714,48 @@ export interface components {
             space_id: string;
         };
         /**
+         * ContactAddress
+         * @description One postal address of a contact.
+         */
+        ContactAddress: {
+            /** Address */
+            address: string;
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+        };
+        /**
+         * ContactPlace
+         * @description A contact's address, as `GET /api/places/contacts` gave it: only now is it stored.
+         */
+        ContactPlace: {
+            /** Address */
+            address: string;
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "contact";
+        };
+        /** ContactsFound */
+        ContactsFound: {
+            /**
+             * Found
+             * @default []
+             */
+            found: components["schemas"]["ContactAddress"][];
+            /**
+             * Unread
+             * @default false
+             */
+            unread: boolean;
+        };
+        /**
          * CopyProblem
          * @description Why the last copy to the bucket stopped.
          * @enum {string}
@@ -2932,6 +3077,28 @@ export interface components {
             undo: components["schemas"]["UndoView"] | null;
         };
         /**
+         * GooglePlace
+         * @description A suggestion of `GET /api/places/found`, with the `lookup` it came from, which this ends.
+         */
+        GooglePlace: {
+            /** Address */
+            address: string;
+            /**
+             * Lookup
+             * Format: uuid
+             */
+            lookup: string;
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "google";
+        };
+        /**
          * Group
          * @description The groups, in the order the list shows them.
          * @enum {string}
@@ -3035,6 +3202,17 @@ export interface components {
             tasks: number;
         };
         /**
+         * HomePlace
+         * @description Your home address, from your settings.
+         */
+        HomePlace: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "home";
+        };
+        /**
          * IfMissed
          * @enum {string}
          */
@@ -3135,6 +3313,7 @@ export interface components {
             parent: components["schemas"]["ItemRef"] | null;
             /** Parent Id */
             parent_id: string | null;
+            place: components["schemas"]["PlaceView"] | null;
             /** Place Id */
             place_id: string | null;
             preset: components["schemas"]["Preset"];
@@ -3373,7 +3552,7 @@ export interface components {
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
          * @enum {string}
          */
-        "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key" | "oauth_client";
+        "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key" | "maps_key" | "oauth_client";
         /** LabelListed */
         LabelListed: {
             /**
@@ -3519,6 +3698,41 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * MapsKeyRefused
+         * @description The Google Maps key typed into its field failed its test: what is missing. It wasn't saved.
+         */
+        MapsKeyRefused: {
+            /** Detail */
+            detail: string;
+            /**
+             * Error
+             * @constant
+             */
+            error: "maps_key_refused";
+            test: components["schemas"]["MapsKeyTest"];
+        };
+        /**
+         * MapsKeyTest
+         * @description One request to each API, None once it passed. A key that passed both is saved, and no other.
+         */
+        MapsKeyTest: {
+            places: components["schemas"]["MapsProblem"] | null;
+            /** Project */
+            project?: string | null;
+            routes: components["schemas"]["MapsProblem"] | null;
+        };
+        /**
+         * MapsProblem
+         * @description What the setup's test found missing. The app's guide names the step that fixes each (tech §5.6).
+         * @enum {string}
+         */
+        MapsProblem: "no_answer" | "wrong_key" | "no_billing" | "places_off" | "routes_off" | "key_limited";
+        /**
+         * MapsState
+         * @enum {string}
+         */
+        MapsState: "worked" | "no_key" | "key_refused" | "no_answer";
         /**
          * MarkState
          * @enum {string}
@@ -3829,6 +4043,36 @@ export interface components {
          * @enum {string}
          */
         PingProblem: "no_answer" | "no_check" | "same";
+        /**
+         * PlaceSource
+         * @description Where a place came from. Stored: never rename one.
+         * @enum {string}
+         */
+        PlaceSource: "typed" | "home" | "contact" | "google";
+        /** PlaceView */
+        PlaceView: {
+            /** Address */
+            address: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            source: components["schemas"]["PlaceSource"];
+            /** Untrusted */
+            untrusted: boolean;
+        };
+        /** PlacesFound */
+        PlacesFound: {
+            /**
+             * Found
+             * @default []
+             */
+            found: components["schemas"]["SuggestedPlace"][];
+            state: components["schemas"]["MapsState"];
+        };
         /**
          * Preset
          * @enum {string}
@@ -4365,6 +4609,19 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** SuggestedPlace */
+        SuggestedPlace: {
+            /** Address */
+            address: string;
+            /** Kind */
+            kind: string | null;
+            /** Meters From Home */
+            meters_from_home: number | null;
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+        };
         /** ThemeFileView */
         ThemeFileView: {
             /** Name */
@@ -4425,6 +4682,16 @@ export interface components {
             connection: components["schemas"]["ConnectionView"];
             contacts: components["schemas"]["ProblemView"] | null;
             problem: components["schemas"]["ProblemView"] | null;
+        };
+        /** TypedPlace */
+        TypedPlace: {
+            /** Address */
+            address: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "typed";
         };
         /** @enum {string} */
         UndoState: "available" | "changed_since" | "undone" | "not_undoable";
@@ -4835,6 +5102,13 @@ export interface components {
             /** Use */
             use?: string | null;
         };
+        /** YourPlaces */
+        YourPlaces: {
+            /** Home */
+            home: string | null;
+            /** Used */
+            used: components["schemas"]["PlaceView"][];
+        };
         /**
          * ZoneMode
          * @enum {string}
@@ -4879,7 +5153,7 @@ export interface components {
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
          * @enum {string}
          */
-        shared__secrets_contract__Kind: "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key" | "oauth_client";
+        shared__secrets_contract__Kind: "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key" | "maps_key" | "oauth_client";
     };
     responses: never;
     parameters: never;
@@ -6877,6 +7151,55 @@ export interface operations {
             };
         };
     };
+    set_place_api_items__item_id__place_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TypedPlace"] | components["schemas"]["HomePlace"] | components["schemas"]["ContactPlace"] | components["schemas"]["GooglePlace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_reminders_api_items__item_id__reminders_get: {
         parameters: {
             query?: never;
@@ -7971,6 +8294,127 @@ export interface operations {
             };
         };
     };
+    get_places_api_places_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YourPlaces"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contacts_api_places_contacts_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactsFound"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_found_api_places_found_get: {
+        parameters: {
+            query: {
+                lookup: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacesFound"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_maps_key_field_api_places_maps_key_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_recovery_kit_api_recovery_kit_get: {
         parameters: {
             query?: never;
@@ -8372,13 +8816,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Refused: `bucket_refused`, `heartbeat_refused`, or `invalid_value`, with no test */
+            /** @description Refused: `bucket_refused`, `heartbeat_refused`, `maps_key_refused`, or `invalid_value`, with no test */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BucketRefused"] | components["schemas"]["HeartbeatRefused"];
+                    "application/json": components["schemas"]["BucketRefused"] | components["schemas"]["HeartbeatRefused"] | components["schemas"]["MapsKeyRefused"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */

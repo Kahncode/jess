@@ -29,6 +29,8 @@ def _page(event_id: str, calendar_id: str) -> str:
 class Account:
     calendars: Synced = field(default_factory=Synced)
     contacts: Synced = field(default_factory=Synced)
+    # A search finds them once an empty one had Google load them
+    contacts_ready: bool = False
     # The calendars Jess made: `calendar.app.created` reaches no other
     made_by_app: set[str] = field(default_factory=set)
     _events: dict[str, Synced] = field(default_factory=dict)

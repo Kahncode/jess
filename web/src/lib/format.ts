@@ -191,6 +191,17 @@ export class Formatter {
     }).format(bytes / (inGb ? 1e9 : 1e6));
   }
 
+  /** A distance: `400 m`, `1.4 km`, `12 km`. */
+  distance(meters: number): string {
+    // Rounded first, so that nothing shows as 1,000 m
+    const inKm = Math.round(meters / 50) * 50 >= 1000;
+    return new Intl.NumberFormat(this.locale, {
+      style: "unit",
+      unit: inKm ? "kilometer" : "meter",
+      maximumFractionDigits: inKm && meters < 9950 ? 1 : 0,
+    }).format(inKm ? meters / 1000 : Math.round(meters / 50) * 50);
+  }
+
   /** The first day of the week in this locale: 1 is Monday, 7 Sunday. */
   firstDayOfWeek(): number {
     const locale = new Intl.Locale(this.locale) as Intl.Locale & {

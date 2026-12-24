@@ -99,7 +99,9 @@ class Item(Base):
     due: Mapped[date | None] = mapped_column(Date)
     estimate_min: Mapped[int | None] = mapped_column(Integer)
     mode: Mapped[str | None] = mapped_column(Text)
-    place_id: Mapped[UUID | None] = mapped_column(Uuid)
+    place_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("places.id", deferrable=True, initially="DEFERRED"), index=True
+    )
     splittable: Mapped[bool] = mapped_column(Boolean, server_default=false())
     fixed: Mapped[bool] = mapped_column(Boolean, server_default=false())
     time_box_start: Mapped[date | None] = mapped_column(Date)

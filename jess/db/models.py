@@ -45,6 +45,7 @@ from jess.db.event_models import Event
 from jess.db.go_back_models import GoBack
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 from jess.db.onboarding_models import Onboarding, OnboardingMark
+from jess.db.place_models import Place
 from jess.db.planning_models import ItemWindow, Measure, MeasureReading, PlannedBlock
 from jess.db.reminder_models import Condition, ConditionState, Reminder
 from jess.db.secret_models import SecretRow, SecretUse
@@ -85,6 +86,7 @@ __all__ = [
     "OnboardingMark",
     "Passkey",
     "PasskeyChallenge",
+    "Place",
     "PlannedBlock",
     "Reminder",
     "RestoreTest",

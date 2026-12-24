@@ -11,6 +11,7 @@ import { useAssistant } from "@/lib/theme";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import type { Detail } from "../data";
+import { placeText } from "../places";
 import { lastDone, onDay, repeatsFact } from "../repeats";
 import { owners } from "../search";
 import { dueDay, length, ownerWord } from "../words";
@@ -40,6 +41,7 @@ function useFacts(item: Detail): [string, string][] {
     ["Space", spaces.find((s) => s.id === item.space_id)?.name ?? null],
     [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],
     ["Takes", item.estimate_min ? length(item.estimate_min) : null],
+    ["Where", item.place ? placeText(item.place) : null],
     ["Priority", PRIORITIES.find((p) => p.id === item.priority)?.label ?? null],
     ["Who", ownerWord(item.owner, name)],
     ["Chase on", item.wait ? dueDay(format, item.wait.chase_on) : null],

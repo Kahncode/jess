@@ -1,18 +1,19 @@
 """The user's settings (tech §2.6), as M1 uses them, read with their defaults and changed by one command."""
 
+import re
 import uuid
 import zoneinfo
 from enum import StrEnum
 from functools import cache
 from typing import Annotated, Any, Self
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
-from sqlalchemy import delete, insert, select
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, field_validator
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, Done, execute
-from jess.db.models import Shortcut, UserSettings
+from jess.db.models import Place, Shortcut, UserSettings
 from jess.db.user import require_user
 
 
@@ -35,8 +36,18 @@ def _known_time_zone(value: str) -> str:
     return value
 
 
+def _without_controls(value: object) -> object:
+    """A pasted tab or line break becomes a space: a place's address, which home is too, takes no control character."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", value) if isinstance(value, str) else value
+
+
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-HomePlace = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+HomePlace = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
+    # Last, so it runs first
+    BeforeValidator(_without_controls),
+]
 TimeZone = Annotated[str, AfterValidator(_known_time_zone)]
 # A BCP 47 language tag, as the browser reports it (`navigator.language`)
 Locale = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$", max_length=35)]
@@ -117,6 +128,10 @@ class ChangeSettings(Command[SettingsView]):
         given = self.model_dump(include=self.model_fields_set)
         changed = [name for name in _LABELS if name in given and given[name] != getattr(current, name)]
         await _write(session, user_id, current, {k: v for k, v in given.items() if k != "shortcuts"})
+        if "home_place" in changed and self.home_place is not None:
+            # What happens at home follows. Its position is looked up again when home is next picked
+            moved = {"address": self.home_place, "latitude": None, "longitude": None}
+            await session.execute(update(Place).where(Place.source == "home").values(**moved))
         if "shortcuts" in given:
             await _replace_shortcuts(session, user_id, current.shortcuts, self.shortcuts)
         summary = f"Changed settings: {', '.join(_LABELS[name] for name in changed)}" if changed else "Changed settings"

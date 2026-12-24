@@ -16,9 +16,10 @@ from pydantic import BaseModel, ConfigDict
 
 from tests.fake_google.accounts import Account, recorded_calendars
 from tests.fake_google.google import CALENDAR_HOST, PEOPLE_HOST, TOKEN_HOST, FakeGoogle
+from tests.fake_google.maps_api import PLACES_HOST, ROUTES_HOST
 from tests.fake_google.synced import Item
 
-GOOGLE_HOSTS = frozenset({TOKEN_HOST, CALENDAR_HOST, PEOPLE_HOST})
+GOOGLE_HOSTS = frozenset({TOKEN_HOST, CALENDAR_HOST, PEOPLE_HOST, PLACES_HOST, ROUTES_HOST})
 SIGN_IN_PATH = "/o/oauth2/v2/auth"
 # The recorded account, there from the start
 FIRST_ACCOUNT = "1001"
