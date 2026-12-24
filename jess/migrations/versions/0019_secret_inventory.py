@@ -1,8 +1,8 @@
 """
-The secret inventory: what each secret of the vault is, never its value, and each use of one
+The secret inventory: what each secret of the vault is, never its value, and each use of one in a run
 
 Both follow what the `secrets` container says happened, so no undo touches them and the command layer doesn't record
-them: each change and use has its entry in Activity. `secret_uses` is history: the app account only adds and reads.
+them: each change, and each use in a run, has its entry in Activity. `secret_uses` is history: the app account only adds and reads.
 
 Revision ID: 0019
 Revises: 0018
@@ -22,7 +22,7 @@ down_revision: str | None = "0018"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-KINDS = "('oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'heartbeat_url', 'bucket_key')"
+KINDS = "('oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'bucket_key')"
 
 
 def upgrade() -> None:
@@ -60,7 +60,7 @@ def upgrade() -> None:
         user_id_column(),
         sa.Column("secret_id", sa.Uuid(), nullable=False),
         sa.Column("connection", sa.Text(), nullable=False),
-        sa.Column("run_id", sa.Uuid(), nullable=True),
+        sa.Column("run_id", sa.Uuid(), nullable=False),
         sa.Column("host", sa.Text(), nullable=False),
         sa.Column("used_at", sa.DateTime(timezone=True), nullable=False),
         user_fk("secret_uses"),

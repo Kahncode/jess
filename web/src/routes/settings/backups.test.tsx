@@ -115,32 +115,40 @@ it("names the step that fixes a failed test, then saves the bucket and asks for 
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
-it("shows when each sign last arrived, and says when one stopped", async () => {
-  const signs = { secret_id: "h", alive_at: minutesAgo(3), backups_at: minutesAgo(200) };
+const ADDRESSES = {
+  alive: "https://hc-ping.com/first-4f1d",
+  backups: "https://hc-ping.com/second-9c2e",
+};
+
+it("shows where each sign goes and when it last arrived, says when one stopped, and changes them", async () => {
+  const signs = { addresses: ADDRESSES, alive_at: minutesAgo(3), backups_at: minutesAgo(200) };
   fakeOnboarding({ backups: backups({ bucket: bucket(), heartbeat: signs }) });
   renderAt("/settings/backups");
 
   const heartbeat = await section("Heartbeat");
-  expect(heartbeat).toHaveTextContent("I am runningLast sign 3 min ago");
+  expect(heartbeat).toHaveTextContent(`I am runningLast sign 3 min ago${ADDRESSES.alive}`);
   expect(heartbeat).toHaveTextContent(/Backups reach the bucketNo sign since/);
+  expect(heartbeat).toHaveTextContent(ADDRESSES.backups);
+  fireEvent.click(within(heartbeat).getByRole("button", { name: "Change the addresses" }));
+
+  const second = await screen.findByLabelText("Address of the second check");
+  expect(second).toHaveValue(ADDRESSES.backups);
+  // An ordinary field, not a hidden one
+  expect(second).toHaveAttribute("type", "text");
 });
 
-it("saves the heartbeat's addresses once a test sign reached each, and keeps them nowhere", async () => {
+it("saves the heartbeat's addresses once a test sign reached each", async () => {
   const jess = fakeOnboarding({
     backups: backups({ bucket: bucket() }),
     signs: [{ alive: null, backups: "no_check" }],
   });
-  const { queryClient } = renderAt("/settings/backups");
+  renderAt("/settings/backups");
   fireEvent.click(await screen.findByRole("button", { name: "Set up the heartbeat" }));
 
-  const value = {
-    alive: "https://hc-ping.com/first-4f1d",
-    backups: "https://hc-ping.com/second-9c2e",
-  };
-  const first = await screen.findByLabelText<HTMLInputElement>("Address of the first check");
-  fireEvent.change(first, { target: { value: value.alive } });
+  const first = await screen.findByLabelText("Address of the first check");
+  fireEvent.change(first, { target: { value: ADDRESSES.alive } });
   fireEvent.change(screen.getByLabelText("Address of the second check"), {
-    target: { value: value.backups },
+    target: { value: ADDRESSES.backups },
   });
   const send = () => screen.getByRole("button", { name: "Send a test sign to each" });
   fireEvent.click(send());
@@ -151,13 +159,9 @@ it("saves the heartbeat's addresses once a test sign reached each, and keeps the
   fireEvent.click(send());
 
   expect(await screen.findByText("The second sign arrived")).toBeVisible();
-  const path = "POST /api/secure-fields/heartbeat";
+  const path = "PUT /api/backups/heartbeat";
   expect(jess.writes).toEqual([
-    [path, value],
-    [path, value],
+    [path, ADDRESSES],
+    [path, ADDRESSES],
   ]);
-  expect(first.value).toBe("");
-  const cached = queryClient.getQueryCache().getAll();
-  const kept = JSON.stringify(cached.map((query) => query.state.data));
-  expect(kept + document.documentElement.outerHTML).not.toMatch(/4f1d|9c2e/);
 });

@@ -1,6 +1,7 @@
 """`jess restore` on a fake new server: what it brings back, when it stops, and that it never touches a Jess there is."""
 
 import io
+import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,6 +10,7 @@ import pytest
 from install_fakes import REPOSITORY, FakeMachine
 from jess_host.install.run import Options, Session
 from jess_host.recovery_kit import recovery_kit
+from jess_host.restore import system
 from jess_host.restore.flow import restore
 from jess_host.restore.ports import Found, Release
 from jess_host.restore.system import NewServer, read_kit
@@ -187,3 +189,36 @@ def test_the_kit_is_read_from_all_that_the_recovery_kit_command_prints(tmp_path:
     assert printed.getvalue() != KIT
 
     assert read_kit(saved, io.StringIO()) == KIT
+
+
+@dataclass
+class FakeBackups:
+    """What the one-shots of the stack would do: `secrets-fetch` brings `fetched`."""
+
+    fetched: Path
+
+    def one_shot(self, *_: object, **__: object) -> str:
+        for name in ("vault.db", "heartbeat.json", "master.key"):
+            (self.fetched / name).write_text(name, encoding="utf-8")
+        (self.fetched / "db").mkdir()
+        return '{"backup": "base_1"}'
+
+    def move(self, *_: object) -> None: ...
+    def remove(self, *_: object) -> None: ...
+    def restore(self, *_: object) -> None: ...
+    def restore_files(self, *_: object) -> None: ...
+
+
+def test_the_heartbeats_addresses_come_back_beside_the_vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "srv jess é"
+    for folder in ("vault", "config/vault-key", "updates/restoring"):
+        (root / folder).mkdir(parents=True)
+    server, me = NewServer(root), (os.getuid(), os.getgid())
+    monkeypatch.setattr(server, "_backups", lambda: FakeBackups(root / "updates" / "restoring" / "fetched"))
+    monkeypatch.setattr(server, "_jess", lambda: me)
+    monkeypatch.setattr(system, "give_to_postgres", lambda *_: None)
+
+    server.bring_back(KIT)
+
+    assert sorted(path.name for path in (root / "vault").iterdir()) == ["heartbeat.json", "vault.db"]
+    assert (root / "vault" / "heartbeat.json").stat().st_mode & 0o777 == 0o600

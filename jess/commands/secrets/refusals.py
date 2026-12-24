@@ -51,7 +51,7 @@ class InvalidValueError(CommandError):
     code = "invalid_value"
 
     def __init__(self) -> None:
-        super().__init__("This isn't a key I can save: it is empty, too long or not text")
+        super().__init__("I can't save this: it is empty, too long, or not what I asked for")
 
 
 class WrongCodeError(CommandError):

@@ -53,6 +53,7 @@ def client_of(app: FastAPI, folder: Path) -> SecretsClient:
 
 
 SECRET_ID = uuid.uuid7()
+RUN = UUID("01900000-0000-7000-8000-0000000000aa")
 
 
 def _event(seq: int, user: UUID, happened: Happened) -> SecretEvent:
@@ -65,7 +66,7 @@ def added(user: UUID) -> SecretEvent:
 
 
 def used(user: UUID) -> SecretEvent:
-    return _event(2, user, Used(connection="openrouter", run=None, host=HOST))
+    return _event(2, user, Used(connection="openrouter", run=RUN, host=HOST))
 
 
 class FakeVault(SecretsClient):

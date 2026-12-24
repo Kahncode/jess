@@ -26,7 +26,7 @@ class BackupsView(BaseModel):
     on_server_at: AwareDatetime | None
     # Your bucket, never its key; None: none is set up, or `vault_answers` is false
     bucket: BucketView | None
-    # The outside heartbeat's last signs (tech §1.15); None: none is set up, or `vault_answers` is false
+    # The outside heartbeat's addresses and last signs (tech §1.15); None: none is set up, or `vault_answers` is false
     heartbeat: HeartbeatView | None
     vault_answers: bool
     off_site_every_minutes: int
@@ -58,7 +58,7 @@ async def read_backups(session: AsyncSession, settings: BackupsSettings, secrets
     user, answers = await require_user(session), True
     try:
         bucket = await _if_set_up(secrets.bucket(user))
-        heartbeat = await _if_set_up(secrets.heartbeat(user))
+        heartbeat = await secrets.heartbeat()
     except CommandError:
         bucket, heartbeat, answers = None, None, False
     full = await asyncio.to_thread(full_backups, settings.database) if settings.database else {}

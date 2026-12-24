@@ -1,12 +1,11 @@
 """
 What `jess` and the `secrets` container say to each other about the outside heartbeat (tech §1.15), typed once for both.
 
-The two addresses go in through one secure field, as one value, and never come back out: whoever has one can ping in
-Jess's place.
+The two addresses are settings, shown again in Settings, Backups (D82). `secrets` keeps them: a request for a ping never
+names one.
 """
 
 from enum import StrEnum
-from uuid import UUID
 
 from pydantic import AwareDatetime
 
@@ -23,7 +22,7 @@ class Sign(StrEnum):
 
 
 class Heartbeat(Data):
-    """The two addresses, as the value of their secret (`Kind.HEARTBEAT_URL`), in JSON."""
+    """The address of each sign's check."""
 
     alive: KeyText
     backups: KeyText
@@ -51,8 +50,8 @@ class HeartbeatTest(Data):
 
 
 class HeartbeatView(Data):
-    """When each sign last arrived, never where it goes."""
+    """Where each sign goes, and when it last arrived."""
 
-    secret_id: UUID
+    addresses: Heartbeat
     alive_at: AwareDatetime | None
     backups_at: AwareDatetime | None

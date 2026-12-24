@@ -3422,7 +3422,7 @@ Plan.week = (() => {
   const working = () => `<div class="j-two"><div class="j-page">
     ${J.section('Latest backups', facts([['On this server', '2 min ago. Every change, kept 7 days'], ['In your bucket', 'Today 14:00. Every hour, kept for good'], ['Size', '<span class="num">1.2 GB</span> of your <span class="num">5 GB</span> limit'], ['Last test', 'Tue 01/12: restored and checked']]), 'Nothing is sent when nothing changed.')}
     ${J.section('Where they go', `${facts([['Bucket', 'jess-backups'], ['Address', 'storage.example.com']])}${secret('Bucket key', '12/12/26', 'Kept in your vault, and in your recovery kit.')}<p class="small muted">I never delete a backup there on my own.</p><div><button class="btn">Change the bucket</button></div>`)}
-    ${J.section('Heartbeat', J.from('setup', J.lines([ok('I am running', 'Last sign 3 min ago'), ok('Backups reach the bucket', 'Last sign today 14:00')])), 'If either sign stops, the heartbeat service emails you, even when I am down.')}</div>
+    ${J.section('Heartbeat', J.from('setup', `${J.lines([ok('I am running', 'Last sign 3 min ago<br>https://ping.example.com/first-check'), ok('Backups reach the bucket', 'Last sign today 14:00<br>https://ping.example.com/second-check')])}<div><button class="btn">Change the addresses</button></div>`), 'If either sign stops, the heartbeat service emails you, even when I am down.')}</div>
     <div class="j-page">
     ${J.section('Go back to an earlier time', `${J.field('When', 'Mon 21/12 18:00')}<div><button class="btn" data-go="settings:Go back">Go back to this time</button></div>`, 'Tasks, settings, your brain and files go back together. You can undo it for 7 days.')}
     ${kit}
@@ -3482,14 +3482,14 @@ Plan.week = (() => {
   const items = {
     gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect, true), slack, notion, add,
     k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k6: key('Google Maps key', 'For places and travel time', '20 min ago', 'maps.googleapis.com'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
-    k4: key('Backup bucket key', 'For your backups, every hour', 'today 14:00', 'your bucket at storage.example.com'), k5: key('Heartbeat addresses', 'So you hear when I am down', '3 min ago', 'the heartbeat service'),
+    k4: key('Backup bucket key', 'For your backups, every hour', 'today 14:00', 'your bucket at storage.example.com'),
   };
   const health = (kind, text) => `<span class="row small" style="flex-wrap:nowrap"><span class="dot ${kind}"></span>${text}</span>`;
   const group = (name, rows, on) => `<div class="j-group" data-from="setup"><span class="label">${name}</span>${rows.map(r => J.row(r, on)).join('')}</div>`;
   const list = on => `<div style="padding:0 10px"><button class="btn" data-show="add">${icon('plus')}Add a connection</button></div>
     ${group('Work', [{ id: 'gwork', name: 'Google, work account', right: health('done', 'Working') }, { id: 'slack', name: 'Slack, Contoso', right: health('failed', 'Failed') }, { id: 'notion', name: 'Notion', right: health('done', 'Working') }], on)}
     ${group('Personal', [{ id: 'ghome', name: 'Google, personal account', right: health('soon', 'Ends Fri') }], on)}
-    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k6', name: 'Google Maps key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }, { id: 'k5', name: 'Heartbeat addresses' }], on)}`;
+    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k6', name: 'Google Maps key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }], on)}`;
   const page = on => J.panes({ list: list(on), items, on, back: 'Connections' });
   J.pages.Connections = phone => page(phone ? '' : 'slack');
   J.pages['Google open'] = () => page('gwork');
@@ -3721,7 +3721,7 @@ KEYS.now = { ...KEYS.defaults };
       back('OpenRouter key', 'For my models', 'OpenRouter, Keys, Create key', enter),
       back('Backup bucket key', 'For your backups', 'Your storage provider, a key for jess-backups only', enter),
     ])))}
-    ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Heartbeat addresses', 'So you hear when I am down')])))}
+    ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Web search key', 'For searching the web')])))}
     <div class="j-sec" style="gap:8px"><p class="small muted">After the bucket key, save your new recovery kit. On your server, run</p>${J.code('sudo jess recovery-kit')}</div></div>`;
 })();
 </script>

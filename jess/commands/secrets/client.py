@@ -34,7 +34,7 @@ from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import forward_request_id
-from shared.heartbeat_contract import HeartbeatTest, HeartbeatView
+from shared.heartbeat_contract import Heartbeat, HeartbeatTest, HeartbeatView
 from shared.maps_contract import MapsKeyTest
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
@@ -75,6 +75,7 @@ _SIGN_IN_SECONDS = 30
 # Longer than the broker waits for the service, after refreshing a sign-in
 _FORWARD_SECONDS = 90
 _HELD: TypeAdapter[list[Held]] = TypeAdapter(list[Held])
+_HEARTBEAT: TypeAdapter[HeartbeatView | None] = TypeAdapter(HeartbeatView | None)
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
@@ -117,7 +118,7 @@ class SecretsClient:
     async def save(self, token: str, content: bytes) -> UUID:
         """Pass a secure field's value on, as it came. The id of the secret it is for."""
         path = f"/fields/{token}"
-        # A bucket and the heartbeat's addresses are tested before they are saved
+        # A bucket is tested before it is saved
         answer = await self._call("POST", path, body=content, media_type=VALUE_MEDIA_TYPE, wait=_BUCKET_TIMEOUT_SECONDS)
         return Saved.model_validate_json(answer).id
 
@@ -145,7 +146,7 @@ class SecretsClient:
         await self._call("DELETE", f"/events?up_to={up_to}")
 
     async def back_up(self) -> None:
-        """Have `secrets` write tonight's snapshot of the vault (tech §2.8)."""
+        """Have `secrets` write tonight's snapshot of the vault, and of the heartbeat's addresses (tech §2.8)."""
         await self._call("POST", "/backup")
 
     async def open_bucket_field(self, user: UUID, secret_id: UUID | None = None) -> OpenedField:
@@ -172,23 +173,22 @@ class SecretsClient:
         answer = await self._call("POST", "/bucket/cleanup", body=asked.model_dump_json(), wait=_BUCKET_TIMEOUT_SECONDS)
         return CleanupView.model_validate_json(answer)
 
-    async def open_heartbeat_field(self, user: UUID, secret_id: UUID | None = None) -> OpenedField:
-        """`secret_id`: of the addresses the vault lost, which come back under it."""
-        body = OpenSetup(user=user, id=secret_id).model_dump_json()
-        return OpenedField.model_validate_json(await self._call("POST", "/heartbeat/fields", body=body))
-
     async def open_maps_key_field(self, user: UUID, secret_id: UUID | None = None) -> OpenedField:
         """`secret_id`: of a Google Maps key the vault lost, which comes back under it."""
         body = OpenSetup(user=user, id=secret_id).model_dump_json()
         return OpenedField.model_validate_json(await self._call("POST", "/maps-key/fields", body=body))
 
-    async def heartbeat(self, user: UUID) -> HeartbeatView:
-        """When each sign last arrived, never the addresses. SecretNotFoundError: none is set up."""
-        return HeartbeatView.model_validate_json(await self._call("GET", f"/heartbeat?user={user}"))
+    async def heartbeat(self) -> HeartbeatView | None:
+        """Where each sign goes and when it last arrived. None: none is set up."""
+        return _HEARTBEAT.validate_json(await self._call("GET", "/heartbeat"))
 
-    async def say_alive(self, user: UUID) -> None:
-        """Have `secrets` tell the heartbeat service that Jess is running. SecretNotFoundError: none is set up."""
-        await self._call("POST", f"/heartbeat/alive?user={user}", wait=_SIGN_SECONDS)
+    async def save_heartbeat(self, addresses: Heartbeat) -> None:
+        """HeartbeatRefusedError: a test ping didn't reach one of them, so neither was saved."""
+        await self._call("PUT", "/heartbeat", body=addresses.model_dump_json(), wait=_SIGN_SECONDS)
+
+    async def say_alive(self) -> None:
+        """Have `secrets` tell the heartbeat service that Jess is running, if one is set up. It knows where."""
+        await self._call("POST", "/heartbeat/alive", wait=_SIGN_SECONDS)
 
     async def open_client_field(self, asked: OpenClient) -> OpenedField:
         """A field for the client ID and secret of a connection's app."""
