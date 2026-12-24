@@ -121,6 +121,17 @@ jobs:
             echo "::error::Releases are made from main only, not $GITHUB_REF" >&2
             exit 1
           fi
+      # GitHub lets no GITHUB_TOKEN tag a commit whose workflow files differ from main's, unless a branch or tag already
+      # points at it, and main can move while the image builds. A branch holds the commit until the tag is made; if
+      # main's workflows have changed already, GitHub refuses the branch and the run stops with nothing published
+      - name: Hold the commit
+        id: hold
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A cancelled run may have left one
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release/$TAG" > /dev/null 2>&1 || true
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/release/$TAG" -f sha="$SHA" > /dev/null
       # The image builds the web app, whose icons and logo are in git LFS
       - uses: actions/checkout@v7
         with:
@@ -198,3 +209,8 @@ jobs:
           args=(--repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md")
           if [ "$PRERELEASE" = true ]; then args+=(--prerelease --latest=false); fi
           gh release create "$TAG" "${args[@]}"
+      - name: Let go of the commit
+        if: always() && steps.hold.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release/$TAG"
