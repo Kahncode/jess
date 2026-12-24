@@ -284,7 +284,7 @@ psycopg's async mode doesn't support Windows' default event loop. Every process 
 ## Tests
 
 - pytest, with pytest-asyncio (`asyncio_mode = "auto"`), pytest-randomly (random order every run) and a 60-second timeout per test.
-- Database tests run on a real PostgreSQL, never a mock: each gets a new database (`empty_database`, or `migrated_database` at the latest revision), dropped after it. `settings` and `database` give the app account's view of it, as the API and the worker have it.
+- Database tests run on a real PostgreSQL, never a mock: each gets a new database (`empty_database`, or `migrated_database` at the latest revision, a copy of one database migrated once per run), dropped after it. `settings` and `database` give the app account's view of it, as the API and the worker have it.
 - The server is a throwaway one the tests start from the installed PostgreSQL binaries (`pg_ctl`, found through `pg_config`, `PATH` or the Windows install folder), so no Docker is needed. With `JESS_TEST_DATABASE_URL` set to a superuser URL, the tests use that server instead, such as the one of `compose.dev.yaml` (`postgresql://postgres:postgres@localhost:5432/postgres`); CI does this with a PostgreSQL 18 service.
 - The worker is tested for real: `run_worker(settings, wait=False, install_signal_handlers=False)` runs the jobs already queued, then returns.
 - The quality gates of [AGENTS.md](../../AGENTS.md) apply: anything the security model depends on has a security test, such as the app account's refused statements in `tests/test_migrations.py`.
