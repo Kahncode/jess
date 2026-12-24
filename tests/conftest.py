@@ -11,6 +11,7 @@ The server is either:
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -99,27 +100,50 @@ def migrate(url: URL, revision: str, *, down: bool = False) -> None:
     engine.dispose()
 
 
-@pytest.fixture
-def empty_database(server_url: URL) -> Iterator[ScratchDatabase]:
-    """A new database owned by the owner account, with no migration applied, dropped after the test."""
+@contextmanager
+def _scratch_database(server_url: URL, template: str = "template1") -> Iterator[ScratchDatabase]:
+    """A new database owned by the owner account, a copy of the template, dropped at the end."""
     name = f"jess_test_{uuid.uuid4().hex}"
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {} OWNER {}").format(sql.Identifier(name), sql.Identifier(OWNER)))
-    database = ScratchDatabase(
+        admin.execute(
+            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
+                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template)
+            )
+        )
+    yield ScratchDatabase(
         admin_url=server_url.set(database=name),
         owner_url=server_url.set(username=OWNER, password=OWNER_PASSWORD, database=name),
         app_url=server_url.set(username=APP, password=APP_PASSWORD, database=name),
     )
-    yield database
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
         admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 @pytest.fixture
-def migrated_database(empty_database: ScratchDatabase) -> ScratchDatabase:
+def empty_database(server_url: URL) -> Iterator[ScratchDatabase]:
+    """A new database, with no migration applied."""
+    with _scratch_database(server_url) as database:
+        yield database
+
+
+@pytest.fixture(scope="session")
+def migrated_template(server_url: URL) -> Iterator[str]:
+    """A database migrated to the latest revision, once: tests get copies, as migrating takes longer than most tests."""
+    with _scratch_database(server_url) as database:
+        migrate(database.owner_url, "head")
+        yield str(database.owner_url.database)
+
+
+@pytest.fixture
+def migrated_database(server_url: URL, migrated_template: str) -> Iterator[ScratchDatabase]:
     """A new database, migrated to the latest revision."""
-    migrate(empty_database.owner_url, "head")
-    return empty_database
+    with _scratch_database(server_url, migrated_template) as database:
+        # PostgreSQL copies everything but the rights on the database itself, which migration 0001 sets
+        name = sql.Identifier(str(database.owner_url.database))
+        with database.owner_connection() as owner:
+            owner.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(name))
+            owner.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(name, sql.Identifier(APP)))
+        yield database
 
 
 @pytest.fixture
