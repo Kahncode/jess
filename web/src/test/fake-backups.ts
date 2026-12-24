@@ -10,6 +10,7 @@ export function bucket(more: Partial<Schemas["BucketView"]> = {}): Schemas["Buck
     copied_at: new Date().toISOString(),
     size_bytes: 1_200_000_000,
     copying: false,
+    since: null,
     problem: null,
     ...more,
   };
@@ -20,6 +21,7 @@ export function backups(more: Partial<Schemas["BackupsView"]> = {}): Schemas["Ba
     on_server_at: new Date().toISOString(),
     bucket: null,
     heartbeat: null,
+    going_back: { earliest: null, last: null, undo: null },
     vault_answers: true,
     off_site_every_minutes: 60,
     ...more,

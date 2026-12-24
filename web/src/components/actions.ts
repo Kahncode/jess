@@ -73,7 +73,7 @@ export const ACTION_ICONS = {
   freeze: "lock",
   edit: "edit", // Change, Edit, Review, Write
   connect: "plug", // Connect, Reconnect, Sign in, Set up, Replace, Enter the key
-  passkey: "key", // Create a passkey
+  passkey: "key", // Create a passkey, Confirm with your passkey
   plan: "cal", // Move, Plan, Put it in
   "open-elsewhere": "external", // Open in Google Calendar
   show: "eye", // Open, See, Show, Preview

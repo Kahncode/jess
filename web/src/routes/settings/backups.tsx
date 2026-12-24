@@ -1,5 +1,6 @@
-// Settings, Backups (setup-backups.js): the latest backups, your bucket, the heartbeat, the recovery kit and what to run if
-// the server is lost. `?open=bucket` is the bucket's setup (backups-setup.tsx), `?open=heartbeat` the heartbeat's.
+// Settings, Backups (setup-backups.js): the latest backups, your bucket, the heartbeat, going back to a time, the recovery kit
+// and what to run if the server is lost. `?open=bucket` is the bucket's setup (backups-setup.tsx), `?open=heartbeat` the
+// heartbeat's, `?open=go-back&at=…` and `?open=undo` what your passkey confirms (going-back.tsx).
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearch } from "@tanstack/react-router";
@@ -18,6 +19,7 @@ import {
 } from "@/routes/settings/backups-data";
 import { BucketSetup } from "@/routes/settings/backups-setup";
 import { secretsQuery } from "@/routes/settings/connections-data";
+import { GoBackPage, GoingBackSection, UndoPage } from "@/routes/settings/going-back";
 import { HeartbeatSection, HeartbeatSetup } from "@/routes/settings/heartbeat";
 import { KitSection } from "@/routes/settings/kit-section";
 import { Section } from "@/routes/settings/section";
@@ -111,11 +113,14 @@ function Where({ backups }: { backups: Backups }) {
 }
 
 export function BackupsSettings() {
-  const { open }: { open?: string } = useSearch({ strict: false });
+  const { open, at }: { open?: string; at?: string } = useSearch({ strict: false });
   const { data: backups } = useQuery(backupsQuery);
   if (!backups) return null;
   if (open === "bucket") return <BucketSetup backups={backups} />;
   if (open === "heartbeat") return <HeartbeatSetup backups={backups} />;
+  if (open === "undo") return <UndoPage backups={backups} />;
+  const moment = new Date(at ?? NaN);
+  if (open === "go-back" && !Number.isNaN(moment.getTime())) return <GoBackPage at={moment} />;
   return (
     <div className="two">
       <div className="page">
@@ -124,6 +129,7 @@ export function BackupsSettings() {
         <HeartbeatSection backups={backups} />
       </div>
       <div className="page">
+        <GoingBackSection backups={backups} />
         <KitSection />
         <Section title="If you lose the server">
           <Command>sudo jess restore</Command>

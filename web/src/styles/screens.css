@@ -45,6 +45,7 @@
 .pick[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-ink); }
 .page { display: grid; gap: 32px; align-content: start; min-width: 0; }
 .page.reconnect { max-width: 720px; }
+.page.confirm { max-width: 640px; }
 .read { max-width: 64ch; }
 .say { display: grid; gap: 8px; max-width: 60ch; }
 /* An open one's page beside its facts, and its last runs (jess.css: .j-aside, .j-facts.one, .j-runs) */

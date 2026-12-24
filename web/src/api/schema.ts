@@ -253,6 +253,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/going-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description What your passkey is asked to confirm: the options for `navigator.credentials.get()`, for this change alone.
+         */
+        post: operations["ask_api_backups_going_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/going-back/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description The passkey's answer. Once it holds, Jess stops within a minute and comes back as it was then.
+         */
+        post: operations["confirm_api_backups_going_back__question_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/heartbeat/fields": {
         parameters: {
             query?: never;
@@ -1613,6 +1653,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Action
+         * @enum {string}
+         */
+        Action: "go_back" | "undo";
         /** ActivityPage */
         ActivityPage: {
             /** Entries */
@@ -1742,6 +1787,7 @@ export interface components {
         /** BackupsView */
         BackupsView: {
             bucket: components["schemas"]["BucketView"] | null;
+            going_back: components["schemas"]["GoingBackView"];
             heartbeat: components["schemas"]["HeartbeatView"] | null;
             /** Off Site Every Minutes */
             off_site_every_minutes: number;
@@ -1826,6 +1872,8 @@ export interface components {
              * Format: uuid
              */
             secret_id: string;
+            /** Since */
+            since: string | null;
             /** Size Bytes */
             size_bytes: number;
         };
@@ -1843,6 +1891,17 @@ export interface components {
             options: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * Change
+         * @description What is confirmed: going back to a time, or undoing the one with this id.
+         */
+        Change: {
+            action: components["schemas"]["Action"];
+            /** At */
+            at?: string | null;
+            /** Undoes */
+            undoes?: string | null;
         };
         /** ChangeOut */
         ChangeOut: {
@@ -2252,6 +2311,34 @@ export interface components {
              * @default false
              */
             drop_open: boolean;
+        };
+        /**
+         * GoBackView
+         * @description The newest one: whether it worked, and whether it can be undone.
+         */
+        GoBackView: {
+            action: components["schemas"]["Action"];
+            /** At */
+            at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "done" | "failed";
+            /** Reason */
+            reason: string | null;
+        };
+        /** GoingBackView */
+        GoingBackView: {
+            /** Earliest */
+            earliest: string | null;
+            last: components["schemas"]["GoBackView"] | null;
+            undo: components["schemas"]["UndoView"] | null;
         };
         /**
          * Group
@@ -3048,18 +3135,6 @@ export interface components {
             /** Parent Id */
             parent_id: string | null;
         };
-        /** PasskeyAnswer */
-        PasskeyAnswer: {
-            /**
-             * Challenge Id
-             * Format: uuid
-             */
-            challenge_id: string;
-            /** Credential */
-            credential: {
-                [key: string]: unknown;
-            };
-        };
         /**
          * PasskeyView
          * @description A passkey: never its key. `multi_device`: synced by a password manager; `aaguid` names its maker.
@@ -3136,6 +3211,21 @@ export interface components {
             open: number;
             /** Total */
             total: number;
+        };
+        /**
+         * Question
+         * @description What the browser passes to `navigator.credentials.get()`, as JSON.
+         */
+        Question: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Options */
+            options: {
+                [key: string]: unknown;
+            };
         };
         /** Readiness */
         Readiness: {
@@ -3610,6 +3700,24 @@ export interface components {
         };
         /** @enum {string} */
         UndoState: "available" | "changed_since" | "undone" | "not_undoable";
+        /** UndoView */
+        UndoView: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
         /**
          * Unit
          * @enum {string}
@@ -3803,6 +3911,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["OnboardingView"];
         };
+        /** Written[Question] */
+        Written_Question_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["Question"];
+        };
         /** Written[RecoveryKit] */
         Written_RecoveryKit_: {
             /** Change Set Id */
@@ -3894,6 +4010,18 @@ export interface components {
          * @enum {string}
          */
         ZoneMode: "follows_me" | "fixed";
+        /** PasskeyAnswer */
+        jess__api__access__PasskeyAnswer: {
+            /**
+             * Challenge Id
+             * Format: uuid
+             */
+            challenge_id: string;
+            /** Credential */
+            credential: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * Kind
          * @enum {string}
@@ -3909,6 +4037,13 @@ export interface components {
          * @enum {string}
          */
         jess__commands__series__engine__Kind: "schedule" | "after_done";
+        /** PasskeyAnswer */
+        shared__approval_contract__PasskeyAnswer: {
+            /** Credential */
+            credential: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * Kind
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
@@ -4445,6 +4580,93 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ask_api_backups_going_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Question_"];
+                };
+            };
+            /** @description `no_confirming_passkey`, or `nothing_to_undo` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `no_such_moment`: no backup goes back to then */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_api_backups_going_back__question_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["shared__approval_contract__PasskeyAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description `passkey_refused`: nothing changed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -6271,7 +6493,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PasskeyAnswer"];
+                "application/json": components["schemas"]["jess__api__access__PasskeyAnswer"];
             };
         };
         responses: {
@@ -6995,7 +7217,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PasskeyAnswer"];
+                "application/json": components["schemas"]["jess__api__access__PasskeyAnswer"];
             };
         };
         responses: {
