@@ -16,3 +16,10 @@ condition = "AND"
 paths = ['''^deploy/postgres/10-roles\.sql$''']
 regexTarget = "secret"
 regexes = ['''^(owner|app)_password$''']
+
+[[allowlists]]
+description = "An invented master key, base64 of `invented-master-key-for-tests-12`, for the self-check's tests (host/tests/test_doctor.py)"
+condition = "AND"
+paths = ['''^host/tests/test_doctor\.py$''']
+regexTarget = "secret"
+regexes = ['''^aW52ZW50ZWQtbWFzdGVyLWtleS1mb3ItdGVzdHMtMTI=$''']

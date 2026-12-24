@@ -19,6 +19,7 @@ class PathInfo:
     gid: int
     mode: int  # st_mode: the type bits and the permission bits
     is_dir: bool
+    is_link: bool = False  # the path is a symlink: the rest describes what it points to
 
 
 @dataclass(frozen=True)
@@ -102,6 +103,15 @@ class Context:
             msg = f"{self.config / '.env'} is missing: the installer writes it"
             raise FactUnavailableError(msg)
         return parse_env_file(text)
+
+    def jess_ids(self) -> tuple[int, int]:
+        """The `jess` user's UID and GID, from config/.env."""
+        env = self.env_file()
+        try:
+            return int(env["JESS_UID"]), int(env["JESS_GID"])
+        except (KeyError, ValueError) as error:
+            msg = f"{self.config / '.env'} has no valid JESS_UID and JESS_GID"
+            raise FactUnavailableError(msg) from error
 
     def jess_containers(self) -> list[Container]:
         """Jess's containers. None at all means Jess isn't running, so what they expose can't be checked."""

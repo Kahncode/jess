@@ -6,10 +6,14 @@ from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Context
 
 # Names that say they hold a secret. A name ending in _FILE, _PATH or _DIR holds where the secret is, not the secret
-_SECRET_NAME = re.compile(r"PASSWORD|PASSWD|SECRET|TOKEN|CREDENTIAL|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY", re.IGNORECASE)
+_SECRET_NAME = re.compile(
+    r"PASSWORD|PASSWD|SECRET|TOKEN|CREDENTIAL|(API|PRIVATE|ACCESS|MASTER|VAULT|BUCKET)_*KEY", re.IGNORECASE
+)
 _LOCATION_NAME = re.compile(r"_(FILE|PATH|DIR)$", re.IGNORECASE)
 # A URL with a password in it: scheme://user:password@host
 _URL_WITH_PASSWORD = re.compile(r"://[^/\s:@]+:[^/\s@]+@")
+# The folders of config/ that hold secrets: Compose's secret files, and the vault's master key
+_SECRET_FOLDERS = ("secrets", "vault-key")
 # Shorter secret files are not searched for: they would match by chance
 _MIN_SECRET_LENGTH = 8
 
@@ -37,9 +41,9 @@ def environment_secrets(context: Context) -> list[Result]:
 
 
 def _secret_values(context: Context) -> list[str]:
-    """The secret files of config/secrets/, so a secret is found under any name."""
+    """What the secret files hold, so a secret is found under any name."""
     values: list[str] = []
-    for path in context.host.list_files(context.config / "secrets"):
+    for path in (file for name in _SECRET_FOLDERS for file in context.host.list_files(context.config / name)):
         value = (context.host.read_text(path) or "").strip()
         if len(value) >= _MIN_SECRET_LENGTH:
             values.append(value)

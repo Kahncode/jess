@@ -4,7 +4,7 @@ import shlex
 import stat
 
 from jess_host.doctor.core import Result, Status, check
-from jess_host.doctor.facts import Context, FactUnavailableError
+from jess_host.doctor.facts import Context
 
 SHARED_FOLDERS = ("data", "backups", "workspaces")
 # setgid, so new files get the folder's group; read, write and enter for the owner and the group; nothing for others
@@ -15,17 +15,8 @@ _OTHERS = 0o007
 
 @check("shared-folders", group="security")
 def shared_folders(context: Context) -> list[Result]:
-    uid, gid = _owner(context)
+    uid, gid = context.jess_ids()
     return [_check_folder(context, name, uid, gid) for name in SHARED_FOLDERS]
-
-
-def _owner(context: Context) -> tuple[int, int]:
-    env = context.env_file()
-    try:
-        return int(env["JESS_UID"]), int(env["JESS_GID"])
-    except (KeyError, ValueError) as error:
-        msg = f"{context.config / '.env'} has no valid JESS_UID and JESS_GID"
-        raise FactUnavailableError(msg) from error
 
 
 def _check_folder(context: Context, name: str, uid: int, gid: int) -> Result:
