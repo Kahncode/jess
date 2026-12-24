@@ -134,7 +134,7 @@ await execute(
 
 - **One card per matter:** `matter_key` names the matter, `material` the state it is raised with. Raising it again with the same `material` changes nothing, even once the card was answered or dismissed.
 - **Approvals:** an `ApprovalKind` writes the whole card from the action in `describe`; raise it with `approval(kind, action, matter_key=..., expires_at=...)`. A yes runs exactly that action; no text from a model reaches the card.
-- **Standing:** a kind with `standing = True` stays until what it asks for is done, which its own code sees: no answer or dismissal closes it, and it is always under This week. The recovery kit's is one (`jess/commands/secrets/recovery_kit.py`). A kind that can be answered, but has no time to decide by and belongs under This week, sets `this_week = True` alone (`jess/commands/backups/cleanup.py`).
+- **Standing:** a kind with `standing = True` stays until what it asks for is done, which its own code sees: no answer or dismissal closes it, and it is always under This week. The recovery kit's is one (`jess/commands/secrets/recovery_kit.py`). With `by_time = True` too, it is listed by its time to decide by, as any other card: an account that stopped working is wanted now (`jess/commands/connections/incidents.py`). A kind that can be answered, but has no time to decide by and belongs under This week, sets `this_week = True` alone (`jess/commands/backups/cleanup.py`).
 - **Text:** a payload holds plain text and Markdown without HTML; never markup, styles or component names (D48).
 
 ## The API's guard
