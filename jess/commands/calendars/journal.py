@@ -101,6 +101,15 @@ async def written_by(session: AsyncSession, change_set_id: UUID) -> list[Calenda
     return list((await session.execute(query.execution_options(populate_existing=True))).scalars())
 
 
+async def writes_of(session: AsyncSession, calendar_id: str, event_id: str, after: UUID | None) -> list[CalendarWrite]:
+    """The writes of an event later than `after`, in their order, and any earlier one that wasn't recorded."""
+    query = select(CalendarWrite).where(CalendarWrite.calendar_id == calendar_id, CalendarWrite.event_id == event_id)
+    if after is not None:
+        query = query.where((CalendarWrite.id > after) | (CalendarWrite.state != "done"))
+    query = query.order_by(CalendarWrite.id).execution_options(populate_existing=True)
+    return list((await session.execute(query)).scalars())
+
+
 async def open_writes(session: AsyncSession, now: datetime) -> list[Noted]:
     """Those to check, the last written first."""
     query = (

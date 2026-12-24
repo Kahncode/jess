@@ -65,7 +65,8 @@ class Source:
     """
     Something a routine reads, with its change marker: a value that changes whenever what it holds does.
 
-    A condition's saved state, later a Calendar sync token (M4) or a Gmail history id (M10). `marker` returns None when
+    A condition's saved state, the changes of the calendars it reads (`jess.commands.calendars.markers`), later a Gmail
+    history id (M10). `marker` returns None when
     the source can't tell: the routine then always runs.
     """
 

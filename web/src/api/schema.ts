@@ -2039,6 +2039,7 @@ export interface components {
             runs: components["schemas"]["RunView"][];
             /** Space Id */
             space_id?: string | null;
+            waits?: components["schemas"]["WaitsFor"] | null;
         };
         /** BackupsView */
         BackupsView: {
@@ -2489,7 +2490,7 @@ export interface components {
             /** Weekly Bytes */
             weekly_bytes: number;
         };
-        ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"];
+        ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"];
         /** ConditionView */
         ConditionView: {
             /** At */
@@ -2510,6 +2511,7 @@ export interface components {
             /** Kind */
             kind: string;
             status: components["schemas"]["Status"] | null;
+            waits: components["schemas"]["WaitsFor"];
         };
         /** ConfirmAnswer */
         ConfirmAnswer: {
@@ -2729,6 +2731,38 @@ export interface components {
             undo: components["schemas"]["UndoState"];
             /** Undoes */
             undoes: string | null;
+        };
+        /**
+         * EventChanges
+         * @description When someone else than Jess changes a calendar event's time, place, title or status, or deletes it.
+         */
+        EventChanges: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "events.changed";
+        };
+        /**
+         * EventEnds
+         * @description When a calendar event has ended, as it is then: moved, its new end; cancelled or deleted, at once.
+         */
+        EventEnds: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "events.ended";
         };
         /**
          * EventKind
@@ -4511,6 +4545,18 @@ export interface components {
             notes: string;
             /** Version */
             version: string;
+        };
+        /**
+         * WaitsFor
+         * @description What a condition waits for, as the app says it.
+         */
+        WaitsFor: {
+            /** Said */
+            said: string;
+            /** Unread */
+            unread: boolean;
+            /** Untrusted */
+            untrusted: boolean;
         };
         /**
          * WhyAsk

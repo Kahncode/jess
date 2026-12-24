@@ -11,7 +11,18 @@ make the copy wrong.
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Text, UniqueConstraint, Uuid
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -35,6 +46,7 @@ SYNC_CHECKS = {
         "problem IN ('not_signed_in', 'sign_in_ended', 'client_refused', 'permission_missing', 'api_switched_off',"
         " 'refused_by_organization', 'rate_limited', 'unreachable', 'calendar_closed')"
     ),
+    "changes": "changes >= 0",
     "covered": "(last_read_at IS NULL) = (covers_from IS NULL) AND (covers_from IS NULL) = (covers_to IS NULL)",
 }
 
@@ -96,3 +108,5 @@ class CalendarSync(Base):
     last_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # What stopped the last read, None once one worked
     problem: Mapped[str | None] = mapped_column(Text)
+    # How many changes its reads found so far: the same number, the same events, but for those the days bring in or out
+    changes: Mapped[int] = mapped_column(Integer, server_default="0")

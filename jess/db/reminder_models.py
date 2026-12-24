@@ -21,12 +21,18 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jess.db.base import Base, created_at_column, user_id_column
 from jess.db.item_models import STATUSES
 
-CONDITION_KINDS = "('items.status', 'time.passed')"
+CONDITION_KINDS = "('items.status', 'time.passed', 'events.ended', 'events.changed')"
 CONDITION_CHECKS = {
     "kind": f"kind IN {CONDITION_KINDS}",
     "what": (
         "CASE kind WHEN 'items.status' THEN item_id IS NOT NULL AND at IS NULL"
-        " ELSE item_id IS NULL AND status IS NULL AND at IS NOT NULL END"
+        " WHEN 'time.passed' THEN item_id IS NULL AND status IS NULL AND at IS NOT NULL"
+        " ELSE item_id IS NULL AND status IS NULL AND at IS NULL END"
+    ),
+    "event": (
+        "CASE WHEN kind IN ('events.ended', 'events.changed')"
+        " THEN account_id IS NOT NULL AND calendar_id IS NOT NULL AND event_id IS NOT NULL"
+        " ELSE account_id IS NULL AND calendar_id IS NULL AND event_id IS NULL END"
     ),
     "status": f"status IN {STATUSES}",
     "fired": "(fired_at IS NULL) = (fired_by IS NULL) AND (fired_at IS NULL) = (fired_for IS NULL)",
@@ -65,6 +71,11 @@ class Condition(Base):
     status: Mapped[str | None] = mapped_column(Text)
     # time.passed: the moment
     at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # events.ended and events.changed: the event, by the provider's ids, so it is found again once its account, removed
+    # meanwhile, is back
+    account_id: Mapped[str | None] = mapped_column(Text)
+    calendar_id: Mapped[str | None] = mapped_column(Text)
+    event_id: Mapped[str | None] = mapped_column(Text)
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fired_by: Mapped[str | None] = mapped_column(Text)

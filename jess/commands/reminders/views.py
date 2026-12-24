@@ -15,7 +15,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.specs import OnCondition
-from jess.commands.conditions.words import at_moment, moment, waits_for
+from jess.commands.conditions.words import WaitsFor, at_moment, moment, waiting
 from jess.commands.items.common import Status
 from jess.db.reminder_models import Condition, Reminder
 from jess.db.time_models import Wake
@@ -61,6 +61,7 @@ class ConditionView(BaseModel):
     deadline: datetime | None
     fired_at: datetime | None
     fired_by: Literal["check", "deadline"] | None
+    waits: WaitsFor
 
 
 class ReminderView(BaseModel):
@@ -85,7 +86,9 @@ def _days(days: int) -> str:
     return {1: "a day", 7: "a week"}.get(days, f"{days} days") + " before it's due"
 
 
-async def said_back(session: AsyncSession, reminder: Reminder, condition: Condition | None) -> str:
+async def said_back(
+    session: AsyncSession, reminder: Reminder, condition: Condition | None, waits: WaitsFor | None
+) -> str:
     if reminder.snoozed_until is not None:
         return f"I'll remind you {await at_moment(session, reminder.snoozed_until)}."
     if reminder.kind == Kind.AT:
@@ -96,17 +99,23 @@ async def said_back(session: AsyncSession, reminder: Reminder, condition: Condit
         assert reminder.time_of_day is not None  # noqa: S101
         return f"I'll remind you {_days(reminder.days_before)}, at {reminder.time_of_day:%H:%M}."
     assert condition is not None  # noqa: S101
+    assert waits is not None  # noqa: S101
     assert condition.deadline is not None  # noqa: S101 - a reminder's condition has one
     deadline = await moment(session, condition.deadline)
-    return f"I'll remind you when {await waits_for(session, condition)}, or {deadline} at the latest."
+    line = f"I'll remind you when {waits.said}, or {deadline} at the latest."
+    if waits.unread and condition.fired_at is None:
+        line += " I can't read its calendar right now, so I'm waiting."
+    return line
 
 
-def _condition_view(condition: Condition | None) -> ConditionView | None:
-    return None if condition is None else ConditionView.model_validate(condition, from_attributes=True)
+def _condition_view(condition: Condition, waits: WaitsFor) -> ConditionView:
+    columns = {name: getattr(condition, name) for name in ConditionView.model_fields if name != "waits"}
+    return ConditionView(**columns, waits=waits)
 
 
 async def _view(session: AsyncSession, reminder: Reminder, condition: Condition | None) -> ReminderView:
     next_at = (await session.execute(select(Wake.due_at).where(Wake.reminder_id == reminder.id))).scalar()
+    waits = None if condition is None else await waiting(session, condition)
     return ReminderView(
         id=reminder.id,
         item_id=reminder.item_id,
@@ -114,10 +123,10 @@ async def _view(session: AsyncSession, reminder: Reminder, condition: Condition 
         at=reminder.at,
         days_before=reminder.days_before,
         time_of_day=reminder.time_of_day,
-        condition=_condition_view(condition),
+        condition=None if condition is None or waits is None else _condition_view(condition, waits),
         snoozed_until=reminder.snoozed_until,
         next_at=next_at,
-        said=await said_back(session, reminder, condition),
+        said=await said_back(session, reminder, condition, waits),
         created_at=reminder.created_at,
     )
 

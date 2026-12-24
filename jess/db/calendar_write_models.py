@@ -63,6 +63,7 @@ class CalendarWrite(Base):
     __table_args__ = (
         *(CheckConstraint(check, name=name) for name, check in WRITE_CHECKS.items()),
         Index("ix_calendar_writes_change_set_id", "change_set_id"),
+        Index("ix_calendar_writes_event_id", "event_id"),
         Index("ix_calendar_writes_check_at", "check_at", postgresql_where=text("state = 'open'")),
     )
 
