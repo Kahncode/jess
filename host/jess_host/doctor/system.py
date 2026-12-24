@@ -82,6 +82,9 @@ class SystemHost:
     def api_routes(self, container: str) -> list[ApiRoute]:
         return parse_routes(_docker("exec", container, "python", "-m", "jess", "routes"))
 
+    def write_rules(self, container: str) -> dict[str, bool]:
+        return parse_write_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"))
+
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
         request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310 - our own URL
         try:
@@ -102,6 +105,18 @@ def parse_routes(text: str) -> list[ApiRoute]:
     except (IndexError, ValueError, KeyError, TypeError) as error:
         msg = "the API didn't list its routes"
         raise FactUnavailableError(msg) from error
+
+
+def parse_write_rules(text: str) -> dict[str, bool]:
+    """What `python -m jess secrets write-rules` prints, as JSON on its last line. No rule at all is no answer."""
+    try:
+        rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}
+    except IndexError, ValueError, AttributeError:
+        rules = {}
+    if not rules:
+        msg = "the broker didn't say which of its rules hold"
+        raise FactUnavailableError(msg)
+    return rules
 
 
 def parse_proc_net(text: str) -> list[tuple[str, int, str]]:

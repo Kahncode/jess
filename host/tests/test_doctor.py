@@ -34,6 +34,7 @@ class FakeHost:
     answers: dict[str, int] = field(default_factory=dict)
     asked: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
     logged: dict[str, str] = field(default_factory=dict)
+    rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
 
     def path_info(self, path: Path) -> PathInfo | None:
         return self.paths.get(path)
@@ -56,6 +57,10 @@ class FakeHost:
     def api_routes(self, container: str) -> list[ApiRoute]:
         assert container == "jess-api-1"
         return self.routes
+
+    def write_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.rules
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:  # noqa: ARG002
         self.asked.append((method, url, headers))
@@ -83,6 +88,7 @@ def safe_host() -> FakeHost:
                 {"PATH": "/app/.venv/bin:/usr/bin", "CONFIG_YAML_PATH": "/app/jess/config/config.prod.yaml"},
                 (PublishedPort("127.0.0.1", 8080, "8080/tcp"), PublishedPort("127.0.0.1", 8081, "8081/tcp")),
             ),
+            Container("jess-secrets-1"),
             Container(
                 "jess-postgres-1", {"PGDATA": "/var/lib/postgresql/18/docker", "POSTGRES_HOST_AUTH_METHOD": "trust"}
             ),
@@ -275,6 +281,15 @@ def test_a_google_credential_outside_the_vault_fails_and_is_not_repeated(credent
         assert credential not in json.dumps(results)
 
 
+def test_a_broken_rule_for_writing_to_the_calendars_fails_and_is_named() -> None:
+    host = safe_host()
+    host.rules["inviting a guest"] = False
+    code, results = run(host)
+    found = results["calendar-writes"]
+    assert (code, found["status"], "inviting a guest" in found["message"]) == (1, "failure", True)
+    assert "emailing guests" not in found["message"]
+
+
 def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
     host = safe_host()
     host.running.clear()  # Jess isn't running: its ports and environments can't be checked
@@ -288,6 +303,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "listeners": "failure",
         "environment-secrets": "failure",
         "google-credentials": "failure",
+        "calendar-writes": "failure",
         "address": "failure",
         "api-sessions": "failure",
     }

@@ -1,5 +1,7 @@
 """
-The only requests the broker sends with a Google token (tech §1.5): reading the calendar list, events and contacts.
+The only reads the broker sends with a Google token (tech §1.5): the calendar list, events and contacts.
+
+The few writes it sends are in `jess_secrets.google.writes`.
 
 Each is a method, a host and a path, with the parameters it may carry. The path is matched as it will be sent, after
 the address was normalized: a fixed part must be written exactly so, and a variable one must decode, once, to what an id
@@ -25,7 +27,7 @@ _EVENT_ID = re.compile(r"[A-Za-z0-9_-]{1,1024}")
 
 
 @dataclass(frozen=True)
-class _Read:
+class Address:
     host: str
     path: tuple[str | re.Pattern[str], ...]
     parameters: frozenset[str]
@@ -47,20 +49,22 @@ def _matches(part: str | re.Pattern[str], segment: str) -> bool:
 
 
 _PAGED = frozenset({"fields", "maxResults", "pageToken", "syncToken"})
-_EVENTS = ("calendar", "v3", "calendars", _CALENDAR_ID, "events")
+EVENTS = ("calendar", "v3", "calendars", _CALENDAR_ID, "events")
+EVENT = (*EVENTS, _EVENT_ID)
 READS = (
-    _Read(
+    Address(
         CALENDAR_HOST,
         ("calendar", "v3", "users", "me", "calendarList"),
         _PAGED | {"minAccessRole", "showDeleted", "showHidden"},
     ),
-    _Read(
+    Address(CALENDAR_HOST, ("calendar", "v3", "users", "me", "calendarList", _CALENDAR_ID), frozenset({"fields"})),
+    Address(
         CALENDAR_HOST,
-        _EVENTS,
+        EVENTS,
         _PAGED | {"orderBy", "showDeleted", "singleEvents", "timeMax", "timeMin", "timeZone", "updatedMin"},
     ),
-    _Read(CALENDAR_HOST, (*_EVENTS, _EVENT_ID), frozenset({"fields", "timeZone"})),
-    _Read(
+    Address(CALENDAR_HOST, EVENT, frozenset({"fields", "timeZone"})),
+    Address(
         PEOPLE_HOST,
         ("v1", "people", "me", "connections"),
         frozenset({"fields", "pageSize", "pageToken", "personFields", "requestSyncToken", "syncToken"}),

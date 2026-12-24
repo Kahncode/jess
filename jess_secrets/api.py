@@ -45,6 +45,7 @@ from jess_secrets.refusals import add_refusals
 from jess_secrets.settings import RelyingParty
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
+from shared.calendar_contract import UseCalendar
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
 from shared.heartbeat_contract import HeartbeatView, Sign
 from shared.secrets_contract import (
@@ -259,3 +260,8 @@ def _add_broker(app: FastAPI, broker: Broker) -> None:
     async def forward(body: ForwardRequest) -> ForwardResponse:
         """The service's answer, whatever its status; a refusal has a code of its own."""
         return await broker.forward(body)
+
+    @app.post("/jess-calendar", status_code=status.HTTP_204_NO_CONTENT)
+    async def use_calendar(body: UseCalendar) -> None:
+        """You said that this calendar is the Jess calendar. Refused when it isn't called so, nor marked, nor yours."""
+        await broker.use_calendar(body)

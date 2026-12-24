@@ -7,11 +7,12 @@ other. A use is written down before the request leaves. The value is never in wh
 repeats it.
 
 A Google connection's secret is its sign-in, which never leaves for a request: an access token made from it does
-(`jess_secrets.google.access`), and only on a request its allowlist holds (`jess_secrets.google.allowlist`). What the
+(`jess_secrets.google.access`), and only on a read its allowlist holds (`jess_secrets.google.allowlist`) or a write its
+rules let through (`jess_secrets.google.writes`). What the
 other connections' requests do (their tool, their effect) is checked from M8 on.
 """
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Mapping
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 
@@ -21,7 +22,10 @@ from starlette.concurrency import run_in_threadpool
 from jess_secrets.errors import NoAnswerError, RefusedAddressError, RefusedHeaderError
 from jess_secrets.google import allowlist
 from jess_secrets.google.access import AccessTokens
+from jess_secrets.google.jess_calendar import JessCalendars
+from jess_secrets.google.writes import Ask, WriteRules, write_of
 from jess_secrets.vault import Vault
+from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
 from shared.secrets_contract import ForwardRequest, ForwardResponse
 
@@ -47,22 +51,50 @@ class Broker:
         self._vault = vault
         self._client = client
         self._tokens = tokens
+        self._writes = WriteRules(JessCalendars(vault.path))
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
         secret = await run_in_threadpool(
             self._vault.use, request.secret_id, user=request.user, connection=request.connection
         )
         url, host = address_of(request.url)
-        google = allowlist.is_google(request.connection)
-        allowed = not google or allowlist.allows(request.method, url, request.headers, request.body)
-        if host not in secret.allowed_hosts or not allowed:
-            get_logger().warning("Refused to send a secret", connection=request.connection, host=host)
-            raise RefusedAddressError
-        if not google:
+        if host not in secret.allowed_hosts:
+            raise _refused(request, host)
+        if not allowlist.is_google(request.connection):
             return await self._send(request, url, host, secret.value)
-        if (request.secret_header.lower(), request.secret_prefix) != ("authorization", "Bearer "):
-            raise RefusedHeaderError
+        if not allowlist.allows(request.method, url, request.headers, request.body):
+            try:
+                return await self._write(request, url, host, secret.value)
+            except RefusedAddressError:
+                raise _refused(request, host) from None
+        _check_header(request)
         return await self._send_with_access(request, url, host, secret.value)
+
+    async def use_calendar(self, asked: UseCalendar) -> None:
+        """You said that this is the Jess calendar: let Jess write there, if it could be."""
+        if not allowlist.is_google(asked.connection):
+            raise RefusedAddressError
+        request = ForwardRequest(
+            user=asked.user, connection=asked.connection, secret_id=asked.secret_id, method="GET", url=""
+        )
+        await self._writes.adopt(asked.calendar_id, asked.user, self._reader(request))
+
+    async def _write(self, request: ForwardRequest, url: httpx2.URL, host: str, sign_in: str) -> ForwardResponse:
+        write = write_of(request.method, url, request.headers, request.body, request.user)
+        _check_header(request)
+        if (answer := await self._writes.stops(write, request.user, self._reader(request))) is not None:
+            return answer
+        checked = request.model_copy(update={"headers": write.headers, "body": write.body})
+        return await self._send_with_access(checked, url, host, sign_in)
+
+    def _reader(self, request: ForwardRequest) -> Ask:
+        """Reads for the same connection, each checked like any other request."""
+
+        def ask(address: str) -> Awaitable[ForwardResponse]:
+            read = {"method": "GET", "url": address, "headers": {}, "body": b""}
+            return self.forward(request.model_copy(update=read))
+
+        return ask
 
     async def _send_with_access(
         self, request: ForwardRequest, url: httpx2.URL, host: str, sign_in: str
@@ -105,6 +137,16 @@ class Broker:
             # The error's name only: its words may quote a header, the secret's included
             get_logger().warning("No answer to a request", connection=request.connection, error=type(error).__name__)
             raise NoAnswerError from None
+
+
+def _refused(request: ForwardRequest, host: str) -> RefusedAddressError:
+    get_logger().warning("Refused to send a secret", connection=request.connection, host=host, method=request.method)
+    return RefusedAddressError()
+
+
+def _check_header(request: ForwardRequest) -> None:
+    if (request.secret_header.lower(), request.secret_prefix) != ("authorization", "Bearer "):
+        raise RefusedHeaderError
 
 
 def address_of(text: str) -> tuple[httpx2.URL, str]:
