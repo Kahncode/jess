@@ -1,4 +1,4 @@
-"""The calendars of a Google account, from the Calendar API's calendar list, and their events."""
+"""The calendars of a Google account, from the Calendar API's calendar list, and their events, read and written."""
 
 import re
 from typing import Literal
@@ -9,8 +9,10 @@ from jess.providers.calendars import NAME_LENGTH, AccountCalendars, Calendar, Ro
 from jess.providers.events import Period, ReadEvents
 from jess.providers.google.answers import read
 from jess.providers.google.events import Events
+from jess.providers.google.writing import Writing
 from jess.providers.link import Link
 from jess.providers.problems import Api, UnreachableError
+from shared.calendar_contract import instance_in
 from shared.core.logging import get_logger
 from shared.sign_in_contract import Permission
 
@@ -32,6 +34,7 @@ class _Entry(BaseModel):
     summary: str = ""
     # The name you gave it in your own list
     summary_override: str = Field(default="", alias="summaryOverride")
+    description: str = ""
     background_color: str = Field(default="", alias="backgroundColor")
     access_role: Literal["owner", "writer", "reader", "freeBusyReader"] = Field(alias="accessRole")
     primary: bool = False
@@ -42,10 +45,9 @@ class _Page(BaseModel):
     next_page_token: str | None = Field(default=None, alias="nextPageToken")
 
 
-class GoogleCalendars:
+class GoogleCalendars(Writing):
     def __init__(self, link: Link, project: str) -> None:
-        self._link = link
-        self._project = project
+        super().__init__(link, project)
         self._events = Events(link, project)
 
     async def read_events(self, calendar_id: str, period: Period) -> ReadEvents:
@@ -79,6 +81,7 @@ def _calendar(entry: _Entry) -> Calendar:
         color=color if _COLOR.fullmatch(color) else None,
         role=_ROLES[entry.access_role],
         main=entry.primary,
+        instance=instance_in(entry.description),
     )
 
 

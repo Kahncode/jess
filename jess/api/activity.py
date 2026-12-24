@@ -1,18 +1,20 @@
 """`/api/activity`: change sets newest first, paged, filtered and searched, and the undo of one (tech §2.7)."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from jess.api.dependencies import Session
 from jess.api.written import Written
-from jess.commands import Actor, undo
+from jess.commands import Actor
 from jess.commands.activity import ActivityFilter, Entry, UndoState, read_activity
+from jess.commands.calendars.undoing import undo_change_set
+from jess.commands.secrets.client import SecretsClient
 from jess.db.models import ChangeSet
 
 router = APIRouter(prefix="/activity", tags=["activity"])
@@ -106,8 +108,13 @@ async def get_activity(  # noqa: PLR0913 - the filters
     "/{change_set_id}/undo",
     responses={HTTPStatus.NOT_FOUND: {"description": "No such entry"}, HTTPStatus.CONFLICT: {"description": "Refused"}},
 )
-async def undo_change_set(session: Session, change_set_id: UUID) -> Written[None]:
-    """Refused with 409 `changed_since`, naming what changed, once anything it wrote changed since."""
-    undone = await undo(session, change_set_id, actor=Actor.YOU)
+async def undo_change(request: Request, session: Session, change_set_id: UUID) -> Written[None]:
+    """
+    Refused with 409 `changed_since`, naming what changed, once anything it wrote changed since.
+
+    Its events in your calendars are put back with it: `calendar_write_failed` when they can't be, with what is `left`.
+    """
+    client: SecretsClient = request.app.state.secrets
+    undone = await undo_change_set(session, client, change_set_id, actor=Actor.YOU, now=datetime.now(UTC))
     summary = (await session.execute(select(ChangeSet.summary).where(ChangeSet.id == undone))).scalar_one()
     return Written(change_set_id=undone, summary=summary, value=None)

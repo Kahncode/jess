@@ -1,7 +1,7 @@
 """
 A Google for tests: its sign-in, its tokens, and the calendar list from the recorded answers (tests/recordings/google).
 
-The calendars' events are in tests/fake_calendar.py.
+The calendars' events are in tests/fake_calendar.py, and what is written there in tests/fake_calendar_writes.py.
 
 It holds the app and the accounts a test gives it, checks what Google checks (the client, the code, once, its PKCE
 verifier and its address), and remembers every request.
@@ -21,6 +21,7 @@ from urllib.parse import parse_qsl, unquote
 import httpx2
 
 from tests.fake_calendar import FakeCalendars
+from tests.fake_calendar_writes import FakeWrites
 
 RECORDINGS = Path(__file__).parent / "recordings" / "google"
 PROJECT = "123456789012"
@@ -65,10 +66,14 @@ class FakeGoogle:
     # Every token and code there ever was
     given: list[str] = field(default_factory=list)
     refreshes: int = 0
+    writes: FakeWrites = field(init=False)
     # Access tokens that still work
     _good: set[str] = field(default_factory=set)
     _codes: dict[str, _Code] = field(default_factory=dict)
     _numbers: count = field(default_factory=lambda: count(1))
+
+    def __post_init__(self) -> None:
+        self.writes = FakeWrites(self.events)
 
     def _new(self, kind: str) -> str:
         self.given.append(f"invented-{kind}-{next(self._numbers)}-9d2e")
@@ -86,17 +91,26 @@ class FakeGoogle:
         """Every access token stops working before its time."""
         self._good.clear()
 
-    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:  # noqa: PLR0911 - one for each kind
         self.requests.append(request)
         if str(request.url) == "https://oauth2.googleapis.com/token":
             return self._token(dict(parse_qsl(request.content.decode())))
         if request.headers["authorization"].removeprefix("Bearer ") not in self._good:
             return answer("sign_in_refused")
+        if (written := self.writes.answer(request)) is not None:
+            return written
         if (events := EVENTS.fullmatch(str(request.url.copy_with(query=None)))) is not None:
             return self.events.answer(unquote(events[1]), request.url.params)
         if str(request.url.copy_with(query=None)) != CALENDAR_LIST:
             return httpx2.Response(404)
-        return answer(self.calendars) if self.calendars else calendar_page(request.url.params)
+        if self.calendars:
+            return answer(self.calendars)
+        page = calendar_page(request.url.params)
+        if not self.writes.calendars or not request.url.params.get("pageToken"):
+            return page
+        # Beside the recorded ones
+        listed = page.json()
+        return httpx2.Response(200, json=listed | {"items": [*listed["items"], *self.writes.calendars.values()]})
 
     def _token(self, form: dict[str, str]) -> httpx2.Response:
         if (form["client_id"], form["client_secret"]) != (CLIENT_ID, CLIENT_SECRET):

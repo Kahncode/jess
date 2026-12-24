@@ -67,7 +67,7 @@ class ItemWindow(Base):
 
 
 class PlannedBlock(Base):
-    """A planned slot of an item, timed or date only (table `blocks`). Table only, until planning (M5)."""
+    """A planned slot of an item, timed or date only (table `blocks`). Planning (M5) writes them; `LinkBlocks` their events."""
 
     __tablename__ = "blocks"
     __table_args__ = (
@@ -76,6 +76,7 @@ class PlannedBlock(Base):
             "(on_date IS NULL AND starts_at < ends_at) OR (on_date IS NOT NULL AND starts_at IS NULL AND ends_at IS NULL)",
             name="when",
         ),
+        CheckConstraint("(google_event_id IS NULL) = (google_calendar_id IS NULL)", name="event"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -85,5 +86,7 @@ class PlannedBlock(Base):
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     on_date: Mapped[date | None] = mapped_column(Date)
+    # The event written for it, by Google's ids: they outlive the account's connection
+    google_calendar_id: Mapped[str | None] = mapped_column(Text)
     google_event_id: Mapped[str | None] = mapped_column(Text)
     solver_run_id: Mapped[UUID | None] = mapped_column(Uuid)
