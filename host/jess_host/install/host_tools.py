@@ -21,6 +21,12 @@ def executable(version: str) -> Path:
     return HOST_TOOLS / version / "venv" / "bin" / "jess"
 
 
+def installed_version(prefix: Path) -> str | None:
+    """The release whose environment `prefix` is, `/opt/jess/<version>/venv`; None anywhere else."""
+    folder = prefix.parent
+    return folder.name if prefix.name == "venv" and folder.parent == HOST_TOOLS else None
+
+
 def install(machine: Machine, version: str, files: Path) -> list[Action]:
     """Install the version whose sources are in `files`, unless it already is."""
     if machine.path_info(executable(version)) is not None:

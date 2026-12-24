@@ -13,9 +13,17 @@ DEFAULT_ROOT = "/srv/jess"
 DEFAULT_PROJECT = "jess"
 
 
+def _version() -> str:
+    """The release these host tools are. Their package's version is a placeholder: no release writes into it."""
+    from jess_host.install.host_tools import installed_version  # noqa: PLC0415
+    from jess_host.install.release import release_from_package  # noqa: PLC0415
+
+    return installed_version(Path(sys.prefix)) or release_from_package() or version("jess-host")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="jess", description="Install, update and check Jess on this server.")
-    parser.add_argument("--version", action="version", version=f"%(prog)s {version('jess-host')}")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {_version()}")
     commands = parser.add_subparsers(dest="command")
     doctor = commands.add_parser("doctor", help="check this server; exits 1 on a failure, never on a warning")
     doctor.add_argument("--security", action="store_true", required=True, help="run the security self-check")
