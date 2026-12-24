@@ -1,5 +1,5 @@
 """
-Fixtures. Database tests run on a real PostgreSQL, one fresh database per test.
+Fixtures. Database tests run on a real PostgreSQL, one fresh database per test: a copy of one migrated once.
 
 The server is either:
 
@@ -101,15 +101,21 @@ def migrate(url: URL, revision: str, *, down: bool = False) -> None:
 
 
 @contextmanager
-def _scratch_database(server_url: URL, template: str = "template1") -> Iterator[ScratchDatabase]:
+def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterator[ScratchDatabase]:
     """A new database owned by the owner account, a copy of the template, dropped at the end."""
     name = f"jess_test_{uuid.uuid4().hex}"
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
         admin.execute(
             sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
-                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template)
+                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template or "template1")
             )
         )
+        # PostgreSQL copies everything but the grants on the database itself, which the migrations change
+        if template:
+            admin.execute(
+                "UPDATE pg_database SET datacl = (SELECT datacl FROM pg_database WHERE datname = %s) WHERE datname = %s",
+                (template, name),
+            )
     yield ScratchDatabase(
         admin_url=server_url.set(database=name),
         owner_url=server_url.set(username=OWNER, password=OWNER_PASSWORD, database=name),
@@ -121,28 +127,24 @@ def _scratch_database(server_url: URL, template: str = "template1") -> Iterator[
 
 @pytest.fixture
 def empty_database(server_url: URL) -> Iterator[ScratchDatabase]:
-    """A new database, with no migration applied."""
+    """A new database owned by the owner account, with no migration applied, dropped after the test."""
     with _scratch_database(server_url) as database:
         yield database
 
 
 @pytest.fixture(scope="session")
 def migrated_template(server_url: URL) -> Iterator[str]:
-    """A database migrated to the latest revision, once: tests get copies, as migrating takes longer than most tests."""
+    """The name of a database migrated once for the run, only ever copied: replaying every migration is slow."""
     with _scratch_database(server_url) as database:
         migrate(database.owner_url, "head")
-        yield str(database.owner_url.database)
+        assert database.owner_url.database is not None
+        yield database.owner_url.database
 
 
 @pytest.fixture
 def migrated_database(server_url: URL, migrated_template: str) -> Iterator[ScratchDatabase]:
-    """A new database, migrated to the latest revision."""
-    with _scratch_database(server_url, migrated_template) as database:
-        # PostgreSQL copies everything but the rights on the database itself, which migration 0001 sets
-        name = sql.Identifier(str(database.owner_url.database))
-        with database.owner_connection() as owner:
-            owner.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(name))
-            owner.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(name, sql.Identifier(APP)))
+    """A new database at the latest revision, dropped after the test."""
+    with _scratch_database(server_url, template=migrated_template) as database:
         yield database
 
 

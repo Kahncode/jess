@@ -1,0 +1,29 @@
+"""The worker's loop over the calendars: it queues the sync of each account that is due (`jess.commands.calendars`)."""
+
+import asyncio
+from datetime import UTC, datetime
+
+from jess.commands.calendars.polling import queue_due
+from jess.db.database import Database
+from jess.db.pause import is_read_only
+from jess.db.user import act_for_instance_user
+from shared.core.logging import get_logger
+
+INTERVAL_SECONDS = 15.0
+
+
+async def poll_pass(database: Database, now: datetime) -> None:
+    """Queue what is due: nothing during an update, or before the user exists."""
+    async with database.transaction() as session:
+        if not await is_read_only(session) and await act_for_instance_user(session) is not None:
+            await queue_due(session, now)
+
+
+async def watch_calendars(database: Database) -> None:
+    """Every few seconds, until cancelled. An outage is logged, and the next pass tries again."""
+    while True:
+        try:
+            await poll_pass(database, datetime.now(UTC))
+        except Exception as error:  # noqa: BLE001 - an outage must not stop the worker
+            get_logger().warning("The worker could not queue the calendars' syncs", error=repr(error))
+        await asyncio.sleep(INTERVAL_SECONDS)

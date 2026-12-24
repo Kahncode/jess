@@ -6,7 +6,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 
 ### 2.1 Principles
 - **Facets that code acts on are typed columns with constraints.** No JSONB for them and no generic key/value facet table. JSONB only for things code never decides on (UI hints, import leftovers).
-- **Every write goes through a command layer** that records before/after values in a change set. One mechanism gives undo, the Activity timeline and "why did this change". The command layer also checks the caller's fence token (§1.5).
+- **Every write goes through a command layer** that records before/after values in a change set. One mechanism gives undo, the Activity timeline and "why did this change". The command layer also checks the caller's fence token (§1.5). What only follows something outside, such as the calendar copy, isn't written by commands (D77).
 - IDs are UUIDv7. Times are `timestamptz` in UTC; date-only values are dates in the user's time zone. `user_id` on every row, protected by row-level security (groundwork for multi-user); `space_id` is a plain tag.
 
 ### 2.2 Items
@@ -39,6 +39,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - **Always refreshed before solving.** You often move things around in Google and then ask Jess to replan, so every solver run first does an incremental sync of all read calendars, then solves. Changes found during that sync are shown with the result ("you moved 3 events; replanned around them").
 - Also refreshed by polling (every minute or two) so views and conflict checks stay current.
 - **Fails closed:** if any calendar can't be read, the solver doesn't run and says why [user-c §3.5].
+- **Whose words:** an event's title, description and place are marked untrusted when stored, unless everything says you wrote it: you are its author, you or your own calendar run it, and no guest may rewrite it (§1.3). An event Google made from a mail is untrusted, though you are its author.
 - Google stays the source of truth. Jess writes only its own blocks (Jess calendar) and travel blocks (main calendar).
 
 ### 2.4 Runs, effects and decisions

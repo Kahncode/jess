@@ -37,6 +37,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
 from jess.db.backup_models import BackupCleanup, RestoreTest
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
+from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.decision_models import Decision
 from jess.db.event_models import Event
@@ -55,7 +56,9 @@ __all__ = [
     "BackupCleanup",
     "Base",
     "BodyRevision",
+    "CalendarEventRow",
     "CalendarRow",
+    "CalendarSync",
     "Change",
     "ChangeSet",
     "Condition",

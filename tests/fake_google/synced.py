@@ -32,6 +32,10 @@ class Synced:
         self._items[key] = (self._version, held)
         return held
 
+    def drop(self, key: str) -> None:
+        """Remove one without a word to who syncs."""
+        del self._items[key]
+
     def get(self, key: str) -> Item | None:
         return self._items[key][1] if key in self._items else None
 

@@ -7,6 +7,7 @@ uses, or a change whose request was cut short. An event's id is its Activity ent
 of an earlier transaction are then forgotten in the vault.
 """
 
+from datetime import UTC
 from typing import Any
 from uuid import UUID
 
@@ -35,7 +36,7 @@ async def record_secret_events(session: AsyncSession, client: SecretsClient) -> 
         ids = [event.id for event in page]
         known = set((await session.execute(select(ChangeSet.id).where(ChangeSet.id.in_(ids)))).scalars())
         for event in page:
-            if event.id not in known and event.user == user_id:
+            if event.id not in known and event.user == user_id and not await _is_told(session, event):
                 await _record(session, event)
                 new = True
             elif not new:
@@ -45,6 +46,31 @@ async def record_secret_events(session: AsyncSession, client: SecretsClient) -> 
         after = page[-1].seq
     if settled:
         await client.forget_events(settled)
+
+
+async def _is_told(session: AsyncSession, event: SecretEvent) -> bool:
+    """
+    Whether this use is one more of a day already told: outside a run, each secret's first use there of the day is.
+
+    Such as the calendars', read every minute or two, which would bury everything else in Activity. Uses in a run are
+    each recorded.
+    """
+    if not isinstance(event.happened, Used) or event.happened.run is not None:
+        return False
+    day = event.at.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    told = (
+        select(SecretUse.id)
+        .where(SecretUse.secret_id == event.secret_id, SecretUse.connection == event.happened.connection)
+        .where(SecretUse.host == event.happened.host, SecretUse.run_id.is_(None), SecretUse.id != event.id)
+        .where(SecretUse.used_at >= day, SecretUse.used_at <= event.at)
+        .limit(1)
+    )
+    if (await session.execute(told)).first() is None:
+        return False
+    newer = SecretRow.last_used_at.is_(None) | (SecretRow.last_used_at < event.at)
+    this = (SecretRow.id == event.secret_id) & newer
+    await session.execute(update(SecretRow).where(this).values(last_used_at=event.at))
+    return True
 
 
 async def _record(session: AsyncSession, event: SecretEvent) -> None:

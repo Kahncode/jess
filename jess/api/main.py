@@ -13,6 +13,7 @@ from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
 from jess.api.automations import router as automations_router
 from jess.api.backups import router as backups_router
+from jess.api.calendar import router as calendar_router
 from jess.api.connections import router as connections_router
 from jess.api.decisions import router as decisions_router
 from jess.api.errors import command_refused
@@ -86,6 +87,7 @@ def add_routes(app: FastAPI) -> None:
         automations_router,
         secrets_router,
         connections_router,
+        calendar_router,
         backups_router,
         going_back_router,
         recovery_kit_router,

@@ -7,17 +7,16 @@ Jess's API and the real `secrets` service, with a fake Google beyond it.
 import json
 import logging
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
 import pytest
-from httpx2 import ASGITransport, AsyncClient, Response
+from httpx2 import Response
 from structlog.testing import capture_logs
 
-from jess.api.main import create_app
-from jess.api.sessions import SESSION_COOKIE
 from jess.commands import Actor, execute
+from jess.commands.calendars.polling import queue_due
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
 from jess.db.pause import PauseState, set_pause
@@ -26,9 +25,9 @@ from jess.worker.secret_events import record_pass
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
 from shared.sign_in_contract import REDIRECT_PATH
-from tests.conftest import ADDRESS, ScratchDatabase, signed_in_token, write_headers
-from tests.connected_jess import ConnectedJess
-from tests.fake_google import CLIENT_SECRET, PROJECT, FakeGoogle
+from tests.conftest import ScratchDatabase, write_headers
+from tests.connected_jess import ConnectedJess, connected_jess
+from tests.fake_google import CLIENT_SECRET, PROJECT
 from tests.secrets_service import client_of, service
 
 
@@ -36,21 +35,8 @@ from tests.secrets_service import client_of, service
 async def jess(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path
 ) -> AsyncIterator[ConnectedJess]:
-    async with database.transaction(user_id=user_id) as session:
-        token = await signed_in_token(session)
-        space = await execute(session, CreateSpace(name="Personal"), actor=Actor.YOU)
-    google = FakeGoogle()
-    app = create_app(settings)
-    await app.state.secrets.close()
-    app.state.secrets = client_of(service(Vault.open(tmp_path / "vault.db", new_key()), google), tmp_path)
-    transport, cookies = ASGITransport(app), {SESSION_COOKIE: token}
-    async with (
-        AsyncClient(transport=transport, base_url=ADDRESS, cookies=cookies) as api,
-        AsyncClient(transport=transport, base_url=ADDRESS) as returning,
-    ):
-        yield ConnectedJess(api, returning, google, space.value.id)
-    await app.state.secrets.close()
-    await app.state.database.close()
+    async with connected_jess(settings, database, user_id, tmp_path) as jess:
+        yield jess
 
 
 async def test_signing_in_connects_the_account_with_its_calendars(jess: ConnectedJess) -> None:
@@ -142,6 +128,22 @@ async def test_what_is_wrong_is_typed_and_deletes_nothing(jess: ConnectedJess) -
     assert await jess.sign_in(connection_id, "1001") == {"connected": connection_id}
     (again,) = await jess.list()
     assert (again["health"], again["calendars"]) == ("working", calendars)
+
+
+async def test_an_account_polled_before_its_first_read_worked_is_still_listed(
+    jess: ConnectedJess, database: Database, user_id: UUID
+) -> None:
+    connection_id = await jess.add()
+    jess.google.calendars = "api_switched_off"
+    await jess.sign_in(connection_id, "1001")
+    async with database.transaction(user_id=user_id) as session:
+        assert await queue_due(session, datetime.now(UTC)) == [UUID(connection_id)]
+
+    (connection,) = await jess.list()
+    assert (connection["problem"], connection["last_read_at"]) == ("api_switched_off", None)
+    # Once it is switched on, Test brings it back
+    jess.google.calendars = None
+    assert (await jess.test(connection_id))["connection"]["health"] == "working"
 
 
 async def test_an_unticked_permission_is_named_and_an_ending_sign_in_told(jess: ConnectedJess) -> None:

@@ -19,7 +19,8 @@ from tests.fake_google.answers import answer, refused
 from tests.fake_google.synced import Item, TokenRefusedError
 
 _PREFIX = "/calendar/v3"
-_LIST_PAGE, _EVENTS_PAGE = 2, 250
+# Pages as short as the recorded ones, whatever is asked: whoever reads one page only is caught
+_PAGE = 2
 _EVENTS = re.compile(rf"{_PREFIX}/calendars/([^/]+)/events(?:/([^/]+))?")
 # A sync token already says which events: Google refuses these beside one
 _NOT_WITH_SYNC = {"timeMin", "timeMax", "updatedMin", "orderBy"}
@@ -50,8 +51,7 @@ def _calendar_list(request: httpx2.Request, account: Account) -> httpx2.Response
     entries = calendars.since(asked["syncToken"]) if "syncToken" in asked else calendars.all()
     if asked.get("showHidden") != "true" and "syncToken" not in asked:
         entries = [entry for entry in entries if not entry.get("hidden")]
-    # Pages as short as the recorded ones, whatever is asked: whoever reads one page only is caught
-    page = calendars.page(entries, _LIST_PAGE, asked.get("pageToken"))
+    page = calendars.page(entries, _PAGE, asked.get("pageToken"))
     return _listed("calendar#calendarList", page.items, page.next_page, page.next_sync)
 
 
@@ -110,7 +110,7 @@ def _read_events(request: httpx2.Request, account: Account, calendar_id: str) ->
             )
     elif asked.get("orderBy") == "startTime":
         return refused(400, "invalid", "The requested ordering is not available for the particular query.")
-    page = events.page(found, int(asked.get("maxResults", _EVENTS_PAGE)), asked.get("pageToken"))
+    page = events.page(found, min(int(asked.get("maxResults", _PAGE)), _PAGE), asked.get("pageToken"))
     return _listed("calendar#events", page.items, page.next_page, page.next_sync)
 
 

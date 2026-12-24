@@ -1,0 +1,111 @@
+{
+  "about": "The last page: whole days shown as free, an absence, one made by Jess and one from a mail",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/alex.example%40gmail.com/events?singleEvents=true&pageToken=page-2"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "kind": "calendar#events",
+      "nextSyncToken": "sync-1",
+      "items": [
+        {
+          "id": "trip1",
+          "status": "tentative",
+          "etag": "\"trip1\"",
+          "iCalUID": "trip1@google.com",
+          "start": {
+            "date": "2027-01-08"
+          },
+          "end": {
+            "date": "2027-01-11"
+          },
+          "eventType": "default",
+          "summary": "Trip",
+          "transparency": "transparent",
+          "creator": {
+            "email": "alex.example@gmail.com"
+          },
+          "organizer": {
+            "email": "alex.example@gmail.com"
+          }
+        },
+        {
+          "id": "away1",
+          "status": "confirmed",
+          "etag": "\"away1\"",
+          "iCalUID": "away1@google.com",
+          "start": {
+            "dateTime": "2027-01-12T00:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "end": {
+            "dateTime": "2027-01-14T00:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "eventType": "outOfOffice",
+          "summary": "Out of office",
+          "creator": {
+            "email": "alex.example@gmail.com"
+          },
+          "organizer": {
+            "email": "alex.example@gmail.com"
+          }
+        },
+        {
+          "id": "block1",
+          "status": "confirmed",
+          "etag": "\"block1\"",
+          "iCalUID": "block1@google.com",
+          "start": {
+            "dateTime": "2027-01-15T09:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "end": {
+            "dateTime": "2027-01-15T10:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "eventType": "default",
+          "summary": "Write",
+          "creator": {
+            "email": "alex.example@gmail.com"
+          },
+          "organizer": {
+            "email": "alex.example@gmail.com"
+          },
+          "extendedProperties": {
+            "private": {
+              "jess_item": "0193f1d2-0000-7000-8000-000000000001"
+            }
+          }
+        },
+        {
+          "id": "flight1",
+          "status": "confirmed",
+          "etag": "\"flight1\"",
+          "iCalUID": "flight1@google.com",
+          "start": {
+            "dateTime": "2027-01-16T09:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "end": {
+            "dateTime": "2027-01-16T11:00:00+01:00",
+            "timeZone": "Europe/Brussels"
+          },
+          "eventType": "fromGmail",
+          "summary": "Flight to Lisbon",
+          "creator": {
+            "email": "alex.example@gmail.com"
+          },
+          "organizer": {
+            "email": "unknownorganizer@calendar.google.com"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,8 +1,8 @@
 """
-The worker: procrastinate's worker on Jess's jobs, in one process with the tick and four loops.
+The worker: procrastinate's worker on Jess's jobs, in one process with the tick and five loops.
 
-One claims the wakes that come due; one records what happened to the secrets of the vault; one has the outside
-heartbeat say that Jess is running; one turns the nightly backups on, then ends.
+One claims the wakes that come due; one records what happened to the secrets of the vault; one queues the sync of the
+calendars; one has the outside heartbeat say that Jess is running; one turns the nightly backups on, then ends.
 """
 
 import asyncio
@@ -15,6 +15,7 @@ from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database, libpq_url
 from jess.jobs.queue import DATABASE_CONTEXT_KEY, job_app
 from jess.settings import JessSettings
+from jess.worker.calendars import watch_calendars
 from jess.worker.first_backup import turn_on_backups
 from jess.worker.heartbeat import keep_heartbeat
 from jess.worker.secret_events import watch_secret_events
@@ -47,6 +48,7 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
     secrets = SecretsClient(settings.secrets)
     if wait and settings.secrets.url is not None:
         background.append(asyncio.create_task(watch_secret_events(database, secrets)))
+        background.append(asyncio.create_task(watch_calendars(database)))
         background.append(asyncio.create_task(keep_heartbeat(database, secrets, worker.stale_after_seconds)))
     if wait and settings.backups.data is not None:
         background.append(asyncio.create_task(turn_on_backups(database)))

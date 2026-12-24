@@ -1,4 +1,4 @@
-"""The calendars of a Google account, from the Calendar API's calendar list."""
+"""The calendars of a Google account, from the Calendar API's calendar list, and their events."""
 
 import re
 from typing import Literal
@@ -6,7 +6,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from jess.providers.calendars import NAME_LENGTH, AccountCalendars, Calendar, Role
+from jess.providers.events import Period, ReadEvents
 from jess.providers.google.answers import read
+from jess.providers.google.events import Events
 from jess.providers.link import Link
 from jess.providers.problems import Api, UnreachableError
 from shared.core.logging import get_logger
@@ -44,6 +46,13 @@ class GoogleCalendars:
     def __init__(self, link: Link, project: str) -> None:
         self._link = link
         self._project = project
+        self._events = Events(link, project)
+
+    async def read_events(self, calendar_id: str, period: Period) -> ReadEvents:
+        return await self._events.whole(calendar_id, period)
+
+    async def read_changes(self, calendar_id: str, token: str) -> ReadEvents:
+        return await self._events.changes(calendar_id, token)
 
     async def list_calendars(self) -> AccountCalendars:
         entries: list[_Entry] = []

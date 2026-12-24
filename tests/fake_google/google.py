@@ -10,6 +10,7 @@ from urllib.parse import parse_qsl
 
 import httpx2
 
+from tests.fake_calendar import FakeCalendars
 from tests.fake_google.accounts import Account, recorded_calendars
 from tests.fake_google.answers import answer, recording
 from tests.fake_google.calendar_api import answer_calendar
@@ -58,6 +59,8 @@ class FakeGoogle:
     refresh_error: str | None = None
     # Seconds a time-limited access lasts
     lasts: int | None = None
+    # The calendars' events, for a test in the same process
+    events: FakeCalendars = field(init=False)
     requests: list[httpx2.Request] = field(default_factory=list)
     # Every token and code there ever was
     given: list[str] = field(default_factory=list)
@@ -67,6 +70,9 @@ class FakeGoogle:
     _refresh: dict[str, _Grant] = field(default_factory=dict)
     _codes: dict[str, _Code] = field(default_factory=dict)
     _numbers: count = field(default_factory=lambda: count(1))
+
+    def __post_init__(self) -> None:
+        self.events = FakeCalendars(self.accounts)
 
     def _new(self, kind: str) -> str:
         self.given.append(f"invented-{kind}-{next(self._numbers)}-9d2e")
@@ -107,7 +113,11 @@ class FakeGoogle:
             return answer(self.calendars)
         if any(f"/calendars/{calendar}/events" in request.url.path for calendar in self.unreachable):
             return answer("unavailable")
-        return answer_api(request, self.accounts[grant.account], grant.permissions())
+        if refusal := self.events.refusal(request):
+            return refusal
+        answered = answer_api(request, self.accounts[grant.account], grant.permissions())
+        self.events.note(request, answered)
+        return answered
 
     def _token(self, form: dict[str, str]) -> httpx2.Response:
         if (form["client_id"], form["client_secret"]) != (CLIENT_ID, CLIENT_SECRET):

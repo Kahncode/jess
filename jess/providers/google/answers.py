@@ -62,7 +62,7 @@ def _problem(answer: Answer, *, api: Api, needs: Permission, project: str) -> Pr
     if reasons & _NOT_GRANTED:
         return PermissionMissingError(needs)
     if answer.status == HTTPStatus.TOO_MANY_REQUESTS or reasons & _TOO_MANY:
-        return RateLimitedError()
+        return RateLimitedError(answer.retry_after)
     if reasons & _ORGANIZATION:
         return RefusedByOrganizationError()
     get_logger().warning("Google refused a request", api=api, status=answer.status, reasons=sorted(reasons)[:5])

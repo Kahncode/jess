@@ -5,8 +5,9 @@ from typing import Annotated, Protocol
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from jess.providers.events import ID_LENGTH, Period, ReadEvents
+
 NAME_LENGTH = 200
-ID_LENGTH = 1024
 
 
 class Role(StrEnum):
@@ -44,4 +45,12 @@ class AccountCalendars(BaseModel):
 class CalendarProvider(Protocol):
     async def list_calendars(self) -> AccountCalendars:
         """Every calendar, hidden ones included, one main at most. Raises a `ProviderError`, never part of a list."""
+        ...
+
+    async def read_events(self, calendar_id: str, period: Period) -> ReadEvents:
+        """Every event of a calendar that touches the period. Raises a `ProviderError`, never part of them."""
+        ...
+
+    async def read_changes(self, calendar_id: str, token: str) -> ReadEvents:
+        """What changed since the read that gave the token, inside its period or not. Raises `TokenRefusedError` too."""
         ...
