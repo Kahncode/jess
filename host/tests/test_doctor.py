@@ -13,6 +13,8 @@ from jess_host.doctor.run import doctor
 ROOT = Path("/srv/jess é")
 UID, GID = 1001, 1002
 SECRET = "s3cret-database-password"  # noqa: S105 - invented
+MASTER_KEY = "aW52ZW50ZWQtbWFzdGVyLWtleS1mb3ItdGVzdHMtMTI="
+VAULT, KEY_FILE = ROOT / "vault", ROOT / "config" / "vault-key" / "master.key"
 ADDRESS = "https://jess.example.ts.net"
 ROUTES = [
     *(ApiRoute(method, path, public=True) for method, path in sorted(PUBLIC_ROUTES)),
@@ -60,10 +62,15 @@ def safe_host() -> FakeHost:
     """A server set up as the shipped Compose file and the installer set it up."""
     folder = PathInfo(uid=UID, gid=GID, mode=0o42770, is_dir=True)
     return FakeHost(
-        paths={ROOT / name: folder for name in ("data", "backups", "workspaces")},
+        paths={
+            **{ROOT / name: folder for name in ("data", "backups", "workspaces")},
+            VAULT: PathInfo(UID, GID, 0o40700, is_dir=True),
+            KEY_FILE: PathInfo(UID, GID, 0o100400, is_dir=False),
+        },
         files={
             ROOT / "config" / ".env": f"JESS_ROOT={ROOT}\nJESS_UID={UID}\nJESS_GID={GID}\nJESS_ADDRESS={ADDRESS}\n",
             ROOT / "config" / "secrets" / "db_app_password": SECRET + "\n",
+            KEY_FILE: MASTER_KEY + "\n",
         },
         sockets=[Listener("127.0.0.1", 8080, "docker-proxy"), Listener("100.101.102.103", 443, "tailscaled")],
         running=[
@@ -187,11 +194,43 @@ def test_a_missing_shared_folder_fails() -> None:
 
 
 @pytest.mark.parametrize(
+    ("path", "info"),
+    [
+        (VAULT, None),
+        (VAULT, PathInfo(UID, GID, 0o100700, is_dir=False)),
+        (VAULT, PathInfo(0, GID, 0o40700, is_dir=True)),
+        (VAULT, PathInfo(UID, GID, 0o40710, is_dir=True)),
+        (VAULT, PathInfo(UID, GID, 0o40701, is_dir=True)),
+        (VAULT, PathInfo(UID, GID, 0o40500, is_dir=True)),
+        (KEY_FILE, None),
+        (KEY_FILE, PathInfo(UID, GID, 0o100400, is_dir=False, is_link=True)),
+        (KEY_FILE, PathInfo(UID, GID, 0o10400, is_dir=False)),  # a FIFO
+        (KEY_FILE, PathInfo(0, GID, 0o100400, is_dir=False)),
+        (KEY_FILE, PathInfo(UID, GID, 0o100440, is_dir=False)),
+        (KEY_FILE, PathInfo(UID, GID, 0o100404, is_dir=False)),
+        (KEY_FILE, PathInfo(UID, GID, 0o100000, is_dir=False)),
+    ],
+)
+def test_a_vault_or_a_key_open_to_others_or_not_what_it_should_be_fails(path: Path, info: PathInfo | None) -> None:
+    host = safe_host()
+    if info is None:
+        del host.paths[path]
+    else:
+        host.paths[path] = info
+    code, results = run(host)
+    assert code == 1
+    failed = {result_id for result_id, status in statuses(results).items() if status == "failure"}
+    assert failed == {"vault-folder" if path == VAULT else "vault-key"}
+
+
+@pytest.mark.parametrize(
     ("name", "value"),
     [
         ("DATABASE__URL", f"postgresql://jess_app:{SECRET}@postgres/jess"),  # a known secret's value, under any name
+        ("SOME_VALUE", MASTER_KEY),
         ("SOME_URL", "https://user:hunter22@example.com/"),  # a URL with a password
         ("UPDATER_TOKEN", "an-invented-token"),  # a name that says it's a secret
+        ("VAULT__KEY", "an-invented-key"),
     ],
 )
 def test_a_secret_in_an_environment_variable_fails(name: str, value: str) -> None:
@@ -221,6 +260,8 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
     assert code == 1
     assert statuses(results) == {
         "shared-folders": "failure",
+        "vault-folder": "failure",
+        "vault-key": "failure",
         "listeners": "failure",
         "environment-secrets": "failure",
         "address": "failure",
