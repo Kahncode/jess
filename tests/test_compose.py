@@ -63,7 +63,7 @@ def test_only_secrets_mounts_the_vault_and_its_key(services: dict[str, dict[str,
     for one_shot in ("secrets-key", "secrets-rotate"):
         assert "networks" not in services[one_shot]
         assert services[one_shot]["network_mode"] == "none"
-    for asked_for in ("secrets-rotate", "secrets-fetch", "postgres-restore"):
+    for asked_for in ("secrets-rotate", "secrets-fetch", "postgres-restore", "postgres-restore-test"):
         assert services[asked_for]["profiles"]  # never started with the stack
     assert services["secrets"]["networks"] == ["secrets", "secrets-internet"]
 
@@ -86,6 +86,14 @@ def test_the_database_s_backups_are_made_with_no_network_and_never_written_by_je
 
 def test_the_restored_database_runs_on_the_same_postgresql(services: dict[str, dict[str, Any]]) -> None:
     assert services["postgres-restore"]["image"] == services["postgres"]["image"]
+
+
+def test_the_database_restored_as_a_test_reaches_no_backup_no_password_and_no_network(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    tested = services["postgres-restore-test"]
+    assert (_mounts(tested), tested["secrets"], tested["network_mode"]) == ([], [], "none")
+    assert tested["image"] == services["postgres"]["image"]
 
 
 def test_the_service_credential_goes_to_jess_and_secrets_only(services: dict[str, dict[str, Any]]) -> None:

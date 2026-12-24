@@ -22,6 +22,8 @@ export type BucketTest = Schemas["BucketTest"];
 export type Heartbeat = Schemas["HeartbeatView"];
 export type HeartbeatResults = Results<HeartbeatField, HeartbeatProblem>;
 
+/** The address of the Backups page. */
+export const BACKUPS = "/settings/backups";
 /** The address of the bucket's setup, in the Backups page. */
 export const BUCKET_SETUP = "/settings/backups?open=bucket";
 /** The address of the heartbeat's setup, in the Backups page. */
@@ -59,6 +61,12 @@ export function inBucketText(format: Formatter, backups: Backups, bucket: Bucket
       ? "The first copy is on its way"
       : "Not yet";
   return `${last}. ${everyText(backups.off_site_every_minutes)}, kept for good`;
+}
+
+/** "Tue 01/12: restored and checked": the monthly restore test, which the server runs on the 1st. */
+export function lastTestText(format: Formatter, test: Backups["last_test"]): string {
+  if (!test) return "Not yet. I restore the last one on the 1st of each month";
+  return `${format.day(test.at)}: ${test.outcome === "passed" ? "restored and checked" : "it failed. Your Inbox says why"}`;
 }
 
 export interface SignSeen {

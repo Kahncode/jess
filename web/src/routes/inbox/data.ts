@@ -33,6 +33,11 @@ export function isBackupFailure(card: Card): boolean {
   return card.matter_key.startsWith("runs.failed:backups.off_site:");
 }
 
+/** The card of a monthly restore test that failed (jess/commands/backups/restore_test.py). */
+export function isRestoreTest(card: Card): boolean {
+  return card.kind === "backups.restore_test";
+}
+
 export const GROUPS: readonly { id: Group; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "this_week", label: "This week" },

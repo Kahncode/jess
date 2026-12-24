@@ -33,7 +33,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.api.admin_updates import going_back_router
+from jess.api.admin_updates import going_back_router, restore_tests_router
 from jess.api.admin_updates import router as updates_router
 from jess.api.errors import command_refused
 from jess.commands import CommandError
@@ -151,6 +151,7 @@ def create_admin_app(settings: JessSettings, database: Database) -> FastAPI:
     app.include_router(router)
     app.include_router(updates_router)
     app.include_router(going_back_router)
+    app.include_router(restore_tests_router)
     return app
 
 

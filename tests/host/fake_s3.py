@@ -4,7 +4,8 @@ For CI's `install` job: the tests' stand-in for a bucket (tests/fake_bucket.py),
     python -m tests.host.fake_s3 certificate <folder> <ip>    # ca.crt, for the image to trust, and server.pem
     python -m tests.host.fake_s3 serve <folder> <ip> <port>   # with that server.pem, until it is stopped
 
-What it holds is in memory, and it lets nothing go: it outlives the server it is a backup of.
+What it holds is in memory, and it lets nothing go: it outlives the server it is a backup of. While its folder has a file
+named `damaged`, it answers with other bytes for the database's changes, as a bucket whose content went bad would.
 """
 
 import argparse
@@ -22,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from tests.fake_bucket import FakeBucket
 
+DAMAGED = "damaged"
 _NAME = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Jess CI")])
 
 
@@ -72,12 +74,15 @@ def server(folder: Path, ip: str, port: int) -> ThreadingHTTPServer:
                 answer = bucket(asked)
                 if self.command == "PUT" and answer.is_success:
                     bucket.stored_at[asked.url.path.split("/", 2)[2]] = datetime.now(UTC)
+            content = answer.content
+            if self.command == "GET" and "/db/wal_005/" in self.path and (folder / DAMAGED).exists():
+                content = bytes(len(content))
             self.send_response(answer.status_code)
             if "etag" in answer.headers:
                 self.send_header("etag", answer.headers["etag"])
-            self.send_header("content-length", str(len(answer.content)))
+            self.send_header("content-length", str(len(content)))
             self.end_headers()
-            self.wfile.write(answer.content)
+            self.wfile.write(content)
 
         do_GET = do_PUT = do_HEAD = _answer  # noqa: N815 - http.server's names
 

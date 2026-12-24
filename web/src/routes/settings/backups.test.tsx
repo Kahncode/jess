@@ -40,7 +40,11 @@ it("says whether the current kit is saved, and takes its code until it is", asyn
 
 it("shows the latest backups, where they go, and how to come back from a lost server", async () => {
   fakeOnboarding({
-    backups: backups({ bucket: bucket(), off_site_every_minutes: 15 }),
+    backups: backups({
+      bucket: bucket(),
+      off_site_every_minutes: 15,
+      last_test: { outcome: "passed", at: new Date().toISOString() },
+    }),
     secrets: [{ ...secret("b", "Backup bucket key"), kind: "bucket_key" }],
     settings: { shortcuts: {}, backup_limit_gb: 5, locale: "en-GB", region_override: "GB" },
   });
@@ -52,6 +56,7 @@ it("shows the latest backups, where they go, and how to come back from a lost se
   await waitFor(() => {
     expect(latest).toHaveTextContent("Size1.2 GB of your 5 GB limit");
   });
+  expect(latest).toHaveTextContent("Last testToday: restored and checked");
   const where = await section("Where they go");
   expect(where).toHaveTextContent("Bucketjess-backupsAddressstorage.example.com");
   expect(screen.getByText("sudo jess restore")).toBeInTheDocument();

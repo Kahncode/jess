@@ -16,8 +16,8 @@
   `jess new-vault` on the host, in the same one-shot container (`jess_secrets.fresh`).
 - `expect-passkey`: the next passkey created may confirm going back to a time, for `jess setup-code` on the host
   (`jess_secrets.passkeys`).
-- `fetch`: backups brought back from the bucket, in a one-shot container of its own, for `jess go-back` and
-  `jess restore` on the host (`jess_secrets.fetch`).
+- `fetch`: backups brought back from the bucket, in a one-shot container of its own, for `jess go-back`,
+  `jess restore` and its monthly test on the host (`jess_secrets.fetch`).
 - `healthcheck`: exit 0 when `/health` answers on the service's port, the container's health check.
 """
 
@@ -126,9 +126,10 @@ def fetch(settings: SecretsSettings, to: Path, asked: TextIO, out: TextIO, err: 
     from jess_secrets.broker import new_client  # noqa: PLC0415
     from jess_secrets.s3 import S3Error  # noqa: PLC0415
 
-    def saved() -> Bucket:
+    def saved() -> tuple[Bucket, bytes | None]:
         with vault_lock(settings.vault.file):
-            return Vault.open(settings.vault.file, read_key(settings.vault.key_file)).bucket()
+            key = read_key(settings.vault.key_file)
+            return Vault.open(settings.vault.file, key).bucket(), key
 
     async def run() -> fetching.Fetched:
         async with new_client() as client:

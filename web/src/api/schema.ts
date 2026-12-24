@@ -1809,6 +1809,7 @@ export interface components {
             bucket: components["schemas"]["BucketView"] | null;
             going_back: components["schemas"]["GoingBackView"];
             heartbeat: components["schemas"]["HeartbeatView"] | null;
+            last_test: components["schemas"]["RestoreTestView"] | null;
             /** Off Site Every Minutes */
             off_site_every_minutes: number;
             /** On Server At */
@@ -3408,6 +3409,19 @@ export interface components {
             locale: string;
             /** Time Zone */
             time_zone: string;
+        };
+        /** RestoreTestView */
+        RestoreTestView: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "failed";
         };
         /**
          * ReviewRhythm

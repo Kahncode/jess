@@ -312,8 +312,8 @@ jobs:
     # registry, which serves the image built here as a release would). Tailscale's sign-in and the image's signature
     # are faked. Jess becomes healthy; the setup code it prints creates a passkey; the unrelated container and Docker are
     # left as they were; a second run changes nothing, keeps the secrets and the passkey; --dry-run changes nothing.
-    # With that passkey, Jess goes back to a time and undoes it; at the end, the machine is emptied and `jess restore`
-    # brings Jess back from a bucket, the tests' own over HTTPS, which the image is made to trust
+    # With that passkey, Jess goes back to a time and undoes it; `jess restore --test` passes, and fails while the bucket
+    # is damaged; at the end, the machine is emptied and `jess restore` brings Jess back from a bucket, the tests' own over HTTPS, which the image is made to trust
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -514,7 +514,7 @@ jobs:
           grep -qP '^Setup code: [0-9A-Z]{4}-[0-9A-Z]{4}$' "$RUNNER_TEMP/second.log"
           .venv/bin/python -m tests.host.passkey_client --address https://jess-ci.example.ts.net \
             sign-in "$RUNNER_TEMP/passkey.json"
-      - name: The machine emptied, its last backup comes back from the bucket with the recovery kit
+      - name: Its last backup in the bucket is tested, then, the machine emptied, comes back from the bucket with the recovery kit
         run: |
           compose() { sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" "$@"; }
           query() { compose exec -T --user postgres postgres psql --dbname jess --quiet --tuples-only --no-align --command "$1"; }
@@ -535,10 +535,30 @@ jobs:
           # The copy takes only what hasn't changed for a minute
           sleep 65
           passkey copy "$RUNNER_TEMP/passkey.json"
+
+          # The restore test: it passes, fails and says so while the bucket is damaged, then passes, and leaves nothing
+          there() {
+            docker ps --all --no-trunc --format '{{.ID}}' | sort
+            docker volume ls --quiet | sort
+            sudo find "$JESS_ROOT/updates" -mindepth 1 -maxdepth 1 ! -name restore-test.json | sort
+          }
+          there > "$RUNNER_TEMP/before-test"
+          sudo systemctl is-enabled jess-restore-test.timer
+          sudo /usr/local/bin/jess restore --test --root "$JESS_ROOT"
+          passkey restore-tested "$RUNNER_TEMP/passkey.json" passed
+          touch "$RUNNER_TEMP/s3/damaged"
+          code=0
+          sudo /usr/local/bin/jess restore --test --root "$JESS_ROOT" || code=$?
+          [ "$code" = 1 ]
+          passkey restore-tested "$RUNNER_TEMP/passkey.json" failed
+          rm "$RUNNER_TEMP/s3/damaged"
+          sudo systemctl start jess-restore-test.service
+          passkey restore-tested "$RUNNER_TEMP/passkey.json" passed
+          diff "$RUNNER_TEMP/before-test" <(there)
           sudo /usr/local/bin/jess recovery-kit --root "$JESS_ROOT" | tee "$RUNNER_TEMP/kit" > /dev/null
 
           compose down --volumes
-          sudo systemctl disable --now jess-update.timer jess-update.service jess-go-back.path
+          sudo systemctl disable --now jess-update.timer jess-update.service jess-go-back.path jess-restore-test.timer
           sudo rm -rf "$JESS_ROOT" /etc/systemd/system/jess-* /opt/jess /usr/local/bin/jess "$FAKES/tailscale.json"
           sudo systemctl daemon-reload
           sudo userdel jess

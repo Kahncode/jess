@@ -9,10 +9,11 @@ import httpx2
 import pytest
 
 from jess_secrets.crypto import new_key
+from jess_secrets.errors import SecretNotFoundError
 from jess_secrets.fetch import Asked, Fetched, NothingToFetchError, fetch
 from jess_secrets.key_file import read_key
 from jess_secrets.vault import Vault
-from shared.secrets_contract import Kind
+from shared.secrets_contract import Bucket, Kind
 from tests.fake_bucket import BUCKET, FakeBucket
 from tests.secrets_service import details
 
@@ -48,9 +49,9 @@ def bucket() -> FakeBucket:
     return bucket
 
 
-async def _fetch(bucket: FakeBucket, to: Path, asked: Asked) -> Fetched:
+async def _fetch(bucket: FakeBucket, to: Path, asked: Asked, key: bytes | None = None) -> Fetched:
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(bucket)) as client:
-        return await fetch(asked, to, client, lambda: BUCKET)
+        return await fetch(asked, to, client, lambda: (BUCKET, key))
 
 
 def _changes(to: Path) -> list[str]:
@@ -142,6 +143,42 @@ async def test_a_kit_that_is_old_or_cut_short_is_refused_before_anything_is_used
         await _fetch(bucket, tmp_path / "old", Asked(kit=old))
     with pytest.raises(NothingToFetchError, match="whole recovery kit"):
         await _fetch(bucket, tmp_path / "cut", Asked(kit="\n".join(kit.splitlines()[:-1])))
+
+
+async def test_the_test_gets_the_newest_backup_and_leaves_the_vault_where_it_opened_it(
+    bucket: FakeBucket, tmp_path: Path
+) -> None:
+    _, key = _lost_server(bucket, tmp_path)
+    to = tmp_path / "fetched é"
+    to.mkdir()
+
+    fetched = await _fetch(bucket, to, Asked(test=True), key)
+
+    assert fetched.backup == OTHER_LINE
+    assert [path.name for path in to.iterdir()] == ["db"]
+
+
+@pytest.mark.parametrize("damaged", [b"", b"not a vault", None])
+async def test_a_vault_in_the_bucket_that_does_not_open_fails_the_test(
+    bucket: FakeBucket, tmp_path: Path, damaged: bytes | None
+) -> None:
+    _, key = _lost_server(bucket, tmp_path)
+    if damaged is None:
+        key = new_key()  # a whole one, of another key
+    else:
+        newest = max((name for name in bucket.objects if "/vault/" in name), key=bucket.stored_at.__getitem__)
+        bucket.objects[newest] = damaged
+
+    with pytest.raises(NothingToFetchError, match="doesn't open"):
+        await _fetch(bucket, tmp_path / "fetched é", Asked(test=True), key)
+
+
+async def test_without_a_bucket_there_is_nothing_to_test(tmp_path: Path) -> None:
+    def saved() -> tuple[Bucket, bytes | None]:
+        raise SecretNotFoundError
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(FakeBucket())) as client:
+        assert await fetch(Asked(test=True), tmp_path, client, saved) == Fetched()
 
 
 def _line(kit: str) -> str:
