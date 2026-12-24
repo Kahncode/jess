@@ -177,12 +177,14 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Goal:** "plan my week" produces a collision-free plan on the Jess calendar that respects the user's real rules, with undo.
 **Depends on:** M4.
 **Scope:**
-- Windows: named weekly ranges with exceptions; inheritance space → project → mode → item; per-project caps; reachability windows on places, contacts and modes; the "when it can happen" line on each item [features §7; tech §3.6].
+- Windows: named weekly ranges with exceptions; inheritance space → project → mode → item; per-project caps; reachability windows on places and modes (people in M9); the "when it can happen" line on each item [features §7; tech §3.6].
 - Rule vocabulary (built-in types with parameters) and rule strength (hard, firm, soft; yours soft by default) [tech §3.6]. Custom rules come in M12.
-- **Solver** (OR-Tools CP-SAT): objective order (hard → priority and urgency from slack → firm/soft/focus → stability), rebalance before drop, drops only with your yes, firm-rule breaks as decision cards, 5-minute snap, ~5 s limit, reasons per block, unplaced items with reasons [tech §3.6; features §7].
+- **Solver** (OR-Tools CP-SAT): objective order (hard → due dates at risk, then weekly objectives, then priority and urgency from slack → firm/soft → stability), rebalance before drop, drops only with your yes, firm-rule breaks as decision cards, 5-minute snap, ~5 s limit, reasons per block, unplaced items with reasons [tech §3.6; features §7].
 - Solver tests: Hypothesis properties, regression weeks taken from the Hermes analysis, summer-time cases [tech §1.17].
 - Many blocks per item; splittable work [tech §2.2].
-- **Weekly focus** table carried forward [tech §3.5]; planning horizon setting; feasibility check further out.
+- **Weekly objectives:** any item chosen for a week, in a tab of the week view or from its page, planned first by the solver, last week's unfinished ones suggested first [tech §3.5]; planning horizon setting; feasibility check further out.
+- **What didn't fit:** one list on the week view with a reason and the ways out per task; an Inbox card only for one that would miss its due date [features §7].
+- **Replan** button, blocks pinned when you move them, and the daily limit and breaks as rules with defaults [features §7; tech §3.6].
 - Replan flow: sync all calendars, then solve, then report ("you moved 3 events; replanned around them") [tech §2.3].
 - Daily conflict check that proposes moves (cards); blocks displaced by new appointments reported in one line [features §7].
 - **Travel blocks:** Routes API with cache, mode rules (bike in your city, transit, taxi), buffers, written to the main calendar as busy, moving with the event [tech §3.7].
@@ -191,7 +193,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Today:** what must be decided today beside the day's plan, with its last-seen copy offline [DESIGN.md, Screens; tech §1.16].
 - Week view: drag Jess blocks (through the command layer), windows as background bands, travel hatched, slack strip per day [features §19b].
 
-**Onboarding and settings:** weekly windows step (draw and drag, all soft); first plan step (from items entered so far) [features §4b]. Settings → Schedule rules (windows editor).
+**Onboarding and settings:** weekly windows step (draw and drag, all soft); first plan step (from items entered so far) [features §4b]. Settings → Schedule rules (windows editor, how full a day gets, getting around, rules of the known kinds); when a task or project can happen, on its page.
 **Done when:** user C's real week (their windows, call blackout, lunch, business-hours personal tasks) plans without collisions; moving a meeting in Google and asking to replan reflows the rest; every plan change undoes.
 
 ## M6 — AI layer, budget and chat
@@ -282,6 +284,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Syncthing** on the host as the `jess` user, sharing only `brain/`, configured through its API; pairing in Settings → Laptop sync (QR or device ID) over the tailnet [tech §6.2, §1.14].
 - App: brain search, page view, core facts page, confidence markers, "ask Jess to fix this" [features §16].
 - Brain tools in the harness; recall in context assembly with provenance; chat distillation (before compaction and at chat end) into the brain [tech §4.1, §4.5].
+- **When a person can be reached:** reachability windows on people, used by the solver [tech §3.6].
 - Confidentiality check extended with brain links (same person or organisation) [tech §1.5].
 - Security self-check extended: Syncthing shares only `brain/` [tech §1.18].
 
@@ -318,7 +321,8 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - `notifications` table, "why did you ping me?", "less of this" feeding the weekly session [tech §3.12].
 - **Decide-by times** on every decision; check-in placement [features §9b].
 - Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].
-- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, send list, optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; "same focus as last week?"; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; user-c §11].
+- **Slow burn, your part:** attention budget per week, WIP limit (1–2), filled by age, priority and hidden deadlines at the weekly review; untouched items proposed for dropping; leisure excluded; its settings (budget, WIP) [features §11].
+- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, send list, optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; last week's objectives scored and the new week's settled; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; user-c §11].
 - "Did this happen?" one-tap in the wrap [features §12].
 - Model watch routine (script only) [tech §4.3].
 
@@ -386,10 +390,10 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Jess never marks your tasks done without telling you; anything it closes is listed for a check [features §9].
 - **Jess's backlog** (proposals, suggested tasks, candidate routines, trust promotions, skill and script changes, code-curator refactors) and **working sessions**: scheduled in your windows, prepped, run jointly, waking Jess at their slot; length and frequency adapt; accepted kinds move to autonomy over time [features §9a].
 - Joint sessions as items (owner "together") with wakes, no polling [features §8].
-- **Slow burn:** attention budget per week, WIP limit (1–2), fill by age, priority and hidden deadlines; untouched items proposed for dropping; leisure excluded; Jess does everything between slots [features §11].
+- **Slow burn, Jess's part:** Jess does everything between your slots (the slots come in M11) [features §11].
 - Recovery-kit and other standing reminders in the weekly session [features §4b].
 
-**Onboarding and settings:** Settings → Sessions (frequency bounds), Settings → Slow burn (budget, WIP).
+**Onboarding and settings:** Settings → Sessions (frequency bounds).
 **Done when:** a delegated research-and-draft item is worked by Jess overnight and appears in the next session with one decision; the session shrinks after kinds of proposals are accepted repeatedly.
 
 ## M16 — Capacity, coaching, goals and progress

@@ -5,13 +5,13 @@ const Plan = (() => {
   const length = h => { const m = Math.round(h * 60), hours = Math.floor(m / 60); return hours ? `${hours} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`; };
   const COLORS = { work: '#039be5', home: '#0b8043', family: '#8e24aa', client: '#f4511e' };
 
-  /** One event: { kind: google | jess | travel | held | ghost | fixed, from, to, name, calendar, done, open, fresh }. */
+  /** One event: { kind: google | jess | travel | held | ghost | fixed, from, to, name, calendar, done, open, fresh, pinned }. */
   function event(e, { start, scale }, key) {
     const height = Math.max((e.to - e.from) * scale - 2, 18), one = height < 34;
     const classes = ['p-event', e.kind, one ? 'one' : height < 58 ? 'mid' : '', e.done ? 'done' : '', e.open ? 'open' : '', e.kind === 'travel' ? 'hatch' : ''].join(' ');
     const time = height < 42 ? '' : `<span class="p-time num">${clock(e.from)} to ${clock(e.to)}</span>`;
     const style = `top:${(e.from - start) * scale}px;height:${height}px;${e.calendar ? `--calendar:${COLORS[e.calendar]}` : ''}`;
-    return `<div class="${classes}" ${key ? `data-block="${key}"` : ''} style="${style}" title="${e.name}, ${clock(e.from)} to ${clock(e.to)}"><span class="p-name">${e.done ? icon('check') : ''}${e.name}</span>${time}</div>`;
+    return `<div class="${classes}" ${key ? `data-block="${key}"` : ''} style="${style}" title="${e.name}, ${clock(e.from)} to ${clock(e.to)}"><span class="p-name">${e.done ? icon('check') : ''}${e.pinned ? icon('tack').replace('"icon"', '"icon icon-tack"') : ''}${e.name}</span>${time}</div>`;
   }
 
   /** One day column: bands behind, events on top, the now line last. */

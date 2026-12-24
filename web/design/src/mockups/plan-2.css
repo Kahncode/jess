@@ -84,3 +84,22 @@ a.btn { text-decoration: none; }
 .p-versions ins { text-decoration: none; background: var(--accent-soft); padding: 1px 4px; border-radius: var(--radius-mark); }
 .phone .p-versions { grid-template-columns: minmax(0, 1fr); }
 [data-addbox]:empty { display: none; }
+
+/* The week's objectives, and what didn't fit */
+.p-pane .p-main, .phone .p-main { grid-template-columns: minmax(0, 1fr); }
+.p-goalrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) 116px 88px 84px; gap: 12px; align-items: center; font-size: 14px; line-height: 20px; }
+.p-goalrow .name { font-size: 16px; line-height: 24px; }
+.p-goalrow.p-columns { padding-inline: 8px; margin-inline: -8px 0; }
+.p-goalrow > span { white-space: nowrap; }
+.p-goalrow > span:nth-child(2) { white-space: normal; }
+.p-goalrow > span:last-child { text-align: right; }
+.item.p-goalrow { cursor: pointer; margin-left: -8px; padding: 6px 8px; border-radius: var(--radius); }
+.item.p-goalrow:hover { background: color-mix(in oklab, var(--paper-sunken) 60%, transparent); }
+.item.p-goalrow[data-current] { background: var(--accent-soft); border-color: transparent; }
+.p-addgoal { position: relative; }
+.p-matches { top: 48px; left: 0; min-width: 320px; }
+.p-matches a { align-items: flex-start; }
+section > h2.label { margin: 0 0 4px; font: 500 14px/20px var(--font-body); }
+.p-left-out { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.p-left-out:first-child { border-top: 0; padding-top: 0; }
+.phone .p-sheet { max-height: 460px; overflow: auto; }

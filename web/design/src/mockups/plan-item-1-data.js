@@ -64,7 +64,7 @@
     { name: 'Northwind workshop', due: 'Due 14/01/27', done: 3, total: 9, left: '14 h left', tasks: [
       t('Find three examples', 'Jess', 'Working now'), t('Slides, first pass', 'You', 'Wed 16/12 09:00', '17/12', '2 h 30'), t('Slides, second pass', 'You', 'Thu 17/12 13:30', '05/01', '2 h'), t('Book the room', 'Northwind', 'Chase Fri 18/12'), t('Invite the last guests', 'You', 'No time yet', '04/01', '20 min'), t('Run-through', 'You', 'Tue 05/01 09:00', '11/01', '1 h 30')] },
     { name: 'Contoso quote', due: 'Due 22/12', done: 1, total: 4, left: '4 h left', tasks: [
-      t('Write the quote', 'You', 'Thu 17/12 10:30', '18/12', '1 h 30'), t('Invoice for November', 'Marta', 'Chase Thu 17/12'), t('Check the numbers together', 'Together', 'No time yet', '21/12', '30 min')] },
+      t('Write the quote', 'You', 'Thu 17/12 10:30', '18/12', '1 h 30'), t('Invoice for November', 'Marta', 'Chase Thu 17/12'), t('Check the numbers together', 'Together', 'No time yet', '21/12', '1 h')] },
     { name: 'Northwind pricing page', done: 5, total: 6, left: '45 min left', tasks: [t('Review the pricing page', 'You', 'Today 11:00', '', '45 min')] },
     { name: 'Home repairs', ongoing: '2 done this month', tasks: [
       t('Compare boiler quotes', 'You', 'Sat 19/12 10:00', '', '45 min'), t('Boiler access', 'Mr. Brandt', 'Chase Fri 18/12'), t('Book the installer', 'You', 'Mon 04/01', '', '15 min'), t('Fix the kitchen drawer', 'You', 'No time yet', '', '30 min')] },

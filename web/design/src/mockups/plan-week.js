@@ -13,7 +13,7 @@
     { day: 'Wed', date: '16', windows: MORNING, spare: '2 h', events: [j(9, 11.5, 'Slides, first pass'), g(13, 14, 'Design review', 'work'), g(15, 16.5, 'School play', 'family'), j(17, 17.5, 'Session with Jess')] },
     { day: 'Thu', date: '17', spare: '40 min', events: [g(9, 10, 'Contoso kickoff', 'client'), j(10.5, 12, 'Contoso quote'), j(13.5, 15.5, 'Slides, second pass'), held] },
     { day: 'Fri', date: '18', off: 'Time off', blocked: [[8, 19]], events: [j(19, 19.5, 'Packing list')] },
-    { day: 'Sat', date: '19', weekend: true, events: [j(10, 10.75, 'Compare boiler quotes'), g(18, 20, 'Party at Tom&#39;s', 'home')] },
+    { day: 'Sat', date: '19', weekend: true, events: [j(10, 10.75, 'Compare boiler quotes', { pinned: true }), g(18, 20, 'Party at Tom&#39;s', 'home'), j(15, 16, 'Long run on Saturday')] },
     { day: 'Sun', date: '20', weekend: true, events: [] },
   ];
   const nextWeek = () => [
@@ -34,6 +34,7 @@
       days[3].spare = 'No time spare';
       days[5].events.unshift(j(8.5, 9.5, 'Slides, second pass'));
     }
+    if (state === 'Nothing planned') days.forEach(d => { d.events = d.events.filter(e => e.kind !== 'jess'); d.spare = ''; });
     if (state === "Can't read a calendar") days.forEach(d => { d.spare = ''; d.muted = !d.past; });
     return days;
   }
@@ -56,6 +57,7 @@
     'Slides, first pass': ['Northwind workshop', 'Long, quiet work goes in your mornings, and the second pass needs it by Thursday.', ['Thu 10:30', 'Sat 08:30']],
     'Review the pricing page': ['Northwind pricing page', 'It takes 45 min, and this is the last free time before lunch.', ['Today 15:00', 'Wed 14:00']],
     'Call the bank': ['On its own', 'The bank is open 09:00 to 16:00, and you are back from lunch by 14:00.', ['Wed 14:15', 'Thu 12:15']],
+    'Compare boiler quotes': ['Home repairs', 'You moved it here. A replan leaves it alone until you unpin it.', ['Sat 11:00', 'Sun 10:00']],
     'Contoso quote': ['Contoso quote', 'It is due on Friday, and the kickoff gives you what you need.', ['Thu 12:00']],
   };
   const LONG = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
@@ -65,38 +67,64 @@
     const top = `<div><h2 class="p-panetitle">${e.name}</h2><p class="muted num">${LONG[d.day]} ${d.date}/12, ${Plan.clock(e.from)} to ${Plan.clock(e.to)}</p></div>`;
     const says = text => `<p class="muted" data-from="fixed">${text}</p>`;
     if (e.kind === 'google') return `${top}<div class="row" data-from="fixed"><button class="btn">Prepare me</button><button class="btn">Open in Google</button></div><div data-from="setup">${Plan.facts([['Who', WHO[e.calendar] || 'You'], ['From', 'Your Google calendar']])}</div>${says('I plan around it and never move it without your yes.')}`;
-    if (e.kind === 'travel') return top + says('Travel time, by bike. It moves or goes with the event it belongs to.');
+    if (e.kind === 'travel') return top + Plan.week.travel();
     if (e.kind === 'ghost') return top + says('It was here until Marta booked a call. It is now on Thursday 10:30.');
     if (e.kind === 'held') return `${top}${says('Not decided yet. I keep this time free until you answer.')}<div class="row"><a class="btn" href="#inbox">Open the question</a></div>`;
     const [project, why, fits] = WHY[e.name] || ['Personal', 'It fits here, and nothing else needs this time.', ['Sat 11:00']];
     if (e.done) return `${top}${says('Done.')}<div class="row"><a class="btn" href="#item">Open page</a></div>`;
-    return `${top}<div class="row" data-from="fixed"><button class="btn primary">${icon('check')}Done</button><a class="btn" href="#item">Open page</a></div>
+    return `${top}<div class="row" data-from="fixed"><button class="btn primary">${icon('check')}Done</button><a class="btn" href="#item">Open page</a>${e.pinned ? `<button class="btn" data-unpin>${icon('tack')}Unpin</button>` : ''}</div>
       <section class="p-section" data-from="fixed"><h3>Why here</h3><p>${why}</p></section>
-      <section class="p-section" data-from="fixed"><h3>Move it to</h3><div class="row">${fits.map(f => `<button class="btn sm num">${f}</button>`).join('')}<button class="btn sm">Another time</button></div></section>
+      <section class="p-section" data-from="fixed"><h3>Move it to</h3><div class="row">${fits.map(f => `<button class="btn sm num">${f}</button>`).join('')}<button class="btn sm">Another time</button></div><p class="small muted">Or drag it in the week. Nothing else moves until you replan.</p></section>
       <div data-from="setup">${Plan.facts([['Project', `<a href="#item">${project}</a>`], ['Takes', Plan.length(e.to - e.from)]])}</div>`;
   }
-  const firstOf = state => ({ 'A block open': '2.0', Conflict: '2.1' }[state] || '1.1');
+  const firstOf = state => ({ 'A block open': '2.0', 'A block you moved': '5.0', Travel: '1.2', Conflict: '2.1' }[state] || '1.1');
   const at = (days, key) => { const [d, i] = key.split('.').map(Number); return [days[d].events[i], days[d]]; };
 
-  const FOCUS = 'Focus: Northwind workshop, 4 h of 8 h. Contoso quote, 0 h of 3 h.';
+  /** What the pane holds in a state that isn't about one block. */
+  const PANES = { 'Just replanned': () => Plan.week.replanned(), 'Nothing planned': () => Plan.week.nothing() };
+  const paneFor = (days, state) => (PANES[state] ? PANES[state]() : block(...at(days, firstOf(state))));
+  /** Replan is stopped while a calendar can't be read: planning fails closed. */
+  function tools(state) {
+    if (/next week/i.test(state)) return '';
+    const fresh = state === 'Nothing planned';
+    return `${fresh ? '' : Plan.week.leftButton}${fresh ? '' : `<button class="btn sm" data-replan ${state === "Can't read a calendar" ? 'disabled' : ''}>${icon('cal')}Replan</button>`}`;
+  }
+  /** The week's two tabs: its calendar and its objectives. */
+  const isList = state => state in Plan.objectives.STATES;
+  const tabs = state => { const next = /next week/i.test(state); return `<span class="seg"><button aria-pressed="${!isList(state)}" data-tabto="${next ? 'Next week' : 'Plan'}">Calendar</button><button aria-pressed="${isList(state)}" data-tabto="${next ? 'Objectives, next week' : 'Objectives'}">Objectives${next || /^(No|A new)/.test(state) ? '' : ` <span class="muted num">${Plan.objectives.count}</span>`}</button></span>`; };
   const LATER = 'Only appointments and what is due. The rest is planned in your weekly review.';
   function desktop(state) {
-    const days = daysFor(state), next = state === 'Next week';
-    const title = `<div class="p-titlebar"><h1>${next ? 'Next week' : 'This week'}</h1><p class="small muted grow">${next ? LATER : FOCUS}</p><span class="row"><button class="btn sm p-square" aria-label="Week before">${icon('left')}</button><button class="btn sm">Today</button><button class="btn sm p-square" aria-label="Week after">${icon('right')}</button></span></div>`;
-    const calendar = `<div class="p-calendar"><div class="p-grid p-heads"><div></div>${days.map(head).join('')}</div>${allDay(days)}<div class="p-grid">${Plan.hours(GRID)}${days.map((d, i) => Plan.column(d, GRID, i)).join('')}</div></div>`;
-    return `<div class="body full"><div class="p-split calendar"><div class="p-scroller">${title}${calendar}</div><div class="p-scroller p-pane">${NOTICES[state] || ''}<div class="p-main" data-detail>${block(...at(days, firstOf(state)))}</div></div></div></div>`;
+    const days = daysFor(state), next = /next week/i.test(state), first = Plan.objectives.STATES[state];
+    const title = `<div class="p-titlebar"><h1>${next ? 'Next week' : 'This week'}</h1>${tabs(state)}<span class="grow"></span><span class="row">${tools(state)}<button class="btn sm p-square" aria-label="Week before">${icon('left')}</button><button class="btn sm">Today</button><button class="btn sm p-square" aria-label="Week after">${icon('right')}</button></span></div>`;
+    if (isList(state)) return `<div class="body full"><div class="p-split timeline"><div class="p-scroller">${title}${Plan.objectives.body(state)}</div><div class="p-scroller p-pane"><div class="p-main" data-detail>${first ? Plan.objectives.pane(first) : ''}</div></div></div></div>`;
+    const calendar = `${next ? `<p class="small muted">${LATER}</p>` : ''}<div class="p-calendar"><div class="p-grid p-heads"><div></div>${days.map(head).join('')}</div>${allDay(days)}<div class="p-grid">${Plan.hours(GRID)}${days.map((d, i) => Plan.column(d, GRID, i)).join('')}</div></div>`;
+    return `<div class="body full"><div class="p-split calendar"><div class="p-scroller">${title}${calendar}</div><div class="p-scroller p-pane">${NOTICES[state] || ''}<div class="p-main" data-detail>${paneFor(days, state)}</div></div></div></div>`;
   }
   function phone(state) {
-    const days = daysFor(state), i = { 'A block open': 2, Conflict: 2 }[state] ?? 1, d = days[i], open = state === 'A block open';
+    const days = daysFor(state), i = { 'A block open': 2, Conflict: 2, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'A block you moved', 'Travel'].includes(state);
+    if (PANES[state]) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
+    if (state === 'An objective open') return `<button class="p-crumb small" data-tabto="Objectives">${icon('left')}Objectives</button><div class="p-main" data-detail>${Plan.objectives.pane(Plan.objectives.STATES[state])}</div>`;
+    if (isList(state)) return `<div class="p-titlebar"><h1 class="grow">${/next/.test(state) ? 'Next week' : 'This week'}</h1></div>${tabs(state)}<div class="col" data-phonelist>${Plan.objectives.body(state, true)}</div>`;
     const strip = days.map((x, n) => `<button aria-pressed="${n === i}" aria-label="${x.day} ${x.date}"><span>${x.day[0]}</span><b class="num">${x.date}</b><i class="${x.off ? 'off-mark' : x.trip ? 'trip-mark' : ''}"></i></button>`).join('');
-    return `<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div><div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? block(...at(days, '2.0')) : ''}</div>`;
+    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div><div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
   }
 
   function ready(root, state) {
     const days = daysFor(state), pick = (frame, key) => frame.querySelectorAll('[data-block]').forEach(e => e.classList.toggle('open', e.dataset.block === key));
-    pick(root.querySelector('.app'), firstOf(state));
-    if (state === 'A block open') pick(root.querySelector('.phone'), '2.0');
+    if (!PANES[state] && !isList(state)) root.querySelectorAll('.app, .phone').forEach(frame => { if (frame.matches('.app') || !frame.querySelector('[data-detail]').hidden) pick(frame, firstOf(state)); });
+    const mark = name => root.querySelectorAll('.app [data-objective]').forEach(r => r.toggleAttribute('data-current', r.dataset.objective === name));
+    if (isList(state)) mark(Plan.objectives.STATES[state]);
     root.onclick = event => {
+      const pane = html => { const box = event.target.closest('.app, .phone').querySelector('[data-detail]'); box.hidden = false; box.innerHTML = html; };
+      const unpin = event.target.closest('[data-unpin]');
+      if (unpin) { root.querySelectorAll('.p-event .icon-tack').forEach(i => i.remove()); unpin.remove(); return; }
+      if (Plan.week.click(event, pane)) return;
+      const goal = event.target.closest('[data-objective]');
+      if (goal && !event.target.closest('.check')) {
+        const list = goal.closest('[data-phonelist]'), html = Plan.objectives.pane(goal.dataset.objective);
+        if (list) list.innerHTML = `<button class="p-crumb small" data-tabto="${state}">${icon('left')}Objectives</button><div class="p-main">${html}</div>`;
+        else { mark(goal.dataset.objective); pane(html); }
+      }
       const hit = event.target.closest('[data-block]');
       if (!hit) return;
       const frame = hit.closest('.app, .phone'), detail = frame.querySelector('[data-detail]');
@@ -108,7 +136,7 @@
 
   screen({
     id: 'week', group: 'Plan', name: 'Week', tab: 'Week',
-    note: 'Your calendars and the blocks I placed around them. Pick a block to see why it is there and move it in one tap.',
-    states: ['Plan', 'A block open', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
+    note: 'Your calendars and the blocks I placed around them, and beside them what you want done this week. Pick a block to see why it is there. Move what you like, then replan: what you moved stays where you put it.',
+    states: ['Plan', 'A block open', 'A block you moved', 'Just replanned', 'Objectives', 'An objective open', 'Adding an objective', 'Objectives, next week', 'No objectives yet', 'A new week', 'Travel', 'Nothing planned', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
   });
 })();

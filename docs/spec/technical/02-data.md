@@ -28,7 +28,8 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `labels`, `item_labels` | life areas. A label is in use, suggested or declined; its name is unique per user, ignoring case |
 | `item_windows` | per-item window overrides (inheritance resolved in §3.6) |
 | `places` | where an item happens, pointed to by `place_id`: name, address, position when known, and where it came from (typed, home, a contact, Google) |
-| `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google calendar and event ids, solver run that placed it |
+| `week_objectives` | the items chosen for a week: `item_id`, `week` (§3.5) |
+| `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google calendar and event ids, solver run that placed it, whether you pinned it (§3.6) |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
 
@@ -70,7 +71,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - `trust_rules`: connection × action × space → ask / tell / silent, with its ceiling. The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later.
 - `agreement_docs` with revisions ("how to work with me", method, optional soul file), each with a size cap, and `agreement_fields` (structured fields extracted from them, which code acts on).
 - `settings`: instance settings including update mode, notification cap, your name, home place, home time zone, locale last reported by the app, an optional region override for formats, keyboard shortcuts, whether keys show on buttons, and whether the theme is on (§1.19).
-- Windows, scheduling rules, rule strengths, focus, trips, time off and time-engine tables: §3.
+- Windows, scheduling rules, rule strengths, trips, time off and time-engine tables: §3.
 
 ### 2.7 Undo
 - One undo for anything recorded in a change set, including Jess's bulk adds ("added 8 tasks · undo") and plan changes.
