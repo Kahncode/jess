@@ -80,7 +80,7 @@ To give the vault a new key, for example if someone may have seen your kit:
 sudo jess rotate-key
 ```
 
-It encrypts every value again, which stops Jess's connections and keys for a few seconds, and prints the new kit. If it fails or is interrupted, everything still opens: run it again. It doesn't run beside an update, and after an interrupted one it asks you to run `sudo jess update` first. A copy of the vault made before opens only with the kit of its time, so keep the old kit as long as you keep such a backup.
+It encrypts every value again, which stops Jess's connections and keys for a few seconds, and prints the new kit. If it fails or is interrupted, everything still opens: run it again. It doesn't run beside an update, and after an interrupted one it asks you to run `sudo jess update` first, or `sudo jess go-back` after an interrupted [going back](#going-back-to-an-earlier-time). A copy of the vault made before opens only with the kit of its time, so keep the old kit as long as you keep such a backup.
 
 ## Without the vault
 
@@ -168,7 +168,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
 | `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
-| `vault/` | `jess:jess` | `700` | the vault's encrypted store, mounted into `secrets`, read-only into its one-shot `secrets-key`, and into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs (tech §6.1) |
+| `vault/` | `jess:jess` | `700` | the vault's encrypted store, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back` or `jess restore` brings backups back from the bucket (tech §6.1) |
 | `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |
 | `recovery-kit.txt` | `root:root` | `600` | written by `jess recovery-kit` and `jess rotate-key`: [the recovery kit](#the-recovery-kit) |
 | `/opt/jess/<version>/` | `root:root` | `755` | the host tools: `source/` and `venv/`; uv's Pythons in `/opt/jess/python/` |
@@ -197,7 +197,7 @@ The instance updates itself: `jess-update.timer` runs `jess update --scheduled` 
 
 - `sudo jess update` installs the newest signed release at once, with the same checks, without asking, a skipped version included. Only one update runs at a time.
 - `sudo jess update --check` runs the timer's check now and installs nothing: it looks for a newer release, pulls it and checks its signature, and in ask mode offers it on its card at once, so you can answer before the night. The next run of the timer installs it if you said yes.
-- `sudo jess status` shows the release that runs, the previous one, the pause, the last update and the recent events. Its exit code is `1` while a failed rollback leaves Jess stopped, and it then lists the recovery steps.
+- `sudo jess status` shows the release that runs, the previous one, the pause, the last update and the recent events. Its exit code is `1` while a failed rollback leaves Jess stopped, and it then lists the recovery steps; or while [going back to an earlier time](#going-back-to-an-earlier-time) isn't finished.
 - `sudo journalctl -t jess-update` shows every update, rollback, repair and failure.
 - After a failed rollback, fix what `jess status` and the journal show, then run `sudo jess update --rollback`.
 
@@ -215,7 +215,7 @@ An update also creates the folders and secrets the new release adds to [the list
 | `--root PATH` | Jess's folder, `/srv/jess` by default |
 | `--image REPOSITORY` | another registry's copy of the image, `ghcr.io/kahncode/jess` by default. Its signature must still be the release workflow's |
 
-Exit codes: `0` when Jess runs, its self-check passes and it printed a setup code; `1` when the installer stopped, saying why, the self-check found a failure, or no setup code could be made; `2` for a usage error.
+Exit codes: `0` when Jess runs, its self-check passes and it printed a setup code; `1` when the installer stopped, saying why, the self-check found a failure, or no setup code could be made; `2` for a usage error. `jess restore` has the same ones, but needs a setup code only when Jess's address changed.
 
 ## Secrets
 

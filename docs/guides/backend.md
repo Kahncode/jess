@@ -170,7 +170,7 @@ await asyncio.to_thread(DataRepo(root).commit, Area.SKILL, "add triage")  # "ski
 ```
 
 - A commit takes everything that changed in the area's folder; `within=("draft", "live")` limits it to those paths of the folder. With nothing changed there is no commit, and it returns `False`.
-- `go_back(at)` and `write_bundle(path)` work on the whole repository ([as built](../as-built/backend.md#data-repository)).
+- `save()`, `go_back(at)`, `return_to(commit)`, `write_bundle(path)` and `restore(bundle)` work on the whole repository ([as built](../as-built/backend.md#data-repository)).
 - A git command that fails raises `DataRepoError`: put back what the caller changed, or let it fail; never ignore it.
 
 ## Jobs
@@ -260,8 +260,7 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 
 - **One place each.** The worker's job fetch (`PausableJobManager` in `jess/jobs/queue.py`) finds no job while paused, and its loop over wakes claims none (`jess/worker/wakes.py`). `Database.transaction()` makes every transaction read-only while Jess is, so PostgreSQL refuses any write, from a route, a job or a job it queues, and the write raises `JessIsUpdatingError`, which the API answers with the `503`. A new route or job needs nothing of its own, unless it is outside the guard's write and changes something outside the database before it writes there: it first calls `refuse_while_read_only(session)`, as saving a secret's value does (`jess/api/secrets.py`).
 - **Exact switches.** Each fetch and each transaction holds an advisory lock shared; a change that tightens the pause takes it exclusively, so it waits for those under way, and everything after it sees the new state (`jess/db/pause.py`).
-- **Interrupting.** `POST /admin/interrupt`, only while paused, asks the worker to cancel each running job: its transaction rolls back and it ends `aborted`, which is Jess's "interrupted"; procrastinate never runs it again. A routine's run cut short this way is marked interrupted by the loop's next pass once the pause is lifted, and its wake is due again.
-- `GET /admin/drain-status` gives the state and how many jobs are running.
+- **Interrupting.** `POST /admin/interrupt`, only while paused, asks the worker to cancel each running job: its transaction rolls back and it ends `aborted`, which is Jess's "interrupted"; procrastinate never runs it again. A routine's run cut short this way is marked interrupted by the loop's next pass once the pause is lifted, and its wake is due again. `GET /admin/drain-status` gives the state and how many jobs are running.
 
 ## Health
 
@@ -272,14 +271,13 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 
 The `secrets` container is `jess_secrets/`; how its vault, key and service work: [as built](../as-built/backend.md#secrets). Its settings are its own (`jess_secrets/settings.py`, `jess_secrets/config/`): run it with `CONFIG_YAML_PATH` naming one of those files.
 
-- No route answers with a value, and no log line or error holds one: `tests/test_secrets_api.py` and `tests/test_secret_inventory.py` check it.
-- `jess` calls `secrets` through `jess/commands/secrets/client.py` only, with the types of `shared/secrets_contract.py`.
+- No route answers with a value, and no log line or error holds one: `tests/test_secrets_api.py` and `tests/test_secret_inventory.py` check it. `jess` calls `secrets` through `jess/commands/secrets/client.py` only, with the types of the contracts in `shared/`; what each refusal becomes is in `refusals.py` beside it.
 - A value reaches `secrets` only through a secure field. Its route, `POST /api/secure-fields/{token}`, is `@relayed` (`jess/api/guard.py`): the guard doesn't read its body, and it takes no idempotency key, because its path works once. Never mark another route with it, and never read that body in `jess`.
 - A change to a secret is recorded from its event (`jess/commands/secrets/recording.py`), never where the request is made: a new kind of event is added to the contract, to the vault's events and there.
-- A request of `jess` with a secret goes through `POST /forward`. Only it, the backup bucket's code (`jess_secrets/bucket.py`) and the heartbeat's (`jess_secrets/heartbeat.py`) decrypt one to use it (`Vault.use`). The bucket is reached only through `S3` in `jess_secrets/s3.py`, with calls every S3 provider has (D65): never name a provider or add its client there. Nothing may delete in it.
+- A request of `jess` with a secret goes through `POST /forward`. Only it, the backup bucket's code (`jess_secrets/bucket.py`) and the heartbeat's (`jess_secrets/heartbeat.py`) decrypt one to use it (`Vault.use`); `Vault.bucket` is for the `fetch` one-shot, never a route. The bucket is reached only through `S3` in `jess_secrets/s3.py`, with calls every S3 provider has (D65): never name a provider or add its client there. Nothing may delete in it.
 - **The code that adds a secret registers its test call**, once, at import: `register_test("openrouter", test)` (`jess/commands/secrets/reconnect.py`), one request through `SecretsClient.forward` that says whether the service takes the key. A secret tested before it is saved, as the bucket's and the heartbeat's are, only checks that `secrets` holds it. The reconnect checklist ticks a lost secret off with it, and never without one.
 - **What uses a secret waits for it:** a routine declares `needs=(needs_secret("openrouter", "the OpenRouter key"),)`, so it is blocked, saying so, while the secret is missing or not tested yet.
-- The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for root on the host (D62): never add a route that answers with either. What the kit holds changes only through `Vault`, which then makes a new version (`kit.changed`).
+- The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for root on the host (D62): never add a route that answers with either, nor one that calls `passkeys.expect`: only the host says which passkey may confirm going back to a time (D75). What the kit holds changes only through `Vault`, which then makes a new version (`kit.changed`).
 - A `Kind`'s value is part of what each secret is encrypted with: never rename one (`shared/secrets_contract.py`).
 
 ## Event loop and Windows
