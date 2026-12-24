@@ -1,6 +1,6 @@
 # Secrets and providers
 
-How code uses a secret, and how it reads your accounts. Part of the [backend conventions](backend.md).
+How code uses a secret, and how it reads and writes your accounts. Part of the [backend conventions](backend.md).
 
 ## Secrets
 
@@ -20,7 +20,7 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
 
 The rest of Jess reaches your accounts through its own typed interfaces (tech §5.1, D67; `jess/providers/`), never a provider's:
 
-- **An interface** (`calendars.py`) has Jess's own types and names nothing of a provider's. It gives the whole answer or raises a `ProviderError` (`problems.py`), one class for each way to fail: never part of a list, never a provider's words. The one other error is `TokenRefusedError` (`events.py`): nothing is wrong, read the calendar whole.
+- **An interface** (`calendars.py`) has Jess's own types and names nothing of a provider's. It gives the whole answer or raises a `ProviderError` (`problems.py`), one class for each way to fail: never part of a list, never a provider's words. Two other errors aren't the account's: `TokenRefusedError` (`events.py`), read the calendar whole; and `WriteError` (`writing.py`), a write that was refused, so nothing was written. After `UnreachableError`, a write may have been made: only reading the event tells.
 - **An adapter** (`google/`) is the only code that knows its provider's addresses, fields and errors. It gets a `Link` and calls nothing else. Only `registry.py` imports it: `uv run lint-imports` fails otherwise.
 - **To read an account**, go through `jess/commands/connections/`: `calendars_through(client, account)` gives the interface, and a `ProviderError` is recorded with `RecordProblem`, which marks the connection broken only for a problem that lasts.
 - **Your calendars' events** are read from Jess's copy, never from the provider. For planning, use `busy_time` of `jess/commands/calendars/busy.py` and nothing else: it syncs first, and refuses when a calendar can't be read. An event with `untrusted` set holds someone else's words (tech §1.3).
