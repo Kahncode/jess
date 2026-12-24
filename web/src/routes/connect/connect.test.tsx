@@ -49,7 +49,7 @@ const paths = ({ writes }: FakeConnections) => writes.map(([path]) => path);
 it("connects a work account from Settings, its secret through the secure field alone", async () => {
   const { google, queryClient } = openSettings("");
   fireEvent.click(await screen.findByRole("button", { name: "Add a connection" }));
-  fireEvent.click(await screen.findByRole("button", { name: /^Google/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^GoogleCalendars/ }));
   fireEvent.click(await screen.findByRole("button", { name: /^A work or school account/ }));
   // The space follows the kind, until you choose one
   expect(screen.getByRole("button", { name: "Work" })).toHaveAttribute("aria-pressed", "true");

@@ -17,7 +17,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jess.db.base import Base, user_id_column
 
 KINDS = (
-    "('oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'heartbeat_url', 'bucket_key', 'oauth_client')"
+    "('oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'heartbeat_url', 'bucket_key', 'oauth_client',"
+    " 'maps_key')"
 )
 SECRET_CHECKS = {
     "kind": f"kind IN {KINDS}",

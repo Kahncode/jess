@@ -1,5 +1,5 @@
 """
-A Google for tests, with invented accounts: its sign-in, its tokens, and the Calendar and People APIs.
+A Google for tests, with invented accounts: its sign-in, its tokens, the Calendar and People APIs, and Google Maps.
 
 Its first state is the recorded account (tests/recordings/google); a test sets the rest. It checks what Google checks
 (the client, the code, once, its PKCE verifier and its address, the permissions, the etags) and remembers every request.

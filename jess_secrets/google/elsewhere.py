@@ -10,6 +10,9 @@ from pydantic import HttpUrl
 
 from jess_secrets.google.allowlist import CALENDAR_HOST, PEOPLE_HOST
 from jess_secrets.google.oauth import TOKEN_HOST
+from shared.maps_contract import PLACES_HOST, ROUTES_HOST
+
+_HOSTS = (CALENDAR_HOST, PEOPLE_HOST, TOKEN_HOST, PLACES_HOST, ROUTES_HOST)
 
 
 class _Elsewhere(httpx2.AsyncHTTPTransport):
@@ -25,4 +28,4 @@ class _Elsewhere(httpx2.AsyncHTTPTransport):
 
 def answered_by(address: HttpUrl) -> dict[str, httpx2.AsyncBaseTransport]:
     """The client's `mounts` that send what is for Google to this address."""
-    return {f"all://{host}": _Elsewhere(address) for host in (CALENDAR_HOST, PEOPLE_HOST, TOKEN_HOST)}
+    return {f"all://{host}": _Elsewhere(address) for host in _HOSTS}

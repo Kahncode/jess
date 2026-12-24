@@ -224,7 +224,7 @@ export function Findings({ found }: { found: readonly Found[] }) {
   );
 }
 
-/** What the test found, check by check: a failure names the step that fixes it. */
+/** What the test found, check by check: a failure names the step that fixes it, once if it stopped several checks. */
 export function GuideResults<C extends string, P extends string>({
   test,
   results,
@@ -232,7 +232,11 @@ export function GuideResults<C extends string, P extends string>({
   test: GuideTest<C, P>;
   results: Results<C, P>;
 }) {
-  const found = (Object.keys(test.checks) as C[]).map((check) => {
+  const checks = Object.keys(test.checks) as C[];
+  const isRepeated = (check: C, i: number) =>
+    results[check] !== null && checks.findIndex((each) => results[each] === results[check]) < i;
+  const shown = checks.filter((check, i) => !isRepeated(check, i));
+  const found = shown.map((check) => {
     const problem = results[check];
     return {
       id: check,

@@ -47,7 +47,7 @@ class NewValue:
 
 @dataclass(frozen=True)
 class NewSetup:
-    """The backup bucket or the heartbeat's addresses: tested before it is saved, so no other field takes one."""
+    """The backup bucket, the heartbeat's addresses or the Maps key: tested before it is saved, so no other field takes one."""
 
     user: UUID
     kind: Kind
@@ -66,9 +66,9 @@ class NewClient:
 
 type Purpose = NewSecret | NewValue | NewSetup | NewClient
 
-# Each saved by its own setup alone, once it passed its test (`jess_secrets.bucket`, `jess_secrets.heartbeat`) or by
-# signing in (`jess_secrets.google.sign_ins`): never typed into another field
-OWN_SETUP = frozenset({Kind.BUCKET_KEY, Kind.HEARTBEAT_URL, Kind.OAUTH_CLIENT, Kind.OAUTH_TOKEN})
+# Each saved by its own setup alone, once it passed its test (`jess_secrets.bucket`, `jess_secrets.heartbeat`,
+# `jess_secrets.google.maps`) or by signing in (`jess_secrets.google.sign_ins`): never typed into another field
+OWN_SETUP = frozenset({Kind.BUCKET_KEY, Kind.HEARTBEAT_URL, Kind.MAPS_KEY, Kind.OAUTH_CLIENT, Kind.OAUTH_TOKEN})
 
 
 @dataclass(frozen=True)

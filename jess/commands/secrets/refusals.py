@@ -4,6 +4,7 @@ from typing import Any
 
 from jess.commands.layer import CommandError, NotFoundError
 from shared.heartbeat_contract import HeartbeatTest
+from shared.maps_contract import MapsKeyTest
 from shared.secrets_contract import BucketTest
 from shared.sign_in_contract import SignInRefusal
 
@@ -83,6 +84,20 @@ class HeartbeatRefusedError(CommandError):
 
     def __init__(self, test: HeartbeatTest) -> None:
         super().__init__("A test ping didn't arrive, so the addresses weren't saved")
+        self.test = test
+
+    def details(self) -> dict[str, Any]:
+        return {"test": self.test.model_dump(mode="json")}
+
+
+class MapsKeyRefusedError(CommandError):
+    """The Google Maps key failed its test (tech §5.1): `test` says what is missing, and it wasn't saved."""
+
+    status = 422
+    code = "maps_key_refused"
+
+    def __init__(self, test: MapsKeyTest) -> None:
+        super().__init__("The Google Maps key failed its test, so it wasn't saved")
         self.test = test
 
     def details(self) -> dict[str, Any]:

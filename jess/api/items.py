@@ -5,12 +5,12 @@ from http import HTTPStatus
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, Field, StringConstraints
 
 from jess.api.dependencies import Session
 from jess.api.written import Written
-from jess.commands import Actor, Command, execute
+from jess.commands import Actor, Command, CommandError, execute
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem, ItemChanges
 from jess.commands.items.common import Body, ItemView, Owner, Status
@@ -21,6 +21,11 @@ from jess.commands.items.log import EntryKind, EntryText, EventView, write_to_lo
 from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.structure import ChangeParent, MoveToSpace
 from jess.commands.items.waiting import SetAside, SetWaiting, What, Who
+from jess.commands.places.commands import NO_CONTROLS, Address, NewPlace, PlaceName, SetPlace, SourceRef
+from jess.commands.places.lookup import find_place, locate_home
+from jess.commands.places.views import PlaceSource
+from jess.commands.settings import read_settings
+from jess.providers.contacts import ADDRESS_LENGTH
 
 router = APIRouter(prefix="/items", tags=["items"])
 REFUSED: dict[int | str, dict[str, Any]] = {
@@ -65,6 +70,47 @@ class Parent(BaseModel):
 
 class SpaceMove(BaseModel):
     space_id: UUID
+
+
+class TypedPlace(BaseModel):
+    source: Literal[PlaceSource.TYPED]
+    address: Address
+
+
+class HomePlace(BaseModel):
+    """Your home address, from your settings."""
+
+    source: Literal[PlaceSource.HOME]
+
+
+class ContactPlace(BaseModel):
+    """A contact's address, as `GET /api/places/contacts` gave it: only now is it stored."""
+
+    source: Literal[PlaceSource.CONTACT]
+    ref: SourceRef
+    name: PlaceName
+    address: Address
+
+
+class GooglePlace(BaseModel):
+    """A suggestion of `GET /api/places/found`, with the `lookup` it came from, which this ends."""
+
+    source: Literal[PlaceSource.GOOGLE]
+    ref: SourceRef
+    name: PlaceName
+    # Empty for a town: its name says it all. Kept when Google Maps can't give the whole one
+    address: Annotated[str, StringConstraints(max_length=ADDRESS_LENGTH, pattern=NO_CONTROLS)]
+    lookup: UUID
+
+
+ChosenPlace = Annotated[TypedPlace | HomePlace | ContactPlace | GooglePlace, Field(discriminator="source")]
+
+
+class NoHomeError(CommandError):
+    code = "no_home"
+
+    def __init__(self) -> None:
+        super().__init__("Your settings have no home address")
 
 
 class LogEntry(BaseModel):
@@ -159,6 +205,35 @@ async def change_parent(session: Session, item_id: UUID, body: Parent) -> Writte
 async def move_to_space(session: Session, item_id: UUID, body: SpaceMove) -> Written[ItemView]:
     """Moves the item out of its parent, if it has one, in the same change set."""
     return await run(session, MoveToSpace(item_id=item_id, space_id=body.space_id))
+
+
+@router.put("/{item_id}/place", responses=REFUSED)
+async def set_place(request: Request, session: Session, item_id: UUID, body: ChosenPlace) -> Written[ItemView]:
+    """Where the item happens. One of your places by its id, or none: change its `place_id`."""
+    return await run(session, SetPlace(item_id=item_id, place=await _new_place(request, session, body)))
+
+
+async def _new_place(request: Request, session: Session, chosen: ChosenPlace) -> NewPlace:
+    client, home = request.app.state.secrets, request.app.state.home
+    match chosen:
+        case TypedPlace():
+            return NewPlace(source=chosen.source, address=chosen.address)
+        case ContactPlace():
+            return NewPlace(source=chosen.source, address=chosen.address, name=chosen.name, source_ref=chosen.ref)
+        case HomePlace():
+            address = (await read_settings(session)).home_place
+            if address is None:
+                raise NoHomeError
+            position = await locate_home(session, client, home, address)
+            place = NewPlace(source=chosen.source, address=address)
+        case GooglePlace():
+            found = await find_place(session, client, chosen.ref, chosen.lookup)
+            address = found.address if found else chosen.address.strip() or chosen.name
+            position = found.position if found else None
+            place = NewPlace(source=chosen.source, address=address, name=chosen.name, source_ref=chosen.ref)
+    if position is None:
+        return place
+    return place.model_copy(update={"latitude": position.latitude, "longitude": position.longitude})
 
 
 @router.post("/{item_id}/log", responses=REFUSED)

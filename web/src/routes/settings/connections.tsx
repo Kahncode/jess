@@ -1,6 +1,7 @@
 // Settings, Connections (setup-connections.js): the list (connections-list.tsx) beside the account or the secret open.
 // Connecting an account takes the page's place (connect-page.tsx); so do an account signed in to again (account-back.tsx),
-// one about to be removed (account-remove.tsx), and the checklist after a restore without the vault (reconnect.tsx).
+// one about to be removed (account-remove.tsx), the Google Maps key's setup (maps-key.tsx), and the checklist after a
+// restore without the vault (reconnect.tsx).
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -15,7 +16,7 @@ import {
   settingUp,
   signInText,
 } from "@/routes/connect/data";
-import { NEW_GOOGLE } from "@/routes/connect/search";
+import { MAPS_KEY, NEW_GOOGLE } from "@/routes/connect/search";
 import { ReconnectedPage } from "@/routes/settings/account-back";
 import { AccountPane, AddPane } from "@/routes/settings/account-pane";
 import { RemovePage } from "@/routes/settings/account-remove";
@@ -27,6 +28,7 @@ import {
   secretsQuery,
 } from "@/routes/settings/connections-data";
 import { Accounts, SecretList } from "@/routes/settings/connections-list";
+import { MapsKeyPage } from "@/routes/settings/maps-key";
 import { ReconnectPage } from "@/routes/settings/reconnect";
 import { SecretPane } from "@/routes/settings/secret-pane";
 import type { SettingsSearch } from "@/shell/settings-routes";
@@ -99,6 +101,9 @@ function OpenPane({
       <AddPane
         onGoogle={() => {
           show({ open: NEW_GOOGLE });
+        }}
+        onMaps={() => {
+          show({ open: MAPS_KEY });
         }}
       />
     );
@@ -196,6 +201,15 @@ function Page({ held, search, show }: Address & { held: Held }) {
     );
   const connecting = settingUp(search, connections);
   if (connecting) return <ConnectPage connecting={connecting} onShow={show} />;
+  if (search.open === MAPS_KEY)
+    return (
+      <MapsKeyPage
+        onBack={done}
+        onDone={(id) => {
+          show({ open: id });
+        }}
+      />
+    );
   // Unless a sign-in just came back, refused: the account says why
   if (secrets.some(isWaiting) && !search.sign_in) return <ReconnectPage secrets={[...secrets]} />;
   return <Panes held={held} search={search} show={show} />;

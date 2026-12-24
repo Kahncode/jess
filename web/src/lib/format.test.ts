@@ -55,6 +55,17 @@ describe("the formatter", () => {
     expect([format.hour(9), format.hour(21)].map(plain)).toEqual([morning, evening]);
   });
 
+  it("gives a distance no more exactly than it is worth", () => {
+    const format = new Formatter("en-GB", ZONE);
+    expect([412, 980, 1430, 6000, 12_345].map((far) => plain(format.distance(far)))).toEqual([
+      "400 m",
+      "1 km",
+      "1.4 km",
+      "6 km",
+      "12 km",
+    ]);
+  });
+
   it("follows the browser's language, or the region set in Settings", () => {
     vi.stubGlobal("navigator", { language: "fr-FR" });
     expect([formatLocale(null), formatLocale("US")]).toEqual(["fr-FR", "en-US"]);

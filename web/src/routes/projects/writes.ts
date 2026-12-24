@@ -6,6 +6,7 @@ import { useMemo } from "react";
 
 import { api, ApiError, type Schemas } from "@/api/client";
 import { type Call, useWrite, type Written } from "@/shell/undo-context";
+import type { Choice } from "./places";
 
 export type NewItem = Schemas["NewItem"];
 export type Changes = Schemas["ItemChanges"];
@@ -44,6 +45,15 @@ function contentWrites(send: Send) {
           body: { parent_id: parentId },
           ...init,
         }),
+      ),
+    /** Where it happens, by the name shown; none when it is removed. */
+    place: (id: string, choice: Choice, name: string) =>
+      send(
+        (init) =>
+          "place_id" in choice
+            ? api.PATCH("/api/items/{item_id}", { ...path(id), body: choice, ...init })
+            : api.PUT("/api/items/{item_id}/place", { ...path(id), body: choice, ...init }),
+        () => (name ? `Where: ${name}` : "Removed the place"),
       ),
     space: (id: string, spaceId: string) =>
       send((init) =>

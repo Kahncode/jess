@@ -27,6 +27,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `measures`, `measure_readings` | KPI, target, method; history of values |
 | `labels`, `item_labels` | life areas. A label is in use, suggested or declined; its name is unique per user, ignoring case |
 | `item_windows` | per-item window overrides (inheritance resolved in §3.6) |
+| `places` | where an item happens, pointed to by `place_id`: name, address, position when known, and where it came from (typed, home, a contact, Google) |
 | `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google calendar and event ids, solver run that placed it |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |

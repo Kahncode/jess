@@ -24,6 +24,7 @@ from jess_secrets.settings import GoogleSettings, RelyingParty, SecretsSettings
 from jess_secrets.vault import Vault
 from shared.sign_in_contract import Provider, connection_name
 from tests.fake_google import CALENDAR_LIST, CLIENT, FakeGoogle
+from tests.fake_google.maps_api import MAPS_KEY
 from tests.fake_google.server import create_app as create_fake
 from tests.secrets_service import TOKEN
 
@@ -151,6 +152,43 @@ def test_contacts_are_read_from_a_sync_token_until_it_is_refused() -> None:
     google.account.expire_sync_tokens()
     refused = google.ask("GET", CONTACTS, params=asked | {"syncToken": whole["nextSyncToken"]})
     assert (refused.status_code, refused.json()["error"]["details"][0]["reason"]) == (400, "EXPIRED_SYNC_TOKEN")
+
+
+def test_contacts_are_searched_with_a_mask_and_only_once_warmed_up() -> None:
+    google = Caller("contacts.readonly")
+    google.account.put_contact("c1", {"names": [{"displayName": "Robin Example"}], "addresses": []})
+    search = "https://people.googleapis.com/v1/people:searchContacts"
+    asked = {"query": "exam", "readMask": "names"}
+
+    assert google.ask("GET", search, params={"query": "exam"}).status_code == 400
+    assert google.read(search, **asked) == {}
+    assert google.read(search, **asked | {"query": ""}) == {}
+    (found,) = google.read(search, **asked)["results"]
+    assert found["person"].keys() == {"resourceName", "names"}
+
+
+@pytest.mark.parametrize(
+    ("key", "fields", "reason"),
+    [
+        (None, "suggestions.placePrediction.placeId", "API_KEY_INVALID"),
+        ("another key", "suggestions.placePrediction.placeId", "API_KEY_INVALID"),
+        (MAPS_KEY, None, "FIELD_MASK_REQUIRED"),
+        (MAPS_KEY, "suggestions.placePrediction.placeId", None),
+    ],
+    ids=["no key", "wrong key", "no field mask", "both"],
+)
+def test_google_maps_needs_a_key_and_a_field_mask(key: str | None, fields: str | None, reason: str | None) -> None:
+    answered = FakeGoogle()(
+        httpx2.Request(
+            "POST",
+            "https://places.googleapis.com/v1/places:autocomplete",
+            params={"fields": fields} if fields else {},
+            headers={"X-Goog-Api-Key": key} if key else {},
+            json={"input": "garage"},
+        )
+    )
+    refused = answered.json().get("error", {"details": [{"reason": None}]})
+    assert (answered.status_code, refused["details"][0]["reason"]) == (400 if reason else 200, reason)
 
 
 def test_a_test_switches_off_one_api_one_calendar_or_one_sign_in() -> None:

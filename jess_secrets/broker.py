@@ -8,8 +8,8 @@ repeats it.
 
 A Google connection's secret is its sign-in, which never leaves for a request: an access token made from it does
 (`jess_secrets.google.access`), and only on a read its allowlist holds (`jess_secrets.google.allowlist`) or a write its
-rules let through (`jess_secrets.google.writes`). What the
-other connections' requests do (their tool, their effect) is checked from M8 on.
+rules let through (`jess_secrets.google.writes`). The Maps key goes as it is, on the requests listed for it alone
+(`jess_secrets.google.maps`). What the other connections' requests do (their tool, their effect) is checked from M8 on.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Mapping
@@ -20,7 +20,7 @@ import httpx2
 from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.errors import NoAnswerError, RefusedAddressError, RefusedHeaderError
-from jess_secrets.google import allowlist
+from jess_secrets.google import allowlist, maps
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.jess_calendar import JessCalendars
 from jess_secrets.google.writes import Ask, WriteRules, write_of
@@ -61,6 +61,11 @@ class Broker:
         url, host = address_of(request.url)
         if host not in secret.allowed_hosts:
             raise _refused(request, host)
+        if maps.is_maps(request.connection):
+            try:
+                return await self._send(maps.checked(request, url), url, host, secret.value)
+            except RefusedAddressError:
+                raise _refused(request, host) from None
         if not allowlist.is_google(request.connection):
             return await self._send(request, url, host, secret.value)
         if not allowlist.allows(request.method, url, request.headers, request.body):

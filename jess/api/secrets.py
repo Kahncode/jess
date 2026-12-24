@@ -31,6 +31,7 @@ from jess.db.database import Database
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user
 from shared.heartbeat_contract import HeartbeatTest
+from shared.maps_contract import MapsKeyTest
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     VALUE_MEDIA_TYPE,
@@ -94,14 +95,22 @@ class HeartbeatRefused(BaseModel):
     test: HeartbeatTest
 
 
+class MapsKeyRefused(BaseModel):
+    """The Google Maps key typed into its field failed its test: what is missing. It wasn't saved."""
+
+    error: Literal["maps_key_refused"]
+    detail: str
+    test: MapsKeyTest
+
+
 _TEST_FAILED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.UNPROCESSABLE_CONTENT: {
-        "model": BucketRefused | HeartbeatRefused,
-        "description": "Refused: `bucket_refused`, `heartbeat_refused`, or `invalid_value`, with no test",
+        "model": BucketRefused | HeartbeatRefused | MapsKeyRefused,
+        "description": "Refused: `bucket_refused`, `heartbeat_refused`, `maps_key_refused`, or `invalid_value`, with no test",
     }
 }
 # Tested before they are saved, so one that was lost is back at once
-_TESTED = frozenset({Kind.BUCKET_KEY, Kind.HEARTBEAT_URL})
+_TESTED = frozenset({Kind.BUCKET_KEY, Kind.HEARTBEAT_URL, Kind.MAPS_KEY})
 
 
 def _client(request: Request) -> SecretsClient:

@@ -15,6 +15,7 @@ from tests.fake_calendar_writes import FakeWrites
 from tests.fake_google.accounts import Account, recorded_calendars
 from tests.fake_google.answers import answer, recording
 from tests.fake_google.calendar_api import answer_calendar
+from tests.fake_google.maps_api import PLACES_HOST, ROUTES_HOST, FakeMaps
 from tests.fake_google.people_api import answer_people
 
 PROJECT = "123456789012"
@@ -64,6 +65,8 @@ class FakeGoogle:
     events: FakeCalendars = field(init=False)
     # The writes that came, and what a test makes happen around one
     writes: FakeWrites = field(init=False)
+    # Places and routes, which take a key and no sign-in
+    maps: FakeMaps = field(default_factory=FakeMaps)
     requests: list[httpx2.Request] = field(default_factory=list)
     # Every token and code there ever was
     given: list[str] = field(default_factory=list)
@@ -104,6 +107,8 @@ class FakeGoogle:
         self.requests.append(request)
         if str(request.url) == f"https://{TOKEN_HOST}/token":
             return self._token(dict(parse_qsl(request.content.decode())))
+        if request.url.host in {PLACES_HOST, ROUTES_HOST}:
+            return self.maps(request)
         return self._api(request) if request.url.host in _APIS else httpx2.Response(404)
 
     def _api(self, request: httpx2.Request) -> httpx2.Response:  # noqa: PLR0911 - one for each kind

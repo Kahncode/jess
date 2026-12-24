@@ -2,7 +2,7 @@
 // a provider's redirect brings (jess/api/oauth.py). A reload, or Back, shows the same thing.
 
 export interface ConnectSearch {
-  /** `google`: a new account. Or the id of the connection open. */
+  /** `google`: a new account; `maps-key`: the Google Maps key's setup. Or the id of the connection open. */
   open?: string;
   /** The connection that just signed in. */
   connected?: string;
@@ -14,6 +14,7 @@ export interface ConnectSearch {
 const NAMES = ["open", "connected", "sign_in", "connection"] as const;
 
 export const NEW_GOOGLE = "google";
+export const MAPS_KEY = "maps-key";
 
 /** What an address says of it. */
 export function connectSearch(search: Record<string, unknown>): ConnectSearch {
