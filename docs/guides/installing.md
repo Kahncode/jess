@@ -110,7 +110,7 @@ What you left stays on the server for 7 days, in `/srv/jess/updates/left/`, and 
 On the 1st of each month, the server restores the last backup of your bucket beside Jess, checks its rows against the database in use and that its vault opens, then deletes it. Settings, Backups shows the last test; a card in the Inbox says when one failed. It needs free disk space for twice the database.
 
 - `sudo jess restore --test` runs it now, once you fixed what failed, for example.
-- `sudo journalctl -t jess-restore-test` shows what each one did.
+- `sudo journalctl -t jess-restore-test` shows what each monthly one did. One you run by hand says it on the screen, and in the journal as `jess-update`.
 
 ## Restore on a new server
 

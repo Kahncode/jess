@@ -1,11 +1,11 @@
 # Updater
 
-What `jess update`, `jess go-back`, `jess status` and `jess layout` do today. The target: [tech §1.10, §1.14, §1.18](../spec/technical/01-backbone.md), [D40 and D41](../spec/decisions.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
+What `jess update`, `jess go-back`, `jess restore --test`, `jess status` and `jess layout` do today. The target: [tech §1.10, §1.14, §1.18](../spec/technical/01-backbone.md), [D40 and D41](../spec/decisions.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
 
 ## When it runs
 
 - `jess-update.service` runs `jess update --scheduled --root /srv/jess`, at every boot and from `jess-update.timer`: nightly by default, or every `JESS_UPDATE_EVERY` (`30m`, `2h`; 5 minutes at least) from `config/.env`. The installer writes and turns on both units; each run of `jess update` rewrites them when the setting changed ([timer.py](../../host/jess_host/update/timer.py)), and those of [going back to a time](#going-back-to-a-time) and of the [restore test](#the-restore-test) when they differ.
-- One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1. `jess rotate-key` and `jess new-vault` take the same lock ([backend](backend.md#secrets)); so does `jess go-back`, which waits for it.
+- One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1. `jess rotate-key` and `jess new-vault` take the same lock ([backend](backend.md#secrets)); so do `jess go-back` and `jess restore --test`, which wait for it.
 - Three ways to run it: by hand, `jess update` installs the newest release at once, without asking, a skipped version included; `--scheduled`, the timer's, follows the update mode set in Jess ([Asking first](#asking-first)); `--check` does what the timer would up to the install, offering the release in ask mode, and installs nothing. `--check` neither repairs the folders, recovers an update nor runs the self-check: while an update is under way it says so and exits 1.
 
 ## A run, in order
@@ -104,7 +104,7 @@ After each healthy update: the images of Jess's repository other than the curren
 ## Status and journal
 
 - `updates/state.json` (root's alone) holds the phase, the update under way, the releases, the failed and skipped ones, the results Jess hasn't had and the last 50 events. `status.json`, at the instance's root (`root:jess`, `640`), is the part that people read: the phase, the current and previous releases, the release being installed, the failed and skipped ones, the last update with its outcome (`updated`, `rolled_back`, `rollback_failed`, `stopped`) and reason, the recovery steps and the events (`update`, `rollback`, `repair`, `failure`, `info`).
-- Every line goes to the system journal as `jess-update`: through the service's output under systemd, with failures at the error priority, or through syslog when run by hand.
+- Every line goes to the system journal, failures at the error priority: under systemd through the service's output, as `jess-update`, `jess-go-back` or `jess-restore-test`; run by hand, through syslog, always as `jess-update`.
 - Neither holds a secret: the updater's token is read from its file for each call to the admin API and sent only as a header.
 - `jess status` shows the running release (from `config/.env` and the image's label), the previous one, the pause (from the admin API, or why it can't be read), the last update, the failed releases and the last 5 events; after a failed rollback, the recovery steps, with exit code 1.
 
