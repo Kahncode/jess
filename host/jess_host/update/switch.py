@@ -38,6 +38,7 @@ def switch(context: Context) -> int:
             context.record(Kind.INFO, f"For {attempt.target.version}: {line}")
         started = instance.now()
         instance.install_release(attempt.target)
+        instance.journal(f"Starting Jess {attempt.target.version} and checking it's healthy, which can take minutes")
         instance.start()
         health.check_release(instance, attempt.target.version, started, attempt.baseline)
     except UpdateError as error:

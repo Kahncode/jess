@@ -28,8 +28,8 @@ it("signs out another device at once, staying signed in here", async () => {
   });
   const { router } = renderAt("/settings/devices");
 
-  expect(await screen.findByText("Chrome on Windows, now")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Sign out A phone" }));
+  expect(await screen.findByText("This device, now")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out Safari on iPhone" }));
 
   await vi.waitFor(() => {
     expect(jess.writes).toEqual([["DELETE /api/devices/d2", undefined]]);

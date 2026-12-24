@@ -10,6 +10,8 @@ What `jess update`, `jess go-back`, `jess restore --test`, `jess status` and `je
 
 ## A run, in order
 
+Each slow step is announced before it starts, on the terminal and in the journal, so a run never sits silent.
+
 Every run, `--check` included, first finishes or returns from an interrupted [going back to a time](#going-back-to-a-time), unless an update is under way; while it can't, the run stops there and exits 1.
 
 1. **Repair the folders.** Each folder of the installer's layout gets back its owner, group and mode; each repair is recorded (tech §1.14). While a new release is in place but not yet confirmed (`switching`, `finishing`), it is that release's layout, applied as in step 8.

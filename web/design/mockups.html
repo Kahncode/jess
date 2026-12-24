@@ -645,6 +645,25 @@ a.btn { text-decoration: none; }
 .p-versions ins { text-decoration: none; background: var(--accent-soft); padding: 1px 4px; border-radius: var(--radius-mark); }
 .phone .p-versions { grid-template-columns: minmax(0, 1fr); }
 [data-addbox]:empty { display: none; }
+
+/* The week's objectives, and what didn't fit */
+.p-pane .p-main, .phone .p-main { grid-template-columns: minmax(0, 1fr); }
+.p-goalrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) 116px 88px 84px; gap: 12px; align-items: center; font-size: 14px; line-height: 20px; }
+.p-goalrow .name { font-size: 16px; line-height: 24px; }
+.p-goalrow.p-columns { padding-inline: 8px; margin-inline: -8px 0; }
+.p-goalrow > span { white-space: nowrap; }
+.p-goalrow > span:nth-child(2) { white-space: normal; }
+.p-goalrow > span:last-child { text-align: right; }
+.item.p-goalrow { cursor: pointer; margin-left: -8px; padding: 6px 8px; border-radius: var(--radius); }
+.item.p-goalrow:hover { background: color-mix(in oklab, var(--paper-sunken) 60%, transparent); }
+.item.p-goalrow[data-current] { background: var(--accent-soft); border-color: transparent; }
+.p-addgoal { position: relative; }
+.p-matches { top: 48px; left: 0; min-width: 320px; }
+.p-matches a { align-items: flex-start; }
+section > h2.label { margin: 0 0 4px; font: 500 14px/20px var(--font-body); }
+.p-left-out { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.p-left-out:first-child { border-top: 0; padding-top: 0; }
+.phone .p-sheet { max-height: 460px; overflow: auto; }
 /* Plan: week, projects, timeline, item page, time off. */
 .p-titlebar { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .btn.p-square { width: var(--control); padding: 0; }
@@ -944,7 +963,7 @@ const ACTION_ICONS = [
   [/^send/i, 'plane'], [/^(wait|later|another time|not yet|not now)/i, 'clock'], [/^remind/i, 'bell'], [/^(ask me again|keep telling|keep asking|repeat)/i, 'repeat'],
   [/^(skip)/i, 'skip'], [/^pause/i, 'pause'], [/^stop/i, 'close'], [/^(resume|start|run|unfreeze|try|test)/i, 'run'], [/^freeze/i, 'lock'],
   [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|set it up|replace|enter the key)/i, 'plug'], [/^create a passkey/i, 'key'],
-  [/^(move|plan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'], [/^install/i, 'install'],
+  [/^(move|plan|replan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'], [/^install/i, 'install'],
   [/^(add|new)/i, 'plus'], [/^(talk|ask)/i, 'chat'], [/^(give it to|prepare)/i, 'right'], [/^(i'll do it)/i, 'user'], [/^less of/i, 'down'],
   [/^continue/i, 'right'], [/^clear/i, 'close'], [/^sort/i, 'list'], [/^choose/i, 'file'],
   [/^(done|keep|use|yes|confirm|accept|allow|save|just do it|check|tell me)/i, 'check'],
@@ -1622,6 +1641,21 @@ DAILY.INBOX = (() => {
 })();
 </script>
 <script>
+// Every day: what planning puts in the Inbox. Only what would miss its due date: the rest stays in the Week's own list.
+(() => {
+  const { question, facts } = DAILY;
+  const { MOMENTS, LINES } = DAILY.INBOX;
+  const part = (title, html) => `<section class="d-sec"><h3>${title}</h3>${html}</section>`;
+  const task = facts([['Due', 'Mon 21/12'], ['Takes', '1 h'], ['After', 'Write the quote, Thu 10:30'], ['Project', 'Contoso quote'], ['Can happen', 'Work hours']]);
+  MOMENTS["A task that doesn't fit"] = {
+    key: 'nofit', group: 'Today', ic: 'cal', title: '"Check the numbers" doesn\'t fit before Monday', gist: 'Fits only outside work hours', right: 'Thu 18:00', soon: true,
+    main: question({ q: '"Check the numbers together" doesn\'t fit before Monday', why: 'It comes after the quote, and the only time left is Thursday 18:30. That breaks your rule "Work stays in work hours".', options: ['Allow Thursday 18:30, this once', 'Do it late, next week', 'Drop it'], by: 'Decide by Thu 17/12 18:00' }),
+    context: part('The task', task) + part('Why it is full', '<p data-from="fixed">Thursday has 40 min left after the quote, and you are off on Friday.</p>'),
+  };
+  Object.assign(LINES, { 'Allow Thursday 18:30, this once': ['Planned Thu 18:30'], 'Do it late, next week': ['Moved to next week'] });
+})();
+</script>
+<script>
 // Every day: what backups put in the Inbox. The recovery kit not saved yet, backups to the bucket failing, and the bucket near
 // the limit you set (tech §2.8). Each is the first entry of its own state.
 (() => {
@@ -1932,7 +1966,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'After an answer', 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -2363,13 +2397,13 @@ const Plan = (() => {
   const length = h => { const m = Math.round(h * 60), hours = Math.floor(m / 60); return hours ? `${hours} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`; };
   const COLORS = { work: '#039be5', home: '#0b8043', family: '#8e24aa', client: '#f4511e' };
 
-  /** One event: { kind: google | jess | travel | held | ghost | fixed, from, to, name, calendar, done, open, fresh }. */
+  /** One event: { kind: google | jess | travel | held | ghost | fixed, from, to, name, calendar, done, open, fresh, pinned }. */
   function event(e, { start, scale }, key) {
     const height = Math.max((e.to - e.from) * scale - 2, 18), one = height < 34;
     const classes = ['p-event', e.kind, one ? 'one' : height < 58 ? 'mid' : '', e.done ? 'done' : '', e.open ? 'open' : '', e.kind === 'travel' ? 'hatch' : ''].join(' ');
     const time = height < 42 ? '' : `<span class="p-time num">${clock(e.from)} to ${clock(e.to)}</span>`;
     const style = `top:${(e.from - start) * scale}px;height:${height}px;${e.calendar ? `--calendar:${COLORS[e.calendar]}` : ''}`;
-    return `<div class="${classes}" ${key ? `data-block="${key}"` : ''} style="${style}" title="${e.name}, ${clock(e.from)} to ${clock(e.to)}"><span class="p-name">${e.done ? icon('check') : ''}${e.name}</span>${time}</div>`;
+    return `<div class="${classes}" ${key ? `data-block="${key}"` : ''} style="${style}" title="${e.name}, ${clock(e.from)} to ${clock(e.to)}"><span class="p-name">${e.done ? icon('check') : ''}${e.pinned ? icon('tack').replace('"icon"', '"icon icon-tack"') : ''}${e.name}</span>${time}</div>`;
   }
 
   /** One day column: bands behind, events on top, the now line last. */
@@ -2473,7 +2507,7 @@ const Plan = (() => {
     { name: 'Northwind workshop', due: 'Due 14/01/27', done: 3, total: 9, left: '14 h left', tasks: [
       t('Find three examples', 'Jess', 'Working now'), t('Slides, first pass', 'You', 'Wed 16/12 09:00', '17/12', '2 h 30'), t('Slides, second pass', 'You', 'Thu 17/12 13:30', '05/01', '2 h'), t('Book the room', 'Northwind', 'Chase Fri 18/12'), t('Invite the last guests', 'You', 'No time yet', '04/01', '20 min'), t('Run-through', 'You', 'Tue 05/01 09:00', '11/01', '1 h 30')] },
     { name: 'Contoso quote', due: 'Due 22/12', done: 1, total: 4, left: '4 h left', tasks: [
-      t('Write the quote', 'You', 'Thu 17/12 10:30', '18/12', '1 h 30'), t('Invoice for November', 'Marta', 'Chase Thu 17/12'), t('Check the numbers together', 'Together', 'No time yet', '21/12', '30 min')] },
+      t('Write the quote', 'You', 'Thu 17/12 10:30', '18/12', '1 h 30'), t('Invoice for November', 'Marta', 'Chase Thu 17/12'), t('Check the numbers together', 'Together', 'No time yet', '21/12', '1 h')] },
     { name: 'Northwind pricing page', done: 5, total: 6, left: '45 min left', tasks: [t('Review the pricing page', 'You', 'Today 11:00', '', '45 min')] },
     { name: 'Home repairs', ongoing: '2 done this month', tasks: [
       t('Compare boiler quotes', 'You', 'Sat 19/12 10:00', '', '45 min'), t('Boiler access', 'Mr. Brandt', 'Chase Fri 18/12'), t('Book the installer', 'You', 'Mon 04/01', '', '15 min'), t('Fix the kitchen drawer', 'You', 'No time yet', '', '30 min')] },
@@ -2501,8 +2535,8 @@ const Plan = (() => {
 // Plan: what opens on a page. The More menu, waiting on someone, notes that changed elsewhere, finishing a project.
 (() => {
   const MENU = {
-    task: [['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['bell', 'Remind me', 'remind'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
-    project: [['check', 'Finish the project', 'finish'], ['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    task: [['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['bell', 'Remind me', 'remind'], ['cal', 'Do it this week', 'this-week'], ['sliders', 'When it can happen', 'can-happen'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    project: [['check', 'Finish the project', 'finish'], ['cal', 'Do it this week', 'this-week'], ['sliders', 'When it can happen', 'can-happen'], ['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
     goal: [['check', 'Finish the goal'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
   };
   const field = (label, value, short) => `<label class="p-field ${short ? 'short' : ''}"><span class="label">${label}</span><span class="field"><input value="${value}"></span></label>`;
@@ -2622,6 +2656,39 @@ const Plan = (() => {
 })();
 </script>
 <script>
+// Plan: when a task or a project can happen. Your side (windows, days, a weekly limit) and theirs (opening hours).
+// A project hands its answer to its tasks; a task can differ. Everything set here is also listed in Schedule rules.
+(() => {
+  const toggle = (text, on) => `<button class="btn sm ${on ? 'p-on' : ''}" aria-pressed="${on}" onclick="this.classList.toggle('p-on'); this.setAttribute('aria-pressed', this.matches('.p-on'))">${text}</button>`;
+  const part = (label, html, note = '') => `<div class="p-field"><span class="label">${label}</span><div class="row">${html}</div>${note ? `<span class="small muted">${note}</span>` : ''}</div>`;
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], WINDOWS = ['Work', 'Deep work', 'Personal'];
+  const chips = (names, on) => names.map(n => toggle(n, on.includes(n))).join('');
+  const strict = on => part('How strict', J.seg(['Always', 'Ask me first', 'When possible'], on));
+  const end = '<div class="row"><button class="btn" data-more="can-happen-saved">Save</button><button class="btn" data-more="close">Leave it</button></div>';
+
+  const project = () => `<div class="card" data-from="fixed"><h3>When can Contoso quote happen?</h3>${part('In your windows', chips(WINDOWS, ['Work']))}${part('On', chips(DAYS, ['Tue', 'Wed', 'Thu']))}
+    ${part('At most', `<button class="btn sm num">16 h a week${icon('down')}</button>`)}${strict('Ask me first')}<p class="small muted">Its tasks follow this. This and all your other rules are in <button class="d-link" data-go="settings:Schedule rules">Schedule rules</button>.</p>${end}</div>`;
+  const task = () => `<div class="card" data-from="fixed"><h3>When can it happen?</h3>${part('In your windows', chips(WINDOWS, ['Work', 'Personal']), 'From your Personal space. Change it for this task only.')}
+    ${part('They are open', `<button class="btn sm num">Mon to Fri, 09:00 to 16:00${icon('down')}</button>`, 'Their hours, in their time zone.')}<p><b>So it can happen:</b> weekdays, 09:00 to 16:00.</p>${end}</div>`;
+  Plan.repeatForms['can-happen'] = it => (it.kind === 'project' ? project() : task());
+  Plan.repeatLines['can-happen-saved'] = 'Saved. It counts from your next replan';
+
+  Plan.repeatLines['this-week'] = "In this week's objectives. Its due date hasn't changed";
+
+  const base = Plan.items;
+  Plan.items = () => ({
+    ...base(),
+    'Contoso quote': {
+      kind: 'project', parent: 'Work', state: ['active', 'In progress'], owner: 'You',
+      facts: [['Due', '22/12/26'], ['This week', '0 h of 16 h at most'], ['Can happen', 'Tue to Thu, in work hours'], ['Priority', 'High']],
+      progress: { part: 25, text: '1 of 4 tasks done, 4 h left', note: 'Due in a week, with 1 day of room.' },
+      tasks: [['Write the quote', 'Thu 17/12 10:30'], ['Check the numbers together', 'No time yet']],
+      jess: { next: [['Thu 17/12', 'Chase Marta about the November invoice']] },
+    },
+  });
+})();
+</script>
+<script>
 // Plan: where a task happens. Places come from Google Maps when it has a key; without one, what you type is kept as it is.
 (() => {
   const found = [['Garage Example, Rue Haute 12', 'Car repair. 1.4 km from home'], ['Garage Example, Avenue du Parc 3', 'Car repair. 6 km from home']];
@@ -2732,8 +2799,8 @@ const Plan = (() => {
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change' };
-  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -3009,6 +3076,122 @@ const Plan = (() => {
 })();
 </script>
 <script>
+// Plan: the week's objectives, a tab beside the calendar. An objective is anything you want done this week: often one plain
+// task, sometimes a result with several tasks. It is the task itself, chosen for the week; its due date stays its own.
+Plan.objectives = (() => {
+  const task = (name, when, more) => ({ name, when, ...more });
+  const LEFT = 'left', DONE = 'done';
+  const THIS = [
+    task('Check the numbers together', "Didn't fit", { group: LEFT, parent: 'Contoso quote', due: 'Mon 21/12', soon: true, takes: '1 h' }),
+    task('Renew the passport', 'Needs a length', { group: LEFT, due: '28/02/27' }),
+    task('Call the bank about the rate', 'Today 14:30', { takes: '20 min' }),
+    task('Pick up the parcel', 'Today 17:11', { takes: '10 min', due: 'Fri 18/12' }),
+    task('Workshop slides ready to show', 'Wed 09:00', { parent: 'Northwind workshop', takes: '4 h of 8 h', due: '05/01/27', steps: [['Workshop notes', 'Mon 14/12', true], ['Draft the workshop outline', 'Today 09:00', true], ['Slides, first pass', 'Wed 09:00'], ['Slides, second pass', 'Thu 13:30']] }),
+    task('Write the quote', 'Thu 10:30', { parent: 'Contoso quote', takes: '1 h 30', due: 'Fri 18/12' }),
+    task('Packing list', 'Fri 19:00', { parent: 'Lisbon trip', takes: '20 min', due: 'Sun 20/12' }),
+    task('Compare boiler quotes', 'Sat 10:00', { parent: 'Home repairs', takes: '45 min' }),
+    task('Run 7 km once', 'Sat 15:00', { parent: 'Run 10 km by June', takes: '1 h' }),
+    task('Send the November invoice', 'Mon 14/12', { group: DONE, parent: 'Contoso quote', takes: '15 min' }),
+    task('Pricing page', 'Mon 14/12', { group: DONE, parent: 'Northwind pricing page', takes: '1 h 30' }),
+    task('Book the dentist', 'Today 09:10', { group: DONE, takes: '5 min' }),
+  ];
+  const NEXT = [
+    task('Contoso quote accepted', 'Not planned yet', { parent: 'Contoso quote', due: 'Tue 22/12', takes: '2 h' }), task('Ask Tom to water the plants', 'Not planned yet', { parent: 'Lisbon trip', takes: '5 min' }),
+    task('Book the installer', 'Not planned yet', { parent: 'Home repairs', takes: '15 min' }),
+  ];
+  const steps = o => (o.steps ? `${o.steps.filter(s => s[2]).length} of ${o.steps.length} tasks` : '');
+  const sub = o => [o.parent, steps(o)].filter(Boolean).join(', ');
+  const check = o => `<button class="check" aria-pressed="false" aria-label="Done: ${o.name}"></button>`;
+  const due = o => (o.due ? `${o.soon ? '<span class="dot soon"></span> ' : ''}${o.due}` : '');
+
+  const row = o => `<div class="item p-goalrow" data-objective="${o.name}">${o.group === DONE ? icon('check') : check(o)}<span><span class="name">${o.name}</span>${sub(o) ? `<br><span class="small muted">${sub(o)}</span>` : ''}</span><span class="num">${o.when}</span><span class="num muted">${due(o)}</span><span class="num muted">${o.takes || ''}</span></div>`;
+  const small = o => `<div class="item p-small" data-objective="${o.name}">${o.group === DONE ? icon('check') : check(o)}<span class="grow"><span class="name">${o.name}</span><br><span class="small muted num">${[o.when, steps(o), o.due && `due ${o.due}`].filter(Boolean).join(' · ')}</span></span></div>`;
+  const columns = '<div class="p-goalrow p-columns small muted"><span></span><span>Objective</span><span>Planned</span><span>Due</span><span>Takes</span></div>';
+  function groups(list, draw) {
+    const part = (title, on) => { const rows = list.filter(o => o.group === on); return rows.length ? `<section data-from="setup"><h2 class="label">${title}</h2><div class="items">${rows.map(draw).join('')}</div></section>` : ''; };
+    return part('Not planned yet', LEFT) + part(list === NEXT ? 'For next week' : 'To do', undefined) + part('Done', DONE);
+  }
+
+  /* Adding: what you type is searched in your open tasks first, so nothing is written twice. */
+  const FOUND = [['List what changed this year', 'Taxes 2026, due 31/05/27'], ['Ask the bank for the yearly statement', 'Taxes 2026, Jess does it']];
+  const matches = `<div class="popover p-matches">${FOUND.map(([n, s]) => `<a role="button" tabindex="0" data-tabto="Objectives">${icon('list')}<span>${n}<br><span class="small muted">${s}</span></span></a>`).join('')}<hr><a role="button" tabindex="0" data-tabto="Objectives">${icon('plus')}New task: "taxes"</a></div>`;
+  const add = (open, next) => `<form class="d-add p-addgoal" data-from="fixed"><div class="field"><input aria-label="Add an objective" placeholder="${next ? 'What for next week?' : 'What for this week?'}" value="${open ? 'taxes' : ''}"></div><button class="btn">${icon('plus')}Add</button>${open ? matches : ''}</form>`;
+  const empty = '<div class="p-empty"><h2>No objectives yet</h2><p class="muted">Pick what you want done by Sunday. I plan it before the rest. It can be one task or a whole project.</p></div>';
+
+  /* A new week: what wasn't done last week comes first, already ticked. Nothing is copied until you keep it. */
+  const CARRIED = [['Write the quote', 'Contoso quote, due Tue 22/12', '2nd week'], ['Compare boiler quotes', 'Home repairs', '4th week'], ['Renew the passport', 'Due 28/02/27', '2nd week']];
+  const tick = ([name, note, weeks]) => `<div class="item p-small"><button class="btn sm p-square p-on" aria-pressed="true" aria-label="Keep ${name}" onclick="this.classList.toggle('p-on'); this.innerHTML = this.matches('.p-on') ? icon('check') : ''; this.setAttribute('aria-pressed', this.matches('.p-on'))">${icon('check')}</button><span class="grow"><span class="name">${name}</span><br><span class="small muted">${note}</span></span><span class="small muted num">${weeks}</span></div>`;
+  const carried = `<div class="card" data-from="setup"><div><h2>Not done last week</h2><p class="muted">Still want these this week? I plan them first.</p></div><div class="items">${CARRIED.map(tick).join('')}</div><div class="row"><button class="btn primary" data-tabto="Objectives">Keep the ticked ones</button></div></div>`;
+
+  const listFor = state => (state === 'Objectives, next week' ? NEXT : ['No objectives yet', 'A new week'].includes(state) ? [] : THIS);
+  function body(state, phone) {
+    const list = listFor(state), next = list === NEXT;
+    const note = next ? 'I plan these on Friday at 16:00, when we do your weekly review.' : '';
+    return `${add(state === 'Adding an objective', next)}${note ? `<p class="small muted" data-from="fixed">${note}</p>` : ''}${state === 'A new week' ? carried : list.length ? (phone ? '' : columns) + groups(list, phone ? small : row) : empty}`;
+  }
+
+  const stepRow = ([name, right, done]) => `<div class="item p-small">${done ? icon('check') : check({ name })}<span class="grow"><span class="name">${name}</span></span><span class="small muted num">${right}</span></div>`;
+  /** One objective beside the list. A plain task and one with several tasks differ only in the list of tasks. */
+  function pane(name) {
+    const o = [...THIS, ...NEXT].find(x => x.name === name), link = o.parent && `<a href="#item">${o.parent}</a>`;
+    const facts = [['Planned', o.when], o.due && ['Due', o.due], o.takes && ['Takes', o.takes], link && ['Part of', link]].filter(Boolean);
+    const buttons = o.group === DONE ? '<a class="btn" href="#item">Open page</a>' : `<button class="btn primary">${icon('check')}Done</button><a class="btn" href="#item">Open page</a><button class="btn" data-tabto="Objectives">${icon('clock')}${NEXT.includes(o) ? 'Not next week' : 'Not this week'}</button>`;
+    const parts = o.steps ? `<div>${o.steps.map(stepRow).join('')}</div>` : '<p class="small muted">Only this one. Add tasks if it takes several steps.</p>';
+    const left = o.group === LEFT ? Plan.week.leftOne(o.name) : '';
+    return `<div><h2 class="p-panetitle">${o.name}</h2><p class="small muted">${NEXT.includes(o) ? 'Objective for next week' : 'Objective for this week'}</p></div><div class="row" data-from="fixed">${buttons}</div>${left}<div data-from="setup">${Plan.facts(facts)}</div>
+      ${o.group === DONE ? '' : `<section class="p-section" data-from="setup"><div class="row"><h3 class="grow">Tasks</h3><button class="btn sm">${icon('plus')}Add</button></div>${parts}</section>`}`;
+  }
+  const STATES = { Objectives: 'Workshop slides ready to show', 'An objective open': 'Call the bank about the rate', 'Adding an objective': 'Workshop slides ready to show', 'Objectives, next week': 'Contoso quote accepted', 'No objectives yet': '', 'A new week': '' };
+  const open = THIS.filter(o => o.group !== DONE).length;
+  return { STATES, body, pane, count: `${THIS.length - open} of ${THIS.length}` };
+})();
+</script>
+<script>
+// Plan: what the Week screen shows around its grid. What a replan did and what didn't fit, travel.
+addIcons('<symbol id="tack" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-4 5h12l-4-5V3M12 14v7"/></symbol>');
+Plan.week = (() => {
+  const section = (title, html, extra = '') => `<section class="p-section" data-from="setup"><div class="row"><h3 class="grow">${title}</h3>${extra}</div>${html}</section>`;
+  /* What didn't fit: the reason, and only the ways out that exist. Nothing is dropped without a tap. */
+  const LEFT = [
+    { name: 'Check the numbers together', facts: '1 h, due Mon 21/12', soon: true, why: 'It comes after the quote, and Thursday has 40 min left. Thursday 18:30 would do, but that breaks your rule "Work stays in work hours".', ways: ['Allow Thu 18:30', 'Move to next week', 'Drop it'] },
+    { name: 'List what changed this year', facts: '30 min, no due date', why: "Nothing depends on it, and I keep what's left of the week free for surprises.", ways: ['Move to next week', 'Drop it'] },
+    { name: 'Renew the passport', facts: 'No length yet', why: "I can't plan it until I know how long it takes.", ways: ['15 min', '45 min', '2 h'] },
+  ];
+  const leftRow = (l, i) => `<div class="p-left-out" data-left="${i}"><div class="row"><b class="grow">${l.name}</b><span class="small num ${l.soon ? '' : 'muted'}">${l.soon ? '<span class="dot soon"></span> ' : ''}${l.facts}</span></div><p class="small">${l.why}</p><div class="row">${l.ways.map(w => `<button class="btn sm num" data-way="${w}">${w}</button>`).join('')}</div></div>`;
+  const leftList = () => section(`${LEFT.length} didn't fit`, `<div>${LEFT.map(leftRow).join('')}</div>`);
+  const SAID = { 'Allow Thu 18:30': 'Planned Thu 18:30, this once', 'Move to next week': 'Moved to next week', 'Drop it': 'Dropped' };
+  const settled = (i, way) => `<div class="p-next"><span>${LEFT[i].name}<br><span class="small muted">${SAID[way] || `Takes ${way}. Planned Wed 14:15`}</span></span><button class="btn sm" data-unsettle="${i}">Undo</button></div>`;
+  /** The same reason and ways out, on the objective's own pane. */
+  const leftOne = name => { const i = LEFT.findIndex(l => l.name === name); return `<div class="card" data-left="${i}"><p>${LEFT[i].why}</p><div class="row">${LEFT[i].ways.map(w => `<button class="btn sm num" data-way="${w}">${w}</button>`).join('')}</div></div>`; };
+  const leftButton = `<button class="btn sm" data-leftlist>${icon('list')}${LEFT.length} didn't fit</button>`;
+
+  const replanned = () => `<div><h2 class="p-panetitle">Your week is planned</h2><p class="muted num">Today 10:40</p></div>
+    <p data-from="fixed">I moved 3 blocks and added 2. You had put <b>Compare boiler quotes</b> on Saturday yourself, so I left it there.</p>
+    <div class="row" data-from="fixed"><button class="btn" data-pane-home>Undo the plan</button><button class="btn">Talk it over</button></div>
+    ${section('What moved', `<div>${[['Slides, second pass', 'Wed 14:00', 'Thu 13:30'], ['Contoso quote', 'Thu 14:00', 'Thu 10:30'], ['Call the bank', 'Tue 16:00', 'Tue 14:30']].map(([n, was, now]) => `<div class="p-line"><span class="grow">${n}</span><span class="small num"><s class="muted">${was}</s> ${now}</span></div>`).join('')}</div>`)}${leftList()}`;
+  const nothing = () => `<div><h2 class="p-panetitle">Nothing is planned yet</h2><p class="muted">Your appointments are here. 14 tasks are waiting for a time.</p></div><div class="row" data-from="fixed"><button class="btn primary" data-replan>Plan my week</button></div><p class="small muted">Pick your <button class="d-link" data-tabto="No objectives yet">objectives</button> first, and I plan them before the rest.</p>`;
+
+  /* Travel: the mode is yours to change for one trip. */
+  const MODES = [['Bike', '15 min, and 5 to park'], ['Public transport', '25 min, leaves 12:05'], ['Taxi', '10 min, and 10 to be picked up'], ['On foot', '45 min']];
+  const travel = () => `<section class="p-section" data-from="fixed"><h3>How</h3><div class="opts">${MODES.map(([name, note], i) => `<button class="opt" aria-pressed="${i === 0}"><i></i><span>${name}<br><span class="small muted num">${note}</span></span></button>`).join('')}</div></section>
+    <div data-from="setup">${Plan.facts([['For', 'Lunch with Tom'], ['From', 'Home'], ['To', 'Café on the square']])}</div><p class="small muted" data-from="fixed">In your main calendar as busy. It moves with the lunch. Which one I pick first is in <button class="d-link" data-go="settings:Schedule rules">Schedule rules</button>.</p>`;
+
+  /** Clicks in the pane that aren't about a block. `pane` draws HTML in the frame's pane. Returns true when it was one. */
+  function click(event, pane) {
+    const hit = name => event.target.closest(`[data-${name}]`), way = hit('way'), undo = hit('unsettle'), tab = hit('tabto');
+    if (hit('replan')) show('week', 'Just replanned');
+    else if (tab) show('week', tab.dataset.tabto);
+    else if (hit('leftlist')) pane(leftList());
+    else if (way) { const row = way.closest('[data-left]'); row.outerHTML = settled(Number(row.dataset.left), way.dataset.way); }
+    else if (undo) undo.closest('.p-next').outerHTML = leftRow(LEFT[undo.dataset.unsettle], undo.dataset.unsettle);
+    else if (hit('pane-home')) show('week');
+    else return false;
+    return true;
+  }
+  return { replanned, nothing, travel, leftButton, leftOne, click };
+})();
+</script>
+<script>
 // Plan: the week beside the block you picked, and one day of it on the phone.
 (() => {
   const GRID = { start: 8, end: 20, scale: 45 }, PHONE = { start: 8, end: 20, scale: 54 };
@@ -3024,7 +3207,7 @@ const Plan = (() => {
     { day: 'Wed', date: '16', windows: MORNING, spare: '2 h', events: [j(9, 11.5, 'Slides, first pass'), g(13, 14, 'Design review', 'work'), g(15, 16.5, 'School play', 'family'), j(17, 17.5, 'Session with Jess')] },
     { day: 'Thu', date: '17', spare: '40 min', events: [g(9, 10, 'Contoso kickoff', 'client'), j(10.5, 12, 'Contoso quote'), j(13.5, 15.5, 'Slides, second pass'), held] },
     { day: 'Fri', date: '18', off: 'Time off', blocked: [[8, 19]], events: [j(19, 19.5, 'Packing list')] },
-    { day: 'Sat', date: '19', weekend: true, events: [j(10, 10.75, 'Compare boiler quotes'), g(18, 20, 'Party at Tom&#39;s', 'home')] },
+    { day: 'Sat', date: '19', weekend: true, events: [j(10, 10.75, 'Compare boiler quotes', { pinned: true }), g(18, 20, 'Party at Tom&#39;s', 'home'), j(15, 16, 'Long run on Saturday')] },
     { day: 'Sun', date: '20', weekend: true, events: [] },
   ];
   const nextWeek = () => [
@@ -3045,6 +3228,7 @@ const Plan = (() => {
       days[3].spare = 'No time spare';
       days[5].events.unshift(j(8.5, 9.5, 'Slides, second pass'));
     }
+    if (state === 'Nothing planned') days.forEach(d => { d.events = d.events.filter(e => e.kind !== 'jess'); d.spare = ''; });
     if (state === "Can't read a calendar") days.forEach(d => { d.spare = ''; d.muted = !d.past; });
     return days;
   }
@@ -3067,6 +3251,7 @@ const Plan = (() => {
     'Slides, first pass': ['Northwind workshop', 'Long, quiet work goes in your mornings, and the second pass needs it by Thursday.', ['Thu 10:30', 'Sat 08:30']],
     'Review the pricing page': ['Northwind pricing page', 'It takes 45 min, and this is the last free time before lunch.', ['Today 15:00', 'Wed 14:00']],
     'Call the bank': ['On its own', 'The bank is open 09:00 to 16:00, and you are back from lunch by 14:00.', ['Wed 14:15', 'Thu 12:15']],
+    'Compare boiler quotes': ['Home repairs', 'You moved it here. A replan leaves it alone until you unpin it.', ['Sat 11:00', 'Sun 10:00']],
     'Contoso quote': ['Contoso quote', 'It is due on Friday, and the kickoff gives you what you need.', ['Thu 12:00']],
   };
   const LONG = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
@@ -3076,38 +3261,64 @@ const Plan = (() => {
     const top = `<div><h2 class="p-panetitle">${e.name}</h2><p class="muted num">${LONG[d.day]} ${d.date}/12, ${Plan.clock(e.from)} to ${Plan.clock(e.to)}</p></div>`;
     const says = text => `<p class="muted" data-from="fixed">${text}</p>`;
     if (e.kind === 'google') return `${top}<div class="row" data-from="fixed"><button class="btn">Prepare me</button><button class="btn">Open in Google</button></div><div data-from="setup">${Plan.facts([['Who', WHO[e.calendar] || 'You'], ['From', 'Your Google calendar']])}</div>${says('I plan around it and never move it without your yes.')}`;
-    if (e.kind === 'travel') return top + says('Travel time, by bike. It moves or goes with the event it belongs to.');
+    if (e.kind === 'travel') return top + Plan.week.travel();
     if (e.kind === 'ghost') return top + says('It was here until Marta booked a call. It is now on Thursday 10:30.');
     if (e.kind === 'held') return `${top}${says('Not decided yet. I keep this time free until you answer.')}<div class="row"><a class="btn" href="#inbox">Open the question</a></div>`;
     const [project, why, fits] = WHY[e.name] || ['Personal', 'It fits here, and nothing else needs this time.', ['Sat 11:00']];
     if (e.done) return `${top}${says('Done.')}<div class="row"><a class="btn" href="#item">Open page</a></div>`;
-    return `${top}<div class="row" data-from="fixed"><button class="btn primary">${icon('check')}Done</button><a class="btn" href="#item">Open page</a></div>
+    return `${top}<div class="row" data-from="fixed"><button class="btn primary">${icon('check')}Done</button><a class="btn" href="#item">Open page</a>${e.pinned ? `<button class="btn" data-unpin>${icon('tack')}Unpin</button>` : ''}</div>
       <section class="p-section" data-from="fixed"><h3>Why here</h3><p>${why}</p></section>
-      <section class="p-section" data-from="fixed"><h3>Move it to</h3><div class="row">${fits.map(f => `<button class="btn sm num">${f}</button>`).join('')}<button class="btn sm">Another time</button></div></section>
+      <section class="p-section" data-from="fixed"><h3>Move it to</h3><div class="row">${fits.map(f => `<button class="btn sm num">${f}</button>`).join('')}<button class="btn sm">Another time</button></div><p class="small muted">Or drag it in the week. Nothing else moves until you replan.</p></section>
       <div data-from="setup">${Plan.facts([['Project', `<a href="#item">${project}</a>`], ['Takes', Plan.length(e.to - e.from)]])}</div>`;
   }
-  const firstOf = state => ({ 'A block open': '2.0', Conflict: '2.1' }[state] || '1.1');
+  const firstOf = state => ({ 'A block open': '2.0', 'A block you moved': '5.0', Travel: '1.2', Conflict: '2.1' }[state] || '1.1');
   const at = (days, key) => { const [d, i] = key.split('.').map(Number); return [days[d].events[i], days[d]]; };
 
-  const FOCUS = 'Focus: Northwind workshop, 4 h of 8 h. Contoso quote, 0 h of 3 h.';
+  /** What the pane holds in a state that isn't about one block. */
+  const PANES = { 'Just replanned': () => Plan.week.replanned(), 'Nothing planned': () => Plan.week.nothing() };
+  const paneFor = (days, state) => (PANES[state] ? PANES[state]() : block(...at(days, firstOf(state))));
+  /** Replan is stopped while a calendar can't be read: planning fails closed. */
+  function tools(state) {
+    if (/next week/i.test(state)) return '';
+    const fresh = state === 'Nothing planned';
+    return `${fresh ? '' : Plan.week.leftButton}${fresh ? '' : `<button class="btn sm" data-replan ${state === "Can't read a calendar" ? 'disabled' : ''}>${icon('cal')}Replan</button>`}`;
+  }
+  /** The week's two tabs: its calendar and its objectives. */
+  const isList = state => state in Plan.objectives.STATES;
+  const tabs = state => { const next = /next week/i.test(state); return `<span class="seg"><button aria-pressed="${!isList(state)}" data-tabto="${next ? 'Next week' : 'Plan'}">Calendar</button><button aria-pressed="${isList(state)}" data-tabto="${next ? 'Objectives, next week' : 'Objectives'}">Objectives${next || /^(No|A new)/.test(state) ? '' : ` <span class="muted num">${Plan.objectives.count}</span>`}</button></span>`; };
   const LATER = 'Only appointments and what is due. The rest is planned in your weekly review.';
   function desktop(state) {
-    const days = daysFor(state), next = state === 'Next week';
-    const title = `<div class="p-titlebar"><h1>${next ? 'Next week' : 'This week'}</h1><p class="small muted grow">${next ? LATER : FOCUS}</p><span class="row"><button class="btn sm p-square" aria-label="Week before">${icon('left')}</button><button class="btn sm">Today</button><button class="btn sm p-square" aria-label="Week after">${icon('right')}</button></span></div>`;
-    const calendar = `<div class="p-calendar"><div class="p-grid p-heads"><div></div>${days.map(head).join('')}</div>${allDay(days)}<div class="p-grid">${Plan.hours(GRID)}${days.map((d, i) => Plan.column(d, GRID, i)).join('')}</div></div>`;
-    return `<div class="body full"><div class="p-split calendar"><div class="p-scroller">${title}${calendar}</div><div class="p-scroller p-pane">${NOTICES[state] || ''}<div class="p-main" data-detail>${block(...at(days, firstOf(state)))}</div></div></div></div>`;
+    const days = daysFor(state), next = /next week/i.test(state), first = Plan.objectives.STATES[state];
+    const title = `<div class="p-titlebar"><h1>${next ? 'Next week' : 'This week'}</h1>${tabs(state)}<span class="grow"></span><span class="row">${tools(state)}<button class="btn sm p-square" aria-label="Week before">${icon('left')}</button><button class="btn sm">Today</button><button class="btn sm p-square" aria-label="Week after">${icon('right')}</button></span></div>`;
+    if (isList(state)) return `<div class="body full"><div class="p-split timeline"><div class="p-scroller">${title}${Plan.objectives.body(state)}</div><div class="p-scroller p-pane"><div class="p-main" data-detail>${first ? Plan.objectives.pane(first) : ''}</div></div></div></div>`;
+    const calendar = `${next ? `<p class="small muted">${LATER}</p>` : ''}<div class="p-calendar"><div class="p-grid p-heads"><div></div>${days.map(head).join('')}</div>${allDay(days)}<div class="p-grid">${Plan.hours(GRID)}${days.map((d, i) => Plan.column(d, GRID, i)).join('')}</div></div>`;
+    return `<div class="body full"><div class="p-split calendar"><div class="p-scroller">${title}${calendar}</div><div class="p-scroller p-pane">${NOTICES[state] || ''}<div class="p-main" data-detail>${paneFor(days, state)}</div></div></div></div>`;
   }
   function phone(state) {
-    const days = daysFor(state), i = { 'A block open': 2, Conflict: 2 }[state] ?? 1, d = days[i], open = state === 'A block open';
+    const days = daysFor(state), i = { 'A block open': 2, Conflict: 2, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'A block you moved', 'Travel'].includes(state);
+    if (PANES[state]) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
+    if (state === 'An objective open') return `<button class="p-crumb small" data-tabto="Objectives">${icon('left')}Objectives</button><div class="p-main" data-detail>${Plan.objectives.pane(Plan.objectives.STATES[state])}</div>`;
+    if (isList(state)) return `<div class="p-titlebar"><h1 class="grow">${/next/.test(state) ? 'Next week' : 'This week'}</h1></div>${tabs(state)}<div class="col" data-phonelist>${Plan.objectives.body(state, true)}</div>`;
     const strip = days.map((x, n) => `<button aria-pressed="${n === i}" aria-label="${x.day} ${x.date}"><span>${x.day[0]}</span><b class="num">${x.date}</b><i class="${x.off ? 'off-mark' : x.trip ? 'trip-mark' : ''}"></i></button>`).join('');
-    return `<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div><div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? block(...at(days, '2.0')) : ''}</div>`;
+    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div><div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
   }
 
   function ready(root, state) {
     const days = daysFor(state), pick = (frame, key) => frame.querySelectorAll('[data-block]').forEach(e => e.classList.toggle('open', e.dataset.block === key));
-    pick(root.querySelector('.app'), firstOf(state));
-    if (state === 'A block open') pick(root.querySelector('.phone'), '2.0');
+    if (!PANES[state] && !isList(state)) root.querySelectorAll('.app, .phone').forEach(frame => { if (frame.matches('.app') || !frame.querySelector('[data-detail]').hidden) pick(frame, firstOf(state)); });
+    const mark = name => root.querySelectorAll('.app [data-objective]').forEach(r => r.toggleAttribute('data-current', r.dataset.objective === name));
+    if (isList(state)) mark(Plan.objectives.STATES[state]);
     root.onclick = event => {
+      const pane = html => { const box = event.target.closest('.app, .phone').querySelector('[data-detail]'); box.hidden = false; box.innerHTML = html; };
+      const unpin = event.target.closest('[data-unpin]');
+      if (unpin) { root.querySelectorAll('.p-event .icon-tack').forEach(i => i.remove()); unpin.remove(); return; }
+      if (Plan.week.click(event, pane)) return;
+      const goal = event.target.closest('[data-objective]');
+      if (goal && !event.target.closest('.check')) {
+        const list = goal.closest('[data-phonelist]'), html = Plan.objectives.pane(goal.dataset.objective);
+        if (list) list.innerHTML = `<button class="p-crumb small" data-tabto="${state}">${icon('left')}Objectives</button><div class="p-main">${html}</div>`;
+        else { mark(goal.dataset.objective); pane(html); }
+      }
       const hit = event.target.closest('[data-block]');
       if (!hit) return;
       const frame = hit.closest('.app, .phone'), detail = frame.querySelector('[data-detail]');
@@ -3119,8 +3330,8 @@ const Plan = (() => {
 
   screen({
     id: 'week', group: 'Plan', name: 'Week', tab: 'Week',
-    note: 'Your calendars and the blocks I placed around them. Pick a block to see why it is there and move it in one tap.',
-    states: ['Plan', 'A block open', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
+    note: 'Your calendars and the blocks I placed around them, and beside them what you want done this week. Pick a block to see why it is there. Move what you like, then replan: what you moved stays where you put it.',
+    states: ['Plan', 'A block open', 'A block you moved', 'Just replanned', 'Objectives', 'An objective open', 'Adding an objective', 'Objectives, next week', 'No objectives yet', 'A new week', 'Travel', 'Nothing planned', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
   });
 })();
 </script>
@@ -3292,7 +3503,7 @@ const Plan = (() => {
   const out = `<button class="btn sm">${icon('exit')}Sign out</button>`;
   const key = (name, sub, last) => J.line(name, sub, last ? '<span class="small muted">Your only one, so it stays</span>' : '<button class="btn sm">Remove</button>');
   const page = one => `<div class="j-two"><div class="j-page">
-    ${J.section('Where you are signed in', J.from('setup', J.lines([device('This computer', 'Chrome on Windows, now', out), device('Your phone', 'The Jess app, today 08:12', out), device('A tablet', 'Safari, 09/11/26', out)])), 'A device is signed out by itself after 90 days without use.')}</div>
+    ${J.section('Where you are signed in', J.from('setup', J.lines([device('Chrome on Windows', 'This device, now', out), device('Jess app on Pixel 8', 'Today 08:12', out), device('Safari on iPad', '09/11/26', out)])), 'A device is signed out by itself after 90 days without use.')}</div>
     <div class="j-page">${J.section('Passkeys', `${J.from('setup', J.lines(one ? [key('Password manager', 'Added 02/12/26, used today 08:12', true)] : [key('Password manager', 'Added 02/12/26, used today 08:12'), key('Security key', 'Added 02/12/26, never used')]))}<div><button class="btn">Add a passkey</button></div>`, 'What opens Jess. Removing one also signs out the devices that used it.')}
     ${J.section('If you lose them all', `${J.code('jess setup-code')}<p class="muted">Run this on your server. It prints a code that creates a new passkey.</p>`)}</div></div>`;
   J.pages.Devices = () => page(false);
@@ -3522,8 +3733,15 @@ KEYS.now = { ...KEYS.defaults };
   const rule = (name, val, strict, sub = '') => `<div class="j-rule"><span>${name}${sub ? J.note(sub) : ''}</span>${val ? value(val) : '<span></span>'}${strength(strict)}</div>`;
   const known = [
     rule('Work stays in work hours', '', 'Ask me first'), rule('Calls only in the', 'afternoon', 'When possible'), rule('Gap after a meeting', '15 min', 'When possible'),
-    rule('Contoso, at most', '16 h a week', 'Ask me first'), rule('Longest task in one go', '2 h', 'When possible'), rule('Evenings, at most', '1 small task', 'When possible'),
+    rule('Contoso, only on', 'Tue to Thu', 'Ask me first'), rule('Contoso, at most', '16 h a week', 'Ask me first'), rule('Longest task in one go', '2 h', 'When possible'), rule('Evenings, at most', '1 small task', 'When possible'),
   ].join('');
+  /* The defaults Jess ships with. They are rules like the others: change them, or how strict they are. */
+  const pace = [
+    rule('Planned in a day, at most', '6 h', 'When possible', 'Tasks, the breaks between them and meetings'), rule('Longest time without a break', '2 h', 'When possible', 'Then at least 10 min'), rule('Break for each hour of work', '5 min', 'When possible', 'Taken together: 1 h 50, then 10 min'),
+  ].join('');
+  const pick = text => `<button class="btn sm">${text}${icon('down')}</button>`;
+  const ride = (name, mode) => `<div class="j-line"><span>${name}</span>${pick(mode)}</div>`;
+  const travel = [ride('In your city', 'Bike'), ride('Further than 8 km', 'Public transport'), ride('When nothing else gets there in time', 'Taxi'), ride('Time to park the bike', '5 min')].join('');
   const own = rule('No deep work the morning after a late evening', '', 'When possible', 'After 22:30 the evening before, until 11:00');
   const made = `<div class="card"><div><span class="label">You said</span><p>"Never put two client calls back to back, I need to write things down."</p></div>
     ${J.from('jess', '<div class="j-sec" style="gap:4px"><span class="label">I understood</span><p>Between two calls with clients: 30 minutes free, kept for notes. A call with a friend doesn\'t count.</p></div>')}
@@ -3532,6 +3750,7 @@ KEYS.now = { ...KEYS.defaults };
   const KINDS = ['Hours', 'Gap', 'No-go time', 'Limit a day', 'Limit a week', 'Longest task', 'Preferred time'];
   J.pages['Schedule rules'] = () => `<div class="j-page">
     ${J.section('Your windows', J.from('setup', J.windowsWeek()), 'Drag a window to move it, or its lower edge to make it longer.')}
+    <div class="j-two">${J.section('How full a day gets', J.from('setup', pace), 'Where I start. Change them, or tell me when a day is different.')}${J.section('Getting around', J.from('setup', travel), 'I add the way there and back around anything with a place. You can change one trip in the week.')}</div>
     <div class="j-two">${J.section('Rules', `${J.from('setup', known)}<div class="row" data-from="fixed"><span class="small muted">Add</span>${KINDS.map(k => `<button class="btn sm">${k}</button>`).join('')}</div><p class="small muted">Meetings and time off are never planned over.</p>`, 'Kinds I know. You set the value and how strict it is.')}
     <div class="j-page">${J.section('In your own words', `${J.from('setup', own)}${made}<div class="add"><div class="field"><input aria-label="Say a rule" placeholder="Say any other rule">${icon('mic')}</div><button class="btn">Add</button></div>`, 'For anything the kinds don\'t cover. I say it back and try it before it counts.')}</div></div></div>`;
 })();

@@ -78,6 +78,24 @@ def test_a_release_whose_layout_differs_gets_it_before_it_starts(root: Path) -> 
     assert "For 0.2.0: Create vault" in instance.journal_lines
 
 
+def test_each_slow_step_is_announced_before_it_starts(root: Path) -> None:
+    instance = fake(root, Image("0.2.0"))
+
+    assert run(instance) == 0
+
+    announced = (
+        "Running the security self-check",
+        "Looking for a newer release",
+        "Downloading Jess 0.2.0",
+        "Preparing 0.2.0",
+        "Pausing Jess",
+        "Taking a snapshot",
+        "Starting Jess 0.2.0",
+    )
+    said = [start for line in instance.journal_lines for start in announced if line.startswith(start)]
+    assert said == list(announced)
+
+
 @pytest.mark.parametrize(
     "broken",
     [

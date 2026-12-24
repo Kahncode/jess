@@ -1,16 +1,18 @@
 """
-Devices and passkeys (tech §1.9): as Settings lists them, signing out a device, and removing a passkey.
+Devices and passkeys (tech §1.9): as Settings lists them, what the app says of its device, signing out a device, and removing a passkey.
 
 Removing a passkey removes the sessions it opened in the same statement (the foreign key cascades), so those devices are
 signed out at once. The database refuses to remove the last passkey (`jess_keep_one_passkey`), even when two removals
 come together.
 """
 
+import re
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel
-from sqlalchemy import delete, select
+from pydantic import BaseModel, BeforeValidator
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +21,7 @@ from jess.db.access_tables import Passkey, SignInSession
 
 # The SQLSTATE `jess_keep_one_passkey` raises
 LAST_PASSKEY = "JS002"
+MODEL_MAX_LENGTH = 64
 
 
 class LastPasskeyError(CommandError):
@@ -42,7 +45,22 @@ class DeviceNotFoundError(NotFoundError):
         super().__init__("No such device")
 
 
-class DeviceView(BaseModel):
+def _model(value: object) -> object:
+    """Text the browser sent: on one line, cut short rather than refused, None when nothing is left."""
+    if not isinstance(value, str):
+        return value
+    return re.sub(r"[\s\x00-\x1f\x7f-\x9f]+", " ", value).strip()[:MODEL_MAX_LENGTH].rstrip() or None
+
+
+class DeviceReport(BaseModel):
+    """What the app says of the device it runs on: `model` where the browser gives it, `installed` when opened so."""
+
+    model: Annotated[str | None, BeforeValidator(_model)] = None
+    brave: bool = False
+    installed: bool = False
+
+
+class DeviceView(DeviceReport):
     """A signed-in device: a session, the browser it named, and whether it is the one asking."""
 
     id: UUID
@@ -70,12 +88,20 @@ async def list_devices(session: AsyncSession, current: UUID | None) -> list[Devi
             id=row.id,
             passkey_id=row.passkey_id,
             user_agent=row.user_agent,
+            model=row.model,
+            brave=row.brave,
+            installed=row.installed,
             created_at=row.created_at,
             last_used_at=row.last_used_at,
             current=row.id == current,
         )
         for row in rows
     ]
+
+
+async def report_device(session: AsyncSession, current: UUID | None, report: DeviceReport) -> None:
+    """Keep what the app says of its device with its session."""
+    await session.execute(update(SignInSession).where(SignInSession.id == current).values(**report.model_dump()))
 
 
 async def list_passkeys(session: AsyncSession) -> list[PasskeyView]:

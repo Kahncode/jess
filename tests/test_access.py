@@ -175,6 +175,26 @@ async def test_signing_out_ends_the_session_on_the_server(app: FastAPI, database
         assert not await signed_in(same_token)
 
 
+async def test_a_device_says_its_model_and_how_it_was_opened(app: FastAPI, database: Database) -> None:
+    phone = Authenticator()
+    async with browser(app) as laptop, browser(app) as mobile:
+        await set_up(laptop, phone, await new_code(database))
+        await sign_in(mobile, phone)
+
+        async def named(report: dict[str, Any]) -> list[tuple[Any, ...]]:
+            told = await mobile.put("/api/session", json=report, headers=write_headers())
+            assert told.status_code == 200, told.text
+            listed = (await mobile.get("/api/devices")).json()
+            by_current = sorted(listed, key=lambda device: not device["current"])
+            return [(device["model"], device["brave"], device["installed"]) for device in by_current]
+
+        untold = (None, False, False)
+        assert await named({"model": "Pixel 8", "installed": True}) == [("Pixel 8", False, True), untold]
+        # The browser's text is cut short, never refused
+        assert await named({"model": f" a\x00\n{'b' * 500}", "brave": True}) == [(f"a {'b' * 62}", True, False), untold]
+        assert await named({"model": " "}) == [untold, untold]
+
+
 async def test_signing_out_another_device_ends_its_session_at_once(app: FastAPI, database: Database) -> None:
     phone = Authenticator()
     async with browser(app) as laptop, browser(app) as tablet:

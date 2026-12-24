@@ -13,7 +13,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | [00-overview.md](00-overview.md) | This overview and the glossary |
 | [01-backbone.md](01-backbone.md) | §1: instances, containers, run model, tool grants, effects and the checker, sandbox, workspaces, concurrency, access, updates, stack, comparison with nod, disk layout, file ownership, outside heartbeat, API and front end, CI, security self-check, themes |
 | [02-data.md](02-data.md) | §2: data principles, items, calendar mirror, runs/effects/decisions tables, money, working agreement, undo, backups and restore, sources and ingestion |
-| [03-time.md](03-time.md) | §3: wakes, recurring series, conditions, late wakes, horizon and focus, solver, travel, estimates, capacity, time zones and trips, time off, notifications |
+| [03-time.md](03-time.md) | §3: wakes, recurring series, conditions, late wakes, horizon and weekly objectives, solver, travel, estimates, capacity, time zones and trips, time off, notifications |
 | [04-ai.md](04-ai.md) | §4: the harness, call shapes, models and providers, checker and injection signals, context building, skills and scripts, observability, import |
 | [05-connectors.md](05-connectors.md) | §5: Google, MCP, Slack, web search, browser |
 | [06-providers.md](06-providers.md) | §6: vault, brain, speech to text, wallet |
@@ -33,7 +33,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | **Window** | A named range of your time (business hours, deep-work mornings) where certain items may be placed |
 | **Wake** | The next time something needs attention (a routine, a follow-up check, a joint session) |
 | **Occurrence** | One time a repeating item comes: due, done, missed or skipped, and movable on its own (§3.2) |
-| **Focus** | The projects and goals you're working on this week, with a time target each; carried forward week to week |
+| **Weekly objective** | An item chosen for a week: a task, a project or a result with several tasks. Not the same as its due date. The week's plan starts from them (§3.5) |
 | **Trip** | A period in another place (and possibly time zone); changes windows, travel modes and capacity |
 | **Time off** | A period out of office, with its own rules that you describe in your own words |
 | **Run** | One model call or agent job, with its own tool grants and network policy |

@@ -390,6 +390,32 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* one entry a day (D78), still plumbing; the addresses in Jess's database, with `jess` naming one for each ping: a compromised `jess` could then send requests anywhere.
 *Became:* [tech §1.15], [tech §6.1], [features §18b].
 
+## Planning the week (24/12/26)
+
+**D83. A weekly objective is any item chosen for a week, in place of a weekly focus.** The choice is a row of its own (`week_objectives`), apart from the due date and the time box. Objectives are planned before other work, unless that work would then miss its due date; unfinished ones come first as suggestions the next week, never copied without a yes.
+*Why:* a week's list is a dozen or more things, most of them one task, and wanting something done this week says nothing about when it is due.
+*Rejected:* a focus that carries over (it plans nothing by itself); an objective item around each task (two items for one thing); the time box (a quarter's objective already uses it).
+*Became:* [features §7, §10], [tech §2.2], [tech §3.5], [tech §3.6].
+
+**D84. Moving a block never replans, and pins it.** You move blocks in Jess or in Google, then press Replan. The plan is written at once, with one undo, and leaves pinned blocks where you put them.
+*Why:* you often move several things before the rest should follow, and a replan that undid your own move would be worse than none.
+*Rejected:* replanning after each move; showing every plan before it is written (only onboarding's first one is).
+*Became:* [features §7], [tech §3.6].
+
+**D85. How full a day gets and when you pause are your rules, with defaults.** 6 h a day with breaks and meetings, 10 minutes after 2 h at most, 5 minutes for each hour of work. They are rules of the vocabulary, with a value and a strength, never constants of the solver.
+*Why:* nobody knows the right numbers before trying, and they differ by person and by week.
+*Became:* [features §7], [tech §3.6].
+
+**D86. What doesn't fit is one list, and nothing leaves it by itself.** Each task has its reason and the ways out that exist: next week, drop, one exception to a rule. Only a task that would miss its due date is also an Inbox card.
+*Why:* a card for each would flood the Inbox every week, and dropping in silence loses work.
+*Became:* [features §7], [tech §3.6].
+
+**D87. Your part of slow burn comes with the weekly review (M11), not with joint work (M15).** The weekly allowance, the limit on active ones and the proposals to drop don't need Jess's own work between slots, which stays in M15.
+*Why:* M11 is first use, and tasks that rot are there from the first week.
+*Became:* [plan M11, M15].
+
+---
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

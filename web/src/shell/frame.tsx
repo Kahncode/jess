@@ -16,7 +16,7 @@ import { useUpdating } from "@/lib/updating";
 import { useSetupNews } from "@/routes/setup/news";
 import { NAVIGATION, useTabCounts } from "@/screens";
 import { AnswersProvider } from "@/shell/answers";
-import { useDeviceReport } from "@/shell/device";
+import { useDeviceNameReport, useDeviceReport } from "@/shell/device";
 import { FormatContext } from "@/shell/format";
 import { resolveKeys } from "@/shell/keys";
 import { connectLive } from "@/shell/live";
@@ -107,6 +107,7 @@ export function AppFrame() {
   const signedOut = useSignedOut();
   useLive(signedOut);
   useDeviceReport(settings);
+  useDeviceNameReport();
   useTheme(settings);
   useSetupNews();
 
