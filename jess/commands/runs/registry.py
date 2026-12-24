@@ -56,6 +56,8 @@ class Need:
     # In plain words, as the blocked card says it: "the Gmail connection"
     what: str
     present: Callable[[AsyncSession], Awaitable[bool]]
+    # The connection it is, as the vault names it: a routine that failed because of an account offers to reconnect it
+    connection: str | None = None
 
 
 @dataclass(frozen=True)

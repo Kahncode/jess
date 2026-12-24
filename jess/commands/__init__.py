@@ -5,6 +5,7 @@ How to write a command: docs/guides/backend.md, Commands.
 """
 
 from jess.commands import (
+    accounts,
     backups,
     calendars,
     connections,
@@ -32,6 +33,7 @@ __all__ = [
     "Done",
     "Executed",
     "NotFoundError",
+    "accounts",
     "backups",
     "calendars",
     "connections",

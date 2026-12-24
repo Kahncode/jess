@@ -8,7 +8,7 @@ import { plainText } from "@/lib/markdown";
 import type { RefusedBecause } from "@/shell/answers-send";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
-import { GROUPS, isCleanup, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
+import { GROUPS, isCleanup, isEnded, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
 import { gistOf, iconOf, quiet } from "@/routes/inbox/time-words";
 
 /** Offline, or updating: what is shown, and that answers wait. */
@@ -68,7 +68,7 @@ function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => v
   const format = useFormat();
   const { card, group } = shown;
   const when = card.decide_by
-    ? group === "today"
+    ? group === "today" && !(isEnded(card) && format.day(card.decide_by) !== "Today")
       ? format.time(card.decide_by)
       : format.day(card.decide_by)
     : "";

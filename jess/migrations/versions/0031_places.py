@@ -1,8 +1,8 @@
 """
 The places items happen at, which `items.place_id` names, and the Google Maps key among the secrets
 
-Revision ID: 0030
-Revises: 0029
+Revision ID: 0031
+Revises: 0030
 Create Date: 2026-12-24
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0030"
-down_revision: str | None = "0029"
+revision: str = "0031"
+down_revision: str | None = "0030"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

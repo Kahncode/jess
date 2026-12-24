@@ -26,11 +26,15 @@ from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
 from jess.commands.runs.read import RunView, last_runs
 from jess.commands.runs.registry import ROUTINES, RunResult
 from jess.commands.runs.routines import label
+from jess.commands.secrets.accounts import account_label
 from jess.commands.series import clock
+from jess.db.connection_models import Connection
 from jess.db.models import Item, Space
 from jess.db.reminder_models import Condition, Reminder
 from jess.db.time_models import Routine as RoutineRow
 from jess.db.time_models import Wake
+from jess.providers.problems import Problem
+from shared.sign_in_contract import Provider, connection_name
 
 _CLOSED = (Status.DONE.value, Status.DROPPED.value)
 
@@ -58,6 +62,14 @@ _ORDER = {group: index for index, group in enumerate(Group)}
 type LastResult = RunResult | Literal["interrupted", "skipped", "blocked", "missed"]
 
 
+class BrokenAccount(BaseModel):
+    """The account a routine needs, and why it can't be read: signing in again is what lets the routine run."""
+
+    id: UUID
+    name: str
+    problem: Problem
+
+
 class AutomationView(BaseModel):
     kind: Kind
     group: Group
@@ -75,6 +87,8 @@ class AutomationView(BaseModel):
     # How its last run ended, for a routine
     last_result: LastResult | None = None
     paused: PauseView | None = None
+    # What it failed or was blocked for, when that is an account
+    account: BrokenAccount | None = None
     # A routine's last runs, the latest first
     runs: list[RunView] = []
 
@@ -114,10 +128,21 @@ def _routine_group(view: AutomationView, *, on: bool, today_ends: datetime) -> G
     return _by_time(view.next_at, today_ends, timeless=Group.LATER)
 
 
+async def _broken_accounts(session: AsyncSession) -> dict[str, BrokenAccount]:
+    """The accounts that can't be read, by their name in the vault, which is how a routine needs one."""
+    query = select(Connection).where(Connection.account_id.is_not(None), Connection.problem.is_not(None))
+    return {
+        connection_name(Provider(row.provider), row.id): BrokenAccount(
+            id=row.id, name=account_label(row.provider, row.kind), problem=Problem(row.problem)
+        )
+        for row in (await session.execute(query.execution_options(populate_existing=True))).scalars()
+    }
+
+
 async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) -> list[AutomationView]:
     query = select(RoutineRow.id, RoutineRow.name, RoutineRow.space_id, Wake.due_at, Wake.run_id)
     rows = {row.name: row for row in (await session.execute(query.outerjoin(Wake, Wake.routine_id == RoutineRow.id)))}
-    holds, runs = await routine_holds(session), await last_runs(session)
+    holds, runs, broken = await routine_holds(session), await last_runs(session), await _broken_accounts(session)
     views = []
     for name, routine in sorted(ROUTINES.items()):
         row, its_runs = rows.get(name), runs.get(name, [])
@@ -129,6 +154,9 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
             if row.due_at is not None and row.run_id is None:
                 view.next_at = held.next_shown(routine, row.due_at)
         view.group = _routine_group(view, on=row is not None, today_ends=today_ends)
+        if view.group is Group.FAILED:
+            needed = (broken.get(need.connection or "") for need in routine.needs)
+            view.account = next((account for account in needed if account), None)
         views.append(view)
     return views
 

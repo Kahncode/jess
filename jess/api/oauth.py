@@ -14,7 +14,9 @@ from fastapi import APIRouter, Request
 from starlette.responses import RedirectResponse
 
 from jess.commands import CommandError
+from jess.commands.accounts.new_home import ask_new_home
 from jess.commands.connections.reading import read_account, save_account
+from jess.commands.connections.views import read_connection
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SignInFailedError
 from jess.db.database import Database
@@ -35,13 +37,13 @@ async def signed_in(request: Request) -> RedirectResponse:
     """
     Finish the sign-in, read the account, and go back to Settings.
 
-    There, `connected` is the connection that signed in; or `sign_in` says why it failed, with its `connection` when
-    the state was good.
+    There, `connected` is the connection that signed in, whose setup goes on, `reconnected` one that had been set up
+    before; or `sign_in` says why it failed, with its `connection` when the state was good.
     """
     database: Database = request.app.state.database
     client: SecretsClient = request.app.state.secrets
     try:
-        connection_id, account = await _finish(database, client, _brought(request))
+        connection_id, account, again = await _finish(database, client, _brought(request))
     except SignInFailedError as error:
         whose = {"connection": str(_id_of(error.connection))} if error.connection else {}
         return _back(sign_in=error.refusal.value, **whose)
@@ -51,19 +53,26 @@ async def signed_in(request: Request) -> RedirectResponse:
         # Apart from the sign-in, which holds whatever this finds
         async with database.transaction(user_id=account.user) as session:
             await read_account(session, client, connection_id, account)
+            # The Jess calendar's account may be back, or this one may hold a new one
+            await ask_new_home(session)
     except CommandError as error:
         get_logger().warning("An account just signed in to wasn't read", error=error.code)
-    return _back(connected=str(connection_id))
+    return _back(**{"reconnected" if again else "connected": str(connection_id)})
 
 
-async def _finish(database: Database, client: SecretsClient, brought: FinishSignIn) -> tuple[UUID, SignedInAccount]:
+async def _finish(
+    database: Database, client: SecretsClient, brought: FinishSignIn
+) -> tuple[UUID, SignedInAccount, bool]:
+    """The connection, its account, and whether it was set up before: read, with no box left unticked, or broken since."""
     async with database.transaction() as session:
         await refuse_while_read_only(session)
         account = await client.finish_sign_in(brought)
         await set_user(session, account.user)
         connection_id = _id_of(account.connection)
+        before = await read_connection(session, connection_id)
+        again = before.last_read_at is not None and (before.broken_since is not None or not before.missing)
         await save_account(session, client, connection_id, account)
-    return connection_id, account
+    return connection_id, account, again
 
 
 def _brought(request: Request) -> FinishSignIn:

@@ -4,7 +4,7 @@
 
 import type { IconName } from "@/components/actions";
 import type { Formatter } from "@/lib/format";
-import { type Card, isBackupFailure, isRestoreTest } from "@/routes/inbox/data";
+import { type Card, isBackupFailure, isEnded, isRestoreTest } from "@/routes/inbox/data";
 
 export const REMINDER = "reminders.due";
 export const MISSED = "runs.missed";
@@ -66,6 +66,7 @@ export function footOf(
 
 /** The line under a card's title in the list, for the kinds that have their own. */
 export function gistOf(card: Card, format: Formatter): string | undefined {
+  if (isEnded(card)) return "Planning has stopped";
   const reminder = besideOf(card, "reminder");
   if (reminder?.late_until) return `For ${timeOrWhen(format, reminder.due_at)}. I was offline`;
   const missed = besideOf(card, "missed");
@@ -89,11 +90,11 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
 export function iconOf(card: Card): IconName | undefined {
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
-  if (card.kind === FAILED || isRestoreTest(card)) return "warn";
+  if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   return undefined;
 }
 
-/** A card whose time in the list is when it goes on by itself, not a time to look now: no amber dot. */
+/** A card whose time in the list is when it goes on by itself, or when it broke, not a time to look now: no amber dot. */
 export function quiet(card: Card): boolean {
-  return card.kind === MISSED || card.kind === FAILED || isRestoreTest(card);
+  return [MISSED, FAILED].includes(card.kind) || isRestoreTest(card) || isEnded(card);
 }

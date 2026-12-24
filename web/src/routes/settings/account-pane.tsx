@@ -1,36 +1,53 @@
-// An account open in Settings, Connections (setup-connections.js, Google open), and Add a connection. What it may use has
-// no switch: each comes with what it switches.
+// An account open in Connections (setup-connections.js, Google open), with how it is, Reconnect when its sign-in ended or
+// is about to, what Jess may use, its calendars, and Remove; and Add a connection. What it may use has no switch: each
+// comes with what it switches.
 
+import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Line, Lines, Warning } from "@/components/surfaces";
-import type { Schemas } from "@/api/client";
+import { calendarApi } from "@/guides/google";
 import { JESS_CALENDAR } from "@/lib/jess-calendar";
 import { Calendars } from "@/routes/connect/calendars";
 import { accountName, type Connection, useForSpace } from "@/routes/connect/data";
-import { useConnect } from "@/routes/connect/use-connect";
-import { inSentence } from "@/routes/settings/device-names";
+import { addressOf, FIX, refusedSignIn, subOf, WHY } from "@/routes/settings/account-words";
+import { Said } from "@/routes/settings/parts";
 import { Section } from "@/routes/settings/section";
+import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useFormat } from "@/shell/format";
 
+const UNTICKED = "That box was left unticked when you signed in";
+
 function MayUse({ account, elsewhere }: { account: Connection; elsewhere: boolean }) {
-  const allowed = (permission: Schemas["Permission"], text: string) =>
-    account.missing.includes(permission) ? "Left out" : text;
+  const line = (
+    name: string,
+    note: string,
+    state: string,
+    ...needs: readonly Schemas["Permission"][]
+  ) =>
+    needs.some((permission) => account.missing.includes(permission))
+      ? { name, note: UNTICKED, state: "Not allowed" }
+      : { name, note, state };
   const own = account.calendars.some(({ jess }) => jess);
+  const jess = [`${JESS_CALENDAR} calendar`, "Write your planned tasks there"] as const;
   const lines = [
-    ["Calendars", "Read every one, so your whole day counts", allowed("events_read", "Always on")],
-    [
-      `${JESS_CALENDAR} calendar`,
-      "Write your planned tasks there",
-      !own && elsewhere ? "In your other account" : allowed("jess_calendar", "Always on"),
-    ],
-    ["Travel time", "In your main calendar, marked busy", allowed("own_events_write", "Allowed")],
-    ["Contacts", "Read only", allowed("contacts_read", "Allowed")],
-  ] as const;
+    line(
+      "Calendars",
+      "Read every one, so your whole day counts",
+      "Always on",
+      "calendars_list",
+      "events_read",
+    ),
+    !own && elsewhere
+      ? line(...jess, "In your other account")
+      : line(...jess, "Always on", "jess_calendar"),
+    line("Travel time", "In your main calendar, marked busy", "Allowed", "own_events_write"),
+    line("Contacts", "Read only", "Allowed", "contacts_read"),
+  ];
   return (
     <Section title="What I may use">
       <Lines>
-        {lines.map(([name, note, state]) => (
+        {lines.map(({ name, note, state }) => (
           <Line
             key={name}
             main={name}
@@ -43,53 +60,79 @@ function MayUse({ account, elsewhere }: { account: Connection; elsewhere: boolea
   );
 }
 
-function About({ account, name }: { account: Connection; name: string }) {
-  const format = useFormat();
-  const about = useForSpace(account.space_id);
+/** Why it can't be read, what fixes it, and the page at Google when that is where. */
+function Why({ account: { problem, project } }: { account: Connection }) {
+  if (!problem) return null;
+  const { text, href } = calendarApi(project);
   return (
-    <div>
-      <h2>{name}</h2>
-      <p className="muted">
-        {about}
-        {account.last_read_at && ` Read ${inSentence(format.ago(account.last_read_at))}.`}
-      </p>
-      <p className="small muted">{account.name}</p>
-    </div>
+    <p className="read">
+      {WHY[problem]} {FIX[problem]}
+      {problem === "api_switched_off" && (
+        <>
+          {" "}
+          <a className="link" href={href} target="_blank" rel="noreferrer">
+            {text}
+          </a>
+        </>
+      )}
+    </p>
   );
 }
 
-export function AccountPane({
-  account,
-  elsewhere,
-  onTest,
-}: {
+interface PaneProps {
   account: Connection;
   /** Another account has the Jess calendar. */
   elsewhere: boolean;
+  /** Why the sign-in that just came back failed. */
+  refused: string | undefined;
   onTest: () => void;
-}) {
-  const { busy, refused, signIn } = useConnect(null);
-  const name = accountName(account.kind);
+  onRemove: () => void;
+}
+
+/** Its name and how it is, with Reconnect when there is something to sign in for: also a box left unticked. */
+function Head({ account, refused, onTest }: Pick<PaneProps, "account" | "refused" | "onTest">) {
+  const format = useFormat();
+  const about = useForSpace(account.space_id);
+  const { id, health, missing, problem } = account;
+  const { busy, said, reconnect } = useReconnect({ connection: id, problem });
+  const address = addressOf(account);
   return (
-    <section aria-label={name}>
+    <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <About account={account} name={name} />
+        <div>
+          <h2>{accountName(account.kind)}</h2>
+          {address && <p>{address}</p>}
+          <p className="muted">{subOf(format, account, about)}</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          {account.missing.length > 0 && (
+          {(health !== "working" || missing.length > 0 || refused) && (
             <Button
               action="connect"
-              aria-disabled={busy ? true : undefined}
-              onClick={() => void signIn(account.id)}
+              variant="primary"
+              disabled={busy}
+              onClick={() => void reconnect()}
             >
-              Sign in again
+              Reconnect
             </Button>
           )}
-          <Button action="run" onClick={onTest}>
-            Test again
-          </Button>
+          {health !== "broken" && (
+            <Button action="run" onClick={onTest}>
+              Test again
+            </Button>
+          )}
         </div>
       </div>
-      {refused && <Warning>{refused}</Warning>}
+      {refused && <Warning>{refusedSignIn(refused, account)}</Warning>}
+      {said && <Said text={said} />}
+    </>
+  );
+}
+
+export function AccountPane({ account, elsewhere, refused, onTest, onRemove }: PaneProps) {
+  return (
+    <section aria-label={accountName(account.kind)}>
+      <Head account={account} refused={refused} onTest={onTest} />
+      <Why account={account} />
       <div className="two">
         <MayUse account={account} elsewhere={elsewhere} />
         <div className="page">
@@ -97,6 +140,11 @@ export function AccountPane({
           <Section title="What I asked Google for">
             <p>Read calendars, change events, read contacts. Nothing else.</p>
           </Section>
+          <div>
+            <Button action="delete" variant="delete" onClick={onRemove}>
+              Remove
+            </Button>
+          </div>
         </div>
       </div>
     </section>

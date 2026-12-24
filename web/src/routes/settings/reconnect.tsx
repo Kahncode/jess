@@ -1,6 +1,6 @@
 // Settings, Connections after a restore whose vault couldn't be opened (setup-reconnect.js; tech §2.8, level 4): one line
-// per key it lost, what it was for and how to get it again, each ticked off by a test call. An account's sign-in comes
-// with the first one (M4): until then no such line has a button.
+// per key it lost, what it was for and how to get it again, each ticked off by a test call. An account's sign-in is made
+// again at Google, and the two codes of its app through its guide: neither is a key to type here.
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -13,6 +13,7 @@ import { SecretInput } from "@/components/field";
 import { Dot, Line, Lines, Warning } from "@/components/surfaces";
 import { saveValue } from "@/lib/secure-field";
 import {
+  accountOf,
   isWaiting,
   REFUSED,
   type Secret,
@@ -23,6 +24,7 @@ import {
 import { refusalText } from "@/routes/settings/data";
 import { KIT_COMMAND } from "@/routes/settings/recovery-kit";
 import { Section } from "@/routes/settings/section";
+import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useSay } from "@/shell/undo-context";
 
 const NEW_VAULT_COMMAND = "sudo jess new-vault";
@@ -71,12 +73,71 @@ function StartAgain() {
   );
 }
 
-function ToBringBack({ secret }: { secret: Secret }) {
+/** An account's sign-in, or the two codes of its app: at Google, or in its guide. */
+function ToSignIn({ secret, account }: { secret: Secret; account: string }) {
+  const [asked, setAsked] = useState(false);
+  const { data: vault } = useQuery(vaultQuery);
+  const codes = secret.kind === "oauth_client";
+  const problem = codes ? "client_refused" : "sign_in_ended";
+  const { busy, said, reconnect } = useReconnect({ connection: account, problem });
+  const closed = vault?.state === "cannot_open";
+  const label = codes ? "Bring the two codes" : "Sign in at Google";
+  return (
+    <>
+      <ToDo
+        secret={secret}
+        label={label}
+        expanded={closed ? asked : undefined}
+        disabled={busy}
+        onPress={() => {
+          if (closed) setAsked(!asked);
+          else void reconnect();
+        }}
+      />
+      {asked && closed && <StartAgain />}
+      {said && <Warning>{said}</Warning>}
+    </>
+  );
+}
+
+function ToDo({
+  secret,
+  label,
+  expanded,
+  disabled,
+  onPress,
+}: {
+  secret: Secret;
+  label: string;
+  expanded?: boolean | undefined;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Line
+      main={secret.name}
+      note={`${secret.purpose}. ${secret.get_again}`}
+      wrap
+      end={
+        <Button
+          action="connect"
+          aria-expanded={expanded}
+          aria-label={`${label}: ${secret.name}`}
+          disabled={disabled}
+          onClick={onPress}
+        >
+          {label}
+        </Button>
+      }
+    />
+  );
+}
+
+function ToEnter({ secret }: { secret: Secret }) {
   const router = useRouter();
   const [entering, setEntering] = useState(false);
   const { data: vault } = useQuery(vaultQuery);
   const { refused, bringBack } = useBringBack(secret);
-  const signsIn = secret.kind === "oauth_token";
   // Its setup tests it before it is saved, and so brings it back
   const setup = setupOf(secret);
   const enter = () => {
@@ -85,23 +146,7 @@ function ToBringBack({ secret }: { secret: Secret }) {
   };
   return (
     <>
-      <Line
-        main={secret.name}
-        note={`${secret.purpose}. ${secret.get_again}`}
-        wrap
-        end={
-          !signsIn && (
-            <Button
-              action="connect"
-              aria-expanded={entering}
-              aria-label={`Enter the key: ${secret.name}`}
-              onClick={enter}
-            >
-              Enter the key
-            </Button>
-          )
-        }
-      />
+      <ToDo secret={secret} label="Enter the key" expanded={entering} onPress={enter} />
       {entering && vault?.state === "cannot_open" && <StartAgain />}
       {entering && !setup && vault && vault.state !== "cannot_open" && (
         <div className="pb-3">
@@ -118,6 +163,11 @@ function ToBringBack({ secret }: { secret: Secret }) {
       {entering && refused && <Warning>{refused}</Warning>}
     </>
   );
+}
+
+function ToBringBack({ secret }: { secret: Secret }) {
+  const account = accountOf(secret);
+  return account ? <ToSignIn secret={secret} account={account} /> : <ToEnter secret={secret} />;
 }
 
 function Back({ secret }: { secret: Secret }) {

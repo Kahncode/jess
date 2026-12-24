@@ -38,6 +38,16 @@ export function isRestoreTest(card: Card): boolean {
   return card.kind === "backups.restore_test";
 }
 
+/** The card of an account that worked and can't be read any more (jess/commands/connections/incidents.py). */
+export function isEnded(card: Card): boolean {
+  return card.kind === "connections.ended";
+}
+
+/** A card about an account: it can't be read, or its sign-in ends soon. A key of no account has nothing beside it. */
+export function isAccount(card: Card): boolean {
+  return isEnded(card) || card.beside?.kind === "connection";
+}
+
 export const GROUPS: readonly { id: Group; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "this_week", label: "This week" },

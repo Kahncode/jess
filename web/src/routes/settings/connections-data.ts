@@ -16,6 +16,21 @@ export const secretsQuery = liveQuery({
   tables: ["change_sets"],
 });
 
+const CONNECTIONS = "/settings/connections";
+
+/** An account open in Connections. */
+export const accountAddress = (id: string) => `${CONNECTIONS}?open=${encodeURIComponent(id)}`;
+
+/** The guide that brings the account's app and its two codes, as when Google refused the ones there are. */
+export const clientGuide = (id: string) =>
+  `${CONNECTIONS}?sign_in=client_refused&connection=${encodeURIComponent(id)}`;
+
+/** The account a secret belongs to, by its id; undefined for a key of none. */
+export function accountOf(secret: Secret): string | undefined {
+  const [provider, id] = secret.connection.split(":");
+  return provider === "google" ? id : undefined;
+}
+
 /** Whether the vault opens: when it doesn't, keys come back only once a new one is started on the server. */
 export const vaultQuery = liveQuery({
   queryKey: ["vault"],

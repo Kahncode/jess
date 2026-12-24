@@ -211,6 +211,10 @@ class SecretsClient:
         path = f"/accounts?user={user}&connection={connection}"
         return SignedInAccount.model_validate_json(await self._call("GET", path))
 
+    async def forget_account(self, user: UUID, connection: str) -> None:
+        """Delete an account's sign-in and its app's client from the vault, and end any sign-in under way."""
+        await self._call("DELETE", f"/accounts?user={user}&connection={connection}")
+
     async def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it is saved: the kit itself never leaves `secrets` but to the host (D62)."""
         return RecoveryKit.model_validate_json(await self._call("GET", "/recovery-kit"))

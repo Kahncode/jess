@@ -42,6 +42,11 @@ export function switchOn(api: string, project: string | null): string {
     : `https://console.cloud.google.com/flows/enableapi?apiid=${api}`;
 }
 
+/** What the calendars are read through, and its page. */
+export function calendarApi(project: string | null) {
+  return { text: "Google Calendar API", href: switchOn("calendar-json.googleapis.com", project) };
+}
+
 const MAKE: Record<GoogleKind, { title: string; line: Sentence }> = {
   personal: {
     title: "Make your own Google app",
@@ -159,7 +164,7 @@ function testOf(calendar: string, people: string): GuideTest<GoogleCheck, Google
 }
 
 export function googleGuide(kind: GoogleKind, { address, project }: GooglePlace): GoogleGuide {
-  const calendar = switchOn("calendar-json.googleapis.com", project);
+  const calendar = calendarApi(project);
   const people = switchOn("people.googleapis.com", project);
   return {
     id: `google-${kind}`,
@@ -175,7 +180,7 @@ export function googleGuide(kind: GoogleKind, { address, project }: GooglePlace)
         title: "Turn on calendars and contacts",
         line: [
           "Turn on ",
-          { text: "Google Calendar API", href: calendar },
+          calendar,
           " and ",
           { text: "People API", href: people },
           ", which is your contacts. New Google apps start with everything off.",
@@ -188,6 +193,6 @@ export function googleGuide(kind: GoogleKind, { address, project }: GooglePlace)
         ],
       },
     ],
-    test: testOf(calendar, people),
+    test: testOf(calendar.href, people),
   };
 }

@@ -98,7 +98,12 @@ it("brings each lost key back with its new value and a test call, and says why o
   const jess = fakeSettings({
     secrets: [
       { ...secret("a", "OpenRouter key"), ...lost },
-      { ...secret("b", "Google, work account", false), ...lost, kind: "oauth_token" },
+      {
+        ...secret("b", "Google, work account", false),
+        ...lost,
+        kind: "oauth_token",
+        connection: "google:w",
+      },
       { ...secret("c", "Heartbeat addresses"), ...lost, back_at: "2026-12-20T09:00:00Z" },
     ],
     refusals: [[422, "key_refused"]],
@@ -109,6 +114,7 @@ it("brings each lost key back with its new value and a test call, and says why o
   expect(screen.getByText("For my models. Working again")).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Keys and logins" })).toBeNull();
   // An account's is a sign-in, never a key to type
+  expect(screen.getByRole("button", { name: /^Sign in at Google/ })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /^Enter the key/ }));
 
   const enter = async (value: string) => {

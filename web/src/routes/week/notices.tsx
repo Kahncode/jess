@@ -3,11 +3,12 @@
 
 import { Button, LinkButton } from "@/components/button";
 import { Dot } from "@/components/surfaces";
+import { WHY } from "@/routes/settings/account-words";
+import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useFormat } from "@/shell/format";
 import type { Clash } from "./arrange";
-import { useReconnect } from "./reconnect";
 import type { WeekState } from "./use-week";
-import { readAt, type Unread, whenOf, nameOf, WHY } from "./words";
+import { readAt, type Unread, whenOf, nameOf } from "./words";
 
 function UnreadNotice({ unread, now, first }: { unread: Unread; now: Date; first: boolean }) {
   const format = useFormat();

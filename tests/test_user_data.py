@@ -103,7 +103,7 @@ async def fill(session: AsyncSession) -> None:
 
 
 async def fill_calendar(session: AsyncSession) -> None:
-    """An account that was read, with an event in its calendar."""
+    """An account that was read, with an event in its calendar, and the Jess calendar."""
     account = await SaveCalendars.example(session)
     await execute(session, account, actor=Actor.JESS)
     await mark_read(session, account.connection_id)

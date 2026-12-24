@@ -26,8 +26,17 @@ export function connectSearch(search: Record<string, unknown>): ConnectSearch {
   );
 }
 
-/** What a provider's redirect brought, if this address is one. */
-export function broughtBack({ connected, sign_in, connection }: ConnectSearch) {
+/**
+ * What a provider's redirect brought, if this address is one. An account `reconnected` has its own page in Settings
+ * alone: elsewhere it is one that just signed in.
+ */
+export function broughtBack({
+  connected,
+  reconnected,
+  sign_in,
+  connection,
+}: ConnectSearch & { reconnected?: string }) {
+  if (reconnected !== undefined) return { connected: reconnected };
   if (connected !== undefined) return { connected };
   if (sign_in !== undefined) return { sign_in, ...(connection !== undefined && { connection }) };
   return null;

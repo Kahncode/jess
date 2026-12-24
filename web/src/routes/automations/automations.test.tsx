@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -170,6 +170,22 @@ describe("Automations", () => {
     expect(await screen.findByText("Resumed Personal")).toBeInTheDocument();
     expect(posted.map(([path]) => path)).toEqual(["/api/spaces/p/pause", "/api/spaces/p/resume"]);
     expect(posted[0]?.[1]).toEqual({ until: null });
+  });
+
+  it("reconnects the account a failed routine needs, in place of running it again", async () => {
+    const broken = { id: "g1", name: "Google, work account", problem: "client_refused" } as const;
+    jess([{ ...INVOICES, group: "failed", account: broken }]);
+    const { router } = renderAt("/automations");
+    const pane = await screen.findByRole("region", { name: "The invoice check" });
+    expect(within(pane).queryByRole("button", { name: "Run now" })).toBeNull();
+
+    fireEvent.click(within(pane).getByRole("button", { name: "Reconnect Google" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({
+        sign_in: "client_refused",
+        connection: "g1",
+      });
+    });
   });
 
   it("moves with j and k", async () => {
