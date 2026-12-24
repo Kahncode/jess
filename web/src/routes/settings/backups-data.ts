@@ -1,13 +1,17 @@
-// What Settings, Backups reads, its words, and setting up the bucket: its test, which saves it once it passed.
+// What Settings, Backups reads, its words, and its two setups, the bucket's and the heartbeat's: a test, which saves what
+// was typed once it passed.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, ApiError, dataOf, type Schemas } from "@/api/client";
 import type { BucketField } from "@/guides/bucket";
+import type { Results } from "@/guides/guide";
+import { type HeartbeatField, type HeartbeatProblem, signTimes } from "@/guides/heartbeat";
 import type { Formatter } from "@/lib/format";
 import { saveValue } from "@/lib/secure-field";
 import { refusalText, useChangeSettings } from "@/routes/settings/data";
+import { inSentence } from "@/routes/settings/device-names";
 import { kitQuery } from "@/routes/settings/recovery-kit";
 import { liveQuery } from "@/shell/live";
 import { settingsQuery } from "@/shell/queries";
@@ -15,9 +19,13 @@ import { settingsQuery } from "@/shell/queries";
 export type Backups = Schemas["BackupsView"];
 export type Bucket = Schemas["BucketView"];
 export type BucketTest = Schemas["BucketTest"];
+export type Heartbeat = Schemas["HeartbeatView"];
+export type HeartbeatResults = Results<HeartbeatField, HeartbeatProblem>;
 
 /** The address of the bucket's setup, in the Backups page. */
 export const BUCKET_SETUP = "/settings/backups?open=bucket";
+/** The address of the heartbeat's setup, in the Backups page. */
+export const HEARTBEAT_SETUP = "/settings/backups?open=heartbeat";
 const REFRESH_MS = 60_000;
 
 export const backupsQuery = {
@@ -51,6 +59,27 @@ export function inBucketText(format: Formatter, backups: Backups, bucket: Bucket
       ? "The first copy is on its way"
       : "Not yet";
   return `${last}. ${everyText(backups.off_site_every_minutes)}, kept for good`;
+}
+
+export interface SignSeen {
+  text: string;
+  /** Nothing arrived for longer than the service waits before it alerts you. */
+  late: boolean;
+}
+
+/** "Last sign 3 min ago", "Last sign today 14:00": the hourly one by its time. */
+export function signSeen(
+  format: Formatter,
+  sign: HeartbeatField,
+  at: string | null,
+  offSiteMinutes: number,
+  now: Date = new Date(),
+): SignSeen {
+  if (at === null) return { text: "No sign yet", late: true };
+  const { period, grace } = signTimes(offSiteMinutes)[sign];
+  const late = now.getTime() - new Date(at).getTime() > (period + grace) * 60_000;
+  const when = sign === "alive" && !late ? format.ago(at, now) : format.when(at, now);
+  return { text: `${late ? "No sign since" : "Last sign"} ${inSentence(when)}`, late };
 }
 
 const REFUSED = {
@@ -108,6 +137,51 @@ export function useBucketSetup() {
       // Saved or not: the vault may have it though its answer was lost
       for (const { queryKey } of [backupsQuery, kitQuery])
         await queryClient.invalidateQueries({ queryKey });
+      setBusy(false);
+    }
+  };
+  return { test, refused, busy, run };
+}
+
+const HEARTBEAT_REFUSED = {
+  ...REFUSED,
+  invalid_value: "I can't read that. Each address starts with https://, copied whole.",
+};
+
+function heartbeatResults(error: unknown): HeartbeatResults | null {
+  if (!(error instanceof ApiError) || error.code !== "heartbeat_refused") return null;
+  const { test } = error.body as { test: Schemas["HeartbeatTest"] };
+  const named = (sign: HeartbeatField) => {
+    const problem = test[sign];
+    return problem === null || problem === "same" ? problem : (`${sign}_${problem}` as const);
+  };
+  return { alive: named("alive"), backups: named("backups") };
+}
+
+/** Send a test sign to each address typed, and save them once both arrived: one value, through one secure field. */
+export function useHeartbeatSetup() {
+  const queryClient = useQueryClient();
+  const [test, setTest] = useState<HeartbeatResults | null>(null);
+  const [refused, setRefused] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async (typed: Record<HeartbeatField, string>, clear: () => void) => {
+    setBusy(true);
+    setRefused("");
+    setTest(null);
+    try {
+      await saveValue(
+        (init) => api.POST("/api/backups/heartbeat/fields", init),
+        JSON.stringify({ alive: typed.alive, backups: typed.backups }),
+      );
+      clear();
+      setTest({ alive: null, backups: null });
+    } catch (error) {
+      const failed = heartbeatResults(error);
+      if (failed) setTest(failed);
+      else setRefused(refusalText(error, HEARTBEAT_REFUSED));
+    } finally {
+      // Saved or not: the vault may have them though its answer was lost
+      await queryClient.invalidateQueries({ queryKey: backupsQuery.queryKey });
       setBusy(false);
     }
   };

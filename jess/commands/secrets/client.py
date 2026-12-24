@@ -15,6 +15,7 @@ from pydantic import AwareDatetime, TypeAdapter
 from jess.commands.layer import CommandError, NotFoundError
 from jess.settings import SecretsSettings
 from shared.core.logging import forward_request_id
+from shared.heartbeat_contract import HeartbeatTest, HeartbeatView
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
     BucketTest,
@@ -23,10 +24,10 @@ from shared.secrets_contract import (
     ForwardRequest,
     ForwardResponse,
     Held,
-    OpenBucket,
     OpenedField,
     OpenField,
     OpenReplacement,
+    OpenSetup,
     RecoveryKit,
     Saved,
     SecretDetails,
@@ -36,6 +37,8 @@ from shared.secrets_contract import (
 _TIMEOUT_SECONDS = 10
 # `secrets` answers these once the bucket did, or after a minute without an answer from it
 _BUCKET_TIMEOUT_SECONDS = 75
+# Longer than a sign waits for the heartbeat service
+_SIGN_SECONDS = 20
 # Longer than the broker waits for the service
 _FORWARD_SECONDS = 70
 _HELD: TypeAdapter[list[Held]] = TypeAdapter(list[Held])
@@ -109,6 +112,20 @@ class BucketRefusedError(CommandError):
         return {"test": self.test.model_dump(mode="json")}
 
 
+class HeartbeatRefusedError(CommandError):
+    """A test ping to the heartbeat service didn't arrive (tech §1.15): `test` says which, and nothing was saved."""
+
+    status = 422
+    code = "heartbeat_refused"
+
+    def __init__(self, test: HeartbeatTest) -> None:
+        super().__init__("A test ping didn't arrive, so the addresses weren't saved")
+        self.test = test
+
+    def details(self) -> dict[str, Any]:
+        return {"test": self.test.model_dump(mode="json")}
+
+
 class NoAnswerError(CommandError):
     status = 502
     code = "no_answer"
@@ -153,7 +170,7 @@ class SecretsClient:
     async def save(self, token: str, content: bytes) -> UUID:
         """Pass a secure field's value on, as it came. The id of the secret it is for."""
         path = f"/fields/{token}"
-        # A bucket is tested before it is saved
+        # A bucket and the heartbeat's addresses are tested before they are saved
         answer = await self._call("POST", path, body=content, media_type=VALUE_MEDIA_TYPE, wait=_BUCKET_TIMEOUT_SECONDS)
         return Saved.model_validate_json(answer).id
 
@@ -182,7 +199,7 @@ class SecretsClient:
 
     async def open_bucket_field(self, user: UUID, secret_id: UUID | None = None) -> OpenedField:
         """`secret_id`: of a bucket's key the vault lost, which comes back under it."""
-        body = OpenBucket(user=user, id=secret_id).model_dump_json()
+        body = OpenSetup(user=user, id=secret_id).model_dump_json()
         return OpenedField.model_validate_json(await self._call("POST", "/bucket/fields", body=body))
 
     async def bucket(self, user: UUID) -> BucketView:
@@ -193,6 +210,19 @@ class SecretsClient:
         """Have `secrets` copy the local backups that changed. A long copy goes on after the answer."""
         path = f"/bucket/copy?user={user}"
         return BucketView.model_validate_json(await self._call("POST", path, wait=_BUCKET_TIMEOUT_SECONDS))
+
+    async def open_heartbeat_field(self, user: UUID, secret_id: UUID | None = None) -> OpenedField:
+        """`secret_id`: of the addresses the vault lost, which come back under it."""
+        body = OpenSetup(user=user, id=secret_id).model_dump_json()
+        return OpenedField.model_validate_json(await self._call("POST", "/heartbeat/fields", body=body))
+
+    async def heartbeat(self, user: UUID) -> HeartbeatView:
+        """When each sign last arrived, never the addresses. SecretNotFoundError: none is set up."""
+        return HeartbeatView.model_validate_json(await self._call("GET", f"/heartbeat?user={user}"))
+
+    async def say_alive(self, user: UUID) -> None:
+        """Have `secrets` tell the heartbeat service that Jess is running. SecretNotFoundError: none is set up."""
+        await self._call("POST", f"/heartbeat/alive?user={user}", wait=_SIGN_SECONDS)
 
     async def recovery_kit(self) -> RecoveryKit:
         """Its version and whether it is saved: the kit itself never leaves `secrets` but to the host (D62)."""
@@ -219,9 +249,11 @@ class SecretsClient:
             raise SecretsUnavailableError from None
         if response.is_success:
             return response.content
-        if (test := _failed_test(response)) is not None:
-            raise BucketRefusedError(test)
-        raise self._ERRORS.get(_code(response), SecretsUnavailableError)
+        if (code := _code(response)) == BucketRefusedError.code:
+            raise BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
+        if code == HeartbeatRefusedError.code:
+            raise HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
+        raise self._ERRORS.get(code, SecretsUnavailableError)
 
     def _token(self) -> str:
         """The service credential; without it, or the service's address, there is no vault to call."""
@@ -240,9 +272,3 @@ def _code(response: httpx2.Response) -> str:
         return str(response.json().get("error"))
     except ValueError, AttributeError:
         return ""
-
-
-def _failed_test(response: httpx2.Response) -> BucketTest | None:
-    if _code(response) != BucketRefusedError.code:
-        return None
-    return BucketTest.model_validate(response.json()["test"])

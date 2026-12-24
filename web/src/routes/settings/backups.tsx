@@ -1,5 +1,5 @@
-// Settings, Backups (setup-backups.js): the latest backups, your bucket, the recovery kit and what to run if the server is
-// lost. `?open=bucket` is the bucket's setup (backups-setup.tsx).
+// Settings, Backups (setup-backups.js): the latest backups, your bucket, the heartbeat, the recovery kit and what to run if
+// the server is lost. `?open=bucket` is the bucket's setup (backups-setup.tsx), `?open=heartbeat` the heartbeat's.
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearch } from "@tanstack/react-router";
@@ -18,6 +18,7 @@ import {
 } from "@/routes/settings/backups-data";
 import { BucketSetup } from "@/routes/settings/backups-setup";
 import { secretsQuery } from "@/routes/settings/connections-data";
+import { HeartbeatSection, HeartbeatSetup } from "@/routes/settings/heartbeat";
 import { KitSection } from "@/routes/settings/kit-section";
 import { Section } from "@/routes/settings/section";
 import { useFormat } from "@/shell/format";
@@ -113,12 +114,14 @@ export function BackupsSettings() {
   const { open }: { open?: string } = useSearch({ strict: false });
   const { data: backups } = useQuery(backupsQuery);
   if (!backups) return null;
-  if (open === "bucket") return <BucketSetup bucket={backups.bucket} />;
+  if (open === "bucket") return <BucketSetup backups={backups} />;
+  if (open === "heartbeat") return <HeartbeatSetup backups={backups} />;
   return (
     <div className="two">
       <div className="page">
         <Latest backups={backups} />
         <Where backups={backups} />
+        <HeartbeatSection backups={backups} />
       </div>
       <div className="page">
         <KitSection />

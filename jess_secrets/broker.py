@@ -56,7 +56,7 @@ class Broker:
         secret = await run_in_threadpool(
             self._vault.use, request.secret_id, user=request.user, connection=request.connection
         )
-        url, host = _address(request.url)
+        url, host = address_of(request.url)
         if host not in secret.allowed_hosts:
             get_logger().warning("Refused to send a secret", connection=request.connection, host=host)
             raise RefusedAddressError
@@ -89,7 +89,7 @@ class Broker:
             raise NoAnswerError from None
 
 
-def _address(text: str) -> tuple[httpx2.URL, str]:
+def address_of(text: str) -> tuple[httpx2.URL, str]:
     """The address as it will be called, and its host as an allowed one is written."""
     try:
         url = httpx2.URL(text)

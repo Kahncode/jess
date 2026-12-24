@@ -1,5 +1,5 @@
 // Settings, Backups, Set up backups (setup-backups.js): the guide of your storage provider, what the bucket's test found,
-// and once it is saved, the new recovery kit.
+// and once it is saved, the new recovery kit and the heartbeat, which is optional.
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -9,15 +9,17 @@ import { Working } from "@/components/progress";
 import { Segmented } from "@/components/segmented";
 import { Warning } from "@/components/surfaces";
 import { BUCKET_GUIDES, type BucketGuide } from "@/guides/bucket";
-import { type Bucket, useBucketSetup } from "@/routes/settings/backups-data";
+import { type Backups, useBucketSetup } from "@/routes/settings/backups-data";
+import { HeartbeatSection } from "@/routes/settings/heartbeat";
 import { NewKitSection } from "@/routes/settings/kit-section";
 import { Section } from "@/routes/settings/section";
 import { settingsQuery } from "@/shell/queries";
 
 const [FIRST] = BUCKET_GUIDES as readonly [BucketGuide, ...BucketGuide[]];
 
-/** `bucket`: the one there is, whose address and name are filled in. */
-export function BucketSetup({ bucket }: { bucket: Bucket | null }) {
+/** The address and name of the bucket there is are filled in. */
+export function BucketSetup({ backups }: { backups: Backups }) {
+  const { bucket } = backups;
   const [chosen, setChosen] = useState(FIRST.id);
   const { data: settings } = useQuery(settingsQuery);
   const { test, refused, busy, run } = useBucketSetup();
@@ -61,6 +63,7 @@ export function BucketSetup({ bucket }: { bucket: Bucket | null }) {
           </Section>
         )}
         {test && !failed && <NewKitSection />}
+        {test && !failed && !backups.heartbeat && <HeartbeatSection backups={backups} />}
       </div>
     </div>
   );
