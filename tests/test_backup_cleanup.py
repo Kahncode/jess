@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from httpx2 import AsyncClient, Response
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, execute, undo
 from jess.commands.backups import cleanup, size_watch
@@ -104,6 +105,11 @@ def test_a_month_is_never_shorter_than_the_lock(today: str, months: int, day: st
     assert f"{before:%Y-%m-%dT%H:%M}" == f"{day}T00:00"
 
 
+async def now(_: AsyncSession) -> datetime:
+    """The size watch's clock: the moment the backups' ages count from, even when midnight passes during the tests."""
+    return NOW
+
+
 class Watch:
     """A bucket with old backups, its size as the copy says it, and the card about them."""
 
@@ -161,6 +167,7 @@ async def watch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Watch:
     monkeypatch.setattr(cleanup, "SecretsClient", lambda _: jess.client())
+    monkeypatch.setattr(size_watch, "database_now", now)
     assert (await jess.set_up()).is_success
     for path, days in (OLD | KEPT).items():
         jess.server.bucket.hold(path, NOW - timedelta(days=days))
