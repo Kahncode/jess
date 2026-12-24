@@ -129,6 +129,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
 - `uv run actionlint`: the workflows.
+- `uv run scripts/file_lengths.py`: no code file over 300 lines; a generated file is left out by adding it to the script's `GENERATED`.
 - `pnpm --dir web lint` (`pnpm --dir web format` fixes the formatting), `pnpm --dir web typecheck` and `pnpm --dir web test`: the web app's ESLint and Prettier, TypeScript and Vitest.
 - `uv run scripts/design_system.py`: rebuild the design tokens' CSS and the mockups page (from `web/src/styles/components.css` and `web/design/src/`); `--check` verifies them and the contrast.
 - `uv run scripts/pencil_masks.py`: make the pencil images' masks from `brand/pencil/`; `--check` verifies them.
