@@ -33,6 +33,10 @@ class NotBackedUpError(VaultError):
     """The vault's nightly snapshot couldn't be written: the ones before stay."""
 
 
+class TooRecentError(VaultError):
+    """A cleanup that reaches backups the bucket's lock may still hold: nothing is deleted."""
+
+
 class InvalidValueError(VaultError):
     """Not a value: empty, too long, not text, or not what its kind holds."""
 

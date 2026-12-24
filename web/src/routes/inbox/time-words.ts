@@ -4,7 +4,7 @@
 
 import type { IconName } from "@/components/actions";
 import type { Formatter } from "@/lib/format";
-import type { Card } from "@/routes/inbox/data";
+import { type Card, isBackupFailure } from "@/routes/inbox/data";
 
 export const REMINDER = "reminders.due";
 export const MISSED = "runs.missed";
@@ -32,7 +32,7 @@ export function timeOrWhen(format: Formatter, at: string): string {
 }
 
 /** After "You asked for": "today 14:30", "Thursday 16:30". */
-function spokenWhen(format: Formatter, at: string): string {
+export function spokenWhen(format: Formatter, at: string): string {
   return `${spokenDay(format, at)} ${format.time(at)}`;
 }
 
@@ -56,6 +56,11 @@ export function footOf(
       text: `No answer means I skip ${several ? "them" : "it"}, ${spokenAt(format, card.expires_at)}`,
     };
   }
+  const cleanup = besideOf(card, "cleanup");
+  if (cleanup)
+    return {
+      text: `No answer means I keep everything and ask again at ${format.size(cleanup.ask_again_bytes)}.`,
+    };
   return undefined;
 }
 
@@ -70,7 +75,12 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
         i ? thing.name.charAt(0).toLowerCase() + thing.name.slice(1) : thing.name,
       )
       .join(", ");
+  const cleanup = besideOf(card, "cleanup");
+  if (cleanup)
+    return `${format.size(cleanup.size_bytes)} of ${format.size(cleanup.limit_gb * 1e9)}`;
   const failure = besideOf(card, "failure");
+  if (failure?.last_worked_at && isBackupFailure(card))
+    return `Last one ${spokenWhen(format, failure.last_worked_at)}`;
   if (failure?.next_at) return `Next try ${spokenAt(format, failure.next_at)}`;
   return undefined;
 }

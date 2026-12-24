@@ -90,6 +90,7 @@ export const FAILURE = card(
       tries: 2,
       last_at: "2026-12-17T10:05:00Z",
       next_at: "2026-12-17T14:00:00Z",
+      last_worked_at: null,
       work: 'invoice-check.py exited with 1\nmail folder "Invoices" not found',
     },
   },

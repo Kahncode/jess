@@ -41,7 +41,7 @@ class Answered(BaseModel):
     summary: str
 
 
-async def _open_card(session: AsyncSession, decision_id: UUID, version: int) -> tuple[Decision, DecisionView]:
+async def open_card(session: AsyncSession, decision_id: UUID, version: int) -> tuple[Decision, DecisionView]:
     """The card, locked until the transaction ends, if it is still open at this version; refused otherwise."""
     row = await get_decision(session, decision_id, lock=True)
     card = card_view(row, await database_now(session))
@@ -62,7 +62,7 @@ class AnswerDecision(Command[Answered]):
     answer: Answer
 
     async def apply(self, session: AsyncSession) -> Done[Answered]:
-        row, card = await _open_card(session, self.decision_id, self.version)
+        row, card = await open_card(session, self.decision_id, self.version)
         if error := answer_error(card.payload, self.answer):
             raise InvalidAnswerError(error)
         done = await run_answer(session, row, self.answer, await database_now(session))
@@ -90,7 +90,7 @@ class DismissDecision(Command[DecisionView]):
     version: Version
 
     async def apply(self, session: AsyncSession) -> Done[DecisionView]:
-        row, card = await _open_card(session, self.decision_id, self.version)
+        row, card = await open_card(session, self.decision_id, self.version)
         await close(session, row, DecisionState.DISMISSED, None)
         view = card_view(row, await database_now(session))
         return Done(f"Dismissed: {card.payload.title}", view, space_id=await item_space(session, row.item_id))

@@ -2,8 +2,8 @@
 The service `jess` calls on the `secrets` network. A value goes in through a secure field, never out.
 
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
-vault's nightly snapshot, copies the local backups to your bucket (`off_site`), pings
-the heartbeat service (`heartbeat`), and checks the recovery kit's code.
+vault's nightly snapshot, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
+(`cleanup`), pings the heartbeat service (`heartbeat`), and checks the recovery kit's code.
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -31,6 +31,7 @@ from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, RefusedHeaderError, new_client
 from jess_secrets.bucket import BucketRefusedError, save_bucket
+from jess_secrets.cleanup import Cleaner
 from jess_secrets.errors import (
     DamagedSecretError,
     InvalidValueError,
@@ -38,6 +39,7 @@ from jess_secrets.errors import (
     SecretHeldError,
     SecretNotFoundError,
     State,
+    TooRecentError,
     VaultClosedError,
     VaultError,
     WrongConnectionError,
@@ -54,10 +56,13 @@ from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     BucketView,
     CheckCode,
+    Cleanup,
+    CleanupView,
     ForwardRequest,
     ForwardResponse,
     Held,
     Kind,
+    OldBackups,
     OpenedField,
     OpenField,
     OpenReplacement,
@@ -75,6 +80,7 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     # Another field brought it back first
     SecretHeldError: (status.HTTP_410_GONE, "field_closed"),
     InvalidValueError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_value"),
+    TooRecentError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "too_recent"),
     WrongCodeError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_code"),
     WrongConnectionError: (status.HTTP_403_FORBIDDEN, "wrong_connection"),
     RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
@@ -97,11 +103,13 @@ def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.Asy
     client = client or new_client()
     heartbeats = Heartbeats(vault, client)
     off_site = OffSite(vault, client, backups, copied=heartbeats.after_copy)
+    cleaner = Cleaner(vault, client)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
         await off_site.stop()
+        await cleaner.stop()
         await client.aclose()
 
     app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -109,6 +117,7 @@ def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.Asy
     _add_backups(app, vault, backups / "vault")
     _add_field_routes(app, Fields(vault), client, heartbeats)
     _add_bucket(app, off_site)
+    _add_cleanup(app, cleaner)
     _add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
     _add_broker(app, Broker(vault, client))
@@ -180,6 +189,18 @@ def _add_bucket(app: FastAPI, off_site: OffSite) -> None:
     async def copy(user: UUID) -> BucketView:
         """Copy what changed to the bucket. The answer comes at the end of the copy, or sooner when it takes long."""
         return await off_site.copy(user)
+
+
+def _add_cleanup(app: FastAPI, cleaner: Cleaner) -> None:
+    @app.post("/bucket/old")
+    async def old(body: Cleanup) -> OldBackups:
+        """How many backups a cleanup would delete, and what that frees. It deletes nothing."""
+        return await cleaner.look(body)
+
+    @app.post("/bucket/cleanup")
+    async def delete(body: Cleanup) -> CleanupView:
+        """Delete them. The answer comes at the end, or sooner when it takes long: asked again, it says how it went."""
+        return await cleaner.delete(body)
 
 
 def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:

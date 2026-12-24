@@ -11,6 +11,7 @@ export function bucket(more: Partial<Schemas["BucketView"]> = {}): Schemas["Buck
     size_bytes: 1_200_000_000,
     copying: false,
     problem: null,
+    problem_detail: null,
     ...more,
   };
 }

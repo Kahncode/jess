@@ -34,6 +34,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 # The tables of signing in are in their own module; imported here, so `Base.metadata` holds every table
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
+from jess.db.backup_models import BackupCleanup
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
 from jess.db.decision_models import Decision
 from jess.db.event_models import Event
@@ -48,6 +49,7 @@ from jess.db.update_models import UpdateOffer, UpdateResult
 
 __all__ = [
     "NAMING_CONVENTION",
+    "BackupCleanup",
     "Base",
     "BodyRevision",
     "Change",

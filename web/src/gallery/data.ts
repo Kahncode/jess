@@ -108,8 +108,8 @@ export const FAILED: Omit<FailureProps, "onAnswer" | "onDone"> = {
   title: "The invoice check failed twice",
   why: "I'll try again at 14:00. Until it works, new invoices aren't saved to Taxes 2026.",
   answers: [
-    { id: "try", label: "Try it now" },
-    { id: "stop", label: "Stop reminding me" },
+    { id: "try", label: "Try it now", action: "run" },
+    { id: "stop", label: "Stop reminding me", action: "close" },
   ],
 };
 

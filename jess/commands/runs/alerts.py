@@ -34,9 +34,9 @@ from jess.commands.runs.cards import (
     payload,
     when,
 )
-from jess.commands.runs.failing import next_try
+from jess.commands.runs.failing import last_failure, next_try
 from jess.commands.runs.policy import Streak, failed_in_a_row
-from jess.commands.runs.registry import RunResult
+from jess.commands.runs.registry import ROUTINES, Failing, RunResult
 from jess.commands.runs.routines import label
 from jess.db.models import Decision
 from jess.db.time_models import Run
@@ -91,6 +91,17 @@ async def after_blocked(session: AsyncSession, run: Run, missing: list[str], due
     await _flag(session, BLOCKED, run, "\n".join(missing), payload(title, await _retry_line(session, due_at)))
 
 
+async def _failure_card(session: AsyncSession, run: Run, failing: Failing, due_at: datetime | None) -> ChoosePayload:
+    """The failure's card: in the routine's own words when it has some."""
+    routine = ROUTINES.get(run.routine)
+    if routine is not None and routine.failure_card is not None:
+        return await routine.failure_card(session, failing)
+    if failing.how == "lasting":
+        title = f"{label(run.routine)} has failed since {await day(session, failing.since)}."
+        return payload(title, "I try again at each time it's due.")
+    return payload(f"{label(run.routine)} failed {failing.how}.", await _retry_line(session, due_at))
+
+
 def _same_incident(card: Decision | None, streak: Streak) -> bool:
     return card is not None and card.material.startswith(str(streak.first_id))
 
@@ -103,10 +114,10 @@ async def _alert_failure(session: AsyncSession, run: Run, streak: Streak, due_at
         tried_now = latest.state == DecisionState.ANSWERED and (latest.answer or {}).get("option") == TRY_NOW
         if latest.state == DecisionState.OPEN or not tried_now:
             return  # open, it is reminded once a day; closed otherwise, you acknowledged it
-        title, material = f"{label(run.routine)} failed again.", f"{incident}:{run.id}"
+        how, material = "again", f"{incident}:{run.id}"
     else:
-        title, material = f"{label(run.routine)} failed twice.", incident
-    card = payload(title, await _retry_line(session, due_at))
+        how, material = "twice", incident
+    card = await _failure_card(session, run, Failing(how, streak.first_at, run.output or ""), due_at)
     raised = await execute(
         session,
         RaiseDecision(kind=FAILED, matter_key=key, material=material, payload=card, decide_by=due_at),
@@ -151,8 +162,8 @@ async def remind_failure(session: AsyncSession, decision_id: str, routine: str, 
     if card is None or card.state != DecisionState.OPEN or streak is None or str(streak.first_id) != incident:
         return
     now = await database_now(session)
-    title = f"{label(routine)} has failed since {await day(session, streak.first_at)}."
-    reminder = payload(title, "I try again at each time it's due.")
+    due_at, last = await next_try(session, routine), await last_failure(session, routine, signature)
+    reminder = await _failure_card(session, last, Failing("lasting", streak.first_at, last.output or ""), due_at)
     material = f"{incident}:day{(now - streak.first_at).days}"
     await execute(
         session,
@@ -161,7 +172,7 @@ async def remind_failure(session: AsyncSession, decision_id: str, routine: str, 
             matter_key=card.matter_key,
             material=material,
             payload=reminder,
-            decide_by=await next_try(session, routine),
+            decide_by=due_at,
         ),
         actor=Actor.JESS,
     )

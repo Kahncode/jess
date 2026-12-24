@@ -1,6 +1,6 @@
 // The Inbox (features §9b, daily-2-inbox.js): everything waiting for you, by when it is needed, beside the card open
 // now; on a phone, one card at a time. One tap answers and the next card opens, also offline (D47); leaving the screen
-// does nothing. Questions answer with 1 2 3, approvals with y and n, so going fast never approves anything.
+// does nothing. Questions answer with 1 2 3, approvals with y, e and n, so going fast never approves anything.
 
 import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useContext, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { InboxCard } from "@/routes/inbox/card";
 import { KitAside } from "@/routes/inbox/kit-card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop, Refused } from "@/routes/inbox/parts";
+import { CleanupAside } from "@/routes/inbox/backup-cards";
 import { TimeAside } from "@/routes/inbox/beside";
 import { UpdateAside } from "@/routes/inbox/update-card";
 import { opensSecret } from "@/routes/settings/connections-data";
@@ -82,6 +83,7 @@ function useAnswerKeys(pane: RefObject<HTMLElement | null>) {
   useShortcut("two", press("two"));
   useShortcut("three", press("three"));
   useShortcut("yes", press("yes"));
+  useShortcut("change", press("change"));
   useShortcut("no", press("no"));
 }
 
@@ -183,6 +185,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <UpdateAside card={card} />}
       {!closed && <KitAside card={card} />}
       {!closed && <TimeAside card={card} />}
+      {!closed && <CleanupAside card={card} />}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 """
 The backup bucket's S3 API, and nothing else of its provider (tech §2.8, D65).
 
-The few calls backups need, signed with AWS Signature Version 4 and sent to the bucket's own host only, over HTTPS. There
-is no call that deletes: nothing here can lose a backup (D73).
+The few calls backups need, signed with AWS Signature Version 4 and sent to the bucket's own host only, over HTTPS. Only
+the cleanup you said yes to deletes (`jess_secrets.cleanup`).
 An answer that isn't the expected one raises `S3Error`, with the status and S3's own code, never the provider's words.
 """
 
@@ -28,18 +28,34 @@ BACKUPS_PREFIX = "jess/"
 _CHUNK = 1024 * 1024
 _MAX_ANSWER_BYTES = 8 * 1024 * 1024
 _EMPTY = hashlib.sha256(b"").hexdigest()
+# A code as S3 writes them, such as `AccessDenied`: anything else a provider answers is left out
+_CODE = re.compile(r"[A-Za-z0-9._-]{1,100}")
 # `s3.<region>.<provider>`, as S3 hosts are named; any other is signed for the default region
 _REGION = re.compile(r"^s3[.-](?P<region>[a-z]+(?:-[a-z0-9]+)+)\.")
 _DEFAULT_REGION = "us-east-1"
 
 
 class S3Error(Exception):
-    """The bucket's refusal: its status, None when it didn't answer, and S3's code, empty when it gave none."""
+    """
+    The bucket's refusal: its status, None when it didn't answer, and S3's code, empty when it gave none.
 
-    def __init__(self, status: int | None, code: str = "") -> None:
-        super().__init__(f"{status or 'no answer'} {code}".strip())
+    `call`: the request refused, "PUT jess-backups/jess/db/…".
+    """
+
+    def __init__(self, status: int | None, code: str = "", call: str = "") -> None:
+        super().__init__(f"{call} {status or 'no answer'} {code}".strip())
         self.status = status
         self.code = code
+
+
+@dataclass(frozen=True)
+class Stored:
+    """An object of the bucket, as a list gives it."""
+
+    key: str
+    size: int
+    # When it reached the bucket: what a lock rule counts from
+    stored_at: datetime
 
 
 @dataclass(frozen=True)
@@ -114,24 +130,39 @@ class S3:
 
     async def etag(self, key: str) -> str | None:
         """The object's ETag, the MD5 of what was put in one go; None when there is no such object."""
+        headers = await self._head(key)
+        return None if headers is None else headers.get("etag", "").strip('"')
+
+    async def delete(self, key: str) -> None:
+        """
+        Delete an object for good; nothing when it is gone already. A locked one is refused.
+
+        A bucket that keeps versions, as one with a lock may, only hides an object whose version isn't named.
+        """
+        if (headers := await self._head(key)) is None:
+            return
+        version = headers.get("x-amz-version-id")
+        await self._send("DELETE", key, query={"versionId": version} if version else None)
+
+    async def _head(self, key: str) -> httpx2.Headers | None:
         try:
-            answer = await self._send("HEAD", key)
+            return (await self._send("HEAD", key)).headers
         except S3Error as error:
             if error.status == HTTPStatus.NOT_FOUND:
                 return None
             raise
-        return answer.headers.get("etag", "").strip('"')
 
-    async def size(self, prefix: str) -> int:
-        """The bytes of every object under the prefix."""
-        total, token = 0, ""
+    async def objects(self, prefix: str) -> list[Stored]:
+        """Every object under the prefix."""
+        found: list[Stored] = []
+        token = ""
         while True:
             query = {"list-type": "2", "prefix": prefix} | ({"continuation-token": token} if token else {})
             root = _xml(await self._send("GET", "", query=query))
-            total += sum(int(size.text or 0) for size in root.iterfind("{*}Contents/{*}Size"))
+            found += [_stored(contents) for contents in root.iterfind("{*}Contents")]
             token = root.findtext("{*}NextContinuationToken") or ""
             if not token:
-                return total
+                return found
 
     async def _send(
         self,
@@ -154,25 +185,26 @@ class S3:
         if content is not None:
             sent["content-length"] = str(content.size)
         url = httpx2.URL(f"https://{self._bucket.address}{path}" + (f"?{params}" if params else ""))
+        call = f"{method} {self._bucket.name}/{key}"
         try:
             async with self._client.stream(
                 method, url, headers=sent, content=content.chunks() if content else None
             ) as response:
-                return await _read(response)
+                return await _read(response, call)
         except httpx2.HTTPError:
             # Without its cause, whose words may quote a header
-            raise S3Error(None) from None
+            raise S3Error(None, call=call) from None
 
 
-async def _read(response: httpx2.Response) -> httpx2.Response:
+async def _read(response: httpx2.Response, call: str) -> httpx2.Response:
     body = bytearray()
     async for chunk in response.aiter_bytes():
         body += chunk
         if len(body) > _MAX_ANSWER_BYTES:
-            raise S3Error(None)
+            raise S3Error(None, call=call)
     if response.is_success:
         return httpx2.Response(response.status_code, headers=_plain(response.headers), content=bytes(body))
-    raise S3Error(response.status_code, _code(bytes(body)))
+    raise S3Error(response.status_code, _code(bytes(body)), call)
 
 
 def _plain(headers: httpx2.Headers) -> list[tuple[str, str]]:
@@ -183,9 +215,18 @@ def _plain(headers: httpx2.Headers) -> list[tuple[str, str]]:
 
 def _code(body: bytes) -> str:
     try:
-        return (ET.fromstring(body).findtext("{*}Code") or "")[:100]  # noqa: S314 - bounded, and expat limits entities
+        code = ET.fromstring(body).findtext("{*}Code") or ""  # noqa: S314 - bounded, and expat limits entities
     except ET.ParseError:
         return ""
+    return code if _CODE.fullmatch(code) else ""
+
+
+def _stored(contents: ET.Element) -> Stored:
+    try:
+        stored_at = datetime.fromisoformat(contents.findtext("{*}LastModified") or "")
+        return Stored(contents.findtext("{*}Key") or "", int(contents.findtext("{*}Size") or 0), stored_at)
+    except ValueError:
+        raise S3Error(None, "UnreadableList") from None
 
 
 def _xml(answer: httpx2.Response) -> ET.Element:

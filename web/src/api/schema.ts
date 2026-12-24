@@ -253,6 +253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/cleanup/{decision_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep
+         * @description Change it: the card asks again, to keep the last `months`. It deletes nothing.
+         */
+        post: operations["keep_api_backups_cleanup__decision_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/heartbeat/fields": {
         parameters: {
             query?: never;
@@ -1772,7 +1792,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"];
         /** BodySave */
         BodySave: {
             /** Base Revision Id */
@@ -1821,6 +1841,8 @@ export interface components {
             /** Name */
             name: string;
             problem: components["schemas"]["CopyProblem"] | null;
+            /** Problem Detail */
+            problem_detail: string | null;
             /**
              * Secret Id
              * Format: uuid
@@ -1964,6 +1986,27 @@ export interface components {
             template: "choose";
             /** Title */
             title: string;
+        };
+        /**
+         * CleanupBeside
+         * @description The backups in your bucket near the limit: their size when asked, and when a no is asked about again.
+         */
+        CleanupBeside: {
+            /** Ask Again Bytes */
+            ask_again_bytes: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "cleanup";
+            /** Limit Gb */
+            limit_gb: number;
+            /** Months */
+            months: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Weekly Bytes */
+            weekly_bytes: number;
         };
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"];
         /** ConditionView */
@@ -2192,6 +2235,8 @@ export interface components {
              * Format: date-time
              */
             last_at: string;
+            /** Last Worked At */
+            last_worked_at: string | null;
             /** Next At */
             next_at: string | null;
             /**
@@ -2639,6 +2684,13 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+        };
+        /** KeepIn */
+        KeepIn: {
+            /** Months */
+            months: number;
+            /** Version */
+            version: number;
         };
         /** KeptView */
         KeptView: {
@@ -3880,6 +3932,14 @@ export interface components {
             /** Value */
             value: string | null;
         };
+        /** Written[Union[DecisionView, NoneType]] */
+        Written_Union_DecisionView__NoneType__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["DecisionView"] | null;
+        };
         /** Written[int] */
         Written_int_: {
             /** Change Set Id */
@@ -4437,6 +4497,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    keep_api_backups_cleanup__decision_id__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Union_DecisionView__NoneType__"];
+                };
+            };
+            /** @description Refused: `stale_decision` as an answer is, or `nothing_to_delete` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */
