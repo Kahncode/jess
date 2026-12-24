@@ -47,14 +47,21 @@ def change(segment: int, days: int, timeline: int = 1) -> dict[str, int]:
 
 
 def night(part: str, days: int) -> dict[str, int]:
-    suffix = {"vault": "db", "data": "bundle"}[part]
-    return {f"{part}/{part}-{NOW - timedelta(days=days):%Y-%m-%d}.{suffix}": days}
+    folder, suffix = {"vault": ("vault", "db"), "heartbeat": ("vault", "json"), "data": ("data", "bundle")}[part]
+    return {f"{folder}/{part}-{NOW - timedelta(days=days):%Y-%m-%d}.{suffix}": days}
 
 
-OLD = full(1, 60) | change(1, 60) | change(5, 50) | night("vault", 60) | night("data", 60)
+OLD = full(1, 60) | change(1, 60) | change(5, 50) | night("vault", 60) | night("heartbeat", 60) | night("data", 60)
 # The last ones before the moment, which it is restored from, and what came since
 KEPT = (
-    full(8, 40) | change(8, 40) | change(9, 35) | night("vault", 40) | night("data", 40) | full(20, 2) | change(20, 2)
+    full(8, 40)
+    | change(8, 40)
+    | change(9, 35)
+    | night("vault", 40)
+    | night("heartbeat", 40)
+    | night("data", 40)
+    | full(20, 2)
+    | change(20, 2)
 )
 
 
@@ -189,7 +196,7 @@ async def test_near_the_limit_a_yes_deletes_the_old_backups_and_nothing_goes_bef
     cut = size_watch.keeps_from(NOW, 1, ZoneInfo("UTC"))
     assert facts(card) == {
         "Bucket": "jess-backups",
-        "Deletes": f"Backups before {cut:%d/%m/%y}, 5 of them",
+        "Deletes": f"Backups before {cut:%d/%m/%y}, 6 of them",
         "Frees": "0 MB",
         "Keeps": "The last month. Change it to keep more if something looked wrong lately",
         "Uses now": "4.6 GB of your 5 GB limit",

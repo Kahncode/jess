@@ -315,7 +315,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/backups/heartbeat/fields": {
+    "/api/backups/heartbeat": {
         parameters: {
             query?: never;
             header?: never;
@@ -323,15 +323,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
-         * Open Heartbeat Field
-         * @description Open a secure field for the heartbeat's two ping addresses, as one JSON value (`Heartbeat`).
+         * Set Up Heartbeat
+         * @description Save the heartbeat's two ping addresses, in place of those there were, once a test ping reached each.
          *
-         *     Each gets a test ping before they are saved, in place of those there were: one that doesn't arrive answers
-         *     `heartbeat_refused`, with the `test`. Those the vault lost come back this way.
+         *     It can't be undone: the change has no `change_set_id` to undo.
          */
-        post: operations["open_heartbeat_field_api_backups_heartbeat_fields_post"];
+        put: operations["set_up_heartbeat_api_backups_heartbeat_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3417,8 +3416,18 @@ export interface components {
          */
         Health: "working" | "expiring" | "broken";
         /**
+         * Heartbeat
+         * @description The address of each sign's check.
+         */
+        Heartbeat: {
+            /** Alive */
+            alive: string;
+            /** Backups */
+            backups: string;
+        };
+        /**
          * HeartbeatRefused
-         * @description A test ping to the addresses typed into their field didn't arrive: which one, and why. Neither was saved.
+         * @description A test ping to one of the addresses didn't arrive: which one, and why. Neither was saved.
          */
         HeartbeatRefused: {
             /** Detail */
@@ -3440,18 +3449,14 @@ export interface components {
         };
         /**
          * HeartbeatView
-         * @description When each sign last arrived, never where it goes.
+         * @description Where each sign goes, and when it last arrived.
          */
         HeartbeatView: {
+            addresses: components["schemas"]["Heartbeat"];
             /** Alive At */
             alive_at: string | null;
             /** Backups At */
             backups_at: string | null;
-            /**
-             * Secret Id
-             * Format: uuid
-             */
-            secret_id: string;
         };
         /**
          * HistoryEntry
@@ -3917,7 +3922,7 @@ export interface components {
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
          * @enum {string}
          */
-        "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key" | "maps_key" | "oauth_client";
+        "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "bucket_key" | "maps_key" | "oauth_client";
         /** LabelListed */
         LabelListed: {
             /**
@@ -5842,7 +5847,7 @@ export interface components {
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
          * @enum {string}
          */
-        shared__secrets_contract__Kind: "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "heartbeat_url" | "bucket_key" | "maps_key" | "oauth_client";
+        shared__secrets_contract__Kind: "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "bucket_key" | "maps_key" | "oauth_client";
     };
     responses: never;
     parameters: never;
@@ -6512,14 +6517,18 @@ export interface operations {
             };
         };
     };
-    open_heartbeat_field_api_backups_heartbeat_fields_post: {
+    set_up_heartbeat_api_backups_heartbeat_put: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Heartbeat"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6527,7 +6536,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecureField"];
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description Refused: `heartbeat_refused`, or `invalid_value`, with no test, for an address that isn't HTTPS */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeartbeatRefused"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */
@@ -9971,13 +9989,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Refused: `bucket_refused`, `heartbeat_refused`, `maps_key_refused`, or `invalid_value`, with no test */
+            /** @description Refused: `bucket_refused`, `maps_key_refused`, or `invalid_value`, with no test */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BucketRefused"] | components["schemas"]["HeartbeatRefused"] | components["schemas"]["MapsKeyRefused"];
+                    "application/json": components["schemas"]["BucketRefused"] | components["schemas"]["MapsKeyRefused"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */

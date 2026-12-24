@@ -3,7 +3,8 @@ Backups fetched back from the bucket (tech §2.8): `python -m jess secrets fetch
 
 - **For a moment older than the ones on this server** (`jess go-back`): the last full backup before it, and the changes
   up to the next one. The bucket is the vault's.
-- **For a new server** (`jess restore`): the newest of everything, the vault with the key of the recovery kit beside it.
+- **For a new server** (`jess restore`): the newest of everything, the vault with the key of the recovery kit beside it,
+  and the heartbeat's addresses.
   The bucket is the kit's.
 - **For the monthly test** (`jess restore --test`): the newest full backup and the changes after it, from the vault's
   bucket. The newest vault there must open with this server's key; it never leaves this container.
@@ -27,6 +28,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from jess_secrets import kit
 from jess_secrets.errors import SecretNotFoundError, State, VaultError
+from jess_secrets.heartbeat import FILE as HEARTBEAT_FILE
 from jess_secrets.key_file import key_of, write_key
 from jess_secrets.s3 import BACKUPS_PREFIX, S3, Stored
 from jess_secrets.store import has_encrypted_values
@@ -43,6 +45,7 @@ _WAL = re.compile(r"db/wal_005/(?P<timeline>[0-9A-F]{8})(?P<segment>[0-9A-F]{16}
 _HISTORY = re.compile(r"db/wal_005/[0-9A-F]{8}\.history\.")
 # Also the later ones of a day, which the copy puts beside the first under their hash
 _VAULT = re.compile(r"vault/vault-\d{4}-\d\d-\d\d\.db(\.[0-9a-f]{32})?$")
+_HEARTBEAT = re.compile(r"vault/heartbeat-\d{4}-\d\d-\d\d\.json(\.[0-9a-f]{32})?$")
 _DATA = re.compile(r"data/data-\d{4}-\d\d-\d\d\.bundle(\.[0-9a-f]{32})?$")
 _RELEASE = re.compile(r"release\.json(\.[0-9a-f]{32})?$")
 
@@ -114,6 +117,9 @@ class Fetch:
             msg = "The kit's key doesn't open the vault in the bucket: use the newest recovery kit"
             raise NothingToFetchError(msg)
         await asyncio.to_thread(write_key, self._to / KEY_FILE, key)
+        # Only once one was set up
+        if any(map(_HEARTBEAT.match, there)):
+            await self._get(_newest(there, _HEARTBEAT, "the heartbeat's addresses"), self._to / HEARTBEAT_FILE)
         await self._get(_newest(there, _DATA, "your files"), self._to / DATA_FILE)
         return await self.database(None)
 

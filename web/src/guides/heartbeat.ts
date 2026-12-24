@@ -32,7 +32,6 @@ const timesText = ({ period, grace }: Times) =>
 
 const ADDRESS = {
   placeholder: "https://hc-ping.com/...",
-  secret: true,
   pattern: { source: "\\s*https://\\S+\\s*", words: "The whole address, starting with https://" },
 } as const;
 

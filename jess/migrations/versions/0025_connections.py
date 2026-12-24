@@ -28,7 +28,7 @@ down_revision: str | None = "0024"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-KINDS = "'oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'heartbeat_url', 'bucket_key'"
+KINDS = "'oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'bucket_key'"
 PROBLEMS = (
     "('not_signed_in', 'sign_in_ended', 'client_refused', 'permission_missing', 'api_switched_off',"
     " 'refused_by_organization')"

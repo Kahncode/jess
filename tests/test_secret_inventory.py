@@ -5,7 +5,6 @@ Jess's API and the real `secrets` service, talking over ASGI.
 """
 
 import logging
-import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -22,8 +21,6 @@ from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.expiring import WARN_BEFORE
-from jess.commands.secrets.inventory import list_secrets
-from jess.commands.secrets.recording import record_secret_events
 from jess.db.database import Database
 from jess.db.models import SecretUse
 from jess.db.pause import PauseState, set_pause
@@ -32,11 +29,10 @@ from jess.worker.main import run_worker
 from jess.worker.secret_events import record_pass
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
-from shared.secrets_contract import VALUE_MEDIA_TYPE, SecretEvent, Used
+from shared.secrets_contract import VALUE_MEDIA_TYPE
 from tests.conftest import ADDRESS, ScratchDatabase, signed_in_token, write_headers
-from tests.secrets_service import HOST, FakeVault, added, client_of, details, service
+from tests.secrets_service import HOST, RUN, client_of, details, service
 
-RUN = UUID("01900000-0000-7000-8000-0000000000aa")
 VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_MEDIA_TYPE}
 
 
@@ -264,26 +260,3 @@ async def test_a_secret_about_to_expire_asks_for_a_new_one_until_it_is_replaced(
     await _due_now(database)
     await run_worker(settings, wait=False, install_signal_handlers=False)
     assert await jess.cards() == []
-
-
-async def test_a_secret_used_all_day_outside_a_run_is_told_once_a_day(database: Database, user_id: UUID) -> None:
-    """Such as the calendars' sign-in, every minute or two. In a run, each use is told."""
-    first = added(user_id)
-
-    def use(seq: int, day: int, run: UUID | None = None) -> SecretEvent:
-        at = datetime(2026, 12, day, 10, seq, tzinfo=UTC)
-        happened = Used(connection="openrouter", run=run, host=HOST)
-        return SecretEvent(seq=seq, id=uuid.uuid7(), user=user_id, secret_id=first.secret_id, at=at, happened=happened)
-
-    vault = FakeVault([first, use(2, 21), use(3, 21), use(4, 21, RUN), use(5, 21), use(6, 22), use(7, 22)])
-    # The second pass finds the first one's events committed, and has the vault forget them all
-    for _ in range(2):
-        async with database.transaction(user_id=user_id) as session:
-            await record_secret_events(session, vault)
-
-    async with database.transaction(user_id=user_id) as session:
-        told = (await session.execute(select(SecretUse.used_at, SecretUse.run_id).order_by(SecretUse.used_at))).all()
-        (secret,) = await list_secrets(session)
-    assert [(at.day, at.minute, run) for at, run in told] == [(21, 2, None), (21, 4, RUN), (22, 6, None)]
-    assert secret.last_used_at == datetime(2026, 12, 22, 10, 7, tzinfo=UTC)
-    assert vault.waiting == []

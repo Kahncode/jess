@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | expect-passkey | fetch | write-rules | healthcheck]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | expect-passkey | fetch | write-rules]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -20,14 +20,12 @@
   `jess restore` and its monthly test on the host (`jess_secrets.fetch`).
 - `write-rules`: whether this release's broker refuses each write to a calendar it must, as JSON, for
   `jess doctor --security` (`jess_secrets.google.probe`). It needs neither the vault nor the network.
-- `healthcheck`: exit 0 when `/health` answers on the service's port, the container's health check.
 """
 
 import asyncio
 import json
 import sqlite3
 import sys
-import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -46,7 +44,6 @@ from jess_secrets.vault import Vault
 from shared.core.logging import configure_logging, get_logger
 from shared.secrets_contract import Bucket
 
-_HEALTH_TIMEOUT_SECONDS = 3
 # Where a one-shot of `fetch` has the folder to fill
 FETCHED = Path("/fetched")
 _MAX_KIT_CHARACTERS = 64 * 1024
@@ -54,8 +51,6 @@ _MAX_KIT_CHARACTERS = 64 * 1024
 
 def main(command: str) -> int:
     settings = SecretsSettings.load()
-    if command == "healthcheck":
-        return healthcheck(settings)
     # These configure no logging: the first prints the master key where logs would go
     unlogged: dict[str, Callable[[], int]] = {
         "recovery-kit": lambda: recovery_kit(settings, sys.stdin, sys.stdout, sys.stderr),
@@ -225,12 +220,3 @@ def _service_token(path: Path) -> SecretStr | None:
     except OSError:
         return None
     return SecretStr(token) if token else None
-
-
-def healthcheck(settings: SecretsSettings) -> int:
-    url = f"http://127.0.0.1:{settings.service.port}/health"
-    try:
-        with urllib.request.urlopen(url, timeout=_HEALTH_TIMEOUT_SECONDS) as response:
-            return 0 if response.status == 200 else 1  # noqa: PLR2004
-    except OSError:
-        return 1

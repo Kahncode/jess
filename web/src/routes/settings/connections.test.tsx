@@ -104,7 +104,7 @@ it("brings each lost key back with its new value and a test call, and says why o
         kind: "oauth_token",
         connection: "google:w",
       },
-      { ...secret("c", "Heartbeat addresses"), ...lost, back_at: "2026-12-20T09:00:00Z" },
+      { ...secret("c", "Web search key"), ...lost, back_at: "2026-12-20T09:00:00Z" },
     ],
     refusals: [[422, "key_refused"]],
   });
@@ -136,7 +136,6 @@ it("brings each lost key back with its new value and a test call, and says why o
 
 it.each([
   ["bucket_key", "/settings/backups?open=bucket"],
-  ["heartbeat_url", "/settings/backups?open=heartbeat"],
   ["maps_key", "/settings/connections?open=maps-key"],
 ] as const)("brings a %s back through its setup, which tests it", async (kind, setup) => {
   const lost = { missing_since: "2026-12-20T08:00:00Z", kind };

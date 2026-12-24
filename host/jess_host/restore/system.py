@@ -64,6 +64,9 @@ class NewServer:
             # Their owner is the `jess` user, as `secrets` needs: it fetched them
             (fetched / "vault.db").chmod(0o600)
             (fetched / "vault.db").replace(self._root / "vault" / "vault.db")
+            if (heartbeat := fetched / "heartbeat.json").exists():  # only once one was set up
+                heartbeat.chmod(0o600)
+                heartbeat.replace(self._root / "vault" / "heartbeat.json")
             (fetched / "master.key").replace(self._root / layout.VAULT_KEY_FOLDER / "master.key")
             give_to_postgres(fetched / "db", self._jess()[1])
         except OSError as error:

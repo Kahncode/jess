@@ -1,4 +1,5 @@
-// The outside heartbeat in Settings, Backups (setup-backups.js; tech §1.15): when each sign last arrived, and its setup.
+// The outside heartbeat in Settings, Backups (setup-backups.js; tech §1.15): where each sign goes, when it last
+// arrived, and its setup.
 
 import { useRouter } from "@tanstack/react-router";
 
@@ -20,10 +21,12 @@ import { useFormat } from "@/shell/format";
 function SignLine({
   name,
   sign,
+  address,
   at,
   everyMinutes,
 }: {
   name: string;
+  address: string;
   sign: HeartbeatField;
   at: string | null;
   everyMinutes: number;
@@ -38,6 +41,8 @@ function SignLine({
             {name}
             <br />
             <span className="small muted">{text}</span>
+            <br />
+            <span className="small muted break-all">{address}</span>
           </span>
         </span>
       }
@@ -51,12 +56,14 @@ function Signs({ heartbeat, everyMinutes }: { heartbeat: Heartbeat; everyMinutes
       <SignLine
         name="I am running"
         sign="alive"
+        address={heartbeat.addresses.alive}
         at={heartbeat.alive_at}
         everyMinutes={everyMinutes}
       />
       <SignLine
         name="Backups reach the bucket"
         sign="backups"
+        address={heartbeat.addresses.backups}
         at={heartbeat.backups_at}
         everyMinutes={everyMinutes}
       />
@@ -69,6 +76,7 @@ export function HeartbeatSection({ backups }: { backups: Backups }) {
   const router = useRouter();
   const { heartbeat, bucket } = backups;
   if (!heartbeat && !bucket) return null;
+  const setUp = () => void router.navigate({ href: HEARTBEAT_SETUP });
   return (
     <Section
       title="Heartbeat"
@@ -82,23 +90,25 @@ export function HeartbeatSection({ backups }: { backups: Backups }) {
             main="Not set up"
             note="Optional. It takes a free account at an outside service"
             end={
-              <Button
-                action="connect"
-                small
-                aria-label="Set up the heartbeat"
-                onClick={() => void router.navigate({ href: HEARTBEAT_SETUP })}
-              >
+              <Button action="connect" small aria-label="Set up the heartbeat" onClick={setUp}>
                 Set up
               </Button>
             }
           />
         )}
       </Lines>
+      {heartbeat && (
+        <div>
+          <Button action="edit" onClick={setUp}>
+            Change the addresses
+          </Button>
+        </div>
+      )}
     </Section>
   );
 }
 
-/** Settings, Backups, the heartbeat's setup: its guide, then what the test signs found. */
+/** Settings, Backups, the heartbeat's setup: its guide, then what the test signs found. The addresses there are are filled in. */
 export function HeartbeatSetup({ backups }: { backups: Backups }) {
   const { test, refused, busy, run } = useHeartbeatSetup();
   const guide = heartbeatGuide(backups.off_site_every_minutes);
@@ -111,9 +121,10 @@ export function HeartbeatSetup({ backups }: { backups: Backups }) {
       >
         <SetupGuide
           guide={guide}
+          values={backups.heartbeat?.addresses ?? {}}
           busy={busy}
           again={failed}
-          onTest={(typed, clear) => void run(typed, clear)}
+          onTest={(typed) => void run(typed)}
         />
       </Section>
       <div className="page">

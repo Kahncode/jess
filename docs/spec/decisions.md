@@ -353,7 +353,7 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* recording each sync as a change set; recording it but refusing its undo, which still stores each event's text twice.
 *Became:* [tech §2.1], [tech §2.3].
 
-**D78. A secret's uses outside a run are told once a day, for each connection and host.** Uses in a run are each recorded.
+**D78. A secret's uses outside a run are told once a day, for each connection and host.** (Superseded by D82.) Uses in a run are each recorded.
 *Why:* the calendars are read every minute or two, several requests each time: thousands of entries a day would hide everything else in Activity.
 *Rejected:* leaving such uses out of Activity: you would no longer see that a secret is in use.
 *Became:* [tech §6.1].
@@ -382,6 +382,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Why:* each night's whole read brings a new token, and Google may give another one with nothing changed: the first run of each day would never be skipped.
 *Rejected:* the sync token, as first specced.
 *Became:* [tech §3.1].
+
+## Activity without plumbing (24/12/26)
+
+**D82. Activity tells a secret's uses in a run alone, and the heartbeat's addresses aren't secrets.** A use outside a run, such as a calendar read or a copy to the bucket, only moves the secret's "last used", in Settings → Connections. Adding, replacing or deleting a secret stays in Activity. The two ping addresses are plain settings, typed and shown in Settings → Backups; `secrets` keeps them in a file of its own, still sends the pings, and takes no address in a request for one. Supersedes D78; completes D63, whose pings stay in `secrets`.
+*Why:* Activity shows what Jess did for you, not its plumbing. Someone who has a ping address can only send a sign in Jess's place: that isn't worth hiding it from you, a place in the reconnect checklist or an entry for each ping.
+*Rejected:* one entry a day (D78), still plumbing; the addresses in Jess's database, with `jess` naming one for each ping: a compromised `jess` could then send requests anywhere.
+*Became:* [tech §1.15], [tech §6.1], [features §18b].
 
 ## Planning the week (24/12/26)
 
