@@ -123,7 +123,7 @@ The `secrets` container holds every credential (tech §1.2, §6.1), in `jess_sec
 
 ## Connected accounts
 
-Google accounts and their calendars (tech §5.1, D67, D69; migration 0025). What is in the calendars: [the calendar copy](#the-calendar-copy). Writing, contacts and every screen come later in M4.
+Google accounts and their calendars (tech §5.1, D67, D69; migration 0025). What is in the calendars: [the calendar copy](#the-calendar-copy). The [Week](frontend.md) shows them. Writing, contacts and the screens that connect an account come later in M4.
 
 - **A connection** (`connections`, `jess/commands/connections/`) is one account: provider, kind (`personal` or `work`), space, the provider's stable account id, name, what was granted, the project of its app, and its health, written by commands. Its name in the vault is `google:<id>`, and the inventory's secrets with that name are its own, listed with it. It starts `broken`, `not_signed_in`. Removing a space with `move_to` moves its connections too.
 - **Its app:** `POST /api/connections/{id}/client/fields` opens a secure field for `{"client_id": …, "client_secret": …}`, kept as one secret of kind `oauth_client`. No other field takes that kind, nor `oauth_token`: a token comes from a sign-in only. A sign-in belongs to the app it was made with: with another client ID, its next refresh answers `sign_in_ended` until you sign in again.
