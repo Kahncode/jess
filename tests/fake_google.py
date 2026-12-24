@@ -1,6 +1,8 @@
 """
 A Google for tests: its sign-in, its tokens, and the calendar list from the recorded answers (tests/recordings/google).
 
+The calendars' events are in tests/fake_calendar.py.
+
 It holds the app and the accounts a test gives it, checks what Google checks (the client, the code, once, its PKCE
 verifier and its address), and remembers every request.
 """
@@ -8,14 +10,17 @@ verifier and its address), and remembers every request.
 import base64
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from itertools import count
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, unquote
 
 import httpx2
+
+from tests.fake_calendar import FakeCalendars
 
 RECORDINGS = Path(__file__).parent / "recordings" / "google"
 PROJECT = "123456789012"
@@ -23,6 +28,7 @@ CLIENT_ID = f"{PROJECT}-abc123.apps.googleusercontent.com"
 CLIENT_SECRET = "invented-client-secret-51c7"  # noqa: S105
 CLIENT = json.dumps({"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET})
 CALENDAR_LIST = "https://www.googleapis.com/calendar/v3/users/me/calendarList"
+EVENTS = re.compile(r"https://www\.googleapis\.com/calendar/v3/calendars/([^/]+)/events")
 FAR = 4_000_000_000
 
 
@@ -54,6 +60,7 @@ class FakeGoogle:
     refresh_error: str | None = None
     # Seconds a time-limited access lasts
     lasts: int | None = None
+    events: FakeCalendars = field(default_factory=FakeCalendars)
     requests: list[httpx2.Request] = field(default_factory=list)
     # Every token and code there ever was
     given: list[str] = field(default_factory=list)
@@ -85,6 +92,8 @@ class FakeGoogle:
             return self._token(dict(parse_qsl(request.content.decode())))
         if request.headers["authorization"].removeprefix("Bearer ") not in self._good:
             return answer("sign_in_refused")
+        if (events := EVENTS.fullmatch(str(request.url.copy_with(query=None)))) is not None:
+            return self.events.answer(unquote(events[1]), request.url.params)
         if str(request.url.copy_with(query=None)) != CALENDAR_LIST:
             return httpx2.Response(404)
         return answer(self.calendars) if self.calendars else calendar_page(request.url.params)

@@ -12,11 +12,9 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from httpx2 import ASGITransport, AsyncClient, Response
+from httpx2 import Response
 from structlog.testing import capture_logs
 
-from jess.api.main import create_app
-from jess.api.sessions import SESSION_COOKIE
 from jess.commands import Actor, execute
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
@@ -26,9 +24,9 @@ from jess.worker.secret_events import record_pass
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
 from shared.sign_in_contract import REDIRECT_PATH
-from tests.conftest import ADDRESS, ScratchDatabase, signed_in_token, write_headers
-from tests.connected_jess import ConnectedJess
-from tests.fake_google import CLIENT_SECRET, PROJECT, FakeGoogle
+from tests.conftest import ScratchDatabase, write_headers
+from tests.connected_jess import ConnectedJess, connected_jess
+from tests.fake_google import CLIENT_SECRET, PROJECT
 from tests.secrets_service import client_of, service
 
 
@@ -36,21 +34,8 @@ from tests.secrets_service import client_of, service
 async def jess(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path
 ) -> AsyncIterator[ConnectedJess]:
-    async with database.transaction(user_id=user_id) as session:
-        token = await signed_in_token(session)
-        space = await execute(session, CreateSpace(name="Personal"), actor=Actor.YOU)
-    google = FakeGoogle()
-    app = create_app(settings)
-    await app.state.secrets.close()
-    app.state.secrets = client_of(service(Vault.open(tmp_path / "vault.db", new_key()), google), tmp_path)
-    transport, cookies = ASGITransport(app), {SESSION_COOKIE: token}
-    async with (
-        AsyncClient(transport=transport, base_url=ADDRESS, cookies=cookies) as api,
-        AsyncClient(transport=transport, base_url=ADDRESS) as returning,
-    ):
-        yield ConnectedJess(api, returning, google, space.value.id)
-    await app.state.secrets.close()
-    await app.state.database.close()
+    async with connected_jess(settings, database, user_id, tmp_path) as jess:
+        yield jess
 
 
 async def test_signing_in_connects_the_account_with_its_calendars(jess: ConnectedJess) -> None:

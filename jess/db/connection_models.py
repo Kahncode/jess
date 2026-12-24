@@ -4,14 +4,25 @@ Your connected accounts (tech §5.1) and their calendars. Never a token: `secret
 - `connections`: one row per account, written by commands. Its secrets are the inventory's of the connection named
   after its provider and id (`shared.sign_in_contract.connection_name`).
 - `calendars`: every calendar of each account, as last read, written by commands.
-- `connection_reads`: when each account was last read. The reads' own: they come every minute or two, and Activity
-  shows what they changed, not that they ran.
+- `connection_reads`: when each account was last read, when it is next, and what stopped the last read. The reads' own:
+  they come every minute or two, and Activity shows what they changed, not that they ran.
 """
 
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Text, UniqueConstraint, Uuid, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -35,6 +46,11 @@ CALENDAR_CHECKS = {
     "text": "length(external_id) BETWEEN 1 AND 1024 AND length(name) BETWEEN 1 AND 200",
     "color": "color ~ '^#[0-9a-f]{6}$'",
     "role": "role IN ('owner', 'writer', 'reader', 'free_busy')",
+}
+
+READ_CHECKS = {
+    "failures": "failures >= 0",
+    "problem": f"problem IN {_PROBLEMS[:-1]}, 'rate_limited', 'unreachable', 'calendar_closed')",
 }
 
 
@@ -85,9 +101,17 @@ class CalendarRow(Base):
 
 class ConnectionRead(Base):
     __tablename__ = "connection_reads"
+    __table_args__ = tuple(CheckConstraint(check, name=name) for name, check in READ_CHECKS.items())
 
     connection_id: Mapped[UUID] = mapped_column(
         Uuid, ForeignKey("connections.id", ondelete="CASCADE"), primary_key=True
     )
     user_id: Mapped[UUID] = user_id_column()
-    last_read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Its list of calendars. None: never yet
+    last_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Reads of the whole account that failed in a row: each waits longer for the next
+    failures: Mapped[int] = mapped_column(Integer)
+    problem: Mapped[str | None] = mapped_column(Text)
+    # The provider asked not to be called before
+    wait_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

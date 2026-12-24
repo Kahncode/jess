@@ -1,18 +1,54 @@
 """Jess's API with a Google account to connect: what you do in Settings and at Google, for the tests."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
-from httpx2 import AsyncClient, Response
+from httpx2 import ASGITransport, AsyncClient, Response
 
+from jess.api.main import create_app
+from jess.api.sessions import SESSION_COOKIE
+from jess.commands import Actor, execute
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.spaces import CreateSpace
+from jess.db.database import Database
+from jess.settings import JessSettings
+from jess_secrets.crypto import new_key
+from jess_secrets.vault import Vault
 from shared.secrets_contract import VALUE_MEDIA_TYPE
 from shared.sign_in_contract import REDIRECT_PATH
-from tests.conftest import ADDRESS, write_headers
+from tests.conftest import ADDRESS, signed_in_token, write_headers
 from tests.fake_google import CLIENT, FakeGoogle
+from tests.secrets_service import client_of, service
 
 VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_MEDIA_TYPE}
+
+
+@asynccontextmanager
+async def connected_jess(
+    settings: JessSettings, database: Database, user_id: UUID, folder: Path
+) -> AsyncIterator[ConnectedJess]:
+    """Jess's API, signed in, with the real `secrets` service and a fake Google beyond it. The vault is in `folder`."""
+    async with database.transaction(user_id=user_id) as session:
+        token = await signed_in_token(session)
+        space = await execute(session, CreateSpace(name="Personal"), actor=Actor.YOU)
+    google = FakeGoogle()
+    app = create_app(settings)
+    await app.state.secrets.close()
+    secrets = client_of(service(Vault.open(folder / "vault.db", new_key()), google), folder)
+    app.state.secrets = secrets
+    transport, cookies = ASGITransport(app), {SESSION_COOKIE: token}
+    async with (
+        AsyncClient(transport=transport, base_url=ADDRESS, cookies=cookies) as api,
+        AsyncClient(transport=transport, base_url=ADDRESS) as returning,
+    ):
+        yield ConnectedJess(api, returning, google, space.value.id, secrets)
+    await app.state.secrets.close()
+    await app.state.database.close()
 
 
 @dataclass
@@ -22,6 +58,7 @@ class ConnectedJess:
     returning: AsyncClient
     google: FakeGoogle
     space: UUID
+    secrets: SecretsClient
 
     async def write(self, path: str, body: dict[str, Any] | None = None) -> Response:
         return await self.api.post(path, headers=write_headers(), json=body or {})

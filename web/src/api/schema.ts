@@ -336,6 +336,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calendar/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Events
+         * @description The events that touch a period, as last read, with every calendar's last read and what stops it.
+         */
+        get: operations["get_events_api_calendar_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections": {
         parameters: {
             query?: never;
@@ -2009,6 +2029,81 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** CalendarEventView */
+        CalendarEventView: {
+            /** Author */
+            author: string | null;
+            /** Busy */
+            busy: boolean;
+            /**
+             * Calendar Id
+             * Format: uuid
+             */
+            calendar_id: string;
+            /** Description */
+            description: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["EventKind"];
+            /** Made By Jess */
+            made_by_jess: boolean;
+            /** Place */
+            place: string;
+            reply: components["schemas"]["Reply"] | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Starts On */
+            starts_on: string | null;
+            status: components["schemas"]["EventStatus"];
+            /** Title */
+            title: string;
+            /** Untrusted */
+            untrusted: boolean;
+        };
+        /** CalendarHealth */
+        CalendarHealth: {
+            /** Account */
+            account: string;
+            /** Color */
+            color: string | null;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Read At */
+            last_read_at: string | null;
+            /** Main */
+            main: boolean;
+            /** Name */
+            name: string;
+            problem: components["schemas"]["Problem"] | null;
+        };
+        /** CalendarPeriod */
+        CalendarPeriod: {
+            /** Calendars */
+            calendars: components["schemas"]["CalendarHealth"][];
+            /** Events */
+            events: components["schemas"]["CalendarEventView"][];
+        };
         /** CalendarView */
         CalendarView: {
             /** Color */
@@ -2398,6 +2493,18 @@ export interface components {
             /** Undoes */
             undoes: string | null;
         };
+        /**
+         * EventKind
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        EventKind: "normal" | "out_of_office" | "focus_time" | "working_location" | "birthday" | "from_mail" | "other";
+        /**
+         * EventStatus
+         * @description A cancelled event is a deleted one: it is never given. Stored: never rename one.
+         * @enum {string}
+         */
+        EventStatus: "confirmed" | "tentative";
         /** EventView */
         EventView: {
             actor: components["schemas"]["Actor"];
@@ -3413,7 +3520,7 @@ export interface components {
          * @description Stored with the connection (`connections.problem`): never rename one.
          * @enum {string}
          */
-        Problem: "not_signed_in" | "sign_in_ended" | "client_refused" | "permission_missing" | "api_switched_off" | "refused_by_organization" | "rate_limited" | "unreachable";
+        Problem: "not_signed_in" | "sign_in_ended" | "client_refused" | "permission_missing" | "api_switched_off" | "refused_by_organization" | "rate_limited" | "unreachable" | "calendar_closed";
         /**
          * ProblemView
          * @description What went wrong, typed: the setup's guide names the step that fixes each (tech §5.6).
@@ -3589,6 +3696,12 @@ export interface components {
             occurrences: components["schemas"]["OccurrenceView"][];
             series: components["schemas"]["SeriesView"] | null;
         };
+        /**
+         * Reply
+         * @description Your answer to an invitation. Stored: never rename one.
+         * @enum {string}
+         */
+        Reply: "accepted" | "tentative" | "declined" | "waiting";
         /**
          * ReportDevice
          * @description The language and time zone of the device the app runs on, as it reports them (tech §1.16, §3.10).
@@ -5045,6 +5158,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_events_api_calendar_events_get: {
+        parameters: {
+            query: {
+                /** @description The first moment, with its offset */
+                starts_at: string;
+                /** @description The moment after the last, at most 100 days later */
+                ends_at: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarPeriod"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

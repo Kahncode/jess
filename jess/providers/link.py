@@ -9,6 +9,8 @@ from typing import Protocol
 class Answer:
     status: int
     body: bytes
+    # Seconds to wait before asking again, when the provider says
+    retry_after: int | None = None
 
 
 class Link(Protocol):

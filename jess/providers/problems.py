@@ -20,10 +20,16 @@ class Problem(StrEnum):
     REFUSED_BY_ORGANIZATION = "refused_by_organization"
     RATE_LIMITED = "rate_limited"
     UNREACHABLE = "unreachable"
+    # One calendar the account sees but may not read, or no longer. Never the connection's own problem
+    CALENDAR_CLOSED = "calendar_closed"
 
 
 # They pass by themselves: the connection isn't broken, and the next read may work
 PASSING = frozenset({Problem.RATE_LIMITED, Problem.UNREACHABLE})
+# They may be one calendar's alone: the account's others can still be read
+OF_ONE_CALENDAR = frozenset({Problem.UNREACHABLE, Problem.CALENDAR_CLOSED})
+# The connection is broken until something is done about them
+LASTING = frozenset(Problem) - PASSING - OF_ONE_CALENDAR
 
 
 class Api(StrEnum):
@@ -73,10 +79,20 @@ class RefusedByOrganizationError(ProviderError):
 
 
 class RateLimitedError(ProviderError):
+    """`retry_after`: the seconds the provider asked to wait, None when it didn't say."""
+
     problem = Problem.RATE_LIMITED
+
+    def __init__(self, retry_after: int | None = None) -> None:
+        super().__init__()
+        self.retry_after = retry_after
 
 
 class UnreachableError(ProviderError):
     """No answer, or none that can be read."""
 
     problem = Problem.UNREACHABLE
+
+
+class CalendarClosedError(ProviderError):
+    problem = Problem.CALENDAR_CLOSED
