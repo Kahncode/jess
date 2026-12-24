@@ -1,46 +1,41 @@
-// How Settings, Devices names a device and a passkey: from the browser's own name for itself (its user agent), and from
-// whether a passkey is synced. Never more than the kind of device, the browser and the system.
+// How Settings, Devices names a device and a passkey: a device from its browser's own name for itself (its user agent)
+// and what the app reported of it (shell/this-device.ts), a passkey from whether it is synced.
 
-export type Kind = "computer" | "phone" | "tablet";
+import type { Schemas } from "@/api/client";
 
-export interface Browser {
-  kind: Kind;
-  /** "Chrome on Windows", or null when it didn't name itself. */
-  name: string | null;
-}
-
-const SYSTEMS: [RegExp, string, Kind][] = [
-  [/iPhone|iPod/, "iOS", "phone"],
-  [/iPad/, "iPadOS", "tablet"],
-  [/Android.*Mobile/, "Android", "phone"],
-  [/Android/, "Android", "tablet"],
-  [/Windows/, "Windows", "computer"],
-  [/CrOS/, "ChromeOS", "computer"],
-  [/Macintosh|Mac OS X/, "macOS", "computer"],
-  [/Linux/, "Linux", "computer"],
+const SYSTEMS: [RegExp, string][] = [
+  [/iPhone/, "iPhone"],
+  [/iPad/, "iPad"],
+  [/Android/, "Android"],
+  [/Windows/, "Windows"],
+  [/CrOS/, "ChromeOS"],
+  [/Macintosh|Mac OS X/, "macOS"],
+  [/Linux/, "Linux"],
 ];
 
-// In this order: Edge and Opera also say Chrome, and Chrome also says Safari
+// In this order: Edge, Opera and Samsung Internet also say Chrome, and Chrome also says Safari
 const BROWSERS: [RegExp, string][] = [
   [/Edg(e|A|iOS)?\//, "Edge"],
   [/OPR\//, "Opera"],
+  [/SamsungBrowser\//, "Samsung Internet"],
   [/Firefox\/|FxiOS\//, "Firefox"],
   [/Chrome\/|CriOS\//, "Chrome"],
   [/Safari\//, "Safari"],
 ];
 
-export function browserOf(userAgent: string | null): Browser {
-  if (!userAgent) return { kind: "computer", name: null };
-  const system = SYSTEMS.find(([pattern]) => pattern.test(userAgent));
-  const browser = BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1];
-  const kind = system?.[2] ?? "computer";
-  if (!browser) return { kind, name: system ? system[1] : null };
-  return { kind, name: system ? `${browser} on ${system[1]}` : browser };
-}
+const found = (names: [RegExp, string][], userAgent: string) =>
+  names.find(([pattern]) => pattern.test(userAgent))?.[1];
 
-/** "This computer", "A phone". */
-export function deviceName(kind: Kind, current: boolean): string {
-  return `${current ? "This" : "A"} ${kind}`;
+type Named = Pick<Schemas["DeviceView"], "user_agent" | "model" | "brave" | "installed">;
+
+/** "Chrome on Pixel 8", "Safari on iPhone", or "Jess app on Pixel 8" by `assistant`'s name when last opened so. */
+export function deviceName(device: Named, assistant: string): string {
+  const userAgent = device.user_agent ?? "";
+  const on = device.model ?? found(SYSTEMS, userAgent);
+  const browser = device.brave ? "Brave" : found(BROWSERS, userAgent);
+  const what = device.installed ? `${assistant} app` : browser;
+  if (on) return `${what ?? "A browser"} on ${on}`;
+  return what ?? "A browser that didn't say its name";
 }
 
 /** A synced passkey lives in a password manager; one that isn't, on a security key or in the device itself. */

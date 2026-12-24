@@ -1587,7 +1587,11 @@ export interface paths {
          * @description The asking device's session: answers 401 once it is signed out.
          */
         get: operations["get_session_api_session_get"];
-        put?: never;
+        /**
+         * Report Session
+         * @description What the app says of the asking device, for its name in the list: told when it opens, once signed in.
+         */
+        put: operations["report_session_api_session_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2806,10 +2810,33 @@ export interface components {
             to_space_id: string;
         };
         /**
+         * DeviceReport
+         * @description What the app says of the device it runs on: `model` where the browser gives it, `installed` when opened so.
+         */
+        DeviceReport: {
+            /**
+             * Brave
+             * @default false
+             */
+            brave: boolean;
+            /**
+             * Installed
+             * @default false
+             */
+            installed: boolean;
+            /** Model */
+            model?: string | null;
+        };
+        /**
          * DeviceView
          * @description A signed-in device: a session, the browser it named, and whether it is the one asking.
          */
         DeviceView: {
+            /**
+             * Brave
+             * @default false
+             */
+            brave: boolean;
             /**
              * Created At
              * Format: date-time
@@ -2823,10 +2850,17 @@ export interface components {
              */
             id: string;
             /**
+             * Installed
+             * @default false
+             */
+            installed: boolean;
+            /**
              * Last Used At
              * Format: date-time
              */
             last_used_at: string;
+            /** Model */
+            model?: string | null;
             /**
              * Passkey Id
              * Format: uuid
@@ -8850,6 +8884,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+        };
+    };
+    report_session_api_session_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

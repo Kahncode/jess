@@ -14,6 +14,7 @@ from sqlalchemy import (
     LargeBinary,
     Text,
     Uuid,
+    false,
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -59,6 +60,7 @@ class SignInSession(Base):
     __tablename__ = "sessions"
     __table_args__ = (
         CheckConstraint("length(user_agent) <= 500", name="user_agent"),
+        CheckConstraint("length(model) BETWEEN 1 AND 64", name="model"),
         Index("ix_sessions_passkey_id", "passkey_id"),
     )
 
@@ -70,6 +72,11 @@ class SignInSession(Base):
     passkey_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("passkeys.id", ondelete="CASCADE"))
     # The browser that signed in, as it named itself, for the list of devices
     user_agent: Mapped[str | None] = mapped_column(Text)
+    # What the app there last said of itself, for its name in the list: the device's model where the browser gives it,
+    # Brave, which names itself Chrome, and whether it was opened as the installed app
+    model: Mapped[str | None] = mapped_column(Text)
+    brave: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    installed: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
 
 class SetupCode(Base):

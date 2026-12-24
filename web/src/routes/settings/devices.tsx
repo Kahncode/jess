@@ -11,7 +11,7 @@ import { Button } from "@/components/button";
 import { ConfirmDialog } from "@/components/confirm";
 import { Line, Lines } from "@/components/surfaces";
 import { addPasskey, type AddResult } from "@/lib/passkeys";
-import { browserOf, deviceName, inSentence, passkeyName } from "@/routes/settings/device-names";
+import { deviceName, inSentence, passkeyName } from "@/routes/settings/device-names";
 import {
   type Device,
   devicesQuery,
@@ -46,13 +46,11 @@ function useAfter() {
 
 function DeviceLine({ device, onSignOut }: { device: Device; onSignOut: () => void }) {
   const format = useFormat();
-  const browser = browserOf(device.user_agent);
-  const when = device.current ? "now" : inSentence(format.ago(device.last_used_at));
-  const name = deviceName(browser.kind, device.current);
+  const name = deviceName(device, useAssistant().name);
   return (
     <Line
       main={name}
-      note={`${browser.name ?? "A browser that didn't say its name"}, ${when}`}
+      note={device.current ? "This device, now" : format.ago(device.last_used_at)}
       end={
         <Button action="sign-out" small aria-label={`Sign out ${name}`} onClick={onSignOut}>
           Sign out
