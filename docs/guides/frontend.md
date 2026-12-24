@@ -158,7 +158,7 @@ All of Jess's CSS is in cascade layers, so a user's theme, in none, overrides it
 | `tokens` | `web/design/tokens.css`, imported, never copied |
 | `theme` | Tailwind's theme variables (nearly empty: see below) |
 | `base` | Tailwind's preflight, then the body, headings, focus ring, and the reduced-motion rule |
-| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51); then `screens.css`: the frame's and the screens' shared patterns (`.frame`, `.menu`, `.panes`, `.list-row`, `.settings`), from the mockups' `shell.css` and `jess.css`, for the window's width rather than a drawn phone; then `plan.css`: Projects and the item page (`.p-*`), from the mockups' `plan.css` and `plan-2.css` |
+| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51); then `screens.css`: the frame's and the screens' shared patterns (`.frame`, `.menu`, `.panes`, `.list-row`, `.settings`), from the mockups' `shell.css` and `jess.css`, for the window's width rather than a drawn phone; then `plan.css`: Projects, the item page and the Week (`.p-*`), from the mockups' `plan.css` and `plan-2.css` |
 | `utilities` | Tailwind's utilities, for layout inside a page |
 
 Outside any layer: `@font-face` (a layer doesn't apply to it) and Tailwind's `@property` rules. `web/tests/styles.test.ts` builds the stylesheet and fails on any other rule outside a layer.
@@ -218,7 +218,7 @@ A journey costs seconds each night: write one for a milestone's main flow, and l
 2. Take `jess`, a page signed in, the onboarding behind it; or `page`, the same browser before anything is set up. Both have a virtual passkey device. `test.use({ met: … })` leaves out steps of `STEPS`, which `jess` then finds on the Inbox as a step a release added.
 3. Find things as a person does, by role and name, and expect what the screen shows: Playwright waits for it. Never sleep, and never wait for what the worker raises by itself, such as the recovery kit's card: it checks every 15 seconds or more, and an expectation waits 10. Where the phone's screen differs, ask `project.name`.
 4. For what the journey needs but isn't about, call the API with `write(jess, method, path, body)`.
-5. Take `google` to change what is there: `putEvent`, `putContact`, `addAccount`, or what goes wrong with `switch({ switched_off: ["calendar"] })`, `switch({ unreachable: [id] })`, `endSignIn()` and `expireSyncTokens()` (`web/e2e/google.ts`). Its first account is the recorded one (`tests/recordings/google/`). Everything in it is invented.
+5. Take `google` to change what is there: `putEvent`, `putContact`, `addAccount` (`connect(jess, account)` of `web/e2e/connect.ts` then signs in to it), or what goes wrong with `switch({ switched_off: ["calendar"] })`, `switch({ unreachable: [id] })`, `endSignIn()` and `expireSyncTokens()` (`web/e2e/google.ts`). Its first account is the recorded one (`tests/recordings/google/`). Everything in it is invented.
 
 A journey that fails leaves its trace, its screenshot and the containers' logs in `web/test-results/`, and a report in `web/playwright-report/`; the workflow keeps them as `failed-journeys`. Open a trace with `pnpm --dir web exec playwright show-trace <trace.zip>`. Nothing is tried again: a journey that fails once is fixed at its cause.
 
