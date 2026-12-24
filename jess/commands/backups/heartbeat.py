@@ -1,26 +1,20 @@
 """
-The outside heartbeat's addresses, as a secret to bring back (tech §1.15, §6.1).
+The outside heartbeat's setup (tech §1.15, D82).
 
-`secrets` alone holds them and sends both signs: "I am running" when the worker asks (`jess.worker.heartbeat`), "backups
-reach the bucket" by itself after each copy.
+`secrets` alone keeps the two addresses and sends both signs: "I am running" when the worker asks
+(`jess.worker.heartbeat`), "backups reach the bucket" by itself after each copy.
 """
 
-from uuid import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
-from jess.commands.secrets.inventory import SecretView
-from jess.commands.secrets.reconnect import register_test
-
-# The connection of the addresses, as `secrets` saves them (`jess_secrets.heartbeat`)
-CONNECTION = "heartbeat"
+from jess.commands.layer import Actor, record_entry
+from jess.commands.secrets.client import SecretsClient
+from jess.db.pause import refuse_while_read_only
+from shared.heartbeat_contract import Heartbeat
 
 
-async def heartbeat_works(client: SecretsClient, user: UUID, secret: SecretView) -> bool:
-    """The test call: `secrets` saves the addresses only once a ping to each arrived, so those it holds work."""
-    try:
-        return (await client.heartbeat(user)).secret_id == secret.id
-    except SecretNotFoundError:
-        return False
-
-
-register_test(CONNECTION, heartbeat_works)
+async def save_heartbeat(session: AsyncSession, client: SecretsClient, addresses: Heartbeat) -> None:
+    """Have `secrets` test and save them. HeartbeatRefusedError: a ping didn't arrive, and nothing changed."""
+    await refuse_while_read_only(session)
+    await client.save_heartbeat(addresses)
+    await record_entry(session, actor=Actor.YOU, summary="Set the heartbeat's addresses")

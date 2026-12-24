@@ -3,18 +3,24 @@
 import { api, dataOf, type Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
 import { MAPS_KEY } from "@/routes/connect/search";
-import { BUCKET_SETUP, HEARTBEAT_SETUP } from "@/routes/settings/backups-data";
+import { BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { inSentence } from "@/routes/settings/device-names";
 import { liveQuery } from "@/shell/live";
 
 export type Secret = Schemas["SecretView"];
 
-export const secretsQuery = liveQuery({
-  queryKey: ["secrets"],
-  queryFn: async () => dataOf(await api.GET("/api/secrets")),
-  // Each change and use of a secret has its entry in Activity, and nothing to undo: no table of its own is named
-  tables: ["change_sets"],
-});
+const REFRESH_MS = 60_000;
+
+export const secretsQuery = {
+  ...liveQuery({
+    queryKey: ["secrets"],
+    queryFn: async () => dataOf(await api.GET("/api/secrets")),
+    // Each change of a secret has its entry in Activity, and nothing to undo: no table of its own is named
+    tables: ["change_sets"],
+  }),
+  // A use outside a run moves "last used" with nothing in the live stream
+  refetchInterval: REFRESH_MS,
+};
 
 const CONNECTIONS = "/settings/connections";
 
@@ -50,8 +56,7 @@ export const MAPS_SETUP = `/settings/connections?open=${MAPS_KEY}`;
 /** Where a secret tested before it is saved gets its new value: its own setup. Undefined for any other. */
 export function setupOf(secret: Secret): string | undefined {
   if (secret.kind === "bucket_key") return BUCKET_SETUP;
-  if (secret.kind === "maps_key") return MAPS_SETUP;
-  return secret.kind === "heartbeat_url" ? HEARTBEAT_SETUP : undefined;
+  return secret.kind === "maps_key" ? MAPS_SETUP : undefined;
 }
 
 /** Why a change of a secret was refused. */

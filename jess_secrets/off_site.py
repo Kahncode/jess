@@ -54,9 +54,9 @@ class OffSite:
         client: httpx2.AsyncClient,
         backups: Path,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-        copied: Callable[[UUID], Awaitable[None]] | None = None,
+        copied: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
-        """`copied`: told whose backups reached the bucket. It never raises."""
+        """`copied`: told that the backups reached the bucket. It never raises."""
         self._vault = vault
         self._client = client
         self._backups = backups
@@ -68,7 +68,7 @@ class OffSite:
         """Start a copy, unless one is under way, and wait for it a while. How the bucket stands then."""
         saved = await run_in_threadpool(read_bucket, self._vault, user)
         if self._copying is None or self._copying.done():
-            self._copying = asyncio.create_task(self._copy(saved, user))
+            self._copying = asyncio.create_task(self._copy(saved))
         await asyncio.wait({self._copying}, timeout=WAIT_SECONDS)
         return await self.view(user)
 
@@ -93,7 +93,7 @@ class OffSite:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._copying
 
-    async def _copy(self, saved: SavedBucket, user: UUID) -> None:
+    async def _copy(self, saved: SavedBucket) -> None:
         state = state_of(self._vault, saved)
         try:
             await self._send_changes(saved, state)
@@ -106,7 +106,7 @@ class OffSite:
                 await run_in_threadpool(state.failed, problem, why)
             return
         if self._copied is not None:
-            await self._copied(user)
+            await self._copied()
 
     async def _send_changes(self, saved: SavedBucket, state: State) -> None:
         started = self._clock()

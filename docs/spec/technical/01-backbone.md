@@ -175,7 +175,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | Folder | What | Version history | Backed up off-site |
 |---|---|---|---|
 | `db/` | Postgres data: items, plans, decisions, Activity, ledger, purchases, trust rules, settings, and the **secret inventory** (§6.1) | Point-in-time via WAL (§2.8) | Yes |
-| `vault/` | The vault's encrypted store: tokens, keys, website logins | Nightly snapshots | Yes, still encrypted with the vault master key |
+| `vault/` | The vault's encrypted store: tokens, keys, website logins. Beside it, the heartbeat's addresses (§1.15) | Nightly snapshots | Yes, the store still encrypted with the vault master key |
 | `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]) and `theme/` (the user's theme, §1.19) | Git | Yes |
 | `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain, not synced to the laptop | None needed: files never change, new ones are added | Yes |
 | `workspaces/` | Temporary per-task working folders | None | No (temporary) |
@@ -206,7 +206,7 @@ Jess can't tell you it's down if it's down.
   - **Jess alive:** the worker pings every 5 minutes, **only if** its own checks pass (worker ticking, Postgres answering, `secrets` answering).
   - **Backups:** the off-site copy job pings after each successful copy.
 - A missed ping makes the service alert you directly (email, or Telegram / Slack if you set it up there), without going through Jess.
-- The ping URLs are stored in the vault; pings go out through `secrets`. Setup is part of onboarding's backups step (optional, recommended).
+- The ping addresses are plain settings, not secrets (D82): typed and shown in Settings → Backups. Pings go out through `secrets`, which keeps the addresses in a file of its own beside the vault, with when each ping last arrived, backed up with it. `jess` asks for a ping and never says where it goes. Addresses are HTTPS only, no redirect is followed, and they are saved once a test ping reached each. Pings aren't in Activity. Setup is part of onboarding's backups step (optional, recommended).
 
 ### 1.16 API and front end
 - **REST plus Server-Sent Events, no WebSockets.**

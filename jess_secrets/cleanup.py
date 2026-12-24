@@ -32,7 +32,7 @@ from shared.secrets_contract import LOCK_DAYS, Cleanup, CleanupView, CopyProblem
 # characters are the timeline, which a restore changes
 _FULL = re.compile(r"db/basebackups_005/base_(?P<name>[0-9A-F]{24})(?P<last>_backup_stop_sentinel\.json|/)")
 _CHANGE = re.compile(r"db/wal_005/(?P<name>[0-9A-F]{24})")
-_NIGHTLY = re.compile(r"(?P<part>vault|data)/(?P=part)-\d{4}-\d{2}-\d{2}\.")
+_NIGHTLY = re.compile(r"(?:vault|data)/(?P<part>vault|heartbeat|data)-\d{4}-\d{2}-\d{2}\.")
 _TIMELINE = 8
 _WEEK = timedelta(days=7)
 _WEEKS_SEEN = 4
@@ -74,7 +74,7 @@ def old_backups(objects: Iterable[Stored], before: datetime) -> list[_Backup]:
 
 
 def _by_part(objects: Iterable[Stored]) -> dict[str, list[_Backup]]:
-    found: dict[str, dict[str, _Backup]] = {"full": {}, "vault": {}, "data": {}, "change": {}}
+    found: dict[str, dict[str, _Backup]] = {"full": {}, "vault": {}, "heartbeat": {}, "data": {}, "change": {}}
     for stored in objects:
         path = stored.key.removeprefix(BACKUPS_PREFIX)
         if full := _FULL.match(path):

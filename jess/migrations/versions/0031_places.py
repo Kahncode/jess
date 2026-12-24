@@ -25,7 +25,7 @@ down_revision: str | None = "0030"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-KINDS = "'oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'heartbeat_url', 'bucket_key', 'oauth_client'"
+KINDS = "'oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'bucket_key', 'oauth_client'"
 PLACE_CHECKS = {
     "source": "source IN ('typed', 'home', 'contact', 'google')",
     "text": "address = btrim(address) AND length(address) BETWEEN 1 AND 1000 AND length(name) BETWEEN 1 AND 500",

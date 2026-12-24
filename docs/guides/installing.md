@@ -128,7 +128,7 @@ It goes as [the installer](#install) does: the review, the fixes, Tailscale, the
 
 - it asks for the recovery kit: paste it whole, down to its check code. The lines `jess recovery-kit` prints before it may be there too. To read it from a file instead, `--kit PATH`; delete that file afterwards;
 - it reads in the bucket which release made the backups. If it isn't this command's, it stops and prints the command to run, so any release will do for a first try;
-- it brings back the vault with its key, your files and the database, with new passwords for the database;
+- it brings back the vault with its key, the heartbeat's addresses, your files and the database, with new passwords for the database;
 - it starts Jess, serves it on the tailnet, makes a full backup, and offers what the installer offers last: your login in the `jess` group, and closing public SSH.
 
 Sign in with your passkey. If the server's name changed, a setup code is printed instead, for a new passkey. Lines you had added to `config/.env` aren't in the backups: add them again.
@@ -165,7 +165,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `/srv/jess/` | `jess:jess` | `750` | |
 | `data/`, `backups/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
 | `backups/db/` | `999:jess` | `2750` | the database's backups, written by PostgreSQL's image user and read by the group (tech §2.8) |
-| `backups/vault/` | `jess:jess` | `700` | the vault's nightly snapshots, still encrypted |
+| `backups/vault/` | `jess:jess` | `700` | the vault's nightly snapshots, still encrypted, and those of the heartbeat's addresses |
 | `backups/data/` | `jess:jess` | `2770` | the nightly bundles of `data/` |
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |
@@ -175,7 +175,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
 | `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
-| `vault/` | `jess:jess` | `700` | the vault's encrypted store, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back`, `jess restore` or its monthly test brings backups back from the bucket (tech §6.1) |
+| `vault/` | `jess:jess` | `700` | the vault's encrypted store and the heartbeat's addresses, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back`, `jess restore` or its monthly test brings backups back from the bucket (tech §6.1) |
 | `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |
 | `recovery-kit.txt` | `root:root` | `600` | written by `jess recovery-kit` and `jess rotate-key`: [the recovery kit](#the-recovery-kit) |
 | `/opt/jess/<version>/` | `root:root` | `755` | the host tools: `source/` and `venv/`; uv's Pythons in `/opt/jess/python/` |

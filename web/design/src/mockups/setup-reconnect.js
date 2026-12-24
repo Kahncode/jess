@@ -14,6 +14,6 @@
       back('OpenRouter key', 'For my models', 'OpenRouter, Keys, Create key', enter),
       back('Backup bucket key', 'For your backups', 'Your storage provider, a key for jess-backups only', enter),
     ])))}
-    ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Heartbeat addresses', 'So you hear when I am down')])))}
+    ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Web search key', 'For searching the web')])))}
     <div class="j-sec" style="gap:8px"><p class="small muted">After the bucket key, save your new recovery kit. On your server, run</p>${J.code('sudo jess recovery-kit')}</div></div>`;
 })();

@@ -4,7 +4,8 @@ The secret inventory (tech §6.1): what each secret of the vault is, and its use
 - `secrets`: one row per secret, written from what the `secrets` container says happened (`jess.commands.secrets`), so
   the inventory follows the vault. No undo can bring a deleted key back, so the command layer doesn't record its rows:
   Activity has an entry for each change, with nothing to undo.
-- `secret_uses`: history, one row for each request sent with a secret. Its id is its entry's in Activity.
+- `secret_uses`: history, one row for each request sent with a secret in a run. Its id is its entry's in Activity. A use
+  outside a run, such as the calendars' reads, only moves its secret's `last_used_at` (D82).
 """
 
 from datetime import datetime
@@ -16,10 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, user_id_column
 
-KINDS = (
-    "('oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'heartbeat_url', 'bucket_key', 'oauth_client',"
-    " 'maps_key')"
-)
+KINDS = "('oauth_token', 'api_key', 'website_login', 'card', 'bot_token', 'bucket_key', 'oauth_client', 'maps_key')"
 SECRET_CHECKS = {
     "kind": f"kind IN {KINDS}",
     "text": "length(name) BETWEEN 1 AND 80 AND length(purpose) <= 200 AND length(get_again) <= 500",
@@ -68,6 +66,6 @@ class SecretUse(Base):
     # A plain id, as is its run's: a deleted secret keeps its history
     secret_id: Mapped[UUID] = mapped_column(Uuid)
     connection: Mapped[str] = mapped_column(Text)
-    run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    run_id: Mapped[UUID] = mapped_column(Uuid)
     host: Mapped[str] = mapped_column(Text)
     used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -4,7 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, ApiError, dataOf, type Schemas } from "@/api/client";
+import { api, ApiError, dataOf, send, type Schemas } from "@/api/client";
 import type { BucketField } from "@/guides/bucket";
 import type { Results } from "@/guides/guide";
 import { type HeartbeatField, type HeartbeatProblem, signTimes } from "@/guides/heartbeat";
@@ -34,10 +34,10 @@ export const backupsQuery = {
   ...liveQuery({
     queryKey: ["backups"],
     queryFn: async () => dataOf(await api.GET("/api/backups")),
-    // Each use of the bucket's key has its entry in Activity
+    // A copy to the bucket is a run
     tables: ["change_sets", "runs"],
   }),
-  // Backups on the server change with nothing in the live stream
+  // Backups on the server, and the heartbeat's signs, change with nothing in the live stream
   refetchInterval: REFRESH_MS,
 };
 
@@ -166,29 +166,26 @@ function heartbeatResults(error: unknown): HeartbeatResults | null {
   return { alive: named("alive"), backups: named("backups") };
 }
 
-/** Send a test sign to each address typed, and save them once both arrived: one value, through one secure field. */
+/** Send a test sign to each address typed, and save them once both arrived. */
 export function useHeartbeatSetup() {
   const queryClient = useQueryClient();
   const [test, setTest] = useState<HeartbeatResults | null>(null);
   const [refused, setRefused] = useState("");
   const [busy, setBusy] = useState(false);
-  const run = async (typed: Record<HeartbeatField, string>, clear: () => void) => {
+  const run = async (typed: Record<HeartbeatField, string>) => {
     setBusy(true);
     setRefused("");
     setTest(null);
     try {
-      await saveValue(
-        (init) => api.POST("/api/backups/heartbeat/fields", init),
-        JSON.stringify({ alive: typed.alive, backups: typed.backups }),
-      );
-      clear();
+      const body = { alive: typed.alive, backups: typed.backups };
+      await send((init) => api.PUT("/api/backups/heartbeat", { body, ...init }));
       setTest({ alive: null, backups: null });
     } catch (error) {
       const failed = heartbeatResults(error);
       if (failed) setTest(failed);
       else setRefused(refusalText(error, HEARTBEAT_REFUSED));
     } finally {
-      // Saved or not: the vault may have them though its answer was lost
+      // Saved or not: they may be kept though its answer was lost
       await queryClient.invalidateQueries({ queryKey: backupsQuery.queryKey });
       setBusy(false);
     }

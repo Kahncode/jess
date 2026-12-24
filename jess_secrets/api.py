@@ -2,7 +2,7 @@
 The service `jess` calls on the `secrets` network. A value goes in through a secure field, never out.
 
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
-vault's nightly snapshot, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
+nightly snapshot of what it keeps, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
 (`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and checks the passkey that
 confirms going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`).
 
@@ -15,6 +15,7 @@ reaches a log or comes back out.
 """
 
 import hmac
+import shutil
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -42,6 +43,7 @@ from jess_secrets.google.elsewhere import answered_by
 from jess_secrets.google.maps import save_key
 from jess_secrets.google.routes import add_sign_ins
 from jess_secrets.google.sign_ins import SignIns
+from jess_secrets.heartbeat import FILE as HEARTBEAT_FILE
 from jess_secrets.heartbeat import Heartbeats
 from jess_secrets.off_site import OffSite
 from jess_secrets.refusals import add_refusals
@@ -50,7 +52,7 @@ from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
-from shared.heartbeat_contract import HeartbeatView, Sign
+from shared.heartbeat_contract import Heartbeat, HeartbeatView, Sign
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     BucketView,
@@ -111,7 +113,7 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     tokens, fields = AccessTokens(vault, client), Fields(vault)
     page = str(google.sign_in) if google else oauth.ADDRESS
     sign_ins = SignIns(vault, tokens, rp.origin if rp else None, page)
-    _add_field_routes(app, fields, _Setups(client, heartbeats, sign_ins))
+    _add_field_routes(app, fields, _Setups(client, sign_ins))
     _add_setup_fields(app, fields)
     add_sign_ins(app, sign_ins, fields)
     _add_bucket(app, off_site)
@@ -169,10 +171,18 @@ def _add_routes(app: FastAPI, vault: Vault) -> None:
 def _add_backups(app: FastAPI, vault: Vault, folder: Path) -> None:
     @app.post("/backup", status_code=status.HTTP_204_NO_CONTENT)
     def back_up() -> None:
-        """Write tonight's snapshot of the vault, and delete the old ones. A vault that can't be opened deletes none."""
+        """
+        Write tonight's snapshot of the vault, with the heartbeat's file, and delete the old ones.
+
+        A vault that can't be opened deletes none.
+        """
+        now, heartbeat = datetime.now(UTC), vault.path.with_name(HEARTBEAT_FILE)
         try:
-            with nightly_file(folder, "vault.db", datetime.now(UTC)) as path:
+            with nightly_file(folder, "vault.db", now) as path:
                 vault.write_snapshot(path)
+            if heartbeat.exists():
+                with nightly_file(folder, HEARTBEAT_FILE, now) as path:
+                    shutil.copy(heartbeat, path)
         except (OSError, sqlite3.Error) as error:
             get_logger().error("The vault's snapshot failed", problem=str(error))
             raise NotBackedUpError from None
@@ -192,14 +202,23 @@ def _add_bucket(app: FastAPI, off_site: OffSite) -> None:
 
 def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:
     @app.get("/heartbeat")
-    async def heartbeat(user: UUID) -> HeartbeatView:
-        """When each sign last arrived, never the addresses."""
-        return await heartbeats.view(user)
+    async def heartbeat() -> HeartbeatView | None:
+        """Where each sign goes and when it last arrived. None: none is set up."""
+        return await heartbeats.view()
+
+    @app.put("/heartbeat", status_code=status.HTTP_204_NO_CONTENT)
+    async def set_up(body: Heartbeat) -> None:
+        """Save the two addresses, once a test ping reached each."""
+        await heartbeats.save(body)
 
     @app.post("/heartbeat/alive", status_code=status.HTTP_204_NO_CONTENT)
-    async def alive(user: UUID) -> None:
-        """The worker's checks pass: say that Jess is running. The other sign is sent by the copy alone."""
-        await heartbeats.send(user, Sign.ALIVE)
+    async def alive() -> None:
+        """
+        The worker's checks pass: say that Jess is running, at the address kept here.
+
+        It takes nothing, so no caller chooses where the ping goes. The other sign is sent by the copy alone.
+        """
+        await heartbeats.send(Sign.ALIVE)
 
 
 @dataclass(frozen=True)
@@ -207,7 +226,6 @@ class _Setups:
     """What saves a value of its own kind."""
 
     client: httpx2.AsyncClient
-    heartbeats: Heartbeats
     sign_ins: SignIns
 
 
@@ -234,8 +252,6 @@ def _add_field_routes(app: FastAPI, fields: Fields, setups: _Setups) -> None:
             return Saved(id=await run_in_threadpool(save_client, purpose.account, value, purpose.secret_id))
         if not isinstance(purpose, NewSetup):
             return Saved(id=await run_in_threadpool(fields.save, purpose, value))
-        if purpose.kind is Kind.HEARTBEAT_URL:
-            return Saved(id=await setups.heartbeats.save(purpose.user, value, purpose.secret_id))
         if purpose.kind is Kind.MAPS_KEY:
             return Saved(id=await save_key(fields.vault, setups.client, purpose.user, value, purpose.secret_id))
         return Saved(id=await save_bucket(fields.vault, setups.client, purpose.user, value, purpose.secret_id))
@@ -245,10 +261,6 @@ def _add_setup_fields(app: FastAPI, fields: Fields) -> None:
     @app.post("/bucket/fields", status_code=status.HTTP_201_CREATED)
     async def open_bucket(body: OpenSetup) -> OpenedField:
         return fields.open(NewSetup(body.user, Kind.BUCKET_KEY, body.id))
-
-    @app.post("/heartbeat/fields", status_code=status.HTTP_201_CREATED)
-    async def open_heartbeat(body: OpenSetup) -> OpenedField:
-        return fields.open(NewSetup(body.user, Kind.HEARTBEAT_URL, body.id))
 
     @app.post("/maps-key/fields", status_code=status.HTTP_201_CREATED)
     async def open_maps_key(body: OpenSetup) -> OpenedField:

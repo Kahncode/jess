@@ -1,111 +1,40 @@
 """
-The outside heartbeat (tech §1.15, D63): no sign while a check fails, and addresses that never leave `secrets`.
+The outside heartbeat (tech §1.15, D63, D82): no sign while a check fails, and none anywhere but at your addresses.
 
 Jess's API and its worker's pass with the real `secrets` service, and an invented heartbeat service outside.
 """
 
-import logging
+import json
+import os
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import UUID
 
 import httpx2
 import pytest
-from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
-from structlog.testing import capture_logs
 
-from jess.api.main import create_app
-from jess.api.sessions import SESSION_COOKIE
 from jess.commands.secrets.client import SecretsClient, SecretsUnavailableError, VaultCannotOpenError
 from jess.db.database import Database
 from jess.settings import JessSettings, SecretsSettings
 from jess.worker.heartbeat import WorkerStaleError, heartbeat_pass
 from jess.worker.secret_events import record_pass
-from jess.worker.tick import record_tick
 from jess_secrets.bucket import save_bucket
 from jess_secrets.crypto import new_key
-from jess_secrets.vault import Vault
-from shared.heartbeat_contract import Heartbeat
-from shared.secrets_contract import VALUE_MEDIA_TYPE, Kind
-from tests.conftest import ADDRESS, signed_in_token, write_headers
-from tests.fake_bucket import BUCKET, FakeBucket
-from tests.secrets_service import TOKEN, client_of, service
-from tests.test_off_site import _kept_requests
-from tests.test_recovery_kit import _routes
-
-HOST = "ping.example.com"
-ALIVE, BACKUPS = "alive-4f1d", "backups-9c2e"
-ADDRESSES = Heartbeat(alive=f"https://{HOST}/{ALIVE}", backups=f"https://{HOST}/{BACKUPS}")
-VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_MEDIA_TYPE}
-STALE_AFTER = 60
-
-
-@dataclass
-class Outside:
-    """The bucket, and a service with a check per address: what it was sent, and what it answers instead."""
-
-    bucket: FakeBucket = field(default_factory=FakeBucket)
-    pings: list[str] = field(default_factory=list)
-    answers: dict[str, Callable[[], Response]] = field(default_factory=dict)
-
-    def __call__(self, request: httpx2.Request) -> Response:
-        if request.url.host == BUCKET.address:
-            return self.bucket(request)
-        assert (request.method, request.url.host) == ("GET", HOST)
-        check = request.url.path.removeprefix("/")
-        self.pings.append(check)
-        return self.answers.get(check, lambda: Response(200, text="OK"))()
-
-
-@dataclass
-class Jess:
-    app: FastAPI
-    api: AsyncClient
-    database: Database
-    user: UUID
-    folder: Path
-    outside: Outside = field(default_factory=Outside)
-
-    def start_secrets(self, name: str, key: bytes) -> Vault:
-        folder = self.folder / name
-        for each in (folder, self.folder / "backups"):
-            each.mkdir(exist_ok=True)
-        self.vault = Vault.open(folder / "vault.db", key)
-        self.secrets = service(self.vault, self.outside, self.folder / "backups")
-        self.app.state.secrets = client_of(self.secrets, self.folder)
-        return self.vault
-
-    @property
-    def client(self) -> SecretsClient:
-        return self.app.state.secrets
-
-    async def set_up(self, value: str = ADDRESSES.model_dump_json()) -> Response:
-        opened = await self.api.post("/api/backups/heartbeat/fields", headers=write_headers())
-        return await self.api.post(opened.json()["path"], headers=VALUE_HEADERS, content=value.encode())
-
-    async def heartbeat(self) -> dict[str, str | None] | None:
-        return (await self.api.get("/api/backups")).json()["heartbeat"]
-
-    async def beat(self, client: SecretsClient | None = None) -> None:
-        await heartbeat_pass(self.database, client or self.client, STALE_AFTER)
+from jess_secrets.fetch import Asked, fetch
+from jess_secrets.heartbeat import FILE
+from jess_secrets.key_file import read_key
+from shared.secrets_contract import Bucket
+from tests.fake_bucket import BUCKET
+from tests.heartbeat_bench import ADDRESSES, ALIVE, BACKUPS, HOST, STALE_AFTER, Jess, heartbeat_jess
+from tests.secrets_service import TOKEN
 
 
 @pytest.fixture
 async def jess(settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path) -> AsyncIterator[Jess]:
-    async with database.transaction(user_id=user_id) as session:
-        token = await signed_in_token(session)
-    await record_tick(database)
-    app = create_app(settings)
-    await app.state.secrets.close()
-    async with AsyncClient(transport=ASGITransport(app), base_url=ADDRESS, cookies={SESSION_COOKIE: token}) as client:
-        jess = Jess(app, client, database, user_id, tmp_path)
-        jess.start_secrets("vault é", new_key())
+    async with heartbeat_jess(settings, database, user_id, tmp_path) as jess:
         yield jess
-    await app.state.secrets.close()
-    await app.state.database.close()
 
 
 async def _add_bucket(jess: Jess) -> None:
@@ -113,16 +42,19 @@ async def _add_bucket(jess: Jess) -> None:
     await save_bucket(jess.vault, client, jess.user, BUCKET.model_dump_json())
 
 
-async def test_each_sign_goes_to_its_own_check(jess: Jess) -> None:
+async def test_each_sign_goes_to_its_own_check_and_none_to_activity(jess: Jess) -> None:
     await _add_bucket(jess)
     await jess.beat()
     await jess.client.copy_to_bucket(jess.user)
     assert (jess.outside.pings, await jess.heartbeat()) == ([], None)  # none is set up
 
-    assert (await jess.set_up()).json()["name"] == "Heartbeat addresses"
+    assert (await jess.set_up()).status_code == 200
     assert sorted(jess.outside.pings) == [ALIVE, BACKUPS]
     before = await jess.heartbeat()
     assert before is not None
+    assert before["addresses"] == ADDRESSES.model_dump()
+    await record_pass(jess.database, jess.client)
+    activity, sent = await jess.activity(), len(jess.outside.bucket.objects)
     jess.outside.pings.clear()
 
     await jess.beat()
@@ -131,9 +63,71 @@ async def test_each_sign_goes_to_its_own_check(jess: Jess) -> None:
     assert jess.outside.pings == [ALIVE]
     assert (after["alive_at"] != before["alive_at"], after["backups_at"]) == (True, before["backups_at"])
 
+    new = jess.folder / "backups" / "new.db"
+    new.write_bytes(b"a backup")
+    _age(new)
     await jess.client.copy_to_bucket(jess.user)
-    assert jess.outside.pings == [ALIVE, BACKUPS]
+    assert (jess.outside.pings, len(jess.outside.bucket.objects)) == ([ALIVE, BACKUPS], sent + 1)
     assert (await jess.heartbeat() or {})["backups_at"] != before["backups_at"]
+    await record_pass(jess.database, jess.client)
+    assert await jess.activity() == activity
+    # The bucket's key alone: the heartbeat is no secret, and a copy is a use all the same
+    (key,) = (await jess.api.get("/api/secrets")).json()
+    assert (key["kind"], key["last_used_at"] is not None) == ("bucket_key", True)
+
+
+def _age(path: Path) -> None:
+    """Written long enough ago to be copied."""
+    then = path.stat().st_mtime - 3600
+    os.utime(path, (then, then))
+
+
+async def test_a_request_for_a_ping_can_not_choose_where_it_goes(jess: Jess) -> None:
+    """Security: a compromised `jess` can ask for a ping, and nothing it sends with that names an address."""
+    await jess.set_up()
+    jess.outside.pings.clear()
+    elsewhere = "https://evil.example/taken"
+    names = ("url", "address", "addresses", "host", "alive", "backups", "sign", "user")
+    headers = {"Authorization": f"Bearer {TOKEN}", "X-Forwarded-Host": "evil.example", "Location": elsewhere}
+
+    async with AsyncClient(transport=ASGITransport(jess.secrets), base_url="http://secrets") as client:
+        body: dict[str, str] = dict.fromkeys(names, elsewhere)
+        asked = await client.post("/heartbeat/alive", params=body, headers=headers, json=body)
+
+    # `Outside` fails on a request to any other host
+    assert (asked.status_code, jess.outside.pings) == (204, [ALIVE])
+    assert (await jess.heartbeat() or {})["addresses"] == ADDRESSES.model_dump()
+
+
+def _no_vault() -> tuple[Bucket, bytes | None]:
+    pytest.fail("a new server has no vault yet")
+
+
+async def test_after_a_restore_on_a_new_server_the_pings_go_on(jess: Jess) -> None:
+    await _add_bucket(jess)
+    await jess.set_up()
+    await jess.client.back_up()
+    for path in (jess.folder / "backups" / "vault").iterdir():
+        _age(path)
+    await jess.client.copy_to_bucket(jess.user)
+    objects = jess.outside.bucket.objects
+    objects["jess/data/data-2026-12-22.bundle"] = b"files"
+    ending = {"FinishTime": "2026-12-22T02:00:00Z", "FinishLSN": 1}
+    objects["jess/db/basebackups_005/base_000000010000000000000002_backup_stop_sentinel.json"] = json.dumps(
+        ending
+    ).encode()
+    to = jess.folder / "new server"
+    to.mkdir()
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(jess.outside)) as client:
+        await fetch(Asked(kit=jess.vault.write_kit("")), to, client, _no_vault)
+    jess.outside.pings.clear()
+
+    key = read_key(to / "master.key")
+    assert key is not None
+    jess.start_secrets(to.name, key)
+    await jess.beat()
+
+    assert jess.outside.pings == [ALIVE]
 
 
 @pytest.mark.parametrize(
@@ -198,8 +192,9 @@ def _down() -> Response:
         (lambda: Response(503), "no_answer"),
         (lambda: Response(404), "no_check"),
         (lambda: Response(200, text="OK (not found)"), "no_check"),
+        (lambda: Response(302, headers={"Location": ADDRESSES.alive}), "no_answer"),
     ],
-    ids=["down", "failing", "404", "not-found"],
+    ids=["down", "failing", "404", "not-found", "redirect"],
 )
 async def test_addresses_a_test_sign_does_not_reach_are_not_saved(
     jess: Jess, answer: Callable[[], Response], problem: str
@@ -210,7 +205,7 @@ async def test_addresses_a_test_sign_does_not_reach_are_not_saved(
 
     assert (refused.status_code, refused.json()["error"]) == (422, "heartbeat_refused")
     assert refused.json()["test"] == {"alive": None, "backups": problem}
-    assert jess.vault.ids(jess.user, Kind.HEARTBEAT_URL) == []
+    assert await jess.heartbeat() is None
 
 
 @pytest.mark.parametrize(
@@ -219,57 +214,34 @@ async def test_addresses_a_test_sign_does_not_reach_are_not_saved(
         (ADDRESSES.alive, "heartbeat_refused"),
         (f"http://{HOST}/{BACKUPS}", "invalid_value"),
         (f"https://user@{HOST}/{BACKUPS}", "invalid_value"),
-        ("not an address", "invalid_value"),
+        ("not-an-address", "invalid_value"),
     ],
 )
 async def test_one_check_for_both_or_an_address_not_https_is_refused(jess: Jess, backups: str, error: str) -> None:
-    value = {"alive": ADDRESSES.alive, "backups": backups}
-
-    refused = await jess.set_up(httpx2.Request("POST", "http://x", json=value).content.decode())
+    refused = await jess.set_up(backups)
 
     assert (refused.status_code, refused.json()["error"]) == (422, error)
-    assert jess.vault.ids(jess.user, Kind.HEARTBEAT_URL) == []
+    assert await jess.heartbeat() is None
 
 
-async def test_new_addresses_take_the_place_of_the_old_and_lost_ones_come_back(jess: Jess) -> None:
-    first = (await jess.set_up()).json()["id"]
-    assert (await jess.set_up()).json()["id"] == first
-    await record_pass(jess.database, jess.client)
+async def test_new_addresses_take_the_place_of_the_old_and_outlive_the_vault(jess: Jess) -> None:
+    await jess.set_up()
+    another = f"https://{HOST}/another-7a3b"
+    assert (await jess.set_up(another)).status_code == 200
+    (jess.vault.path.parent / "vault.db").unlink()
 
-    jess.start_secrets("new vault", new_key())
-    await record_pass(jess.database, jess.client)
-    [lost] = (await jess.api.get("/api/secrets")).json()
-    assert lost["missing_since"] is not None
+    jess.start_secrets("vault é", new_key())
 
-    back = (await jess.set_up()).json()
-    assert (back["id"], back["back_at"] is not None) == (first, True)
+    assert (await jess.heartbeat() or {})["addresses"] == {"alive": ADDRESSES.alive, "backups": another}
 
 
-async def test_the_addresses_are_never_outside_secrets(jess: Jess, caplog: pytest.LogCaptureFixture) -> None:
-    """Not in an answer of any route, a log, the requests kept to be repeated or a file, whatever became of the pings."""
-    caplog.set_level(logging.DEBUG)
-    # As `configure_logging` sets it: its line per request holds the address
-    caplog.set_level(logging.WARNING, logger="httpx2")
-    await _add_bucket(jess)
-    with capture_logs() as events:
-        jess.outside.answers[BACKUPS] = _down
-        answers = [await jess.set_up(), await jess.set_up(ADDRESSES.model_dump_json().replace("https", "http"))]
-        jess.outside.answers.clear()
-        answers.append(await jess.set_up())
-        jess.outside.answers = {ALIVE: _down, BACKUPS: _down}
-        await jess.client.copy_to_bucket(jess.user)
-        await record_pass(jess.database, jess.client)
-        answers += [
-            await jess.api.request(method, path, headers=write_headers(), json={}) for method, path in _routes(jess.app)
-        ]
-        credential = {"Authorization": f"Bearer {TOKEN}"}
-        async with AsyncClient(transport=ASGITransport(jess.secrets), base_url="http://secrets") as client:
-            for method, path in _routes(jess.secrets):
-                url, body = f"{path}?user={jess.user}", {"user": str(jess.user)}
-                answers.append(await client.request(method, url, headers=credential, json=body))
+async def test_a_damaged_file_sends_no_sign_until_the_addresses_are_typed_again(jess: Jess) -> None:
+    await jess.set_up()
+    (jess.vault.path.parent / FILE).write_bytes(b"{")
+    jess.outside.pings.clear()
 
-    assert {"/api/backups", "/heartbeat", "/heartbeat/alive"} <= {answer.request.url.path for answer in answers}
-    seen = repr(events) + caplog.text + "".join(answer.text + repr(answer.headers) for answer in answers)
-    seen += await _kept_requests(jess.database)
-    kept = b"".join(path.read_bytes() for path in jess.vault.path.parent.iterdir())
-    assert [secret for secret in (ALIVE, BACKUPS) if secret in seen or secret.encode() in kept] == []
+    await jess.beat()
+    assert (jess.outside.pings, await jess.heartbeat()) == ([], None)
+
+    await jess.set_up()
+    assert await jess.heartbeat() is not None

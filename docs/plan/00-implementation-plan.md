@@ -148,11 +148,11 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Backups:** wal-g local tier with 7-day retention, nightly vault snapshot and data-repo git bundle, hourly off-site copy by `secrets` (D63) to any S3-compatible bucket through the S3 API only, a setup guide for R2 and B2 (D65), the first to use the shared guide [tech §5.6], nothing uploaded when unchanged, a write and read test at setup (D74), size watch with the cleanup decision card [tech §2.8].
 - Restore levels 2–4: roll back to a time (passkey, swap, 7-day undo), `sudo jess restore` for a new machine (D64), start without the vault plus the **reconnect checklist** built from the inventory [tech §2.8].
 - Monthly restore test on the host: a systemd timer runs `jess restore --test` [tech §2.8; D64].
-- **Outside heartbeat:** "Jess alive" ping from the worker only when its checks pass, backup ping after each off-site copy, ping URLs in the vault [tech §1.15].
+- **Outside heartbeat:** "Jess alive" ping from the worker only when its checks pass, backup ping after each off-site copy, ping addresses as settings that `secrets` keeps (D82) [tech §1.15].
 - Settings → Backups status (last local and off-site backup, size).
 - Security self-check extended: vault and master-key file permissions, no secret in any container's environment except `secrets` [tech §1.18].
 
-**Onboarding and settings:** recovery kit step; backups step (bucket and key in a secure field, size threshold, test object, optional heartbeat, save updated kit) [features §4b]. Settings → Backups, Connections → Keys and logins (the secrets of no connection: bucket key, heartbeat addresses) [features §18b]. Settings → Connections after a restore: the reconnect checklist.
+**Onboarding and settings:** recovery kit step; backups step (bucket and key in a secure field, size threshold, test object, optional heartbeat, its addresses in ordinary fields, save updated kit) [features §4b]. Settings → Backups, Connections → Keys and logins (the secrets of no connection, such as the bucket key) [features §18b]. Settings → Connections after a restore: the reconnect checklist.
 **Done when:** on a second VPS, `sudo jess restore` with the recovery kit brings back Jess within an hour; a restore with a wrong master key starts Jess and shows the reconnect checklist; R2 refuses deleting a recent backup; a vault value copied into another row fails to decrypt; deleting the key file never produces a new key over the old vault.
 
 ## M4 — Google and the calendar mirror

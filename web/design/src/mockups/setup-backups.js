@@ -10,7 +10,7 @@
   const working = () => `<div class="j-two"><div class="j-page">
     ${J.section('Latest backups', facts([['On this server', '2 min ago. Every change, kept 7 days'], ['In your bucket', 'Today 14:00. Every hour, kept for good'], ['Size', '<span class="num">1.2 GB</span> of your <span class="num">5 GB</span> limit'], ['Last test', 'Tue 01/12: restored and checked']]), 'Nothing is sent when nothing changed.')}
     ${J.section('Where they go', `${facts([['Bucket', 'jess-backups'], ['Address', 'storage.example.com']])}${secret('Bucket key', '12/12/26', 'Kept in your vault, and in your recovery kit.')}<p class="small muted">I never delete a backup there on my own.</p><div><button class="btn">Change the bucket</button></div>`)}
-    ${J.section('Heartbeat', J.from('setup', J.lines([ok('I am running', 'Last sign 3 min ago'), ok('Backups reach the bucket', 'Last sign today 14:00')])), 'If either sign stops, the heartbeat service emails you, even when I am down.')}</div>
+    ${J.section('Heartbeat', J.from('setup', `${J.lines([ok('I am running', 'Last sign 3 min ago<br>https://ping.example.com/first-check'), ok('Backups reach the bucket', 'Last sign today 14:00<br>https://ping.example.com/second-check')])}<div><button class="btn">Change the addresses</button></div>`), 'If either sign stops, the heartbeat service emails you, even when I am down.')}</div>
     <div class="j-page">
     ${J.section('Go back to an earlier time', `${J.field('When', 'Mon 21/12 18:00')}<div><button class="btn" data-go="settings:Go back">Go back to this time</button></div>`, 'Tasks, settings, your brain and files go back together. You can undo it for 7 days.')}
     ${kit}

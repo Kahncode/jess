@@ -7,9 +7,8 @@ vault open. A failed check sends nothing, and the silence is the alert. It goes 
 
 import asyncio
 
-from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
+from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database
-from jess.db.user import act_for_instance_user
 from jess.worker.tick import seconds_since_last_tick
 from shared.core.logging import get_logger
 
@@ -28,15 +27,9 @@ async def heartbeat_pass(database: Database, client: SecretsClient, stale_after_
     """Check, then have `secrets` ping. Raise when a check fails: nothing went out. No heartbeat set up: nothing to do."""
     async with asyncio.timeout(CHECK_SECONDS), database.transaction() as session:
         elapsed = await seconds_since_last_tick(session)
-        user_id = await act_for_instance_user(session)
     if elapsed is None or elapsed > stale_after_seconds:
         raise WorkerStaleError
-    if user_id is None:
-        return
-    try:
-        await client.say_alive(user_id)
-    except SecretNotFoundError:
-        return
+    await client.say_alive()
 
 
 async def keep_heartbeat(database: Database, client: SecretsClient, stale_after_seconds: float) -> None:
