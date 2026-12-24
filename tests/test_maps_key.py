@@ -4,9 +4,13 @@ The Google Maps key (tech §1.5, §5.1): tested before it is saved, and sent to 
 Jess's API with the real `secrets` service and a fake Google beyond it.
 """
 
+import base64
+import json
 import logging
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -14,7 +18,13 @@ from httpx2 import Response
 from structlog.testing import capture_logs
 
 from jess.commands.connections.broker import BrokerLink
+from jess.commands.places.lookup import Home
+from jess.commands.travel.memory import RouteMemory
+from jess.commands.travel.rules import TravelMode
+from jess.commands.travel.times import Travel, Trip, travel_time
 from jess.db.database import Database
+from jess.providers.places import Position
+from jess.providers.routes import Moment
 from jess.settings import JessSettings
 from shared.maps_contract import KEY_HEADER, MAPS_CONNECTION
 from shared.secrets_contract import ForwardRequest, Kind
@@ -23,6 +33,36 @@ from tests.fake_google.maps_api import HOME, MAPS_KEY, MAPS_PROJECT, PLACES_HOST
 from tests.secrets_service import details
 from tests.test_off_site import _kept_requests
 from tests.test_places import _contacts, _found, _give_key, _item, _live_at, _set, _with_contacts
+
+_TRIP = Trip(Position(50.85, 4.35), Position(50.86, 4.36), Moment(datetime.now(UTC)))
+_END = {"location": {"latLng": {"latitude": 50.85, "longitude": 4.35}}}
+_ROUTE = {"origin": _END, "destination": _END, "travelMode": "BICYCLE"}
+
+
+def _route(path: str = "directions/v2:computeRoutes?fields=routes.duration", **changed: Any) -> dict[str, Any]:  # noqa: ANN401
+    """The one request to Routes that goes out, as a change of the request below, itself changed."""
+    body = base64.b64encode(json.dumps(_ROUTE | changed).encode())
+    return {"url": f"https://{ROUTES_HOST}/{path}", "method": "POST", "body": body}
+
+
+_REFUSED_ROUTES = [
+    _route("distanceMatrix/v2:computeRouteMatrix?fields=duration"),
+    _route("directions/v2:computeRoutes"),
+    _route("directions/v2:computeRoutes?fields=*"),
+    _route("directions/v2:computeRoutes?fields=routes.duration,routes.polyline"),
+    _route("directions/v2:computeRoutes?fields=routes.duration&fields=routes.legs"),
+    _route("directions/v2:computeRoutes?fields=routes.duration&key=another"),
+    _route() | {"method": "GET", "body": b""},
+    _route() | {"body": b""},
+    _route() | {"body": base64.b64encode(b"not json")},
+    _route() | {"headers": {"X-Goog-FieldMask": "*"}},
+    _route(travelMode="TWO_WHEELER"),
+    _route(origin={"address": "12 Example Street, Exampleton"}),
+    _route(origin=_END | {"placeId": "garage-1"}),
+    _route(intermediates=[_END]),
+    _route(computeAlternativeRoutes=True),
+    _route(routingPreference="TRAFFIC_AWARE_OPTIMAL"),
+]
 
 
 @pytest.fixture
@@ -82,6 +122,11 @@ async def test_the_key_reaches_only_the_maps_hosts_and_never_the_browser_or_a_lo
         await _set(jess, item, source="home")
         maps.refusals = {PLACES_HOST: "BILLING_DISABLED"}
         await _found(jess, "garage")
+        async with database.transaction(user_id=user_id) as session:
+            travel = Travel(session, jess.secrets, RouteMemory(), Home(), datetime.now(UTC))
+            times = [await travel_time(travel, _TRIP, TravelMode.BIKE)]
+            maps.refusals = {ROUTES_HOST: "BILLING_DISABLED"}
+            times.append(await travel_time(travel, _TRIP, TravelMode.TAXI))
         (secret,) = [
             each for each in (await jess.api.get("/api/secrets")).json() if each["connection"] == MAPS_CONNECTION
         ]
@@ -91,7 +136,7 @@ async def test_the_key_reaches_only_the_maps_hosts_and_never_the_browser_or_a_lo
     assert holding
     assert {each.url.host for each in holding} == {PLACES_HOST, ROUTES_HOST}
     assert not [each for each in holding if MAPS_KEY in str(each.url) or MAPS_KEY.encode() in each.content]
-    seen = repr(events) + caplog.text + "".join(each.text + repr(each.headers) for each in answers)
+    seen = repr(times) + repr(events) + caplog.text + "".join(each.text + repr(each.headers) for each in answers)
     assert MAPS_KEY not in seen + await _kept_requests(database)
     await _refuses_everything_else(jess, user_id, UUID(secret["id"]))
 
@@ -108,7 +153,7 @@ async def _refuses_everything_else(jess: ConnectedJess, user_id: UUID, secret_id
         {"url": f"https://{PLACES_HOST}/v1/places/garage-1/photos/1/media"},
         {"url": f"https://{PLACES_HOST}/v1/places/garage-1?key=another"},
         {"url": f"https://{PLACES_HOST}/v1/places:searchText", "method": "POST"},
-        {"url": f"https://{ROUTES_HOST}/directions/v2:computeRoutes", "method": "POST"},
+        *_REFUSED_ROUTES,
         {"method": "DELETE"},
         {"headers": {"X-Goog-User-Project": "another"}},
         {"secret_header": "Authorization", "secret_prefix": "Bearer "},
@@ -117,6 +162,9 @@ async def _refuses_everything_else(jess: ConnectedJess, user_id: UUID, secret_id
         with pytest.raises(Exception, match=r"vault"):
             await jess.secrets.forward(ForwardRequest.model_validate(base | change))
     assert jess.google.requests == []
+    await jess.secrets.forward(ForwardRequest.model_validate(base | _route()))
+    assert [json.loads(each.content) for each in jess.google.requests] == [_ROUTE]
+    jess.google.requests.clear()
     link = BrokerLink(jess.secrets, user_id, MAPS_CONNECTION, secret_id, KEY_HEADER)
     await link.get(f"https://{PLACES_HOST}/v1/places/garage-1", {"fields": "location"})
     assert len(jess.google.requests) == 1

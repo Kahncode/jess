@@ -1,4 +1,4 @@
-# Windows and scheduling rules
+# Windows, scheduling rules and travel times
 
 When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85 and D88](../spec/decisions.md); migration 0034): `jess/commands/scheduling/`, `jess/api/scheduling.py`. The routes and commands are listed with the [backend's](backend.md). The solver and the screens aren't built.
 
@@ -12,3 +12,17 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
 - **Refusals:** bad ranges and parameters answer 422 with the `type` of what is wrong (`range_order`, `ranges_overlap`, `date_twice`, `no_hours`, `time_of_day`, `zone_of_fixed`, `one_limit`, `whole_range`, `one_scope`, or Pydantic's own).
 - **Undo:** `windows`, `opening_hours` and `rules` have a `revision`, raised with each change of their hours or parameters, some of which are rows of their own. So once they changed again, an older change of them is refused with `changed_since`, rather than putting its rows back among the later ones.
 - **Tests:** `tests/test_can_happen.py` (each level, both clock changes, a place in another time zone, the sides that don't meet), `tests/test_scheduling_rules.py` (the defaults changed and undone, an older change not undone over a later one, refusals, the one list).
+
+## Travel times
+
+How long it takes to go from one place to another, and which way you would go ([tech §3.7](../spec/technical/03-time.md), [D89](../spec/decisions.md); migration 0036): `jess/commands/travel/`, `jess/providers/routes.py`, `jess/api/travel.py`. Travel blocks and screens aren't built: nothing in Jess asks yet.
+
+- **To ask:** `travel_time(travel, trip, mode)` of `times.py`, by one mode, or `choose_mode(travel, trip, available)` of `choosing.py`, by your rules. `Travel` holds what the question needs, with a `RouteMemory` and a `Home` that whoever asks keeps from one to the next. A trip is two positions and a moment, when you leave or when you must be there.
+- **The time:** the route and a buffer, apart: waiting for a taxi (which is the drive), parking the bike. By public transport the route counts the wait, until the first departure or after arriving ahead of time, so leaving that long before is enough. By car it counts the traffic usual at the moment given, also when that is when you must be there.
+- **The rules:** one row of `travel_rules`, once you changed one (`GET`/`PATCH /api/travel-rules`, the command `travel.change_rules`, undone as any other). `TravelRules` of `rules.py` holds the defaults: bike in your city, public transport elsewhere or beyond 8 km; your city is within 10 km of home; a taxi takes 10 minutes to come, parking the bike 5. Distances are in a straight line.
+- **The choice** comes with its `reason`: `in_your_city`, `too_far`, `outside_your_city`. When that mode has no route, or takes longer than the time available, public transport (or what you set for elsewhere) is tried, then walking up to 2 km, then a taxi: `usual_has_no_route` or `usual_too_slow`, with the mode it stands in for. When nothing is quick enough, `in_time` is false.
+- **Not known:** `Unknown`, with why: `no_key`, `key_refused`, `no_answer`, `no_position` (an address kept as typed), `no_home`, `home_not_found`, `no_route`, `no_timetable` (public transport more than 100 days ahead, or 7 back). A mode that couldn't be asked is never passed over for the next.
+- **The memory:** `memory.py` keeps each answer 10 minutes, in the process alone, and two questions at once for one trip make one request. Google's terms let no travel time be stored: never write one to the database. A failure isn't kept.
+- **The broker:** `jess_secrets/google/route_request.py` lets `computeRoutes` out from one position to another, by four modes, asking for times alone, and writes its body again from what it read. Any other request, field or mode is refused.
+- **For a screen:** Google asks for its attribution, and for a warning beside each route by bike or on foot, which it calls beta: paths may be missing.
+- **Tests:** `tests/test_travel.py` (each rule, each unknown, one request for one trip), `tests/test_maps_key.py` (what the broker refuses, no key in an answer or a log), with `tests/fake_google/routes_api.py`, which the nightly stack's fake Google answers with too.

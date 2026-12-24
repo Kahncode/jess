@@ -1,17 +1,16 @@
 """Google Maps' places, from the Places API (New). Each request asks only for the fields read here: Google bills by them."""
 
-from http import HTTPStatus
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from jess.providers.contacts import ADDRESS_LENGTH, CONTACT_NAME_LENGTH
 from jess.providers.google.contacts import one_line
-from jess.providers.link import Answer, Link
+from jess.providers.google.maps import read_maps
+from jess.providers.link import Link
 from jess.providers.places import FoundPlace, Position, Suggestion
-from jess.providers.problems import ClientRefusedError, RateLimitedError, UnreachableError
-from shared.core.logging import get_logger
+from jess.providers.problems import UnreachableError
 
 _PLACES = "https://places.googleapis.com/v1/places"
 _PREDICTION = "suggestions.placePrediction"
@@ -30,7 +29,6 @@ _NEAR_METERS = 50_000.0
 _NOT_KINDS = frozenset(
     {"establishment", "point_of_interest", "geocode", "premise", "subpremise", "street_address", "route", "political"}
 )
-_REFUSED = frozenset({HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN})
 
 
 class _Text(BaseModel):
@@ -86,21 +84,21 @@ class GooglePlaces:
             center = {"latitude": near.latitude, "longitude": near.longitude}
             body |= {"origin": center, "locationBias": {"circle": {"center": center, "radius": _NEAR_METERS}}}
         answer = await self._link.send("POST", f"{_PLACES}:autocomplete", {"fields": _SUGGESTED}, body)
-        found = (_suggestion(each.prediction) for each in _read(answer, _Suggestions).suggestions)
+        found = (_suggestion(each.prediction) for each in read_maps(answer, _Suggestions).suggestions)
         return tuple(each for each in found if each.name)
 
     async def find(self, external_id: str, session: UUID, *, language: str | None = None) -> FoundPlace:
         parameters = {"fields": "formattedAddress,location", "sessionToken": str(session)}
         if language:
             parameters["languageCode"] = language
-        place = _read(await self._link.get(f"{_PLACES}/{external_id}", parameters), _Place)
+        place = read_maps(await self._link.get(f"{_PLACES}/{external_id}", parameters), _Place)
         if not (address := one_line(place.address, ADDRESS_LENGTH)):
             raise UnreachableError
         return FoundPlace(address=address, position=_position(place))
 
     async def locate(self, external_id: str, session: UUID) -> Position:
         parameters = {"fields": "location", "sessionToken": str(session)}
-        return _position(_read(await self._link.get(f"{_PLACES}/{external_id}", parameters), _Located))
+        return _position(read_maps(await self._link.get(f"{_PLACES}/{external_id}", parameters), _Located))
 
 
 def _position(place: _Located) -> Position:
@@ -116,17 +114,3 @@ def _suggestion(prediction: _Prediction) -> Suggestion:
         kind=kind.replace("_", " ").capitalize() if kind else None,
         meters=prediction.meters,
     )
-
-
-def _read[T: BaseModel](answer: Answer, content: type[T]) -> T:
-    if answer.status == HTTPStatus.OK:
-        try:
-            return content.model_validate_json(answer.body)
-        except ValidationError:
-            get_logger().warning("An answer of Google Maps couldn't be read", content=content.__name__)
-            raise UnreachableError from None
-    get_logger().warning("Google Maps refused a request", status=answer.status)
-    if answer.status == HTTPStatus.TOO_MANY_REQUESTS:
-        raise RateLimitedError(answer.retry_after)
-    # A key that is wrong is a bad request to Google, one without billing or its API a forbidden one
-    raise ClientRefusedError if answer.status in _REFUSED else UnreachableError
