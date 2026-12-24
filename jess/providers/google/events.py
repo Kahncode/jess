@@ -12,10 +12,12 @@ from http import HTTPStatus
 from typing import Any, Literal
 from urllib.parse import quote
 
+import httpx2
 from pydantic import AwareDatetime, BaseModel, Field
 
 from jess.providers.events import (
     DESCRIPTION_LENGTH,
+    LINK_LENGTH,
     PLACE_LENGTH,
     TITLE_LENGTH,
     CalendarEvent,
@@ -39,11 +41,12 @@ _PAGE = "250"
 _MAX_PAGES = 200
 _CONTROL = frozenset({"Cc", "Cs"})
 _FIELDS = (
-    "nextPageToken,nextSyncToken,items(id,status,etag,eventType,iCalUID,recurringEventId,summary,description,location,"
+    "nextPageToken,nextSyncToken,items(id,status,etag,htmlLink,eventType,iCalUID,recurringEventId,summary,description,location,"
     "start(date,dateTime),end(date,dateTime),transparency,creator(email),organizer(email),guestsCanModify,"
     "attendees(self,responseStatus),extendedProperties(private))"
 )
 _ALWAYS = {"maxResults": _PAGE, "singleEvents": "true", "fields": _FIELDS}
+_LINK_HOSTS = frozenset({"www.google.com", "calendar.google.com"})
 _KINDS = {
     "default": EventKind.NORMAL,
     "outOfOffice": EventKind.OUT_OF_OFFICE,
@@ -91,6 +94,7 @@ class _Event(BaseModel):
     id: str = Field(min_length=1)
     status: Literal["confirmed", "tentative"] = "confirmed"
     etag: str = ""
+    link: str = Field(default="", alias="htmlLink")
     event_type: str = Field(default="default", alias="eventType")
     uid: str | None = Field(default=None, alias="iCalUID")
     series_id: str | None = Field(default=None, alias="recurringEventId")
@@ -174,6 +178,7 @@ def _event(event: _Event) -> CalendarEvent:
         reply=_REPLIES[mine] if mine else None,
         kind=_KINDS.get(event.event_type, EventKind.OTHER),
         etag=event.etag,
+        link=_link(event.link),
         made_by_jess=JESS_PROPERTY in event.properties.private,
         author=event.creator.email.lower() or None,
         organizer=event.organizer.email.lower() or None,
@@ -189,6 +194,21 @@ def _times(event: _Event) -> dict[str, Any]:
         return {"starts_on": event.start.day, "ends_on": max(event.start.day + timedelta(days=1), event.end.day)}
     get_logger().warning("A Google event has no readable time")
     raise UnreachableError
+
+
+def _link(address: str) -> str | None:
+    """Google's own page of an event, or nothing: the app opens it, so it is never another site's."""
+    try:
+        url = httpx2.URL(address)
+    except httpx2.InvalidURL:
+        return None
+    ours = url.scheme == "https" and url.host in _LINK_HOSTS and not url.userinfo and len(address) <= LINK_LENGTH
+    return address if ours else None
+
+
+def page_for(link: str, address: str) -> str:
+    """An event's page, opened as this account: a browser signed in to several opens it as the first one otherwise."""
+    return str(httpx2.URL(link).copy_set_param("authuser", address))
 
 
 def _text(text: str, length: int) -> str:

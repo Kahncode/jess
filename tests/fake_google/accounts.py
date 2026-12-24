@@ -1,5 +1,6 @@
 """A Google account: its calendars with their events, and its contacts. What a test does to it is done "in Google"."""
 
+from base64 import urlsafe_b64encode
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -16,6 +17,12 @@ def recorded_calendars() -> list[Item]:
     """The calendars of the recorded account, over its two pages."""
     pages = (recording(f"calendars_page_{number}") for number in (1, 2))
     return [entry for page in pages for entry in page["response"]["body"]["items"]]
+
+
+def _page(event_id: str, calendar_id: str) -> str:
+    """The event's page in Google Calendar, whose address holds both ids."""
+    ids = urlsafe_b64encode(f"{event_id} {calendar_id}".encode()).decode().rstrip("=")
+    return f"https://www.google.com/calendar/event?eid={ids}"
 
 
 @dataclass
@@ -56,6 +63,7 @@ class Account:
             "kind": "calendar#event",
             "status": "confirmed",
             "eventType": "default",
+            "htmlLink": _page(event_id, calendar["id"]),
             "organizer": {"email": calendar["id"], "self": True},
         }
         return events.put(
