@@ -26,6 +26,7 @@ EVENT_CHECKS = {
     "order": "ends_at >= starts_at AND ends_on > starts_on",
     "status": "status IN ('confirmed', 'tentative')",
     "reply": "reply IN ('accepted', 'tentative', 'declined', 'waiting')",
+    "link": "link ~ '^https://' AND length(link) <= 2048",
     "kind": ("kind IN ('normal', 'out_of_office', 'focus_time', 'working_location', 'birthday', 'from_mail', 'other')"),
 }
 SYNC_CHECKS = {
@@ -70,6 +71,8 @@ class CalendarEventRow(Base):
     kind: Mapped[str] = mapped_column(Text)
     etag: Mapped[str] = mapped_column(Text)
     made_by_jess: Mapped[bool] = mapped_column(Boolean)
+    # Its page at the provider
+    link: Mapped[str | None] = mapped_column(Text)
     # The address of who wrote it, None when unknown
     author: Mapped[str | None] = mapped_column(Text)
     # Its title, description and place may be someone else's words (tech §1.3)

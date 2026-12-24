@@ -33,6 +33,8 @@ export class Formatter {
   private readonly dates: Intl.DateTimeFormat;
   private readonly listDays: Intl.DateTimeFormat;
   private readonly weekdays: Intl.DateTimeFormat;
+  private readonly longDays: Intl.DateTimeFormat;
+  private readonly clocks: Intl.DateTimeFormat;
 
   /** `timeZone`: the device's when left out. */
   constructor(locale: string, timeZone?: string) {
@@ -60,6 +62,19 @@ export class Formatter {
       month: "2-digit",
     });
     this.weekdays = new Intl.DateTimeFormat(locale, { ...zone, weekday: "long" });
+    this.longDays = new Intl.DateTimeFormat(locale, {
+      ...zone,
+      weekday: "long",
+      day: "2-digit",
+      month: "2-digit",
+    });
+    // The hour and minute a clock there shows, to place an event on a day: never shown
+    this.clocks = new Intl.DateTimeFormat("en-GB", {
+      ...zone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
   }
 
   /** 09:00, or 9:00 AM. */
@@ -94,6 +109,40 @@ export class Formatter {
   /** The day of the week, in full: Sunday. */
   weekday(at: Date | string): string {
     return this.weekdays.format(new Date(at));
+  }
+
+  /** A day in full: Tuesday 22/12. */
+  longDay(at: Date | string): string {
+    return this.longDays.format(new Date(at));
+  }
+
+  /** The head of a column, for a day given as YYYY-MM-DD: Tue 22, and its letter alone, T. */
+  columnDay(day: string): { name: string; letter: string; number: string } {
+    const at = new Date(`${day}T12:00:00Z`);
+    const write = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(this.locale, { ...options, timeZone: "UTC" }).format(at);
+    const number = write({ day: "numeric" });
+    return {
+      name: `${write({ weekday: "short" })} ${number}`,
+      letter: write({ weekday: "narrow" }),
+      number,
+    };
+  }
+
+  /** An hour beside a day's grid: 09:00, or 9 AM where the clock has twelve. */
+  hour(hour: number): string {
+    const twelve = this.times.resolvedOptions().hour12;
+    return new Intl.DateTimeFormat(this.locale, {
+      timeZone: "UTC",
+      hour: twelve ? "numeric" : "2-digit",
+      ...(!twelve && { minute: "2-digit" }),
+    }).format(new Date(Date.UTC(2026, 0, 1, hour)));
+  }
+
+  /** What the clock shows then, in hours since midnight: 9.5 at 09:30, whatever the day lasted so far. */
+  clock(at: Date | string): number {
+    const [hour = 0, minute = 0] = this.clocks.format(new Date(at)).split(":").map(Number);
+    return hour + minute / 60;
   }
 
   /** A time zone by its name and a city in it: "Central European Time (Paris)". */

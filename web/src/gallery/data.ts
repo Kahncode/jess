@@ -7,7 +7,7 @@ import type { FailureProps } from "@/components/failure";
 import type { Item } from "@/components/item";
 import type { Tab } from "@/components/nav";
 import type { Step } from "@/components/timeline";
-import type { WeekDay, WeekProps } from "@/components/week";
+import type { TimedEntry, WeekEntry, WeekProps } from "@/components/week";
 
 export const TABS: Tab[] = [
   { label: "Today", href: "#today", icon: "sun" },
@@ -166,61 +166,73 @@ export const STEPS: Step[] = [
   },
 ];
 
-// Google's own calendar colors, as an event carries them
+// Google's own calendar colors
 const CALENDAR = { work: "#039be5", home: "#0b8043", family: "#8e24aa", client: "#f4511e" };
-const deepWork = [{ from: 8.5, to: 12 }];
-const DAYS: WeekDay[] = [
-  {
-    name: "Mon 14",
-    spare: 0.7,
-    windows: deepWork,
-    blocks: [
-      { kind: "jess", from: 8.5, to: 11, name: "Workshop outline" },
-      { kind: "google", from: 11.5, to: 12.5, name: "Northwind weekly", calendar: CALENDAR.work },
-      { kind: "jess", from: 14, to: 15.5, name: "Pricing page" },
-    ],
-  },
-  {
-    name: "Tue 15",
-    spare: 0.45,
-    blocks: [
-      { kind: "jess", from: 8.5, to: 10.5, name: "Workshop outline" },
-      { kind: "travel", from: 12.1, to: 12.5, name: "Bike" },
-      { kind: "google", from: 12.5, to: 13.5, name: "Lunch", calendar: CALENDAR.home },
-      { kind: "travel", from: 13.5, to: 13.9, name: "Bike" },
-      { kind: "jess", from: 14.5, to: 15.2, name: "Call the bank" },
-    ],
-  },
-  {
-    name: "Wed 16",
-    spare: 0.85,
-    windows: deepWork,
-    blocks: [
-      { kind: "jess", from: 9, to: 11.5, name: "Slides, first pass" },
-      { kind: "google", from: 13, to: 14, name: "Design review", calendar: CALENDAR.work },
-      { kind: "google", from: 15, to: 16.5, name: "School play", calendar: CALENDAR.family },
-    ],
-  },
-  {
-    name: "Thu 17",
-    spare: 0.2,
-    blocks: [
-      { kind: "google", from: 9, to: 10, name: "Contoso kickoff", calendar: CALENDAR.client },
-      { kind: "jess", from: 10.5, to: 12.5, name: "Tax papers" },
-      { kind: "jess", from: 14, to: 16, name: "Slides, second pass" },
-      { kind: "google", from: 16.5, to: 17.3, name: "Dentist", calendar: CALENDAR.home },
-    ],
-  },
-  {
-    name: "Fri 18",
-    spare: 0,
-    blocks: [],
-    off: { title: "Time off", note: "Small tasks after 19:00" },
-  },
-];
+const at = (hour: number) =>
+  `${String(Math.floor(hour)).padStart(2, "0")}:${hour % 1 ? "30" : "00"}`;
 
-export const WEEK: WeekProps = {
-  days: DAYS,
+function timed(
+  kind: WeekEntry["kind"],
+  from: number,
+  to: number,
+  name: string,
+  more: Partial<TimedEntry> = {},
+): TimedEntry {
+  const time = `${at(from)} to ${at(to)}`;
+  return { id: name, kind, from, to, name, time, label: name, lane: 0, lanes: 1, ...more };
+}
+
+const WEEK_ENTRIES: TimedEntry[][] = [
+  [
+    timed("jess", 8.5, 11, "Workshop outline", { done: true }),
+    timed("google", 11.5, 12.5, "Northwind weekly", { calendar: CALENDAR.work }),
+    timed("jess", 14, 15.5, "Pricing page", { done: true }),
+  ],
+  [
+    timed("jess", 9, 10.5, "Draft the workshop"),
+    timed("google", 12.5, 13.5, "Lunch", { calendar: CALENDAR.home }),
+    timed("jess", 14.5, 15, "Call the bank"),
+  ],
+  [
+    timed("jess", 9, 11.5, "Slides, first pass", { clash: true, lanes: 2 }),
+    timed("google", 9.5, 10.5, "Call", { calendar: CALENDAR.client, lane: 1, lanes: 2 }),
+    timed("google", 15, 16.5, "School play", { calendar: CALENDAR.family }),
+  ],
+  [
+    timed("google", 9, 10, "Contoso kickoff", { calendar: CALENDAR.client, stale: true }),
+    timed("jess", 10.5, 12.5, "Tax papers"),
+  ],
+  [],
+  [timed("google", 18, 20, "Party", { calendar: CALENDAR.home })],
+  [],
+];
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export const WEEK: Omit<WeekProps, "open" | "onOpen"> = {
   start: 8,
-  hours: [9, 11, 13, 15, 17].map((at) => ({ at, label: `${String(at).padStart(2, "0")}:00` })),
+  end: 20,
+  hours: Array.from({ length: 11 }, (_, n) => ({ at: n + 9, label: at(n + 9) })),
+  across: [
+    {
+      id: "Lisbon",
+      kind: "google",
+      name: "Lisbon",
+      time: "All day",
+      label: "Lisbon",
+      calendar: CALENDAR.home,
+      first: 4,
+      days: 3,
+      row: 0,
+    },
+  ],
+  days: WEEK_ENTRIES.map((entries, n) => ({
+    day: `2026-12-${String(14 + n)}`,
+    name: `${DAY_NAMES[n] ?? ""} ${String(14 + n)}`,
+    label: `${DAY_NAMES[n] ?? ""} ${String(14 + n)}/12`,
+    today: n === 1,
+    now: n === 1 ? 10.67 : undefined,
+    weekend: n > 4,
+    muted: n === 3,
+    entries,
+  })),
 };

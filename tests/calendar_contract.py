@@ -104,6 +104,7 @@ class CalendarContract(ABC):
             busy=True,
             status=EventStatus.CONFIRMED,
             etag='"dentist1"',
+            link="https://www.google.com/calendar/event?eid=ZGVudGlzdDEgYWxleC5leGFtcGxlQG0",
             author=MAIN,
             organizer=MAIN,
         )
