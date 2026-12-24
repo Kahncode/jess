@@ -2,6 +2,7 @@
 // every write it was sent, by "METHOD /path?query".
 
 import type { Schemas } from "@/api/client";
+import { connectionAnswers, type FakeConnections, fakeConnections } from "@/test/fake-connections";
 import { type Answer, serve } from "@/test/fakes";
 
 const AT = "2026-12-02T08:00:00Z";
@@ -71,7 +72,10 @@ export interface Held {
 const written = (value: unknown = null) =>
   Response.json({ change_set_id: "c1", summary: "Changed it", value });
 
-export function fakeSettings(held: Partial<Held> = {}): Held {
+export function fakeSettings(
+  held: Partial<Held> = {},
+  connections: FakeConnections = fakeConnections(),
+): Held {
   const state: Held = {
     settings: { shortcuts: {}, keys_shown: true, locale: navigator.language },
     spaces: [],
@@ -91,6 +95,7 @@ export function fakeSettings(held: Partial<Held> = {}): Held {
       return answer(url, sent.body);
     };
   serve({
+    ...connectionAnswers(connections),
     "GET /api/session": () => Response.json({ id: "s1" }),
     "GET /api/settings": () => Response.json(state.settings),
     "PATCH /api/settings": write((_, body) => {
@@ -98,6 +103,14 @@ export function fakeSettings(held: Partial<Held> = {}): Held {
       return written(state.settings);
     }),
     "GET /api/spaces": () => Response.json(state.spaces),
+    "POST /api/spaces": write((_, body) => {
+      const { name } = body as { name: string };
+      if (state.spaces.some((each) => each.name === name))
+        return Response.json({ error: "space_name_taken" }, { status: 409 });
+      const made = space(`new-${name}`, name);
+      state.spaces = [...state.spaces, made];
+      return written(made);
+    }),
     "DELETE /api/spaces/*": write(),
     "GET /api/labels": () => Response.json(state.labels),
     "POST /api/labels/*/merge": write(),

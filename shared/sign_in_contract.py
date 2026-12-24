@@ -104,6 +104,8 @@ class StartedSignIn(Data):
 
     address: str
     seconds: int
+    # The app it signs in with. An app's id isn't secret: it is in the address too
+    client_id: str
 
 
 # As the provider's redirect brought them: checked by `secrets`, so of any form but their length

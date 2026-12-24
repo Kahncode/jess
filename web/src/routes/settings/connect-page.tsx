@@ -1,0 +1,160 @@
+// Settings, Connections, Connect Google and what follows (setup-0-google.js): the guide, then what works, what is missing,
+// or what to send your admin.
+
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+
+import { Button } from "@/components/button";
+import { Icon } from "@/components/icon";
+import { Blocked } from "@/routes/connect/blocked";
+import {
+  accountName,
+  type Connecting,
+  type Connection,
+  isConnected,
+  spaceChoices,
+  useForSpace,
+} from "@/routes/connect/data";
+import { ConnectGuide } from "@/routes/connect/guide";
+import type { ConnectSearch } from "@/routes/connect/search";
+import { AccountTest } from "@/routes/connect/test";
+import { useConnect } from "@/routes/connect/use-connect";
+import { spacesQuery } from "@/shell/queries";
+
+type Show = (search?: ConnectSearch) => void;
+
+function Frame({
+  title,
+  about,
+  onBack,
+  children,
+}: {
+  title: string;
+  about: string;
+  onBack: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="page confirm">
+      <button type="button" className="link back" onClick={onBack}>
+        <Icon name="left" />
+        Connections
+      </button>
+      <div>
+        <h2>{title}</h2>
+        <p className="muted">{about}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function BlockedPage({ connection, onBack }: { connection: Connection; onBack: () => void }) {
+  const { busy, refused, signIn } = useConnect(null);
+  const about = `${useForSpace(connection.space_id)} Not connected yet.`;
+  return (
+    <Frame title={accountName(connection.kind)} about={about} onBack={onBack}>
+      <Blocked clientId={connection.client_id} refused={refused} />
+      <div>
+        <Button
+          action="connect"
+          variant="primary"
+          aria-disabled={busy ? true : undefined}
+          onClick={() => void signIn(connection.id)}
+        >
+          Try again
+        </Button>
+      </div>
+    </Frame>
+  );
+}
+
+function TestPage({
+  connecting: { connection, warning, justNow },
+  onShow,
+}: {
+  connecting: Extract<Connecting, { view: "test" }>;
+  onShow: Show;
+}) {
+  const space = useForSpace(connection.space_id);
+  const connected = isConnected(connection) && connection.problem === null;
+  const state = connected ? (justNow ? "Connected just now." : "") : "Not working yet.";
+  return (
+    <Frame
+      title={accountName(connection.kind)}
+      about={`${space} ${state}`.trim()}
+      onBack={() => {
+        onShow();
+      }}
+    >
+      <AccountTest key={connection.id} connection={connection} warning={warning} from={null}>
+        {(works, body, again) => (
+          <>
+            {body}
+            {works !== null && (
+              <div>
+                {works ? (
+                  <Button
+                    action="confirm"
+                    variant="primary"
+                    onClick={() => {
+                      onShow({ open: connection.id });
+                    }}
+                  >
+                    Done
+                  </Button>
+                ) : (
+                  again
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </AccountTest>
+    </Frame>
+  );
+}
+
+export function ConnectPage({ connecting, onShow }: { connecting: Connecting; onShow: Show }) {
+  const { data: spaces } = useQuery(spacesQuery);
+  const back = () => {
+    onShow();
+  };
+  if (!spaces) return null;
+  if (connecting.view === "blocked")
+    return <BlockedPage connection={connecting.connection} onBack={back} />;
+  if (connecting.view === "test") return <TestPage connecting={connecting} onShow={onShow} />;
+  return (
+    <Frame
+      title="Connect a Google account"
+      about="About 5 minutes, once for each account."
+      onBack={back}
+    >
+      <ConnectGuide
+        {...connecting}
+        spaces={spaceChoices(spaces)}
+        askSpace
+        from={null}
+        onAdded={(id) => {
+          onShow({ open: id });
+        }}
+        onBlocked={(id) => {
+          onShow({ sign_in: "refused_by_organization", connection: id });
+        }}
+      >
+        {(busy) => (
+          <div>
+            <Button
+              type="submit"
+              action="connect"
+              variant="primary"
+              aria-disabled={busy ? true : undefined}
+            >
+              Sign in at Google
+            </Button>
+          </div>
+        )}
+      </ConnectGuide>
+    </Frame>
+  );
+}

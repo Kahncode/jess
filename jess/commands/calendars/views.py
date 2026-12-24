@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.days import times_of, touches, zone_or_utc
 from jess.commands.items.common import Status
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
+from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.item_models import Item
 from jess.db.planning_models import PlannedBlock
@@ -130,6 +131,34 @@ async def _read_blocks(session: AsyncSession, period: Period, zone: ZoneInfo) ->
         .order_by(row.starts_at, row.on_date, row.id)
     )
     return [BlockView.model_validate(each, from_attributes=True) for each in (await session.execute(query)).all()]
+
+
+class EventsAhead(BaseModel):
+    connection_id: UUID
+    # In the next 12 months. None until each calendar that can be read was
+    events: int | None
+
+
+async def count_ahead(session: AsyncSession, now: datetime) -> list[EventsAhead]:
+    """How many events each account's copy holds from now on, the Jess calendar's left out."""
+    zone = await zone_or_utc(session)
+    ahead = touches(Period(starts_at=now, ends_at=now + timedelta(days=365)), zone)
+    own = select(JessCalendarRow.external_id).scalar_subquery()
+    unread = CalendarSync.last_read_at.is_(None) & CalendarSync.problem.is_(None)
+    query = (
+        select(
+            CalendarRow.connection_id,
+            func.count(CalendarEventRow.id).label("events"),
+            func.bool_or(unread).label("unread"),
+        )
+        .outerjoin(CalendarSync, CalendarSync.calendar_id == CalendarRow.id)
+        .outerjoin(CalendarEventRow, (CalendarEventRow.calendar_id == CalendarRow.id) & ahead)
+        .where(CalendarRow.external_id.is_distinct_from(own))
+        .group_by(CalendarRow.connection_id)
+        .order_by(CalendarRow.connection_id)
+    )
+    rows = (await session.execute(query)).all()
+    return [EventsAhead(connection_id=row.connection_id, events=None if row.unread else row.events) for row in rows]
 
 
 async def read_health(session: AsyncSession) -> list[CalendarHealth]:

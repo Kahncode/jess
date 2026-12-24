@@ -4,6 +4,7 @@
 import { vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import { connectionAnswers, type FakeConnections, fakeConnections } from "@/test/fake-connections";
 import { type Answer, serve } from "@/test/fakes";
 import { backups, bucket } from "@/test/fake-backups";
 import { kit, kitAnswers } from "@/test/fake-kit";
@@ -125,7 +126,10 @@ function heartbeatAnswers(jess: Jess): Record<string, Answer> {
   };
 }
 
-export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
+export function fakeOnboarding(
+  held: Partial<Jess> = {},
+  connections: FakeConnections = fakeConnections(),
+): Jess {
   const jess: Jess = {
     signedIn: true,
     settings: { shortcuts: {}, keys_shown: true },
@@ -142,6 +146,7 @@ export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
   };
   devicePasskey();
   serve({
+    ...connectionAnswers(connections),
     "GET /api/session": () =>
       jess.signedIn
         ? Response.json({ id: "d1" })

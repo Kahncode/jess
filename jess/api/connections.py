@@ -15,10 +15,12 @@ from jess.commands import Actor, execute
 from jess.commands.calendars.jess_calendar import JessCalendarSetup, YourAnswer, set_up_jess_calendar
 from jess.commands.calendars.trying import WritesTest, try_writes
 from jess.commands.connections.commands import AddConnection
-from jess.commands.connections.reading import ProblemView, try_connection
-from jess.commands.connections.signing_in import open_client_field, start_sign_in
-from jess.commands.connections.views import ConnectionView, list_connections, read_connection
+from jess.commands.connections.reading import ProblemView, try_connection, try_contacts
+from jess.commands.connections.setup import ChangeAccount
+from jess.commands.connections.signing_in import change_account, open_client_field, start_sign_in
+from jess.commands.connections.views import AccountKind, ConnectionView, list_connections, read_connection
 from jess.commands.secrets.client import SecretsClient
+from jess.providers.problems import OF_THE_SIGN_IN
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -41,6 +43,13 @@ class TriedConnection(BaseModel):
     connection: ConnectionView
     # What is wrong, None once it was read
     problem: ProblemView | None
+    # What is wrong with its contacts alone, None once one request worked. The connection works without them
+    contacts: ProblemView | None
+
+
+class ChangedAccount(BaseModel):
+    kind: AccountKind
+    space_id: UUID
 
 
 def _client(request: Request) -> SecretsClient:
@@ -61,6 +70,19 @@ async def add_connection(session: Session, body: AddConnection) -> Written[Conne
     return Written(change_set_id=done.change_set_id, summary=done.summary, value=view)
 
 
+@router.patch(
+    "/{connection_id}",
+    responses=_REFUSED | {HTTPStatus.CONFLICT: {"description": "`signed_in_already`: it is that account's for good"}},
+)
+async def change_connection(
+    request: Request, session: Session, connection_id: UUID, body: ChangedAccount
+) -> Written[ConnectionView]:
+    """Change the kind or the space of an account that never signed in. Another kind needs another app's codes."""
+    change = ChangeAccount(connection_id=connection_id, kind=body.kind, space_id=body.space_id)
+    await change_account(session, _client(request), change)
+    return Written(change_set_id=None, value=await read_connection(session, connection_id))
+
+
 @router.post("/{connection_id}/client/fields", responses=_REFUSED)
 async def open_client(request: Request, session: Session, connection_id: UUID) -> SecureField:
     """Open a secure field for the app's client ID and secret, as the JSON `{"client_id": …, "client_secret": …}`."""
@@ -78,8 +100,10 @@ async def sign_in(request: Request, session: Session, connection_id: UUID) -> Si
 async def try_now(request: Request, session: Session, connection_id: UUID) -> Written[TriedConnection]:
     """Read the account now: its calendars are updated, or what is wrong is said and kept."""
     problem = await try_connection(session, _client(request), connection_id)
+    whole = problem is not None and problem.problem in OF_THE_SIGN_IN
+    contacts = problem if whole else await try_contacts(session, _client(request), connection_id)
     view = await read_connection(session, connection_id)
-    return Written(change_set_id=None, value=TriedConnection(connection=view, problem=problem))
+    return Written(change_set_id=None, value=TriedConnection(connection=view, problem=problem, contacts=contacts))
 
 
 @router.post("/{connection_id}/jess-calendar", responses=_REFUSED)

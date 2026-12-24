@@ -97,7 +97,8 @@ class SignIns:
         address = oauth.sign_in_address(
             client, redirect=self._redirect, state=state, verifier=verifier, account_id=asked.expected, at=self._page
         )
-        return StartedSignIn(address=str(address), seconds=int(VALID_FOR.total_seconds()))
+        seconds = int(VALID_FOR.total_seconds())
+        return StartedSignIn(address=str(address), seconds=seconds, client_id=client.client_id)
 
     async def finish(self, brought: FinishSignIn) -> SignedInAccount:
         """Take what the redirect brought. A state works once, whatever comes with it."""

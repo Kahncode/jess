@@ -27,14 +27,14 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
-| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/` |
+| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; connecting an account, which both show, in `connect/` |
 | `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
 | `web/src/guides/` | The setup guides: what a guide is (`guide.ts`), one file per thing to set up, and all of them (`all.ts`) ([below](#adding-a-setup-guide)) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
-| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`), leaving for another site in this window, such as Google's sign-in (`leave.ts`) |
+| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), leaving for another site's sign-in and coming back (`leaving.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources |
@@ -112,11 +112,13 @@ A setup guide is for what the user makes on someone else's site: a bucket, a key
 
 1. **Define it** in `web/src/guides/`, as a `Guide` (`guide.ts`), and add it to `GUIDES` in `all.ts`. Providers of one thing share their fields and test, and differ in their steps: see `bucket.ts`.
 2. **Steps:** one action each, a verb first, with the page to open linked in the sentence (`{ text, href }`). Take the address from the provider's own documentation, HTTPS, and open it before you commit. A value to take there goes in `copy`; what to bring back, in `fields`, with `secret` for a key.
-3. **The test:** a line for each check once it passed, and for each problem the API can answer, its words and the number of the step that fixes it, which its note names. The types refuse a problem left out. What can't be tested says why (`none`).
-4. **The screen** shows `<SetupGuide guide values onTest />` and, once tested, `<GuideResults test results />`. The secret typed is given to `onTest` and is in no state: send it with `saveValue` ([Secrets](#secrets)), then call `clear`, `onTest`'s second argument, once it is saved. Until then its field keeps it, so a failed test is tried again without typing.
+3. **The test:** a line for each check once it passed, and for each problem the API can answer, its words and the number of the step that fixes it. Its note names that step or links its page; with `again`, the screen puts a button beside it that takes the step again. The types refuse a problem left out. What can't be tested says why (`none`).
+4. **The screen** shows `<SetupGuide guide values onTest />` and, once tested, `<GuideResults test results />`. The secret typed is given to `onTest` and is in no state: send it with `saveValue` ([Secrets](#secrets)), then call `clear`, `onTest`'s second argument, once it is saved. Until then its field keeps it, so a failed test is tried again without typing. When the guide ends elsewhere than in its own test, such as a sign-in, its `end` takes the button's place; `saved` gives what to show in place of a field Jess has already, and `onTyped` tells what is typed in a field, never in a secret one, for links that depend on it.
 5. **Show it** in the gallery when it uses something no other guide does.
 
 `guides.test.ts` checks every guide: no image, links in HTTPS and never to a code host, and each problem naming a step that exists. Instructions live in the guide, beside the fields they fill, never in a page elsewhere.
+
+To open another site's sign-in, use `leaveFor(address, from)` (`web/src/lib/leaving.ts`): you come back to the page `from`, or to Settings, Connections when it is null. The provider's redirect always opens Settings, Connections, whose route goes on to `from` with what the redirect brought in the address: the page reads it with `connectSearch` (`web/src/routes/connect/search.ts`). Opening Settings any other way forgets `from`.
 
 ## Shortcuts
 

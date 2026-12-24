@@ -28,6 +28,10 @@ class Problem(StrEnum):
 PASSING = frozenset({Problem.RATE_LIMITED, Problem.UNREACHABLE})
 # They may be one calendar's alone: the account's others can still be read
 OF_ONE_CALENDAR = frozenset({Problem.UNREACHABLE, Problem.CALENDAR_CLOSED})
+# Of the sign-in itself: nothing of the account can be read
+OF_THE_SIGN_IN = frozenset(
+    {Problem.NOT_SIGNED_IN, Problem.SIGN_IN_ENDED, Problem.CLIENT_REFUSED, Problem.REFUSED_BY_ORGANIZATION}
+)
 # The connection is broken until something is done about them
 LASTING = frozenset(Problem) - PASSING - OF_ONE_CALENDAR
 

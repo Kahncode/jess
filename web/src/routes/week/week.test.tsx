@@ -2,13 +2,16 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { leaveFor } from "@/lib/leave";
+import { leaveFor } from "@/lib/leaving";
 import { renderAt } from "@/test/app";
 import { type Answer, FakeEventSource, fakeEventSource, serve } from "@/test/fakes";
 import { FakeItems, item } from "@/test/items";
 import { block, calendar, event } from "@/test/week";
 
-vi.mock("@/lib/leave", () => ({ leaveFor: vi.fn() }));
+vi.mock("@/lib/leaving", async (original) => ({
+  ...(await original<typeof import("@/lib/leaving")>()),
+  leaveFor: vi.fn(),
+}));
 
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
 // Wednesday 16/12/26, noon where the tests run
@@ -245,7 +248,7 @@ it("names a calendar it can't read, marks its events with their time, and signs 
 
   fireEvent.click(screen.getByRole("button", { name: /^Reconnect/ }));
   await waitFor(() => {
-    expect(leaveFor).toHaveBeenCalledWith("https://accounts.google.com/x");
+    expect(leaveFor).toHaveBeenCalledWith("https://accounts.google.com/x", null);
   });
 });
 

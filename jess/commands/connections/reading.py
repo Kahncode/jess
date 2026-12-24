@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.connections.broker import calendars_through
+from jess.commands.connections.broker import calendars_through, contacts_through
 from jess.commands.connections.commands import RecordProblem, SaveCalendars, SaveSignIn
 from jess.commands.connections.views import read_connection, read_row, vault_name
 from jess.commands.decisions.views import database_now
@@ -70,6 +70,18 @@ async def try_connection(session: AsyncSession, client: SecretsClient, connectio
     except NotSignedInError as error:
         return await _failed(session, connection_id, error)
     return await read_account(session, client, connection_id, account)
+
+
+async def try_contacts(session: AsyncSession, client: SecretsClient, connection_id: UUID) -> ProblemView | None:
+    """Whether its contacts can be read: what is wrong, None once one request worked. The calendars don't need them."""
+    try:
+        account = await signed_in(session, client, await read_row(session, connection_id))
+        if Permission.CONTACTS_READ not in account.granted:
+            raise PermissionMissingError(Permission.CONTACTS_READ)
+        await contacts_through(client, account).try_reading()
+    except ProviderError as error:
+        return ProblemView.of(error)
+    return None
 
 
 async def signed_in(session: AsyncSession, client: SecretsClient, row: Connection) -> SignedInAccount:

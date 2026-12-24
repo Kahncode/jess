@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, send } from "@/api/client";
-import { leaveFor } from "@/lib/leave";
+import { leaveFor } from "@/lib/leaving";
 import { refusalText } from "@/routes/settings/data";
 import type { Problem, Unread } from "./words";
 
@@ -29,7 +29,7 @@ export function useReconnect(unread: Unread) {
     const { address } = await send((init) =>
       api.POST("/api/connections/{connection_id}/sign-in", { ...at, ...init }),
     );
-    leaveFor(address);
+    leaveFor(address, null);
   };
   const run = async () => {
     if (SIGN_IN.includes(unread.problem)) {

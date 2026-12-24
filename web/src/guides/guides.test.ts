@@ -17,17 +17,23 @@ const sources = Object.entries(
   .filter(({ name }) => !/\.test\.tsx?$/.test(name));
 
 function problemsOf(guide: Guide): string[] {
-  const links = guide.steps
-    .flatMap((step) => step.line ?? [])
+  const problems = "problems" in guide.test ? Object.values(guide.test.problems) : [];
+  const links = [...guide.steps.map((step) => step.line ?? []), ...problems.map(({ note }) => note)]
+    .flat()
     .flatMap((part) => (typeof part === "string" ? [] : [part.href]));
-  const steps = "problems" in guide.test ? Object.values(guide.test.problems) : [];
   return [
     ...(IMAGE.test(JSON.stringify(guide)) ? ["it holds an image"] : []),
     ...links.filter((href) => !href.startsWith("https://")).map((href) => `${href} isn't HTTPS`),
     ...links.filter((href) => CODE_HOST.test(href)).map((href) => `${href} is on a code host`),
-    ...steps
-      .filter(({ step, note }) => !guide.steps[step - 1] || !note.includes(`step ${String(step)}`))
-      .map(({ text }) => `"${text}" doesn't name the step that fixes it`),
+    ...problems
+      .filter(({ step, note, again }) => {
+        const parts = typeof note === "string" ? [note] : note;
+        const says = parts.some(
+          (part) => typeof part !== "string" || part.includes(`step ${String(step)}`),
+        );
+        return !guide.steps[step - 1] || !(says || again);
+      })
+      .map(({ text }) => `"${text}" doesn't lead to the step that fixes it`),
   ];
 }
 
