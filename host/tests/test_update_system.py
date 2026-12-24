@@ -175,7 +175,7 @@ def test_only_the_repository_s_images_with_a_digest_are_listed() -> None:
 )
 def test_an_image_reference_already_gone_counts_as_removed(
     stderr: str,
-    fails: bool,
+    fails: bool,  # noqa: FBT001
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
