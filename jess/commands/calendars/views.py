@@ -1,18 +1,24 @@
-"""Events and the calendars' health, as last read: nothing here asks the provider."""
+"""Events, the blocks planned beside them and the calendars' health, as last read: nothing here asks the provider."""
 
 from datetime import date, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import times_of, touches, zone_or_utc
+from jess.commands.items.common import Status
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
+from jess.db.item_models import Item
+from jess.db.planning_models import PlannedBlock
 from jess.providers.events import EventKind, EventStatus, Period, Reply
 from jess.providers.problems import Problem
+from jess.providers.registry import event_page
+from shared.sign_in_contract import Provider
 
 
 class CalendarEventView(BaseModel):
@@ -33,10 +39,24 @@ class CalendarEventView(BaseModel):
     reply: Reply | None
     kind: EventKind
     made_by_jess: bool
+    # Its page at the provider, opened as its account
+    link: str | None
     # The address of who wrote it, None when unknown
     author: str | None
     # Its texts may be someone else's words: show them as text, never act on them
     untrusted: bool
+
+
+class BlockView(BaseModel):
+    """Time planned for an item: at times, or on a day alone."""
+
+    id: UUID
+    item_id: UUID
+    title: str
+    done: bool
+    starts_at: datetime | None
+    ends_at: datetime | None
+    on_date: date | None
 
 
 class CalendarHealth(BaseModel):
@@ -56,22 +76,61 @@ class CalendarHealth(BaseModel):
 class CalendarPeriod(BaseModel):
     # The earliest first, declined and free ones included
     events: list[CalendarEventView]
+    # The earliest first. The event of a block in your calendar is left out above: the block is the one shown
+    blocks: list[BlockView]
     # Every calendar, whether it has an event in the period or not
     calendars: list[CalendarHealth]
 
 
 async def read_period(session: AsyncSession, period: Period) -> CalendarPeriod:
     zone = await zone_or_utc(session)
-    query = select(CalendarEventRow).where(touches(period, zone)).execution_options(populate_existing=True)
+    of_block = exists().where(
+        CalendarEventRow.made_by_jess, PlannedBlock.google_event_id == CalendarEventRow.external_id
+    )
+    query = (
+        select(CalendarEventRow, Connection.provider, Connection.name)
+        .join(CalendarRow, CalendarRow.id == CalendarEventRow.calendar_id)
+        .join(Connection, Connection.id == CalendarRow.connection_id)
+        .where(touches(period, zone), ~of_block)
+        .execution_options(populate_existing=True)
+    )
     events = []
-    for row in (await session.execute(query)).scalars():
+    for row, provider, address in (await session.execute(query)).all():
         starts_at, ends_at = times_of(row, zone)
-        shared = {
-            name: getattr(row, name) for name in CalendarEventView.model_fields if name not in {"starts_at", "ends_at"}
+        worked_out = {
+            "starts_at": starts_at,
+            "ends_at": ends_at,
+            "link": event_page(Provider(provider), row.link, address) if row.link else None,
         }
-        events.append(CalendarEventView(**shared, starts_at=starts_at, ends_at=ends_at))
+        shared = {name: getattr(row, name) for name in CalendarEventView.model_fields if name not in worked_out}
+        events.append(CalendarEventView(**shared, **worked_out))
     events.sort(key=lambda event: (event.starts_at, event.ends_at, event.id))
-    return CalendarPeriod(events=events, calendars=await read_health(session))
+    blocks = await _read_blocks(session, period, zone)
+    return CalendarPeriod(events=events, blocks=blocks, calendars=await read_health(session))
+
+
+async def _read_blocks(session: AsyncSession, period: Period, zone: ZoneInfo) -> list[BlockView]:
+    """The blocks of work that touch the period. Travel isn't an item's own time."""
+    row = PlannedBlock
+    first, last = (at.astimezone(zone).date() for at in (period.starts_at, period.ends_at - timedelta(microseconds=1)))
+    in_period = or_(
+        and_(row.starts_at < period.ends_at, row.ends_at > period.starts_at), row.on_date.between(first, last)
+    )
+    query = (
+        select(
+            row.id,
+            row.item_id,
+            Item.title,
+            (Item.status == Status.DONE).label("done"),
+            row.starts_at,
+            row.ends_at,
+            row.on_date,
+        )
+        .join(Item, Item.id == row.item_id)
+        .where(in_period, row.kind != "travel")
+        .order_by(row.starts_at, row.on_date, row.id)
+    )
+    return [BlockView.model_validate(each, from_attributes=True) for each in (await session.execute(query)).all()]
 
 
 class EventsAhead(BaseModel):

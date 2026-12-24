@@ -47,6 +47,14 @@ describe("the formatter", () => {
     expect(format.ago("2026-12-17T19:00:00Z", now)).toBe("3 h ago");
   });
 
+  it.each([
+    ["en-US", "9 AM", "9 PM"],
+    ["en-GB", "09:00", "21:00"],
+  ])("labels the hours of a day as %s does", (locale, morning, evening) => {
+    const format = new Formatter(locale, ZONE);
+    expect([format.hour(9), format.hour(21)].map(plain)).toEqual([morning, evening]);
+  });
+
   it("follows the browser's language, or the region set in Settings", () => {
     vi.stubGlobal("navigator", { language: "fr-FR" });
     expect([formatLocale(null), formatLocale("US")]).toEqual(["fr-FR", "en-US"]);

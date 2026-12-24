@@ -2051,6 +2051,32 @@ export interface components {
             kind: "before_due";
         };
         Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"];
+        /**
+         * BlockView
+         * @description Time planned for an item: at times, or on a day alone.
+         */
+        BlockView: {
+            /** Done */
+            done: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** On Date */
+            on_date: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Title */
+            title: string;
+        };
         /** BodySave */
         BodySave: {
             /** Base Revision Id */
@@ -2137,6 +2163,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["EventKind"];
+            /** Link */
+            link: string | null;
             /** Made By Jess */
             made_by_jess: boolean;
             /** Place */
@@ -2181,6 +2209,8 @@ export interface components {
         };
         /** CalendarPeriod */
         CalendarPeriod: {
+            /** Blocks */
+            blocks: components["schemas"]["BlockView"][];
             /** Calendars */
             calendars: components["schemas"]["CalendarHealth"][];
             /** Events */

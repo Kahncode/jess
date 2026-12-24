@@ -55,8 +55,8 @@ describe("the app", () => {
     expect(menu).toEqual(["Automations", "Activity", "Settings"]);
     const tabs = screen.getAllByRole("navigation", { name: "Screens" });
     expect(tabs.map((nav) => [...nav.querySelectorAll("a")].map((a) => a.textContent))).toEqual([
-      ["Inbox", "Projects"],
-      ["Inbox", "Projects"],
+      ["Inbox", "Week", "Projects"],
+      ["Inbox", "Week", "Projects"],
     ]);
   });
 

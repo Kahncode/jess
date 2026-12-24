@@ -10,6 +10,7 @@ ID_LENGTH = 1024
 TITLE_LENGTH = 1000
 PLACE_LENGTH = 1000
 DESCRIPTION_LENGTH = 8192
+LINK_LENGTH = 2048
 
 type _Id = Annotated[str, StringConstraints(min_length=1, max_length=ID_LENGTH)]
 
@@ -86,6 +87,8 @@ class CalendarEvent(BaseModel):
     kind: EventKind = EventKind.NORMAL
     etag: str
     made_by_jess: bool = False
+    # Its page at the provider, at the provider's own address, None when it gave none
+    link: Annotated[str, StringConstraints(max_length=LINK_LENGTH)] | None = None
     # The addresses of who created it and of who runs it, None when the provider doesn't say
     author: str | None = None
     organizer: str | None = None

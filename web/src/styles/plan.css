@@ -1,6 +1,6 @@
 /*
- * Projects and the page of a task, project or goal, from the mockups' plan.css and plan-2.css: the views, the list by
- * project, the filters, adding, the page's parts and what opens on it. Plain CSS in readable classes, in the
+ * Projects, the page of a task, project or goal, and the Week, from the mockups' plan.css and plan-2.css: the views, the
+ * list by project, the filters, adding, the page's parts and what opens on it; the calendar and its notices. Plain CSS in readable classes, in the
  * components layer (index.css); only tokens (web/tests/rules.test.ts). The mockups draw a phone in a box; here it is
  * the window's width.
  */
@@ -121,6 +121,61 @@
 .p-versions .card { align-content: start; }
 .p-versions ins { display: block; text-decoration: none; background: var(--accent-soft); padding: 1px 4px; border-radius: var(--radius-mark); }
 
+/* The Week: the calendar beside what is open, and what to look at above that */
+.p-split.calendar { grid-template-columns: minmax(0, 1fr) 340px; }
+.p-split.calendar > :first-child { padding-block: 16px; gap: 10px; }
+.p-split.calendar .p-titlebar { align-items: center; gap: 12px; }
+.p-notice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; overflow-wrap: anywhere; }
+.p-notice > .dot { margin-top: 7px; align-self: start; }
+.p-notice > .row { grid-column: 2; }
+.p-words { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Its grid. The days' heads and what is across the top stay in sight */
+.p-calendar { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.p-top { position: sticky; top: -16px; z-index: 4; background: var(--paper); border-bottom: 1px solid var(--line); border-radius: var(--radius); }
+.p-grid { display: grid; }
+.p-head { padding: 8px 10px 6px; border-left: 1px solid var(--line); min-width: 0; }
+.p-head.today b { color: var(--accent-ink); }
+.p-alldays { row-gap: 3px; padding-bottom: 4px; min-height: 8px; }
+.p-hours { position: relative; color: var(--ink-muted); font-size: 14px; line-height: 18px; }
+.p-hours span { position: absolute; right: 8px; transform: translateY(-50%); white-space: nowrap; }
+.p-col { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(transparent 0 calc(var(--hour) - 1px), color-mix(in oklab, var(--line) 70%, transparent) calc(var(--hour) - 1px) var(--hour)); min-width: 0; }
+.p-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--ink); z-index: 3; pointer-events: none; }
+.p-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+
+/* An event or a block, at its times or across the top */
+.p-event, .p-allday { font: inherit; font-size: 14px; line-height: 18px; color: var(--ink); text-align: left; cursor: pointer; overflow: hidden; min-width: 0; border: 1px solid transparent; border-radius: var(--radius); }
+.p-event { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; padding: 3px 7px; }
+.p-event.one { padding-block: 0; justify-content: center; }
+.p-event.mid:not(:has(.p-time)) { line-height: 17px; padding-block: 1px; }
+.p-allday { margin: 0 4px; padding: 1px 8px; line-height: 20px; border-radius: var(--radius-mark); }
+.p-label { display: block; flex: none; overflow-wrap: anywhere; }
+:is(.p-event.one, .p-event.mid:has(.p-time), .p-allday) .p-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-label .icon { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; }
+.p-time { display: block; flex: none; color: var(--ink-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.p-event, .p-allday).google { --tint: var(--calendar, var(--ink-muted)); background: color-mix(in oklab, var(--tint) 20%, var(--paper-raised)); border-color: color-mix(in oklab, var(--tint) 60%, var(--paper-raised)); }
+.p-event.google .p-time { color: var(--ink); }
+:is(.p-event, .p-allday).jess { background: var(--paper-raised); border: 1.5px solid var(--accent); }
+:is(.p-event, .p-allday).jess:hover { background: var(--accent-soft); }
+:is(.p-event, .p-allday).jess.done { border-color: var(--line); background: var(--paper); color: var(--ink-muted); }
+:is(.p-event, .p-allday)[data-stale] { border-style: dashed; }
+.p-event.jess[data-clash] { border-color: var(--status-soon); }
+.muted-day .p-event.jess:not(.done) { border-style: dashed; border-color: var(--ink-muted); background: var(--paper); }
+:is(.p-event, .p-allday)[aria-current] { box-shadow: 0 0 0 2px var(--ink); z-index: 2; }
+
+/* One day, on a phone: the week's days to go to, and what is open over it */
+.p-phone-day { display: grid; gap: 16px; align-content: start; touch-action: pan-y; }
+.p-calendar.one-day { border: 0; background: none; }
+.p-day { display: grid; grid-template-columns: 48px minmax(0, 1fr); margin-right: -4px; }
+.p-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.p-strip button { font: inherit; font-size: 14px; line-height: 18px; border: 0; background: none; color: var(--ink-muted); border-radius: var(--radius); min-height: 48px; padding: 4px 0; display: grid; justify-items: center; align-content: center; cursor: pointer; }
+.p-strip b { color: var(--ink); font-weight: 600; font-size: 16px; line-height: 20px; }
+.p-strip button[aria-pressed="true"] { background: var(--accent-soft); }
+.p-sheet { position: sticky; bottom: -16px; margin: 0 -16px -16px; z-index: var(--layer-dropdown); background: var(--paper-raised); border-top: 1px solid var(--line); box-shadow: var(--shadow-modal); padding: 16px; max-height: 70dvh; overflow: auto; }
+.p-sheet > .btn { position: absolute; top: 16px; right: 16px; }
+.p-sheet .p-main > :first-child { padding-right: 56px; }
+.p-sheet .p-panetitle:focus { outline: 0; }
+
 /* On a phone: the list, or the page, one at a time */
 @media (max-width: 760px) {
   .p-split, .p-full { display: block; height: auto; }
@@ -128,6 +183,8 @@
   .p-scroller { padding: 0; overflow: visible; }
   .p-full > * + * { margin-top: 24px; }
   .p-split.three > .p-views { display: none; }
+  .p-phone-day .p-titlebar .btn.sm { min-height: 44px; min-width: 44px; }
+  .p-sheet > .btn { min-height: 44px; min-width: 44px; }
   .p-split[data-open="item"] > .p-listpane, .p-split[data-open="list"] > .p-pane { display: none; }
   .p-phone { display: flex; flex-wrap: wrap; gap: 8px; }
   .p-filters[data-shown="false"], .p-columns, .p-keys { display: none; }

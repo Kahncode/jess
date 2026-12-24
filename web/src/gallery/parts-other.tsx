@@ -246,6 +246,7 @@ function FinalConfirmation() {
 
 /** A chat, and the week. */
 export function Reading() {
+  const [open, setOpen] = useState("Draft the workshop");
   return (
     <>
       <Part name="Chat: yours on sunken paper, Jess's as plain text">
@@ -264,10 +265,10 @@ export function Reading() {
           </Message>
         </div>
       </Part>
-      <Part name="Week: Google's colors as a tint, Jess's blocks outlined, travel hatched">
-        <div className="overflow-x-auto rounded border border-line">
+      <Part name="Week: Google's colors as a tint, Jess's blocks outlined; dashed, what may have changed; amber, at the same time">
+        <div className="overflow-x-auto">
           <div className="min-w-[760px]">
-            <Week {...WEEK} />
+            <Week {...WEEK} open={open} onOpen={setOpen} />
           </div>
         </div>
       </Part>

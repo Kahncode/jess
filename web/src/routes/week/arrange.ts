@@ -1,0 +1,202 @@
+// Where each event and block goes on the days shown: at its times in a day's column, beside those at the same time, or
+// across the top when it takes whole days or a day and more. By the clock of the user's time zone, so a day whose clocks
+// change is drawn as any other.
+
+import type { Formatter } from "@/lib/format";
+import type { Block, Calendar, CalendarEvent, Period } from "./data";
+
+export type Entry =
+  | { kind: "google"; id: string; event: CalendarEvent; calendar: Calendar | undefined }
+  | { kind: "jess"; id: string; block: Block };
+
+export interface Timed {
+  entry: Entry;
+  /** Hours by the clock: 9.5 is 09:30. */
+  from: number;
+  to: number;
+  /** Its place among those at the same time, from 0, and how many places there are. */
+  lane: number;
+  lanes: number;
+}
+
+export interface Across {
+  entry: Entry;
+  /** The first of the days shown it is on, from 0, and how many of them. */
+  first: number;
+  days: number;
+  row: number;
+}
+
+export interface Arranged {
+  across: Across[];
+  /** For each day shown, by when they start. */
+  columns: Timed[][];
+  /** The hours drawn: 08:00 to 20:00, and more when something is outside them. */
+  start: number;
+  end: number;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_HOURS = 24;
+/** The least an entry is drawn as, in hours: a line of text. */
+export const SHORTEST = 0.45;
+const USUAL = { start: 8, end: 20 };
+
+/** What is on the days, from the API's answer: an invitation you declined isn't. */
+export function entriesOf(period: Period): Entry[] {
+  const calendars = new Map(period.calendars.map((calendar) => [calendar.id, calendar]));
+  const events = period.events
+    .filter((event) => event.reply !== "declined")
+    .map((event): Entry => {
+      const calendar = calendars.get(event.calendar_id);
+      return { kind: "google", id: event.id, event, calendar };
+    });
+  return [
+    ...events,
+    ...period.blocks.map((block): Entry => ({ kind: "jess", id: block.id, block })),
+  ];
+}
+
+interface Times {
+  starts: string;
+  ends: string;
+}
+
+/** Its times, or null when it is on whole days. */
+export function timesOf(entry: Entry): Times | null {
+  const it = entry.kind === "google" ? entry.event : entry.block;
+  const whole = entry.kind === "google" ? entry.event.starts_on !== null : entry.block.on_date;
+  return whole || !it.starts_at || !it.ends_at ? null : { starts: it.starts_at, ends: it.ends_at };
+}
+
+/** The last day it is on: one that ends at midnight isn't on the next. */
+function lastDay({ starts, ends }: Times, format: Formatter): string {
+  const before = Math.max(Date.parse(starts), Date.parse(ends) - 1);
+  return format.dayKey(new Date(before));
+}
+
+/** The first and last day it is on, both YYYY-MM-DD. */
+export function daysOf(entry: Entry, format: Formatter): { first: string; last: string } {
+  const times = timesOf(entry);
+  if (times) return { first: format.dayKey(times.starts), last: lastDay(times, format) };
+  if (entry.kind === "jess") {
+    const day = entry.block.on_date ?? "";
+    return { first: day, last: day };
+  }
+  const { starts_on, ends_on } = entry.event;
+  // `ends_on` is the day after the last
+  const last = new Date(Date.parse(`${ends_on ?? ""}T00:00:00Z`) - 1).toISOString().slice(0, 10);
+  return { first: starts_on ?? "", last };
+}
+
+const lasts = ({ starts, ends }: Times) => (Date.parse(ends) - Date.parse(starts)) / HOUR_MS;
+
+function onDay(entry: Entry, times: Times, day: string, format: Formatter): Timed {
+  const from = format.dayKey(times.starts) === day ? format.clock(times.starts) : 0;
+  let to = format.dayKey(times.ends) === day ? format.clock(times.ends) : DAY_HOURS;
+  // The clocks went back while it lasted: it is drawn as long as it is
+  if (to < from) to = Math.min(DAY_HOURS, from + lasts(times));
+  return { entry, from, to, lane: 0, lanes: 1 };
+}
+
+/** Those at the same time side by side: each in the first place that is free, and all of a group as wide. */
+export function sideBySide(timed: Timed[]): Timed[] {
+  const sorted = [...timed].sort((a, b) => a.from - b.from || b.to - a.to);
+  const placed: Timed[] = [];
+  let group: Timed[] = [];
+  let ends: number[] = [];
+  const close = () => {
+    placed.push(...group.map((each) => ({ ...each, lanes: ends.length })));
+    group = [];
+    ends = [];
+  };
+  for (const each of sorted) {
+    // As they are drawn: two short ones in a row would cover each other
+    const from = Math.min(each.from, DAY_HOURS - SHORTEST);
+    if (ends.every((end) => end <= from)) close();
+    const free = ends.findIndex((end) => end <= from);
+    const lane = free === -1 ? ends.length : free;
+    ends[lane] = Math.max(each.to, from + SHORTEST);
+    group.push({ ...each, from, lane });
+  }
+  close();
+  return placed;
+}
+
+/** Each in the first row where its days are free. */
+function inRows(across: Omit<Across, "row">[]): Across[] {
+  const rows: number[] = [];
+  return [...across]
+    .sort((a, b) => a.first - b.first || b.days - a.days)
+    .map((each) => {
+      const free = rows.findIndex((next) => next <= each.first);
+      const row = free === -1 ? rows.length : free;
+      rows[row] = each.first + each.days;
+      return { ...each, row };
+    });
+}
+
+export function arrange(entries: Entry[], days: string[], format: Formatter): Arranged {
+  const across: Omit<Across, "row">[] = [];
+  const columns = days.map((): Timed[] => []);
+  for (const entry of entries) {
+    const { first, last } = daysOf(entry, format);
+    const shown = days.flatMap((day, n) => (first <= day && day <= last ? [n] : []));
+    const [start] = shown;
+    if (start === undefined) continue;
+    const times = timesOf(entry);
+    if (!times || lasts(times) >= DAY_HOURS)
+      across.push({ entry, first: start, days: shown.length });
+    else for (const n of shown) columns[n]?.push(onDay(entry, times, days[n] ?? "", format));
+  }
+  const placed = columns.map(sideBySide);
+  const all = placed.flat();
+  return {
+    across: inRows(across),
+    columns: placed,
+    start: Math.min(USUAL.start, ...all.map((each) => Math.floor(each.from))),
+    end: Math.max(
+      USUAL.end,
+      ...all.map((each) => Math.ceil(Math.max(each.to, each.from + SHORTEST))),
+    ),
+  };
+}
+
+export interface Clash {
+  block: Block;
+  events: CalendarEvent[];
+}
+
+/** The blocks still to come that are at the same time as something that keeps you busy. */
+export function clashesOf(entries: Entry[], now: Date): Clash[] {
+  const busy = entries.flatMap((entry) =>
+    entry.kind === "google" && entry.event.busy ? [entry.event] : [],
+  );
+  return entries.flatMap((entry) => {
+    const times = entry.kind === "jess" && !entry.block.done ? timesOf(entry) : null;
+    if (entry.kind !== "jess" || !times || Date.parse(times.ends) <= now.getTime()) return [];
+    const events = busy.filter(
+      (event) =>
+        Date.parse(event.starts_at) < Date.parse(times.ends) &&
+        Date.parse(event.ends_at) > Date.parse(times.starts),
+    );
+    return events.length ? [{ block: entry.block, events }] : [];
+  });
+}
+
+/** What opens by itself on a computer: what is on now or comes next, else the first shown. */
+export function firstToOpen(entries: Entry[], days: string[], format: Formatter, now: Date) {
+  const at = (entry: Entry) => timesOf(entry)?.starts ?? daysOf(entry, format).first;
+  const shown = entries
+    .filter((entry) => {
+      const { first, last } = daysOf(entry, format);
+      return days.some((day) => first <= day && day <= last);
+    })
+    .sort((a, b) => Date.parse(at(a)) - Date.parse(at(b)));
+  const timed = shown.filter((entry) => timesOf(entry));
+  return (
+    timed.find((entry) => Date.parse(timesOf(entry)?.ends ?? "") > now.getTime()) ??
+    timed[0] ??
+    shown[0]
+  );
+}

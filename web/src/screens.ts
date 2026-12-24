@@ -11,12 +11,14 @@ import { connectionsPage } from "@/routes/settings/connections-page";
 import { devices, keys, spaces, you } from "@/routes/settings/pages";
 import { themePage } from "@/routes/settings/theme-page";
 import { updatesPage } from "@/routes/settings/updates-page";
+import { weekScreen } from "@/routes/week/screen";
 import { navigation } from "@/shell/navigation";
 import type { Screen, SettingsPage } from "@/shell/registry";
 
 // `satisfies`, not a type: the router keeps each route's own types
 export const SCREENS = [
   inboxScreen,
+  weekScreen,
   projectsScreen,
   automationsScreen,
   activityScreen,

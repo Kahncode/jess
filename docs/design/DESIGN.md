@@ -90,7 +90,7 @@ Today shows only what must be decided today. Everything else waits under "Can wa
 | Outside content | On sunken paper with its source. Never in Jess's voice or styling |
 | Item row | Checkbox, time, name and note, duration. The next open item's time is circled |
 | Fact confidence | Said by you: no mark. Worked out: dashed underline. Claimed by a source: dotted. Always with the words |
-| Week blocks | Google events: their own color as a 20% tint, with normal text. Jess's blocks: a terracotta outline. Travel: hatched. Windows: a faint band. Time off: the whole day sunken |
+| Week blocks | Google events: their own color as a 20% tint, with normal text. Jess's blocks: a terracotta outline, grey once done. At the same time as an event: the outline in the `status-soon` color, with the warning icon. From a calendar that can't be read: a dashed border, and Jess's blocks from today on dashed and grey. Travel: hatched. Windows: a faint band. Time off: the whole day sunken |
 | Secret field | Shows when it was saved, and Replace. Replace opens a masked field with Save and Leave it. The value never comes back |
 | Code field | Text to take elsewhere as it is: a command, an address, a message, a file. Copy is an icon in its top right corner, never a link or a button beside it. A tick says it was copied |
 | Link to another site | In the sentence that needs it, on the page's name: "Open Google, Create a client". Never a button of its own, and never its address in a code field |
