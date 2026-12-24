@@ -17,6 +17,8 @@ The rules for how Jess looks and moves. Read this before designing, planning or 
 
 **To change something:** edit `tokens.json` or `components.css`, run `uv run scripts/design_system.py`, and look at the gallery in both modes. A new component or variant goes into the gallery in the same change as the code.
 
+**To change a mockup:** edit its script in `web/design/src/mockups/`, run `uv run scripts/design_system.py`, then `pnpm --dir web test`, which reads the built page. The scripts load in alphabetical order and share their top-level names; what several groups of screens use goes in a `<group>-0-kit.js`, which loads before every screen.
+
 **Where it comes from:** fact's design system (`docs/web/design/DESIGN.md` in the fact repository). Jess keeps its structure: one accent, flat bordered surfaces, one radius, the spacing scale, the status colors and the pencil. The paper, the fonts, the sizes and the motion are Jess's own (D43 to D45 in [decisions.md](../spec/decisions.md)). The voice is in [voice.md](../brand/voice.md).
 
 ## Principles
