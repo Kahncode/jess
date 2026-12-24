@@ -179,6 +179,8 @@ h3 { font-size: 17px; line-height: 24px; }
 .command-box .copy:hover { color: var(--ink); }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); min-height: var(--control); }
 .lines > .line:first-child { border-top: 0; }
+/* A row that opens something */
+button.line { font: inherit; color: inherit; text-align: left; width: 100%; background: none; border-width: 1px 0 0; cursor: pointer; }
 .floating { box-shadow: var(--shadow-popover); }
 .modal { box-shadow: var(--shadow-modal); }
 dialog.modal { margin: auto; color: var(--ink); max-width: min(480px, calc(100% - 32px)); }
@@ -190,6 +192,8 @@ dialog.modal:not([open]) { display: none; }
 .dot.failed { background: var(--status-failed); }
 .dot.done { background: var(--status-done); }
 .dot.active { background: var(--status-active); }
+/* A calendar's own color, set at its provider (setup-0-google.js) */
+.swatch { width: 12px; height: 12px; flex: none; border-radius: var(--radius-mark); }
 .count { font-weight: 700; font-size: 13px; line-height: 20px; min-width: 20px; padding: 0 5px; border-radius: var(--radius); text-align: center; display: inline-block; margin-left: 6px; background: color-mix(in oklab, var(--status-soon) 42%, var(--paper)); color: var(--ink); }
 /* A switch (jess.css .j-switch): on is the accent; the touch area reaches 44 px */
 .switch { width: 36px; height: 22px; border: 1.5px solid var(--ink-muted); border-radius: var(--radius-mark); background: var(--paper-sunken); position: relative; cursor: pointer; padding: 0; flex: none; }

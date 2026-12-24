@@ -35,7 +35,7 @@ const submits = (run: () => void) => (event: SubmitEvent<HTMLFormElement>) => {
   run();
 };
 
-/** The end of a page inside the step: Back goes to the step's start, and Add another account may take Skip's place. */
+/** The end of a page inside the step: Back goes to the step's start, and Add another account takes Skip's place, if given. */
 function PartEnd({
   go,
   action,
@@ -50,14 +50,14 @@ function PartEnd({
   onBack: (() => void) | null;
 }) {
   const flow = useStep();
-  const step = { ...flow.step, skip: { label: ADD_ANOTHER } };
+  const step = { ...flow.step, skip: onAnother ? { label: ADD_ANOTHER } : {} };
   return (
-    <StepContext value={{ ...flow, step, skip: onAnother ?? null, back: onBack }}>
+    <StepContext value={{ ...flow, step, skip: onAnother ?? flow.skip, back: onBack }}>
       <StepEnd
         go={go}
         {...(action && { action })}
         {...(busy !== undefined && { busy })}
-        skipAction="add"
+        skipAction={onAnother ? "add" : "skip"}
       />
     </StepContext>
   );

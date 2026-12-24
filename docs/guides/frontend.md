@@ -112,11 +112,13 @@ A setup guide is for what the user makes on someone else's site: a bucket, a key
 
 1. **Define it** in `web/src/guides/`, as a `Guide` (`guide.ts`), and add it to `GUIDES` in `all.ts`. Providers of one thing share their fields and test, and differ in their steps: see `bucket.ts`.
 2. **Steps:** one action each, a verb first, with the page to open linked in the sentence (`{ text, href }`). Take the address from the provider's own documentation, HTTPS, and open it before you commit. A value to take there goes in `copy`; what to bring back, in `fields`, with `secret` for a key.
-3. **The test:** a line for each check once it passed, and for each problem the API can answer, its words and the number of the step that fixes it, which its note names. The types refuse a problem left out. What can't be tested says why (`none`).
-4. **The screen** shows `<SetupGuide guide values onTest />` and, once tested, `<GuideResults test results />`. The secret typed is given to `onTest` and is in no state: send it with `saveValue` ([Secrets](#secrets)), then call `clear`, `onTest`'s second argument, once it is saved. Until then its field keeps it, so a failed test is tried again without typing.
+3. **The test:** a line for each check once it passed, and for each problem the API can answer, its words and the number of the step that fixes it. Its note names that step or links its page; with `again`, the screen puts a button beside it that takes the step again. The types refuse a problem left out. What can't be tested says why (`none`).
+4. **The screen** shows `<SetupGuide guide values onTest />` and, once tested, `<GuideResults test results />`. The secret typed is given to `onTest` and is in no state: send it with `saveValue` ([Secrets](#secrets)), then call `clear`, `onTest`'s second argument, once it is saved. Until then its field keeps it, so a failed test is tried again without typing. When the guide ends elsewhere than in its own test, such as a sign-in, its `end` takes the button's place; `saved` gives what to show in place of a field Jess has already.
 5. **Show it** in the gallery when it uses something no other guide does.
 
 `guides.test.ts` checks every guide: no image, links in HTTPS and never to a code host, and each problem naming a step that exists. Instructions live in the guide, beside the fields they fill, never in a page elsewhere.
+
+To open another site's sign-in, use `leaveFor(address, from)` (`web/src/lib/leaving.ts`): you come back to the page `from`.
 
 ## Shortcuts
 
