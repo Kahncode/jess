@@ -2,7 +2,7 @@
 # `extends: stock`: its workflows, hooks and prompts are fact's own, which a file of this .fact/ at the same
 # path replaces whole.
 name: jess
-fact: ">=0.27"
+fact: ">=0.30"
 extends: stock
 repositories:
 - full_name: Kahncode/jess
@@ -20,7 +20,6 @@ planning:
 pools:
 - name: default
   max_concurrent_runs: 2
-runner_pool: default
 # The project's own sandbox, fact's stock image with PostgreSQL 18: .fact/sandboxes/jess/Dockerfile.
 default_sandbox: jess
 classify: {}
