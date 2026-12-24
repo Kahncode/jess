@@ -112,16 +112,22 @@ class NewServer:
 
 
 def read_kit(path: Path | None, out: TextIO) -> str:
-    """The recovery kit, from a file or pasted. Whether it holds, `secrets` says."""
+    """
+    The recovery kit, from a file or pasted. Whether it holds, `secrets` says.
+
+    It may come with the lines `jess recovery-kit` prints before it, which aren't the kit's.
+    """
     try:
         text = _pasted(out) if path is None else _of_file(path)
     except (OSError, UnicodeDecodeError) as error:
         msg = f"The recovery kit can't be read: {type(error).__name__}"
         raise InstallError(msg) from error
-    if not text.strip().startswith(FIRST_LINE):
+    lines = text.splitlines()
+    first = next((number for number, line in enumerate(lines) if line.strip() == FIRST_LINE), None)
+    if first is None:
         msg = f"This isn't a recovery kit: its first line is `{FIRST_LINE}`"
         raise InstallError(msg)
-    return text
+    return "\n".join(lines[first:])
 
 
 def _of_file(path: Path) -> str:

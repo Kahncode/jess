@@ -1,15 +1,17 @@
 """`jess restore` on a fake new server: what it brings back, when it stops, and that it never touches a Jess there is."""
 
 import io
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 from install_fakes import REPOSITORY, FakeMachine
 from jess_host.install.run import Options, Session
+from jess_host.recovery_kit import recovery_kit
 from jess_host.restore.flow import restore
 from jess_host.restore.ports import Found, Release
-from jess_host.restore.system import NewServer
+from jess_host.restore.system import NewServer, read_kit
 from jess_host.update.ports import UpdateError
 from test_install import Answers
 
@@ -175,3 +177,13 @@ def test_starting_again_clears_only_what_a_restore_cut_short_brought(tmp_path: P
     assert (list((root / "data").iterdir()), list((root / "backups" / "db").iterdir())) == ([], [])
     (root / "db" / "18").mkdir()
     assert server.found() is Found.IN_PLACE
+
+
+def test_the_kit_is_read_from_all_that_the_recovery_kit_command_prints(tmp_path: Path) -> None:
+    printed, errors = io.StringIO(), io.StringIO()
+    assert recovery_kit(tmp_path, printed, errors, lambda argv, _: subprocess.CompletedProcess(argv, 0, KIT, "")) == 0
+    saved = tmp_path / "kit é.txt"
+    saved.write_text(printed.getvalue(), encoding="utf-8")
+    assert printed.getvalue() != KIT
+
+    assert read_kit(saved, io.StringIO()) == KIT
