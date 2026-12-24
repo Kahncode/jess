@@ -64,7 +64,7 @@ class NoTimeZoneError(CommandError):
     code = "no_time_zone"
 
     def __init__(self) -> None:
-        super().__init__("Your home time zone isn't set: set it first, or give the series a time zone of its own")
+        super().__init__("Your home time zone isn't set: set it first, or give it a time zone of its own")
 
 
 async def home_zone(session: AsyncSession) -> ZoneInfo:

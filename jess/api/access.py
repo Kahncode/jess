@@ -34,7 +34,8 @@ from jess.api.sessions import (
     set_session_cookie,
 )
 from jess.api.written import Written
-from jess.commands import CommandError
+from jess.commands import Actor, CommandError, execute
+from jess.commands.scheduling.starting import StartScheduling
 from jess.commands.secrets.client import SecretsClient
 from jess.db.user import create_user, require_user, set_user
 from shared.approval_contract import NewPasskey as TrustedPasskey
@@ -183,6 +184,7 @@ async def set_up(session: Session, request: Request, body: SetupAnswer) -> Respo
         return _refused(HTTPStatus.BAD_REQUEST, "setup_code_refused", detail)
     if user_id is None:
         await create_user(session)
+        await execute(session, StartScheduling(), actor=Actor.SYSTEM)
     else:
         await set_user(session, user_id)
     passkey_id = await passkeys.store_passkey(session, new, used=True)

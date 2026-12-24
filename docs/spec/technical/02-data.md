@@ -26,7 +26,6 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `waiting_on` | who, what, nudge date. An item has an open one exactly while its status is waiting; `owner` is never changed by it |
 | `measures`, `measure_readings` | KPI, target, method; history of values |
 | `labels`, `item_labels` | life areas. A label is in use, suggested or declined; its name is unique per user, ignoring case |
-| `item_windows` | per-item window overrides (inheritance resolved in §3.6) |
 | `places` | where an item happens, pointed to by `place_id`: name, address, position when known, and where it came from (typed, home, a contact, Google) |
 | `week_objectives` | the items chosen for a week: `item_id`, `week` (§3.5) |
 | `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google calendar and event ids, solver run that placed it, whether you pinned it (§3.6) |
@@ -67,11 +66,11 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - `purchase_mandates`, `purchases`, `purchase_budgets`, `purchase_budget_links`: purchases as exact records with merchant, amount, receipt and the budgets they count against [features §21]. Payments are not fully specced yet [features §19]; notes in [payments-notes.md](../backlog/payments-notes.md).
 
 ### 2.6 Working agreement and spaces
-- `users`, `spaces` (name, default windows, accounts attached).
+- `users`, `spaces` (name, accounts attached; its windows are a rule, §3.6).
 - `trust_rules`: connection × action × space → ask / tell / silent, with its ceiling. The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later.
 - `agreement_docs` with revisions ("how to work with me", method, optional soul file), each with a size cap, and `agreement_fields` (structured fields extracted from them, which code acts on).
 - `settings`: instance settings including update mode, notification cap, your name, home place, home time zone, locale last reported by the app, an optional region override for formats, keyboard shortcuts, whether keys show on buttons, and whether the theme is on (§1.19).
-- Windows, scheduling rules, rule strengths, trips, time off and time-engine tables: §3.
+- `windows` and `opening_hours`, with their `time_ranges`; `rules` and `rule_windows`, an item's own windows, days and weekly maximum included (§3.6, D88). Rule strengths, trips, time off and time-engine tables: §3.
 
 ### 2.7 Undo
 - One undo for anything recorded in a change set, including Jess's bulk adds ("added 8 tasks · undo") and plan changes.

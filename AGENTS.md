@@ -127,7 +127,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
 - `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter.
 - `uv run pyright`: type check.
-- `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one.
+- `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. They run in four processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
 - `uv run actionlint`: the workflows.
 - `uv run scripts/file_lengths.py`: no code file over 300 lines; a generated file is left out by adding it to the script's `GENERATED`.
 - `pnpm --dir web lint` (`pnpm --dir web format` fixes the formatting), `pnpm --dir web typecheck` and `pnpm --dir web test`: the web app's ESLint and Prettier, TypeScript and Vitest.
