@@ -414,6 +414,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Why:* M11 is first use, and tasks that rot are there from the first week.
 *Became:* [plan M11, M15].
 
+**D88. The windows something may happen in are a rule too, in the one table of rules.** A space's, a project's, a mode's or a task's windows and days are a rule of the kind "hours" on it, and a project's weekly maximum one of the kind "limit a week". There is no table of windows per item. Windows and days are inherited apart, and with no rule at all, any of your windows is allowed.
+*Why:* one source for each rule, one strength and one list, whichever page it was set on.
+*Rejected:* `item_windows`, with ranges of its own for each item: the same hours would be written again on every item, and would not follow the window.
+*Became:* [tech §2.6, §3.6].
+
 ---
 
 ## Visual direction (06–13/12/26)

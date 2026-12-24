@@ -3,6 +3,7 @@ The tables, as SQLAlchemy models. The migrations create them; a test checks the 
 
 Items and their side tables are in `jess.db.item_models`, decision cards in `jess.db.decision_models`, the
 onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models`,
+your windows and scheduling rules in `jess.db.scheduling_models`,
 repeating series in `jess.db.series_models`, conditions and reminders in `jess.db.reminder_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
 `jess.db.connection_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`.
@@ -46,8 +47,9 @@ from jess.db.go_back_models import GoBack
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 from jess.db.onboarding_models import Onboarding, OnboardingMark
 from jess.db.place_models import Place
-from jess.db.planning_models import ItemWindow, Measure, MeasureReading, PlannedBlock, WeekObjective
+from jess.db.planning_models import Measure, MeasureReading, PlannedBlock, WeekObjective
 from jess.db.reminder_models import Condition, ConditionState, Reminder
+from jess.db.scheduling_models import OpeningHours, RuleWindow, SchedulingRule, TimeRange, Window
 from jess.db.secret_models import SecretRow, SecretUse
 from jess.db.series_models import Occurrence, Series
 from jess.db.time_models import Routine, Run, Wake
@@ -76,7 +78,6 @@ __all__ = [
     "ItemEvent",
     "ItemLabel",
     "ItemLink",
-    "ItemWindow",
     "JessCalendarRow",
     "Label",
     "Measure",
@@ -84,6 +85,7 @@ __all__ = [
     "Occurrence",
     "Onboarding",
     "OnboardingMark",
+    "OpeningHours",
     "Passkey",
     "PasskeyChallenge",
     "Place",
@@ -91,7 +93,9 @@ __all__ = [
     "Reminder",
     "RestoreTest",
     "Routine",
+    "RuleWindow",
     "Run",
+    "SchedulingRule",
     "SecretRow",
     "SecretUse",
     "Series",
@@ -99,6 +103,7 @@ __all__ = [
     "Shortcut",
     "SignInSession",
     "Space",
+    "TimeRange",
     "UpdateOffer",
     "UpdatePause",
     "UpdateResult",
@@ -107,6 +112,7 @@ __all__ = [
     "WaitingOn",
     "Wake",
     "WeekObjective",
+    "Window",
     "WorkerTick",
 ]
 

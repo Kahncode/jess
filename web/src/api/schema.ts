@@ -746,6 +746,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/can-happen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Can Happen
+         * @description When it can happen in the period, and its line in parts.
+         *
+         *     Refused with 409 `no_time_zone` while no time zone is known, and 422 `bad_period`.
+         */
+        get: operations["get_can_happen_api_items__item_id__can_happen_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/complete": {
         parameters: {
             query?: never;
@@ -777,6 +799,26 @@ export interface paths {
         put?: never;
         /** Drop */
         post: operations["drop_api_items__item_id__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Item Hours
+         * @description The item's own windows, days and weekly maximum, in place of what it said: they are rules, in the list too.
+         */
+        put: operations["set_item_hours_api_items__item_id__hours_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1098,6 +1140,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/modes/{mode}/opening-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Mode Hours
+         * @description For every item of this mode, such as calls.
+         */
+        put: operations["set_mode_hours_api_modes__mode__opening_hours_put"];
+        post?: never;
+        /** Remove Mode Hours */
+        delete: operations["remove_mode_hours_api_modes__mode__opening_hours_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/occurrences/{occurrence_id}/move": {
         parameters: {
             query?: never;
@@ -1252,6 +1315,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/opening-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Opening Hours
+         * @description The opening hours of every place and mode that has some.
+         */
+        get: operations["get_opening_hours_api_opening_hours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/passkeys": {
         parameters: {
             query?: never;
@@ -1393,6 +1476,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{place_id}/opening-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Place Hours
+         * @description For every item at this place.
+         */
+        put: operations["set_place_hours_api_places__place_id__opening_hours_put"];
+        post?: never;
+        /** Remove Place Hours */
+        delete: operations["remove_place_hours_api_places__place_id__opening_hours_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recovery-kit": {
         parameters: {
             query?: never;
@@ -1452,6 +1556,51 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rules
+         * @description Every rule, whichever page it was set on, the oldest first.
+         */
+        get: operations["get_rules_api_rules_get"];
+        put?: never;
+        /**
+         * Add Rule
+         * @description Refused with 409 `rule_exists` when what it applies to has a rule of this kind, of those it has one of.
+         */
+        post: operations["add_rule_api_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Rule */
+        delete: operations["remove_rule_api_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Rule
+         * @description Refused with 409 `other_kind` for the parameters of another kind.
+         */
+        patch: operations["change_rule_api_rules__rule_id__patch"];
         trace?: never;
     };
     "/api/secrets": {
@@ -2051,6 +2200,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Windows */
+        get: operations["get_windows_api_windows_get"];
+        put?: never;
+        /**
+         * Add Window
+         * @description Refused with 409 `window_name_taken`.
+         */
+        post: operations["add_window_api_windows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/windows/{window_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Window
+         * @description Replace its name, time zone and hours, exceptions included.
+         */
+        put: operations["change_window_api_windows__window_id__put"];
+        post?: never;
+        /**
+         * Remove Window
+         * @description Refused with 409 `window_in_use` while a rule uses it.
+         */
+        delete: operations["remove_window_api_windows__window_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2318,6 +2512,19 @@ export interface components {
             body: string;
         };
         /**
+         * BreakPerHourRule
+         * @description The break each hour of work earns, taken together after longer work.
+         */
+        BreakPerHourRule: {
+            /** Break Minutes */
+            break_minutes: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "break_per_hour";
+        };
+        /**
          * BrokenAccount
          * @description The account a routine needs, and why it can't be read: signing in again is what lets the routine run.
          */
@@ -2482,6 +2689,18 @@ export interface components {
             /** Name */
             name: string;
             role: components["schemas"]["Role"];
+        };
+        /** CanHappen */
+        CanHappen: {
+            days: components["schemas"]["DaysPart"] | null;
+            /** Ranges */
+            ranges: components["schemas"]["FreeRange"][];
+            /** Theirs */
+            theirs: components["schemas"]["TheirHours"][];
+            unmet: components["schemas"]["Unmet"] | null;
+            /** Usual */
+            usual: components["schemas"]["UsualHours"][];
+            windows: components["schemas"]["WindowsPart"];
         };
         /**
          * Candidate
@@ -2881,6 +3100,29 @@ export interface components {
          */
         CopyProblem: "refused" | "no_answer" | "local";
         /**
+         * DateHours
+         * @description The hours of one date, in place of its weekday's. No range: nothing that day.
+         */
+        DateHours: {
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /**
+             * Ranges
+             * @default []
+             */
+            ranges: components["schemas"]["HourRange"][];
+        };
+        /** DaysPart */
+        DaysPart: {
+            /** Days */
+            days: number[];
+            said_by: components["schemas"]["ScopeView"];
+            strength: components["schemas"]["Strength"];
+        };
+        /**
          * DecisionState
          * @enum {string}
          */
@@ -3212,6 +3454,32 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** FreeRange */
+        FreeRange: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /**
+         * GapRule
+         * @description Free time kept after each meeting; on a space, an item or a mode, after each of its tasks.
+         */
+        GapRule: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "gap";
+            /** Minutes */
+            minutes: number;
+        };
         /**
          * GoBackView
          * @description The newest one: whether it worked, and whether it can be undone.
@@ -3382,6 +3650,52 @@ export interface components {
              */
             source: "home";
         };
+        /** HourRange */
+        HourRange: {
+            /**
+             * Ends
+             * Format: time
+             */
+            ends: string;
+            /**
+             * Starts
+             * Format: time
+             */
+            starts: string;
+        };
+        /** Hours */
+        Hours: {
+            /**
+             * Dates
+             * @default []
+             */
+            dates: components["schemas"]["DateHours"][];
+            /**
+             * Weekly
+             * @default []
+             */
+            weekly: components["schemas"]["WeeklyRange"][];
+        };
+        /**
+         * HoursRule
+         * @description The windows it may happen in, the days it may happen on, or both.
+         *
+         *     What it doesn't say is inherited (`jess.commands.scheduling.inheritance`).
+         */
+        HoursRule: {
+            /** Days */
+            days?: number[] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "hours";
+            /**
+             * Windows
+             * @default []
+             */
+            windows: string[];
+        };
         /**
          * IfMissed
          * @enum {string}
@@ -3512,6 +3826,23 @@ export interface components {
             wait: components["schemas"]["WaitView"] | null;
             /** Waits */
             waits: components["schemas"]["WaitView"][];
+        };
+        /**
+         * ItemHours
+         * @description What the item says itself. What it leaves out is inherited: with nothing said, it follows what is above it.
+         */
+        ItemHours: {
+            /** Days */
+            days?: number[] | null;
+            /** @default when_possible */
+            strength: components["schemas"]["Strength"];
+            /** Week Minutes */
+            week_minutes?: number | null;
+            /**
+             * Windows
+             * @default []
+             */
+            windows: string[];
         };
         /** ItemLabelIn */
         ItemLabelIn: {
@@ -3785,6 +4116,41 @@ export interface components {
             why: components["schemas"]["Left"];
         };
         /**
+         * LimitDayRule
+         * @description At most so long a day, or so many tasks, in the whole day or between two times, such as the evening.
+         *
+         *     On everything, the time counts planned tasks, the breaks between them and meetings (D85); on a space, an item or a
+         *     mode, only its tasks.
+         */
+        LimitDayRule: {
+            /** Ends */
+            ends?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "limit_day";
+            /** Minutes */
+            minutes?: number | null;
+            /** Starts */
+            starts?: string | null;
+            /** Tasks */
+            tasks?: number | null;
+        };
+        /**
+         * LimitWeekRule
+         * @description At most so long a week.
+         */
+        LimitWeekRule: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "limit_week";
+            /** Minutes */
+            minutes: number;
+        };
+        /**
          * Link
          * @description `from_item` blocks `to_item`, or serves it. Already linked so: nothing changes.
          */
@@ -3867,6 +4233,34 @@ export interface components {
             kind: "note" | "comment";
             /** Text */
             text: string;
+        };
+        /**
+         * LongestTaskRule
+         * @description The most of one task in one go.
+         */
+        LongestTaskRule: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "longest_task";
+            /** Minutes */
+            minutes: number;
+        };
+        /**
+         * LongestWithoutBreakRule
+         * @description After so long at most, a break of at least so long.
+         */
+        LongestWithoutBreakRule: {
+            /** Break Minutes */
+            break_minutes: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "longest_without_break";
+            /** Minutes */
+            minutes: number;
         };
         /**
          * MapsKeyRefused
@@ -3969,6 +4363,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NamedWindow */
+        NamedWindow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * NewItem
          * @description A new item in a space, or under a parent, in the parent's space.
@@ -4010,10 +4414,38 @@ export interface components {
             title: string;
             wake?: components["schemas"]["OnCondition"] | null;
         };
+        /** NewOpening */
+        NewOpening: {
+            hours: components["schemas"]["Hours"];
+            /** Time Zone */
+            time_zone: string;
+        };
+        /** NewRule */
+        NewRule: {
+            /** @default {} */
+            applies_to: components["schemas"]["Scope"];
+            /** Parameters */
+            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
+            /** @default when_possible */
+            strength: components["schemas"]["Strength"];
+        };
         /** NewValue */
         NewValue: {
             /** Expires At */
             expires_at?: string | null;
+        };
+        /**
+         * NewWindow
+         * @description A window as you give it: its hours follow you, unless they are fixed in a time zone.
+         */
+        NewWindow: {
+            hours: components["schemas"]["Hours"];
+            /** Name */
+            name: string;
+            /** Time Zone */
+            time_zone?: string | null;
+            /** @default follows_me */
+            zone_mode: components["schemas"]["ZoneMode"];
         };
         /** News */
         News: {
@@ -4023,6 +4455,29 @@ export interface components {
             line?: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * NoGoRule
+         * @description Nothing it applies to is planned then.
+         */
+        NoGoRule: {
+            /** Days */
+            days?: number[] | null;
+            /**
+             * Ends
+             * Format: time
+             */
+            ends: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "no_go";
+            /**
+             * Starts
+             * Format: time
+             */
+            starts: string;
         };
         /** Objective */
         Objective: {
@@ -4151,6 +4606,15 @@ export interface components {
             /** Who */
             who: string;
         };
+        /** OpeningView */
+        OpeningView: {
+            hours: components["schemas"]["Hours"];
+            mode: components["schemas"]["Mode"] | null;
+            /** Place Id */
+            place_id: string | null;
+            /** Time Zone */
+            time_zone: string;
+        };
         /** Option */
         Option: {
             /** Key */
@@ -4274,6 +4738,29 @@ export interface components {
             on_date: string | null;
             /** Starts At */
             starts_at: string | null;
+        };
+        /**
+         * PreferredRule
+         * @description What it applies to is planned then, rather than at another time.
+         */
+        PreferredRule: {
+            /** Days */
+            days?: number[] | null;
+            /**
+             * Ends
+             * Format: time
+             */
+            ends: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "preferred";
+            /**
+             * Starts
+             * Format: time
+             */
+            starts: string;
         };
         /**
          * Preset
@@ -4521,6 +5008,27 @@ export interface components {
          */
         Role: "owner" | "writer" | "reader" | "free_busy";
         /**
+         * RuleChanges
+         * @description The parameters, all of them and of the same kind, how strict it is, or both.
+         */
+        RuleChanges: {
+            /** Parameters */
+            parameters?: (components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"]) | null;
+            strength?: components["schemas"]["Strength"] | null;
+        };
+        /** RuleView */
+        RuleView: {
+            applies_to: components["schemas"]["ScopeView"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parameters */
+            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
+            strength: components["schemas"]["Strength"];
+        };
+        /**
          * RunResult
          * @description How a run ended (features §8): typed, never a string a model wrote.
          * @enum {string}
@@ -4555,6 +5063,30 @@ export interface components {
              * @enum {string}
              */
             trigger: "wake" | "test_fire";
+        };
+        /**
+         * Scope
+         * @description At most one of the three: everything when none is given.
+         */
+        Scope: {
+            /** Item Id */
+            item_id?: string | null;
+            mode?: components["schemas"]["Mode"] | null;
+            /** Space Id */
+            space_id?: string | null;
+        };
+        /**
+         * ScopeView
+         * @description The same, with the space's name or the item's title. A mode and everything have none.
+         */
+        ScopeView: {
+            /** Item Id */
+            item_id?: string | null;
+            mode?: components["schemas"]["Mode"] | null;
+            /** Name */
+            name?: string | null;
+            /** Space Id */
+            space_id?: string | null;
         };
         /**
          * SecretDetails
@@ -4729,6 +5261,12 @@ export interface components {
             fresh: boolean;
         };
         /**
+         * Side
+         * @description What says when an item can happen: your windows and days, then their hours.
+         * @enum {string}
+         */
+        Side: "windows" | "days" | "place" | "mode";
+        /**
          * SignInAddress
          * @description The provider's address to open in this window: good once, within `seconds`.
          */
@@ -4811,6 +5349,12 @@ export interface components {
             /** Key */
             key: string;
         };
+        /**
+         * Strength
+         * @description How strict a rule is: hard, firm or soft for the solver. Stored: never rename one.
+         * @enum {string}
+         */
+        Strength: "always" | "ask_first" | "when_possible";
         /** SuggestedPlace */
         SuggestedPlace: {
             /** Address */
@@ -4823,6 +5367,18 @@ export interface components {
             name: string;
             /** Ref */
             ref: string;
+        };
+        /**
+         * TheirHours
+         * @description The opening hours of the item's place, or of its mode, in their time zone.
+         */
+        TheirHours: {
+            hours: components["schemas"]["Hours"];
+            mode: components["schemas"]["Mode"] | null;
+            /** Place Id */
+            place_id: string | null;
+            /** Time Zone */
+            time_zone: string;
         };
         /** ThemeFileView */
         ThemeFileView: {
@@ -4920,6 +5476,18 @@ export interface components {
          * @enum {string}
          */
         Unit: "days" | "weeks" | "months" | "years";
+        /**
+         * Unmet
+         * @description The sides that don't meet in the period: `one` and `other`.
+         *
+         *     `one` is empty when `other` has no time of its own then, and has several sides when they meet each other, but
+         *     never at a time `other` has too.
+         */
+        Unmet: {
+            /** One */
+            one: components["schemas"]["Side"][];
+            other: components["schemas"]["Side"];
+        };
         /** Until */
         Until: {
             /** Until */
@@ -4946,6 +5514,24 @@ export interface components {
             /** Version */
             version: string;
             waiting: components["schemas"]["WaitingVersion"] | null;
+        };
+        /**
+         * UsualHours
+         * @description In your time zone, the same hours on each of these days (0 is Monday). An end at 00:00 is the day's end.
+         */
+        UsualHours: {
+            /** Days */
+            days: number[];
+            /**
+             * Ends
+             * Format: time
+             */
+            ends: string;
+            /**
+             * Starts
+             * Format: time
+             */
+            starts: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -5039,6 +5625,21 @@ export interface components {
              */
             week: string;
         };
+        /** WeeklyRange */
+        WeeklyRange: {
+            /** Day */
+            day: number;
+            /**
+             * Ends
+             * Format: time
+             */
+            ends: string;
+            /**
+             * Starts
+             * Format: time
+             */
+            starts: string;
+        };
         /**
          * WhyAsk
          * @enum {string}
@@ -5055,6 +5656,27 @@ export interface components {
             ideal?: string | null;
             /** Latest */
             latest?: string | null;
+        };
+        /** WindowView */
+        WindowView: {
+            hours: components["schemas"]["Hours"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Time Zone */
+            time_zone: string | null;
+            zone_mode: components["schemas"]["ZoneMode"];
+        };
+        /** WindowsPart */
+        WindowsPart: {
+            said_by: components["schemas"]["ScopeView"] | null;
+            strength: components["schemas"]["Strength"] | null;
+            /** Windows */
+            windows: components["schemas"]["NamedWindow"][];
         };
         /** WriteCheck */
         WriteCheck: {
@@ -5177,6 +5799,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["OnboardingView"];
         };
+        /** Written[OpeningView] */
+        Written_OpeningView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["OpeningView"];
+        };
         /** Written[Question] */
         Written_Question_: {
             /** Change Set Id */
@@ -5216,6 +5846,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["Repeating"];
+        };
+        /** Written[RuleView] */
+        Written_RuleView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["RuleView"];
         };
         /** Written[SecretView] */
         Written_SecretView_: {
@@ -5286,6 +5924,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["DecisionView"] | null;
         };
+        /** Written[WindowView] */
+        Written_WindowView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["WindowView"];
+        };
         /** Written[WritesTest] */
         Written_WritesTest_: {
             /** Change Set Id */
@@ -5302,6 +5948,15 @@ export interface components {
             summary?: string | null;
             /** Value */
             value: number;
+        };
+        /** Written[list[RuleView]] */
+        Written_list_RuleView__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Value */
+            value: components["schemas"]["RuleView"][];
         };
         /**
          * YourAnswer
@@ -7091,6 +7746,54 @@ export interface operations {
             };
         };
     };
+    get_can_happen_api_items__item_id__can_happen_get: {
+        parameters: {
+            query: {
+                starts_at: string;
+                ends_at: string;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanHappen"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     complete_api_items__item_id__complete_post: {
         parameters: {
             query?: never;
@@ -7158,6 +7861,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_item_hours_api_items__item_id__hours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemHours"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_list_RuleView__"];
                 };
             };
             /** @description No such item */
@@ -8087,6 +8839,100 @@ export interface operations {
             };
         };
     };
+    set_mode_hours_api_modes__mode__opening_hours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mode: components["schemas"]["Mode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOpening"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OpeningView_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_mode_hours_api_modes__mode__opening_hours_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mode: components["schemas"]["Mode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     move_occurrence_api_occurrences__occurrence_id__move_post: {
         parameters: {
             query?: never;
@@ -8389,6 +9235,26 @@ export interface operations {
             };
         };
     };
+    get_opening_hours_api_opening_hours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningView"][];
+                };
+            };
+        };
+    };
     get_passkeys_api_passkeys_get: {
         parameters: {
             query?: never;
@@ -8642,6 +9508,100 @@ export interface operations {
             };
         };
     };
+    set_place_hours_api_places__place_id__opening_hours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOpening"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OpeningView_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_place_hours_api_places__place_id__opening_hours_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_recovery_kit_api_recovery_kit_get: {
         parameters: {
             query?: never;
@@ -8770,6 +9730,167 @@ export interface operations {
                 };
             };
             /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rules_api_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleView"][];
+                };
+            };
+        };
+    };
+    add_rule_api_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_RuleView_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_rule_api_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_rule_api_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_RuleView_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10191,6 +11312,167 @@ export interface operations {
                 };
             };
             /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_windows_api_windows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WindowView"][];
+                };
+            };
+        };
+    };
+    add_window_api_windows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWindow"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WindowView_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_window_api_windows__window_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                window_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWindow"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WindowView_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_window_api_windows__window_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                window_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such window, rule, place, space or item */
             404: {
                 headers: {
                     [name: string]: unknown;

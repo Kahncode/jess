@@ -110,7 +110,11 @@ def next_wake_after_run(database: ScratchDatabase) -> timedelta:
     ("first", "second", "same"),
     [
         ("Timeout after 30 s at 12:00:01", "Timeout after 5 s at 09:14:59", True),
-        (f"No row {uuid.uuid4()} at 0x7f3a2b10", f"No row {uuid.uuid4()} at 0x7f99c0d0", True),
+        (
+            "No row 204370c0-bf45-4923-8d56-573caeb2cf62 at 0x7f3a2b10",
+            "No row b4cc4caf-98fe-4a2f-a894-b7034d216a6d at 0x7f99c0d0",
+            True,
+        ),
         ("Token 9f86d081884c7d65 expired", "Token 2c26b46b68ffc68f   expired", True),
         ("Timeout after 30 s", "Connection refused", False),
     ],

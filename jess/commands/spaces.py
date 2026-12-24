@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
-from jess.db.models import Connection, Item, Space
+from jess.db.models import Connection, Item, RuleWindow, SchedulingRule, Space
 from jess.db.user import require_user
 
 SpaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -159,7 +159,7 @@ class RemoveSpace(Command[None]):
     Remove a space: refused for the last one, and while anything is in it.
 
     Every table that holds a space's rows refers to it. `move_to_space_id` moves every item in it, finished and
-    dropped ones included, and its connected accounts to that space first.
+    dropped ones included, and its connected accounts to that space first. Its scheduling rules are removed with it.
     """
 
     command = "spaces.remove"
@@ -184,6 +184,10 @@ class RemoveSpace(Command[None]):
         return await self._remove(session, name, f', after moving everything in it to "{target}"')
 
     async def _remove(self, session: AsyncSession, name: str, after: str) -> Done[None]:
+        # Its own scheduling rules go with it: the space its things moved to has its own
+        rules = select(SchedulingRule.id).where(SchedulingRule.space_id == self.space_id)
+        await session.execute(delete(RuleWindow).where(RuleWindow.rule_id.in_(rules)))
+        await session.execute(delete(SchedulingRule).where(SchedulingRule.space_id == self.space_id))
         try:
             await session.execute(delete(Space).where(Space.id == self.space_id))
             await session.flush()
