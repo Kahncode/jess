@@ -49,21 +49,40 @@ def install(session: Session) -> int:
     try:
         # The version names the host tools' folder and the image: refuse anything but a release before it reaches either
         check_version(session.options.version)
-        platform = _platform(session.machine)
-        session.say(f"Jess {session.options.version} on {platform}.\n")
-        facts = _review(session, platform)
+        platform, facts = _reviewed(session)
         if session.options.dry_run:
             return jess.dry_run(session, facts)
-        facts = _fix(session, platform, facts)
-        facts = _sign_in(session, platform, facts)
-        _require(facts)
+        facts = _ready(session, platform, facts)
         jess.install_jess(session, jess.address(facts))
-        offer_group(session)
-        offer_ssh(session, server.gather(session.machine, platform, session.options.root))
+        offer_access(session, platform)
         return jess.finish(session, facts)
     except InstallError as error:
         session.say(f"\nStopped: {error}")
         return 1
+
+
+def offer_access(session: Session, platform: Platform) -> None:
+    offer_group(session)
+    offer_ssh(session, server.gather(session.machine, platform, session.options.root))
+
+
+def prepare(session: Session) -> tuple[Platform, server.Facts]:
+    """The server reviewed, fixed as you say, and signed in to Tailscale: all there is to do before Jess itself."""
+    check_version(session.options.version)
+    platform, facts = _reviewed(session)
+    return platform, _ready(session, platform, facts)
+
+
+def _reviewed(session: Session) -> tuple[Platform, server.Facts]:
+    platform = _platform(session.machine)
+    session.say(f"Jess {session.options.version} on {platform}.\n")
+    return platform, _review(session, platform)
+
+
+def _ready(session: Session, platform: Platform, facts: server.Facts) -> server.Facts:
+    facts = _sign_in(session, platform, _fix(session, platform, facts))
+    _require(facts)
+    return facts
 
 
 def _platform(machine: Machine) -> Platform:

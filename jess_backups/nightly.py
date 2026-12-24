@@ -33,8 +33,10 @@ def back_up(settings: BackupsSettings) -> None:
     folder = settings.nightly.folder
     program = settings.wal_g.program
     _run(program, "backup-push", str(settings.nightly.postgres_data))
-    # By the time each backup says it was made: a copied folder has other file times
-    _run(program, "delete", "retain", "FULL", str(KEPT), "--use-sentinel-time", "--confirm")
+    # By the time each backup says it was made: a copied folder has other file times. The last 7 nights stay, and all of
+    # the last 7 days: going back to a time makes one more
+    week = f"{datetime.now(UTC) - timedelta(days=KEPT):%Y-%m-%dT%H:%M:%SZ}"
+    _run(program, "delete", "retain", "FULL", str(KEPT), "--after", week, "--use-sentinel-time", "--confirm")
     # The off-site copy reads every file through the group (tech §1.14)
     for path in (folder / _RESERVATIONS).rglob("*.json"):
         path.chmod(0o640)

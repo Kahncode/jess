@@ -12,3 +12,7 @@ vault:
 
 service:
   token_file: ".tmp/jess/config/secrets/secrets_token"
+
+# As in jess/config/config.local.yaml: the passkey that confirms going back is bound to it
+web:
+  address: "http://localhost:5173"

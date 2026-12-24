@@ -9,6 +9,7 @@ setup code, and whether the instance is fresh, so the app opens the onboarding's
 wrong setup code's try. Registering the first passkey creates the instance's user.
 """
 
+from base64 import urlsafe_b64encode
 from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
@@ -34,7 +35,10 @@ from jess.api.sessions import (
 )
 from jess.api.written import Written
 from jess.commands import CommandError
-from jess.db.user import create_user, set_user
+from jess.commands.secrets.client import SecretsClient
+from jess.db.user import create_user, require_user, set_user
+from shared.approval_contract import NewPasskey as TrustedPasskey
+from shared.core.logging import get_logger
 
 router = APIRouter(tags=["access"])
 _REFUSALS: dict[int | str, dict[str, Any]] = {
@@ -101,6 +105,26 @@ async def _new_passkey(
     )
 
 
+async def _report(session: AsyncSession, request: Request, new: passkeys.NewPasskey) -> None:
+    """
+    Tell `secrets` of a new passkey: it may confirm going back to a time if the server asked for it (D76).
+
+    Without its vault, the passkey still signs in: another setup code makes one that confirms.
+    """
+    client: SecretsClient = request.app.state.secrets
+    user = await require_user(session)
+    try:
+        await client.trust_passkey(
+            TrustedPasskey(
+                user=user,
+                credential_id=urlsafe_b64encode(new.credential_id),
+                public_key=urlsafe_b64encode(new.public_key),
+            )
+        )
+    except CommandError as error:
+        get_logger().warning("The new passkey can't confirm going back to a time", error=error.code)
+
+
 async def _signed_in(session: AsyncSession, request: Request, passkey_id: UUID) -> Response:
     token = await create_session(session, passkey_id, request.headers.get("user-agent"))
     response = JSONResponse({"signed_in": True})
@@ -161,7 +185,9 @@ async def set_up(session: Session, request: Request, body: SetupAnswer) -> Respo
         await create_user(session)
     else:
         await set_user(session, user_id)
-    return await _signed_in(session, request, await passkeys.store_passkey(session, new, used=True))
+    passkey_id = await passkeys.store_passkey(session, new, used=True)
+    await _report(session, request, new)
+    return await _signed_in(session, request, passkey_id)
 
 
 @router.post("/sign-out")
@@ -211,7 +237,9 @@ async def add_passkey(session: Session, request: Request, body: PasskeyAnswer) -
     new = await _new_passkey(session, request, body, Purpose.ADD)
     if new is None:
         raise PasskeyRefusedError
-    return Written(change_set_id=None, value=await passkeys.store_passkey(session, new, used=False))
+    passkey_id = await passkeys.store_passkey(session, new, used=False)
+    await _report(session, request, new)
+    return Written(change_set_id=None, value=passkey_id)
 
 
 @router.delete(

@@ -21,7 +21,8 @@ _SCHEMA = (
         size INTEGER,
         copied_at TEXT,
         problem TEXT,
-        detail TEXT
+        detail TEXT,
+        since TEXT
     )""",
     # The local files as they were when they reached the bucket
     "CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, size INTEGER NOT NULL, changed INTEGER NOT NULL)",
@@ -35,6 +36,8 @@ class Progress:
     copied_at: datetime | None = None
     problem: CopyProblem | None = None
     detail: str | None = None
+    # The oldest moment the bucket can bring back
+    since: datetime | None = None
 
 
 class State:
@@ -64,24 +67,31 @@ class State:
             return Progress()
         try:
             with self._open() as db:
-                query = "SELECT size, copied_at, problem, detail FROM copy WHERE bucket = ?"
+                query = "SELECT size, copied_at, problem, detail, since FROM copy WHERE bucket = ?"
                 found = db.execute(query, (self._bucket,)).fetchone()
         except sqlite3.DatabaseError:
             return Progress()
         if found is None:
             return Progress()
-        size, copied_at, problem, detail = found
-        at = datetime.fromisoformat(copied_at) if copied_at else None
-        return Progress(size, at, CopyProblem(problem) if problem else None, detail)
+        size, copied_at, problem, detail, since = found
+        stopped = CopyProblem(problem) if problem else None
+        return Progress(size, _moment(copied_at), stopped, detail, _moment(since))
 
-    def set_size(self, size: int) -> None:
+    def found(self, size: int, since: datetime | None) -> None:
+        """What the bucket held before this server's first copy."""
         with self._open() as db:
-            db.execute("UPDATE copy SET size = ?", (size,))
+            db.execute("UPDATE copy SET size = ?, since = ?", (size, since.isoformat() if since else None))
 
-    def freed(self, size: int) -> None:
-        """A cleanup deleted this much there."""
+    def reaches(self, moment: datetime) -> None:
+        """A full backup that ended then is there: the first one says how far back the bucket goes."""
         with self._open() as db:
-            db.execute("UPDATE copy SET size = max(size - ?, 0)", (size,))
+            db.execute("UPDATE copy SET since = coalesce(since, ?)", (moment.isoformat(),))
+
+    def freed(self, size: int, since: datetime | None) -> None:
+        """A cleanup deleted this much there. `since`: how far back it goes now, None when that didn't change."""
+        with self._open() as db:
+            values = (size, since.isoformat() if since else None)
+            db.execute("UPDATE copy SET size = max(size - ?, 0), since = coalesce(?, since)", values)
 
     def add(self, path: str, size: int, changed: int, *, sent: bool) -> None:
         """The file is there: what stopped the last copy is over."""
@@ -110,3 +120,7 @@ class State:
             for statement in _SCHEMA:
                 db.execute(statement)
             yield db
+
+
+def _moment(text: str | None) -> datetime | None:
+    return datetime.fromisoformat(text) if text else None

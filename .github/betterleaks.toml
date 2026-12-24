@@ -11,9 +11,9 @@ regexTarget = "secret"
 regexes = ['''^(jess_app_dev|jess_owner_dev|postgres)$''']
 
 [[allowlists]]
-description = "psql variable names, not passwords: the production roles read the passwords from mounted secret files (deploy/postgres/10-roles.sql)"
+description = "psql variable names, not passwords: the production roles read the passwords from mounted secret files (deploy/postgres/10-roles.sql, restore.sh)"
 condition = "AND"
-paths = ['''^deploy/postgres/10-roles\.sql$''']
+paths = ['''^deploy/postgres/(10-roles\.sql|restore\.sh)$''']
 regexTarget = "secret"
 regexes = ['''^(owner|app)_password$''']
 

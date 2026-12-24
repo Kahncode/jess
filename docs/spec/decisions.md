@@ -339,6 +339,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* an expiry rule in the bucket (it deletes without a yes, and can leave change files without their full backup); wal-g's own delete (it needs the bucket's key outside `secrets`, D63).
 *Became:* [tech §2.8].
 
+## Going back to a time (24/12/26)
+
+**D76. `secrets` checks the passkey that confirms going back to a time, and trusts only passkeys the server asked for.** It keeps its own copy of their public keys. A passkey gets in only within 15 minutes of `sudo jess setup-code`, which opens that window in `secrets` for one passkey; one added in Settings signs in, but can't confirm. A valid answer becomes a file in `vault/`, which only `secrets` mounts; a systemd path unit on the host sees it and runs `jess go-back`. Completes D64.
+*Why:* going back replaces the whole database. If `jess` checked the passkey, or could say which ones count, a compromised `jess` could start it alone. Only root on the server can open the window, and root can already do anything.
+*Rejected:* the check in `jess`; `secrets` trusting the passkeys table, which `jess` writes; the check on the host, which would add a cryptography dependency to the tools that run as root.
+*Became:* [tech §1.9], [tech §2.8].
+
 ## Open, not yet decided
 - **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).

@@ -3,7 +3,8 @@ The service `jess` calls on the `secrets` network. A value goes in through a sec
 
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
 vault's nightly snapshot, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
-(`cleanup`), pings the heartbeat service (`heartbeat`), and checks the recovery kit's code.
+(`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and checks the passkey that
+confirms going back to a time (`approvals`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -29,9 +30,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, SecretStr
 from starlette.concurrency import run_in_threadpool
 
+from jess_secrets.approvals import Approvals, NoPasskeyError, add_approvals
 from jess_secrets.broker import Broker, NoAnswerError, RefusedAddressError, RefusedHeaderError, new_client
 from jess_secrets.bucket import BucketRefusedError, save_bucket
-from jess_secrets.cleanup import Cleaner
+from jess_secrets.cleanup import Cleaner, add_cleanup
 from jess_secrets.errors import (
     DamagedSecretError,
     InvalidValueError,
@@ -48,6 +50,8 @@ from jess_secrets.fields import FieldClosedError, Fields, NewSecret, NewSetup, N
 from jess_secrets.heartbeat import HeartbeatRefusedError, Heartbeats
 from jess_secrets.kit import WrongCodeError
 from jess_secrets.off_site import OffSite
+from jess_secrets.passkeys import PasskeyRefusedError
+from jess_secrets.settings import RelyingParty
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
@@ -56,13 +60,10 @@ from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     BucketView,
     CheckCode,
-    Cleanup,
-    CleanupView,
     ForwardRequest,
     ForwardResponse,
     Held,
     Kind,
-    OldBackups,
     OpenedField,
     OpenField,
     OpenReplacement,
@@ -87,6 +88,8 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     RefusedHeaderError: (status.HTTP_403_FORBIDDEN, "header_not_allowed"),
     NoAnswerError: (status.HTTP_502_BAD_GATEWAY, "no_answer"),
     NotBackedUpError: (status.HTTP_503_SERVICE_UNAVAILABLE, "not_backed_up"),
+    NoPasskeyError: (status.HTTP_409_CONFLICT, "no_confirming_passkey"),
+    PasskeyRefusedError: (status.HTTP_403_FORBIDDEN, "passkey_refused"),
     DamagedSecretError: (status.HTTP_503_SERVICE_UNAVAILABLE, "damaged_secret"),
 }
 
@@ -98,8 +101,18 @@ class Health(BaseModel):
     reason: State | None = None
 
 
-def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.AsyncClient | None = None) -> FastAPI:
-    """The service. `backups`: the local ones. `client` is what sends outside: tests give their own."""
+def create_app(
+    vault: Vault,
+    token: SecretStr,
+    backups: Path,
+    client: httpx2.AsyncClient | None = None,
+    rp: RelyingParty | None = None,
+) -> FastAPI:
+    """
+    The service.
+
+    `backups`: the local ones. `client` is what sends outside: tests give their own. `rp`: what passkeys are bound to.
+    """
     client = client or new_client()
     heartbeats = Heartbeats(vault, client)
     off_site = OffSite(vault, client, backups, copied=heartbeats.after_copy)
@@ -117,9 +130,10 @@ def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.Asy
     _add_backups(app, vault, backups / "vault")
     _add_field_routes(app, Fields(vault), client, heartbeats)
     _add_bucket(app, off_site)
-    _add_cleanup(app, cleaner)
+    add_cleanup(app, cleaner)
     _add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
+    add_approvals(app, Approvals(vault, rp))
     _add_broker(app, Broker(vault, client))
     _add_errors(app)
 
@@ -189,18 +203,6 @@ def _add_bucket(app: FastAPI, off_site: OffSite) -> None:
     async def copy(user: UUID) -> BucketView:
         """Copy what changed to the bucket. The answer comes at the end of the copy, or sooner when it takes long."""
         return await off_site.copy(user)
-
-
-def _add_cleanup(app: FastAPI, cleaner: Cleaner) -> None:
-    @app.post("/bucket/old")
-    async def old(body: Cleanup) -> OldBackups:
-        """How many backups a cleanup would delete, and what that frees. It deletes nothing."""
-        return await cleaner.look(body)
-
-    @app.post("/bucket/cleanup")
-    async def delete(body: Cleanup) -> CleanupView:
-        """Delete them. The answer comes at the end, or sooner when it takes long: asked again, it says how it went."""
-        return await cleaner.delete(body)
 
 
 def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:

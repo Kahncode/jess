@@ -236,13 +236,15 @@ jobs:
           with urllib.request.urlopen("http://secrets:8082/health", timeout=5) as response:
               assert json.load(response)["vault"] == "open"
           EOF
-      - name: The last 7 full backups of the database stay, and it restores to a moment seconds before a change
+      - name: Every full backup of the last 7 days stays, and it restores to a moment seconds before a change
         run: |
           query() { $COMPOSE exec -T --user postgres postgres psql --dbname jess --quiet --tuples-only --no-align --command "$1"; }
           query "CREATE TABLE ci_backups (note text); INSERT INTO ci_backups VALUES ('kept')"
+          full() { find "$JESS_ROOT/backups/db/basebackups_005" -name '*_backup_stop_sentinel.json' | wc -l; }
+          before=$(full)
+          # Going back to a time makes more than one a day: none of them goes before its 7 days
           for _ in 1 2 3 4 5 6 7 8; do $COMPOSE exec -T backups python -m jess backups now; done
-          kept=$(find "$JESS_ROOT/backups/db/basebackups_005" -name '*_backup_stop_sentinel.json' | wc -l)
-          [ "$kept" = 7 ] || { echo "$kept full backups, not 7" >&2; exit 1; }
+          [ "$(full)" = "$((before + 8))" ] || { echo "$(full) full backups, not $((before + 8))" >&2; exit 1; }
           moment=$(query "SELECT clock_timestamp()")
           sleep 1
           query "DELETE FROM ci_backups"
@@ -309,7 +311,9 @@ jobs:
     # `jess install` on a disposable machine, the runner: Docker is already there, with an unrelated container (a
     # registry, which serves the image built here as a release would). Tailscale's sign-in and the image's signature
     # are faked. Jess becomes healthy; the setup code it prints creates a passkey; the unrelated container and Docker are
-    # left as they were; a second run changes nothing, keeps the secrets and the passkey; --dry-run changes nothing
+    # left as they were; a second run changes nothing, keeps the secrets and the passkey; --dry-run changes nothing.
+    # With that passkey, Jess goes back to a time and undoes it; at the end, the machine is emptied and `jess restore`
+    # brings Jess back from a bucket, the tests' own over HTTPS, which the image is made to trust
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -352,7 +356,17 @@ jobs:
                 interval: 1s
                 retries: 30
           EOF
-          docker tag jess:ci "$REPOSITORY:$VERSION"
+          # The bucket's address: the machine's own, as its containers reach it
+          ip=$(docker network inspect --format '{{(index .IPAM.Config 0).Gateway}}' bridge)
+          echo "BUCKET_IP=$ip" >> "$GITHUB_ENV"
+          uv run python -m tests.host.fake_s3 certificate "$RUNNER_TEMP/s3" "$ip"
+          docker buildx build --builder default --load --tag "$REPOSITORY:$VERSION" --file - "$RUNNER_TEMP/s3" <<'EOF'
+          FROM jess:ci
+          USER root
+          COPY ca.crt /usr/local/share/ca-certificates/jess-ci.crt
+          RUN update-ca-certificates
+          USER 65534:65534
+          EOF
           docker push "$REPOSITORY:$VERSION"
           digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$REPOSITORY:$VERSION" | cut -d@ -f2)
           echo "DIGEST=$digest" >> "$GITHUB_ENV"
@@ -371,7 +385,9 @@ jobs:
             printf '#!/bin/sh\nexec python3 %s %s "$@"\n' "$PWD/tests/host/fake_$tool.py" "$FAKES/$tool.json" > "$FAKES/$tool"
             chmod +x "$FAKES/$tool"
           done
-          echo "INSTALL=sudo env PYTHONDONTWRITEBYTECODE=1 PATH=$FAKES:$PATH $PWD/.venv/bin/jess install --release $VERSION --image $REPOSITORY --yes --decline-fixes" >> "$GITHUB_ENV"
+          for command in install restore; do
+            echo "${command^^}=sudo env PYTHONDONTWRITEBYTECODE=1 PATH=$FAKES:$PATH $PWD/.venv/bin/jess $command --release $VERSION --image $REPOSITORY --yes --decline-fixes" >> "$GITHUB_ENV"
+          done
       - name: Install Jess
         run: $INSTALL < /dev/null | tee "$RUNNER_TEMP/first.log"
       - name: The installer printed a setup code that creates a passkey
@@ -416,6 +432,29 @@ jobs:
       - name: Once there is a user, the nightly backup turns itself on, and backs up the files and the vault
         run: |
           timeout 180 sudo bash -c "until ls $JESS_ROOT/backups/data/data-*.bundle $JESS_ROOT/backups/vault/vault-*.db; do sleep 3; done"
+      - name: With the passkey, Jess goes back to the tasks and the files of a time, then undoes it
+        run: |
+          compose() { sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" "$@"; }
+          query() { compose exec -T --user postgres postgres psql --dbname jess --quiet --tuples-only --no-align --command "$1"; }
+          state() { echo "$(query "SELECT note FROM ci_data") $(sudo cat "$JESS_ROOT/data/ci-note.md")"; }
+          passkey() { .venv/bin/python -m tests.host.passkey_client --address https://jess-ci.example.ts.net "$@"; }
+          timeout 180 sudo bash -c "until ls $JESS_ROOT/backups/db/basebackups_005/*_backup_stop_sentinel.json; do sleep 3; done"
+          query "CREATE TABLE ci_data (note text); INSERT INTO ci_data VALUES ('then')"
+          echo 'then' | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
+          compose run --rm --no-TTY --no-deps worker data save
+          sleep 2
+          moment=$(date --utc +%Y-%m-%dT%H:%M:%SZ)
+          sleep 2
+          query "UPDATE ci_data SET note = 'now'"
+          echo now | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
+          passkey go-back "$RUNNER_TEMP/passkey.json" "$moment"
+          [ "$(state)" = "then then" ] || { state >&2; exit 1; }
+          passkey undo "$RUNNER_TEMP/passkey.json"
+          [ "$(state)" = "now now" ] || { state >&2; exit 1; }
+          # Its approval is used once, and what it left is gone
+          sudo test ! -e "$JESS_ROOT/vault/go-back.json"
+          [ -z "$(sudo find "$JESS_ROOT/updates/left" "$JESS_ROOT/updates/going-back" -mindepth 1 2> /dev/null)" ]
+          sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
       - name: The recovery kit holds the key, for root alone, and a new key makes a new kit
         run: |
           kit="$JESS_ROOT/recovery-kit.txt"
@@ -475,6 +514,46 @@ jobs:
           grep -qP '^Setup code: [0-9A-Z]{4}-[0-9A-Z]{4}$' "$RUNNER_TEMP/second.log"
           .venv/bin/python -m tests.host.passkey_client --address https://jess-ci.example.ts.net \
             sign-in "$RUNNER_TEMP/passkey.json"
+      - name: The machine emptied, its last backup comes back from the bucket with the recovery kit
+        run: |
+          compose() { sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" "$@"; }
+          query() { compose exec -T --user postgres postgres psql --dbname jess --quiet --tuples-only --no-align --command "$1"; }
+          passkey() { .venv/bin/python -m tests.host.passkey_client --address https://jess-ci.example.ts.net "$@"; }
+          .venv/bin/python -m tests.host.fake_s3 serve "$RUNNER_TEMP/s3" "$BUCKET_IP" 9443 > "$RUNNER_TEMP/s3.log" 2>&1 &
+          bucket=$!
+          trap 'kill $bucket' EXIT
+          # Which command failed, on the run's page: the restore's own last words too, which never hold the kit
+          trap 'echo "::error::Failed: $BASH_COMMAND $(grep -h "^Stopped: " "$RUNNER_TEMP/restore.log" 2> /dev/null)"' ERR
+          passkey bucket "$RUNNER_TEMP/passkey.json" "$BUCKET_IP:9443"
+          query "UPDATE ci_data SET note = 'last'"
+          echo last | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
+          compose run --rm --no-TTY --no-deps worker data save
+          sudo bash -c "rm $JESS_ROOT/backups/data/data-*.bundle $JESS_ROOT/backups/vault/vault-*.db"
+          passkey nightly "$RUNNER_TEMP/passkey.json"
+          timeout 60 sudo bash -c "until ls $JESS_ROOT/backups/data/data-*.bundle $JESS_ROOT/backups/vault/vault-*.db; do sleep 1; done"
+          query "SELECT pg_switch_wal()"
+          # The copy takes only what hasn't changed for a minute
+          sleep 65
+          passkey copy "$RUNNER_TEMP/passkey.json"
+          sudo /usr/local/bin/jess recovery-kit --root "$JESS_ROOT" | tee "$RUNNER_TEMP/kit" > /dev/null
+
+          compose down --volumes
+          sudo systemctl disable --now jess-update.timer jess-update.service jess-go-back.path
+          sudo rm -rf "$JESS_ROOT" /etc/systemd/system/jess-* /opt/jess /usr/local/bin/jess "$FAKES/tailscale.json"
+          sudo systemctl daemon-reload
+          sudo userdel jess
+          if getent group jess; then sudo groupdel jess; fi
+
+          $RESTORE --kit "$RUNNER_TEMP/kit" < /dev/null | tee "$RUNNER_TEMP/restore.log"
+          if grep -qF "$(grep '^Vault key: ' "$RUNNER_TEMP/kit" | cut -d' ' -f3)" "$RUNNER_TEMP/restore.log"; then exit 1; fi
+          rm "$RUNNER_TEMP/kit"
+          restored="$(query "SELECT note FROM ci_data") $(sudo cat "$JESS_ROOT/data/ci-note.md")"
+          [ "$restored" = "last last" ] || { echo "::error::restored: $restored"; exit 1; }
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
+          passkey sign-in "$RUNNER_TEMP/passkey.json"
+          # The vault came back with its key: it still has the bucket, and copies to it
+          passkey copy "$RUNNER_TEMP/passkey.json"
+          if $RESTORE < /dev/null; then echo "it restored over Jess" >&2; exit 1; fi
       - name: Logs
         if: failure()
         run: sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" logs || true

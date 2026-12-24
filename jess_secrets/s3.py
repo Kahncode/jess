@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import re
 from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -164,6 +165,15 @@ class S3:
             if not token:
                 return found
 
+    async def download(self, key: str, to: Path) -> None:
+        """Write an object to a new file, a chunk at a time: a full backup's part is larger than an answer may be."""
+        async with self._request("GET", key) as response:
+            if not response.is_success:
+                await _read(response, self._call("GET", key))
+            with to.open("xb") as file:
+                async for chunk in response.aiter_bytes(_CHUNK):
+                    file.write(chunk)
+
     async def _send(
         self,
         method: str,
@@ -173,6 +183,19 @@ class S3:
         headers: Mapping[str, str] | None = None,
         content: Content | None = None,
     ) -> httpx2.Response:
+        async with self._request(method, key, query=query, headers=headers, content=content) as response:
+            return await _read(response, self._call(method, key))
+
+    @asynccontextmanager
+    async def _request(
+        self,
+        method: str,
+        key: str,
+        *,
+        query: Mapping[str, str] | None = None,
+        headers: Mapping[str, str] | None = None,
+        content: Content | None = None,
+    ) -> AsyncIterator[httpx2.Response]:
         path = f"/{quote(self._bucket.name, safe='')}" + (f"/{quote(key, safe='/~')}" if key else "")
         params = "&".join(f"{quote(k, safe='~')}={quote(v, safe='~')}" for k, v in sorted((query or {}).items()))
         signed = {
@@ -185,15 +208,17 @@ class S3:
         if content is not None:
             sent["content-length"] = str(content.size)
         url = httpx2.URL(f"https://{self._bucket.address}{path}" + (f"?{params}" if params else ""))
-        call = f"{method} {self._bucket.name}/{key}"
         try:
             async with self._client.stream(
                 method, url, headers=sent, content=content.chunks() if content else None
             ) as response:
-                return await _read(response, call)
+                yield response
         except httpx2.HTTPError:
             # Without its cause, whose words may quote a header
-            raise S3Error(None, call=call) from None
+            raise S3Error(None, call=self._call(method, key)) from None
+
+    def _call(self, method: str, key: str) -> str:
+        return f"{method} {self._bucket.name}/{key}"
 
 
 async def _read(response: httpx2.Response, call: str) -> httpx2.Response:

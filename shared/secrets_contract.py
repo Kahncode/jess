@@ -230,6 +230,8 @@ class BucketView(Data):
     problem: CopyProblem | None
     # The request that failed and what the bucket answered, for Show work
     problem_detail: str | None
+    # The oldest moment the database can go back to with what is there; None: no full backup reached it yet
+    since: AwareDatetime | None
 
 
 class Cleanup(Data):

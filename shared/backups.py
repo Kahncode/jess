@@ -17,7 +17,7 @@ from pathlib import Path
 KEPT = 7
 # Where wal-g keeps the full backups. It writes a backup's sentinel last, so one without it is not whole
 _FULL_BACKUPS = "basebackups_005"
-_SENTINEL = "*_backup_stop_sentinel.json"
+_SENTINEL = "_backup_stop_sentinel.json"
 
 
 @contextmanager
@@ -53,12 +53,27 @@ def _to_disk(path: Path) -> None:
         os.close(fd)
 
 
+def full_backups(folder: Path) -> dict[str, datetime]:
+    """When each full backup of the database ended, by its name; empty when the folder can't be read."""
+    ended: dict[str, datetime] = {}
+    for ending in (folder / _FULL_BACKUPS).glob(f"*{_SENTINEL}"):
+        # One deleted meanwhile, or not wal-g's: not a backup to count on
+        if (at := finished_at(ending)) is not None:
+            ended[ending.name.removesuffix(_SENTINEL)] = at
+    return ended
+
+
 def last_full_backup(folder: Path) -> datetime | None:
     """When the newest full backup of the database ended; None when there is none, or the folder can't be read."""
-    ended: list[datetime] = []
-    for ending in (folder / _FULL_BACKUPS).glob(_SENTINEL):
-        # One deleted meanwhile, or not wal-g's: not a backup to count on
-        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-            finish = json.loads(ending.read_text(encoding="utf-8"))["FinishTime"]
-            ended.append(datetime.fromisoformat(finish))
-    return max(ended, default=None)
+    return max(full_backups(folder).values(), default=None)
+
+
+def finished_at(ending: Path) -> datetime | None:
+    with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+        return datetime.fromisoformat(json.loads(ending.read_text(encoding="utf-8"))["FinishTime"])
+    return None
+
+
+def is_full_backup(path: str) -> bool:
+    """Whether this path in `backups/` is the last file of a full backup of the database."""
+    return path.startswith(f"db/{_FULL_BACKUPS}/") and path.endswith(_SENTINEL)

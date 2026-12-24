@@ -181,6 +181,7 @@ def facts(card: dict[str, Any]) -> dict[str, str]:
 async def test_near_the_limit_a_yes_deletes_the_old_backups_and_nothing_goes_before_it(
     watch: Watch, migrated_database: ScratchDatabase
 ) -> None:
+    await watch.secrets.copy_to_bucket(watch.user_id)  # it notes how far back the bucket goes
     held = watch.bucket.paths
     assert await watch.look(4.4) == []
 
@@ -203,6 +204,8 @@ async def test_near_the_limit_a_yes_deletes_the_old_backups_and_nothing_goes_bef
 
     assert watch.bucket.paths == held - set(OLD)
     assert await watch.states() == ["done"]
+    # Going back is offered from the oldest full backup left, no longer from the one deleted
+    assert (await watch.secrets.bucket(watch.user_id)).since == (NOW - timedelta(days=40)).replace(microsecond=0)
     with pytest.raises(ChangedSinceError):
         await watch.undo(yes)
 

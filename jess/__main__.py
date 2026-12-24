@@ -7,8 +7,10 @@
 - `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
 - `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
-- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
-  (`jess_secrets.main`).
+- `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
+  (`jess.data_command`).
+- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|healthcheck]`: the `secrets`
+  container's process, which imports nothing of `jess` (`jess_secrets.main`).
 - `backups [run|now|install-wal-g]`: the `backups` container's process, which imports nothing of `jess` either
   (`jess_backups.main`).
 """
@@ -25,7 +27,16 @@ SECRETS_UMASK = 0o077
 # The database's backups are read through the group, and written by PostgreSQL's user alone
 BACKUPS_UMASK = 0o027
 _UMASKS = {"secrets": SECRETS_UMASK, "backups": BACKUPS_UMASK}
-SECRETS_ACTIONS = ("serve", "create-key", "recovery-kit", "rotate-key", "new-vault", "healthcheck")
+SECRETS_ACTIONS = (
+    "serve",
+    "create-key",
+    "recovery-kit",
+    "rotate-key",
+    "new-vault",
+    "expect-passkey",
+    "fetch",
+    "healthcheck",
+)
 
 
 def _api(*, reload: bool) -> None:
@@ -58,7 +69,7 @@ def _worker() -> None:
     run(run_worker(settings))
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m jess", description="Run a Jess process.")
     commands = parser.add_subparsers(dest="command", required=True)
     api = commands.add_parser("api", help="serve the API")
@@ -68,14 +79,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     healthcheck.add_argument("process", choices=["api", "worker"])
     commands.add_parser("routes", help="list the API's routes under /api as JSON, for the security self-check")
     commands.add_parser("setup-code", help="print a new setup code, which creates a passkey; it replaces the last one")
+    data = commands.add_parser("data", help="the data repository while Jess is stopped, for the host tools")
+    data.add_argument("action", choices=["save", "go-back", "return-to", "restore"])
+    data.add_argument("given", nargs="?", help="the time, the commit or the bundle")
     secrets = commands.add_parser("secrets", help="run the secrets container: its vault and its service")
     secrets.add_argument("action", nargs="?", default="serve", choices=SECRETS_ACTIONS)
     backups = commands.add_parser("backups", help="run the backups container: the database's nightly full backup")
     backups.add_argument("action", nargs="?", default="run", choices=["run", "now", "install-wal-g"])
     migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
     migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
+    return parser
 
-    args = parser.parse_args(argv)
+
+def main(argv: Sequence[str] | None = None) -> None:
+    args = _parser().parse_args(argv)
     os.umask(_UMASKS.get(args.command, UMASK))
     match args.command:
         case "api":
@@ -96,6 +113,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             from jess.settings import get_settings  # noqa: PLC0415
 
             sys.exit(print_setup_code(get_settings(), sys.stdout, sys.stderr))
+        case "data":
+            from jess.data_command import main as data_main  # noqa: PLC0415
+            from jess.settings import get_settings  # noqa: PLC0415
+
+            sys.exit(data_main(get_settings(), args.action, args.given, sys.stdout, sys.stderr))
         case "secrets":
             from jess_secrets.main import main as secrets_main  # noqa: PLC0415
 

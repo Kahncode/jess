@@ -5,11 +5,20 @@ From the YAML file `CONFIG_YAML_PATH` names, as for Jess (shared.core.config): j
 the image. None has a default that could open the vault to anyone.
 """
 
+from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, HttpUrl
 
 from shared.core.config import Section, Settings
+
+
+@dataclass(frozen=True)
+class RelyingParty:
+    """Jess's address, which passkeys are bound to: its host, and the whole of it."""
+
+    id: str
+    origin: str
 
 
 class VaultSettings(Section):
@@ -28,6 +37,18 @@ class ServiceSettings(Section):
     token_file: Path
 
 
+class WebSettings(Section):
+    # Jess's address, JESS_ADDRESS in config/.env, as for `jess` (jess/settings.py). None: nothing can be confirmed with
+    # a passkey, which is bound to it
+    address: HttpUrl | None = None
+
+    def relying_party(self) -> RelyingParty | None:
+        if self.address is None or self.address.host is None:
+            return None
+        return RelyingParty(id=self.address.host, origin=str(self.address).rstrip("/"))
+
+
 class SecretsSettings(Settings):
+    web: WebSettings = WebSettings()
     vault: VaultSettings
     service: ServiceSettings

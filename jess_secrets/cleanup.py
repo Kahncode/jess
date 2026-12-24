@@ -17,12 +17,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx2
+from fastapi import FastAPI
 from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.broker import NoAnswerError
 from jess_secrets.bucket import CONNECTION, SavedBucket, read_bucket
 from jess_secrets.errors import SecretNotFoundError, TooRecentError
-from jess_secrets.off_site import WAIT_SECONDS, problem_of, state_of
+from jess_secrets.off_site import WAIT_SECONDS, oldest_full, problem_of, state_of
 from jess_secrets.s3 import BACKUPS_PREFIX, S3, S3Error, Stored
 from jess_secrets.vault import Vault
 from shared.core.logging import get_logger
@@ -152,10 +153,11 @@ class Cleaner:
     async def _delete(self, saved: SavedBucket, before: datetime) -> CopyProblem | None:
         s3 = S3(saved.bucket, self._client)
         try:
-            going = old_backups(await s3.objects(BACKUPS_PREFIX), before)
+            there = {stored.key: stored for stored in await s3.objects(BACKUPS_PREFIX)}
+            going = old_backups(there.values(), before)
             # First what says a full backup is whole: cut short, no part of one passes for all of it
-            await self._delete_files(s3, saved, [file for backup in going for file in backup.ending])
-            await self._delete_files(s3, saved, [file for backup in going for file in backup.files])
+            await self._delete_files(s3, saved, there, [file for backup in going for file in backup.ending])
+            await self._delete_files(s3, saved, there, [file for backup in going for file in backup.files])
         except Exception as error:  # noqa: BLE001 - whatever stopped it, it must show
             problem = problem_of(error)
             why = str(error) if isinstance(error, S3Error) else type(error).__name__
@@ -164,13 +166,28 @@ class Cleaner:
         get_logger().info("Deleted old backups in the bucket", backups=len(going))
         return None
 
-    async def _delete_files(self, s3: S3, saved: SavedBucket, files: list[Stored]) -> None:
+    async def _delete_files(self, s3: S3, saved: SavedBucket, there: dict[str, Stored], files: list[Stored]) -> None:
+        """`there`: what the bucket holds, without each file once it is deleted."""
         state = state_of(self._vault, saved)
         for start in range(0, len(files), _AT_ONCE):
             batch = files[start : start + _AT_ONCE]
             ended = await asyncio.gather(*(s3.delete(file.key) for file in batch), return_exceptions=True)
-            freed = sum(file.size for file, error in zip(batch, ended, strict=True) if error is None)
-            await run_in_threadpool(state.freed, freed)
+            gone = [there.pop(file.key) for file, error in zip(batch, ended, strict=True) if error is None]
+            # Going back to a time must not be offered from a full backup that is gone
+            since = oldest_full(there.values()) if oldest_full(gone) else None
+            await run_in_threadpool(state.freed, sum(file.size for file in gone), since)
             for error in ended:
                 if error is not None:
                     raise error
+
+
+def add_cleanup(app: FastAPI, cleaner: Cleaner) -> None:
+    @app.post("/bucket/old")
+    async def old(body: Cleanup) -> OldBackups:
+        """How many backups a cleanup would delete, and what that frees. It deletes nothing."""
+        return await cleaner.look(body)
+
+    @app.post("/bucket/cleanup")
+    async def delete(body: Cleanup) -> CleanupView:
+        """Delete them. The answer comes at the end, or sooner when it takes long: asked again, it says how it went."""
+        return await cleaner.delete(body)

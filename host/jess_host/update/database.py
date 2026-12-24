@@ -19,11 +19,11 @@ DATABASE = "jess"
 MARKER = "alembic_version"
 
 
-def _exec(root: Path, *argv: str) -> list[str]:
+def postgres_exec(root: Path, *argv: str) -> list[str]:
     return list(compose(root, "exec", "--no-TTY", "--user", "postgres", "postgres", *argv))
 
 
-def _run(argv: Sequence[str], *, stdin: Path | None = None, stdout: Path | None = None) -> str:
+def run_command(argv: Sequence[str], *, stdin: Path | None = None, stdout: Path | None = None) -> str:
     """Run a command with a file as its input or output. Return its output otherwise; raise why it failed."""
     try:
         with contextlib.ExitStack() as files:
@@ -49,12 +49,12 @@ def _name(argv: Sequence[str]) -> str:
 def dump(root: Path, path: Path) -> None:
     """With --create: the database's own owner and grants (CONNECT for the app account only) come back with it."""
     path.touch(mode=0o600)
-    _run(_exec(root, "pg_dump", "--format", "custom", "--create", "--dbname", DATABASE), stdout=path)
+    run_command(postgres_exec(root, "pg_dump", "--format", "custom", "--create", "--dbname", DATABASE), stdout=path)
 
 
 def check(root: Path, path: Path) -> None:
     """The dump reads back: pg_restore lists its contents, Jess's tables among them."""
-    listing = _run(_exec(root, "pg_restore", "--list"), stdin=path)
+    listing = run_command(postgres_exec(root, "pg_restore", "--list"), stdin=path)
     if MARKER not in listing:
         msg = "pg_restore reads the dump, but Jess's tables aren't in it"
         raise UpdateError(msg)
@@ -67,5 +67,9 @@ def restore(root: Path, path: Path) -> None:
     Safe to run again after a failure: the database is dropped first each time.
     """
     drop = f"DROP DATABASE IF EXISTS {DATABASE} WITH (FORCE)"
-    _run(_exec(root, "psql", "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", "postgres", "--command", drop))
-    _run(_exec(root, "pg_restore", "--create", "--exit-on-error", "--dbname", "postgres"), stdin=path)
+    run_command(
+        postgres_exec(
+            root, "psql", "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", "postgres", "--command", drop
+        )
+    )
+    run_command(postgres_exec(root, "pg_restore", "--create", "--exit-on-error", "--dbname", "postgres"), stdin=path)

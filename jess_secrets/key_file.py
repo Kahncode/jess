@@ -63,11 +63,20 @@ def _check(path: Path, info: os.stat_result, owner: int) -> None:
 
 def _decode(path: Path, content: bytes) -> bytes:
     try:
-        key = base64.b64decode(content.strip(), validate=True)
+        return key_of(content)
+    except KeyFileError:
+        msg = f"{path} doesn't hold a vault key: {KEY_BYTES} bytes in base64"
+        raise KeyFileError(msg) from None
+
+
+def key_of(text: bytes) -> bytes:
+    """The key as the key file and the recovery kit write it. Raises when it isn't one, without saying what it was."""
+    try:
+        key = base64.b64decode(text.strip(), validate=True)
     except binascii.Error, ValueError:
         key = b""
     if len(key) != KEY_BYTES:
-        msg = f"{path} doesn't hold a vault key: {KEY_BYTES} bytes in base64"
+        msg = f"Not a vault key: {KEY_BYTES} bytes in base64"
         raise KeyFileError(msg)
     return key
 

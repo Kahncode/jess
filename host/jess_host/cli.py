@@ -29,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--project", default=DEFAULT_PROJECT, help="the Compose project's name (default: %(default)s)")
     _add_install(commands)
     _add_update(commands)
+    _add_going_back(commands)
     _add_layout(commands)
     setup_code = commands.add_parser(
         "setup-code",
@@ -70,6 +71,18 @@ def _add_vault(commands: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         command.add_argument(
             "--root", type=Path, default=Path(DEFAULT_ROOT), help="Jess's folder (default: %(default)s)"
         )
+
+
+def _add_going_back(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    going_back = commands.add_parser(
+        "go-back",
+        help="carry out the going back, or its undoing, that you confirmed in Jess's settings",
+        description="Take Jess back to the time you picked and confirmed with your passkey in its settings, under "
+        "Backups, or undo it. systemd runs this once you confirm. By hand, it finishes one that was interrupted.",
+    )
+    going_back.add_argument(
+        "--root", type=Path, default=Path(DEFAULT_ROOT), help="Jess's folder (default: %(default)s)"
+    )
 
 
 def _add_layout(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -118,22 +131,36 @@ def _add_install(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
         description="Review this server, offer to fix each gap (nothing changes without your yes), then install and "
         "start Jess, served over HTTPS on your tailnet only. Safe to run again: it fixes what differs.",
     )
-    install.add_argument(
+    install.add_argument("--dry-run", action="store_true", help="list what would change, and change nothing")
+    restore = commands.add_parser(
+        "restore",
+        help="bring Jess back on a new server, from your bucket, with your recovery kit",
+        description="Review this server and install Jess as `jess install` does, then bring back the last backups in "
+        "your bucket: the database, the vault and your files. It asks for your recovery kit, and refuses where Jess "
+        "is already. Turn the old server off first.",
+    )
+    # Never the kit itself: an argument is visible to every user of the server
+    restore.add_argument("--kit", type=Path, help="the file with the recovery kit, instead of pasting it")
+    for command in (install, restore):
+        _add_server(command)
+
+
+def _add_server(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
         "--release", help="the version to install, such as 0.2.0 (default: the release uvx installed this command from)"
     )
-    install.add_argument("--root", type=Path, default=Path(DEFAULT_ROOT), help="Jess's folder (default: %(default)s)")
-    install.add_argument(
+    command.add_argument("--root", type=Path, default=Path(DEFAULT_ROOT), help="Jess's folder (default: %(default)s)")
+    command.add_argument(
         "--image",
         default=IMAGE,
         help="the image's repository (default: %(default)s); a mirror's images must still be signed by the release workflow",
     )
-    install.add_argument("--dry-run", action="store_true", help="list what would change, and change nothing")
-    install.add_argument(
+    command.add_argument(
         "--yes", action="store_true", help="answer yes to every question, except closing SSH to the internet"
     )
-    install.add_argument("--decline-fixes", action="store_true", help="answer no to every fix the review offers")
+    command.add_argument("--decline-fixes", action="store_true", help="answer no to every fix the review offers")
     # Never the key itself: an argument is visible to every user of the server
-    install.add_argument(
+    command.add_argument(
         "--auth-key-file", type=Path, help="sign in to Tailscale with the auth key in this file, instead of asking"
     )
 
@@ -154,8 +181,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return setup_code(args.root, sys.stdout, sys.stderr)
     named = {
         "install": _install,
+        "restore": _install,
         "update": _update,
         "status": _update,
+        "go-back": _go_back,
         "recovery-kit": _vault,
         "rotate-key": _vault,
         "new-vault": _vault,
@@ -175,6 +204,12 @@ def _update(args: argparse.Namespace) -> int:
 
     how = How.CHECK if args.check else How.SCHEDULED if args.scheduled else How.BY_HAND
     return run_update(args.root, retry_rollback=args.rollback, out=sys.stdout, how=how)
+
+
+def _go_back(args: argparse.Namespace) -> int:
+    from jess_host.go_back.command import run_go_back  # noqa: PLC0415
+
+    return run_go_back(args.root, sys.stdout)
 
 
 def _vault(args: argparse.Namespace) -> int:
@@ -211,13 +246,13 @@ def _install(args: argparse.Namespace) -> int:
 
     version = args.release or release_from_package()
     if version is None:
-        sys.stderr.write("jess install: error: name the release to install, such as --release 0.2.0\n")
+        sys.stderr.write(f"jess {args.command}: error: name the release to install, such as --release 0.2.0\n")
         return 2
     options = Options(
         root=args.root,
         version=version,
         repository=args.image,
-        dry_run=args.dry_run,
+        dry_run=args.command == "install" and args.dry_run,
         decline_fixes=args.decline_fixes,
         auth_key_file=args.auth_key_file,
     )
@@ -228,4 +263,9 @@ def _install(args: argparse.Namespace) -> int:
         verify=lambda repository, digest: verify_image(digest, image=repository),
         out=sys.stdout,
     )
-    return install(session)
+    if args.command == "install":
+        return install(session)
+    from jess_host.restore.flow import restore  # noqa: PLC0415
+    from jess_host.restore.system import NewServer, read_kit  # noqa: PLC0415
+
+    return restore(session, NewServer(args.root), lambda: read_kit(args.kit, sys.stdout))

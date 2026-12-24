@@ -12,8 +12,23 @@ from uuid import UUID
 import httpx2
 from pydantic import AwareDatetime, TypeAdapter
 
-from jess.commands.layer import CommandError, NotFoundError
+from jess.commands.layer import CommandError
+from jess.commands.secrets.refusals import (
+    BucketRefusedError,
+    FieldClosedError,
+    HeartbeatRefusedError,
+    InvalidValueError,
+    NoAnswerError,
+    NoConfirmingPasskeyError,
+    PasskeyRefusedError,
+    SecretNotFoundError,
+    SecretsUnavailableError,
+    VaultCannotOpenError,
+    VaultNotBackedUpError,
+    WrongCodeError,
+)
 from jess.settings import SecretsSettings
+from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.core.logging import forward_request_id
 from shared.heartbeat_contract import HeartbeatTest, HeartbeatView
 from shared.secrets_contract import (
@@ -48,95 +63,6 @@ _HELD: TypeAdapter[list[Held]] = TypeAdapter(list[Held])
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
-class SecretsUnavailableError(CommandError):
-    status = 503
-    code = "secrets_unavailable"
-
-    def __init__(self) -> None:
-        super().__init__("The vault doesn't answer, so nothing was saved or changed")
-
-
-class VaultCannotOpenError(CommandError):
-    status = 503
-    code = "vault_cannot_open"
-
-    def __init__(self) -> None:
-        super().__init__("The vault can't be opened, so nothing was saved or changed")
-
-
-class VaultNotBackedUpError(CommandError):
-    status = 503
-    code = "not_backed_up"
-
-    def __init__(self) -> None:
-        super().__init__("The vault's snapshot could not be written: its last ones are still there")
-
-
-class SecretNotFoundError(NotFoundError):
-    def __init__(self) -> None:
-        super().__init__("No such secret")
-
-
-class FieldClosedError(CommandError):
-    status = 410
-    code = "field_closed"
-
-    def __init__(self) -> None:
-        super().__init__("This field took a value already, or waited too long: open another")
-
-
-class InvalidValueError(CommandError):
-    status = 422
-    code = "invalid_value"
-
-    def __init__(self) -> None:
-        super().__init__("This isn't a key I can save: it is empty, too long or not text")
-
-
-class WrongCodeError(CommandError):
-    status = 422
-    code = "wrong_code"
-
-    def __init__(self) -> None:
-        super().__init__("This isn't the check code of the current recovery kit")
-
-
-class BucketRefusedError(CommandError):
-    """The backup bucket failed its test (tech §2.8): what each check found is in `test`, and nothing was saved."""
-
-    status = 422
-    code = "bucket_refused"
-
-    def __init__(self, test: BucketTest) -> None:
-        super().__init__("The bucket failed its test, so it wasn't saved")
-        self.test = test
-
-    def details(self) -> dict[str, Any]:
-        return {"test": self.test.model_dump(mode="json")}
-
-
-class HeartbeatRefusedError(CommandError):
-    """A test ping to the heartbeat service didn't arrive (tech §1.15): `test` says which, and nothing was saved."""
-
-    status = 422
-    code = "heartbeat_refused"
-
-    def __init__(self, test: HeartbeatTest) -> None:
-        super().__init__("A test ping didn't arrive, so the addresses weren't saved")
-        self.test = test
-
-    def details(self) -> dict[str, Any]:
-        return {"test": self.test.model_dump(mode="json")}
-
-
-class NoAnswerError(CommandError):
-    status = 502
-    code = "no_answer"
-
-    def __init__(self) -> None:
-        super().__init__("The service this key is for didn't answer")
-
-
 class SecretsClient:
     _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
         "vault_cannot_open": VaultCannotOpenError,
@@ -146,6 +72,8 @@ class SecretsClient:
         "invalid_value": InvalidValueError,
         "wrong_code": WrongCodeError,
         "no_answer": NoAnswerError,
+        "no_confirming_passkey": NoConfirmingPasskeyError,
+        "passkey_refused": PasskeyRefusedError,
     }
 
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
@@ -245,6 +173,19 @@ class SecretsClient:
         """Mark the current version saved, if this is its code."""
         body = CheckCode(check_code=check_code).model_dump_json()
         return RecoveryKit.model_validate_json(await self._call("POST", "/recovery-kit/check", body=body))
+
+    async def trust_passkey(self, new: NewPasskey) -> bool:
+        """Report a passkey just created. Whether it may confirm going back: only one the server asked for (D76)."""
+        answer = await self._call("POST", "/passkeys", body=new.model_dump_json())
+        return Trusted.model_validate_json(answer).trusted
+
+    async def ask_approval(self, asked: AskApproval) -> Question:
+        return Question.model_validate_json(await self._call("POST", "/approvals", body=asked.model_dump_json()))
+
+    async def answer_approval(self, question_id: UUID, credential: dict[str, Any]) -> None:
+        """Pass the browser's answer on. Once `secrets` takes it, the host updater carries the change out."""
+        body = PasskeyAnswer(credential=credential).model_dump_json()
+        await self._call("POST", f"/approvals/{question_id}", body=body)
 
     async def _call(
         self,

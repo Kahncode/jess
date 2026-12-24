@@ -4,6 +4,13 @@ For CI's `install` job: a browser with a virtual authenticator, against the inst
 
     python -m tests.host.passkey_client setup <code> <state.json>   # create a passkey with the installer's code
     python -m tests.host.passkey_client sign-in <state.json>        # sign in with it
+    python -m tests.host.passkey_client bucket <state.json> <address>   # save the fake bucket (tests.host.fake_s3)
+    python -m tests.host.passkey_client nightly <state.json>            # start the nightly backup of the files and the vault
+    python -m tests.host.passkey_client copy <state.json>               # copy what changed to the bucket
+    python -m tests.host.passkey_client go-back <state.json> <time>     # go back to a time, confirmed with it
+    python -m tests.host.passkey_client undo <state.json>               # undo that, confirmed with it
+
+All but `nightly` wait until it is done.
 
 Jess's address is `--address` (the browser's origin), the API `--api`. The passkey's private key stays in the state
 file, a temporary file of the job. Exit code 0 when the API signed in, 1 otherwise.
@@ -11,13 +18,18 @@ file, a temporary file of the job. Exit code 0 when the API signed in, 1 otherwi
 
 import argparse
 import sys
+import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from httpx2 import Client
+from httpx2 import Client, HTTPError
 
 from tests.authenticator import Authenticator
+from tests.fake_bucket import BUCKET
+
+_WITHIN_SECONDS = 600
 
 
 def _headers(address: str) -> dict[str, str]:
@@ -50,6 +62,61 @@ def sign_in(client: Client, address: str, state: Path) -> None:
     credential = authenticator.get(ceremony["options"], address)
     _post(client, address, "/api/sign-in", {"challenge_id": ceremony["challenge_id"], "credential": credential})
     state.write_text(authenticator.to_json(), encoding="utf-8")
+    # Over HTTP, on the server itself: a browser's client would keep a Secure cookie to itself
+    client.headers["Cookie"] = "; ".join(f"{cookie.name}={cookie.value}" for cookie in client.cookies.jar)
+
+
+def _wait_for_backups(client: Client, is_done: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
+    until = time.monotonic() + _WITHIN_SECONDS
+    while time.monotonic() < until:
+        try:
+            response = client.get("/api/backups")
+            if response.is_success and is_done(backups := response.json()):
+                return backups
+        except HTTPError:
+            pass  # Jess stops while it goes back
+        time.sleep(1)
+    msg = f"not done within {_WITHIN_SECONDS} seconds"
+    raise TimeoutError(msg)
+
+
+def save_bucket(client: Client, address: str, bucket: str) -> None:
+    opened = _post(client, address, "/api/backups/bucket/fields", {})
+    value = BUCKET.model_copy(update={"address": bucket}).model_dump_json().encode()
+    headers = {**_headers(address), "Content-Type": "application/octet-stream"}
+    client.post(opened["path"], content=value, headers=headers).raise_for_status()
+    _wait_for_backups(client, lambda backups: backups["bucket"]["copied_at"] and not backups["bucket"]["copying"])
+
+
+def run_now(client: Client, address: str, routine: str) -> None:
+    _post(client, address, f"/api/automations/routines/{routine}/run-now", {})
+
+
+def copy(client: Client, address: str) -> None:
+    before = client.get("/api/backups").raise_for_status().json()["bucket"]["copied_at"]
+    run_now(client, address, "backups.off_site")
+    _wait_for_backups(
+        client, lambda backups: backups["bucket"]["copied_at"] != before and not backups["bucket"]["copying"]
+    )
+
+
+def go_back(client: Client, address: str, state: Path, at: str | None) -> None:
+    """To a time, or with none, undo the last one."""
+    if at is None:
+        undo = client.get("/api/backups").raise_for_status().json()["going_back"]["undo"]
+        change = {"action": "undo", "undoes": undo["id"]}
+    else:
+        change = {"action": "go_back", "at": at}
+    question = _post(client, address, "/api/backups/going-back", change)["value"]
+    authenticator = Authenticator.from_json(state.read_text(encoding="utf-8"))
+    credential = authenticator.get(question["options"], address)
+    state.write_text(authenticator.to_json(), encoding="utf-8")
+    _post(client, address, f"/api/backups/going-back/{question['id']}", {"credential": credential})
+    done = _wait_for_backups(client, lambda backups: (backups["going_back"]["last"] or {}).get("id") == question["id"])
+    last = done["going_back"]["last"]
+    print(f"Going back: {last['outcome']}, {last['reason']}")
+    if last["outcome"] != "done":
+        raise ValueError(last["reason"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,13 +129,29 @@ def main(argv: list[str] | None = None) -> int:
     set_up.add_argument("state", type=Path)
     signing_in = commands.add_parser("sign-in")
     signing_in.add_argument("state", type=Path)
+    saving = commands.add_parser("bucket")
+    saving.add_argument("state", type=Path)
+    saving.add_argument("bucket", help="the host and port of its S3 API")
+    going_back = commands.add_parser("go-back")
+    going_back.add_argument("state", type=Path)
+    going_back.add_argument("at")
+    for name in ("undo", "nightly", "copy"):
+        commands.add_parser(name).add_argument("state", type=Path)
     args = parser.parse_args(argv)
-    with Client(base_url=args.api) as client:
+    with Client(base_url=args.api, timeout=60) as client:
         try:
             if args.command == "setup":
                 setup(client, args.address, args.code, args.state)
-            else:
-                sign_in(client, args.address, args.state)
+                return 0
+            sign_in(client, args.address, args.state)
+            if args.command == "bucket":
+                save_bucket(client, args.address, args.bucket)
+            elif args.command == "nightly":
+                run_now(client, args.address, "backups.nightly")
+            elif args.command == "copy":
+                copy(client, args.address)
+            elif args.command in {"go-back", "undo"}:
+                go_back(client, args.address, args.state, getattr(args, "at", None))
         except Exception as error:  # noqa: BLE001 - any failure is the job's failure, said once
             print(f"Refused: {error}", file=sys.stderr)
             return 1

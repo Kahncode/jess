@@ -138,6 +138,13 @@ export async function signInWithPasskey(otherDevice = false): Promise<SignInResu
   }
 }
 
+/** Your passkey's answer to a question the API passed on, as JSON: null when none was given. */
+export async function passkeyAnswer(options: Json): Promise<Json | null> {
+  const publicKey = requestOptions(options);
+  const credential = await askDevice(() => navigator.credentials.get({ publicKey }));
+  return credential && credentialJson(credential);
+}
+
 const SETUP_ERRORS: Record<string, SetupResult> = {
   setup_code_refused: "code-refused",
   setup_code_locked: "code-locked",

@@ -16,7 +16,7 @@ import contextlib
 import os
 import sqlite3
 import stat
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -28,8 +28,9 @@ from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.bucket import CONNECTION, SavedBucket, read_bucket
 from jess_secrets.off_site_state import State
-from jess_secrets.s3 import BACKUPS_PREFIX, S3, Content, S3Error
+from jess_secrets.s3 import BACKUPS_PREFIX, S3, Content, S3Error, Stored
 from jess_secrets.vault import Vault
+from shared.backups import finished_at, is_full_backup
 from shared.core.logging import get_logger
 from shared.secrets_contract import BucketView, CopyProblem
 
@@ -82,6 +83,7 @@ class OffSite:
             size_bytes=progress.size or 0,
             copying=self._copying is not None and not self._copying.done(),
             problem=progress.problem,
+            since=progress.since,
             problem_detail=progress.detail,
         )
 
@@ -117,7 +119,8 @@ class OffSite:
             )
             s3 = S3(saved.bucket, self._client)
             if (await run_in_threadpool(state.read)).size is None:
-                await run_in_threadpool(state.set_size, sum(stored.size for stored in await s3.objects(BACKUPS_PREFIX)))
+                there = await s3.objects(BACKUPS_PREFIX)
+                await run_in_threadpool(state.found, sum(each.size for each in there), oldest_full(there))
             for file in changed:
                 await self._send(s3, state, file)
         gone = {path for path in known if not (self._backups / path).exists()}
@@ -142,6 +145,14 @@ class OffSite:
         if there is None:
             await s3.put(key, content)
         await run_in_threadpool(state.add, file.path, file.size, file.changed, sent=there is None)
+        if is_full_backup(file.path) and (ended := await run_in_threadpool(finished_at, path)):
+            await run_in_threadpool(state.reaches, ended)
+
+
+def oldest_full(there: Iterable[Stored]) -> datetime | None:
+    """When the first full backup there reached the bucket, a little after it ended."""
+    stored = [each.stored_at for each in there if is_full_backup(each.key.removeprefix(BACKUPS_PREFIX))]
+    return min(stored, default=None)
 
 
 def state_of(vault: Vault, saved: SavedBucket) -> State:

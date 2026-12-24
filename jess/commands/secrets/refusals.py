@@ -1,0 +1,111 @@
+"""What `secrets` refuses or can't do, as errors with a code the app knows (`jess.commands.secrets.client`)."""
+
+from typing import Any
+
+from jess.commands.layer import CommandError, NotFoundError
+from shared.heartbeat_contract import HeartbeatTest
+from shared.secrets_contract import BucketTest
+
+
+class SecretsUnavailableError(CommandError):
+    status = 503
+    code = "secrets_unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("The vault doesn't answer, so nothing was saved or changed")
+
+
+class VaultCannotOpenError(CommandError):
+    status = 503
+    code = "vault_cannot_open"
+
+    def __init__(self) -> None:
+        super().__init__("The vault can't be opened, so nothing was saved or changed")
+
+
+class VaultNotBackedUpError(CommandError):
+    status = 503
+    code = "not_backed_up"
+
+    def __init__(self) -> None:
+        super().__init__("The vault's snapshot could not be written: its last ones are still there")
+
+
+class SecretNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("No such secret")
+
+
+class FieldClosedError(CommandError):
+    status = 410
+    code = "field_closed"
+
+    def __init__(self) -> None:
+        super().__init__("This field took a value already, or waited too long: open another")
+
+
+class InvalidValueError(CommandError):
+    status = 422
+    code = "invalid_value"
+
+    def __init__(self) -> None:
+        super().__init__("This isn't a key I can save: it is empty, too long or not text")
+
+
+class WrongCodeError(CommandError):
+    status = 422
+    code = "wrong_code"
+
+    def __init__(self) -> None:
+        super().__init__("This isn't the check code of the current recovery kit")
+
+
+class BucketRefusedError(CommandError):
+    """The backup bucket failed its test (tech §2.8): what each check found is in `test`, and nothing was saved."""
+
+    status = 422
+    code = "bucket_refused"
+
+    def __init__(self, test: BucketTest) -> None:
+        super().__init__("The bucket failed its test, so it wasn't saved")
+        self.test = test
+
+    def details(self) -> dict[str, Any]:
+        return {"test": self.test.model_dump(mode="json")}
+
+
+class HeartbeatRefusedError(CommandError):
+    """A test ping to the heartbeat service didn't arrive (tech §1.15): `test` says which, and nothing was saved."""
+
+    status = 422
+    code = "heartbeat_refused"
+
+    def __init__(self, test: HeartbeatTest) -> None:
+        super().__init__("A test ping didn't arrive, so the addresses weren't saved")
+        self.test = test
+
+    def details(self) -> dict[str, Any]:
+        return {"test": self.test.model_dump(mode="json")}
+
+
+class NoConfirmingPasskeyError(CommandError):
+    code = "no_confirming_passkey"
+
+    def __init__(self) -> None:
+        super().__init__("None of your passkeys can confirm this: run `sudo jess setup-code` to create one that can")
+
+
+class PasskeyRefusedError(CommandError):
+    status = 403
+    code = "passkey_refused"
+
+    def __init__(self) -> None:
+        super().__init__("The passkey's answer was refused, so nothing changed: try again")
+
+
+class NoAnswerError(CommandError):
+    status = 502
+    code = "no_answer"
+
+    def __init__(self) -> None:
+        super().__init__("The service this key is for didn't answer")

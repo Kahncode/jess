@@ -162,12 +162,12 @@ class Store:
         return from_json(text)
 
     def save(self, state: State) -> None:
-        _write(self.path, to_json(state), 0o600, None)
+        write_file(self.path, to_json(state), 0o600, None)
         # Readable by the jess group: the owner
-        _write(self.status_path, status(state), 0o640, self.status_group)
+        write_file(self.status_path, status(state), 0o640, self.status_group)
 
 
-def _write(path: Path, content: str, mode: int, group: int | None) -> None:
+def write_file(path: Path, content: str, mode: int, group: int | None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
