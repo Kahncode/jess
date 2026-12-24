@@ -82,16 +82,35 @@ async def test_an_event_changed_since_it_was_read_is_neither_changed_nor_deleted
         assert (failed.value.reason, failed.value.left) == (Reason.CHANGED, ())
     assert ready.google.writes == []
 
-    # Changed between the reading and the write: Google's own check, or the broker's, stops it
-    def meanwhile(number: int) -> None:
-        if number == 1:
-            ready.google.edit(ready.jess, second, summary="Mine now")
 
-    ready.google.after = meanwhile
+@pytest.mark.parametrize("change", ["edited", "deleted"])
+@pytest.mark.parametrize("to", [content("Later", 15), None], ids=["changing", "deleting"])
+async def test_an_event_changed_between_the_reading_and_the_write_stays_as_you_left_it(
+    ready: Desk, change: str, to: EventContent | None
+) -> None:
+    first, second = new_event_id(), new_event_id()
+    await ready.write((first, content("Outline")), (second, content("Review", 11)))
+    _change_after_the_next_write(ready, second, change)
+
     with pytest.raises(CalendarWriteFailedError) as failed:
-        await ready.write((first, content("Moved", 16)), (second, None))
-    assert failed.value.reason is Reason.CHANGED
-    assert ready.says(ready.jess) == {first: "Outline", second: "Mine now"}
+        await ready.write((first, content("Moved", 16)), (second, to))
+
+    # Jess never wrote it, so it isn't taken back, nor named as left
+    assert (failed.value.reason, failed.value.left) == (Reason.CHANGED, ())
+    assert ready.says(ready.jess) == {first: "Outline"} | ({second: "Mine now"} if change == "edited" else {})
+
+
+def _change_after_the_next_write(desk: Desk, event_id: str, change: str) -> None:
+    """You change the event at Google while Jess writes another one."""
+    desk.google.writes.clear()
+
+    def meanwhile(number: int) -> None:
+        if number == 1 and change == "edited":
+            desk.google.edit(desk.jess, event_id, summary="Mine now")
+        elif number == 1:
+            desk.google.remove(desk.jess, event_id)
+
+    desk.google.after = meanwhile
 
 
 async def _with_etag(desk: Desk, event_id: str, to: EventContent | None, etag: str) -> None:
@@ -217,3 +236,27 @@ async def test_undo_is_refused_once_the_event_changed_and_changes_nothing(ready:
     assert (refused.status_code, refused.json()["error"]) == (409, "changed_since")
     assert ready.says(ready.jess) == before
     assert {row.google_event_id for row in await ready.rows(PlannedBlock)} == {first, second}
+
+
+@pytest.mark.parametrize("change", ["edited", "deleted"])
+async def test_undo_is_refused_when_an_event_changes_while_it_runs(ready: Desk, change: str) -> None:
+    first, second = new_event_id(), new_event_id()
+    planned = await ready.write((first, content("Outline")), (second, content("Review", 11)))
+    # The last one is put back first
+    _change_after_the_next_write(ready, first, change)
+
+    refused = await ready.undo(planned)
+
+    assert (refused.status_code, refused.json()["error"]) == (409, "changed_since")
+    assert ready.says(ready.jess) == {second: "Review"} | ({first: "Mine now"} if change == "edited" else {})
+
+
+async def test_an_event_you_made_in_the_jess_calendar_is_put_back_without_an_item(ready: Desk) -> None:
+    times = {"start": {"dateTime": "2027-01-04T09:00:00Z"}, "end": {"dateTime": "2027-01-04T10:00:00Z"}}
+    ready.google.events.put(ready.jess, {"id": "yours", "etag": '"1"', "summary": "Read"} | times)
+
+    changed = await ready.write(("yours", content("Read, part 2", 14)))
+
+    assert (await ready.undo(changed)).status_code == 200
+    kept = ready.google.events.kept[ready.jess]["yours"]
+    assert (kept["summary"], kept["extendedProperties"], kept["start"]) == ("Read", {"private": {}}, times["start"])

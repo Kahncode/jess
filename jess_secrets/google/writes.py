@@ -4,7 +4,7 @@ The only writes the broker sends with a Google token (tech §5.1, D39), checked 
 - a new calendar, with this instance's marker;
 - any event of the Jess calendar (`jess_secrets.google.jess_calendar`);
 - on the account's main calendar, named `primary`, an event Jess created: a new one that carries its item's id, or one
-  that Google says carries it.
+  that Google says carries it, and keeps one.
 
 None touches guests, and each says that nobody is emailed, since Google's default is to email them. A change or a deletion
 names the version it is of (`If-Match`): the event is read first, and that very version must have no guest.
@@ -59,6 +59,15 @@ class _Properties(Data):
     private: _Private
 
 
+class _ChangedPrivate(Data):
+    # None takes it off
+    item: Annotated[UUID | None, Field(alias=JESS_PROPERTY)]
+
+
+class _ChangedProperties(Data):
+    private: _ChangedPrivate
+
+
 class _Change(Data):
     """Every field Jess may write. No guest, meeting room, attachment, colour or repetition."""
 
@@ -70,7 +79,12 @@ class _Change(Data):
     transparency: Literal["opaque", "transparent"] = "opaque"
     # Brings a deleted one back
     status: Literal["confirmed"] = "confirmed"
-    extendedProperties: _Properties | None = None  # noqa: N815
+    extendedProperties: _ChangedProperties | None = None  # noqa: N815
+
+    @property
+    def takes_item_off(self) -> bool:
+        given = self.extendedProperties
+        return "extendedProperties" in self.model_fields_set and (given is None or given.private.item is None)
 
 
 class _NewEvent(_Change):
@@ -109,6 +123,8 @@ class Write:
     event_id: str | None
     etag: str | None
     body: bytes
+    # The event is no longer marked as one Jess made for an item: in the Jess calendar only
+    takes_item_off: bool = False
 
     @property
     def headers(self) -> dict[str, str]:
@@ -141,7 +157,8 @@ def write_of(method: str, url: httpx2.URL, headers: Mapping[str, str], body: byt
     versioned = etag is not None and _ETAG.fullmatch(etag) is not None
     if versioned and _EVENT.allows(url) and query == _NOBODY_EMAILED:
         if method == "PATCH":
-            return Write(parts[3], parts[5], etag, _written(_checked(_Change, body)))
+            change = _checked(_Change, body)
+            return Write(parts[3], parts[5], etag, _written(change), change.takes_item_off)
         if method == "DELETE" and not body:
             return Write(parts[3], parts[5], etag, b"")
     raise RefusedAddressError
@@ -171,7 +188,7 @@ class WriteRules:
         if write.calendar_id is None:
             return None
         main = write.calendar_id == MAIN
-        if not main and not await self._is_jess_calendar(write.calendar_id, user, ask):
+        if write.takes_item_off if main else not await self._is_jess_calendar(write.calendar_id, user, ask):
             raise RefusedAddressError
         if write.event_id is None:
             return None

@@ -57,8 +57,10 @@ async def write_events[T](  # noqa: PLR0913 - what a command's run takes, and th
 
 @dataclass
 class _Progress:
-    """What was tried so far, with each event's version after it: None while unknown."""
+    """What may have been written so far, with each event's version after it: None while unknown."""
 
+    # The event being written, or the last one
+    event_id: str | None = None
     tried: list[tuple[Noted, str | None]] = field(default_factory=list)
 
 
@@ -79,9 +81,7 @@ async def carry_out[T](
     progress = _Progress()
     try:
         for write, kept in ready:
-            progress.tried.append((write, None))
-            after = await providers.bring(write.calendar, write.event_id, kept, write.after)
-            progress.tried[-1] = (write, after.etag if after else None)
+            await _write(providers, write, kept, progress)
         change_set_id, value = await finish()
         await journal.close_done(session, change_set_id, {write.id: etag for write, etag in progress.tried})
     except Exception as error:
@@ -90,6 +90,19 @@ async def carry_out[T](
             raise CalendarWriteFailedError(error, _stopped_at(error, progress), left) from error
         raise
     return value
+
+
+async def _write(providers: Providers, write: Noted, kept: KeptEvent | None, progress: _Progress) -> None:
+    progress.event_id = write.event_id
+    progress.tried.append((write, None))
+    try:
+        unanswered = await providers.send(write.calendar, write.event_id, kept, write.after)
+    except ProviderError, WriteError:
+        # Refused, so it wasn't made: whatever the event says now is yours, never to be taken back
+        progress.tried.pop()
+        raise
+    after = await providers.read_back(write.calendar, write.event_id, write.after, unanswered)
+    progress.tried[-1] = (write, after.etag if after else None)
 
 
 async def _read_first(
@@ -110,7 +123,7 @@ async def _read_first(
 
 def _stopped_at(error: Exception, progress: _Progress) -> str | None:
     """The event being written when it failed: none when all were, and recording them failed."""
-    return progress.tried[-1][0].event_id if progress.tried and isinstance(error, ProviderError | WriteError) else None
+    return progress.event_id if isinstance(error, ProviderError | WriteError) else None
 
 
 async def _take_back(

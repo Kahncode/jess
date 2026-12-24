@@ -100,6 +100,11 @@ class FakeWrites:
         changed = json.loads(request.content)
         for when in ("start", "end"):
             changed[when] = {name: value for name, value in changed[when].items() if value is not None}
+        if (properties := changed.get("extendedProperties")) is not None:
+            # Merged one by one, and removed by a null
+            private = kept.get("extendedProperties", {}).get("private", {}) | properties["private"]
+            private = {name: value for name, value in private.items() if value is not None}
+            changed["extendedProperties"] = {"private": private}
         self.deleted.pop((calendar, event_id), None)
         return self._save(calendar, kept | changed)
 

@@ -28,6 +28,7 @@ JESS, WORK = "jess1@group.calendar.google.com", "work1@group.calendar.google.com
 NOBODY = "?sendUpdates=none"
 GUESTS = [{"email": "sam@example.org"}]
 MARKED = {"extendedProperties": {"private": {"jess_item": str(uuid.uuid7())}}}
+UNMARKED = {"extendedProperties": {"private": {"jess_item": None}}}
 TIMES = {"start": {"dateTime": "2027-01-04T09:00:00Z"}, "end": {"dateTime": "2027-01-04T10:00:00Z"}}
 NEW = {"id": "0123456789abcdef", "summary": "Outline"} | TIMES | MARKED
 
@@ -71,6 +72,7 @@ async def test_its_own_calendar_and_its_own_events_in_the_main_one_are_written(
     assert await send(desk, "POST", f"/{jess}/events{NOBODY}", NEW) == 200
     assert await send(desk, "POST", f"/primary/events{NOBODY}", NEW) == 200
     assert await send(desk, "PATCH", f"/{jess}/events/yours{NOBODY}", TIMES, '"yours"') == 200
+    assert await send(desk, "PATCH", f"/{jess}/events/yours{NOBODY}", TIMES | UNMARKED, '"v3"') == 200
     assert await send(desk, "DELETE", f"/primary/events/ours{NOBODY}", etag='"ours"') == 204
     # An older version: refused before it leaves, as Google would
     sent = len(desk[0].google.writes.writes)
@@ -95,6 +97,10 @@ _ONE = f"/{JESS}/events/ours{NOBODY}"
         ("PATCH", f"/primary/events/yours{NOBODY}", TIMES | MARKED, '"yours"'),
         ("DELETE", f"/primary/events/yours{NOBODY}", None, '"yours"'),
         ("POST", f"/primary/events{NOBODY}", {"id": "0123456789"} | TIMES, None),
+        # Its mark taken off there, or a new one without it anywhere
+        ("PATCH", f"/primary/events/ours{NOBODY}", TIMES | UNMARKED, '"ours"'),
+        ("PATCH", f"/primary/events/ours{NOBODY}", TIMES | {"extendedProperties": None}, '"ours"'),
+        ("POST", f"/{JESS}/events{NOBODY}", NEW | UNMARKED, None),
         # Guests: given, or there already
         ("POST", f"/{JESS}/events{NOBODY}", NEW | {"attendees": GUESTS}, None),
         ("PATCH", _ONE, {"attendees": GUESTS}, '"ours"'),
@@ -114,7 +120,7 @@ _ONE = f"/{JESS}/events/ours{NOBODY}"
         # Fields and requests Jess has no use for
         ("PATCH", _ONE, {"recurrence": ["RRULE:FREQ=DAILY"]}, '"ours"'),
         ("PATCH", _ONE, {"status": "cancelled"}, '"ours"'),
-        ("PATCH", _ONE, {"extendedProperties": {"private": {"jess_item": None}}}, '"ours"'),
+        ("PATCH", _ONE, {"extendedProperties": {"private": {"other": None}}}, '"ours"'),
         ("PATCH", _ONE, b"not json", '"ours"'),
         ("PUT", _ONE, NEW, '"ours"'),
         ("POST", f"/{JESS}/events/ours/move?destination=primary", None, None),

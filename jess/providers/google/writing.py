@@ -57,9 +57,11 @@ class Writing:
         self._done(await self._link.send("POST", _address(calendar), _NOBODY_EMAILED, body), calendar)
 
     async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> None:
-        # Both forms of a time, the other one emptied: Google keeps what a change doesn't name
+        # Google keeps what a change doesn't name: the other form of a time, and the item's id, are emptied
         body = _body(content) | {"start": _time(content.starts_on, content.starts_at, both=True)}
         body |= {"end": _time(content.ends_on, content.ends_at, both=True), "status": "confirmed"}
+        if content.item_id is None:
+            body["extendedProperties"] = {"private": {JESS_PROPERTY: None}}
         address = _address(calendar, event_id)
         self._done(await self._link.send("PATCH", address, _NOBODY_EMAILED, body, etag=etag), calendar)
 

@@ -19,6 +19,7 @@ _USER = UUID("00000000-0000-4000-8000-000000000001")
 _API = "https://www.googleapis.com/calendar/v3"
 _JESS, _OTHER = "jess@group.calendar.google.com", "work@group.calendar.google.com"
 _OURS: dict[str, object] = {"extendedProperties": {"private": {JESS_PROPERTY: str(_USER)}}}
+_UNMARKED: dict[str, object] = {"extendedProperties": {"private": {JESS_PROPERTY: None}}}
 _EVENTS: dict[str, dict[str, object]] = {
     "yours": {"etag": '"1"'},
     "ours": {"etag": '"1"'} | _OURS,
@@ -35,6 +36,7 @@ _REFUSED: dict[str, _Request] = {
     "a new event in another calendar": ("POST", f"{_OTHER}/events{_NOBODY}", {}, _NEW),
     "a change in another calendar": ("PATCH", f"{_OTHER}/events/ours{_NOBODY}", _VERSION, {"summary": "Bike"}),
     "a change to your own event": ("PATCH", f"{MAIN}/events/yours{_NOBODY}", _VERSION, {"summary": "Bike"}),
+    "taking Jess's mark off its event": ("PATCH", f"{MAIN}/events/ours{_NOBODY}", _VERSION, _UNMARKED),
     "deleting your own event": ("DELETE", f"{MAIN}/events/yours{_NOBODY}", _VERSION, None),
     "inviting a guest": ("POST", f"{_JESS}/events{_NOBODY}", {}, _NEW | {"attendees": [{"email": "sam@example.org"}]}),
     "a change to an event with guests": ("PATCH", f"{_JESS}/events/guests{_NOBODY}", _VERSION, {"summary": "Bike"}),

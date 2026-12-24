@@ -49,13 +49,18 @@ class Providers:
     async def bring(
         self, calendar: WritableCalendar, event_id: str, kept: KeptEvent | None, to: EventContent | None
     ) -> KeptEvent | None:
-        """
-        Write what the event, as it was read (`kept`), is to say, or delete it. The event read back.
+        """Write what the event, as it was read (`kept`), is to say, or delete it. The event read back."""
+        return await self.read_back(calendar, event_id, to, await self.send(calendar, event_id, kept, to))
 
-        A write without an answer isn't made again: reading the event says whether it was made.
+    async def send(
+        self, calendar: WritableCalendar, event_id: str, kept: KeptEvent | None, to: EventContent | None
+    ) -> UnreachableError | None:
+        """
+        Ask for the write. Raises when it was refused: nothing was written.
+
+        One without an answer, which is returned, isn't made again: `read_back` says whether it was made.
         """
         provider = self.by_account[calendar.account_id]
-        unanswered: UnreachableError | None = None
         try:
             if kept is None and to is not None:
                 await provider.create_event(calendar.ref, event_id, to)
@@ -64,7 +69,13 @@ class Providers:
             elif kept is not None:
                 await provider.delete_event(calendar.ref, event_id, kept.etag)
         except UnreachableError as error:
-            unanswered = error
+            return error
+        return None
+
+    async def read_back(
+        self, calendar: WritableCalendar, event_id: str, to: EventContent | None, unanswered: UnreachableError | None
+    ) -> KeptEvent | None:
+        """The event after the write. Raises when it doesn't say what was written, or can't be read."""
         now = await self.read(calendar, event_id)
         if not says(now, to):
             raise unanswered or NotAsWrittenError
