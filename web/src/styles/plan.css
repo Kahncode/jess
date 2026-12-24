@@ -149,10 +149,10 @@
 .p-event.one { padding-block: 0; justify-content: center; }
 .p-event.mid:not(:has(.p-time)) { line-height: 17px; padding-block: 1px; }
 .p-allday { margin: 0 4px; padding: 1px 8px; line-height: 20px; border-radius: var(--radius-mark); }
-.p-label { display: block; overflow-wrap: anywhere; }
+.p-label { display: block; flex: none; overflow-wrap: anywhere; }
 :is(.p-event.one, .p-event.mid:has(.p-time), .p-allday) .p-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-label .icon { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; }
-.p-time { display: block; color: var(--ink-muted); font-size: 13px; }
+.p-time { display: block; flex: none; color: var(--ink-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(.p-event, .p-allday).google { --tint: var(--calendar, var(--ink-muted)); background: color-mix(in oklab, var(--tint) 20%, var(--paper-raised)); border-color: color-mix(in oklab, var(--tint) 60%, var(--paper-raised)); }
 .p-event.google .p-time { color: var(--ink); }
 :is(.p-event, .p-allday).jess { background: var(--paper-raised); border: 1.5px solid var(--accent); }
@@ -172,7 +172,8 @@
 .p-strip b { color: var(--ink); font-weight: 600; font-size: 16px; line-height: 20px; }
 .p-strip button[aria-pressed="true"] { background: var(--accent-soft); }
 .p-sheet { position: sticky; bottom: -16px; margin: 0 -16px -16px; z-index: var(--layer-dropdown); background: var(--paper-raised); border-top: 1px solid var(--line); box-shadow: var(--shadow-modal); padding: 16px; max-height: 70dvh; overflow: auto; }
-.p-sheet > .btn { float: right; margin-left: 8px; }
+.p-sheet > .btn { position: absolute; top: 16px; right: 16px; }
+.p-sheet .p-main > :first-child { padding-right: 56px; }
 .p-sheet .p-panetitle:focus { outline: 0; }
 
 /* On a phone: the list, or the page, one at a time */

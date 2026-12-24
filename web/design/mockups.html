@@ -279,21 +279,6 @@ img.logo, img.pencil-image { object-fit: contain; }
 .pencil-image > span { position: absolute; inset: 0; mask: var(--mask) center / contain no-repeat; }
 .pencil-image > [data-layer="accent"] { background: var(--accent); }
 .pencil-image > [data-layer="line"] { background: var(--ink); }
-
-/* Week */
-.week { display: grid; grid-template-columns: 56px repeat(5, minmax(0, 1fr)); font-size: 14px; line-height: 18px; }
-.week .head { padding: 8px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); }
-.week .day { position: relative; height: 500px; border-left: 1px solid var(--line); background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 50px; }
-.week .hours { position: relative; color: var(--ink-muted); }
-.week .hours span { position: absolute; right: 8px; transform: translateY(-50%); }
-.block { position: absolute; left: 4px; right: 4px; border-radius: var(--radius); padding: 4px 7px; overflow: hidden; }
-.block.google { background: color-mix(in oklab, var(--calendar) 20%, var(--paper-raised)); border: 1px solid color-mix(in oklab, var(--calendar) 60%, var(--paper-raised)); }
-.block.jess { background: var(--paper-raised); border: 1.5px solid var(--accent); }
-.block.trip { border: 1px solid var(--line); padding: 0 7px; font-size: 13px; line-height: 16px; background-color: var(--paper-raised); }
-.window { position: absolute; inset-inline: 0; background: color-mix(in oklab, var(--accent) 10%, transparent); }
-.off { position: absolute; inset: 0; background: var(--paper-sunken); display: grid; place-content: center; text-align: center; color: var(--ink-muted); }
-.slack { height: 6px; background: var(--paper-sunken); border-radius: 3px; overflow: hidden; margin-top: 6px; }
-.slack i { display: block; height: 100%; background: var(--ink-muted); }
 /* The mockups' frames around the components: the phone, tables, the add form. Not part of the system. */
 .lede { max-width: 70ch; }
 .two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: start; }

@@ -27,17 +27,18 @@ test("three accounts share one week, and one that stops answering is named", asy
     { id: "2002", at: "robin@work.example", name: "Work", color: "#039be5", event: "Standup" },
     { id: "2003", at: "robin@client.example", name: "Client", color: "#f4511e", event: "Kickoff" },
   ];
-  // Today where the browser is, whatever the time it runs at
-  const today = await jess.evaluate(() => new Date().toLocaleDateString("en-CA"));
-  const time = (hour: number) => ({
-    dateTime: `${today}T${String(hour).padStart(2, "0")}:00:00`,
-    timeZone: "Europe/Brussels",
+  // Hours of today where the browser is, whatever the time it runs at
+  const time = async (hour: number) => ({
+    dateTime: await jess.evaluate(
+      (at) => new Date(new Date().setHours(at, 0, 0, 0)).toJSON(),
+      hour,
+    ),
   });
   let work = "";
   for (const [n, { id, at, name, color, event }] of accounts.entries()) {
     await google.addAccount(id, [calendar(at, name, color)]);
     const content = { summary: event, description: "<b>Bring the card</b>" };
-    const times = { start: time(9 + n), end: time(10 + n) };
+    const times = { start: await time(9 + n), end: await time(10 + n) };
     await google.putEvent("primary", `event${id}`, { ...content, ...times }, id);
     const connection = await connect(jess, id);
     if (name === "Work") work = connection;
