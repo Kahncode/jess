@@ -10,6 +10,7 @@ of an earlier transaction are then forgotten in the vault.
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text, update
+from sqlalchemy.dialects.postgresql import insert as insert_or_skip
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, record_entry
@@ -98,14 +99,14 @@ async def _known_space(session: AsyncSession, space_id: UUID | None) -> UUID | N
 
 
 async def _add_use(session: AsyncSession, event: SecretEvent, used: Used) -> None:
-    await session.execute(
-        insert(SecretUse).values(
-            id=event.id,
-            user_id=event.user,
-            secret_id=event.secret_id,
-            connection=used.connection,
-            run_id=used.run,
-            host=used.host,
-            used_at=event.at,
-        )
+    """Once: after going back to a time, the uses are those of now, without the Activity entries since (tech §2.8)."""
+    use = insert_or_skip(SecretUse).values(
+        id=event.id,
+        user_id=event.user,
+        secret_id=event.secret_id,
+        connection=used.connection,
+        run_id=used.run,
+        host=used.host,
+        used_at=event.at,
     )
+    await session.execute(use.on_conflict_do_nothing(index_elements=[SecretUse.id]))

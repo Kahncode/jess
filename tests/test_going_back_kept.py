@@ -18,6 +18,7 @@ from jess.commands import Actor, execute
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
+from jess.db.pause import PauseState, set_pause
 from tests.conftest import ScratchDatabase, signed_in_token
 from tests.secrets_service import FakeVault, added, used
 
@@ -78,6 +79,36 @@ async def test_the_database_of_then_gets_the_passkeys_and_the_secrets_of_now(
         assert admin.execute("SELECT count(*) FROM secrets WHERE space_id IS NOT NULL").fetchone() == (0,)
         # Nothing runs on it before Jess is healthy
         assert admin.execute("SELECT state FROM update_pause").fetchone() == ("read_only",)
+
+
+async def test_the_inventory_still_follows_a_vault_that_holds_events_recorded_before_going_back(
+    migrated_database: ScratchDatabase, database: Database, user_id: UUID
+) -> None:
+    vault = FakeVault([added(user_id), used(user_id)])
+    async with database.transaction(user_id=user_id) as session:
+        await record_secret_events(session, vault)
+    assert len(vault.waiting) == 2
+    script = _dump(migrated_database)
+    with psycopg.connect(
+        migrated_database.admin_url.set(drivername="postgresql").render_as_string(hide_password=False), autocommit=True
+    ) as admin:
+        now = _rows(admin)
+        # Then: neither the secret nor the Activity entries that say its events are recorded
+        admin.execute("TRUNCATE secret_uses, secrets")
+        admin.execute("TRUNCATE change_sets CASCADE")
+        loaded = _run(migrated_database.admin_url, "psql", "--no-psqlrc", "--quiet", given=script)
+        assert loaded.returncode == 0, loaded.stderr
+        async with database.transaction(ignore_pause=True) as session:
+            await set_pause(session, PauseState.NONE)
+
+        # The second pass forgets what the first recorded
+        for _ in range(2):
+            async with database.transaction(user_id=user_id) as session:
+                await record_secret_events(session, vault)
+
+        assert vault.waiting == []
+        assert _rows(admin) == now
+        assert admin.execute("SELECT count(*) FROM change_sets").fetchone() == (2,)
 
 
 async def test_a_moment_before_jess_had_a_user_is_refused(
