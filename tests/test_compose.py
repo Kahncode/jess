@@ -35,6 +35,14 @@ def test_the_api_and_the_worker_never_get_the_owners_password(services: dict[str
     assert getters == {"postgres", "postgres-restore", "migrate"}
 
 
+def test_a_health_check_that_starts_python_waits_out_a_busy_server(services: dict[str, dict[str, Any]]) -> None:
+    # Starting Python can take several seconds there, and an unhealthy container rolls an update back
+    checks = [check for service in services.values() if (check := service.get("healthcheck", {})).get("test")]
+    python = [check for check in checks if "python" in check["test"]]
+    assert python
+    assert all(check["timeout"] == "30s" for check in python)
+
+
 def test_every_folder_and_secret_it_mounts_is_in_the_host_tools_layout(services: dict[str, dict[str, Any]]) -> None:
     # The installer and the updater create what that layout lists, and Docker creates nothing: it would stop the start
     sources = {mount["source"] for service in services.values() for mount in _mounts(service)}
