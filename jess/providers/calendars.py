@@ -2,10 +2,12 @@
 
 from enum import StrEnum
 from typing import Annotated, Protocol
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from jess.providers.events import ID_LENGTH, Period, ReadEvents
+from jess.providers.writing import CalendarRef, EventContent, KeptEvent
 
 NAME_LENGTH = 200
 
@@ -31,6 +33,8 @@ class Calendar(BaseModel):
     role: Role
     # The account's own
     main: bool
+    # The Jess whose own calendar it is, by the mark in its description. Anyone who may rename it may have put it there
+    instance: UUID | None = None
 
 
 class AccountCalendars(BaseModel):
@@ -53,4 +57,27 @@ class CalendarProvider(Protocol):
 
     async def read_changes(self, calendar_id: str, token: str) -> ReadEvents:
         """What changed since the read that gave the token, inside its period or not. Raises `TokenRefusedError` too."""
+        ...
+
+    async def make_jess_calendar(self, instance: UUID, zone: str) -> str:
+        """A new calendar for this Jess, marked as its own, in this time zone. Its id."""
+        ...
+
+    async def read_event(self, calendar: CalendarRef, event_id: str) -> KeptEvent | None:
+        """The event as it is now, a deleted one included. None: there never was one, or it is forgotten."""
+        ...
+
+    # The three writes below never touch guests, and email nobody. Each raises a `WriteError`: nothing was written; or a
+    # `ProviderError`. After `UnreachableError` it may have been written all the same: only reading the event tells
+
+    async def create_event(self, calendar: CalendarRef, event_id: str, content: EventContent) -> None:
+        """A new event, under an id Jess chose (letters a to v and digits)."""
+        ...
+
+    async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> None:
+        """Give the event this content, if this is still its version. A deleted one comes back."""
+        ...
+
+    async def delete_event(self, calendar: CalendarRef, event_id: str, etag: str) -> None:
+        """Delete the event, if this is still its version."""
         ...

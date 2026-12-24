@@ -21,6 +21,7 @@ from tests.fake_google.synced import Item, TokenRefusedError
 _PREFIX = "/calendar/v3"
 # Pages as short as the recorded ones, whatever is asked: whoever reads one page only is caught
 _PAGE = 2
+_ENTRY = re.compile(rf"{_PREFIX}/users/me/calendarList/([^/]+)")
 _EVENTS = re.compile(rf"{_PREFIX}/calendars/([^/]+)/events(?:/([^/]+))?")
 # A sync token already says which events: Google refuses these beside one
 _NOT_WITH_SYNC = {"timeMin", "timeMax", "updatedMin", "orderBy"}
@@ -34,6 +35,9 @@ def answer_calendar(request: httpx2.Request, account: Account, granted: set[str]
     try:
         if (request.method, path) == ("GET", f"{_PREFIX}/users/me/calendarList"):
             return _calendar_list(request, account) if LIST_READ in granted else answer("permission_missing")
+        if request.method == "GET" and (entry := _ENTRY.fullmatch(path)):
+            listed = httpx2.Response(200, json=account.calendar(unquote(entry[1])))
+            return listed if LIST_READ in granted else answer("permission_missing")
         if (request.method, path) == ("POST", f"{_PREFIX}/calendars"):
             return _new_calendar(request, account) if MADE in granted else answer("permission_missing")
         if found := _EVENTS.fullmatch(path):
@@ -63,8 +67,9 @@ def _listed(kind: str, items: list[Item], next_page: str | None, next_sync: str 
 def _new_calendar(request: httpx2.Request, account: Account) -> httpx2.Response:
     asked = json.loads(request.content)
     calendar_id = f"{uuid.uuid4().hex}@group.calendar.google.com"
-    own = {"id": calendar_id, "summary": asked["summary"], "timeZone": asked.get("timeZone", "UTC")}
-    account.calendars.put(calendar_id, own | {"kind": "calendar#calendarListEntry", "accessRole": "owner"})
+    own = {"timeZone": "UTC"} | asked | {"id": calendar_id}
+    listed = {"kind": "calendar#calendarListEntry", "accessRole": "owner", "backgroundColor": "#b5704f"}
+    account.calendars.put(calendar_id, own | listed)
     account.made_by_app.add(calendar_id)
     return httpx2.Response(200, json=own | {"kind": "calendar#calendar"})
 
@@ -103,7 +108,7 @@ def _read_events(request: httpx2.Request, account: Account, calendar_id: str) ->
         found = [event for event in events.all() if deleted or event["status"] != "cancelled"]
         found = [event for event in found if event["status"] == "cancelled" or _within(event, asked)]
     if asked.get("singleEvents") == "true":
-        found = [event for event in found if "recurrence" not in event]
+        found = [event for event in found if "recurrence" not in event or event["status"] == "cancelled"]
         if asked.get("orderBy") == "startTime":
             found.sort(
                 key=lambda event: _moment(event["start"]) if "start" in event else datetime.min.replace(tzinfo=UTC)
@@ -143,7 +148,8 @@ def _insert(request: httpx2.Request, account: Account, calendar_id: str) -> http
         return refused(409, "duplicate", "The requested identifier already exists.")
     if not {"start", "end"} <= set(asked):
         return refused(400, "required", "Missing end time.")
-    return httpx2.Response(200, json=account.put_event(calendar_id, event_id, asked))
+    about = {"creator": {"email": account.address}, "iCalUID": f"{event_id}@google.com"}
+    return httpx2.Response(200, json=account.put_event(calendar_id, event_id, about | asked))
 
 
 def _change(request: httpx2.Request, account: Account, calendar_id: str, event_id: str) -> httpx2.Response:
@@ -160,7 +166,15 @@ def _change(request: httpx2.Request, account: Account, calendar_id: str, event_i
     if request.method not in {"PATCH", "PUT"}:
         return refused(404, "notFound", "Not Found")
     asked = json.loads(request.content)
-    # PATCH changes what it names, and removes what it sets to null; PUT replaces the event
-    content = event | asked if request.method == "PATCH" else asked
-    content = {name: value for name, value in content.items() if value is not None}
+    # PUT replaces the event
+    content = _merged(event if request.method == "PATCH" else {}, asked)
     return httpx2.Response(200, json=account.put_event(calendar_id, event_id, content))
+
+
+def _merged(kept: Item, asked: Item) -> Item:
+    """What a PATCH leaves: it changes what it names, inside a time or the properties too, and removes a null."""
+    changed = {
+        name: _merged(kept.get(name) or {}, value) if isinstance(value, dict) else value
+        for name, value in asked.items()
+    }
+    return {name: value for name, value in (kept | changed).items() if value is not None}

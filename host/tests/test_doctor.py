@@ -2,93 +2,13 @@
 
 import io
 import json
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from jess_host.doctor.checks.access import PUBLIC_ROUTES
+from fake_doctor_host import ADDRESS, GID, KEY_FILE, MASTER_KEY, ROOT, SECRET, UID, VAULT, FakeHost, safe_host
 from jess_host.doctor.facts import ApiRoute, Container, Listener, PathInfo, PublishedPort
 from jess_host.doctor.run import doctor
-
-ROOT = Path("/srv/jess é")
-UID, GID = 1001, 1002
-SECRET = "s3cret-database-password"  # noqa: S105 - invented
-MASTER_KEY = "aW52ZW50ZWQtbWFzdGVyLWtleS1mb3ItdGVzdHMtMTI="
-VAULT, KEY_FILE = ROOT / "vault", ROOT / "config" / "vault-key" / "master.key"
-ADDRESS = "https://jess.example.ts.net"
-ROUTES = [
-    *(ApiRoute(method, path, public=True) for method, path in sorted(PUBLIC_ROUTES)),
-    ApiRoute("GET", "/api/spaces", public=False),
-    ApiRoute("DELETE", "/api/spaces/{space_id}", public=False),
-]
-
-
-@dataclass
-class FakeHost:
-    paths: dict[Path, PathInfo] = field(default_factory=dict)
-    files: dict[Path, str] = field(default_factory=dict)
-    sockets: list[Listener] = field(default_factory=list)
-    running: list[Container] = field(default_factory=list)
-    routes: list[ApiRoute] = field(default_factory=list)
-    # What each route answers without a session, by "METHOD URL": 401 unless set
-    answers: dict[str, int] = field(default_factory=dict)
-    asked: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
-    logged: dict[str, str] = field(default_factory=dict)
-
-    def path_info(self, path: Path) -> PathInfo | None:
-        return self.paths.get(path)
-
-    def read_text(self, path: Path) -> str | None:
-        return self.files.get(path)
-
-    def list_files(self, folder: Path) -> list[Path]:
-        return sorted(path for path in self.files if path.parent == folder)
-
-    def listeners(self) -> list[Listener]:
-        return self.sockets
-
-    def containers(self, project: str) -> list[Container]:  # noqa: ARG002
-        return self.running
-
-    def logs(self, container: str) -> str:
-        return self.logged.get(container, "")
-
-    def api_routes(self, container: str) -> list[ApiRoute]:
-        assert container == "jess-api-1"
-        return self.routes
-
-    def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:  # noqa: ARG002
-        self.asked.append((method, url, headers))
-        return self.answers.get(f"{method} {url}", 401)
-
-
-def safe_host() -> FakeHost:
-    """A server set up as the shipped Compose file and the installer set it up."""
-    folder = PathInfo(uid=UID, gid=GID, mode=0o42770, is_dir=True)
-    return FakeHost(
-        paths={
-            **{ROOT / name: folder for name in ("data", "backups", "workspaces")},
-            VAULT: PathInfo(UID, GID, 0o40700, is_dir=True),
-            KEY_FILE: PathInfo(UID, GID, 0o100400, is_dir=False),
-        },
-        files={
-            ROOT / "config" / ".env": f"JESS_ROOT={ROOT}\nJESS_UID={UID}\nJESS_GID={GID}\nJESS_ADDRESS={ADDRESS}\n",
-            ROOT / "config" / "secrets" / "db_app_password": SECRET + "\n",
-            KEY_FILE: MASTER_KEY + "\n",
-        },
-        sockets=[Listener("127.0.0.1", 8080, "docker-proxy"), Listener("100.101.102.103", 443, "tailscaled")],
-        running=[
-            Container(
-                "jess-api-1",
-                {"PATH": "/app/.venv/bin:/usr/bin", "CONFIG_YAML_PATH": "/app/jess/config/config.prod.yaml"},
-                (PublishedPort("127.0.0.1", 8080, "8080/tcp"), PublishedPort("127.0.0.1", 8081, "8081/tcp")),
-            ),
-            Container(
-                "jess-postgres-1", {"PGDATA": "/var/lib/postgresql/18/docker", "POSTGRES_HOST_AUTH_METHOD": "trust"}
-            ),
-        ],
-        routes=list(ROUTES),
-    )
 
 
 def run(host: FakeHost) -> tuple[int, dict[str, dict[str, str]]]:
@@ -275,6 +195,15 @@ def test_a_google_credential_outside_the_vault_fails_and_is_not_repeated(credent
         assert credential not in json.dumps(results)
 
 
+def test_a_broken_rule_for_writing_to_the_calendars_fails_and_is_named() -> None:
+    host = safe_host()
+    host.rules["inviting a guest"] = False
+    code, results = run(host)
+    found = results["calendar-writes"]
+    assert (code, found["status"], "inviting a guest" in found["message"]) == (1, "failure", True)
+    assert "emailing guests" not in found["message"]
+
+
 @pytest.mark.parametrize(
     "setting",
     [
@@ -306,6 +235,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "listeners": "failure",
         "environment-secrets": "failure",
         "google-credentials": "failure",
+        "calendar-writes": "failure",
         "google-address": "failure",
         "address": "failure",
         "api-sessions": "failure",

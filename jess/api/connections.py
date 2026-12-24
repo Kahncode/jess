@@ -1,5 +1,6 @@
 """`/api/connections`: your connected accounts, their sign-ins and their calendars (features §18b, tech §5.1)."""
 
+from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Any
 from uuid import UUID
@@ -11,6 +12,8 @@ from jess.api.dependencies import Session
 from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands import Actor, execute
+from jess.commands.calendars.jess_calendar import JessCalendarSetup, YourAnswer, set_up_jess_calendar
+from jess.commands.calendars.trying import WritesTest, try_writes
 from jess.commands.connections.commands import AddConnection
 from jess.commands.connections.reading import ProblemView, try_connection
 from jess.commands.connections.signing_in import open_client_field, start_sign_in
@@ -77,3 +80,19 @@ async def try_now(request: Request, session: Session, connection_id: UUID) -> Wr
     problem = await try_connection(session, _client(request), connection_id)
     view = await read_connection(session, connection_id)
     return Written(change_set_id=None, value=TriedConnection(connection=view, problem=problem))
+
+
+@router.post("/{connection_id}/jess-calendar", responses=_REFUSED)
+async def set_up_calendar(
+    request: Request, session: Session, connection_id: UUID, answer: YourAnswer
+) -> Written[JessCalendarSetup]:
+    """Find the Jess calendar in the account, or make it. `ask`: say which of the candidates it is, or `make_new`."""
+    done = await set_up_jess_calendar(session, _client(request), connection_id, answer)
+    return Written(change_set_id=None, value=done)
+
+
+@router.post("/{connection_id}/test-writes", responses=_REFUSED)
+async def try_writing(request: Request, session: Session, connection_id: UUID) -> Written[WritesTest]:
+    """Write an event to the Jess calendar and remove it, and check that travel time is allowed."""
+    test = await try_writes(session, _client(request), connection_id, datetime.now(UTC))
+    return Written(change_set_id=None, value=test)

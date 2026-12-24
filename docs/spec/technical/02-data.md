@@ -6,7 +6,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 
 ### 2.1 Principles
 - **Facets that code acts on are typed columns with constraints.** No JSONB for them and no generic key/value facet table. JSONB only for things code never decides on (UI hints, import leftovers).
-- **Every write goes through a command layer** that records before/after values in a change set. One mechanism gives undo, the Activity timeline and "why did this change". The command layer also checks the caller's fence token (§1.5). What only follows something outside, such as the calendar copy, isn't written by commands (D77).
+- **Every write goes through a command layer** that records before/after values in a change set. One mechanism gives undo, the Activity timeline and "why did this change". The command layer also checks the caller's fence token (§1.5). What only follows something outside, such as the calendar copy, isn't written by commands (D77); nor is the note of each calendar write (D79).
 - IDs are UUIDv7. Times are `timestamptz` in UTC; date-only values are dates in the user's time zone. `user_id` on every row, protected by row-level security (groundwork for multi-user); `space_id` is a plain tag.
 
 ### 2.2 Items
@@ -27,7 +27,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `measures`, `measure_readings` | KPI, target, method; history of values |
 | `labels`, `item_labels` | life areas. A label is in use, suggested or declined; its name is unique per user, ignoring case |
 | `item_windows` | per-item window overrides (inheritance resolved in §3.6) |
-| `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google event id, solver run that placed it |
+| `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google calendar and event ids, solver run that placed it |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
 
@@ -40,7 +40,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - Also refreshed by polling (every minute or two) so views and conflict checks stay current.
 - **Fails closed:** if any calendar can't be read, the solver doesn't run and says why [user-c §3.5].
 - **Whose words:** an event's title, description and place are marked untrusted when stored, unless everything says you wrote it: you are its author, you or your own calendar run it, and no guest may rewrite it (§1.3). An event Google made from a mail is untrusted, though you are its author.
-- Google stays the source of truth. Jess writes only its own blocks (Jess calendar) and travel blocks (main calendar).
+- Google stays the source of truth. Jess writes only its own blocks (Jess calendar) and travel blocks (main calendar). `jess_calendars` keeps which calendar is its own, and `calendar_writes` what each write replaced (D79).
 
 ### 2.4 Runs, effects and decisions
 
@@ -76,6 +76,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - **One rule (D53): a change set can be undone only while every value it wrote is still the current one.** Undo puts all the old values back, as a new change set, or does nothing. No partial undo, no undo stack, no redo.
 - The undo line and its key act on the last action only. Anything older, yours or Jess's, is undone from its Activity entry; once something in it has changed, the entry says "Changed since" in place of Undo.
 - Written once, in the command layer, never per feature. A test runs every command, undoes it and compares the result with the start.
+- **Calendar writes are part of the change set:** its undo puts the events back at Google with the rows, all or none, and is refused when one changed there since (D79).
 - Effects already done in the outside world (an email sent) can't be undone; Activity shows what happened.
 
 ### 2.8 Backups and restore

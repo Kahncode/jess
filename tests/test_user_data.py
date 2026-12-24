@@ -22,8 +22,10 @@ from jess.api import idempotency
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
+from jess.commands.calendars import journal
 from jess.commands.calendars.reading import EventsRead, period_to_copy
 from jess.commands.calendars.saving import save_events
+from jess.commands.calendars.writes import Noted, WritableCalendar
 from jess.commands.connections.commands import SaveCalendars
 from jess.commands.connections.reading import mark_read
 from jess.commands.items.create import example_item
@@ -37,6 +39,7 @@ from jess.db.database import Database
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
+from jess.providers.writing import EventContent
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
 from shared.approval_contract import Action
@@ -78,6 +81,7 @@ async def fill(session: AsyncSession) -> None:
     await undo(session, undone.change_set_id, actor=Actor.YOU)
     await record_failure(session, actor=Actor.JESS, summary="Couldn't read a calendar", failure="Signed out")
     await fill_calendar(session)
+    await fill_writes(session, undone.change_set_id)
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_planning_tables(session, item.id)
@@ -111,6 +115,17 @@ async def fill_calendar(session: AsyncSession) -> None:
     )
     read = EventsRead(ReadEvents(events=(event,), token="1"), whole=period_to_copy(now))  # noqa: S106
     await save_events(session, calendar, read, frozenset(), now)
+
+
+async def fill_writes(session: AsyncSession, change_set_id: UUID) -> None:
+    """A write in a calendar, recorded with a change set."""
+    at = datetime(2026, 12, 24, 9, tzinfo=UTC)
+    content = EventContent(item_id=uuid.uuid7(), title="Outline", starts_at=at, ends_at=at)
+    calendar = WritableCalendar("1001", "jess", main=False)
+    write = Noted(uuid.uuid7(), calendar, "block", None, content, None)
+    # In a transaction of its own, which waits for no row of this one
+    await journal.note(session, [write], at)
+    await journal.close_done(session, change_set_id, {write.id: "1"})
 
 
 async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:

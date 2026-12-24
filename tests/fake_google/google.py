@@ -11,6 +11,7 @@ from urllib.parse import parse_qsl
 import httpx2
 
 from tests.fake_calendar import FakeCalendars
+from tests.fake_calendar_writes import FakeWrites
 from tests.fake_google.accounts import Account, recorded_calendars
 from tests.fake_google.answers import answer, recording
 from tests.fake_google.calendar_api import answer_calendar
@@ -61,6 +62,8 @@ class FakeGoogle:
     lasts: int | None = None
     # The calendars' events, for a test in the same process
     events: FakeCalendars = field(init=False)
+    # The writes that came, and what a test makes happen around one
+    writes: FakeWrites = field(init=False)
     requests: list[httpx2.Request] = field(default_factory=list)
     # Every token and code there ever was
     given: list[str] = field(default_factory=list)
@@ -73,6 +76,7 @@ class FakeGoogle:
 
     def __post_init__(self) -> None:
         self.events = FakeCalendars(self.accounts)
+        self.writes = FakeWrites(self.events)
 
     def _new(self, kind: str) -> str:
         self.given.append(f"invented-{kind}-{next(self._numbers)}-9d2e")
@@ -102,7 +106,7 @@ class FakeGoogle:
             return self._token(dict(parse_qsl(request.content.decode())))
         return self._api(request) if request.url.host in _APIS else httpx2.Response(404)
 
-    def _api(self, request: httpx2.Request) -> httpx2.Response:
+    def _api(self, request: httpx2.Request) -> httpx2.Response:  # noqa: PLR0911 - one for each kind
         grant = self._access.get(request.headers.get("authorization", "").removeprefix("Bearer "))
         if grant is None:
             return answer("sign_in_refused")
@@ -115,7 +119,10 @@ class FakeGoogle:
             return answer("unavailable")
         if refusal := self.events.refusal(request):
             return refusal
-        answered = answer_api(request, self.accounts[grant.account], grant.permissions())
+        account, permissions = self.accounts[grant.account], grant.permissions()
+        if request.method != "GET":
+            return self.writes.through(request, lambda: answer_api(request, account, permissions))
+        answered = answer_api(request, account, permissions)
         self.events.note(request, answered)
         return answered
 

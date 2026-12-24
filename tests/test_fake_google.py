@@ -96,6 +96,33 @@ def test_a_change_with_an_old_etag_is_refused() -> None:
     assert google.read(EVENTS)["items"] == []
 
 
+def test_a_patch_merges_what_it_names_and_puts_a_deleted_event_back() -> None:
+    google = Caller(OWNED)
+    marked = {"extendedProperties": {"private": {"one": "1", "two": "2"}}}
+    address = f"{EVENTS}/{google.ask('POST', EVENTS, json=NOON | marked).json()['id']}"
+    day = {"start": {"date": "2026-12-24", "dateTime": None}, "extendedProperties": {"private": {"one": None}}}
+
+    changed = google.ask("PATCH", address, json=day).json()
+    assert (changed["start"], changed["end"]) == ({"date": "2026-12-24"}, NOON["end"])
+    assert changed["extendedProperties"] == {"private": {"two": "2"}}
+
+    google.ask("DELETE", address)
+    gone = google.read(address)
+    assert (gone["status"], gone["extendedProperties"]) == ("cancelled", changed["extendedProperties"])
+    google.ask("PATCH", address, if_match=gone["etag"], json={"status": "confirmed"})
+    assert [event["start"] for event in google.read(EVENTS)["items"]] == [{"date": "2026-12-24"}]
+
+
+def test_a_new_calendar_is_in_the_list_with_its_description() -> None:
+    google = Caller("calendar.app.created", LISTED)
+    asked = {"summary": "Jess", "description": "a mark", "timeZone": "UTC"}
+    made = google.ask("POST", "https://www.googleapis.com/calendar/v3/calendars", json=asked).json()
+
+    listed = google.read(f"{CALENDAR_LIST}/{made['id'].replace('@', '%40')}")
+    assert (listed["description"], listed["accessRole"]) == ("a mark", "owner")
+    assert google.ask("GET", f"{CALENDAR_LIST}/unknown").status_code == 404
+
+
 @pytest.mark.parametrize(
     ("permissions", "calendar", "status"),
     [

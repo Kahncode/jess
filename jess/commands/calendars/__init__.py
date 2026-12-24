@@ -1,5 +1,5 @@
 """
-The copy of your calendars and your busy time (tech §2.3, D68).
+The copy of your calendars and your busy time (tech §2.3, D68), and what Jess writes there (tech §3.6, §5.1).
 
 - `reading`: reads an account's calendars and their events, whole or what changed. No database.
 - `saving`: brings the copy in line with what was read, and says whose words an event holds.
@@ -10,8 +10,42 @@ The copy of your calendars and your busy time (tech §2.3, D68).
 - `views`: events and the calendars' health, as the API gives them.
 
 No command writes the copy: it follows the provider, and undoing a sync would make it wrong (D77).
+
+- `jess_calendar`: the calendar of Jess's own, found again or made.
+- `writing`: a set of events written, all or none, with the command that records them; `writes` is what it takes and
+  answers, `events` one event brought to what it is to say, `journal` what was under way.
+- `undoing`: undo, for a change set that wrote events too.
+- `settling`: the job that checks the writes that were cut short.
+- `trying`: the test calls of a connection's writes.
+- `commands`: the calendar kept as Jess's, and each block's event.
 """
 
-from jess.commands.calendars import busy, polling, reading, saving, syncing, views
+from jess.commands.calendars import (
+    busy,
+    commands,
+    jess_calendar,
+    polling,
+    reading,
+    saving,
+    settling,
+    syncing,
+    trying,
+    undoing,
+    views,
+    writing,
+)
 
-__all__ = ["busy", "polling", "reading", "saving", "syncing", "views"]
+__all__ = [
+    "busy",
+    "commands",
+    "jess_calendar",
+    "polling",
+    "reading",
+    "saving",
+    "settling",
+    "syncing",
+    "trying",
+    "undoing",
+    "views",
+    "writing",
+]

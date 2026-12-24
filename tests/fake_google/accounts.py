@@ -63,12 +63,18 @@ class Account:
         )
 
     def delete_event(self, calendar_id: str, event_id: str) -> None:
-        """It stays in Google's list as cancelled, for who syncs. Of a whole series, Google may name the series alone."""
+        """
+        It stays in Google's list as cancelled, for who syncs, with what it said, so it can be put back.
+
+        Of a whole series, Google may name the series alone.
+        """
         events = self.events(calendar_id)
         for each in events.all():
             if each.get("recurringEventId") == event_id:
                 events.drop(each["id"])
-        events.put(event_id, {"kind": "calendar#event", "id": event_id, "status": "cancelled"})
+        events.put(
+            event_id, (events.get(event_id) or {}) | {"kind": "calendar#event", "id": event_id, "status": "cancelled"}
+        )
 
     def put_contact(self, contact_id: str, content: dict[str, Any]) -> None:
         self.contacts.put(contact_id, content | {"resourceName": f"people/{contact_id}"})
