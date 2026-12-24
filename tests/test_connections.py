@@ -7,7 +7,7 @@ Jess's API and the real `secrets` service, with a fake Google beyond it.
 import json
 import logging
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -16,6 +16,7 @@ from httpx2 import Response
 from structlog.testing import capture_logs
 
 from jess.commands import Actor, execute
+from jess.commands.calendars.polling import queue_due
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
 from jess.db.pause import PauseState, set_pause
@@ -127,6 +128,22 @@ async def test_what_is_wrong_is_typed_and_deletes_nothing(jess: ConnectedJess) -
     assert await jess.sign_in(connection_id, "1001") == {"connected": connection_id}
     (again,) = await jess.list()
     assert (again["health"], again["calendars"]) == ("working", calendars)
+
+
+async def test_an_account_polled_before_its_first_read_worked_is_still_listed(
+    jess: ConnectedJess, database: Database, user_id: UUID
+) -> None:
+    connection_id = await jess.add()
+    jess.google.calendars = "api_switched_off"
+    await jess.sign_in(connection_id, "1001")
+    async with database.transaction(user_id=user_id) as session:
+        assert await queue_due(session, datetime.now(UTC)) == [UUID(connection_id)]
+
+    (connection,) = await jess.list()
+    assert (connection["problem"], connection["last_read_at"]) == ("api_switched_off", None)
+    # Once it is switched on, Test brings it back
+    jess.google.calendars = None
+    assert (await jess.test(connection_id))["connection"]["health"] == "working"
 
 
 async def test_an_unticked_permission_is_named_and_an_ending_sign_in_told(jess: ConnectedJess) -> None:
