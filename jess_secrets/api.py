@@ -18,6 +18,7 @@ import hmac
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -79,13 +80,12 @@ def create_app(
     backups: Path,
     client: httpx2.AsyncClient | None = None,
     rp: RelyingParty | None = None,
-    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FastAPI:
     """
     The service.
 
     `backups`: the local ones. `client` is what sends outside: tests give their own. `rp`: Jess's address, which passkeys
-    are bound to and Google sends the browser back to. `clock`: when a sign-in and its tokens end.
+    are bound to and Google sends the browser back to.
     """
     client = client or new_client()
     heartbeats = Heartbeats(vault, client)
@@ -102,9 +102,10 @@ def create_app(
     app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     _add_routes(app, vault)
     _add_backups(app, vault, backups / "vault")
-    tokens, fields = AccessTokens(vault, client, clock), Fields(vault)
-    sign_ins = SignIns(vault, client, tokens, rp.origin if rp else None, clock)
-    _add_field_routes(app, fields, client, heartbeats, sign_ins)
+    tokens, fields = AccessTokens(vault, client), Fields(vault)
+    sign_ins = SignIns(vault, tokens, rp.origin if rp else None)
+    _add_field_routes(app, fields, _Setups(client, heartbeats, sign_ins))
+    _add_setup_fields(app, fields)
     add_sign_ins(app, sign_ins, fields)
     _add_bucket(app, off_site)
     add_cleanup(app, cleaner)
@@ -194,9 +195,16 @@ def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:
         await heartbeats.send(user, Sign.ALIVE)
 
 
-def _add_field_routes(
-    app: FastAPI, fields: Fields, client: httpx2.AsyncClient, heartbeats: Heartbeats, sign_ins: SignIns
-) -> None:
+@dataclass(frozen=True)
+class _Setups:
+    """What saves a value of its own kind."""
+
+    client: httpx2.AsyncClient
+    heartbeats: Heartbeats
+    sign_ins: SignIns
+
+
+def _add_field_routes(app: FastAPI, fields: Fields, setups: _Setups) -> None:
     @app.post("/fields", status_code=status.HTTP_201_CREATED)
     async def open_field(body: OpenField) -> OpenedField:
         return fields.open(NewSecret(body.user, body.secret, body.id))
@@ -204,14 +212,6 @@ def _add_field_routes(
     @app.post("/secrets/{secret_id}/fields", status_code=status.HTTP_201_CREATED)
     async def open_replacement(secret_id: UUID, body: OpenReplacement) -> OpenedField:
         return fields.open(NewValue(body.user, secret_id, body.expires_at))
-
-    @app.post("/bucket/fields", status_code=status.HTTP_201_CREATED)
-    async def open_bucket(body: OpenSetup) -> OpenedField:
-        return fields.open(NewSetup(body.user, Kind.BUCKET_KEY, body.id))
-
-    @app.post("/heartbeat/fields", status_code=status.HTTP_201_CREATED)
-    async def open_heartbeat(body: OpenSetup) -> OpenedField:
-        return fields.open(NewSetup(body.user, Kind.HEARTBEAT_URL, body.id))
 
     @app.post("/fields/{token}")
     async def save(token: str, request: Request) -> Saved:
@@ -223,13 +223,23 @@ def _add_field_routes(
                 raise InvalidValueError
         purpose, value = await run_in_threadpool(fields.take, token, bytes(content))
         if isinstance(purpose, NewClient):
-            save_client = sign_ins.save_client
+            save_client = setups.sign_ins.save_client
             return Saved(id=await run_in_threadpool(save_client, purpose.account, value, purpose.secret_id))
         if not isinstance(purpose, NewSetup):
             return Saved(id=await run_in_threadpool(fields.save, purpose, value))
         if purpose.kind is Kind.HEARTBEAT_URL:
-            return Saved(id=await heartbeats.save(purpose.user, value, purpose.secret_id))
-        return Saved(id=await save_bucket(fields.vault, client, purpose.user, value, purpose.secret_id))
+            return Saved(id=await setups.heartbeats.save(purpose.user, value, purpose.secret_id))
+        return Saved(id=await save_bucket(fields.vault, setups.client, purpose.user, value, purpose.secret_id))
+
+
+def _add_setup_fields(app: FastAPI, fields: Fields) -> None:
+    @app.post("/bucket/fields", status_code=status.HTTP_201_CREATED)
+    async def open_bucket(body: OpenSetup) -> OpenedField:
+        return fields.open(NewSetup(body.user, Kind.BUCKET_KEY, body.id))
+
+    @app.post("/heartbeat/fields", status_code=status.HTTP_201_CREATED)
+    async def open_heartbeat(body: OpenSetup) -> OpenedField:
+        return fields.open(NewSetup(body.user, Kind.HEARTBEAT_URL, body.id))
 
 
 def _add_kit_routes(app: FastAPI, vault: Vault) -> None:

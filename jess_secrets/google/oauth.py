@@ -52,6 +52,15 @@ class Access:
 
 
 @dataclass(frozen=True)
+class Code:
+    """What the redirect brought, with what its sign-in started with."""
+
+    code: str = field(repr=False)
+    verifier: str = field(repr=False)
+    redirect: str
+
+
+@dataclass(frozen=True)
 class Exchanged:
     refresh_token: str = field(repr=False)
     access: Access
@@ -86,10 +95,13 @@ def sign_in_address(
     return httpx2.URL(_ADDRESS, params=parameters)
 
 
-async def exchange(
-    http: httpx2.AsyncClient, client: OAuthClient, *, code: str, verifier: str, redirect: str, now: datetime
-) -> Exchanged:
-    form = {"grant_type": "authorization_code", "code": code, "code_verifier": verifier, "redirect_uri": redirect}
+async def exchange(http: httpx2.AsyncClient, client: OAuthClient, brought: Code, now: datetime) -> Exchanged:
+    form = {
+        "grant_type": "authorization_code",
+        "code": brought.code,
+        "code_verifier": brought.verifier,
+        "redirect_uri": brought.redirect,
+    }
     try:
         answer = await _ask(http, client, form)
     except SignInError as error:

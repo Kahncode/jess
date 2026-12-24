@@ -9,7 +9,7 @@ import asyncio
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import httpx2
@@ -54,15 +54,17 @@ class _Kept:
 
 
 class AccessTokens:
-    def __init__(self, vault: Vault, http: httpx2.AsyncClient, clock: Callable[[], datetime]) -> None:
+    def __init__(
+        self, vault: Vault, http: httpx2.AsyncClient, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    ) -> None:
         self._vault = vault
-        self._http = http
-        self._clock = clock
+        self.http = http
+        self.clock = clock
         self._kept: dict[UUID, _Kept] = {}
         self._refreshing: defaultdict[UUID, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     def keep(self, secret_id: UUID, refresh_token: str, access: Access) -> None:
-        until = self._clock() + timedelta(seconds=access.seconds) - _BEFORE_IT_ENDS
+        until = self.clock() + timedelta(seconds=access.seconds) - _BEFORE_IT_ENDS
         self._kept[secret_id] = _Kept(refresh_token, access.token, until)
 
     def forget(self, secret_id: UUID, token: str) -> None:
@@ -75,7 +77,7 @@ class AccessTokens:
         sign_in = SignIn.of(value)
         async with self._refreshing[secret_id]:
             kept = self._kept.get(secret_id)
-            if kept is None or kept.refresh_token != sign_in.refresh_token or kept.until <= self._clock():
+            if kept is None or kept.refresh_token != sign_in.refresh_token or kept.until <= self.clock():
                 access = await self._refresh(secret_id, sign_in, user, connection)
                 self.keep(secret_id, sign_in.refresh_token, access)
                 return access.token
@@ -90,7 +92,7 @@ class AccessTokens:
                 self._vault.record_use, used, connection=connection, run=None, host=oauth.TOKEN_HOST
             )
         try:
-            return await oauth.refresh(self._http, client, sign_in.refresh_token)
+            return await oauth.refresh(self.http, client, sign_in.refresh_token)
         except SignInError as error:
             raise SignInError(error.refusal, connection) from None
 

@@ -1,0 +1,79 @@
+"""`/api/connections`: your connected accounts, their sign-ins and their calendars (features §18b, tech §5.1)."""
+
+from http import HTTPStatus
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+from jess.api.dependencies import Session
+from jess.api.secrets import SecureField
+from jess.api.written import Written
+from jess.commands import Actor, execute
+from jess.commands.connections.commands import AddConnection
+from jess.commands.connections.reading import ProblemView, try_connection
+from jess.commands.connections.signing_in import open_client_field, start_sign_in
+from jess.commands.connections.views import ConnectionView, list_connections, read_connection
+from jess.commands.secrets.client import SecretsClient
+
+router = APIRouter(prefix="/connections", tags=["connections"])
+_REFUSED: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.NOT_FOUND: {"description": "No such connection"},
+    HTTPStatus.SERVICE_UNAVAILABLE: {"description": "The vault doesn't answer, or can't be opened"},
+}
+_NO_CLIENT: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.CONFLICT: {"description": "`sign_in_failed`: `refusal` says why, such as `client_refused` with no app"}
+}
+
+
+class SignInAddress(BaseModel):
+    """The provider's address to open in this window: good once, within `seconds`."""
+
+    address: str
+    seconds: int
+
+
+class TriedConnection(BaseModel):
+    connection: ConnectionView
+    # What is wrong, None once it was read
+    problem: ProblemView | None
+
+
+def _client(request: Request) -> SecretsClient:
+    return request.app.state.secrets
+
+
+@router.get("")
+async def get_connections(session: Session) -> list[ConnectionView]:
+    """Every connected account, the oldest first, with its calendars and what its secrets are."""
+    return await list_connections(session)
+
+
+@router.post("", responses={HTTPStatus.NOT_FOUND: {"description": "No such space"}})
+async def add_connection(session: Session, body: AddConnection) -> Written[ConnectionView]:
+    """Add an account to connect. Then its app's client ID and secret, and the sign-in."""
+    done = await execute(session, body, actor=Actor.YOU)
+    view = await read_connection(session, done.value)
+    return Written(change_set_id=done.change_set_id, summary=done.summary, value=view)
+
+
+@router.post("/{connection_id}/client/fields", responses=_REFUSED)
+async def open_client(request: Request, session: Session, connection_id: UUID) -> SecureField:
+    """Open a secure field for the app's client ID and secret, as the JSON `{"client_id": …, "client_secret": …}`."""
+    return SecureField.of(await open_client_field(session, _client(request), connection_id))
+
+
+@router.post("/{connection_id}/sign-in", responses=_REFUSED | _NO_CLIENT)
+async def sign_in(request: Request, session: Session, connection_id: UUID) -> SignInAddress:
+    """Start a sign-in, the first one or another. The provider sends the browser back to Settings, Connections."""
+    started = await start_sign_in(session, _client(request), connection_id)
+    return SignInAddress(address=started.address, seconds=started.seconds)
+
+
+@router.post("/{connection_id}/test", responses=_REFUSED)
+async def try_now(request: Request, session: Session, connection_id: UUID) -> Written[TriedConnection]:
+    """Read the account now: its calendars are updated, or what is wrong is said and kept."""
+    problem = await try_connection(session, _client(request), connection_id)
+    view = await read_connection(session, connection_id)
+    return Written(change_set_id=None, value=TriedConnection(connection=view, problem=problem))

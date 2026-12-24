@@ -94,7 +94,7 @@ class StartSignIn(Data):
     # The account it must be, None for a connection that never signed in
     expected: AccountId | None = None
     # The accounts of the other connections: it can't be one of them
-    others: Annotated[list[AccountId], Field(max_length=100)] = []
+    others: Annotated[tuple[AccountId, ...], Field(max_length=100)] = ()
     # Of the token the inventory knows and the vault lost
     token_id: UUID | None = None
 

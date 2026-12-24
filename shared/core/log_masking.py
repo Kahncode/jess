@@ -32,10 +32,14 @@ _SECRET_PARTS = (
 )
 
 
+# The whole name: the one-time code a provider's sign-in sends the browser back with (tech §5.1)
+_SECRET_NAMES = frozenset({"code"})
+
+
 def is_secret_key(key: str) -> bool:
     """Tell whether a JSON key, header name or query parameter looks like it holds a secret."""
     compact = re.sub(r"[^a-z0-9]", "", key.lower())
-    return any(part in compact for part in _SECRET_PARTS)
+    return compact in _SECRET_NAMES or any(part in compact for part in _SECRET_PARTS)
 
 
 def _mask_item(key: str, value: Any) -> Any:  # noqa: ANN401

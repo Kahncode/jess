@@ -102,6 +102,12 @@ source_modules = ["jess_backups"]
 forbidden_modules = ["jess"]
 
 [[tool.importlinter.contracts]]
+name = "only the registry knows a provider's adapter: the rest uses Jess's own interfaces (tech §5.1, D67)"
+type = "protected"
+protected_modules = ["jess.providers.google"]
+allowed_importers = ["jess.providers.registry"]
+
+[[tool.importlinter.contracts]]
 name = "the host tools are independent of the app"
 type = "forbidden"
 source_modules = ["jess_host"]

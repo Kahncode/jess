@@ -102,7 +102,8 @@ _PROVIDERS = re.compile(
 
 def _backup_code() -> list[Path]:
     folders = [ROOT / "jess_secrets", ROOT / "jess_backups", ROOT / "jess" / "commands" / "backups"]
-    files = [path for folder in folders for path in folder.rglob("*.py")]
+    # Signing in to Google has nothing to do with the backups
+    files = [path for folder in folders for path in folder.rglob("*.py") if path.parent.name != "google"]
     named = [ROOT / "jess", ROOT / "shared", ROOT / "host" / "jess_host"]
     return [*files, *(path for folder in named for path in folder.rglob("*backup*.py"))]
 

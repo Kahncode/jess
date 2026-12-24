@@ -22,7 +22,7 @@ USER_SETTING = "jess.user_id"
 # Tables with a `user_id` that commands don't write, so the command layer doesn't record them: its own history and the
 # event log it writes for each change set, the items' update log and the results of updates, of going back and of restore tests (history
 # too, append-only), the time engine's schedule, its runs (`jess.db.time_models`) and the conditions' saved states, the secret inventory and
-# its uses, which follow the vault (`jess.db.secret_models`), and what sign-in and
+# its uses, which follow the vault (`jess.db.secret_models`), when each account was last read, and what sign-in and
 # idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
 # `user_id` is recorded, as tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
@@ -43,6 +43,7 @@ BOOKKEEPING_TABLES = frozenset(
         "runs",
         "secrets",
         "secret_uses",
+        "connection_reads",
     }
 )
 

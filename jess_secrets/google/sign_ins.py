@@ -9,12 +9,10 @@ connection's: a sign-in with another one is refused, and its tokens are forgotte
 
 import hashlib
 import secrets
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
 
-import httpx2
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -53,20 +51,12 @@ class _Started:
 
 
 class SignIns:
-    def __init__(
-        self,
-        vault: Vault,
-        http: httpx2.AsyncClient,
-        tokens: AccessTokens,
-        origin: str | None,
-        clock: Callable[[], datetime],
-    ) -> None:
+    def __init__(self, vault: Vault, tokens: AccessTokens, origin: str | None) -> None:
         """`origin`: Jess's address, None when it isn't known: nothing can come back from Google then."""
         self._vault = vault
-        self._http = http
         self._tokens = tokens
         self._redirect = f"{origin}{REDIRECT_PATH}" if origin else None
-        self._clock = clock
+        self._clock = tokens.clock
         # By the hash of their state. Only ever touched on the event loop, so taking one out is atomic
         self._started: dict[bytes, _Started] = {}
 
@@ -107,26 +97,20 @@ class SignIns:
             raise SignInError(SignInRefusal.STATE_REFUSED)
         connection = started.asked.account.connection
         try:
-            if brought.code is None:
-                raise SignInError(oauth.refusal_of(brought.error or ""))
-            await run_in_threadpool(
-                self._vault.record_use,
-                started.client_secret_id,
-                connection=connection,
-                run=None,
-                host=oauth.TOKEN_HOST,
-            )
-            exchanged = await oauth.exchange(
-                self._http,
-                started.client,
-                code=brought.code,
-                verifier=started.verifier,
-                redirect=self._redirect,
-                now=self._clock(),
-            )
+            exchanged = await self._exchange(started, brought, self._redirect)
             return await run_in_threadpool(self._save, started, exchanged)
         except SignInError as error:
             raise SignInError(error.refusal, connection) from None
+
+    async def _exchange(self, started: _Started, brought: FinishSignIn, redirect: str) -> Exchanged:
+        if brought.code is None:
+            raise SignInError(oauth.refusal_of(brought.error or ""))
+        connection = started.asked.account.connection
+        await run_in_threadpool(
+            self._vault.record_use, started.client_secret_id, connection=connection, run=None, host=oauth.TOKEN_HOST
+        )
+        code = oauth.Code(brought.code, started.verifier, redirect)
+        return await oauth.exchange(self._tokens.http, started.client, code, self._clock())
 
     def account(self, user: UUID, connection: str) -> SignedInAccount:
         """The account the vault holds a sign-in of, whether or not it still works. SecretNotFoundError: none."""

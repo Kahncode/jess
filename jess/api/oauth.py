@@ -1,0 +1,81 @@
+"""
+Where a provider sends the browser back after a sign-in (tech §1.9, §5.1), beside `/api` and its guard.
+
+The browser comes from another site, so it doesn't send the session's cookie (SameSite=Strict). What proves the request
+is its state: `secrets` made it for a signed-in user, takes it once, and says whose sign-in it is. Without a good one
+nothing is read or written. The code goes to `secrets` unread, and the answer is a redirect to an address without it.
+"""
+
+from http import HTTPStatus
+from urllib.parse import urlencode
+from uuid import UUID
+
+from fastapi import APIRouter, Request
+from starlette.responses import RedirectResponse
+
+from jess.commands import CommandError
+from jess.commands.connections.reading import read_account, save_account
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.refusals import SignInFailedError
+from jess.db.database import Database
+from jess.db.pause import refuse_while_read_only
+from jess.db.user import set_user
+from shared.core.logging import get_logger
+from shared.sign_in_contract import REDIRECT_PATH, FinishSignIn, SignedInAccount, SignInRefusal
+
+router = APIRouter(tags=["connections"])
+_PAGE = "/settings/connections"
+# Longer than anything a provider sends: `secrets` would refuse it, with an error that quotes it
+_MAX_LENGTH = 4096
+_NEVER_KEPT = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+
+
+@router.get(REDIRECT_PATH, include_in_schema=False)
+async def signed_in(request: Request) -> RedirectResponse:
+    """
+    Finish the sign-in, read the account, and go back to Settings.
+
+    There, `connected` is the connection that signed in; or `sign_in` says why it failed, with its `connection` when
+    the state was good.
+    """
+    database: Database = request.app.state.database
+    client: SecretsClient = request.app.state.secrets
+    try:
+        connection_id, account = await _finish(database, client, _brought(request))
+    except SignInFailedError as error:
+        whose = {"connection": str(_id_of(error.connection))} if error.connection else {}
+        return _back(sign_in=error.refusal.value, **whose)
+    except CommandError as error:
+        return _back(sign_in=error.code)
+    try:
+        # Apart from the sign-in, which holds whatever this finds
+        async with database.transaction(user_id=account.user) as session:
+            await read_account(session, client, connection_id, account)
+    except CommandError as error:
+        get_logger().warning("An account just signed in to wasn't read", error=error.code)
+    return _back(connected=str(connection_id))
+
+
+async def _finish(database: Database, client: SecretsClient, brought: FinishSignIn) -> tuple[UUID, SignedInAccount]:
+    async with database.transaction() as session:
+        await refuse_while_read_only(session)
+        account = await client.finish_sign_in(brought)
+        await set_user(session, account.user)
+        connection_id = _id_of(account.connection)
+        await save_account(session, client, connection_id, account)
+    return connection_id, account
+
+
+def _brought(request: Request) -> FinishSignIn:
+    given = {name: request.query_params.get(name) for name in ("state", "code", "error")}
+    if not given["state"] or any(len(value) > _MAX_LENGTH for value in given.values() if value):
+        raise SignInFailedError(SignInRefusal.STATE_REFUSED)
+    return FinishSignIn(state=given["state"], code=given["code"], error=given["error"])
+
+
+def _id_of(connection: str) -> UUID:
+    return UUID(connection.partition(":")[2])
+
+
+def _back(**said: str) -> RedirectResponse:
+    return RedirectResponse(f"{_PAGE}?{urlencode(said)}", status_code=HTTPStatus.SEE_OTHER, headers=_NEVER_KEPT)
