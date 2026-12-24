@@ -63,6 +63,8 @@ def server_url(request: pytest.FixtureRequest) -> URL:
         proc = request.getfixturevalue("postgresql_proc")
         url = URL.create("postgresql", proc.user, proc.password or None, proc.host, proc.port, "postgres")
     with psycopg.connect(_libpq(url), autocommit=True) as connection:
+        # The test processes share the server of JESS_TEST_DATABASE_URL: one at a time creates the accounts
+        connection.execute("SELECT pg_advisory_lock(152)")
         connection.execute(ROLES_SQL.read_bytes())
     return url
 
