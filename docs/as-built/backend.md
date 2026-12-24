@@ -165,7 +165,7 @@ You pick a time in Settings, Backups and confirm it with your passkey (tech §2.
 
 ## Bringing backups back
 
-`python -m jess secrets fetch` (`jess_secrets/fetch.py`), in the one-shot `secrets-fetch`, reads from the bucket what the host tools ask for as JSON on its standard input: the full backup before a moment and the changes after it, with the vault's bucket; or, with a recovery kit, the newest of everything, the vault checked against the kit's key. It only reads the bucket. `tests/test_fetch.py`.
+`python -m jess secrets fetch` (`jess_secrets/fetch.py`), in the one-shot `secrets-fetch`, reads from the bucket what the host tools ask for as JSON on its standard input: the full backup before a moment and the changes after it, with the vault's bucket; or, with a recovery kit, the newest of everything, the vault checked against the kit's key. Full backups go by when they ended, which the last file of each says, never by when they reached the bucket: a first copy sends many in the same second. It only reads the bucket. `tests/test_fetch.py`.
 
 ## The copy in your bucket
 

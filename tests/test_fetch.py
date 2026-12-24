@@ -85,6 +85,19 @@ async def test_a_moment_before_every_full_backup_fetches_nothing(bucket: FakeBuc
         await _fetch(bucket, tmp_path, Asked(until=DAY - timedelta(minutes=1)))
 
 
+async def test_full_backups_copied_in_the_same_second_go_by_when_they_ended(tmp_path: Path) -> None:
+    """A first copy sends every one there is: here one, the one going back started, and the one after its undoing."""
+    bucket = FakeBucket()
+    for hours, name in enumerate((FIRST, OTHER_LINE, SECOND)):
+        _full(bucket, name, DAY + timedelta(hours=hours), 2 + hours, copied=timedelta(days=1, hours=-hours))
+    kit, _ = _lost_server(bucket, tmp_path)
+    (tmp_path / "newest").mkdir()
+
+    assert (await _fetch(bucket, tmp_path / "newest", Asked(kit=kit))).backup == SECOND
+    then = Asked(until=DAY + timedelta(minutes=30))
+    assert (await _fetch(bucket, tmp_path / "then", then)).backup == FIRST
+
+
 def _lost_server(bucket: FakeBucket, folder: Path) -> tuple[str, bytes]:
     """What a server left in its bucket, with a second snapshot of its vault that night. Its kit and its key."""
     key = new_key()

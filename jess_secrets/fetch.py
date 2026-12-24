@@ -13,8 +13,10 @@ standard output (`Fetched`). It only reads the bucket.
 import asyncio
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from pathlib import Path, PurePosixPath
 
 import httpx2
@@ -25,14 +27,13 @@ from jess_secrets.errors import State, VaultError
 from jess_secrets.key_file import key_of, write_key
 from jess_secrets.s3 import BACKUPS_PREFIX, S3, Stored
 from jess_secrets.vault import Vault
-from shared.backups import is_full_backup
 from shared.secrets_contract import Bucket
 
 VAULT_FILE, KEY_FILE, DATA_FILE, RELEASE_FILE = "vault.db", "master.key", "data.bundle", "release.json"
 _AT_ONCE = 8
 _SEGMENT_BYTES = 16 * 1024 * 1024
 _SENTINEL = re.compile(
-    r"db/basebackups_005/(?P<name>base_(?P<timeline>[0-9A-F]{8})(?P<segment>[0-9A-F]{16}))_backup_stop"
+    r"db/basebackups_005/(?P<name>base_(?P<timeline>[0-9A-F]{8})(?P<segment>[0-9A-F]{16}))_backup_stop_sentinel\.json$"
 )
 _WAL = re.compile(r"db/wal_005/(?P<timeline>[0-9A-F]{8})(?P<segment>[0-9A-F]{16})\b")
 _HISTORY = re.compile(r"db/wal_005/[0-9A-F]{8}\.history\.")
@@ -63,6 +64,15 @@ class Fetched(BaseModel):
     release: dict[str, str] | None = None
 
 
+@dataclass(frozen=True)
+class _Ended:
+    """A full backup that is whole: its name's parts, when it ended, and at which byte of the changes."""
+
+    name: dict[str, str]
+    at: datetime
+    byte: int
+
+
 class Fetch:
     def __init__(self, bucket: Bucket, client: httpx2.AsyncClient, to: Path) -> None:
         self._s3 = S3(bucket, client)
@@ -77,18 +87,15 @@ class Fetch:
     async def database(self, until: datetime | None) -> Fetched:
         """The full backup to start from, and the changes after it, as wal-g lays them out."""
         there = await self._there()
-        full = sorted((each for each in there.values() if is_full_backup(_path(each))), key=_written)
-        after = len(full) if until is None else sum(each.stored_at <= until for each in full)
-        # Written some time after it ended, longer when a copy waited: it may still be from before that moment
-        while until is not None and after < len(full) and (await self._ended(full[after]))[0] <= until:
-            after += 1
+        full = await self._full_backups(there)
+        after = len(full) if until is None else sum(each.at <= until for each in full)
         if after == 0:
             msg = "The bucket has no full backup of the database from before then"
             raise NothingToFetchError(msg)
-        first = _parsed(_SENTINEL, full[after - 1])
+        first, following = full[after - 1].name, full[after : after + 1]
         last = None
-        if after < len(full) and _parsed(_SENTINEL, full[after])["timeline"] == first["timeline"]:
-            last = (await self._ended(full[after]))[1] // _SEGMENT_BYTES
+        if following and following[0].name["timeline"] == first["timeline"]:
+            last = following[0].byte // _SEGMENT_BYTES
         wanted = [each for path, each in there.items() if _is_needed(path, first, last)]
         await self._get_all([(each, self._to / _path(each)) for each in wanted])
         return Fetched(backup=first["name"])
@@ -109,33 +116,48 @@ class Fetch:
         found = {_path(each): each for each in await self._s3.objects(BACKUPS_PREFIX)}
         return {path: each for path, each in found.items() if not {"", ".", ".."} & set(path.split("/"))}
 
-    async def _ended(self, ending: Stored) -> tuple[datetime, int]:
-        """When a full backup ended, and at which byte of the changes."""
+    async def _full_backups(self, there: dict[str, Stored]) -> list[_Ended]:
+        """
+        The whole ones, the first to end first, as the last file of each says.
+
+        Never by when they reached the bucket: a first copy sends many in the same second, and among them may be one
+        that Jess went back to and then left.
+        """
+        endings = [(name, each) for path, each in there.items() if (name := _SENTINEL.match(path))]
+        ended = await _at_once([partial(self._ended, name.groupdict(), each) for name, each in endings])
+        return sorted((each for each in ended if each is not None), key=lambda each: each.at)
+
+    async def _ended(self, name: dict[str, str], ending: Stored) -> _Ended | None:
+        """None: not wal-g's, so not a backup to start from."""
+        content = await self._s3.get(ending.key)
         try:
-            told = json.loads(await self._s3.get(ending.key))
-            return datetime.fromisoformat(told["FinishTime"]), int(told["FinishLSN"])
-        except (ValueError, KeyError, TypeError) as error:
-            msg = f"A full backup in the bucket can't be read: {_path(ending)}"
-            raise NothingToFetchError(msg) from error
+            told = json.loads(content)
+            return _Ended(name, datetime.fromisoformat(told["FinishTime"]), int(told["FinishLSN"]))
+        except ValueError, KeyError, TypeError:
+            return None
 
     async def _get(self, listed: Stored, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         await self._s3.download(listed.key, path)
 
     async def _get_all(self, wanted: list[tuple[Stored, Path]]) -> None:
-        slots = asyncio.Semaphore(_AT_ONCE)
+        await _at_once([partial(self._get, listed, path) for listed, path in wanted])
 
-        async def one(listed: Stored, path: Path) -> None:
-            async with slots:
-                await self._get(listed, path)
 
-        try:
-            async with asyncio.TaskGroup() as group:
-                for listed, path in wanted:
-                    group.create_task(one(listed, path))
-        except ExceptionGroup as errors:
-            # The first stopped the others
-            raise errors.exceptions[0] from None
+async def _at_once[T](calls: Sequence[Callable[[], Awaitable[T]]]) -> list[T]:
+    """Each call's answer, a few calls at a time. The first that fails stops the others."""
+    slots = asyncio.Semaphore(_AT_ONCE)
+
+    async def one(call: Callable[[], Awaitable[T]]) -> T:
+        async with slots:
+            return await call()
+
+    try:
+        async with asyncio.TaskGroup() as group:
+            tasks = [group.create_task(one(call)) for call in calls]
+    except ExceptionGroup as errors:
+        raise errors.exceptions[0] from None
+    return [task.result() for task in tasks]
 
 
 def bucket_and_key(text: str) -> tuple[Bucket, bytes]:
@@ -174,14 +196,6 @@ def _newest(there: dict[str, Stored], pattern: re.Pattern[str], what: str) -> St
         msg = f"The bucket has no copy of {what}"
         raise NothingToFetchError(msg)
     return max(found, key=_written)
-
-
-def _parsed(pattern: re.Pattern[str], listed: Stored) -> dict[str, str]:
-    found = pattern.match(_path(listed))
-    if found is None:
-        msg = f"Not a full backup of the database: {_path(listed)}"
-        raise NothingToFetchError(msg)
-    return found.groupdict()
 
 
 def _number(segment: str) -> int:
