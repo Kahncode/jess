@@ -130,8 +130,12 @@ async def test_home_follows_your_settings(jess: ConnectedJess) -> None:
     refused = await jess.api.put(f"/api/items/{item}/place", headers=write_headers(), json={"source": "home"})
     assert (refused.status_code, refused.json()["error"]) == (409, "no_home")
 
-    await _live_at(jess, HOME)
+    # Pasted with a tab, which no place's address holds
+    await _live_at(jess, HOME.replace(", ", ",\t"))
     await _set(jess, item, source="home")
+    kept = await _place(jess, item)
+    assert kept is not None
+    assert kept["address"] == HOME
     await _live_at(jess, "3 New Street, Exampleton")
 
     place = await _place(jess, item)
@@ -214,6 +218,15 @@ async def test_of_your_contacts_only_the_one_you_pick_is_kept(
     history = json.dumps(await _rows(database, user_id, "SELECT before::text, after::text FROM changes"), default=str)
     assert "Marta" in history
     assert not [word for word in ("Marc", "Quai 7", "marta@") if word in history + await _kept_requests(database)]
+
+
+async def test_a_search_typed_once_signed_out_is_not_logged(jess: ConnectedJess) -> None:
+    jess.api.cookies.clear()
+    with capture_logs() as events:
+        refused = await jess.api.get("/api/places/contacts", params={"q": "marta"})
+    assert refused.status_code == 401
+    assert "/api/places/contacts" in repr(events)
+    assert "marta" not in repr(events)
 
 
 async def test_contacts_that_cant_be_read_are_said(jess: ConnectedJess) -> None:

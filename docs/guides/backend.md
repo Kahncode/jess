@@ -279,7 +279,7 @@ psycopg's async mode doesn't support Windows' default event loop. Every process 
 ## Logging
 
 - structlog, configured by `shared.core.logging.configure_logging`: a colored console in `local`, JSON lines elsewhere. Get a logger with `get_logger()`; pass values as keywords, never in the message.
-- Each request has an ID (`X-Request-ID`), on every log line of the request. Headers, query parameters and JSON keys that look like secrets are masked by name (`shared/core/log_masking.py`); a secret under an ordinary name is not, so never log one. A route whose query or body is private, such as a search typed letter by letter, takes the `keep_out_of_log` dependency (`shared/core/logging.py`).
+- Each request has an ID (`X-Request-ID`), on every log line of the request. Headers, query parameters and JSON keys that look like secrets are masked by name (`shared/core/log_masking.py`); a secret under an ordinary name is not, so never log one. A route whose query or body is private, such as a search typed letter by letter, is declared `@unlogged`, under its route decorator (`jess/api/guard.py`).
 
 ## Tests
 

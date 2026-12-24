@@ -1,12 +1,13 @@
 """The user's settings (tech §2.6), as M1 uses them, read with their defaults and changed by one command."""
 
+import re
 import uuid
 import zoneinfo
 from enum import StrEnum
 from functools import cache
 from typing import Annotated, Any, Self
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, field_validator
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,8 +36,18 @@ def _known_time_zone(value: str) -> str:
     return value
 
 
+def _without_controls(value: object) -> object:
+    """A pasted tab or line break becomes a space: a place's address, which home is too, takes no control character."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", value) if isinstance(value, str) else value
+
+
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-HomePlace = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+HomePlace = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
+    # Last, so it runs first
+    BeforeValidator(_without_controls),
+]
 TimeZone = Annotated[str, AfterValidator(_known_time_zone)]
 # A BCP 47 language tag, as the browser reports it (`navigator.language`)
 Locale = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$", max_length=35)]

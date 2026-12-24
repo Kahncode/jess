@@ -219,7 +219,7 @@ class RequestIDLoggerMiddleware:
 
 
 def keep_out_of_log(request: Request) -> None:
-    """A route's dependency: its request is logged without what was asked and answered, such as your contacts."""
+    """Log this request without what was asked and answered, such as your contacts."""
     setattr(request.state, _PRIVATE_STATE, True)
 
 

@@ -12,6 +12,8 @@ The guard of every route under `/api` (tech §1.9, §1.16).
   more rolls it back.
 - **Relayed:** a write declared `@relayed` passes its body on unread, a secret's value to the vault. The guard doesn't
   read it, and it takes no idempotency key, which would store a hash of it: the route applies once by itself.
+- **Unlogged:** the request log keeps neither the query nor the bodies of a route declared `@unlogged`, even when the
+  guard refuses the request.
 
 An address no route matches is left to the router, which answers 404 or 405.
 """
@@ -34,6 +36,7 @@ from jess.api.web_app import is_api
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError
 from jess.db.user import set_user
+from shared.core.logging import keep_out_of_log
 
 CSRF_HEADER = "X-Jess-CSRF"
 CSRF_VALUE = "1"
@@ -43,6 +46,7 @@ USER_STATE = "user_id"
 WRITE_SESSION_STATE = "write_session"
 _PUBLIC = "__jess_public__"
 _RELAYED = "__jess_relayed__"
+_UNLOGGED = "__jess_unlogged__"
 
 
 def public[F: Callable[..., Any]](endpoint: F) -> F:
@@ -58,6 +62,12 @@ def is_public(endpoint: Callable[..., Any] | None) -> bool:
 def relayed[F: Callable[..., Any]](endpoint: F) -> F:
     """Declare a write whose body the guard must not read, a secret's value. Put it below the route's decorator."""
     setattr(endpoint, _RELAYED, True)
+    return endpoint
+
+
+def unlogged[F: Callable[..., Any]](endpoint: F) -> F:
+    """Declare a route whose query and bodies are private, such as your contacts. Put it below the route's decorator."""
+    setattr(endpoint, _UNLOGGED, True)
     return endpoint
 
 
@@ -126,6 +136,8 @@ class ApiGuard:
             await self.app(scope, receive, send)
             return
         request = Request(scope, receive)
+        if getattr(route.endpoint, _UNLOGGED, False):
+            keep_out_of_log(request)
         write = request.method not in SAFE_METHODS
         if write and request.headers.get(CSRF_HEADER) != CSRF_VALUE:
             response = _error(HTTPStatus.FORBIDDEN, "csrf", f"Writes need the {CSRF_HEADER} header")

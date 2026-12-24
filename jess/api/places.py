@@ -9,10 +9,11 @@ from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, StringConstraints
 
 from jess.api.dependencies import Session
+from jess.api.guard import unlogged
 from jess.api.secrets import SecureField
 from jess.commands.places.lookup import ContactsFound, Home, PlacesFound, find_contacts, suggest_places
 from jess.commands.places.views import PlaceView, used_places
@@ -20,13 +21,12 @@ from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.reconnect import lost_secret
 from jess.commands.settings import read_settings
 from jess.db.user import require_user
-from shared.core.logging import keep_out_of_log
 from shared.maps_contract import MAPS_CONNECTION
 
 _REFUSED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.SERVICE_UNAVAILABLE: {"description": "The vault doesn't answer, or can't be opened"},
 }
-router = APIRouter(prefix="/places", tags=["places"], dependencies=[Depends(keep_out_of_log)])
+router = APIRouter(prefix="/places", tags=["places"])
 Typed = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200), Query(alias="q")]
 
 
@@ -45,24 +45,28 @@ def home_of(request: Request) -> Home:
 
 
 @router.get("")
+@unlogged
 async def get_places(session: Session, typed: Typed = "") -> YourPlaces:
     """Home, and a few of the places you used: those that hold what is typed first."""
     return YourPlaces(home=(await read_settings(session)).home_place, used=await used_places(session, typed))
 
 
 @router.get("/contacts")
+@unlogged
 async def get_contacts(request: Request, session: Session, typed: Typed = "") -> ContactsFound:
     """Your contacts' addresses, by name. Ask once with nothing typed, so the accounts are ready."""
     return await find_contacts(session, _client(request), typed)
 
 
 @router.get("/found")
+@unlogged
 async def get_found(request: Request, session: Session, lookup: UUID, typed: Typed = "") -> PlacesFound:
     """Google Maps' suggestions. `lookup`: the same until a place is chosen, as Google bills them together."""
     return await suggest_places(session, _client(request), home_of(request), typed, lookup)
 
 
 @router.post("/maps-key/fields", responses=_REFUSED)
+@unlogged
 async def open_maps_key_field(request: Request, session: Session) -> SecureField:
     """
     Open a secure field for the Google Maps key.
