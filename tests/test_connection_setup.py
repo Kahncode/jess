@@ -46,6 +46,8 @@ async def test_contacts_are_tested_apart_and_the_calendars_work_without_them(jes
 
     jess.google.switched_off = set()
     await jess.sign_in(connection_id, "1001", without="contacts.readonly")
+    # A box left unticked: the setup goes on with the next sign-in
+    assert await jess.sign_in(connection_id, "1001", without="contacts.readonly") == {"connected": connection_id}
     unticked = await jess.test(connection_id)
     assert (unticked["problem"], unticked["contacts"]["permission"]) == (None, "contacts_read")
 

@@ -8,13 +8,10 @@ from uuid import UUID
 
 import httpx2
 import pytest
-from sqlalchemy import text
 
-from jess.commands import Actor
 from jess.commands.calendars.writes import new_event_id
-from jess.commands.layer import ChangeSetRow, recording
 from jess.db.database import Database
-from jess.db.models import CalendarRow, CalendarWrite, Connection, ConnectionRead
+from jess.db.models import CalendarWrite
 from jess.settings import JessSettings
 from shared.calendar_contract import marker_of
 from tests.calendar_desk import Desk, calendar_desk, content
@@ -27,16 +24,6 @@ async def desk(settings: JessSettings, database: Database, user_id: UUID, tmp_pa
         yield desk
 
 
-async def forget_account(desk: Desk) -> None:
-    """Remove the account as Settings will (#105): its connection, its calendars and their copy."""
-    async with desk.copy.database.transaction(user_id=desk.copy.user) as session:
-        async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Removed the account")):
-            for table in (ConnectionRead, CalendarRow, Connection):
-                await session.execute(text(f"DELETE FROM {table.__tablename__}"))  # noqa: S608
-        for held in await desk.copy.jess.secrets.held(desk.copy.user):
-            await desk.copy.jess.secrets.delete(desk.copy.user, held.id)
-
-
 async def test_the_jess_calendar_is_made_once_and_found_again_renamed_after_its_account_was_removed(
     desk: Desk,
 ) -> None:
@@ -47,7 +34,7 @@ async def test_the_jess_calendar_is_made_once_and_found_again_renamed_after_its_
 
     # You rename it, and empty its description: its id is enough
     desk.add_calendars(calendar | {"summary": "Work blocks", "description": ""})
-    await forget_account(desk)
+    await desk.copy.jess.remove(str(desk.copy.account))
     desk.copy.account = UUID(await desk.copy.jess.add())
     await desk.copy.jess.sign_in(str(desk.copy.account), "1001")
 

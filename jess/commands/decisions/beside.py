@@ -11,6 +11,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jess.providers.problems import Problem
+
 
 class _Beside(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -74,4 +76,27 @@ class CleanupBeside(_Beside):
     months: int
 
 
-type Beside = Annotated[ReminderBeside | MissedBeside | FailureBeside | CleanupBeside, Field(discriminator="kind")]
+class ConnectionBeside(_Beside):
+    """The account a card is about: one that can't be read any more, or whose sign-in ends soon."""
+
+    kind: Literal["connection"] = "connection"
+    connection_id: UUID
+    # What it is: "Google, personal account"
+    name: str
+    # Its address, None while it was never read
+    address: str | None
+    # Whose account it is, as `AccountKind` says it
+    account: str
+    # Why it can't be read, and since when; None while it can
+    problem: Problem | None
+    since: datetime | None
+    # When the sign-in ends by itself, if it does
+    ends_at: datetime | None
+    last_read_at: datetime | None
+    # The other accounts, which are still read: "Google, work account"
+    working: list[str]
+
+
+type Beside = Annotated[
+    ReminderBeside | MissedBeside | FailureBeside | CleanupBeside | ConnectionBeside, Field(discriminator="kind")
+]

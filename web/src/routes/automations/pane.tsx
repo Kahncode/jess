@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/components/button";
+import { Said } from "@/routes/settings/parts";
+import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { MoveCard, PauseCard } from "./cards";
@@ -48,9 +50,32 @@ function PauseButton({ state }: { state: AutomationsState }) {
   );
 }
 
+/** What it needs is an account that can't be read: signing in again is its next step. */
+function ReconnectAccount({ account }: { account: NonNullable<Automation["account"]> }) {
+  const { busy, said, reconnect } = useReconnect({
+    connection: account.id,
+    problem: account.problem,
+  });
+  return (
+    <>
+      <Button action="connect" variant="primary" disabled={busy} onClick={() => void reconnect()}>
+        Reconnect {account.name.split(",")[0]}
+      </Button>
+      {said && <Said text={said} />}
+    </>
+  );
+}
+
 function RoutineButtons({ automation, state, writes }: PaneProps) {
   const name = automation.routine ?? "";
   if (automation.group === "running_now") return <PauseButton state={state} />;
+  if (automation.account)
+    return (
+      <>
+        <ReconnectAccount account={automation.account} />
+        <PauseButton state={state} />
+      </>
+    );
   const timed = Boolean(automation.next_at) && automation.group !== "failed";
   return (
     <>

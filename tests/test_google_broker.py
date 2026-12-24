@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 
 from jess_secrets.crypto import new_key
@@ -202,3 +203,22 @@ async def test_a_code_of_another_sign_in_is_refused(bench: Bench) -> None:
         await bench.finish(bench.google.consent(second, "1002") | {"code": code})
 
     assert failed.value.refusal is SignInRefusal.SIGN_IN_REFUSED
+
+
+async def test_an_account_removed_while_google_exchanges_its_code_leaves_nothing_in_the_vault(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connection, address = await bench.start()
+    exchange = bench.google._token  # noqa: SLF001
+
+    def removed_meanwhile(form: dict[str, str]) -> httpx2.Response:
+        bench.sign_ins.forget(USER, connection)
+        return exchange(form)
+
+    monkeypatch.setattr(bench.google, "_token", removed_meanwhile)
+
+    with pytest.raises(SignInError) as refused:
+        await bench.finish(bench.google.consent(address, "1001"))
+
+    assert refused.value.refusal is SignInRefusal.STATE_REFUSED
+    assert bench.vault.held(USER) == []

@@ -64,7 +64,7 @@ def needs_secret(connection: str, what: str) -> Need:
         waiting = (await session.execute(select(_WAITING).where(SecretRow.connection == connection))).scalars().all()
         return bool(waiting) and not any(waiting)
 
-    return Need(what=what, present=present)
+    return Need(what=what, present=present, connection=connection)
 
 
 async def lost_secret(session: AsyncSession, connection: str) -> UUID | None:

@@ -19,6 +19,7 @@ export function AnswerButtons({
         <Button
           key={button.id}
           action={button.action}
+          variant={button.primary ? "primary" : undefined}
           data-chosen={beat && answer === button.id ? "" : undefined}
           onClick={() => {
             if (button.onOpen) button.onOpen();

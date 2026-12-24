@@ -27,6 +27,8 @@ export interface ButtonAnswer {
   action: Action;
   /** Its key, shown after its label on a computer: "y". */
   shortcut?: string | undefined;
+  /** The page's next step: at most one. */
+  primary?: boolean | undefined;
   /** It answers nothing: it opens something, such as "Change it", and the card stays. */
   onOpen?: (() => void) | undefined;
 }

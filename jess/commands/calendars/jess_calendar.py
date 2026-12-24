@@ -76,15 +76,25 @@ class JessCalendarSetup(BaseModel):
 
 
 async def set_up_jess_calendar(
-    session: AsyncSession, client: SecretsClient, connection_id: UUID, answer: YourAnswer | None = None
+    session: AsyncSession,
+    client: SecretsClient,
+    connection_id: UUID,
+    answer: YourAnswer | None = None,
+    *,
+    move: bool = False,
 ) -> JessCalendarSetup:
-    """Find the Jess calendar in this account, or make it: the same one, however often it is asked."""
+    """
+    Find the Jess calendar in this account, or make it: the same one, however often it is asked.
+
+    With `move`, it takes the place of one whose account was removed, unless that account is back.
+    """
     await refuse_while_read_only(session)
     # Two at once would each make one
     await session.execute(_LOCK)
     kept = await _kept(session)
     row = await read_row(session, connection_id)
-    if kept is not None and kept.account_id != row.account_id:
+    elsewhere = kept is not None and kept.account_id != row.account_id
+    if kept is not None and elsewhere and not (move and await _is_gone(session, kept.account_id)):
         return JessCalendarSetup(state="elsewhere", calendar_id=kept.external_id)
     try:
         account = await signed_in(session, client, row)
@@ -97,6 +107,12 @@ async def jess_calendar(session: AsyncSession) -> WritableCalendar | None:
     """The Jess calendar, to write to. None before it is set up."""
     row = await _kept(session)
     return None if row is None else WritableCalendar(row.account_id, row.external_id, main=False)
+
+
+async def holds_jess_calendar(session: AsyncSession, connection_id: UUID) -> bool:
+    """Whether this account is the one that has the Jess calendar."""
+    row = await _kept(session)
+    return row is not None and row.account_id == (await read_row(session, connection_id)).account_id
 
 
 async def main_calendar(session: AsyncSession, connection_id: UUID) -> WritableCalendar | None:
@@ -113,6 +129,11 @@ async def main_calendar(session: AsyncSession, connection_id: UUID) -> WritableC
 async def _kept(session: AsyncSession) -> JessCalendarRow | None:
     query = select(JessCalendarRow).execution_options(populate_existing=True)
     return (await session.execute(query)).scalar_one_or_none()
+
+
+async def _is_gone(session: AsyncSession, account_id: str) -> bool:
+    query = select(Connection.id).where(Connection.account_id == account_id).limit(1)
+    return (await session.execute(query)).first() is None
 
 
 class _Setup:

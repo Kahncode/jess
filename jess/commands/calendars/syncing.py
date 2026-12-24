@@ -13,7 +13,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
@@ -21,13 +21,14 @@ from jess.commands.calendars.reading import AccountRead, period_to_copy, read_ac
 from jess.commands.calendars.saving import save_events, save_problem, your_addresses
 from jess.commands.connections.broker import calendars_through
 from jess.commands.connections.commands import RecordProblem, SaveCalendars
+from jess.commands.connections.incidents import follow_health
 from jess.commands.connections.reading import events_refused, save_reading, signed_in
 from jess.commands.connections.views import read_row
 from jess.commands.layer import Actor, execute
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SecretsUnavailableError, VaultCannotOpenError
 from jess.db.calendar_models import CalendarSync
-from jess.db.connection_models import CalendarRow, ConnectionRead
+from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.providers.calendars import CalendarProvider
 from jess.providers.problems import (
     LASTING,
@@ -77,13 +78,19 @@ async def try_lock(session: AsyncSession, connection_id: UUID) -> bool:
     return bool((await session.execute(query, {"id": str(connection_id)})).scalar_one())
 
 
+async def wait_for_syncs(session: AsyncSession, connection_ids: Iterable[UUID]) -> list[UUID]:
+    """Hold each account's syncs until the transaction ends. Those still connected once the ones under way are over."""
+    ids = sorted(connection_ids)
+    for connection_id in ids:  # in one order, so two syncs never wait for each other
+        await session.execute(text(f"SELECT pg_advisory_xact_lock({_LOCK})"), {"id": str(connection_id)})
+    return sorted((await session.execute(select(Connection.id).where(Connection.id.in_(ids)))).scalars())
+
+
 async def sync_accounts(
     session: AsyncSession, client: SecretsClient, connection_ids: Iterable[UUID], now: datetime
 ) -> list[UnreadCalendar]:
     """Read each account now, all at once, and save what it gave. The calendars that couldn't be read."""
-    ids = sorted(connection_ids)
-    for connection_id in ids:  # in one order, so two syncs never wait for each other
-        await session.execute(text(f"SELECT pg_advisory_xact_lock({_LOCK})"), {"id": str(connection_id)})
+    ids = await wait_for_syncs(session, connection_ids)
     night = _last_night(now, await zone_or_utc(session))
     ready = [await _prepare(session, client, connection_id, now, night) for connection_id in ids]
     reads = await asyncio.gather(*(_read(each, now) for each in ready))
@@ -142,17 +149,25 @@ async def _save(session: AsyncSession, connection_id: UUID, read: AccountRead, n
             await execute(
                 session, RecordProblem(connection_id=connection_id, problem=stopped.problem), actor=Actor.JESS
             )
+            await follow_health(session, connection_id)
         return news
     problem = stopped.problem if stopped else None
     saved = SaveCalendars(connection_id=connection_id, read=read.calendars, problem=problem)
     await execute(session, saved, actor=Actor.JESS)
+    await follow_health(session, connection_id)
+    changed = 0
     yours = await your_addresses(session)
     for calendar in await _calendars(session, connection_id):
         match read.events[calendar.external_id]:
             case ProviderError() as error:
                 news |= await save_problem(session, calendar, error)
             case got:
-                news |= await save_events(session, calendar, got, yours, now)
+                saved_events = await save_events(session, calendar, got, yours, now)
+                news |= saved_events.news
+                changed += saved_events.changed
+    if changed:
+        this = ConnectionRead.connection_id == connection_id
+        await session.execute(update(ConnectionRead).where(this).values(changed=ConnectionRead.changed + changed))
     return news
 
 

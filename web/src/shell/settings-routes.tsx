@@ -20,14 +20,29 @@ export const settingsRoute = createRoute({
   },
 });
 
+/** What a page's address says beside its name: Connections', and `open` for the others. */
+export interface SettingsSearch extends ConnectSearch {
+  /** The account that signed in again (jess/api/oauth.py). */
+  reconnected?: string;
+  /** The new value of the secret open is asked for. */
+  replace?: true;
+  /** Whether to remove the account open is asked. */
+  remove?: true;
+}
+
+function settingsSearch(search: Record<string, unknown>): SettingsSearch {
+  return {
+    ...connectSearch(search),
+    ...(typeof search.reconnected === "string" && { reconnected: search.reconnected }),
+    ...(search.replace === true && { replace: true }),
+    ...(search.remove === true && { remove: true }),
+  };
+}
+
 export const settingsPageRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: "/settings/$page",
-  // Connections: the account or the secret open, whether its new value is asked for, and what a sign-in brought back
-  validateSearch: (search: Record<string, unknown>): ConnectSearch & { replace?: boolean } => ({
-    ...connectSearch(search),
-    ...(search.replace === true && { replace: true }),
-  }),
+  validateSearch: settingsSearch,
   beforeLoad: ({ search, preload }) => {
     if (preload) return;
     const brought = broughtBack(search);

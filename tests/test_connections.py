@@ -125,7 +125,7 @@ async def test_what_is_wrong_is_typed_and_deletes_nothing(jess: ConnectedJess) -
     assert (tried["problem"]["problem"], tried["connection"]["health"]) == ("sign_in_ended", "broken")
     assert tried["connection"]["calendars"] == calendars
     jess.google.refresh_error = None
-    assert await jess.sign_in(connection_id, "1001") == {"connected": connection_id}
+    assert await jess.sign_in(connection_id, "1001") == {"reconnected": connection_id}
     (again,) = await jess.list()
     assert (again["health"], again["calendars"]) == ("working", calendars)
 

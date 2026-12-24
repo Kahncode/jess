@@ -11,8 +11,16 @@ import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/deci
 import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
+import { AccountCard } from "@/routes/inbox/account-card";
 import { ChangeKept } from "@/routes/inbox/backup-cards";
-import { type Card, isCleanup, isKit, isRestoreTest, isUpdate } from "@/routes/inbox/data";
+import {
+  type Card,
+  isAccount,
+  isCleanup,
+  isKit,
+  isRestoreTest,
+  isUpdate,
+} from "@/routes/inbox/data";
 import { KitCard } from "@/routes/inbox/kit-card";
 import { FAILED, footOf } from "@/routes/inbox/time-words";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
@@ -232,6 +240,10 @@ function Failed({ card, ...on }: { card: Card } & Answering) {
 
 const KNOWN: readonly string[] = ["choose", "confirm", "fill_in", "approve"];
 
+function Account({ card, soon, ...on }: { card: Card; soon: boolean } & Answering) {
+  return <AccountCard card={card} decideBy={decideBy(card, soon, useFormat())} {...on} />;
+}
+
 /** A card as its template draws it. */
 export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } & Answering) {
   const template: string = card.payload.template;
@@ -242,6 +254,7 @@ export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } &
   if (isCleanup(card)) return <Cleanup card={card} {...on} />;
   if (template === "approve") return <Approve card={card} {...on} />;
   if (isKit(card)) return <KitCard card={card} />;
+  if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
   return <Question card={card} soon={soon} {...on} />;
 }

@@ -8,18 +8,26 @@ import type { Status } from "@/components/surfaces";
 import type { GoogleKind } from "@/guides/google";
 import type { Formatter } from "@/lib/format";
 import { type ConnectSearch, NEW_GOOGLE } from "@/routes/connect/search";
+import { isWaiting } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
+import { inSentence } from "@/routes/settings/device-names";
 import { liveQuery } from "@/shell/live";
 import { spacesQuery } from "@/shell/queries";
 
 export type Connection = Schemas["ConnectionView"];
 
-export const connectionsQuery = liveQuery({
-  queryKey: ["connections"],
-  queryFn: async () => dataOf(await api.GET("/api/connections")),
-  // Its secrets and the reads of its calendars name no table of their own
-  tables: ["change_sets", "calendar_events"],
-});
+const READ_AGAIN_MS = 60_000;
+
+export const connectionsQuery = {
+  ...liveQuery({
+    queryKey: ["connections"],
+    queryFn: async () => dataOf(await api.GET("/api/connections")),
+    // Its secrets are in it: their changes have their entry in Activity
+    tables: ["connections", "calendars", "change_sets", "calendar_events"],
+  }),
+  // A reading that found nothing new says so nowhere: "Read 2 min ago" would grow old
+  refetchInterval: READ_AGAIN_MS,
+};
 
 const NOT_YET_MS = 5000;
 
@@ -57,7 +65,7 @@ export function healthOf(
 ): { status: Status; text: string } {
   if (connection.health === "working") return { status: "done", text: "Working" };
   if (connection.health === "expiring" && connection.ends_at)
-    return { status: "soon", text: `Ends ${format.day(connection.ends_at)}` };
+    return { status: "soon", text: `Ends ${inSentence(format.day(connection.ends_at))}` };
   return connection.problem === "not_signed_in" && !isConnected(connection)
     ? { status: "soon", text: "Not finished" }
     : { status: "failed", text: "Failed" };
@@ -151,14 +159,26 @@ export function connectingOf(
   const warning = refusal ? signInText(refusal) : "";
   const codesRefused = (refusal ?? problem) === "client_refused";
   if (problem === "not_signed_in" || codesRefused) {
-    return {
-      view: "guide",
-      connection,
-      warning: warning || (codesRefused ? signInText("client_refused") : ""),
-      codesRefused,
-    };
+    // Those a lost vault no longer has weren't refused
+    const lost = connection.secrets.some((each) => each.kind === "oauth_client" && isWaiting(each));
+    const why = warning || (codesRefused ? signInText("client_refused") : "");
+    return { view: "guide", connection, warning: codesRefused && lost ? "" : why, codesRefused };
   }
   const justNow = search.connected !== undefined;
   if (justNow || refusal || problem) return { view: "test", connection, warning, justNow };
   return null;
+}
+
+/** The same in Settings, where an account that was read before opens beside the list, with Reconnect. */
+export function settingUp(
+  search: ConnectSearch,
+  connections: readonly Connection[],
+): Connecting | null {
+  const connecting = connectingOf(search, connections);
+  if (!connecting?.connection || !isConnected(connecting.connection)) return connecting;
+  const ownPage =
+    search.connected !== undefined ||
+    search.sign_in === "client_refused" ||
+    search.sign_in === "refused_by_organization";
+  return ownPage ? connecting : null;
 }

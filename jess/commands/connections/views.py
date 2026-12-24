@@ -56,6 +56,8 @@ class ConnectionView(BaseModel):
     health: Health
     # Why it is broken
     problem: Problem | None
+    # Since when it can't be read, for an account that was read before
+    broken_since: datetime | None
     # Its app's id, once a sign-in was started with it
     client_id: str | None
     # The provider's project its app belongs to, for links to the right page there
@@ -139,6 +141,7 @@ class _Around(BaseModel):
             name=row.name,
             health=_health(row, ends_at, self.now),
             problem=Problem(row.problem) if row.problem else None,
+            broken_since=row.broken_since,
             client_id=row.client_id,
             project=project_of(row.client_id) if row.client_id else row.project,
             granted=granted,

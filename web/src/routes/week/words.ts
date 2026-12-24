@@ -1,11 +1,9 @@
 // The Week's words: what an event and a block are called, when they are, and what stops a calendar.
 
-import type { Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
+import type { Problem } from "@/routes/settings/account-words";
 import { daysOf, type Entry, timesOf } from "./arrange";
 import { addDays, type Calendar } from "./data";
-
-export type Problem = Schemas["Problem"];
 
 /** One without a title, as a calendar shared as free or busy gives them. */
 export function nameOf(entry: Entry): string {
@@ -47,18 +45,6 @@ export function weekName(format: Formatter, first: string, thisWeek: string): st
   if (first === addDays(thisWeek, -7)) return "Last week";
   return `Week of ${format.date(`${first}T12:00:00`)}`;
 }
-
-export const WHY: Record<Problem, string> = {
-  not_signed_in: "I'm not signed in to it.",
-  sign_in_ended: "Its sign-in ended.",
-  client_refused: "Google refuses its app's client ID or secret.",
-  permission_missing: "A permission was left out at the sign-in.",
-  api_switched_off: "Calendars are switched off in its Google app.",
-  refused_by_organization: "Its organization doesn't allow it.",
-  rate_limited: "Google asked me to wait.",
-  unreachable: "Google isn't answering.",
-  calendar_closed: "Google doesn't let this account read it any more.",
-};
 
 /** The calendars of one account that can't be read, or some of them, and why. */
 export interface Unread {

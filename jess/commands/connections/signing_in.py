@@ -11,10 +11,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.connections.commands import account_label
 from jess.commands.connections.setup import ChangeAccount, SaveApp
 from jess.commands.connections.views import read_row, vault_name
 from jess.commands.layer import Actor, execute
+from jess.commands.secrets.accounts import account_label
 from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
 from jess.commands.secrets.recording import record_secret_events
 from jess.db.connection_models import Connection

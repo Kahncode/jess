@@ -72,9 +72,11 @@ export interface Held {
 const written = (value: unknown = null) =>
   Response.json({ change_set_id: "c1", summary: "Changed it", value });
 
+/** `more`: the API's other answers a test needs. */
 export function fakeSettings(
   held: Partial<Held> = {},
   connections: FakeConnections = fakeConnections(),
+  more: Record<string, Answer> = {},
 ): Held {
   const state: Held = {
     settings: { shortcuts: {}, keys_shown: true, locale: navigator.language },
@@ -137,6 +139,7 @@ export function fakeSettings(
       state.secrets = [];
       return written();
     }),
+    ...more,
   });
   return state;
 }

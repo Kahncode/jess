@@ -10,9 +10,10 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.connections.commands import AddConnection, account_label
+from jess.commands.connections.commands import AddConnection
 from jess.commands.connections.views import AccountKind, read_row
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
+from jess.commands.secrets.accounts import account_label
 from jess.commands.spaces import SpaceNotFoundError
 from jess.db.connection_models import Connection
 

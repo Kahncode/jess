@@ -35,6 +35,8 @@ class DecisionKind(ABC):
     # It stays until what it is about is done, which its own code sees: no answer or dismissal closes it. In the Inbox,
     # it is always under This week
     standing: ClassVar[bool] = False
+    # Though standing, the Inbox lists it by its time to decide by, as any other: it is wanted now
+    by_time: ClassVar[bool] = False
     # The Inbox lists it under This week, though it has no time to decide by
     this_week: ClassVar[bool] = False
 

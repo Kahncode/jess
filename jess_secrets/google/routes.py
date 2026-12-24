@@ -24,6 +24,13 @@ def add_sign_ins(app: FastAPI, sign_ins: SignIns, fields: Fields) -> None:
     async def finish(body: FinishSignIn) -> SignedInAccount:
         return await sign_ins.finish(body)
 
+    @app.delete("/accounts", status_code=status.HTTP_204_NO_CONTENT)
+    def forget(user: UUID, connection: Connection) -> None:
+        """The account was removed: nothing of it stays in the vault, nor in memory."""
+        check_connection(connection)
+        fields.forget(connection)
+        sign_ins.forget(user, connection)
+
     @app.get("/accounts")
     def account(user: UUID, connection: Connection) -> SignedInAccount:
         """Which account a connection is signed in to, as the vault holds it."""

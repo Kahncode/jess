@@ -25,6 +25,7 @@ export function connection(id: string, more: Partial<Connection> = {}): Connecti
     name: "alex.example@gmail.com",
     health: "working",
     problem: null,
+    broken_since: null,
     client_id: CLIENT_ID,
     project: "123456789012",
     granted: PERMISSIONS,
@@ -111,6 +112,10 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
     "PATCH /api/connections/*": recorded((id, body) =>
       written(change(id, { ...(body as Partial<Connection>), client_id: null, secrets: [] })),
     ),
+    "DELETE /api/connections/*": recorded(() => {
+      fake.connections = [];
+      return written({ held_jess_calendar: true, asks_where: true });
+    }),
     "POST /api/connections/*/client/fields": recorded(() =>
       Response.json({ path: "/api/secure-fields/google", seconds: 600 }),
     ),

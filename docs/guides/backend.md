@@ -134,7 +134,7 @@ await execute(
 
 - **One card per matter:** `matter_key` names the matter, `material` the state it is raised with. Raising it again with the same `material` changes nothing, even once the card was answered or dismissed.
 - **Approvals:** an `ApprovalKind` writes the whole card from the action in `describe`; raise it with `approval(kind, action, matter_key=..., expires_at=...)`. A yes runs exactly that action; no text from a model reaches the card.
-- **Standing:** a kind with `standing = True` stays until what it asks for is done, which its own code sees: no answer or dismissal closes it, and it is always under This week. The recovery kit's is one (`jess/commands/secrets/recovery_kit.py`). A kind that can be answered, but has no time to decide by and belongs under This week, sets `this_week = True` alone (`jess/commands/backups/cleanup.py`).
+- **Standing:** a kind with `standing = True` stays until what it asks for is done, which its own code sees: no answer or dismissal closes it, and it is always under This week. The recovery kit's is one (`jess/commands/secrets/recovery_kit.py`). With `by_time = True` too, it is listed by its time to decide by, as any other card: an account that stopped working is wanted now (`jess/commands/connections/incidents.py`). A kind that can be answered, but has no time to decide by and belongs under This week, sets `this_week = True` alone (`jess/commands/backups/cleanup.py`).
 - **Text:** a payload holds plain text and Markdown without HTML; never markup, styles or component names (D48).
 
 ## The API's guard
@@ -225,6 +225,7 @@ register_routine(
 - Register it at import, in a module under `jess/commands/`. Its name is stored with its runs: never rename it.
 - It is off until a test-fire of it worked (`try_routine`); then it runs at each next time, claimed once by the worker's loop. Every run records one of the five results and its output; a script that raises is `failed`, with its writes rolled back.
 - A script never waits for an answer: like a job, it stores what it needs and ends.
+- **An account:** a need that is one names it (`connection="google:<id>"`, as `needs_secret` does), so Automations offers to reconnect it when the routine fails.
 - **Preflight:** a run whose routine lacks one of its `needs` (or whose script is gone) is `blocked`: its script doesn't run, it waits for its next time, and one card says what is missing.
 - **Skip:** a run whose every source returns a change marker, all as they were at its last run, which worked, is `skipped`. A source that returns `None` can't tell, so the routine always runs. A marker is a value that changes whenever its source does: a condition's saved state, a sync token.
 - **Late:** a wake that came due while Jess was offline runs once, late, within the routine's `late_limit`, for the latest of its times; past it, it joins the one missed card instead (`jess/commands/runs/missed.py`). Declare a limit only when the routine's use is tied to a time. After a restart, only `worker.catch_ups_at_once` catch-ups run at once, and a routine with `calls_model=True` waits `worker.model_wakes_after_start_seconds`.

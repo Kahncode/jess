@@ -51,7 +51,8 @@ function Frame({
 
 function BlockedPage({ connection, onBack }: { connection: Connection; onBack: () => void }) {
   const { busy, refused, signIn } = useConnect(null);
-  const about = `${useForSpace(connection.space_id)} Not connected yet.`;
+  const state = isConnected(connection) ? "" : "Not connected yet.";
+  const about = `${useForSpace(connection.space_id)} ${state}`.trim();
   return (
     <Frame title={accountName(connection.kind)} about={about} onBack={onBack}>
       <Blocked clientId={connection.client_id} refused={refused} />
@@ -124,10 +125,17 @@ export function ConnectPage({ connecting, onShow }: { connecting: Connecting; on
   if (connecting.view === "blocked")
     return <BlockedPage connection={connecting.connection} onBack={back} />;
   if (connecting.view === "test") return <TestPage connecting={connecting} onShow={onShow} />;
+  // One that worked before: Google refuses its app, or the vault lost its codes
+  const { connection } = connecting;
+  const again = connection && isConnected(connection) ? connection : null;
   return (
     <Frame
-      title="Connect a Google account"
-      about="About 5 minutes, once for each account."
+      title={again ? accountName(again.kind) : "Connect a Google account"}
+      about={
+        again
+          ? "About 5 minutes. If you still have its app, start at step 2."
+          : "About 5 minutes, once for each account."
+      }
       onBack={back}
     >
       <ConnectGuide
