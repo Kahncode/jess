@@ -7,11 +7,8 @@ Jess's API and the real `secrets` service, with a fake Google beyond it.
 import json
 import logging
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
-from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import pytest
@@ -28,63 +25,17 @@ from jess.settings import JessSettings
 from jess.worker.secret_events import record_pass
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
-from shared.secrets_contract import VALUE_MEDIA_TYPE
 from shared.sign_in_contract import REDIRECT_PATH
 from tests.conftest import ADDRESS, ScratchDatabase, signed_in_token, write_headers
-from tests.fake_google import CLIENT, CLIENT_SECRET, PROJECT, FakeGoogle
+from tests.connected_jess import ConnectedJess
+from tests.fake_google import CLIENT_SECRET, PROJECT, FakeGoogle
 from tests.secrets_service import client_of, service
-
-VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_MEDIA_TYPE}
-
-
-@dataclass
-class Jess:
-    api: AsyncClient
-    # As the browser comes back from Google: from another site, so without the session's cookie
-    returning: AsyncClient
-    google: FakeGoogle
-    space: UUID
-
-    async def write(self, path: str, body: dict[str, Any] | None = None) -> Response:
-        return await self.api.post(path, headers=write_headers(), json=body or {})
-
-    async def add(self) -> str:
-        """A connection with its app's client ID and secret."""
-        body = {"provider": "google", "kind": "personal", "space_id": str(self.space)}
-        connection_id = (await self.write("/api/connections", body)).json()["value"]["id"]
-        saved = await self.give_client(connection_id)
-        assert saved.status_code == 200, saved.text
-        return connection_id
-
-    async def give_client(self, connection_id: str, value: str = CLIENT) -> Response:
-        opened = await self.write(f"/api/connections/{connection_id}/client/fields")
-        return await self.api.post(opened.json()["path"], headers=VALUE_HEADERS, content=value.encode())
-
-    async def address(self, connection_id: str) -> str:
-        return (await self.write(f"/api/connections/{connection_id}/sign-in")).json()["address"]
-
-    async def come_back(self, brought: dict[str, str]) -> dict[str, str]:
-        """What the page is told, once the redirect was followed."""
-        back = await self.returning.get(REDIRECT_PATH, params=brought)
-        assert back.status_code == 303, back.text
-        to = urlsplit(back.headers["location"])
-        assert (to.netloc, to.path) == ("", "/settings/connections")
-        return {name: value for name, (value,) in parse_qs(to.query).items()}
-
-    async def sign_in(self, connection_id: str, account: str, **given: str) -> dict[str, str]:
-        return await self.come_back(self.google.consent(await self.address(connection_id), account, **given))
-
-    async def test(self, connection_id: str) -> dict[str, Any]:
-        tried = await self.write(f"/api/connections/{connection_id}/test")
-        assert tried.status_code == 200, tried.text
-        return tried.json()["value"]
-
-    async def list(self) -> list[dict[str, Any]]:
-        return (await self.api.get("/api/connections")).json()
 
 
 @pytest.fixture
-async def jess(settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path) -> AsyncIterator[Jess]:
+async def jess(
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path
+) -> AsyncIterator[ConnectedJess]:
     async with database.transaction(user_id=user_id) as session:
         token = await signed_in_token(session)
         space = await execute(session, CreateSpace(name="Personal"), actor=Actor.YOU)
@@ -97,12 +48,12 @@ async def jess(settings: JessSettings, database: Database, user_id: UUID, tmp_pa
         AsyncClient(transport=transport, base_url=ADDRESS, cookies=cookies) as api,
         AsyncClient(transport=transport, base_url=ADDRESS) as returning,
     ):
-        yield Jess(api, returning, google, space.value.id)
+        yield ConnectedJess(api, returning, google, space.value.id)
     await app.state.secrets.close()
     await app.state.database.close()
 
 
-async def test_signing_in_connects_the_account_with_its_calendars(jess: Jess) -> None:
+async def test_signing_in_connects_the_account_with_its_calendars(jess: ConnectedJess) -> None:
     connection_id = await jess.add()
     (before,) = await jess.list()
     assert (before["health"], before["problem"], before["name"]) == (
@@ -125,7 +76,7 @@ async def test_signing_in_connects_the_account_with_its_calendars(jess: Jess) ->
     assert sorted(secret["kind"] for secret in connection["secrets"]) == ["oauth_client", "oauth_token"]
 
 
-async def test_two_accounts_connect_and_each_keeps_its_own(jess: Jess) -> None:
+async def test_two_accounts_connect_and_each_keeps_its_own(jess: ConnectedJess) -> None:
     first, second = await jess.add(), await jess.add()
     await jess.sign_in(first, "1001")
 
@@ -143,7 +94,7 @@ async def test_two_accounts_connect_and_each_keeps_its_own(jess: Jess) -> None:
     assert (await jess.test(first))["problem"] is None
 
 
-async def test_a_state_works_once_and_only_one_this_jess_gave(jess: Jess) -> None:
+async def test_a_state_works_once_and_only_one_this_jess_gave(jess: ConnectedJess) -> None:
     connection_id = await jess.add()
     brought = jess.google.consent(await jess.address(connection_id), "1001")
 
@@ -157,7 +108,7 @@ async def test_a_state_works_once_and_only_one_this_jess_gave(jess: Jess) -> Non
     assert cancelled == {"sign_in": "sign_in_cancelled", "connection": connection_id}
 
 
-async def test_what_is_wrong_is_typed_and_deletes_nothing(jess: Jess) -> None:
+async def test_what_is_wrong_is_typed_and_deletes_nothing(jess: ConnectedJess) -> None:
     connection_id = await jess.add()
     await jess.sign_in(connection_id, "1001")
     calendars = (await jess.list())[0]["calendars"]
@@ -193,7 +144,7 @@ async def test_what_is_wrong_is_typed_and_deletes_nothing(jess: Jess) -> None:
     assert (again["health"], again["calendars"]) == ("working", calendars)
 
 
-async def test_an_unticked_permission_is_named_and_an_ending_sign_in_told(jess: Jess) -> None:
+async def test_an_unticked_permission_is_named_and_an_ending_sign_in_told(jess: ConnectedJess) -> None:
     connection_id = await jess.add()
     jess.google.lasts = int(timedelta(days=5).total_seconds())
 
@@ -212,7 +163,7 @@ async def test_an_unticked_permission_is_named_and_an_ending_sign_in_told(jess: 
 
 
 async def test_after_a_new_vault_signing_in_brings_the_connection_back(
-    jess: Jess, database: Database, tmp_path: Path
+    jess: ConnectedJess, database: Database, tmp_path: Path
 ) -> None:
     connection_id = await jess.add()
     await jess.sign_in(connection_id, "1001")
@@ -236,7 +187,20 @@ async def test_after_a_new_vault_signing_in_brings_the_connection_back(
     assert all(secret["back_at"] for secret in connection["secrets"])
 
 
-async def test_an_update_leaves_a_sign_in_for_after(jess: Jess, database: Database) -> None:
+async def test_removing_a_space_moves_its_accounts(jess: ConnectedJess, database: Database, user_id: UUID) -> None:
+    connection_id = await jess.add()
+    async with database.transaction(user_id=user_id) as session:
+        kept = await execute(session, CreateSpace(name="Kept"), actor=Actor.YOU)
+
+    path = f"/api/spaces/{jess.space}"
+    alone = await jess.api.delete(path, headers=write_headers())
+    moved = await jess.api.delete(path, headers=write_headers(), params={"move_to": str(kept.value.id)})
+
+    assert (alone.status_code, moved.status_code) == (409, 200)
+    assert [(each["id"], each["space_id"]) for each in await jess.list()] == [(connection_id, str(kept.value.id))]
+
+
+async def test_an_update_leaves_a_sign_in_for_after(jess: ConnectedJess, database: Database) -> None:
     connection_id = await jess.add()
     brought = jess.google.consent(await jess.address(connection_id), "1001")
     async with database.transaction(ignore_pause=True) as session:
@@ -249,7 +213,7 @@ async def test_an_update_leaves_a_sign_in_for_after(jess: Jess, database: Databa
     assert await jess.come_back(brought) == {"connected": connection_id}
 
 
-async def test_a_token_is_never_typed_and_a_client_is_checked(jess: Jess) -> None:
+async def test_a_token_is_never_typed_and_a_client_is_checked(jess: ConnectedJess) -> None:
     connection_id = await jess.add()
     refused = await jess.give_client(connection_id, json.dumps({"client_id": "me", "client_secret": "sk-typed-2c4d"}))
     assert (refused.status_code, "sk-typed-2c4d" in refused.text) == (422, False)
@@ -266,7 +230,7 @@ async def test_a_token_is_never_typed_and_a_client_is_checked(jess: Jess) -> Non
 
 
 async def test_no_answer_log_or_row_of_jess_holds_a_token_a_code_or_the_client_secret(
-    jess: Jess,
+    jess: ConnectedJess,
     migrated_database: ScratchDatabase,
     caplog: pytest.LogCaptureFixture,
     capsys: pytest.CaptureFixture[str],
