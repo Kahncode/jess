@@ -174,7 +174,10 @@ def test_only_the_repository_s_images_with_a_digest_are_listed() -> None:
     ids=["already-gone", "in-use"],
 )
 def test_an_image_reference_already_gone_counts_as_removed(
-    stderr: str, fails: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: FBT001
+    stderr: str,
+    fails: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class Refusing(FakeMachine):
         def run(self, argv: Sequence[str], **_: object) -> Completed:  # noqa: ARG002
