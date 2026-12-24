@@ -22,6 +22,8 @@ from jess.api import idempotency
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
+from jess.commands.connections.commands import AddConnection
+from jess.commands.connections.reading import mark_read
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
@@ -71,6 +73,7 @@ async def fill(session: AsyncSession) -> None:
     assert undone.change_set_id is not None
     await undo(session, undone.change_set_id, actor=Actor.YOU)
     await record_failure(session, actor=Actor.JESS, summary="Couldn't read a calendar", failure="Signed out")
+    await mark_read(session, (await execute(session, await AddConnection.example(session), actor=Actor.YOU)).value)
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_planning_tables(session, item.id)

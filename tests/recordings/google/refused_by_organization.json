@@ -1,0 +1,27 @@
+{
+  "about": "A rule of the organization's administrator",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true"
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "error": {
+        "code": 403,
+        "message": "The domain administrators have disabled Calendar apps.",
+        "errors": [
+          {
+            "message": "The domain administrators have disabled Calendar apps.",
+            "domain": "global",
+            "reason": "domainPolicy"
+          }
+        ],
+        "status": "PERMISSION_DENIED"
+      }
+    }
+  }
+}

@@ -26,6 +26,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 - **Workspace accounts:** an Internal app in that Workspace's own Cloud project. An admin may have to allow it.
 - **Web clients**, redirecting to Jess's `ts.net` address. Google accepts it although it isn't public.
 - **Permissions are asked for when a feature needs them:** calendars and contacts first, mail when you turn it on. You can untick some at Google, so Jess compares what was granted with what it asked for, and names what won't work.
+- **Which account it is:** Jess also asks for the account's id (`openid`), which gives no name, address or data. It never changes, unlike the address, so a connection is tied to it.
 - Setup is a guide (§5.6), once per account, and ends with test calls. A Google API that isn't switched on in the project (`SERVICE_DISABLED`) is told apart from a refusal, with a link that opens the right page in the right project.
 
 **Maps key:** places and routes need an API key of the user's own, from a Google project with billing turned on. It is optional, kept in the vault, and usable only for the Maps hosts. Without it, an address is kept as typed and no travel time is worked out.

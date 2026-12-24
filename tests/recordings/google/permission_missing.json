@@ -1,0 +1,38 @@
+{
+  "about": "The calendar list's permission was left unticked",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true"
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "error": {
+        "code": 403,
+        "message": "Request had insufficient authentication scopes.",
+        "errors": [
+          {
+            "message": "Request had insufficient authentication scopes.",
+            "domain": "global",
+            "reason": "insufficientPermissions"
+          }
+        ],
+        "status": "PERMISSION_DENIED",
+        "details": [
+          {
+            "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+            "reason": "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+            "domain": "googleapis.com",
+            "metadata": {
+              "service": "calendar-json.googleapis.com",
+              "method": "calendar.v3.CalendarList.List"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

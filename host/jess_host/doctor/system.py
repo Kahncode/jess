@@ -13,6 +13,8 @@ from jess_host.doctor.facts import ApiRoute, Container, FactUnavailableError, Li
 
 _PROC_NET = (Path("/proc/net/tcp"), Path("/proc/net/tcp6"))
 _LISTEN = "0A"
+# Enough for a day of a quiet instance, and quick to read
+_LOG_LINES = 5000
 _DOCKER_TIMEOUT_SECONDS = 30
 _HTTP_TIMEOUT_SECONDS = 10
 
@@ -73,6 +75,9 @@ class SystemHost:
         if not ids:
             return []
         return parse_inspect(json.loads(_docker("inspect", *ids)))
+
+    def logs(self, container: str) -> str:
+        return _docker("logs", "--tail", str(_LOG_LINES), container, with_errors=True)
 
     def api_routes(self, container: str) -> list[ApiRoute]:
         return parse_routes(_docker("exec", container, "python", "-m", "jess", "routes"))
@@ -149,7 +154,8 @@ def _socket_programs() -> dict[str, str]:
     return programs
 
 
-def _docker(*args: str) -> str:
+def _docker(*args: str, with_errors: bool = False) -> str:
+    """The command's output. `with_errors`: and its standard error, where `docker logs` puts a container's."""
     try:
         completed = subprocess.run(  # noqa: S603 - fixed arguments, no shell
             ["docker", *args],  # noqa: S607 - docker is found on PATH, as the updater finds it
@@ -167,4 +173,4 @@ def _docker(*args: str) -> str:
     if completed.returncode != 0:
         msg = f"`docker {args[0]}` failed: {completed.stderr.strip()}"
         raise FactUnavailableError(msg)
-    return completed.stdout
+    return completed.stdout + (completed.stderr if with_errors else "")

@@ -241,6 +241,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
 ### 1.18 Security self-check
 - **`jess doctor --security`**, run by the host updater at every start and after every update, and in CI against the Compose file. It checks, among others:
   - each run kind's egress policy, and that no token or key sits in the environment of `jess`, `sandbox` or `brain`;
+  - no Google token or client secret outside `secrets`: in an environment, in `config/` or in a recent log;
   - the sandbox hardening and per-run isolation settings (§1.6);
   - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);
   - the send probe: a drafts-only Gmail token can't send (§1.5);

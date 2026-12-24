@@ -57,7 +57,7 @@ class OAuthClient(Data):
             strip_whitespace=True, pattern=r"^[0-9]{6,20}(-[a-z0-9_]{1,100})?\.apps\.googleusercontent\.com$"
         ),
     ]
-    client_secret: KeyText
+    client_secret: Annotated[KeyText, Field(repr=False)]
 
 
 def project_of(client_id: str) -> str:
@@ -113,7 +113,7 @@ _Brought = Annotated[str, Field(max_length=4096)]
 class FinishSignIn(Data):
     state: _Brought
     # Exactly one of the two is there
-    code: Annotated[_Brought, Field(repr=False)] | None = None
+    code: Annotated[_Brought | None, Field(repr=False)] = None
     error: _Brought | None = None
 
 

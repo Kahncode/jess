@@ -10,10 +10,11 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 from uuid import UUID
 
 import httpx2
-from pydantic import AwareDatetime, ValidationError
+from pydantic import AwareDatetime, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.errors import WrongConnectionError
@@ -31,7 +32,7 @@ class SignIn(Data):
 
     # The app it was made with: another one can't refresh it
     client_id: str
-    refresh_token: str = field(repr=False)
+    refresh_token: Annotated[str, Field(repr=False)]
     account_id: AccountId
     granted: list[Permission]
     expires_at: AwareDatetime | None

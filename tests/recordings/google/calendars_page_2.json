@@ -1,0 +1,57 @@
+{
+  "about": "The last page: a hidden calendar, and one shared as free or busy only",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true&pageToken=page-2"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "kind": "calendar#calendarList",
+      "etag": "\"p2\"",
+      "nextSyncToken": "sync-1",
+      "items": [
+        {
+          "kind": "calendar#calendarListEntry",
+          "etag": "\"1700000000000000\"",
+          "id": "en.be#holiday@group.v.calendar.google.com",
+          "summary": "Holidays in Belgium",
+          "timeZone": "Europe/Brussels",
+          "colorId": "8",
+          "backgroundColor": "#039be5",
+          "foregroundColor": "#000000",
+          "selected": true,
+          "accessRole": "reader",
+          "defaultReminders": [],
+          "conferenceProperties": {
+            "allowedConferenceSolutionTypes": [
+              "hangoutsMeet"
+            ]
+          },
+          "hidden": true
+        },
+        {
+          "kind": "calendar#calendarListEntry",
+          "etag": "\"1700000000000000\"",
+          "id": "sam@example.org",
+          "summary": "sam@example.org",
+          "timeZone": "Europe/Brussels",
+          "colorId": "8",
+          "backgroundColor": "#f4511e",
+          "foregroundColor": "#000000",
+          "selected": true,
+          "accessRole": "freeBusyReader",
+          "defaultReminders": [],
+          "conferenceProperties": {
+            "allowedConferenceSolutionTypes": [
+              "hangoutsMeet"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

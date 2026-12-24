@@ -1,0 +1,58 @@
+{
+  "about": "The first page of an account's calendars, its main one renamed in its own list",
+  "request": {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "kind": "calendar#calendarList",
+      "etag": "\"p1\"",
+      "nextPageToken": "page-2",
+      "items": [
+        {
+          "kind": "calendar#calendarListEntry",
+          "etag": "\"1700000000000000\"",
+          "id": "alex.example@gmail.com",
+          "summary": "alex.example@gmail.com",
+          "timeZone": "Europe/Brussels",
+          "colorId": "8",
+          "backgroundColor": "#0B8043",
+          "foregroundColor": "#000000",
+          "selected": true,
+          "accessRole": "owner",
+          "defaultReminders": [],
+          "conferenceProperties": {
+            "allowedConferenceSolutionTypes": [
+              "hangoutsMeet"
+            ]
+          },
+          "primary": true,
+          "summaryOverride": "Personal"
+        },
+        {
+          "kind": "calendar#calendarListEntry",
+          "etag": "\"1700000000000000\"",
+          "id": "family0123456789@group.calendar.google.com",
+          "summary": "Family",
+          "timeZone": "Europe/Brussels",
+          "colorId": "8",
+          "backgroundColor": "#8e24aa",
+          "foregroundColor": "#000000",
+          "selected": true,
+          "accessRole": "writer",
+          "defaultReminders": [],
+          "conferenceProperties": {
+            "allowedConferenceSolutionTypes": [
+              "hangoutsMeet"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
