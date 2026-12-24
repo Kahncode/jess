@@ -31,6 +31,10 @@ class _Made(BaseModel):
     id: str = Field(min_length=1)
 
 
+class _Changed(_Made):
+    etag: str
+
+
 class Writing:
     def __init__(self, link: Link, project: str) -> None:
         self._link = link
@@ -54,27 +58,28 @@ class Writing:
 
     async def create_event(self, calendar: CalendarRef, event_id: str, content: EventContent) -> None:
         body = {"id": event_id} | _body(content)
-        self._done(await self._link.send("POST", _address(calendar), _NOBODY_EMAILED, body), calendar)
+        self._done(await self._link.send("POST", _address(calendar), _NOBODY_EMAILED, body), calendar, _Made)
 
-    async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> None:
+    async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> str:
         # Google keeps what a change doesn't name: the other form of a time, and the item's id, are emptied
         body = _body(content) | {"start": _time(content.starts_on, content.starts_at, both=True)}
         body |= {"end": _time(content.ends_on, content.ends_at, both=True), "status": "confirmed"}
         if content.item_id is None:
             body["extendedProperties"] = {"private": {JESS_PROPERTY: None}}
         address = _address(calendar, event_id)
-        self._done(await self._link.send("PATCH", address, _NOBODY_EMAILED, body, etag=etag), calendar)
+        answer = await self._link.send("PATCH", address, _NOBODY_EMAILED, body, etag=etag)
+        return self._done(answer, calendar, _Changed).etag
 
     async def delete_event(self, calendar: CalendarRef, event_id: str, etag: str) -> None:
         address = _address(calendar, event_id)
         answer = await self._link.send("DELETE", address, _NOBODY_EMAILED, None, etag=etag)
         if answer.status != HTTPStatus.NO_CONTENT:
-            self._done(answer, calendar)
+            self._done(answer, calendar, _Made)
 
-    def _done(self, answer: Answer, calendar: CalendarRef) -> None:
+    def _done[T: _Made](self, answer: Answer, calendar: CalendarRef, content: type[T]) -> T:
         if answer.status in _ANOTHER_VERSION:
             raise EventChangedError
-        self._read(answer, _Made, Permission.OWN_EVENTS_WRITE if calendar.main else Permission.JESS_CALENDAR)
+        return self._read(answer, content, Permission.OWN_EVENTS_WRITE if calendar.main else Permission.JESS_CALENDAR)
 
     def _read[T: BaseModel](self, answer: Answer, content: type[T], needs: Permission) -> T:
         return read(answer, content, api=Api.CALENDARS, needs=needs, project=self._project)

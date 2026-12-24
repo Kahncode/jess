@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars import journal
-from jess.commands.calendars.events import Providers
+from jess.commands.calendars.events import Providers, TakenBack
 from jess.commands.calendars.writes import Left
 from jess.commands.calendars.writing import tell_left
 from jess.commands.secrets.client import SecretsClient
@@ -39,9 +39,11 @@ async def settle(session: AsyncSession, client: SecretsClient, now: datetime) ->
     for write in await journal.open_writes(session, now):
         try:
             providers = await Providers.of(session, client, {write.calendar.account_id})
-            why = await providers.take_back(write)
+            back = await providers.take_back(write)
         except ProviderError:
-            why = Left.UNKNOWN
+            back = TakenBack(Left.UNKNOWN)
+        await journal.version_follows(session, write.calendar.external_id, write.event_id, write.etag_before, back.etag)
+        why = back.left
         if why is Left.UNKNOWN:
             unknown.append(write.id)
             continue
