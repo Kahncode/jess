@@ -9,8 +9,8 @@
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
-- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|healthcheck]`: the `secrets` container's process, which imports nothing of `jess`
-  (`jess_secrets.main`).
+- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|healthcheck]`: the `secrets`
+  container's process, which imports nothing of `jess` (`jess_secrets.main`).
 - `backups [run|now|install-wal-g]`: the `backups` container's process, which imports nothing of `jess` either
   (`jess_backups.main`).
 """
@@ -69,7 +69,7 @@ def _worker() -> None:
     run(run_worker(settings))
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m jess", description="Run a Jess process.")
     commands = parser.add_subparsers(dest="command", required=True)
     api = commands.add_parser("api", help="serve the API")
@@ -88,8 +88,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     backups.add_argument("action", nargs="?", default="run", choices=["run", "now", "install-wal-g"])
     migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
     migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
+    return parser
 
-    args = parser.parse_args(argv)
+
+def main(argv: Sequence[str] | None = None) -> None:
+    args = _parser().parse_args(argv)
     os.umask(_UMASKS.get(args.command, UMASK))
     match args.command:
         case "api":
