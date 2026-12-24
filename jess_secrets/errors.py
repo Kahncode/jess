@@ -41,6 +41,18 @@ class InvalidValueError(VaultError):
     """Not a value: empty, too long, not text, or not what its kind holds."""
 
 
+class RefusedAddressError(VaultError):
+    """Not HTTPS at one of the secret's allowed hosts, or not a request its connection's allowlist holds."""
+
+
+class RefusedHeaderError(VaultError):
+    """A header only the broker sets."""
+
+
+class NoAnswerError(VaultError):
+    """The service didn't answer, or not in a form `secrets` takes."""
+
+
 class WrongConnectionError(VaultError):
     """A secret asked for by another connection or user than its own: refused before it is decrypted."""
 

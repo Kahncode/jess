@@ -19,6 +19,7 @@ from pydantic import AwareDatetime
 from jess_secrets.errors import InvalidValueError, VaultError
 from jess_secrets.vault import Vault
 from shared.secrets_contract import MAX_VALUE_BYTES, Kind, OpenedField, SecretDetails
+from shared.sign_in_contract import AccountRef
 
 FIELD_SECONDS = 600
 # More open at once than one person types into: the oldest goes
@@ -54,10 +55,20 @@ class NewSetup:
     secret_id: UUID | None = None
 
 
-type Purpose = NewSecret | NewValue | NewSetup
+@dataclass(frozen=True)
+class NewClient:
+    """The client ID and secret of a connection's app (`jess_secrets.google.sign_ins`)."""
 
-# Each saved by its own setup, once it passed its test: `jess_secrets.bucket`, `jess_secrets.heartbeat`
-TESTED = frozenset({Kind.BUCKET_KEY, Kind.HEARTBEAT_URL})
+    account: AccountRef
+    # The one it had in a vault that was lost
+    secret_id: UUID | None = None
+
+
+type Purpose = NewSecret | NewValue | NewSetup | NewClient
+
+# Each saved by its own setup alone, once it passed its test (`jess_secrets.bucket`, `jess_secrets.heartbeat`) or by
+# signing in (`jess_secrets.google.sign_ins`): never typed into another field
+OWN_SETUP = frozenset({Kind.BUCKET_KEY, Kind.HEARTBEAT_URL, Kind.OAUTH_CLIENT, Kind.OAUTH_TOKEN})
 
 
 @dataclass(frozen=True)
@@ -82,7 +93,7 @@ class Fields:
         self.vault.check_open()
         if isinstance(purpose, NewValue):
             self.vault.check_owner(purpose.secret_id, purpose.user)
-        if self._skips_its_test(purpose):
+        if self._skips_its_setup(purpose):
             raise InvalidValueError
         now, token = self._clock(), secrets.token_urlsafe(32)
         with self._lock:
@@ -91,10 +102,10 @@ class Fields:
             self._open[_hashed(token)] = _Open(purpose, now + FIELD_SECONDS)
         return OpenedField(token=token, seconds=FIELD_SECONDS)
 
-    def _skips_its_test(self, purpose: Purpose) -> bool:
+    def _skips_its_setup(self, purpose: Purpose) -> bool:
         if isinstance(purpose, NewValue):
-            return any(purpose.secret_id in self.vault.ids(purpose.user, kind) for kind in TESTED)
-        return isinstance(purpose, NewSecret) and purpose.details.kind in TESTED
+            return any(purpose.secret_id in self.vault.ids(purpose.user, kind) for kind in OWN_SETUP)
+        return isinstance(purpose, NewSecret) and purpose.details.kind in OWN_SETUP
 
     def take(self, token: str, content: bytes) -> tuple[Purpose, str]:
         """Close the field, and give what its value is for. What isn't text leaves it open."""

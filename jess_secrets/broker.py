@@ -4,16 +4,23 @@ The broker (tech §1.5): sends a request for a connection, with its secret, and 
 It refuses a secret of another connection, and any address that isn't HTTPS at one of the secret's allowed hosts, before
 the secret goes anywhere. Redirects aren't followed: the answer says where, and the next request is checked like any
 other. A use is written down before the request leaves. The value is never in what comes back, even when the service
-repeats it. What each request does (its tool, its effect) is checked from M8 on.
+repeats it.
+
+A Google connection's secret is its sign-in, which never leaves for a request: an access token made from it does
+(`jess_secrets.google.access`), and only on a request its allowlist holds (`jess_secrets.google.allowlist`). What the
+other connections' requests do (their tool, their effect) is checked from M8 on.
 """
 
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 
 import httpx2
 from starlette.concurrency import run_in_threadpool
 
-from jess_secrets.errors import VaultError
+from jess_secrets.errors import NoAnswerError, RefusedAddressError, RefusedHeaderError
+from jess_secrets.google import allowlist
+from jess_secrets.google.access import AccessTokens
 from jess_secrets.vault import Vault
 from shared.core.logging import get_logger
 from shared.secrets_contract import ForwardRequest, ForwardResponse
@@ -30,49 +37,60 @@ _OWN_HEADERS = frozenset(
 _STALE_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding", "connection"})
 
 
-class RefusedAddressError(VaultError):
-    """Not HTTPS at one of the secret's allowed hosts."""
-
-
-class RefusedHeaderError(VaultError):
-    """A header only the broker sets."""
-
-
-class NoAnswerError(VaultError):
-    """The service didn't answer, or not in a form the broker takes."""
-
-
 def new_client() -> httpx2.AsyncClient:
     # No proxy or other setting from the environment, and no redirect: either would take the secret elsewhere
     return httpx2.AsyncClient(follow_redirects=False, trust_env=False, timeout=_TIMEOUT_SECONDS)
 
 
 class Broker:
-    def __init__(self, vault: Vault, client: httpx2.AsyncClient) -> None:
+    def __init__(self, vault: Vault, client: httpx2.AsyncClient, tokens: AccessTokens) -> None:
         self._vault = vault
         self._client = client
+        self._tokens = tokens
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
         secret = await run_in_threadpool(
             self._vault.use, request.secret_id, user=request.user, connection=request.connection
         )
         url, host = address_of(request.url)
-        if host not in secret.allowed_hosts:
+        google = allowlist.is_google(request.connection)
+        allowed = not google or allowlist.allows(request.method, url, request.headers, request.body)
+        if host not in secret.allowed_hosts or not allowed:
             get_logger().warning("Refused to send a secret", connection=request.connection, host=host)
             raise RefusedAddressError
+        if not google:
+            return await self._send(request, url, host, secret.value)
+        if (request.secret_header.lower(), request.secret_prefix) != ("authorization", "Bearer "):
+            raise RefusedHeaderError
+        return await self._send_with_access(request, url, host, secret.value)
+
+    async def _send_with_access(
+        self, request: ForwardRequest, url: httpx2.URL, host: str, sign_in: str
+    ) -> ForwardResponse:
+        """With an access token, and once more with a new one when the service refuses it before its time."""
+        user, connection = request.user, request.connection
+        token = await self._tokens.current(request.secret_id, sign_in, user=user, connection=connection)
+        answer = await self._send(request, url, host, token)
+        if answer.status != HTTPStatus.UNAUTHORIZED:
+            return answer
+        self._tokens.forget(request.secret_id, token)
+        token = await self._tokens.current(request.secret_id, sign_in, user=user, connection=connection)
+        return await self._send(request, url, host, token)
+
+    async def _send(self, request: ForwardRequest, url: httpx2.URL, host: str, value: str) -> ForwardResponse:
         headers = _headers(request.headers, request.secret_header)
-        headers[request.secret_header] = f"{request.secret_prefix}{secret.value}".encode()
+        headers[request.secret_header] = f"{request.secret_prefix}{value}".encode()
         await run_in_threadpool(
             self._vault.record_use, request.secret_id, connection=request.connection, run=request.run, host=host
         )
         async with self._sent(request, url, headers) as response:
             body = await _body(response)
         masked = [
-            (name, text.replace(secret.value, _MASK))
+            (name, text.replace(value, _MASK))
             for name, text in response.headers.multi_items()
             if name.lower() not in _STALE_HEADERS
         ]
-        content = body.replace(secret.value.encode(), _MASK.encode())
+        content = body.replace(value.encode(), _MASK.encode())
         return ForwardResponse.model_construct(status=response.status_code, headers=masked, body=content)
 
     @asynccontextmanager

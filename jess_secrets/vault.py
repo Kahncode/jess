@@ -108,8 +108,20 @@ class Vault:
             _kit_follows(db, details.kind, now)
         return secret_id
 
-    def replace(self, secret_id: UUID, value: str, *, user: UUID, expires_at: AwareDatetime | None = None) -> None:
-        """A new value for the secret, bound as it was, for the same hosts, under a new nonce."""
+    def replace(
+        self,
+        secret_id: UUID,
+        value: str,
+        *,
+        user: UUID,
+        expires_at: AwareDatetime | None = None,
+        scopes: list[str] | None = None,
+    ) -> None:
+        """
+        A new value for the secret, bound as it was, for the same hosts, under a new nonce.
+
+        `scopes`: what it may do now, when that changed.
+        """
         key, now = self._open_key(), now_text()
         with transaction(self.path) as db:
             row = owned_row(db, secret_id, user)
@@ -121,7 +133,8 @@ class Vault:
                 "UPDATE secrets SET nonce = ?, ciphertext = ?, updated_at = ? WHERE id = ?",
                 (nonce, ciphertext, now, str(secret_id)),
             )
-            events.write_event(db, user=user, secret_id=secret_id, at=now, happened=Replaced(expires_at=expires_at))
+            happened = Replaced(expires_at=expires_at, scopes=scopes)
+            events.write_event(db, user=user, secret_id=secret_id, at=now, happened=happened)
             _kit_follows(db, row.kind, now)
 
     def delete(self, secret_id: UUID, *, user: UUID) -> None:
@@ -135,6 +148,13 @@ class Vault:
         self._open_key()
         with transaction(self.path) as db:
             return [row.id for row in all_rows(db) if (row.user, row.kind) == (user, kind)]
+
+    def find(self, *, user: UUID, connection: str, kind: Kind) -> UUID | None:
+        """The connection's secret of a kind, the newest if there were several."""
+        self._open_key()
+        with transaction(self.path) as db:
+            its = (user, connection, kind)
+            return next((row.id for row in reversed(all_rows(db)) if (row.user, row.connection, row.kind) == its), None)
 
     def use(self, secret_id: UUID, *, user: UUID, connection: str) -> Secret:
         """The secret, for its own connection only. The broker's: its value never leaves `secrets` but to its hosts."""

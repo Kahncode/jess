@@ -30,6 +30,7 @@ class Kind(StrEnum):
     BOT_TOKEN = "bot_token"  # noqa: S105
     HEARTBEAT_URL = "heartbeat_url"
     BUCKET_KEY = "bucket_key"
+    OAUTH_CLIENT = "oauth_client"  # an app's client ID and secret (`shared.sign_in_contract`)
 
 
 def _lower(value: object) -> object:
@@ -123,6 +124,7 @@ class Added(Data):
 class Replaced(Data):
     what: Literal["replaced"] = "replaced"
     expires_at: Expiry | None
+    scopes: list[Line] | None = None  # None: as they were
 
 
 class Removed(Data):

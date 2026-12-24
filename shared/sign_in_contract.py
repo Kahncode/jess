@@ -1,0 +1,152 @@
+"""
+Signing in to a provider's account (tech §5.1), as `jess` and the `secrets` container say it to each other.
+
+`secrets` holds the app's client ID and secret, builds the provider's address, exchanges the code and keeps the tokens.
+`jess` starts a sign-in, passes on what the redirect brought, and learns which account it was and what it may do. No
+token and no client secret is in any of these; the code goes in once, and never comes back out.
+
+Nothing here is Google's own: what each permission is called there is in `jess_secrets.google`.
+"""
+
+from enum import StrEnum
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import AwareDatetime, Field, StringConstraints
+
+from shared.secrets_contract import Connection, Data, KeyText, Line
+
+# Where the provider sends the browser back, under Jess's address. You register the whole of it in your Google app, and
+# it is never read from a request
+REDIRECT_PATH = "/oauth/google/callback"
+
+
+class Provider(StrEnum):
+    """Stored, and part of what each secret is encrypted with (`connection_name`): never rename one."""
+
+    GOOGLE = "google"
+
+
+class Permission(StrEnum):
+    """What Jess asks an account for, in its own terms. Stored: never rename one."""
+
+    CALENDARS_LIST = "calendars_list"
+    EVENTS_READ = "events_read"
+    # The calendar Jess makes, and its events
+    JESS_CALENDAR = "jess_calendar"
+    # Travel time on the main calendar. The provider's permission is wider: the broker narrows it (D39)
+    OWN_EVENTS_WRITE = "own_events_write"
+    CONTACTS_READ = "contacts_read"
+
+
+# The account's stable id at its provider, never an address, which can change
+AccountId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,255}$")]
+
+
+def connection_name(provider: Provider, connection_id: UUID) -> str:
+    """How the vault names an account's connection. The broker reads its rules from the part before the colon."""
+    return f"{provider}:{connection_id}"
+
+
+class OAuthClient(Data):
+    """The app you made at the provider, as the value of its secret (`Kind.OAUTH_CLIENT`), in JSON."""
+
+    client_id: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, pattern=r"^[0-9]{6,20}(-[a-z0-9_]{1,100})?\.apps\.googleusercontent\.com$"
+        ),
+    ]
+    client_secret: KeyText
+
+
+def project_of(client_id: str) -> str:
+    """The number of the project an app belongs to, which begins its id."""
+    return client_id.partition(".")[0].partition("-")[0]
+
+
+class AccountRef(Data):
+    """
+    The account a connection is for, as `jess` knows it.
+
+    `label`: what its secrets are called in the inventory, "Google, work account".
+    """
+
+    user: UUID
+    connection: Connection
+    label: Annotated[Line, Field(max_length=60)]
+    space_id: UUID | None = None
+
+
+class OpenClient(Data):
+    """
+    A secure field for the client ID and secret of a connection's app. They take the place of the ones there were.
+
+    `id`: of the ones the inventory knows and the vault lost.
+    """
+
+    account: AccountRef
+    id: UUID | None = None
+
+
+class StartSignIn(Data):
+    account: AccountRef
+    # The account it must be, None for a connection that never signed in
+    expected: AccountId | None = None
+    # The accounts of the other connections: it can't be one of them
+    others: Annotated[list[AccountId], Field(max_length=100)] = []
+    # Of the token the inventory knows and the vault lost
+    token_id: UUID | None = None
+
+
+class StartedSignIn(Data):
+    """The provider's address to open: good once, within `seconds`."""
+
+    address: str
+    seconds: int
+
+
+# As the provider's redirect brought them: checked by `secrets`, so of any form but their length
+_Brought = Annotated[str, Field(max_length=4096)]
+
+
+class FinishSignIn(Data):
+    state: _Brought
+    # Exactly one of the two is there
+    code: Annotated[_Brought, Field(repr=False)] | None = None
+    error: _Brought | None = None
+
+
+class SignedInAccount(Data):
+    """What the vault holds of a connection's sign-in: which account, and what it allowed. Never a token."""
+
+    user: UUID
+    connection: Connection
+    # The token's secret, which requests name
+    secret_id: UUID
+    account_id: AccountId
+    granted: list[Permission]
+    # The provider's project the app belongs to: where its APIs are switched on
+    project: str
+    # When the sign-in ends by itself, if the provider said so
+    expires_at: AwareDatetime | None = None
+
+
+class SignInRefusal(StrEnum):
+    """Why a sign-in, or a request with one, failed. The `error` code `secrets` answers."""
+
+    # Used already, too old, or never given by this Jess
+    STATE_REFUSED = "state_refused"
+    # You pressed Cancel
+    CANCELLED = "sign_in_cancelled"
+    OTHER_ACCOUNT = "other_account"
+    ACCOUNT_CONNECTED = "account_connected"
+    # The provider refuses the client ID or secret: mistyped, replaced or deleted
+    CLIENT_REFUSED = "client_refused"
+    # The provider refused the exchange, or left out what Jess needs
+    SIGN_IN_REFUSED = "sign_in_refused"
+    ORGANIZATION = "refused_by_organization"
+    # The sign-in ended: revoked, expired, or its password changed
+    ENDED = "sign_in_ended"
+    # `secrets` doesn't know Jess's address, so there is nowhere to come back to
+    NO_ADDRESS = "no_address"
