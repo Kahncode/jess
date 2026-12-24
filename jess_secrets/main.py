@@ -126,9 +126,10 @@ def fetch(settings: SecretsSettings, to: Path, asked: TextIO, out: TextIO, err: 
     from jess_secrets.broker import new_client  # noqa: PLC0415
     from jess_secrets.s3 import S3Error  # noqa: PLC0415
 
-    def saved() -> Bucket:
+    def saved() -> tuple[Bucket, bytes | None]:
         with vault_lock(settings.vault.file):
-            return Vault.open(settings.vault.file, read_key(settings.vault.key_file)).bucket()
+            key = read_key(settings.vault.key_file)
+            return Vault.open(settings.vault.file, key).bucket(), key
 
     async def run() -> fetching.Fetched:
         async with new_client() as client:

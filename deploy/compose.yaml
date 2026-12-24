@@ -127,7 +127,7 @@ services:
   # `jess go-back` and `jess restore` alone run it, with the folder to fill mounted at PostgreSQL's (tech §2.8): the
   # database as it was at a moment, from the backups, by the same PostgreSQL and wal-g (postgres/restore.sh). It writes
   # to the backups only the new timeline that starts there. Never part of `up`, and it reaches no network
-  postgres-restore:
+  postgres-restore: &postgres-restore
     image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     profiles: [restore]
     entrypoint: ["sh", "/etc/jess/restore.sh"]
@@ -160,6 +160,21 @@ services:
         limits: {cpus: "1.0", memory: 1G}
     restart: "no"
     logging: *logging
+
+  # The monthly `jess restore --test` alone runs it, with the backups fetched from the bucket mounted at
+  # /srv/jess/fetched and a folder that is deleted after at PostgreSQL's (tech §2.8). Unlike `postgres-restore`, it
+  # reaches neither the backups on this server nor a password
+  postgres-restore-test:
+    <<: *postgres-restore
+    environment:
+      WALG_FILE_PREFIX: /srv/jess/fetched/db
+      HBA_FILE: /etc/jess/pg_hba.conf
+      TEST: "yes"
+    secrets: []
+    volumes:
+      - wal-g:/opt/wal-g:ro
+      - ./postgres/pg_hba.conf:/etc/jess/pg_hba.conf:ro
+      - ./postgres/restore.sh:/etc/jess/restore.sh:ro
 
   # The database's nightly full backup, and the last 7 kept (jess_backups, tech §2.8). As PostgreSQL's user, whose files
   # it reads, and through its socket: no network. A backup that fails never makes it unhealthy, which would roll an
@@ -335,7 +350,7 @@ services:
         limits: {cpus: "0.5", memory: 256M}
     restart: "no"
 
-  # `jess go-back` alone runs it, for a moment older than the backups on this server: it brings them back from the bucket,
+  # `jess go-back`, `jess restore` and its monthly test alone run it: it brings backups back from the bucket,
   # whose key is in the vault, to the folder mounted at /fetched (jess_secrets.fetch). Never part of `up`
   secrets-fetch:
     <<: *jess

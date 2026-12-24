@@ -48,9 +48,9 @@ def bucket() -> FakeBucket:
     return bucket
 
 
-async def _fetch(bucket: FakeBucket, to: Path, asked: Asked) -> Fetched:
+async def _fetch(bucket: FakeBucket, to: Path, asked: Asked, key: bytes | None = None) -> Fetched:
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(bucket)) as client:
-        return await fetch(asked, to, client, lambda: BUCKET)
+        return await fetch(asked, to, client, lambda: (BUCKET, key))
 
 
 def _changes(to: Path) -> list[str]:

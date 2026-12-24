@@ -5,6 +5,8 @@ Backups fetched back from the bucket (tech §2.8): `python -m jess secrets fetch
   up to the next one. The bucket is the vault's.
 - **For a new server** (`jess restore`): the newest of everything, the vault with the key of the recovery kit beside it.
   The bucket is the kit's.
+- **For the monthly test** (`jess restore --test`): the newest full backup and the changes after it, from the vault's
+  bucket. The newest vault there must open with this server's key; it never leaves this container.
 
 What to fetch comes as JSON on the standard input (`Asked`), so a kit is never an argument; what was fetched goes to the
 standard output (`Fetched`). It only reads the bucket.
@@ -13,6 +15,7 @@ standard output (`Fetched`). It only reads the bucket.
 import asyncio
 import json
 import re
+import tempfile
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -23,9 +26,10 @@ import httpx2
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from jess_secrets import kit
-from jess_secrets.errors import State, VaultError
+from jess_secrets.errors import SecretNotFoundError, State, VaultError
 from jess_secrets.key_file import key_of, write_key
 from jess_secrets.s3 import BACKUPS_PREFIX, S3, Stored
+from jess_secrets.store import has_encrypted_values
 from jess_secrets.vault import Vault
 from shared.secrets_contract import Bucket
 
@@ -55,10 +59,12 @@ class Asked(BaseModel):
     kit: str | None = None
     # Only which release made the backups, before anything is changed
     release_only: bool = False
+    # To test that the newest backups restore, on a server that runs
+    test: bool = False
 
 
 class Fetched(BaseModel):
-    # The full backup to start from, as wal-g names it
+    # The full backup to start from, as wal-g names it. None for a test: no bucket is set up, so there is nothing to test
     backup: str | None = None
     # What backups/release.json says: the version that wrote the backups, and its address
     release: dict[str, str] | None = None
@@ -110,6 +116,17 @@ class Fetch:
         await asyncio.to_thread(write_key, self._to / KEY_FILE, key)
         await self._get(_newest(there, _DATA, "your files"), self._to / DATA_FILE)
         return await self.database(None)
+
+    async def check_vault(self, key: bytes | None) -> None:
+        there = await self._there()
+        with tempfile.TemporaryDirectory() as folder:
+            vault = Path(folder) / VAULT_FILE
+            await self._get(_newest(there, _VAULT, "the vault"), vault)
+            # An empty file would open as a new vault
+            holds = await asyncio.to_thread(has_encrypted_values, vault)
+            if not holds or await asyncio.to_thread(lambda: Vault.open(vault, key).state) is not State.OPEN:
+                msg = "The vault in the bucket doesn't open with this server's key"
+                raise NothingToFetchError(msg)
 
     async def _there(self) -> dict[str, Stored]:
         """What the bucket holds, by its path in backups/. A name that would leave the folder is no backup of ours."""
@@ -173,10 +190,20 @@ def bucket_and_key(text: str) -> tuple[Bucket, bytes]:
     return bucket, key_of(key)
 
 
-async def fetch(asked: Asked, to: Path, client: httpx2.AsyncClient, saved: Callable[[], Bucket]) -> Fetched:
-    """`saved`: the vault's bucket, for a server that runs."""
+async def fetch(
+    asked: Asked, to: Path, client: httpx2.AsyncClient, saved: Callable[[], tuple[Bucket, bytes | None]]
+) -> Fetched:
+    """`saved`: the vault's bucket, and its key, for a server that runs."""
+    if asked.test:
+        try:
+            bucket, key = saved()
+        except SecretNotFoundError:
+            return Fetched()
+        testing = Fetch(bucket, client, to)
+        await testing.check_vault(key)
+        return await testing.database(None)
     if asked.kit is None:
-        return await Fetch(saved(), client, to).database(asked.until)
+        return await Fetch(saved()[0], client, to).database(asked.until)
     bucket, key = bucket_and_key(asked.kit)
     getting = Fetch(bucket, client, to)
     return await (getting.release() if asked.release_only else getting.everything(key))
