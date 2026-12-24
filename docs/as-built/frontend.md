@@ -30,4 +30,5 @@ The installable web app in `web/`: the design system's foundations, the app's fr
 - **Modes:** light by default, dark when saved under `jess-mode`, set before the first paint; the Theme settings page saves the choice.
 - **Installable:** a manifest with the app icons, served by the API at `/api/manifest.webmanifest` with the theme's name and icon once signed in, and a service worker that precaches the app shell and, of the API, keeps only the live theme's files and the manifest (network first); the Inbox and the answers waiting are in IndexedDB. A new version takes over at the next load.
 - **Served:** by the API in the image (`web.dist`), with long caching for hashed files only, the page for app addresses, and a `default-src 'self'` content security policy. In development, Vite proxies the API.
+- **End-to-end journeys:** `web/e2e/`, each night on the real stack ([as built](stack.md#end-to-end-stack)).
 - **CI:** the `web` job (the generated client's check, lint, type check, Vitest, build) and the `stack` job fetching `/`, an app address and an unknown API address, behind `ci-ok`.

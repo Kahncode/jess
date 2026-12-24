@@ -1,0 +1,51 @@
+// The running stack, as scripts/e2e.py started it: its addresses, and commands in its containers, as on a server.
+
+import { execFileSync } from "node:child_process";
+
+function told(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} isn't set: run the journeys with \`uv run scripts/e2e.py\``);
+  return value;
+}
+
+export const ADDRESS = told("JESS_E2E_ADDRESS");
+export const GOOGLE = told("JESS_E2E_GOOGLE");
+const [DOCKER = "docker", ...COMPOSE] = JSON.parse(told("JESS_E2E_COMPOSE")) as string[];
+
+/** Run a command in a service's container. Returns what it printed. */
+function inContainer(service: string, command: string[], options: string[] = [], input = "") {
+  return execFileSync(DOCKER, [...COMPOSE, "exec", "-T", ...options, service, ...command], {
+    encoding: "utf8",
+    input,
+    timeout: 30_000,
+  });
+}
+
+/** What `sudo jess setup-code` prints on a server. */
+export function setupCode(): string {
+  return inContainer("api", ["python", "-m", "jess", "setup-code"]).trim();
+}
+
+// Every row of the user, as the superuser: triggers and foreign keys off, as some tables only ever grow
+const FORGET_THE_USER = `
+DO $$
+DECLARE name text;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  FOR name IN
+    SELECT table_name FROM information_schema.columns
+    JOIN information_schema.tables USING (table_schema, table_name)
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND column_name = 'user_id'
+  LOOP
+    EXECUTE format('DELETE FROM %I', name);
+  END LOOP;
+  DELETE FROM users;
+  DELETE FROM setup_codes;
+END $$;
+`;
+
+/** Jess as just installed: no user, no passkey, nothing of theirs. */
+export function emptyJess(): void {
+  const psql = ["psql", "--dbname", "jess", "--quiet", "--set", "ON_ERROR_STOP=1"];
+  inContainer("postgres", psql, ["--user", "postgres"], FORGET_THE_USER);
+}

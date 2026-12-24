@@ -150,6 +150,11 @@ jobs:
             COMMIT=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
+      - name: The image holds no fake Google, nor any other file of the tests
+        run: |
+          found=$(docker run --rm --network none --entrypoint find jess:ci /app -not -path '/app/.venv/*' \
+            '(' -name '*fake*' -o -name tests -o -name recordings -o -name e2e ')')
+          [ -z "$found" ] || { echo "in the image: $found" >&2; exit 1; }
       - name: Prepare the folder, as the installer will
         run: |
           uv run scripts/stack.py prepare --root "$JESS_ROOT" --image jess:ci --address https://jess-ci.example.ts.net
