@@ -11,7 +11,9 @@ How the owner publishes a release: one button, one approval. The target design i
 3. When the run waits, open it. Its **plan** job's summary shows the version, the commit and the release notes. If they are right, choose **Review deployments**, tick `release` and approve. Reject, or cancel the run, otherwise: nothing has been published yet.
 4. The **publish** job builds the image, pushes it, signs it, and last creates the tag and the release. Check the version in [Releases](https://github.com/Kahncode/jess/releases): its notes end with the image's digest.
 
-A run that fails before its last step left no tag and no release: fix the cause and run it again. An image it pushed under the same version tag is replaced.
+A run that fails before the tag is made left no tag and no release: fix the cause and run it again. An image it pushed under the same version tag is replaced, but a server may already have installed it: then give the next run a higher **Version**.
+
+If **Hold the commit** fails, a workflow file changed on `main` after you started the run. Nothing was published: run the workflow again.
 
 ## The version
 
@@ -52,7 +54,9 @@ uv run --no-project scripts/release.py --prerelease --version 1.0.0-rc.1
 | Build, push and sign the image | the workflow's `GITHUB_TOKEN`, and its OIDC identity for the signature | `packages: write`, `id-token: write` |
 | Create the tag and the release | the workflow's `GITHUB_TOKEN`, in the approved run | `contents: write` |
 
-The **publish** job has `contents: write` for its last step, and runs only once the owner approved it in the `release` environment. It checks out with `persist-credentials: false`, so the build never sees a token that can write to the repository.
+GitHub never lets a `GITHUB_TOKEN` tag a commit whose files under `.github/workflows/` differ from `main`'s, unless a branch or tag already points at that commit ([GitHub's rule](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release)). So the **publish** job first points a branch, `release/vX.Y.Z`, at the commit it releases, and deletes it at the end.
+
+The **publish** job has `contents: write` for that branch and for its last step, and runs only once the owner approved it in the `release` environment. It checks out with `persist-credentials: false`, so the build never sees a token that can write to the repository.
 
 The tag is created with the workflow's own `GITHUB_TOKEN`, with no app, key or secret to keep ([D60](../spec/decisions.md)). It is bookkeeping: servers never trust a git tag. The updater reads the image's tags from the registry and installs only an image signed by this workflow on `main` (below). The `v*` tag ruleset, `version tags`, restricts updates and deletions, not creations, and has no bypass list: on a repository owned by a personal account, a ruleset can't let the GitHub Actions identity bypass a restriction on creations.
 
