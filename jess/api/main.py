@@ -26,6 +26,7 @@ from jess.api.labels import router as labels_router
 from jess.api.manifest import router as manifest_router
 from jess.api.oauth import router as oauth_router
 from jess.api.onboarding import router as onboarding_router
+from jess.api.places import router as places_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
 from jess.api.secrets import router as secrets_router
@@ -36,6 +37,7 @@ from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
 from jess.commands import CommandError
+from jess.commands.places.lookup import Home
 from jess.commands.secrets.client import SecretsClient
 from jess.data_repo import DataRepo
 from jess.db.database import Database
@@ -87,6 +89,7 @@ def add_routes(app: FastAPI) -> None:
         automations_router,
         secrets_router,
         connections_router,
+        places_router,
         calendar_router,
         backups_router,
         going_back_router,
@@ -127,6 +130,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.database = database
     app.state.secrets = SecretsClient(settings.secrets)
+    app.state.home = Home()
     # Wherever a request writes, during an update (jess.db.pause)
     app.add_exception_handler(JessIsUpdatingError, _updating)
 

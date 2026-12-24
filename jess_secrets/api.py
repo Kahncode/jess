@@ -39,6 +39,7 @@ from jess_secrets.fields import Fields, NewClient, NewSecret, NewSetup, NewValue
 from jess_secrets.google import oauth
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.elsewhere import answered_by
+from jess_secrets.google.maps import save_key
 from jess_secrets.google.routes import add_sign_ins
 from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.heartbeat import Heartbeats
@@ -235,6 +236,8 @@ def _add_field_routes(app: FastAPI, fields: Fields, setups: _Setups) -> None:
             return Saved(id=await run_in_threadpool(fields.save, purpose, value))
         if purpose.kind is Kind.HEARTBEAT_URL:
             return Saved(id=await setups.heartbeats.save(purpose.user, value, purpose.secret_id))
+        if purpose.kind is Kind.MAPS_KEY:
+            return Saved(id=await save_key(fields.vault, setups.client, purpose.user, value, purpose.secret_id))
         return Saved(id=await save_bucket(fields.vault, setups.client, purpose.user, value, purpose.secret_id))
 
 
@@ -246,6 +249,10 @@ def _add_setup_fields(app: FastAPI, fields: Fields) -> None:
     @app.post("/heartbeat/fields", status_code=status.HTTP_201_CREATED)
     async def open_heartbeat(body: OpenSetup) -> OpenedField:
         return fields.open(NewSetup(body.user, Kind.HEARTBEAT_URL, body.id))
+
+    @app.post("/maps-key/fields", status_code=status.HTTP_201_CREATED)
+    async def open_maps_key(body: OpenSetup) -> OpenedField:
+        return fields.open(NewSetup(body.user, Kind.MAPS_KEY, body.id))
 
 
 def _add_kit_routes(app: FastAPI, vault: Vault) -> None:

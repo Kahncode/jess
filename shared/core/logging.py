@@ -21,6 +21,7 @@ from shared.core.log_masking import BodyCapture, mask_secrets
 from shared.core.request_context import request_context
 
 REQUEST_ID_HEADER = "X-Request-ID"
+_PRIVATE_STATE = "keep_out_of_log"
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 _HEALTH_PATHS = ("/health", "/ready")
@@ -136,7 +137,7 @@ class RequestIDLoggerMiddleware:
     Logs "Request completed" with the method, path, query parameters, headers, status and time of each request.
 
     With `log_full`, JSON bodies up to 8 KiB are included. Values that look like secrets are masked, see `log_masking`.
-    Successful health checks are not logged.
+    Successful health checks are not logged, nor the query and bodies of a request marked with `keep_out_of_log`.
     """
 
     def __init__(self, app: ASGIApp, *, log_full: bool = True) -> None:
@@ -203,15 +204,23 @@ class RequestIDLoggerMiddleware:
                     "query_params": mask_secrets(dict(request.query_params)),
                     "headers": mask_secrets(dict(request.headers)),
                 }
+                private = getattr(request.state, _PRIVATE_STATE, False)
+                if private:
+                    del http_request["query_params"]
                 http_response: dict[str, Any] = {
                     "status_code": status_code,
                     "processing_time": _elapsed_ms(start_time) if processing_time_ms is None else processing_time_ms,
                     "size": response_body.size,
                 }
-                if self.log_full:
+                if self.log_full and not private:
                     http_request["body"] = request_body.value()
                     http_response["body"] = response_body.value()
                 request.state.logger.info("Request completed", http_request=http_request, http_response=http_response)
+
+
+def keep_out_of_log(request: Request) -> None:
+    """A route's dependency: its request is logged without what was asked and answered, such as your contacts."""
+    setattr(request.state, _PRIVATE_STATE, True)
 
 
 def _elapsed_ms(start_time: float) -> int:

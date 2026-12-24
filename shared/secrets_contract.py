@@ -30,6 +30,7 @@ class Kind(StrEnum):
     BOT_TOKEN = "bot_token"  # noqa: S105
     HEARTBEAT_URL = "heartbeat_url"
     BUCKET_KEY = "bucket_key"
+    MAPS_KEY = "maps_key"
     OAUTH_CLIENT = "oauth_client"  # an app's client ID and secret (`shared.sign_in_contract`)
 
 
@@ -195,7 +196,7 @@ class BucketTest(Data):
 
 class OpenSetup(Data):
     """
-    A secure field for what is tested before it is saved, the backup bucket or the heartbeat's addresses.
+    A secure field for what is tested before it is saved: the backup bucket, the heartbeat's addresses, the Maps key.
 
     It takes the place of the one there was.
 

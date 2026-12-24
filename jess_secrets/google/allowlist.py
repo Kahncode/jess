@@ -69,6 +69,7 @@ READS = (
         ("v1", "people", "me", "connections"),
         frozenset({"fields", "pageSize", "pageToken", "personFields", "requestSyncToken", "syncToken"}),
     ),
+    Address(PEOPLE_HOST, ("v1", "people:searchContacts"), frozenset({"fields", "pageSize", "query", "readMask"})),
 )
 
 

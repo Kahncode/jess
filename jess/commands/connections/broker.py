@@ -45,8 +45,10 @@ class BrokerLink:
     client: SecretsClient
     user: UUID
     connection: str
-    # The sign-in's secret
+    # The sign-in's secret, or a key's
     secret_id: UUID
+    # The header a key goes in, as it is; None for a sign-in, whose access token goes where they all do
+    key_header: str | None = None
 
     async def get(self, address: str, parameters: Mapping[str, str]) -> Answer:
         try:
@@ -88,6 +90,8 @@ class BrokerLink:
             # Encoded: the contract's type decodes it
             body=base64.b64encode(content),
         )
+        if self.key_header is not None:
+            request = request.model_copy(update={"secret_header": self.key_header, "secret_prefix": ""})
         try:
             answer = await self.client.forward(request)
         except NoAnswerError, SecretsUnavailableError, VaultCannotOpenError:

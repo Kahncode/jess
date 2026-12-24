@@ -19,6 +19,7 @@ from jess.commands.secrets.refusals import (
     FieldClosedError,
     HeartbeatRefusedError,
     InvalidValueError,
+    MapsKeyRefusedError,
     NoAnswerError,
     NoConfirmingPasskeyError,
     PasskeyRefusedError,
@@ -34,6 +35,7 @@ from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Que
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import forward_request_id
 from shared.heartbeat_contract import HeartbeatTest, HeartbeatView
+from shared.maps_contract import MapsKeyTest
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
     BucketTest,
@@ -175,6 +177,11 @@ class SecretsClient:
         body = OpenSetup(user=user, id=secret_id).model_dump_json()
         return OpenedField.model_validate_json(await self._call("POST", "/heartbeat/fields", body=body))
 
+    async def open_maps_key_field(self, user: UUID, secret_id: UUID | None = None) -> OpenedField:
+        """`secret_id`: of a Google Maps key the vault lost, which comes back under it."""
+        body = OpenSetup(user=user, id=secret_id).model_dump_json()
+        return OpenedField.model_validate_json(await self._call("POST", "/maps-key/fields", body=body))
+
     async def heartbeat(self, user: UUID) -> HeartbeatView:
         """When each sign last arrived, never the addresses. SecretNotFoundError: none is set up."""
         return HeartbeatView.model_validate_json(await self._call("GET", f"/heartbeat?user={user}"))
@@ -246,6 +253,8 @@ class SecretsClient:
             raise BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
         if code == HeartbeatRefusedError.code:
             raise HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
+        if code == MapsKeyRefusedError.code:
+            raise MapsKeyRefusedError(MapsKeyTest.model_validate(response.json()["test"]))
         if code == SignInFailedError.code:
             failed = response.json()
             raise SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
