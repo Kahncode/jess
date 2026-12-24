@@ -8,7 +8,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - **One briefing for you**, covering everything (work and personal).
 - Morning brief (reference sections from Hermes: today, plan, conflicts, slipped, needs you, drafts, waiting, ask me) [user-c §11].
 - End-of-day (or start-of-day) wrap: what got done, what slipped with proposed reschedules, first thing next, and the send list.
-- Weekly review: Jess does all prep (scores with evidence, capture sorting, slow-burn candidates, drafted objectives); you answer only the decisions; then "plan my week" runs the solver. It opens with last week's focus ("same focus as last week?"). Your deletions of Jess's drafted lines count as feedback.
+- Weekly review: Jess does all prep (scores with evidence, capture sorting, slow-burn candidates, drafted objectives); you answer only the decisions; then "plan my week" runs the solver. It opens with last week's objectives, scored, and settles the new week's (§7). Your deletions of Jess's drafted lines count as feedback.
 - Quarterly objectives review: auto-booked, with a prep brief (progress per objective and key result, at-risk items, stalled key results, questions).
 - Return briefing after time off (§7b).
 - Journal: your template; Jess fills only designated parts and preserves its structure.

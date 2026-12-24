@@ -5,8 +5,15 @@
   const rule = (name, val, strict, sub = '') => `<div class="j-rule"><span>${name}${sub ? J.note(sub) : ''}</span>${val ? value(val) : '<span></span>'}${strength(strict)}</div>`;
   const known = [
     rule('Work stays in work hours', '', 'Ask me first'), rule('Calls only in the', 'afternoon', 'When possible'), rule('Gap after a meeting', '15 min', 'When possible'),
-    rule('Contoso, at most', '16 h a week', 'Ask me first'), rule('Longest task in one go', '2 h', 'When possible'), rule('Evenings, at most', '1 small task', 'When possible'),
+    rule('Contoso, only on', 'Tue to Thu', 'Ask me first'), rule('Contoso, at most', '16 h a week', 'Ask me first'), rule('Longest task in one go', '2 h', 'When possible'), rule('Evenings, at most', '1 small task', 'When possible'),
   ].join('');
+  /* The defaults Jess ships with. They are rules like the others: change them, or how strict they are. */
+  const pace = [
+    rule('Planned in a day, at most', '6 h', 'When possible', 'Tasks, the breaks between them and meetings'), rule('Longest time without a break', '2 h', 'When possible', 'Then at least 10 min'), rule('Break for each hour of work', '5 min', 'When possible', 'Taken together: 1 h 50, then 10 min'),
+  ].join('');
+  const pick = text => `<button class="btn sm">${text}${icon('down')}</button>`;
+  const ride = (name, mode) => `<div class="j-line"><span>${name}</span>${pick(mode)}</div>`;
+  const travel = [ride('In your city', 'Bike'), ride('Further than 8 km', 'Public transport'), ride('When nothing else gets there in time', 'Taxi'), ride('Time to park the bike', '5 min')].join('');
   const own = rule('No deep work the morning after a late evening', '', 'When possible', 'After 22:30 the evening before, until 11:00');
   const made = `<div class="card"><div><span class="label">You said</span><p>"Never put two client calls back to back, I need to write things down."</p></div>
     ${J.from('jess', '<div class="j-sec" style="gap:4px"><span class="label">I understood</span><p>Between two calls with clients: 30 minutes free, kept for notes. A call with a friend doesn\'t count.</p></div>')}
@@ -15,6 +22,7 @@
   const KINDS = ['Hours', 'Gap', 'No-go time', 'Limit a day', 'Limit a week', 'Longest task', 'Preferred time'];
   J.pages['Schedule rules'] = () => `<div class="j-page">
     ${J.section('Your windows', J.from('setup', J.windowsWeek()), 'Drag a window to move it, or its lower edge to make it longer.')}
+    <div class="j-two">${J.section('How full a day gets', J.from('setup', pace), 'Where I start. Change them, or tell me when a day is different.')}${J.section('Getting around', J.from('setup', travel), 'I add the way there and back around anything with a place. You can change one trip in the week.')}</div>
     <div class="j-two">${J.section('Rules', `${J.from('setup', known)}<div class="row" data-from="fixed"><span class="small muted">Add</span>${KINDS.map(k => `<button class="btn sm">${k}</button>`).join('')}</div><p class="small muted">Meetings and time off are never planned over.</p>`, 'Kinds I know. You set the value and how strict it is.')}
     <div class="j-page">${J.section('In your own words', `${J.from('setup', own)}${made}<div class="add"><div class="field"><input aria-label="Say a rule" placeholder="Say any other rule">${icon('mic')}</div><button class="btn">Add</button></div>`, 'For anything the kinds don\'t cover. I say it back and try it before it counts.')}</div></div></div>`;
 })();

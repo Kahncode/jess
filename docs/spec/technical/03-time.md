@@ -46,25 +46,27 @@ If the server was down when something should have fired (during an update, a cra
 - Late limits are adjustable per routine, but the defaults should mean you never need to.
 - Routines paused by time off (§3.11), by you (pause until, a paused space) or skipped once are skipped by design and don't produce missed cards.
 
-### 3.5 Planning horizon and weekly focus
+### 3.5 Planning horizon and weekly objectives
 - **Week by week by default** (the horizon is a user setting). Detailed blocks only for the current week; the next week is placed at the weekly review. Planning tasks finely further ahead rarely holds.
 - Items further out get only a **feasibility check**: if a deadline is at risk given capacity (including upcoming trips and time off), it's flagged now.
-- **Weekly focus persists.** `focus` table: per week, the projects and goals you're working on, with a priority and a time target (e.g. "Fact: 10 h"). It **carries forward unchanged** to the next week unless you change it, and the weekly review opens with "Same focus as last week?". The solver uses the targets as goals. This fixes the assistant forgetting what you work on when it plans the next week.
+- **Weekly objectives** are items chosen for a week, whatever their preset: a row of `week_objectives` (`item_id`, `week`, the week's first day; one per item and week). The item keeps its `due`, and its `time_box`, which is for a goal's own period such as a quarter. A task with no children is planned by its own estimate; choosing an item with children chooses its open tasks. An item with children may have an `estimate_min` larger than its tasks' together: the rest is planned as blocks of the item itself. It counts towards a longer goal through its parent or a `serves` link, as any item does. An open item last chosen for an earlier week is a suggestion for this one, worked out when the list is read, never stored; keeping it adds this week's row, dismissing it is remembered on the old one. Rows of past weeks stay, so the weekly review can score the last week and say how many weeks something has been chosen [features §7, §10].
 
 ### 3.6 Solver
 - **Engine: OR-Tools CP-SAT**, part of Jess's core.
 - **Plans against the combined busy view of all calendars** (§2.3).
 - **Objective, in strict order of importance** (each level only breaks ties in the one above):
   1. Hard rules: never broken.
-  2. **Priority and urgency:** urgent and due work is placed first and early. Urgency comes from slack (due − now − remaining effort − lead time for what depends on it) [features §7].
-  3. Firm rules (broken only with your OK), soft rule penalties, weekly focus targets.
+  2. **Priority and urgency:** urgent and due work is placed first and early. Urgency comes from slack (due − now − remaining effort − lead time for what depends on it) [features §7]. Within it: first what would otherwise miss its due date, then the week's objectives (§3.5), those carried over from an earlier week ahead of new ones, then the rest.
+  3. Firm rules (broken only with your OK), soft rule penalties.
   4. **Stability:** as few moves as possible to blocks already planned. Only a tie-breaker; it never keeps an urgent task waiting.
 - **Rule strengths:** meetings and fixed events are always hard. Your windows and scheduling rules carry the strength you chose (soft by default, as set at onboarding [features §4b]). Time-off rules (§3.11) are hard outside what you allowed, and need your approval for exceptions.
 - Times in minutes, blocks snapped to 5 minutes. A time limit (~5 s) always returns the best plan found so far.
 - **Firm rules and exceptions:** the solver can break one only if you've allowed it; otherwise it returns "fits only if I break X" as a decision card.
-- **Windows:** named weekly ranges with exceptions, inherited space → project → mode → item. Reachability windows attach to places, contacts or modes (e.g. bank opening hours). Code intersects allowed and reachability windows before solving; the result is the "when it can happen" line on each item.
+- **Windows:** named weekly ranges with exceptions, inherited space → project → mode → item. Reachability windows attach to places or modes (e.g. bank opening hours), and to people once the brain holds them (§6.2). Code intersects allowed and reachability windows before solving; the result is the "when it can happen" line on each item.
 - **Rule vocabulary:** common rules are built-in types with parameters (work hours, buffers, gaps, blackouts, daily and evening caps, preferred windows, per-project weekly caps, maximum task length, allowed modes). **Custom rules** described in plain words become small Python functions that Jess writes and tests in the script library (§4.6); they **run in the sandbox**, never inside the solver, and return data (allowed or penalised time ranges) that the solver consumes.
-- **Capacity:** plans to your realistic capacity plus a buffer (§3.9), not to all free calendar time.
+- **Capacity:** plans to your realistic capacity plus a buffer (§3.9), not to all free calendar time. Until that is learned, to the daily limit rule.
+- **The daily limit and breaks are rules of the vocabulary**, with their values and strength in your settings: 6 h a day (tasks, breaks and meetings), a break of 10 minutes after 2 h at most, 5 minutes of break per hour of work [features §7]. No such number is written in the solver.
+- **Pinned blocks:** a block you moved, in Jess or in Google, is fixed for the solver until you unpin it. One that collides with an appointment is never moved by itself: it is reported.
 - **Output:** blocks with a reason each; items it couldn't place with the reason; rules it relaxed. Google writes are atomic, read back and compared, with undo [user-c §10.3]: each is noted first, a failure takes back those already made and names what it couldn't, and one cut short is checked against Google, never made again (D79).
 - **Tests:** properties checked on every run (no collisions, never in the past, hard rules respected); regression scenarios taken from real Hermes weeks; summer-time, trip and time-off cases (§1.17).
 
@@ -73,7 +75,7 @@ If the server was down when something should have fired (during an update, a cra
 - **Mode per trip**, chosen by rules you set, with defaults such as: in your city → bike; other cities or beyond a distance → public transport; taxi when you say so or when nothing else works in time. Taxi = driving time plus a pickup buffer; bike adds a short parking buffer.
 - The travel block shows the mode; change it per trip and Jess recomputes.
 - Start and end points come from the previous and next events with a place, on any calendar; otherwise from where you are by default in that window (home, office, or the trip's base, §3.10).
-- Travel blocks go to your main calendar as busy and move or disappear with the event [features §7].
+- Travel blocks go to your main calendar as busy and move or disappear with the event [features §7]. With several accounts, that is the main calendar of the account that holds the event; for a task, of its space's account. Only busy events you accepted, with a physical place, get travel; it is written without asking.
 
 ### 3.8 Estimates and capture
 - **At capture, Jess interprets each item:** what it is, mode, estimate, place, windows, with a confidence level.
