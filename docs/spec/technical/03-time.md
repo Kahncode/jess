@@ -71,8 +71,9 @@ If the server was down when something should have fired (during an update, a cra
 - **Tests:** properties checked on every run (no collisions, never in the past, hard rules respected); regression scenarios taken from real Hermes weeks; summer-time, trip and time-off cases (§1.17).
 
 ### 3.7 Travel time
-- **Travel times from Google's Routes API** (bike, transit, driving, walking), cached per origin, destination, mode and time of day. Bike and walking routes are in beta there, and bike isn't available in route matrices, so each bike trip is one route call (fine at personal volumes).
-- **Mode per trip**, chosen by rules you set, with defaults such as: in your city → bike; other cities or beyond a distance → public transport; taxi when you say so or when nothing else works in time. Taxi = driving time plus a pickup buffer; bike adds a short parking buffer.
+- **Travel times from Google's Routes API** (bike, transit, driving, walking). The same origin, destination, mode and time of day is asked once every few minutes: answers are kept in memory only, never stored, because Google's terms let no travel time be kept (D89). Bike and walking routes are in beta there, and bike isn't available in route matrices, so each bike trip is one route call (fine at personal volumes).
+- **Mode per trip**, chosen by rules you set, with defaults such as: in your city → bike; other cities or beyond a distance → public transport; taxi when you say so or when nothing else works in time. Taxi = driving time plus a pickup buffer; bike adds a short parking buffer. Your city is what lies within a distance of home, which you set.
+- **Never a guess.** Without a key, a position for both ends or an answer, the travel time is unknown, with the reason.
 - The travel block shows the mode; change it per trip and Jess recomputes.
 - Start and end points come from the previous and next events with a place, on any calendar; otherwise from where you are by default in that window (home, office, or the trip's base, §3.10).
 - Travel blocks go to your main calendar as busy and move or disappear with the event [features §7]. With several accounts, that is the main calendar of the account that holds the event; for a task, of its space's account. Only busy events you accepted, with a physical place, get travel; it is written without asking.

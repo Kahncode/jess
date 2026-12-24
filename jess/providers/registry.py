@@ -6,8 +6,10 @@ from jess.providers.google.calendars import GoogleCalendars
 from jess.providers.google.contacts import GoogleContacts
 from jess.providers.google.events import page_for
 from jess.providers.google.places import GooglePlaces
+from jess.providers.google.routes import GoogleRoutes
 from jess.providers.link import Link
 from jess.providers.places import PlacesProvider
+from jess.providers.routes import RoutesProvider
 from shared.sign_in_contract import Provider
 
 
@@ -27,6 +29,11 @@ def contacts_of(provider: Provider, link: Link, project: str) -> ContactsProvide
 def places_of(link: Link) -> PlacesProvider:
     """The one that looks places up, with your Google Maps key: `link` sends it."""
     return GooglePlaces(link)
+
+
+def routes_of(link: Link) -> RoutesProvider:
+    """The one that says how long a trip takes, with the same key."""
+    return GoogleRoutes(link)
 
 
 def event_page(provider: Provider, link: str, address: str) -> str:

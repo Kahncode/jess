@@ -9,6 +9,7 @@ import json
 import threading
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -32,6 +33,7 @@ ROOT = Path(__file__).parents[1]
 EVENTS = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 CONTACTS = "https://people.googleapis.com/v1/people/me/connections"
 READ, OWNED, LISTED = "calendar.events.readonly", "calendar.events.owned", "calendar.calendarlist.readonly"
+SOON = (datetime.now(UTC) + timedelta(days=1)).isoformat()
 NOON = {"start": {"dateTime": "2026-12-24T12:00:00Z"}, "end": {"dateTime": "2026-12-24T13:00:00Z"}}
 
 
@@ -189,6 +191,31 @@ def test_google_maps_needs_a_key_and_a_field_mask(key: str | None, fields: str |
     )
     refused = answered.json().get("error", {"details": [{"reason": None}]})
     assert (answered.status_code, refused["details"][0]["reason"]) == (400 if reason else 200, reason)
+
+
+@pytest.mark.parametrize(
+    ("asked", "status"),
+    [
+        ({"travelMode": "BICYCLE"}, 200),
+        ({"travelMode": "BICYCLE", "routingPreference": "TRAFFIC_AWARE"}, 400),
+        ({"travelMode": "DRIVE", "routingPreference": "TRAFFIC_AWARE", "departureTime": "2020-01-01T09:00:00Z"}, 400),
+        ({"travelMode": "TRANSIT", "departureTime": "2020-01-01T09:00:00Z"}, 400),
+        ({"travelMode": "TRANSIT", "departureTime": SOON, "arrivalTime": SOON}, 400),
+        ({"travelMode": "TRANSIT", "arrivalTime": SOON}, 200),
+    ],
+)
+def test_routes_are_refused_as_google_refuses_them(asked: dict[str, str], status: int) -> None:
+    end = {"location": {"latLng": {"latitude": 50.85, "longitude": 4.35}}}
+    answered = FakeGoogle()(
+        httpx2.Request(
+            "POST",
+            "https://routes.googleapis.com/directions/v2:computeRoutes",
+            params={"fields": "routes.duration"},
+            headers={"X-Goog-Api-Key": MAPS_KEY},
+            json={"origin": end, "destination": end, **asked},
+        )
+    )
+    assert answered.status_code == status
 
 
 def test_a_test_switches_off_one_api_one_calendar_or_one_sign_in() -> None:

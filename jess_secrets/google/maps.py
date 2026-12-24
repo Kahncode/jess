@@ -1,8 +1,8 @@
 """
 The Google Maps key (tech §5.1): the only requests it goes out with, and its test before it is saved.
 
-It isn't an account's: it goes as it is, in one header, to the Places API alone. The Routes API is asked once, by the
-test here; what reads routes adds its request to the list below.
+It isn't an account's: it goes as it is, in one header, on two requests to the Places API and one to the Routes API
+(`jess_secrets.google.route_request`).
 """
 
 import asyncio
@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.errors import InvalidValueError, RefusedAddressError, RefusedHeaderError, VaultError
 from jess_secrets.google.allowlist import Address
+from jess_secrets.google.route_request import checked_body, is_route
 from jess_secrets.vault import Vault
 from shared.maps_contract import KEY_HEADER, MAPS_CONNECTION, PLACES_HOST, ROUTES_HOST, MapsKeyTest, MapsProblem
 from shared.secrets_contract import ForwardRequest, Kind, SecretDetails
@@ -72,12 +73,19 @@ def is_maps(connection: str) -> bool:
 
 def checked(request: ForwardRequest, url: httpx2.URL) -> ForwardRequest:
     """The request as it may go out with the key: one of the list, with no header of its own."""
-    address = _REQUESTS.get(request.method)
-    if address is None or not address.allows(url) or bool(request.body) != (request.method == "POST"):
+    body = request.body
+    if is_route(request.method, url):
+        body = checked_body(url, body)
+    elif not _is_place(request, url):
         raise RefusedAddressError
     if (request.secret_header.lower(), request.secret_prefix) != (KEY_HEADER.lower(), "") or request.headers:
         raise RefusedHeaderError
-    return request.model_copy(update={"headers": _JSON if request.body else {}})
+    return request.model_copy(update={"headers": _JSON if body else {}, "body": body})
+
+
+def _is_place(request: ForwardRequest, url: httpx2.URL) -> bool:
+    address = _REQUESTS.get(request.method)
+    return address is not None and address.allows(url) and bool(request.body) == (request.method == "POST")
 
 
 async def save_key(
@@ -107,7 +115,7 @@ def _save(vault: Vault, user: UUID, key: str, lost_id: UUID | None) -> UUID:
 
 _DETAILS = SecretDetails(
     name="Google Maps key",
-    purpose="For places",
+    purpose="For places and travel time",
     kind=Kind.MAPS_KEY,
     connection=MAPS_CONNECTION,
     standalone=True,

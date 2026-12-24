@@ -5,6 +5,7 @@ When things may happen (features §7; tech §3.6, §3.10): your windows, the oth
   mode, always in a time zone of its own. The ranges of both are in `time_ranges`.
 - `rules`: every scheduling rule, one row each, with typed parameters, a strength and what it applies to. The windows
   and days something may happen in are a rule too, of the kind `hours`, with its windows in `rule_windows`.
+- `travel_rules`: how you get around (tech §3.7), one row, written by its first change.
 """
 
 from datetime import date, datetime, time
@@ -86,6 +87,13 @@ RULE_CHECKS = {
     "break_minutes": "break_minutes BETWEEN 1 AND CASE kind WHEN 'break_per_hour' THEN 60 ELSE 1440 END",
     "days": "days <@ ARRAY[0,1,2,3,4,5,6]::smallint[] AND cardinality(days) BETWEEN 1 AND 7",
     "range": "(starts IS NULL) = (ends IS NULL) AND (starts < ends OR ends = '00:00')",
+}
+
+_TRAVEL_MODES = "('bike', 'transit', 'driving', 'walking', 'taxi')"
+TRAVEL_CHECKS = {
+    "modes": f"city_mode IN {_TRAVEL_MODES} AND away_mode IN {_TRAVEL_MODES}",
+    "distances": "city_radius_km BETWEEN 1 AND 100 AND city_mode_up_to_km BETWEEN 1 AND 100 AND walking_up_to_km BETWEEN 0 AND 20",
+    "buffers": "taxi_pickup_minutes BETWEEN 0 AND 120 AND bike_parking_minutes BETWEEN 0 AND 120",
 }
 
 
@@ -207,3 +215,19 @@ class RuleWindow(Base):
     user_id: Mapped[UUID] = user_id_column()
     rule_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("rules.id"))
     window_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("windows.id"), index=True)
+
+
+class TravelRulesRow(Base):
+    """How you get around, and the time each way takes beside the route itself."""
+
+    __tablename__ = "travel_rules"
+    __table_args__ = _checks(TRAVEL_CHECKS)
+
+    user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
+    city_mode: Mapped[str] = mapped_column(Text)
+    away_mode: Mapped[str] = mapped_column(Text)
+    city_radius_km: Mapped[int] = mapped_column(Integer)
+    city_mode_up_to_km: Mapped[int] = mapped_column(Integer)
+    walking_up_to_km: Mapped[int] = mapped_column(Integer)
+    taxi_pickup_minutes: Mapped[int] = mapped_column(Integer)
+    bike_parking_minutes: Mapped[int] = mapped_column(Integer)

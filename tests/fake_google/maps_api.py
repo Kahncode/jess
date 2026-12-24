@@ -6,6 +6,8 @@ from typing import Any
 
 import httpx2
 
+from tests.fake_google.routes_api import FakeRoutes
+
 PLACES_HOST, ROUTES_HOST = "places.googleapis.com", "routes.googleapis.com"
 MAPS_KEY = "invented-maps-key-7be2"
 MAPS_PROJECT = "987654321098"
@@ -25,6 +27,7 @@ class FakeMaps:
     # The session of each request that names one, in order
     sessions: list[str] = field(default_factory=list)
     requests: list[httpx2.Request] = field(default_factory=list)
+    routes: FakeRoutes = field(default_factory=FakeRoutes)
     places: list[dict[str, Any]] = field(
         default_factory=lambda: [
             _place("garage-1", "Garage Example", "Rue Haute 12", ["car_repair", "point_of_interest", "establishment"]),
@@ -47,7 +50,10 @@ class FakeMaps:
             return _refused(400, "INVALID_ARGUMENT", "FIELD_MASK_REQUIRED", None)
         if request.method == "POST":
             body = json.loads(request.content)
-            return self._suggest(body) if request.url.host == PLACES_HOST else _json({"routes": [{"duration": "600s"}]})
+            if request.url.host == PLACES_HOST:
+                return self._suggest(body)
+            answered = self.routes.answer(body, fields)
+            return _refused(400, "INVALID_ARGUMENT", "", None) if answered is None else _json(answered)
         return self._details(request.url.path.rpartition("/")[2], fields, request.url.params)
 
     def _suggest(self, body: dict[str, Any]) -> httpx2.Response:

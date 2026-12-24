@@ -34,6 +34,7 @@ from jess.api.secrets import router as secrets_router
 from jess.api.series import router as series_router
 from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
+from jess.api.travel import router as travel_router
 from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
@@ -92,6 +93,7 @@ def add_routes(app: FastAPI) -> None:
         connections_router,
         places_router,
         scheduling_router,
+        travel_router,
         calendar_router,
         backups_router,
         going_back_router,

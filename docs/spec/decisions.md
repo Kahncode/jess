@@ -419,6 +419,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* `item_windows`, with ranges of its own for each item: the same hours would be written again on every item, and would not follow the window.
 *Became:* [tech §2.6, §3.6].
 
+**D89. Travel times are kept in memory for ten minutes, and never stored.** The same trip asked again within them is one request to Google. After that, or a restart, it is asked again.
+*Why:* Google's terms ([general](https://cloud.google.com/maps-platform/terms), 3.2.3; [service specific](https://cloud.google.com/maps-platform/terms/maps-service-terms), Routes API; the [EEA's](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms) say the same) forbid caching except what they list, and for Routes they list positions alone, for 30 days. Read on 24/12/26. Durations aren't listed, so even these ten minutes aren't expressly allowed: they are there so that one piece of work doesn't ask twice, not to build a store of answers.
+*Rejected:* a table of travel times with an expiry of days, as the first version of §3.7 implied; no memory at all, where each replan would ask, and pay, for the same trips several times over.
+*Became:* [tech §3.7].
+
 ---
 
 ## Visual direction (06–13/12/26)

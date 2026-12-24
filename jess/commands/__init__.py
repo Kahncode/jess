@@ -21,6 +21,7 @@ from jess.commands import (
     series,
     settings,
     spaces,
+    travel,
     updates,
 )
 from jess.commands.layer import COMMANDS, Actor, Command, CommandError, Done, Executed, NotFoundError, execute
@@ -51,6 +52,7 @@ __all__ = [
     "series",
     "settings",
     "spaces",
+    "travel",
     "undo",
     "updates",
 ]

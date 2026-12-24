@@ -49,7 +49,7 @@ from jess.db.onboarding_models import Onboarding, OnboardingMark
 from jess.db.place_models import Place
 from jess.db.planning_models import Measure, MeasureReading, PlannedBlock
 from jess.db.reminder_models import Condition, ConditionState, Reminder
-from jess.db.scheduling_models import OpeningHours, RuleWindow, SchedulingRule, TimeRange, Window
+from jess.db.scheduling_models import OpeningHours, RuleWindow, SchedulingRule, TimeRange, TravelRulesRow, Window
 from jess.db.secret_models import SecretRow, SecretUse
 from jess.db.series_models import Occurrence, Series
 from jess.db.time_models import Routine, Run, Wake
@@ -104,6 +104,7 @@ __all__ = [
     "SignInSession",
     "Space",
     "TimeRange",
+    "TravelRulesRow",
     "UpdateOffer",
     "UpdatePause",
     "UpdateResult",

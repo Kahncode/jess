@@ -2062,6 +2062,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/travel-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Travel Rules */
+        get: operations["get_travel_rules_api_travel_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Travel Rules */
+        patch: operations["change_travel_rules_api_travel_rules_patch"];
+        trace?: never;
+    };
     "/api/updates": {
         parameters: {
             query?: never;
@@ -2720,6 +2738,41 @@ export interface components {
             theme_enabled: boolean;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+        };
+        /**
+         * ChangeTravelRules
+         * @description Change what is given; the rest stays.
+         */
+        ChangeTravelRules: {
+            /** @default transit */
+            away_mode: components["schemas"]["TravelMode"];
+            /**
+             * Bike Parking Minutes
+             * @default 5
+             */
+            bike_parking_minutes: number;
+            /** @default bike */
+            city_mode: components["schemas"]["TravelMode"];
+            /**
+             * City Mode Up To Km
+             * @default 8
+             */
+            city_mode_up_to_km: number;
+            /**
+             * City Radius Km
+             * @default 10
+             */
+            city_radius_km: number;
+            /**
+             * Taxi Pickup Minutes
+             * @default 10
+             */
+            taxi_pickup_minutes: number;
+            /**
+             * Walking Up To Km
+             * @default 2
+             */
+            walking_up_to_km: number;
         };
         /** ChangedAccount */
         ChangedAccount: {
@@ -5272,6 +5325,44 @@ export interface components {
              */
             kind: "time.passed";
         };
+        /**
+         * TravelMode
+         * @description Stored with your rules: never rename one.
+         * @enum {string}
+         */
+        TravelMode: "bike" | "transit" | "driving" | "walking" | "taxi";
+        /** TravelRules */
+        TravelRules: {
+            /** @default transit */
+            away_mode: components["schemas"]["TravelMode"];
+            /**
+             * Bike Parking Minutes
+             * @default 5
+             */
+            bike_parking_minutes: number;
+            /** @default bike */
+            city_mode: components["schemas"]["TravelMode"];
+            /**
+             * City Mode Up To Km
+             * @default 8
+             */
+            city_mode_up_to_km: number;
+            /**
+             * City Radius Km
+             * @default 10
+             */
+            city_radius_km: number;
+            /**
+             * Taxi Pickup Minutes
+             * @default 10
+             */
+            taxi_pickup_minutes: number;
+            /**
+             * Walking Up To Km
+             * @default 2
+             */
+            walking_up_to_km: number;
+        };
         /** TriedConnection */
         TriedConnection: {
             connection: components["schemas"]["ConnectionView"];
@@ -5711,6 +5802,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["ThemeView"];
+        };
+        /** Written[TravelRules] */
+        Written_TravelRules_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["TravelRules"];
         };
         /** Written[TriedConnection] */
         Written_TriedConnection_: {
@@ -10864,6 +10963,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_travel_rules_api_travel_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TravelRules"];
+                };
+            };
+        };
+    };
+    change_travel_rules_api_travel_rules_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeTravelRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_TravelRules_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
