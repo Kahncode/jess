@@ -184,10 +184,41 @@ it("opens a block with its task, and says what it clashes with", async () => {
     "/projects/item-Slides",
   );
   await within(details).findByText("2 h");
+  const done = within(details).getByRole("button", { name: "Done" });
   await waitFor(() => {
-    fireEvent.click(within(details).getByRole("button", { name: "Done" }));
+    expect(done).toBeEnabled();
+  });
+  fireEvent.click(done);
+  await waitFor(() => {
     expect(items.items.get("item-Slides")?.status).toBe("done");
   });
+});
+
+it("keeps Done off while a block's task can't be read, says so, and reads it again", async () => {
+  let down = true;
+  week(
+    { blocks: [block("Slides", at(17, 9), at(17, 11))] },
+    {
+      "GET /api/items/item-Slides": () =>
+        down
+          ? new Response(null, { status: 500 })
+          : Response.json({ ...item("item-Slides"), parent: null, children: [] }),
+    },
+  );
+  renderAt("/week");
+
+  fireEvent.click(await entry(/^Slides/));
+  const details = screen.getByRole("region", { name: "Details" });
+  expect(await within(details).findByText(/can't read this task/)).toBeInTheDocument();
+  const done = within(details).getByRole("button", { name: "Done" });
+  expect(done).toBeDisabled();
+
+  down = false;
+  fireEvent.click(within(details).getByRole("button", { name: "Try again" }));
+  await waitFor(() => {
+    expect(done).toBeEnabled();
+  });
+  expect(within(details).queryByText(/can't read this task/)).toBeNull();
 });
 
 it("names a calendar it can't read, marks its events with their time, and signs in again", async () => {

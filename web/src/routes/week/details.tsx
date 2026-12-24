@@ -107,25 +107,32 @@ const minutesOf = (block: Block) =>
     ? Math.round((Date.parse(block.ends_at) - Date.parse(block.starts_at)) / 60_000)
     : null;
 
-/** Done and Open page, by their buttons and their keys. */
+/** Done and Open page, by their buttons and their keys. Done waits for the task, which it needs. */
 function BlockButtons({
   block,
+  ready,
   quiet,
   onDone,
 }: {
   block: Block;
+  ready: boolean;
   quiet: boolean;
   onDone: () => void;
 }) {
   const navigate = useNavigate();
-  useShortcut("done", onDone, !block.done);
+  useShortcut("done", onDone, ready && !block.done);
   useShortcut("open", () => {
     void navigate({ to: "/projects/$itemId", params: { itemId: block.item_id } });
   });
   return (
     <div className="flex flex-wrap gap-2">
       {!block.done && (
-        <Button variant={quiet ? undefined : "primary"} action="confirm" onClick={onDone}>
+        <Button
+          variant={quiet ? undefined : "primary"}
+          action="confirm"
+          disabled={!ready}
+          onClick={onDone}
+        >
           Done
         </Button>
       )}
@@ -133,6 +140,18 @@ function BlockButtons({
         <ActionIcon action="show" />
         Open page
       </Link>
+    </div>
+  );
+}
+
+/** Its task couldn't be read, so Done is off: why, and another try. */
+function TaskUnread({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="grid justify-items-start gap-2">
+      <Warning>I can&apos;t read this task just now, so it can&apos;t be marked done here.</Warning>
+      <Button action="run" onClick={onRetry}>
+        Try again
+      </Button>
     </div>
   );
 }
@@ -147,7 +166,7 @@ function BlockDetails({
   quiet: boolean;
 }) {
   const { block } = entry;
-  const { data: item } = useQuery(itemQuery(block.item_id));
+  const { data: item, isError, refetch } = useQuery(itemQuery(block.item_id));
   const finish = useFinish();
   const minutes = minutesOf(block);
   const names = clash?.events.map((event) =>
@@ -159,11 +178,13 @@ function BlockDetails({
       {block.done && <p className="muted">Done.</p>}
       <BlockButtons
         block={block}
+        ready={item !== undefined}
         quiet={quiet}
         onDone={() => {
           if (item) void finish.finish(item);
         }}
       />
+      {isError && !item && !block.done && <TaskUnread onRetry={() => void refetch()} />}
       {finish.asking && item && (
         <FinishQuestion open={finish.asking.open} word={KIND_WORD[item.preset]} finish={finish} />
       )}
