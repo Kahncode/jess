@@ -81,6 +81,8 @@ async def test_a_setup_code_creates_a_passkey_that_signs_in_on_a_second_device(
         assert created.status_code == 200, created.text
         assert await signed_in(first)
         assert (await second.get("/api/setup")).json() == {"fresh": False}
+        # The new user has the windows and rules to start from
+        assert [len((await first.get(f"/api/{listed}")).json()) for listed in ("windows", "rules")] == [3, 3]
 
         await sign_in(second, phone)
         assert await signed_in(second)

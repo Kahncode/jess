@@ -1,14 +1,14 @@
 """
-The tables later milestones fill (tech §2.2): measures and their readings, item windows, planned blocks.
+The tables later milestones fill (tech §2.2): measures and their readings, and planned blocks.
 
 No command writes them yet.
 """
 
-from datetime import date, datetime, time
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Numeric, SmallInteger, Text, Time, Uuid
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Numeric, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -47,23 +47,6 @@ class MeasureReading(Base):
     measure_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("measures.id"), index=True)
     value: Mapped[Decimal] = mapped_column(Numeric)
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
-class ItemWindow(Base):
-    """A weekly range an item may be planned in, overriding the windows it inherits (tech §3.6). Table only."""
-
-    __tablename__ = "item_windows"
-    __table_args__ = (
-        CheckConstraint("weekday BETWEEN 0 AND 6", name="weekday"),
-        CheckConstraint("starts < ends", name="range"),
-    )
-
-    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = user_id_column()
-    item_id: Mapped[UUID] = _item_id()
-    weekday: Mapped[int] = mapped_column(SmallInteger)
-    starts: Mapped[time] = mapped_column(Time)
-    ends: Mapped[time] = mapped_column(Time)
 
 
 class PlannedBlock(Base):
