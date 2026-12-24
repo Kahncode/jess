@@ -159,7 +159,7 @@ What is in the calendars, and your busy time (tech §2.3, D68, D77; migration 00
 
 ## Conditions on a calendar event
 
-Jess waits for an event to end or to change, and routines skip their run when no calendar did (tech §3.1, §3.3; migration 0031; `jess/commands/calendars/event_checks.py`, `markers.py`, `jess/commands/conditions/event_*.py`, `jess/db/calendar_reads.py`).
+Jess waits for an event to end or to change, and routines skip their run when no calendar did (tech §3.1, §3.3; migration 0032; `jess/commands/calendars/event_checks.py`, `markers.py`, `jess/commands/conditions/event_*.py`, `jess/db/calendar_reads.py`).
 
 - **Set** as any condition, `{"kind": "events.ended" | "events.changed", "event_id": …}` with the event's id from `GET /api/calendar/events`. It is kept by the provider's ids (`account_id`, `calendar_id`, `event_id`), so an account removed and connected again goes on. An event that isn't in the copy is a 404, one that has ended `condition_met`. Both are checked every minute.
 - **Only the copy is read, never Google,** and only while it can be relied on (`unread`): the calendar is there, neither it nor its account has a problem, and its last read is less than 5 minutes old. Otherwise the condition waits, and `waits.unread` says so in Automations and on the reminder. Its deadline holds: "You asked for 09:00 at the latest. I can't read the calendar of Dentist right now."
