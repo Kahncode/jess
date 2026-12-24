@@ -16,6 +16,7 @@ export const DEFAULT_KEYS = {
   no: "n",
   done: "d",
   open: "Enter",
+  today: "t",
 } as const satisfies Record<string, string>;
 
 export type ShortcutAction = keyof typeof DEFAULT_KEYS;

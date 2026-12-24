@@ -23,6 +23,7 @@ const GROUPS: [ReactNode, Partial<Record<ShortcutAction, string>>][] = [
     { yes: "Yes, send or do it", change: "Change it", no: "No, or wait" },
   ],
   ["On a task", { done: "Done", open: "Open its page" }],
+  ["In the week", { today: "Back to today" }],
 ];
 const NAMES: Record<string, string> = Object.fromEntries(
   GROUPS.flatMap(([, names]) => Object.entries(names)),
