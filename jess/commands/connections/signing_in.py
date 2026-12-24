@@ -5,14 +5,18 @@ The app's client ID and secret go through a secure field, unread (D66). The redi
 is never logged or stored here.
 """
 
+import contextlib
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.connections.setup import ChangeAccount, SaveApp
 from jess.commands.connections.views import read_row, vault_name
+from jess.commands.layer import Actor, execute
 from jess.commands.secrets.accounts import account_label
-from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
+from jess.commands.secrets.recording import record_secret_events
 from jess.db.connection_models import Connection
 from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
@@ -39,7 +43,23 @@ async def start_sign_in(session: AsyncSession, client: SecretsClient, connection
         others=tuple(others),
         token_id=await _lost(session, row, Kind.OAUTH_TOKEN),
     )
-    return await client.start_sign_in(asked)
+    started = await client.start_sign_in(asked)
+    await execute(session, SaveApp(connection_id=connection_id, client_id=started.client_id), actor=Actor.YOU)
+    return started
+
+
+async def change_account(session: AsyncSession, client: SecretsClient, change: ChangeAccount) -> None:
+    """Change what you chose before the first sign-in. Another kind of account needs another app: the old one goes."""
+    row = await read_row(session, change.connection_id)
+    other_kind = row.kind != change.kind
+    await execute(session, change, actor=Actor.YOU)
+    if not other_kind:
+        return
+    query = select(SecretRow.id).where(SecretRow.connection == vault_name(row), SecretRow.kind == Kind.OAUTH_CLIENT)
+    for secret_id in (await session.execute(query)).scalars().all():
+        with contextlib.suppress(SecretNotFoundError):  # deleted already by a request cut short
+            await client.delete(await require_user(session), secret_id)
+    await record_secret_events(session, client)
 
 
 async def _account(session: AsyncSession, row: Connection) -> AccountRef:

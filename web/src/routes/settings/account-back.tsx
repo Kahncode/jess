@@ -8,10 +8,12 @@ import { api, type Schemas, send } from "@/api/client";
 import { Button } from "@/components/button";
 import { Working } from "@/components/progress";
 import { Lines, Warning } from "@/components/surfaces";
-import { useAssistant } from "@/lib/theme";
-import { AccountPage, Calendars, Check } from "@/routes/settings/account-parts";
-import { FIX, labelOf, WHY } from "@/routes/settings/account-words";
-import { type Account, REFUSED } from "@/routes/settings/connections-data";
+import { JESS_CALENDAR } from "@/lib/jess-calendar";
+import { Calendars } from "@/routes/connect/calendars";
+import { accountName, type Connection, useForSpace } from "@/routes/connect/data";
+import { AccountPage, Check } from "@/routes/settings/account-parts";
+import { FIX, WHY } from "@/routes/settings/account-words";
+import { REFUSED } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
 import { Said } from "@/routes/settings/parts";
 import { Section } from "@/routes/settings/section";
@@ -41,18 +43,17 @@ function useCaughtUp(id: string) {
 }
 
 function JessCalendar({ setup }: { setup: Setup }) {
-  const { name } = useAssistant();
   if (setup.state === "ready")
     return (
       <Check
-        text={`I found the ${name} calendar`}
+        text={`I found the ${JESS_CALENDAR} calendar`}
         note="The one I had before. Your planned tasks are still in it"
       />
     );
   if (setup.state === "made")
     return (
       <Check
-        text={`I made a new ${name} calendar`}
+        text={`I made a new ${JESS_CALENDAR} calendar`}
         note="The one I had before is no longer in this account"
       />
     );
@@ -60,7 +61,7 @@ function JessCalendar({ setup }: { setup: Setup }) {
     return (
       <Check
         status="failed"
-        text={`I can't reach the ${name} calendar`}
+        text={`I can't reach the ${JESS_CALENDAR} calendar`}
         note={`${WHY[setup.problem.problem]} ${FIX[setup.problem.problem]}`}
       />
     );
@@ -179,7 +180,7 @@ function Works({ found, onDone }: { found: CaughtUp; onDone: () => void }) {
       {setup?.state === "ask" && (
         <Ask id={found.connection.id} setup={setup} onDone={setAnswered} />
       )}
-      <Calendars account={found.connection} />
+      <Calendars connection={found.connection} />
       <div>
         <Button action="confirm" variant="primary" onClick={onDone}>
           Done
@@ -226,22 +227,14 @@ function StillWrong({
   );
 }
 
-export function ReconnectedPage({
-  account,
-  space,
-  onDone,
-}: {
-  account: Account;
-  space: string | undefined;
-  onDone: () => void;
-}) {
+export function ReconnectedPage({ account, onDone }: { account: Connection; onDone: () => void }) {
   const { data, error, isFetching, refetch } = useCaughtUp(account.id);
   const again = () => void refetch();
-  const about = space ? `For everything in ${space}. ` : "";
+  const about = useForSpace(account.space_id);
   return (
     <AccountPage
-      title={labelOf(account)}
-      sub={`${about}Signed in again just now.`}
+      title={accountName(account.kind)}
+      sub={`${about} Signed in again just now.`.trim()}
       back="Connections"
       onBack={onDone}
     >

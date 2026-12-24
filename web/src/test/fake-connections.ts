@@ -1,0 +1,141 @@
+// A stand-in for Jess's connected accounts and the Google beyond them: what is added, its codes, and what its tests find.
+// Signing in at Google is the test's to do: `google.signsIn` is what the redirect would leave.
+
+import type { Schemas } from "@/api/client";
+import type { Answer } from "@/test/fakes";
+
+const AT = "2026-12-24T08:00:00Z";
+export const CLIENT_ID = "123456789012-abc123.apps.googleusercontent.com";
+export const PERMISSIONS: Schemas["Permission"][] = [
+  "calendars_list",
+  "events_read",
+  "jess_calendar",
+  "own_events_write",
+  "contacts_read",
+];
+
+type Connection = Schemas["ConnectionView"];
+
+export function connection(id: string, more: Partial<Connection> = {}): Connection {
+  return {
+    id,
+    provider: "google",
+    kind: "personal",
+    space_id: "p",
+    name: "alex.example@gmail.com",
+    health: "working",
+    problem: null,
+    broken_since: null,
+    client_id: CLIENT_ID,
+    project: "123456789012",
+    granted: PERMISSIONS,
+    missing: [],
+    ends_at: null,
+    last_read_at: AT,
+    calendars: [
+      { id: "c1", name: "Personal", color: "#0b8043", role: "owner", main: true, jess: false },
+      { id: "c2", name: "Family", color: "#8e24aa", role: "writer", main: false, jess: false },
+      { id: "c3", name: "Jess", color: "#7986cb", role: "owner", main: false, jess: true },
+    ],
+    secrets: [],
+    ...more,
+  };
+}
+
+/** One added and never signed in to; with `clientId`, its codes are saved. */
+export function unfinished(id: string, clientId: string | null, more: Partial<Connection> = {}) {
+  const saved = { id: "app", kind: "oauth_client", saved_at: AT, missing_since: null };
+  return connection(id, {
+    name: "Google, personal account",
+    health: "broken",
+    problem: "not_signed_in",
+    client_id: clientId,
+    project: clientId && "123456789012",
+    granted: [],
+    last_read_at: null,
+    calendars: [],
+    secrets: clientId ? [saved as Schemas["SecretView"]] : [],
+    ...more,
+  });
+}
+
+export interface FakeConnections {
+  connections: Connection[];
+  /** What the next tests find: null for what works. */
+  test: { problem: Schemas["ProblemView"] | null; contacts: Schemas["ProblemView"] | null };
+  setup: Schemas["JessCalendarSetup"];
+  travel: Schemas["WriteCheck"];
+  /** Why the next sign-in can't start. */
+  refusal: string | null;
+  writes: [string, unknown][];
+}
+
+export const WORKS: Schemas["WriteCheck"] = { state: "works", left: [] };
+
+export function fakeConnections(held: Partial<FakeConnections> = {}): FakeConnections {
+  return {
+    connections: [],
+    test: { problem: null, contacts: null },
+    setup: { state: "made", calendar_id: "jess", candidates: [] },
+    travel: WORKS,
+    refusal: null,
+    writes: [],
+    ...held,
+  };
+}
+
+const written = (value: unknown) =>
+  Response.json({ change_set_id: null, summary: "Changed it", value });
+
+export function connectionAnswers(fake: FakeConnections): Record<string, Answer> {
+  const recorded =
+    (answer: (id: string, body: unknown) => Response): Answer =>
+    (url, sent) => {
+      fake.writes.push([`${sent.method} ${url.pathname}`, sent.body]);
+      return answer(url.pathname.split("/")[3] ?? "", sent.body);
+    };
+  const change = (id: string, more: Partial<Connection>) => {
+    fake.connections = fake.connections.map((each) =>
+      each.id === id ? { ...each, ...more } : each,
+    );
+    return fake.connections.find((each) => each.id === id);
+  };
+  return {
+    "GET /api/connections": () => Response.json(fake.connections),
+    "GET /api/calendar/ahead": () =>
+      Response.json(fake.connections.map(({ id }) => ({ connection_id: id, events: 212 }))),
+    "POST /api/connections": recorded((_, body) => {
+      const added = unfinished("new", null, body as Partial<Connection>);
+      fake.connections = [...fake.connections, added];
+      return written(added);
+    }),
+    "PATCH /api/connections/*": recorded((id, body) =>
+      written(change(id, { ...(body as Partial<Connection>), client_id: null, secrets: [] })),
+    ),
+    "DELETE /api/connections/*": recorded(() => {
+      fake.connections = [];
+      return written({ held_jess_calendar: true, asks_where: true });
+    }),
+    "POST /api/connections/*/client/fields": recorded(() =>
+      Response.json({ path: "/api/secure-fields/google", seconds: 600 }),
+    ),
+    "POST /api/secure-fields/google": recorded(() => Response.json({ id: "app" })),
+    "POST /api/connections/*/sign-in": recorded(() =>
+      fake.refusal
+        ? Response.json({ error: "sign_in_failed", refusal: fake.refusal }, { status: 409 })
+        : Response.json({ address: "https://accounts.google.com/sign-in", seconds: 600 }),
+    ),
+    "POST /api/connections/*/test": recorded((id) =>
+      written({ connection: fake.connections.find((each) => each.id === id), ...fake.test }),
+    ),
+    "POST /api/connections/*/jess-calendar": recorded((_, body) => {
+      const { use, make_new } = body as Schemas["YourAnswer"];
+      if (use ?? make_new)
+        fake.setup = { state: "ready", calendar_id: use ?? "new", candidates: [] };
+      return written(fake.setup);
+    }),
+    "POST /api/connections/*/test-writes": recorded(() =>
+      written({ jess_calendar: WORKS, travel: fake.travel }),
+    ),
+  };
+}

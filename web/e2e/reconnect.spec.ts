@@ -32,6 +32,16 @@ const event = (jess: Page) => jess.getByRole("button", { name: /^Dentist/ });
 const task = (jess: Page) => jess.getByRole("button", { name: "Done: Call the plumber" });
 const openTab = (jess: Page, name: "Projects" | "Week") => jess.getByRole("link", { name }).click();
 
+/** Connected, and its test over: it finds the Jess calendar, or makes it. */
+async function connectAndTest(jess: Page, how: "created" | "found") {
+  const connection = await connect(jess);
+  await expect(jess.getByRole("heading", { name: "It works" })).toBeVisible(READ);
+  await expect(jess.getByText(`I ${how} it, added an event and removed it`)).toBeVisible();
+  const { value } = await write<Setup>(jess, "POST", `${connection}/jess-calendar`);
+  expect(value.state).toBe("ready");
+  return { connection, calendar: value.calendar_id };
+}
+
 /** An account connected, its Jess calendar made, with an event of today shown in the Week and a task in Projects. */
 async function inUse(jess: Page, google: Google) {
   const hour = async (at: number) => ({
@@ -39,9 +49,7 @@ async function inUse(jess: Page, google: Google) {
   });
   const times = { start: await hour(11), end: await hour(12) };
   await google.putEvent("primary", "dentist1", { summary: "Dentist", ...times });
-  const connection = await connect(jess);
-  const made = await write<Setup>(jess, "POST", `${connection}/jess-calendar`);
-  expect(made.value.state).toBe("made");
+  const connected = await connectAndTest(jess, "created");
   await openTab(jess, "Projects");
   await jess.getByRole("button", { name: "Add" }).first().click();
   await jess.getByRole("textbox", { name: "Name" }).fill("Call the plumber");
@@ -49,7 +57,7 @@ async function inUse(jess: Page, google: Google) {
   await expect(task(jess)).toBeVisible();
   await openTab(jess, "Week");
   await expect(event(jess)).toBeVisible(READ);
-  return { connection, calendar: made.value.calendar_id };
+  return connected;
 }
 
 test("a sign-in that ended is made again from the Inbox, and nothing is lost", async ({
@@ -109,10 +117,9 @@ test("a removed account leaves nothing here, and finds its Jess calendar when it
   await week;
   await expect(event(jess)).toHaveCount(0);
 
-  const again = await connect(jess);
-  const found = await write<Setup>(jess, "POST", `${again}/jess-calendar`);
-  expect(found.value).toMatchObject({ state: "ready", calendar_id: calendar });
-  await write(jess, "POST", `${again}/test`);
+  const again = await connectAndTest(jess, "found");
+  expect(again.calendar).toBe(calendar);
+  await write(jess, "POST", `${again.connection}/test`);
   expect(await named(jess)).toHaveLength(1);
   await openTab(jess, "Week");
   await expect(event(jess)).toBeVisible(READ);

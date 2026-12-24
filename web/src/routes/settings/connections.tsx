@@ -1,281 +1,211 @@
-// Settings, Connections (setup-connections.js): the accounts by space, each with how it is, then the keys and logins that
-// belong to no connection, beside the one open. An account's sign-in comes back here (jess/api/oauth.py), and asking to
-// remove one opens in its place. After a restore without the vault, the reconnect checklist takes the page
-// (reconnect.tsx).
+// Settings, Connections (setup-connections.js): the list (connections-list.tsx) beside the account or the secret open.
+// Connecting an account takes the page's place (connect-page.tsx); so do an account signed in to again (account-back.tsx),
+// one about to be removed (account-remove.tsx), and the checklist after a restore without the vault (reconnect.tsx).
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
+import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
-import { Dot, Warning } from "@/components/surfaces";
-import { ReconnectedPage } from "@/routes/settings/account-back";
-import { GuidePage } from "@/routes/settings/account-guide";
-import { AccountPane } from "@/routes/settings/account-pane";
-import { RemovePage } from "@/routes/settings/account-remove";
-import { addressOf, healthOf, labelOf, refusedSignIn } from "@/routes/settings/account-words";
+import { Warning } from "@/components/surfaces";
 import {
-  type Account,
-  accountOf,
+  type Connection,
   connectionsQuery,
+  isConnected,
+  settingUp,
+  signInText,
+} from "@/routes/connect/data";
+import { NEW_GOOGLE } from "@/routes/connect/search";
+import { ReconnectedPage } from "@/routes/settings/account-back";
+import { AccountPane, AddPane } from "@/routes/settings/account-pane";
+import { RemovePage } from "@/routes/settings/account-remove";
+import { ConnectPage } from "@/routes/settings/connect-page";
+import {
+  accountOf,
   isWaiting,
   type Secret,
   secretsQuery,
 } from "@/routes/settings/connections-data";
+import { Accounts, SecretList } from "@/routes/settings/connections-list";
 import { ReconnectPage } from "@/routes/settings/reconnect";
 import { SecretPane } from "@/routes/settings/secret-pane";
-import { useFormat } from "@/shell/format";
-import { spacesQuery } from "@/shell/queries";
 import type { SettingsSearch } from "@/shell/settings-routes";
 
-/** The page's address: what is open in it, and how to change it. */
-function useAddress() {
-  const search: SettingsSearch = useSearch({ strict: false });
+const ADD = "add";
+
+interface Held {
+  secrets: readonly Secret[];
+  connections: readonly Connection[];
+}
+type Show = (next?: SettingsSearch) => void;
+interface Address {
+  search: SettingsSearch;
+  show: Show;
+}
+
+/** The page's address: what is open in it, and how to change it. A secret of an account opens the account. */
+function useAddress({ secrets = [], connections = [] }: Partial<Held>): Address {
+  const asked: SettingsSearch = useSearch({ strict: false });
   const navigate = useNavigate();
-  const show = (next: SettingsSearch = {}) => {
+  const show: Show = (next = {}) => {
     void navigate({
       to: "/settings/$page",
       params: { page: "connections" },
       search: next,
-      replace: next.open !== undefined && next.open === search.open && !next.remove,
+      replace: next.open !== undefined && next.open === asked.open && !next.remove,
     });
   };
-  return { search, show };
+  const secret = secrets.find(({ id }) => id === asked.open);
+  const account = secret && connections.find(({ id }) => id === accountOf(secret));
+  return { search: account ? { open: account.id } : asked, show };
 }
 
-type Address = ReturnType<typeof useAddress>;
-
-interface Held {
-  accounts: Account[];
-  secrets: Secret[];
-  spaces: { id: string; name: string }[];
+/** What is open beside the list: an account, a secret, or what can be added. */
+function openedIn({ secrets, connections }: Held, search: SettingsSearch) {
+  const replacing = search.replace === true;
+  const adding = search.open === ADD;
+  const asked = search.open ?? search.connection;
+  const chosen =
+    connections.find(({ id }) => id === asked) ?? secrets.find(({ id }) => id === asked);
+  // On a computer one is always open: an account that fails, else the first. Never in place of one to be replaced
+  const accounts = connections.filter(isConnected);
+  const first =
+    accounts.find(({ health }) => health === "broken") ??
+    accounts[0] ??
+    secrets.find((each) => each.standalone);
+  const id = (chosen ?? (replacing || adding ? undefined : first))?.id;
+  return {
+    id,
+    adding,
+    /** You opened it, rather than it being the first. */
+    asked: chosen !== undefined || adding,
+    replacing: chosen !== undefined && replacing,
+    account: connections.find((each) => each.id === id),
+    secret: secrets.find((each) => each.id === id),
+  };
 }
 
-function AccountRow({
-  account,
-  twin,
-  on,
-  onOpen,
-}: {
-  account: Account;
-  /** Another is called the same: its address tells them apart. */
-  twin: boolean;
-  on: boolean;
-  onOpen: () => void;
-}) {
-  const { status, text } = healthOf(useFormat(), account);
-  const address = twin && addressOf(account);
-  return (
-    <button
-      type="button"
-      className="list-row"
-      aria-current={on ? "true" : undefined}
-      onClick={onOpen}
-    >
-      <span className="min-w-0">
-        {labelOf(account)}
-        {address && (
-          <>
-            <br />
-            <span className="small muted">{address}</span>
-          </>
-        )}
-      </span>
-      <span className="small flex items-center gap-2">
-        <Dot status={status} />
-        {text}
-      </span>
-    </button>
-  );
-}
+type Opened = ReturnType<typeof openedIn>;
 
-function AccountGroups({
-  held,
-  open,
+function OpenPane({
+  opened,
+  connections,
+  search,
   show,
-}: { held: Held; open: Account | undefined } & Pick<Address, "show">) {
-  const labels = held.accounts.map(labelOf);
-  return held.spaces.map((space) => {
-    const accounts = held.accounts.filter((account) => account.space_id === space.id);
-    if (!accounts.length) return null;
+}: Address & { opened: Opened; connections: readonly Connection[] }) {
+  const { adding, account, secret, asked, replacing } = opened;
+  if (adding)
     return (
-      <section key={space.id} className="group" aria-label={space.name}>
-        <span className="label">{space.name}</span>
-        {accounts.map((account) => (
-          <AccountRow
-            key={account.id}
-            account={account}
-            twin={labels.filter((label) => label === labelOf(account)).length > 1}
-            on={account === open}
-            onOpen={() => {
-              show({ open: account.id });
-            }}
-          />
-        ))}
-      </section>
+      <AddPane
+        onGoogle={() => {
+          show({ open: NEW_GOOGLE });
+        }}
+      />
     );
-  });
-}
-
-function SecretList({
-  secrets,
-  open,
-  onOpen,
-}: {
-  secrets: Secret[];
-  open: Secret | undefined;
-  onOpen: (secret: Secret) => void;
-}) {
+  if (account)
+    return (
+      <AccountPane
+        key={account.id}
+        account={account}
+        elsewhere={connections.some(
+          (each) => each !== account && each.calendars.some(({ jess }) => jess),
+        )}
+        refused={asked ? search.sign_in : undefined}
+        onTest={() => {
+          show({ connected: account.id });
+        }}
+        onRemove={() => {
+          show({ open: account.id, remove: true });
+        }}
+      />
+    );
+  if (!secret) return null;
   return (
-    <section className="group" aria-label="Keys and logins">
-      <span className="label">Keys and logins</span>
-      {secrets.map((secret) => (
-        <button
-          key={secret.id}
-          type="button"
-          className="list-row"
-          aria-current={secret === open ? "true" : undefined}
-          onClick={() => {
-            onOpen(secret);
-          }}
-        >
-          <span>{secret.name}</span>
-        </button>
-      ))}
-      {!secrets.length && <p className="muted none">None yet. I ask for one when I need it.</p>}
-    </section>
+    <SecretPane
+      key={secret.id}
+      secret={secret}
+      replacing={replacing}
+      onReplacing={(typing) => {
+        show({ open: secret.id, ...(typing && { replace: true }) });
+      }}
+    />
   );
 }
 
-function BackToList({ onBack }: { onBack: () => void }) {
+function Panes({ held, search, show }: Address & { held: Held }) {
+  const { secrets, connections } = held;
+  const opened = openedIn(held, search);
+  const list = {
+    open: opened.id,
+    onOpen: (id: string) => {
+      show({ open: id });
+    },
+  };
   return (
-    <button type="button" className="link back" onClick={onBack}>
-      <Icon name="left" />
-      Connections
-    </button>
-  );
-}
-
-/** What the address opens: an account, by its id or one of its secrets', or a key. */
-function chosenIn({ accounts, secrets }: Held, search: SettingsSearch) {
-  const id = search.open ?? search.connected ?? search.connection;
-  const secret = secrets.find((each) => each.id === id);
-  const account = accounts.find((each) => each.id === (secret ? accountOf(secret) : id));
-  return { account, secret: account ? undefined : secret };
-}
-
-/** On a computer one is always open: what fails, else the first. Never in place of a key to be replaced. */
-function openIn(held: Held, search: SettingsSearch) {
-  const chosen = chosenIn(held, search);
-  if (chosen.account ?? chosen.secret ?? search.replace)
-    return { ...chosen, chosen: chosen.account ?? chosen.secret };
-  const account = held.accounts.find((each) => each.health === "broken") ?? held.accounts[0];
-  const secret = account ? undefined : held.secrets.find((each) => each.standalone);
-  return { account, secret, chosen: undefined };
-}
-
-function Panes({ held, search, show }: { held: Held } & Address) {
-  const { account, secret, chosen } = openIn(held, search);
-  const refused = search.sign_in;
-  return (
-    <div className="panes" data-open={chosen ? "entry" : "list"}>
+    <div className="panes" data-open={opened.asked ? "entry" : "list"}>
       <div className="pane-list">
-        {refused && !chosen && <Warning>{refusedSignIn(refused, undefined)}</Warning>}
-        <AccountGroups held={held} open={account} show={show} />
-        <SecretList
-          secrets={held.secrets.filter((each) => each.standalone)}
-          open={secret}
-          onOpen={({ id }) => {
-            show({ open: id });
-          }}
-        />
+        {search.sign_in && !opened.asked && <Warning>{signInText(search.sign_in)}</Warning>}
+        <div className="none">
+          <Button
+            action="add"
+            onClick={() => {
+              list.onOpen(ADD);
+            }}
+          >
+            Add a connection
+          </Button>
+        </div>
+        <Accounts accounts={connections} {...list} />
+        <SecretList secrets={secrets.filter((secret) => secret.standalone)} {...list} />
       </div>
       <div className="pane">
-        <BackToList
-          onBack={() => {
+        <button
+          type="button"
+          className="link back"
+          onClick={() => {
             show();
           }}
-        />
-        {account && (
-          <AccountPane
-            key={account.id}
-            account={account}
-            space={held.spaces.find((space) => space.id === account.space_id)?.name}
-            refused={chosen ? refused : undefined}
-            onRemove={() => {
-              show({ open: account.id, remove: true });
-            }}
-          />
-        )}
-        {secret && (
-          <SecretPane
-            key={secret.id}
-            secret={secret}
-            replacing={secret === chosen && search.replace === true}
-            onReplacing={(typing) => {
-              show({ open: secret.id, ...(typing && { replace: true }) });
-            }}
-          />
-        )}
+        >
+          <Icon name="left" />
+          Connections
+        </button>
+        <OpenPane opened={opened} connections={connections} search={search} show={show} />
       </div>
     </div>
   );
 }
 
-/** One page about an account, in the place of the list; undefined when the address asks for none. */
-function accountPage(held: Held, { search, show }: Address) {
-  const spaceOf = (account: Account) =>
-    held.spaces.find((space) => space.id === account.space_id)?.name;
-  const back = held.accounts.find((each) => each.id === search.reconnected);
-  if (back)
-    return (
-      <ReconnectedPage
-        key={back.id}
-        account={back}
-        space={spaceOf(back)}
-        onDone={() => {
-          show();
-        }}
-      />
-    );
-  const { account } = chosenIn(held, search);
-  if (account && search.sign_in === "client_refused")
-    return (
-      <GuidePage
-        key={account.id}
-        account={account}
-        onBack={() => {
-          show();
-        }}
-      />
-    );
-  if (account && search.remove)
+function Page({ held, search, show }: Address & { held: Held }) {
+  const { connections, secrets } = held;
+  const done = () => {
+    show();
+  };
+  const back = connections.find(({ id }) => id === search.reconnected);
+  if (back) return <ReconnectedPage key={back.id} account={back} onDone={done} />;
+  const leaving = search.remove && connections.find(({ id }) => id === search.open);
+  if (leaving)
     return (
       <RemovePage
-        key={account.id}
-        account={account}
-        space={spaceOf(account)}
+        key={leaving.id}
+        account={leaving}
         onKeep={() => {
-          show({ open: account.id });
+          show({ open: leaving.id });
         }}
-        onRemoved={() => {
-          show();
-        }}
+        onRemoved={done}
       />
     );
-  return undefined;
+  const connecting = settingUp(search, connections);
+  if (connecting) return <ConnectPage connecting={connecting} onShow={show} />;
+  // Unless a sign-in just came back, refused: the account says why
+  if (secrets.some(isWaiting) && !search.sign_in) return <ReconnectPage secrets={[...secrets]} />;
+  return <Panes held={held} search={search} show={show} />;
 }
 
-/** The page: while the vault lost keys, the checklist that brings them back, unless a sign-in just came back. */
 export function ConnectionsPage() {
-  const address = useAddress();
   const { data: secrets } = useQuery(secretsQuery);
-  const { data: accounts } = useQuery(connectionsQuery);
-  const { data: spaces } = useQuery(spacesQuery);
-  if (!secrets || !accounts || !spaces) return null;
-  const held = { secrets, accounts, spaces };
-  const page = accountPage(held, address);
-  if (page) return page;
-  if (secrets.some(isWaiting) && !address.search.sign_in)
-    return <ReconnectPage secrets={secrets} />;
-  return <Panes held={held} {...address} />;
+  const { data: connections } = useQuery(connectionsQuery);
+  // Read here, with the data: a new account's address never meets the accounts of before it
+  const address = useAddress({ ...(secrets && { secrets }), ...(connections && { connections }) });
+  if (!secrets || !connections) return null;
+  return <Page held={{ secrets, connections }} {...address} />;
 }

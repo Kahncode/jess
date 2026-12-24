@@ -42,6 +42,7 @@ CONNECTION_CHECKS = {
     "health": "health IN ('working', 'broken') AND (health = 'broken') = (problem IS NOT NULL)",
     "problem": f"problem IN {_PROBLEMS}",
     "broken_since": "broken_since IS NULL OR health = 'broken'",
+    "client_id": "length(client_id) BETWEEN 1 AND 255",
 }
 CALENDAR_CHECKS = {
     "text": "length(external_id) BETWEEN 1 AND 1024 AND length(name) BETWEEN 1 AND 200",
@@ -77,6 +78,8 @@ class Connection(Base):
     granted: Mapped[list[str]] = mapped_column(ARRAY(Text))
     # The number of the provider's project its app belongs to
     project: Mapped[str | None] = mapped_column(Text)
+    # The app of the last sign-in started, None before one. Its secret is in the vault alone
+    client_id: Mapped[str | None] = mapped_column(Text)
     health: Mapped[str] = mapped_column(Text)
     problem: Mapped[str | None] = mapped_column(Text)
     # Since when an account that was read before can't be: what its card in the Inbox is about

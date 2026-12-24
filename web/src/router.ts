@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { createElement } from "react";
 
+import { connectSearch, type ConnectSearch } from "@/routes/connect/search";
 import { onboardingQuery } from "@/routes/setup/data";
 import { OpenStep, SetupPlace, WizardStep } from "@/routes/setup/wizard";
 import { SignInPage } from "@/routes/sign-in";
@@ -49,8 +50,11 @@ const setupRoute = createRoute({
 const setupStepRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: "/setup/$step",
-  validateSearch: (search: Record<string, unknown>): { then?: string } =>
-    typeof search.then === "string" ? { then: search.then } : {},
+  // Calendar: the account being connected in it
+  validateSearch: (search: Record<string, unknown>): ConnectSearch & { then?: string } => ({
+    ...connectSearch(search),
+    ...(typeof search.then === "string" && { then: search.then }),
+  }),
   component: function SetupStepPage() {
     const { step } = setupStepRoute.useParams();
     return createElement(WizardStep, { id: step, then: setupStepRoute.useSearch().then });

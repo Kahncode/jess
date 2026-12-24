@@ -1,11 +1,9 @@
-// What an account's pages share (setup-0-google.js): the page with its way back, a checked line, its calendars.
+// What an account's pages share (setup-0-google.js): the page with its way back, a checked line.
 
 import { type ReactNode, useId } from "react";
 
 import { Icon } from "@/components/icon";
-import { Dot, Line, Lines, type Status } from "@/components/surfaces";
-import type { Account } from "@/routes/settings/connections-data";
-import { Section } from "@/routes/settings/section";
+import { Dot, Line, type Status } from "@/components/surfaces";
 
 /** One page about an account, in the place of Connections. */
 export function AccountPage({
@@ -69,55 +67,5 @@ export function Check({
       }
       end={end}
     />
-  );
-}
-
-type Calendar = Account["calendars"][number];
-
-function noteOf(calendar: Calendar, travels: boolean): string | undefined {
-  if (calendar.jess) return "Mine, for your planned tasks";
-  if (calendar.main) return travels ? "Your main one. Travel time goes here" : "Your main one";
-  return calendar.role === "owner" ? undefined : "Shared with you";
-}
-
-/** Its calendars, in their colors at Google. */
-export function Calendars({ account }: { account: Account }) {
-  if (!account.calendars.length) return null;
-  const travels = account.granted.includes("own_events_write");
-  return (
-    <Section
-      title="Calendars"
-      about="All of them count when I plan. The colors are the ones you set in Google."
-    >
-      <Lines>
-        {account.calendars.map((calendar) => {
-          const color = calendar.jess ? "var(--accent)" : (calendar.color ?? "var(--ink-muted)");
-          const note = noteOf(calendar, travels);
-          return (
-            <Line
-              key={calendar.id}
-              main={
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-3 flex-none rounded-[4px]"
-                    style={{ background: color }}
-                  />
-                  <span>
-                    {calendar.name}
-                    {note && (
-                      <>
-                        <br />
-                        <span className="small muted">{note}</span>
-                      </>
-                    )}
-                  </span>
-                </span>
-              }
-            />
-          );
-        })}
-      </Lines>
-    </Section>
   );
 }

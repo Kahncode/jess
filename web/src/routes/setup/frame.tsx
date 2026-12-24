@@ -49,10 +49,13 @@ export function Say({ title, children }: { title: string; children: ReactNode })
 export function StepEnd({
   go,
   action = "forward",
+  skipAction = "skip",
   busy,
 }: {
   go: string;
   action?: Action;
+  /** What the button in Skip's place does, when it isn't skipping. */
+  skipAction?: Action;
   /** While its write is on its way: pressing again does nothing. */
   busy?: boolean;
 }) {
@@ -68,7 +71,7 @@ export function StepEnd({
         {go}
       </Button>
       {skip && step.skip && (
-        <Button action="skip" onClick={skip}>
+        <Button action={skipAction} onClick={skip}>
           {step.skip.label ?? "Skip for now"}
         </Button>
       )}

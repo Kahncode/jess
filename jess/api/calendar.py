@@ -1,6 +1,6 @@
 """`/api/calendar`: the events of your calendars, from Jess's copy, and how fresh it is (tech §2.3)."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import Annotated
 
@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import AwareDatetime
 
 from jess.api.dependencies import Session
-from jess.commands.calendars.views import CalendarPeriod, read_period
+from jess.commands.calendars.views import CalendarPeriod, EventsAhead, count_ahead, read_period
 from jess.providers.events import Period
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
@@ -26,3 +26,9 @@ async def get_events(
     if not timedelta(0) < ends_at - starts_at <= LONGEST:
         raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, "The period must end after it starts, within 100 days")
     return await read_period(session, Period(starts_at=starts_at, ends_at=ends_at))
+
+
+@router.get("/ahead")
+async def get_ahead(session: Session) -> list[EventsAhead]:
+    """How many events of each account Jess knows of, from now to 12 months ahead."""
+    return await count_ahead(session, datetime.now(UTC))

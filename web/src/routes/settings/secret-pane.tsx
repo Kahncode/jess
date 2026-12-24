@@ -1,5 +1,5 @@
-// A key or a login of no connection, open in Connections (setup-connections.js; tech §6.1): what it is for, when it was
-// used and where it may go, Replace and Delete. Its value is never shown.
+// A secret in Settings, Connections (setup-connections.js): what it is for, when it was used and where it may go, Replace
+// and Delete. Its value is never shown.
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";

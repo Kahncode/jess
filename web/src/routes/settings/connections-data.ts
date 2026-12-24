@@ -7,7 +7,6 @@ import { inSentence } from "@/routes/settings/device-names";
 import { liveQuery } from "@/shell/live";
 
 export type Secret = Schemas["SecretView"];
-export type Account = Schemas["ConnectionView"];
 
 export const secretsQuery = liveQuery({
   queryKey: ["secrets"],
@@ -15,19 +14,6 @@ export const secretsQuery = liveQuery({
   // Each change and use of a secret has its entry in Activity, and nothing to undo: no table of its own is named
   tables: ["change_sets"],
 });
-
-const READ_AGAIN_MS = 60_000;
-
-export const connectionsQuery = {
-  ...liveQuery({
-    queryKey: ["connections"],
-    queryFn: async () => dataOf(await api.GET("/api/connections")),
-    // Its secrets are in it: their changes have their entry in Activity
-    tables: ["connections", "calendars", "change_sets"],
-  }),
-  // A reading that found nothing new says so nowhere: "Read 2 min ago" would grow old
-  refetchInterval: READ_AGAIN_MS,
-};
 
 const CONNECTIONS = "/settings/connections";
 

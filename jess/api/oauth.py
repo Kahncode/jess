@@ -16,7 +16,7 @@ from starlette.responses import RedirectResponse
 from jess.commands import CommandError
 from jess.commands.accounts.new_home import ask_new_home
 from jess.commands.connections.reading import read_account, save_account
-from jess.commands.connections.views import read_row
+from jess.commands.connections.views import read_connection
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SignInFailedError
 from jess.db.database import Database
@@ -37,8 +37,8 @@ async def signed_in(request: Request) -> RedirectResponse:
     """
     Finish the sign-in, read the account, and go back to Settings.
 
-    There, `connected` is the connection that signed in, `reconnected` one that had before; or `sign_in` says why it failed, with its `connection` when
-    the state was good.
+    There, `connected` is the connection that signed in, whose setup goes on, `reconnected` one that had been set up
+    before; or `sign_in` says why it failed, with its `connection` when the state was good.
     """
     database: Database = request.app.state.database
     client: SecretsClient = request.app.state.secrets
@@ -63,13 +63,14 @@ async def signed_in(request: Request) -> RedirectResponse:
 async def _finish(
     database: Database, client: SecretsClient, brought: FinishSignIn
 ) -> tuple[UUID, SignedInAccount, bool]:
-    """The connection, its account, and whether it was signed in to before."""
+    """The connection, its account, and whether it was set up before: read, with no box left unticked, or broken since."""
     async with database.transaction() as session:
         await refuse_while_read_only(session)
         account = await client.finish_sign_in(brought)
         await set_user(session, account.user)
         connection_id = _id_of(account.connection)
-        again = (await read_row(session, connection_id)).account_id is not None
+        before = await read_connection(session, connection_id)
+        again = before.last_read_at is not None and (before.broken_since is not None or not before.missing)
         await save_account(session, client, connection_id, account)
     return connection_id, account, again
 

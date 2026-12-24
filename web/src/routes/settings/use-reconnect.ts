@@ -7,7 +7,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { api, ApiError, send } from "@/api/client";
-import { leaveFor } from "@/lib/leave";
+import { forgetReturn, leaveFor } from "@/lib/leaving";
 import type { Problem } from "@/routes/settings/account-words";
 import { clientGuide } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
@@ -48,6 +48,8 @@ export function useReconnect({ connection, problem }: ToReconnect) {
   /** What fixes this problem, done or opened. False when a sign-in doesn't. */
   const fix = async (what: Problem | null): Promise<boolean> => {
     if (what === CLIENT) {
+      // Its address looks like a way back from Google: a sign-in left elsewhere must not take it
+      forgetReturn();
       await router.navigate({ href: clientGuide(connection) });
       return true;
     }
@@ -55,7 +57,7 @@ export function useReconnect({ connection, problem }: ToReconnect) {
     const { address } = await send((init) =>
       api.POST("/api/connections/{connection_id}/sign-in", { ...at, ...init }),
     );
-    leaveFor(address);
+    leaveFor(address, null);
     return true;
   };
   const run = async () => {

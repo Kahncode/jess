@@ -7,17 +7,18 @@ import { useState } from "react";
 import { api, send } from "@/api/client";
 import { Button } from "@/components/button";
 import { Line, Lines, Warning } from "@/components/surfaces";
+import { JESS_CALENDAR } from "@/lib/jess-calendar";
 import { useAssistant } from "@/lib/theme";
+import { accountName, type Connection, useForSpace } from "@/routes/connect/data";
 import { AccountPage } from "@/routes/settings/account-parts";
-import { addressOf, labelOf } from "@/routes/settings/account-words";
-import { type Account, REFUSED } from "@/routes/settings/connections-data";
+import { addressOf } from "@/routes/settings/account-words";
+import { REFUSED } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
 import { Section } from "@/routes/settings/section";
 import { useSay } from "@/shell/undo-context";
 
-function useRemove(account: Account, onRemoved: () => void) {
+function useRemove(account: Connection, onRemoved: () => void) {
   const say = useSay();
-  const { name } = useAssistant();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState("");
@@ -32,8 +33,10 @@ function useRemove(account: Account, onRemoved: () => void) {
           ...init,
         }),
       );
-      const asks = value.asks_where ? `. Your Inbox asks where the new ${name} calendar goes` : "";
-      say(`Removed ${labelOf(account)}${asks}`);
+      const asks = value.asks_where
+        ? `. Your Inbox asks where the new ${JESS_CALENDAR} calendar goes`
+        : "";
+      say(`Removed ${accountName(account.kind)}${asks}`);
       onRemoved();
     } catch (error) {
       setRefused(refusalText(error, REFUSED));
@@ -45,7 +48,7 @@ function useRemove(account: Account, onRemoved: () => void) {
   return { busy, refused, remove };
 }
 
-function WhatHappens({ account }: { account: Account }) {
+function WhatHappens({ account }: { account: Connection }) {
   const { name } = useAssistant();
   return (
     <Section title="What happens">
@@ -56,7 +59,7 @@ function WhatHappens({ account }: { account: Account }) {
         />
         {account.calendars.some((calendar) => calendar.jess) && (
           <Line
-            main={`The ${name} calendar stays in Google`}
+            main={`The ${JESS_CALENDAR} calendar stays in Google`}
             note="I find it again if you connect this account later. Until then, I ask where to make a new one"
           />
         )}
@@ -75,21 +78,19 @@ function WhatHappens({ account }: { account: Account }) {
 
 export function RemovePage({
   account,
-  space,
   onKeep,
   onRemoved,
 }: {
-  account: Account;
-  space: string | undefined;
+  account: Connection;
   onKeep: () => void;
   onRemoved: () => void;
 }) {
   const { busy, refused, remove } = useRemove(account, onRemoved);
   const address = addressOf(account);
-  const about = space ? `For everything in ${space}.` : "";
+  const about = useForSpace(account.space_id);
   return (
     <AccountPage
-      title={`Remove ${labelOf(account)}?`}
+      title={`Remove ${accountName(account.kind)}?`}
       sub={[address && `${address}.`, about].filter(Boolean).join(" ")}
       back="Connections"
       onBack={onKeep}

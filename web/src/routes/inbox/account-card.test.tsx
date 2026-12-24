@@ -2,12 +2,15 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { leaveFor } from "@/lib/leave";
+import { leaveFor } from "@/lib/leaving";
 import { renderAt } from "@/test/app";
 import { card, fakeJess } from "@/test/fake-jess";
 import { inboxTests } from "@/test/inbox";
 
-vi.mock("@/lib/leave", () => ({ leaveFor: vi.fn() }));
+vi.mock("@/lib/leaving", async (original) => ({
+  ...(await original<typeof import("@/lib/leaving")>()),
+  leaveFor: vi.fn(),
+}));
 
 inboxTests();
 
@@ -81,7 +84,7 @@ it.each([
   fireEvent.click(await screen.findByRole("button", { name: /^Reconnect/ }));
 
   await waitFor(() => {
-    expect(leaveFor).toHaveBeenCalledWith("https://accounts.google.com/x");
+    expect(leaveFor).toHaveBeenCalledWith("https://accounts.google.com/x", null);
   });
   expect(state.posted).toEqual([]);
   expect(screen.getByRole("heading", { name: shown.payload.title })).toBeInTheDocument();

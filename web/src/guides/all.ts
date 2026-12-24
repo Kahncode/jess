@@ -1,13 +1,15 @@
 // Every setup guide of this release: guides.test.ts checks each.
 
 import { BUCKET_GUIDES } from "@/guides/bucket";
-import { googleGuide } from "@/guides/google";
 import type { Guide } from "@/guides/guide";
+import { googleGuide } from "@/guides/google";
 import { heartbeatGuide } from "@/guides/heartbeat";
+
+const GOOGLE = { address: "https://jess.example.ts.net/oauth/google/callback", project: null };
 
 export const GUIDES: readonly Guide[] = [
   ...BUCKET_GUIDES,
   heartbeatGuide(60),
-  googleGuide("personal", "https://jess.example.ts.net"),
-  googleGuide("work", "https://jess.example.ts.net"),
+  googleGuide("personal", GOOGLE),
+  googleGuide("work", { ...GOOGLE, project: "123456789012" }),
 ];

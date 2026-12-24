@@ -1,5 +1,5 @@
 // Connecting a Google account to Jess: its app, its sign-in at the fake Google, and the way back. Through Jess's API but
-// for Google's page, as no screen connects an account yet (#105).
+// for Google's page: the screens that connect an account have their own journey (google.spec.ts).
 
 import type { Page } from "@playwright/test";
 
