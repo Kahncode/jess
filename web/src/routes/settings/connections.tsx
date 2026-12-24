@@ -1,262 +1,204 @@
-// Settings, Connections (setup-connections.js): for now, the keys and logins that belong to no connection, each with
-// what it is for, when it was used and where it may go, Replace and Delete. Its value is never shown. The accounts by
-// space come with M4. After a restore without the vault, the reconnect checklist takes its place (reconnect.tsx).
+// Settings, Connections (setup-connections.js): your accounts by space, with their health, beside the one open; then the
+// keys and logins that belong to none. Connecting an account takes the page's place (connect-page.tsx); so does the
+// checklist after a restore without the vault (reconnect.tsx).
 
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
-import { api, send } from "@/api/client";
 import { Button } from "@/components/button";
-import { ConfirmDialog } from "@/components/confirm";
-import { SecretInput } from "@/components/field";
 import { Icon } from "@/components/icon";
-import { saveValue } from "@/lib/secure-field";
+import { Dot, Warning } from "@/components/surfaces";
 import {
-  factsOf,
-  isWaiting,
-  REFUSED,
-  type Secret,
-  secretsQuery,
-  setupOf,
-} from "@/routes/settings/connections-data";
-import { refusalText } from "@/routes/settings/data";
-import { Said } from "@/routes/settings/parts";
+  accountName,
+  type Connection,
+  connectingOf,
+  connectionsQuery,
+  healthOf,
+  signInText,
+} from "@/routes/connect/data";
+import { type ConnectSearch, NEW_GOOGLE } from "@/routes/connect/search";
+import { AccountPane, AddPane } from "@/routes/settings/account-pane";
+import { ConnectPage } from "@/routes/settings/connect-page";
+import { isWaiting, type Secret, secretsQuery } from "@/routes/settings/connections-data";
 import { ReconnectPage } from "@/routes/settings/reconnect";
+import { SecretPane } from "@/routes/settings/secret-pane";
 import { useFormat } from "@/shell/format";
-import { useSay } from "@/shell/undo-context";
+import { spacesQuery } from "@/shell/queries";
 
-function useSecretWrites(secret: Secret, onDone: () => void) {
-  const say = useSay();
-  const query = useQuery(secretsQuery);
-  const [refused, setRefused] = useState("");
-  const run = async (call: () => Promise<unknown>, done: string) => {
-    setRefused("");
-    try {
-      await call();
-      say(done);
-      onDone();
-    } catch (error) {
-      setRefused(refusalText(error, REFUSED));
-    }
-    // Refused or not: the vault may have it though its answer was lost
-    void query.refetch();
-  };
-  const at = { params: { path: { secret_id: secret.id } } };
-  return {
-    refused,
-    replace: (value: string) =>
-      run(
-        () =>
-          saveValue(
-            (init) => api.POST("/api/secrets/{secret_id}/fields", { ...at, body: {}, ...init }),
-            value,
-          ),
-        `Saved the new ${secret.name}`,
-      ),
-    remove: () =>
-      run(
-        () => send((init) => api.DELETE("/api/secrets/{secret_id}", { ...at, ...init })),
-        `Deleted ${secret.name}`,
-      ),
-  };
-}
+const ADD = "add";
 
-function SecretHead({
-  secret,
-  replacing,
-  onReplace,
-  onDelete,
+function Row({
+  name,
+  note,
+  end,
+  current,
+  onOpen,
 }: {
-  secret: Secret;
-  replacing: boolean;
-  onReplace: () => void;
-  onDelete: () => void;
+  name: string;
+  note?: string | undefined;
+  end?: ReactNode;
+  current: boolean;
+  onOpen: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2>{secret.name}</h2>
-        <p className="muted">{secret.purpose}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button action="connect" aria-expanded={replacing} onClick={onReplace}>
-          Replace
-        </Button>
-        <Button action="delete" variant="delete" onClick={onDelete}>
-          Delete
-        </Button>
-      </div>
-    </div>
+    <button
+      type="button"
+      className="list-row"
+      aria-current={current ? "true" : undefined}
+      onClick={onOpen}
+    >
+      <span>
+        {name}
+        {note && (
+          <>
+            <br />
+            <span className="small muted">{note}</span>
+          </>
+        )}
+      </span>
+      {end}
+    </button>
   );
 }
 
-function SecretFacts({ secret }: { secret: Secret }) {
-  const format = useFormat();
-  return (
-    <>
-      <dl className="facts">
-        {factsOf(format, secret).map(([term, value]) => (
-          <div className="contents" key={term}>
-            <dt>{term}</dt>
-            <dd className="num">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="small muted read">
-        Kept in your vault. It gets used for you, but the model never sees it, and no screen shows
-        it again.
-      </p>
-    </>
-  );
-}
-
-function SecretPane({
-  secret,
-  replacing,
-  onReplacing,
+function AccountRow({
+  account,
+  twin,
+  current,
+  onOpen,
 }: {
-  secret: Secret;
-  replacing: boolean;
-  onReplacing: (replacing: boolean) => void;
+  account: Connection;
+  /** Another of its space has the same name: its address tells them apart. */
+  twin: boolean;
+  current: boolean;
+  onOpen: () => void;
 }) {
-  const router = useRouter();
-  const [deleting, setDeleting] = useState(false);
-  const setup = setupOf(secret);
-  const close = () => {
-    onReplacing(false);
-  };
-  const writes = useSecretWrites(secret, close);
-  const askToDelete = (asking: boolean) => () => {
-    setDeleting(asking);
-  };
+  const { status, text } = healthOf(account, useFormat());
   return (
-    <section aria-label={secret.name}>
-      <SecretHead
-        secret={secret}
-        replacing={replacing && !setup}
-        onReplace={() => {
-          if (setup) void router.navigate({ href: setup });
-          else onReplacing(true);
-        }}
-        onDelete={askToDelete(true)}
-      />
-      {replacing && !setup && (
-        <SecretInput
-          label={`New ${secret.name}`}
-          hint={`Goes straight to your vault. I never see it. To get a new one: ${secret.get_again}`}
-          onSave={writes.replace}
-          onClose={close}
-        />
-      )}
-      {writes.refused && <Said text={writes.refused} />}
-      <SecretFacts secret={secret} />
-      <DeleteDialog
-        secret={secret}
-        open={deleting}
-        onDelete={() => void writes.remove()}
-        onClose={askToDelete(false)}
-      />
-    </section>
-  );
-}
-
-function DeleteDialog({
-  secret,
-  open,
-  onDelete,
-  onClose,
-}: {
-  secret: Secret;
-  open: boolean;
-  onDelete: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <ConfirmDialog
-      open={open}
-      title={`Delete ${secret.name}?`}
-      text={`What needs it stops working until you save another. To get it again: ${secret.get_again}`}
-      confirm="Delete"
-      keep="Keep it"
-      onConfirm={() => {
-        onClose();
-        onDelete();
-      }}
-      onClose={onClose}
+    <Row
+      name={accountName(account.kind)}
+      note={twin && account.last_read_at ? account.name : undefined}
+      current={current}
+      onOpen={onOpen}
+      end={
+        <span className="small muted num flex items-center gap-2">
+          <Dot status={status} />
+          {text}
+        </span>
+      }
     />
   );
 }
 
-function SecretList({
-  secrets,
-  open,
-  onOpen,
-}: {
-  secrets: Secret[];
-  open: Secret | undefined;
-  onOpen: (secret: Secret) => void;
-}) {
+interface ListProps {
+  /** The id open in the page. */
+  open: string | undefined;
+  onOpen: (id: string) => void;
+}
+
+function Accounts({ accounts, open, onOpen }: ListProps & { accounts: readonly Connection[] }) {
+  const { data: spaces = [] } = useQuery(spacesQuery);
+  return spaces.map((space) => {
+    const here = accounts.filter(({ space_id }) => space_id === space.id);
+    if (!here.length) return null;
+    return (
+      <section key={space.id} className="group" aria-label={space.name}>
+        <span className="label">{space.name}</span>
+        {here.map((account) => (
+          <AccountRow
+            key={account.id}
+            account={account}
+            twin={here.filter(({ kind }) => kind === account.kind).length > 1}
+            current={account.id === open}
+            onOpen={() => {
+              onOpen(account.id);
+            }}
+          />
+        ))}
+      </section>
+    );
+  });
+}
+
+function SecretList({ secrets, open, onOpen }: ListProps & { secrets: readonly Secret[] }) {
   return (
     <section className="group" aria-label="Keys and logins">
       <span className="label">Keys and logins</span>
       {secrets.map((secret) => (
-        <button
+        <Row
           key={secret.id}
-          type="button"
-          className="list-row"
-          aria-current={secret === open ? "true" : undefined}
-          onClick={() => {
-            onOpen(secret);
+          name={secret.name}
+          current={secret.id === open}
+          onOpen={() => {
+            onOpen(secret.id);
           }}
-        >
-          <span>{secret.name}</span>
-        </button>
+        />
       ))}
       {!secrets.length && <p className="muted none">None yet. I ask for one when I need it.</p>}
     </section>
   );
 }
 
-/** The page's address: the secret open in it, whether its new value is being typed, and how to change both. */
+/** The page's address: what is open in it, whether a secret's new value is being typed, and how to change both. */
 function useAddress() {
-  const search: { open?: string; replace?: boolean } = useSearch({ strict: false });
+  const search: ConnectSearch & { replace?: boolean } = useSearch({ strict: false });
   const navigate = useNavigate();
-  const show = (id?: string, replace = false) => {
+  const show = (next: ConnectSearch & { replace?: boolean } = {}) => {
     void navigate({
       to: "/settings/$page",
       params: { page: "connections" },
-      search: { ...(id && { open: id }), ...(replace && { replace }) },
-      replace: id === search.open,
+      search: next,
+      replace: next.open !== undefined && next.open === search.open,
     });
   };
-  return { opened: search.open, replacing: search.replace === true, show };
+  return { search, show };
 }
 
-/** The page: while the vault lost keys, the checklist that brings them back. */
 export function ConnectionsPage() {
-  const { data } = useQuery(secretsQuery);
-  if (!data) return null;
-  return data.some(isWaiting) ? <ReconnectPage secrets={data} /> : <SecretsPage data={data} />;
+  const { search, show } = useAddress();
+  const { data: secrets } = useQuery(secretsQuery);
+  const { data: connections } = useQuery(connectionsQuery);
+  if (!secrets || !connections) return null;
+  const connecting = connectingOf(search, connections);
+  if (connecting) return <ConnectPage connecting={connecting} onShow={show} />;
+  if (secrets.some(isWaiting)) return <ReconnectPage secrets={secrets} />;
+  return <Panes secrets={secrets} connections={connections} />;
 }
 
-function SecretsPage({ data }: { data: Secret[] }) {
-  const { opened, replacing, show } = useAddress();
-  const secrets = data.filter((secret) => secret.standalone);
+function Panes({ secrets, connections }: { secrets: Secret[]; connections: Connection[] }) {
+  const { search, show } = useAddress();
+  const listed = secrets.filter((secret) => secret.standalone);
+  const replacing = search.replace === true;
+  const adding = search.open === ADD;
   // Any secret, not only a listed one: "Reconnect" on a card opens a connection's
-  const chosen = data.find((secret) => secret.id === opened);
+  const chosen =
+    connections.find(({ id }) => id === search.open) ??
+    secrets.find(({ id }) => id === search.open);
   // On a computer one is always open: the first, until another is chosen. Never in place of one to be replaced
-  const open = chosen ?? (replacing ? undefined : secrets[0]);
+  const first = connections.find((each) => each.problem === null) ?? listed[0];
+  const open = (chosen ?? (replacing || adding ? undefined : first))?.id;
+  const account = connections.find(({ id }) => id === open);
+  const secret = secrets.find(({ id }) => id === open);
+  const onOpen = (id: string) => {
+    show({ open: id });
+  };
   return (
-    <div className="panes" data-open={chosen ? "entry" : "list"}>
+    <div className="panes" data-open={chosen || adding ? "entry" : "list"}>
       <div className="pane-list">
-        <SecretList
-          secrets={secrets}
-          open={open}
-          onOpen={(secret) => {
-            show(secret.id);
-          }}
-        />
+        {search.sign_in && <Warning>{signInText(search.sign_in)}</Warning>}
+        <div className="none">
+          <Button
+            action="add"
+            onClick={() => {
+              onOpen(ADD);
+            }}
+          >
+            Add a connection
+          </Button>
+        </div>
+        <Accounts accounts={connections} open={open} onOpen={onOpen} />
+        <SecretList secrets={listed} open={open} onOpen={onOpen} />
       </div>
       <div className="pane">
         <button
@@ -269,13 +211,32 @@ function SecretsPage({ data }: { data: Secret[] }) {
           <Icon name="left" />
           Connections
         </button>
-        {open && (
+        {adding && (
+          <AddPane
+            onGoogle={() => {
+              onOpen(NEW_GOOGLE);
+            }}
+          />
+        )}
+        {account && (
+          <AccountPane
+            key={account.id}
+            account={account}
+            elsewhere={connections.some(
+              (each) => each !== account && each.calendars.some(({ jess }) => jess),
+            )}
+            onTest={() => {
+              show({ connected: account.id });
+            }}
+          />
+        )}
+        {secret && (
           <SecretPane
-            key={open.id}
-            secret={open}
-            replacing={open === chosen && replacing}
+            key={secret.id}
+            secret={secret}
+            replacing={secret === chosen && replacing}
             onReplacing={(typing) => {
-              show(open.id, typing);
+              show({ open: secret.id, ...(typing && { replace: true }) });
             }}
           />
         )}

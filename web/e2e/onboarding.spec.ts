@@ -14,6 +14,9 @@ test("you set Jess up, then sign in again with your passkey", async ({ page }) =
   await page.getByRole("button", { name: "Family" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
 
+  await expect(page.getByRole("heading", { name: "Connect your calendars" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+
   await expect(page.getByRole("heading", { name: "Keep a copy somewhere safe" })).toBeVisible();
   await page.getByRole("button", { name: "Open Inbox" }).click();
   await expect(page).toHaveURL("/inbox");

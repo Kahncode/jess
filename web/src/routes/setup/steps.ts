@@ -4,10 +4,12 @@
 
 import { AboutYouStep } from "@/routes/setup/about-you-step";
 import { BackupsStep } from "@/routes/setup/backups-step";
+import { CalendarStep } from "@/routes/setup/calendar-step";
 import { HelpStep } from "@/routes/setup/help-step";
 import { KitStep } from "@/routes/setup/kit-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
 import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
+import { connectionsQuery, isConnected } from "@/routes/connect/data";
 import { backupsQuery } from "@/routes/settings/backups-data";
 import { kitQuery } from "@/routes/settings/recovery-kit";
 import { settingsQuery, spacesQuery } from "@/shell/queries";
@@ -52,6 +54,18 @@ export const SETUP_STEPS: SetupStep[] = [
     news: {
       title: "What should I help with?",
       line: "Your spaces, and the parts of your life to make room for.",
+    },
+  },
+  {
+    id: "calendar",
+    order: 50,
+    title: "Calendar",
+    done: doneWhen(connectionsQuery, (connections) => connections.some(isConnected)),
+    skip: { note: "Without a calendar I plan from your tasks alone." },
+    screen: CalendarStep,
+    news: {
+      title: "Connect your calendars?",
+      line: "I plan around what is already there. About 5 minutes.",
     },
   },
   {

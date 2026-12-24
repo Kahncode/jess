@@ -1,46 +1,57 @@
-// The stack reaches the fake Google, and only that one: a sign-in through its page, then a read through `secrets`.
-// Through Jess's API, as no screen connects an account yet (#105).
+// Two Google accounts (features §18b, §18c): a personal one connected in the onboarding, then a work one with contacts
+// switched off in its app, fixed and tested again. Google is the fake one; both accounts sign in through its app.
+
+import type { Page } from "@playwright/test";
 
 import { ACCOUNT, APP } from "./google";
-import { expect, test, write } from "./journey";
+import { createPasskey, expect, test, write } from "./journey";
 import { GOOGLE } from "./stack";
 
-interface Tried {
-  value: {
-    connection: { name: string; calendars: unknown[] };
-    problem: { problem: string } | null;
-  };
+const WORK = "2002";
+
+/** From the guide to Google and back, as this account. */
+async function signIn(page: Page, account: string): Promise<void> {
+  await page.getByLabel("Client ID").fill(APP.client_id);
+  await page.getByLabel("Client secret").fill(APP.client_secret);
+  await page.getByRole("button", { name: "Sign in at Google" }).click();
+  await page.waitForURL((url) => url.href.startsWith(GOOGLE));
+  await page.locator(`button[value="${account}"]`).click();
 }
 
-test("Jess signs in at Google and reads its calendars, until its API is off", async ({
-  jess,
-  google,
-}) => {
-  const spaces = await jess.evaluate(async () => {
-    return (await (await fetch("/api/spaces")).json()) as { id: string }[];
-  });
-  const account = { provider: "google", kind: "personal", space_id: spaces[0]?.id };
-  const added = await write<{ value: { id: string } }>(jess, "POST", "/api/connections", account);
-  const connection = `/api/connections/${added.value.id}`;
-  const field = await write<{ path: string }>(jess, "POST", `${connection}/client/fields`);
-  await jess.evaluate(
-    async ([path, app]) => {
-      const headers = { "Content-Type": "application/octet-stream", "X-Jess-CSRF": "1" };
-      await fetch(path, { method: "POST", headers, body: app });
-    },
-    [field.path, JSON.stringify(APP)] as const,
-  );
-  const signIn = await write<{ address: string }>(jess, "POST", `${connection}/sign-in`);
-  expect(signIn.address.startsWith(GOOGLE)).toBe(true);
+test("you connect two Google accounts, and fix what one is missing", async ({ page, google }) => {
+  const main = { id: "robin@example.org", summary: "Robin", accessRole: "owner", primary: true };
+  await google.addAccount(WORK, [main]);
+  await createPasskey(page);
+  await write(page, "PUT", "/api/onboarding/help", { spaces: ["Work", "Personal"], labels: [] });
 
-  await jess.goto(signIn.address);
-  await jess.locator(`button[value="${ACCOUNT}"]`).click();
-  await expect(jess).toHaveURL(`/settings/connections?connected=${added.value.id}`);
+  await page.goto("/setup/calendar");
+  await page.getByRole("button", { name: "Connect Google" }).click();
+  await signIn(page, ACCOUNT);
+  await expect(page.getByRole("heading", { name: "Your calendars are in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "It works" })).toBeVisible();
+  await expect(page.getByText("I created it, added an event and removed it")).toBeVisible();
+  await expect(page.getByText("Family")).toBeVisible();
 
-  const working = await write<Tried>(jess, "POST", `${connection}/test`);
-  expect(working.value.problem).toBeNull();
-  expect(working.value.connection.calendars).toHaveLength(4);
-  await google.switch({ switched_off: ["calendar"] });
-  const off = await write<Tried>(jess, "POST", `${connection}/test`);
-  expect(off.value.problem?.problem).toBe("api_switched_off");
+  await google.switch({ switched_off: ["people"] });
+  await page.getByRole("button", { name: "Add another account" }).click();
+  await page.getByRole("button", { name: /^A work or school account/ }).click();
+  await signIn(page, WORK);
+  await expect(page.getByRole("heading", { name: "One thing is missing" })).toBeVisible();
+  await expect(page.getByText("Contacts are off in your Google app")).toBeVisible();
+  // One Jess calendar is enough
+  await expect(page.getByText("The Jess calendar is in your other account")).toBeVisible();
+
+  await google.switch({ switched_off: [] });
+  await page.getByRole("button", { name: "Test again" }).click();
+  await expect(page.getByRole("heading", { name: "It works" })).toBeVisible();
+
+  await page.goto("/settings/connections");
+  for (const [space, account] of [
+    ["Work", "Google, work account"],
+    ["Personal", "Google, personal account"],
+  ] as const) {
+    const row = page.getByRole("region", { name: space, exact: true }).getByRole("button");
+    await expect(row).toContainText(account);
+    await expect(row).toContainText("Working");
+  }
 });

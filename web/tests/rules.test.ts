@@ -85,7 +85,13 @@ describe("the components' CSS and code", () => {
 // The assistant's name is the theme's (D61): copy takes it from `useAssistant`, and only Jess's own default and the
 // screens shown before sign-in, which never load a theme, spell "Jess"
 describe("the assistant's name", () => {
-  const BEFORE_SIGN_IN = ["lib/theme.ts", "routes/setup/sign-in-step.tsx", "routes/sign-in.tsx"];
+  const BEFORE_SIGN_IN = [
+    // The calendar's name at Google, whatever the theme
+    "lib/jess-calendar.ts",
+    "lib/theme.ts",
+    "routes/setup/sign-in-step.tsx",
+    "routes/sign-in.tsx",
+  ];
   const copy = files(src).filter(
     (path) => !path.endsWith(".css") && !/^(gallery|test)\/|^api\/schema\.ts$/.test(name(path)),
   );

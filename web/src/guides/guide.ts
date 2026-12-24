@@ -20,22 +20,31 @@ export interface GuideStep<F extends string> {
   title: string;
   line?: Sentence;
   /** Values to take there as they are. */
-  copy?: readonly { label: string; value: string }[];
+  copy?: readonly { label?: string; value: string }[];
   fields?: readonly GuideField<F>[];
 }
 
 /** What a check found, in words: never the provider's. */
 export interface Finding {
   text: string;
-  note?: string;
+  note?: string | Sentence;
+}
+
+export interface Problem extends Finding {
+  note: string | Sentence;
+  step: number;
+  again?: true;
 }
 
 export interface GuideTest<C extends string, P extends string> {
   button: string;
   /** Each check of the test, in order, once it passed. */
   checks: Readonly<Record<C, Finding>>;
-  /** Each problem the test can find, and the step that fixes it, from 1. Its note names that step. */
-  problems: Readonly<Record<P, Finding & { note: string; step: number }>>;
+  /**
+   * Each problem the test can find, and the step that fixes it, from 1. Its note names that step or opens its page;
+   * with `again`, a button beside it takes that step again.
+   */
+  problems: Readonly<Record<P, Problem>>;
 }
 
 export interface Guide<

@@ -2,6 +2,14 @@
 
 import { BUCKET_GUIDES } from "@/guides/bucket";
 import type { Guide } from "@/guides/guide";
+import { googleGuide } from "@/guides/google";
 import { heartbeatGuide } from "@/guides/heartbeat";
 
-export const GUIDES: readonly Guide[] = [...BUCKET_GUIDES, heartbeatGuide(60)];
+const GOOGLE = { address: "https://jess.example.ts.net/oauth/google/callback", project: null };
+
+export const GUIDES: readonly Guide[] = [
+  ...BUCKET_GUIDES,
+  heartbeatGuide(60),
+  googleGuide("personal", GOOGLE),
+  googleGuide("work", { ...GOOGLE, project: "123456789012" }),
+];
