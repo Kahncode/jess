@@ -127,7 +127,11 @@ _ONE = f"/{JESS}/events/ours{NOBODY}"
     ],
 )
 async def test_any_other_write_is_refused_and_never_leaves(
-    desk: tuple[Bench, SignedInAccount], method: str, path: str, body: Any, etag: str | None  # noqa: ANN401
+    desk: tuple[Bench, SignedInAccount],
+    method: str,
+    path: str,
+    body: Any,  # noqa: ANN401
+    etag: str | None,
 ) -> None:
     with pytest.raises(RefusedAddressError):
         await send(desk, method, path, body, etag)

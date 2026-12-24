@@ -1,114 +1,39 @@
 """
-Writing in your calendars (tech §3.6, §5.1): the Jess calendar, sets of events all or none, and their undo.
+Writing in your calendars (tech §3.6, §5.1): sets of events, all or none, and their undo.
 
 Jess's code, its API and the real `secrets` service, with a fake Google beyond it.
 """
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
-from dataclasses import dataclass
+from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
 from uuid import UUID
 
 import httpx2
 import pytest
-from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor
-from jess.commands.calendars.commands import BlockEvent, LinkBlocks, example_block
-from jess.commands.calendars.jess_calendar import jess_calendar, main_calendar
+from jess.commands.calendars.commands import LinkBlocks
+from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.settling import settle
 from jess.commands.calendars.writes import CalendarWriteFailedError, EventWrite, Left, Reason, new_event_id
 from jess.commands.calendars.writing import write_events
-from jess.commands.layer import ChangeSetRow, Done, recording
 from jess.db.database import Database
-from jess.db.models import CalendarRow, CalendarWrite, ChangeSet, Connection, ConnectionRead, PlannedBlock
+from jess.db.models import CalendarWrite, ChangeSet, PlannedBlock
 from jess.providers.problems import Problem
 from jess.providers.writing import EventContent
 from jess.settings import JessSettings
-from shared.calendar_contract import marker_of
-from tests.calendar_copy import NOW, Copy
-from tests.connected_jess import connected_jess
+from tests.calendar_copy import NOW
+from tests.calendar_desk import Desk, calendar_desk, content
 from tests.fake_calendar import ME
-from tests.fake_calendar_writes import FakeWrites, entry
 
 LOST = httpx2.ConnectError("no answer")
 
 
-def content(title: str, hour: int = 9, item: UUID | None = None) -> EventContent:
-    starts_at = NOW.replace(hour=hour) + timedelta(days=7)
-    return EventContent(
-        item_id=item or uuid.uuid7(), title=title, starts_at=starts_at, ends_at=starts_at + timedelta(hours=1)
-    )
-
-
-@dataclass
-class Desk:
-    """A connected account with its Jess calendar, and a planned block for each event written."""
-
-    copy: Copy
-    jess: str
-
-    @property
-    def google(self) -> FakeWrites:
-        return self.copy.jess.google.writes
-
-    def says(self, calendar: str) -> dict[str, str]:
-        """Each event's title at Google, by id."""
-        return {key: each["summary"] for key, each in self.google.events.kept.get(calendar, {}).items()}
-
-    async def set_up(self, **answer: Any) -> dict[str, Any]:  # noqa: ANN401
-        done = await self.copy.jess.write(f"/api/connections/{self.copy.account}/jess-calendar", answer)
-        assert done.status_code == 200, done.text
-        return done.json()["value"]
-
-    async def write(self, *wanted: tuple[str, EventContent | None], main: Sequence[str] = ()) -> UUID:
-        """Bring each event to its content, those in `main` in the main calendar. The change set."""
-        async with self.copy.database.transaction(user_id=self.copy.user) as session:
-            own, yours = await jess_calendar(session), await main_calendar(session, self.copy.account)
-            assert own is not None
-            assert yours is not None
-            writes, links = [], []
-            for event_id, to in wanted:
-                calendar = yours if event_id in main else own
-                kept = self.google.events.kept.get(calendar.external_id, {}).get(event_id)
-                writes.append(EventWrite(calendar, event_id, to, etag=kept["etag"] if kept else None))
-                query = select(PlannedBlock.id).where(PlannedBlock.google_event_id == event_id)
-                block = (await session.execute(query)).scalar_one_or_none() or await example_block(session)
-                calendar_id = calendar.external_id if to else None
-                links.append(BlockEvent(block_id=block, calendar_id=calendar_id, event_id=event_id if to else None))
-            client = self.copy.jess.secrets
-            command = _Plan(links=tuple(links), summary="Planned your week")
-            done = await write_events(session, client, writes, command, actor=Actor.JESS, now=NOW)
-        assert done.change_set_id is not None
-        return done.change_set_id
-
-    async def undo(self, change_set_id: UUID) -> httpx2.Response:
-        return await self.copy.jess.write(f"/api/activity/{change_set_id}/undo")
-
-    async def rows(self, table: Any) -> list[Any]:  # noqa: ANN401
-        async with self.copy.database.transaction(user_id=self.copy.user) as session:
-            return list((await session.execute(select(table).order_by(table.id))).scalars())
-
-
-class _Plan(LinkBlocks):
-    """As planning will: the block's own row changes with its event."""
-
-    async def apply(self, session: AsyncSession) -> Done[None]:
-        done = await super().apply(session)
-        for link in self.links:
-            moved = text("UPDATE blocks SET on_date = on_date + 1 WHERE id = :id")
-            await session.execute(moved, {"id": link.block_id})
-        return done
-
-
 @pytest.fixture
 async def desk(settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path) -> AsyncIterator[Desk]:
-    async with connected_jess(settings, database, user_id, tmp_path) as jess:
-        desk = Desk(await Copy.connect(jess, database, user_id), "")
+    async with calendar_desk(settings, database, user_id, tmp_path) as desk:
         yield desk
 
 
@@ -117,82 +42,6 @@ async def ready(desk: Desk) -> Desk:
     desk.jess = (await desk.set_up())["calendar_id"]
     desk.google.writes.clear()
     return desk
-
-
-async def forget_account(desk: Desk) -> None:
-    """Remove the account as Settings will (#105): its connection, its calendars and their copy."""
-    async with desk.copy.database.transaction(user_id=desk.copy.user) as session:
-        async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Removed the account")):
-            for table in (ConnectionRead, CalendarRow, Connection):
-                await session.execute(text(f"DELETE FROM {table.__tablename__}"))  # noqa: S608
-        for held in await desk.copy.jess.secrets.held(desk.copy.user):
-            await desk.copy.jess.secrets.delete(desk.copy.user, held.id)
-
-
-async def test_the_jess_calendar_is_made_once_and_found_again_renamed_after_its_account_was_removed(
-    desk: Desk,
-) -> None:
-    made = await desk.set_up()
-    calendar = desk.google.calendars[made["calendar_id"]]
-    assert (made["state"], calendar["summary"]) == ("made", "Jess")
-    assert marker_of(desk.copy.user) in calendar["description"]
-
-    # You rename it, and empty its description: its id is enough
-    calendar |= {"summary": "Work blocks", "description": ""}
-    await forget_account(desk)
-    desk.copy.account = UUID(await desk.copy.jess.add())
-    await desk.copy.jess.sign_in(str(desk.copy.account), "1001")
-
-    assert await desk.set_up() == made | {"state": "ready"}
-    assert len(desk.google.calendars) == 1
-    event_id = new_event_id()
-    await desk.write((event_id, content("Outline")))
-    assert desk.says(made["calendar_id"]) == {event_id: "Outline"}
-
-
-async def test_a_calendar_with_this_instances_mark_is_found_without_its_id(desk: Desk) -> None:
-    # Made, then Jess stopped before it kept the id. Someone else's copy of the mark isn't yours to write in
-    desk.google.calendars |= {
-        "theirs": entry("theirs", "Jess", marker_of(desk.copy.user), role="writer"),
-        "marked": entry("marked", "Blocks", f"Planned.\n{marker_of(desk.copy.user)}"),
-    }
-
-    assert await desk.set_up() | {"candidates": []} == {
-        "state": "ready",
-        "calendar_id": "marked",
-        "candidates": [],
-        "problem": None,
-    }
-
-
-@pytest.mark.parametrize("answer", ["use", "make_new"])
-async def test_a_calendar_only_called_jess_or_of_another_instance_is_used_after_your_yes_alone(
-    desk: Desk, answer: str
-) -> None:
-    desk.google.calendars |= {
-        "named": entry("named", "Jess"),
-        "other": entry("other", "Old one", marker_of(uuid.uuid7())),
-        "work": entry("work", "Work"),
-    }
-
-    asked = await desk.set_up()
-
-    assert (asked["state"], asked["calendar_id"]) == ("ask", None)
-    assert [(each["calendar_id"], each["why"]) for each in asked["candidates"]] == [
-        ("named", "name"),
-        ("other", "another_jess"),
-    ]
-    # A yes to a calendar that was never proposed is none
-    assert (await desk.set_up(use="work"))["state"] == "ask"
-    assert (len(desk.google.writes), await desk.rows(CalendarWrite)) == (0, [])
-
-    said = await desk.set_up(**({"use": "named"} if answer == "use" else {"make_new": True}))
-
-    assert said["state"] == ("ready" if answer == "use" else "made")
-    assert (said["calendar_id"] == "named") == (answer == "use")
-    event_id = new_event_id()
-    await desk.write((event_id, content("Outline")))
-    assert desk.says(said["calendar_id"]) == {event_id: "Outline"}
 
 
 async def test_a_set_is_written_marked_and_undone_as_one(ready: Desk) -> None:
@@ -368,30 +217,3 @@ async def test_undo_is_refused_once_the_event_changed_and_changes_nothing(ready:
     assert (refused.status_code, refused.json()["error"]) == (409, "changed_since")
     assert ready.says(ready.jess) == before
     assert {row.google_event_id for row in await ready.rows(PlannedBlock)} == {first, second}
-
-
-async def test_the_test_calls_say_what_works_and_leave_nothing(desk: Desk) -> None:
-    async def test() -> dict[str, Any]:
-        tried = await desk.copy.jess.write(f"/api/connections/{desk.copy.account}/test-writes")
-        assert tried.status_code == 200, tried.text
-        return tried.json()["value"]
-
-    assert (await test())["jess_calendar"]["state"] == "not_here"
-    calendar = (await desk.set_up())["calendar_id"]
-    desk.google.writes.clear()
-
-    works = await test()
-
-    assert (works["jess_calendar"]["state"], works["travel"]["state"]) == ("works", "works")
-    assert ([each.method for each in desk.google.writes], desk.says(calendar)) == (["POST", "DELETE"], {})
-
-    await desk.copy.jess.sign_in(str(desk.copy.account), "1001", without="calendar.events.owned")
-    desk.google.before = lambda _: httpx2.Response(429)
-    fails = await test()
-    assert (fails["jess_calendar"]["state"], fails["jess_calendar"]["problem"]["problem"]) == ("failed", "rate_limited")
-    assert fails["travel"]["problem"] == {
-        "problem": "permission_missing",
-        "permission": "own_events_write",
-        "api": None,
-        "project": None,
-    }

@@ -364,6 +364,18 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 
 ---
 
+## Writing in the calendars (24/12/26)
+
+**D79. Each calendar write is noted before it is made, and one cut short is taken back, never made again.** The note (`calendar_writes`) holds what the event said before and after, outside the command layer, and the change set that recorded it. Undo puts the events back from it with the rows, only while each event is still the version Jess left.
+*Why:* Google and the database can't commit together. Without the note, a stop in between leaves events nothing in Jess knows of, and undo wouldn't know what to put back.
+*Rejected:* waiting for the next sync to find such events by their mark (a change or a deletion leaves none); making the write again (it could land on your own edit).
+*Became:* [tech §2.1], [tech §2.7], [tech §3.6].
+
+**D80. `secrets` finds out for itself which calendar is the Jess calendar.** It takes one you own that carries this instance's marker, or, after your yes, one called "Jess" or marked by another instance; never an account's main one. It then keeps the id. Before a change or a deletion it reads the event: no guest, and on the main calendar Jess's own mark.
+*Why:* `jess` meets untrusted content, so its word alone must not open another calendar to writes.
+*Rejected:* `jess` naming the calendar and `secrets` trusting it; a passkey for the yes, too much for a calendar that must already be called "Jess" or be marked by one.
+*Became:* [tech §5.1].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

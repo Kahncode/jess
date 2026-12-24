@@ -18,14 +18,14 @@ from shared.secrets_contract import ForwardResponse
 _USER = UUID("00000000-0000-4000-8000-000000000001")
 _API = "https://www.googleapis.com/calendar/v3"
 _JESS, _OTHER = "jess@group.calendar.google.com", "work@group.calendar.google.com"
-_OURS = {"extendedProperties": {"private": {JESS_PROPERTY: str(_USER)}}}
+_OURS: dict[str, object] = {"extendedProperties": {"private": {JESS_PROPERTY: str(_USER)}}}
 _EVENTS: dict[str, dict[str, object]] = {
     "yours": {"etag": '"1"'},
     "ours": {"etag": '"1"'} | _OURS,
     "guests": {"etag": '"1"', "attendees": [{"email": "sam@example.org"}]} | _OURS,
 }
-_TIMES = {"start": {"dateTime": "2027-01-04T09:00:00Z"}, "end": {"dateTime": "2027-01-04T10:00:00Z"}}
-_NEW = {"id": "0123456789", "summary": "Write"} | _TIMES | _OURS
+_TIMES: dict[str, object] = {"start": {"dateTime": "2027-01-04T09:00:00Z"}, "end": {"dateTime": "2027-01-04T10:00:00Z"}}
+_NEW: dict[str, object] = {"id": "0123456789", "summary": "Write"} | _TIMES | _OURS
 _VERSION = {"If-Match": '"1"'}
 _NOBODY = "?sendUpdates=none"
 type _Request = tuple[str, str, dict[str, str], dict[str, object] | None]
