@@ -137,7 +137,11 @@ def _add_install(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
         help="bring Jess back on a new server, from your bucket, with your recovery kit",
         description="Review this server and install Jess as `jess install` does, then bring back the last backups in "
         "your bucket: the database, the vault and your files. It asks for your recovery kit, and refuses where Jess "
-        "is already. Turn the old server off first.",
+        "is already. Turn the old server off first. With --test, on the server where Jess runs: restore the last backup "
+        "in containers of its own, check it, throw it away and tell Jess. systemd runs that every month.",
+    )
+    restore.add_argument(
+        "--test", action="store_true", help="only test that the last backup in your bucket restores; Jess runs on"
     )
     # Never the kit itself: an argument is visible to every user of the server
     restore.add_argument("--kit", type=Path, help="the file with the recovery kit, instead of pasting it")
@@ -181,7 +185,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return setup_code(args.root, sys.stdout, sys.stderr)
     named = {
         "install": _install,
-        "restore": _install,
+        "restore": _restore,
         "update": _update,
         "status": _update,
         "go-back": _go_back,
@@ -235,6 +239,14 @@ def _layout(root: Path) -> int:
         return 1
     sys.stdout.writelines(f"{line}\n" for line in changed)
     return 0
+
+
+def _restore(args: argparse.Namespace) -> int:
+    if not args.test:
+        return _install(args)
+    from jess_host.restore_test.command import run_restore_test  # noqa: PLC0415
+
+    return run_restore_test(args.root, sys.stdout)
 
 
 def _install(args: argparse.Namespace) -> int:

@@ -16,8 +16,8 @@
   `jess new-vault` on the host, in the same one-shot container (`jess_secrets.fresh`).
 - `expect-passkey`: the next passkey created may confirm going back to a time, for `jess setup-code` on the host
   (`jess_secrets.passkeys`).
-- `fetch`: backups brought back from the bucket, in a one-shot container of its own, for `jess go-back` and
-  `jess restore` on the host (`jess_secrets.fetch`).
+- `fetch`: backups brought back from the bucket, in a one-shot container of its own, for `jess go-back`,
+  `jess restore` and its monthly test on the host (`jess_secrets.fetch`).
 - `healthcheck`: exit 0 when `/health` answers on the service's port, the container's health check.
 """
 

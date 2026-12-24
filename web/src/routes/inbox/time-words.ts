@@ -4,7 +4,7 @@
 
 import type { IconName } from "@/components/actions";
 import type { Formatter } from "@/lib/format";
-import { type Card, isBackupFailure } from "@/routes/inbox/data";
+import { type Card, isBackupFailure, isRestoreTest } from "@/routes/inbox/data";
 
 export const REMINDER = "reminders.due";
 export const MISSED = "runs.missed";
@@ -89,11 +89,11 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
 export function iconOf(card: Card): IconName | undefined {
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
-  if (card.kind === FAILED) return "warn";
+  if (card.kind === FAILED || isRestoreTest(card)) return "warn";
   return undefined;
 }
 
 /** A card whose time in the list is when it goes on by itself, not a time to look now: no amber dot. */
 export function quiet(card: Card): boolean {
-  return card.kind === MISSED || card.kind === FAILED;
+  return card.kind === MISSED || card.kind === FAILED || isRestoreTest(card);
 }

@@ -12,10 +12,10 @@ import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
 import { ChangeKept } from "@/routes/inbox/backup-cards";
-import { type Card, isCleanup, isKit, isUpdate } from "@/routes/inbox/data";
+import { type Card, isCleanup, isKit, isRestoreTest, isUpdate } from "@/routes/inbox/data";
 import { KitCard } from "@/routes/inbox/kit-card";
 import { FAILED, footOf } from "@/routes/inbox/time-words";
-import { BUCKET_SETUP } from "@/routes/settings/backups-data";
+import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
 import { useAssistant } from "@/lib/theme";
@@ -186,28 +186,36 @@ function Cleanup({ card, ...on }: { card: Card } & Answering) {
   );
 }
 
-/** The answers of a failure's card (jess/commands/runs/cards.py, jess/commands/backups/off_site.py). */
+/** The answers of a failure's card (jess/commands/runs/cards.py; off_site.py and restore_test.py of jess/commands/backups). */
 const FAILURE_ACTIONS: Record<string, Action> = {
   try_now: "run",
   stop: "close",
   replace_key: "connect",
+  see_backups: "show",
+  leave: "close",
+};
+/** The answers that only open a page: the card stays until what failed works. */
+const FAILURE_PAGES: Record<string, string> = {
+  replace_key: BUCKET_SETUP,
+  see_backups: BACKUPS,
 };
 
-/** A routine that keeps failing: its failed mark, what that means, and its answers as plain buttons. */
+/** A routine that keeps failing, or a restore test that failed: its failed mark, what that means, and its answers as plain buttons. */
 function Failed({ card, ...on }: { card: Card } & Answering) {
   const keys = useKeys();
   const router = useRouter();
   const payload = card.payload;
   if (payload.template !== "choose") return null;
-  const answers: ButtonAnswer[] = payload.options.map((option, i) => ({
-    id: option.key,
-    label: option.label,
-    action: FAILURE_ACTIONS[option.key] ?? "confirm",
-    shortcut: keys.question[i],
-    // The card stays until a copy works: a new key is only the way there
-    onOpen:
-      option.key === "replace_key" ? () => void router.navigate({ href: BUCKET_SETUP }) : undefined,
-  }));
+  const answers: ButtonAnswer[] = payload.options.map((option, i) => {
+    const page = FAILURE_PAGES[option.key];
+    return {
+      id: option.key,
+      label: option.label,
+      action: FAILURE_ACTIONS[option.key] ?? "confirm",
+      shortcut: keys.question[i],
+      onOpen: page ? () => void router.navigate({ href: page }) : undefined,
+    };
+  });
   const label = (id: string) => answers.find((answer) => answer.id === id)?.label ?? id;
   return (
     <FailureCard
@@ -234,6 +242,6 @@ export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } &
   if (isCleanup(card)) return <Cleanup card={card} {...on} />;
   if (template === "approve") return <Approve card={card} {...on} />;
   if (isKit(card)) return <KitCard card={card} />;
-  if (card.kind === FAILED) return <Failed card={card} {...on} />;
+  if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
   return <Question card={card} soon={soon} {...on} />;
 }

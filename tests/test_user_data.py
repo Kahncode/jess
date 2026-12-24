@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.api import idempotency
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.backups.going_back import ReportedGoBack, record_going_back
+from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
@@ -86,6 +87,8 @@ async def fill(session: AsyncSession) -> None:
     )
     undone = ReportedGoBack(id=uuid.uuid7(), action=Action.UNDO, outcome="done", happened_at=happened_at)
     await record_going_back(session, undone)
+    tested = ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at)
+    await record_restore_test(session, tested)
 
 
 async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:

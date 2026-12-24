@@ -4,7 +4,7 @@ What `jess update`, `jess go-back`, `jess status` and `jess layout` do today. Th
 
 ## When it runs
 
-- `jess-update.service` runs `jess update --scheduled --root /srv/jess`, at every boot and from `jess-update.timer`: nightly by default, or every `JESS_UPDATE_EVERY` (`30m`, `2h`; 5 minutes at least) from `config/.env`. The installer writes and turns on both units; each run of `jess update` rewrites them when the setting changed ([timer.py](../../host/jess_host/update/timer.py)), and those of [going back to a time](#going-back-to-a-time) when they differ.
+- `jess-update.service` runs `jess update --scheduled --root /srv/jess`, at every boot and from `jess-update.timer`: nightly by default, or every `JESS_UPDATE_EVERY` (`30m`, `2h`; 5 minutes at least) from `config/.env`. The installer writes and turns on both units; each run of `jess update` rewrites them when the setting changed ([timer.py](../../host/jess_host/update/timer.py)), and those of [going back to a time](#going-back-to-a-time) and of the [restore test](#the-restore-test) when they differ.
 - One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1. `jess rotate-key` and `jess new-vault` take the same lock ([backend](backend.md#secrets)); so does `jess go-back`, which waits for it.
 - Three ways to run it: by hand, `jess update` installs the newest release at once, without asking, a skipped version included; `--scheduled`, the timer's, follows the update mode set in Jess ([Asking first](#asking-first)); `--check` does what the timer would up to the install, offering the release in ask mode, and installs nothing. `--check` neither repairs the folders, recovers an update nor runs the self-check: while an update is under way it says so and exits 1.
 
@@ -81,6 +81,21 @@ After a reboot the service runs while Docker restarts the containers, so before 
 - **A failure from the swap on** returns to the database and the files that were left (*returning*).
 - **Interrupted**, it is finished or returned from at the next `jess go-back`, or by `jess update`, which does it first, at every boot too. The stage is in `updates/go-back.json`; `jess status` says when one isn't finished, and exits 1. A database left more than 7 days ago is deleted at the next run of either.
 - **Tests:** `host/tests/test_go_back.py`, on a fake server whose databases are folders: going back, undo, each failure, a kill at every call, an approval that is old, false or a link. CI's `install` job does both for real.
+
+## The restore test
+
+`jess restore --test` proves that the bucket's last backup restores (tech §2.8, D64). The code is in [host/jess_host/restore_test/](../../host/jess_host/restore_test/). Jess runs all along, and nothing of it changes.
+
+- **When it runs:** `jess-restore-test.timer`, on the 1st of each month at 05:00, within an hour, or at the next boot if the server was off; or by hand. The installer and each `jess update` write its units. It holds the updater's lock while it runs, so an update waits for the next night; it waits up to an hour for one under way.
+- **In order:**
+  1. `secrets-fetch` brings the newest full backup and the changes after it to `updates/restore-test/`. The newest vault snapshot in the bucket must open with this server's key; it never leaves that container.
+  2. `postgres-restore-test` restores the database, by the same [restore.sh](../../deploy/postgres/restore.sh) as going back, without a network, a password or the backups on this server. It must have read into the last change in the bucket: recovery alone stops at a missing or damaged one without an error. Then it reads every table whole, so every page's checksum is verified, and counts its rows.
+  3. The counts are compared with the database in use, which has changed since: each table must have at least the rows that nothing wrote since the backup. After going back to a time, until a full backup of the new timeline is in the bucket, there is nothing to compare, and only the restore counts.
+- **It leaves nothing:** its containers, found by their Compose labels, and its folder are removed before and after, whatever came of it. What a killed one left goes at the next run of `jess update`, which also runs at every boot.
+- **The result** waits in `updates/restore-test.json` until [Jess has it](backend.md#the-restore-test), sent again at each run of `jess update`.
+- **Exit codes:** `0` when it passed, or no bucket is set up; `1` when it failed; `75` when it couldn't be made now (Jess doesn't answer, an update isn't finished), which says nothing of the backups: Jess isn't told, and systemd tries again an hour later.
+- **It needs** free disk space for twice the database, plus 2 GB: too little fails it.
+- **Tests:** `host/tests/test_restore_test.py`, on a fake server. CI's `install` job does it for real: it passes, fails while the bucket gives other bytes for the changes, passes again, and leaves no container, volume or file.
 
 ## Cleanup
 

@@ -151,7 +151,6 @@ Everything of the last 7 nights, on the server's own disk (tech §2.8, D63), in 
 - **In development** there are none: `backups` is set in `jess/config/config.prod.yaml` only.
 - **Tests:** `tests/test_backups.py` (the 7 nights, a snapshot while values are written, a night whose parts fail, the routine turning itself on), and CI's `stack` job for wal-g itself ([stack](stack.md)).
 - **Which release made them:** `backups/release.json`, written by the host tools at each install and update, before the release starts, and again after a rollback: the version, Jess's address and since when. It goes to the bucket with the rest, for `jess restore`.
-- **Not yet:** the monthly restore test, so Settings, Backups has no Last test (M3).
 
 ## Going back to a time
 
@@ -165,7 +164,17 @@ You pick a time in Settings, Backups and confirm it with your passkey (tech §2.
 
 ## Bringing backups back
 
-`python -m jess secrets fetch` (`jess_secrets/fetch.py`), in the one-shot `secrets-fetch`, reads from the bucket what the host tools ask for as JSON on its standard input: the full backup before a moment and the changes after it, with the vault's bucket; or, with a recovery kit, the newest of everything, the vault checked against the kit's key. Full backups go by when they ended, which the last file of each says, never by when they reached the bucket: a first copy sends many in the same second. It only reads the bucket. `tests/test_fetch.py`.
+`python -m jess secrets fetch` (`jess_secrets/fetch.py`), in the one-shot `secrets-fetch`, reads from the bucket what the host tools ask for as JSON on its standard input: the full backup before a moment and the changes after it, with the vault's bucket; or, with a recovery kit, the newest of everything, the vault checked against the kit's key; or, for the [restore test](#the-restore-test), the newest full backup and the changes after it, once the newest vault in the bucket opened with this server's key, in the container's memory. Full backups go by when they ended, which the last file of each says, never by when they reached the bucket: a first copy sends many in the same second. It only reads the bucket. `tests/test_fetch.py`.
+
+## The restore test
+
+Every month the server restores your bucket's last backup, checks it and throws it away (tech §2.8, D64). The [host tools](updater.md#the-restore-test) do it; Jess hears what came of it.
+
+- **The result** comes on the admin API, `POST /admin/restore-tests/results` (`passed`, or `failed` with why), and is recorded once, by its id: one entry in Activity and a row of `restore_tests` (migration 0024) (`jess/commands/backups/restore_test.py`).
+- **A failed test raises one card,** `backups.restore_test`, under Today, asked again at each failure. See your backups opens Settings and leaves it open; Leave it closes it until the next failure; a test that passes closes it. Beside it: since when it fails, and why, behind Show work.
+- **Settings:** `GET /api/backups` gives `last_test`, its outcome and when.
+- **Tests:** `tests/test_restore_test.py`, `tests/test_fetch.py`, and the [host tools' own](updater.md#the-restore-test).
+- **Not yet:** a push notification for the card (M11).
 
 ## The copy in your bucket
 

@@ -82,6 +82,47 @@ it("shows what a failed backup means, and Replace the key opens the setup withou
   expect(state.posted).toEqual([]);
 });
 
+it("says why a restore test failed, and See your backups opens them without closing the card", async () => {
+  const failed = card(
+    "tested",
+    {
+      template: "choose",
+      title: "I can't restore the backup in your bucket",
+      line: "If the server were lost now, your bucket might not bring everything back.",
+      options: [
+        { key: "see_backups", label: "See your backups", suggested: false },
+        { key: "leave", label: "Leave it until the next test", suggested: false },
+      ],
+    },
+    {
+      kind: "backups.restore_test",
+      matter_key: "backups.restore_test",
+      beside: {
+        kind: "failure",
+        since: "2026-12-01T05:00:00Z",
+        tries: 1,
+        last_at: "2026-12-01T05:00:00Z",
+        next_at: null,
+        last_worked_at: null,
+        work: "a change is missing",
+      },
+    },
+  );
+  const { state } = fakeJess([failed], {
+    "GET /api/backups": () => Response.json(backups({ bucket: bucket() })),
+  });
+  const { router } = renderAt("/inbox");
+
+  const aside = await screen.findByRole("complementary");
+  expect(aside).toHaveTextContent(/Next tryOn the 1st of the month/);
+  expect(within(aside).getByText("a change is missing")).toBeInTheDocument();
+  tap(/See your backups/);
+  await waitFor(() => {
+    expect(router.state.location.href).toBe("/settings/backups");
+  });
+  expect(state.posted).toEqual([]);
+});
+
 it("asks before deleting old backups, and Change it asks Jess to keep more", async () => {
   let sent: unknown;
   const { state } = fakeJess([OLD], {

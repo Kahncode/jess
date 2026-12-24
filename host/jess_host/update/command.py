@@ -13,6 +13,8 @@ from jess_host.go_back import unit
 from jess_host.install import layout, release_note
 from jess_host.install.actions import apply_all
 from jess_host.install.machine import InstallError
+from jess_host.restore_test import command as restore_test
+from jess_host.restore_test import unit as restore_test_unit
 from jess_host.update import timer
 from jess_host.update.context import Context, updates_folder
 from jess_host.update.flow import How, update
@@ -58,6 +60,7 @@ def run_update(root: Path, *, retry_rollback: bool, out: TextIO, how: How = How.
             instance.journal("Another update is running: this one does nothing", error=True)
             return 1
         _schedule(instance)
+        restore_test.tidy(instance)
         context = Context.open(instance, store(instance))
         try:
             if context.state.phase is Phase.IDLE and not going_back.recovered(instance, context):
@@ -86,9 +89,10 @@ def _schedule(instance: SystemInstance) -> None:
     every = layout.env_values(instance.machine, instance.root).get(timer.SETTING)
     try:
         apply_all(unit.actions(instance.machine, instance.root), instance.machine, instance.journal)
+        apply_all(restore_test_unit.actions(instance.machine, instance.root), instance.machine, instance.journal)
         apply_all(timer.actions(instance.machine, instance.root, every), instance.machine, instance.journal)
     except InstallError as error:
-        instance.journal(f"The updater's timer is unchanged: {error}", error=True)
+        instance.journal(f"The timers are unchanged: {error}", error=True)
 
 
 def run_status(root: Path, out: TextIO) -> int:

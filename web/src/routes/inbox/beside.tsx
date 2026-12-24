@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { ShowWork } from "@/components/chat";
 import { Line, Lines } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
-import { type Card, isBackupFailure } from "@/routes/inbox/data";
+import { type Card, isBackupFailure, isRestoreTest } from "@/routes/inbox/data";
 import { length } from "@/routes/projects/words";
 import { besideOf, type BesideOf, timeOrWhen } from "@/routes/inbox/time-words";
 import { backupsQuery, everyText } from "@/routes/settings/backups-data";
@@ -103,20 +103,25 @@ function Failure({
   beside,
   format,
   backups,
+  comes,
 }: {
   beside: BesideOf<"failure">;
   format: Formatter;
   /** It is the backups' copy to the bucket: how often, in words. */
   backups: string | undefined;
+  /** When it is tried again, in words, when Jess has no time for it: the server does it. */
+  comes: string | undefined;
 }) {
   const next = beside.next_at
     ? `${timeOrWhen(format, beside.next_at)}, then ${backups ?? "at each time it is due"}`
-    : "It has no next time";
+    : (comes ?? "It has no next time");
   const last: [string, string][] =
     backups && beside.last_worked_at
       ? [["Last one there", format.when(beside.last_worked_at)]]
       : [];
-  const tried = `${String(beside.tries)} times, last at ${timeOrWhen(format, beside.last_at)}`;
+  const lastAt = timeOrWhen(format, beside.last_at);
+  const tried =
+    beside.tries === 1 ? `Once, ${lastAt}` : `${String(beside.tries)} times, last at ${lastAt}`;
   return (
     <>
       <Part title="What happened">
@@ -149,7 +154,12 @@ export function TimeAside({ card }: { card: Card }) {
       {reminder && <Reminder beside={reminder} format={format} />}
       {missed && <Missed beside={missed} format={format} />}
       {failure && (
-        <Failure beside={failure} format={format} backups={ofBackups ? every : undefined} />
+        <Failure
+          beside={failure}
+          format={format}
+          backups={ofBackups ? every : undefined}
+          comes={isRestoreTest(card) ? "On the 1st of the month" : undefined}
+        />
       )}
     </aside>
   );

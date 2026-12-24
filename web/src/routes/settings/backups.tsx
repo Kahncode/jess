@@ -15,6 +15,7 @@ import {
   type Bucket,
   BUCKET_SETUP,
   inBucketText,
+  lastTestText,
   onServerText,
 } from "@/routes/settings/backups-data";
 import { BucketSetup } from "@/routes/settings/backups-setup";
@@ -29,7 +30,7 @@ import { settingsQuery } from "@/shell/queries";
 function Latest({ backups }: { backups: Backups }) {
   const format = useFormat();
   const { data: settings } = useQuery(settingsQuery);
-  const { bucket } = backups;
+  const { bucket, last_test } = backups;
   return (
     <Section title="Latest backups" about="Nothing is sent when nothing changed.">
       <dl className="facts">
@@ -49,6 +50,12 @@ function Latest({ backups }: { backups: Backups }) {
                 </>
               )}
             </dd>
+          </>
+        )}
+        {(bucket ?? last_test) && (
+          <>
+            <dt>Last test</dt>
+            <dd>{lastTestText(format, last_test)}</dd>
           </>
         )}
       </dl>

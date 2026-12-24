@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.going_back import GoingBackView, read_going_back
+from jess.commands.backups.restore_test import RestoreTestView, last_restore_test
 from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
 from jess.db.user import require_user
@@ -30,6 +31,8 @@ class BackupsView(BaseModel):
     vault_answers: bool
     off_site_every_minutes: int
     going_back: GoingBackView
+    # The last time your bucket's backup was restored as a test; None: not yet
+    last_test: RestoreTestView | None
 
 
 @dataclass(frozen=True)
@@ -66,6 +69,7 @@ async def read_backups(session: AsyncSession, settings: BackupsSettings, secrets
         vault_answers=answers,
         off_site_every_minutes=settings.off_site_every_minutes,
         going_back=await read_going_back(session, _earliest(full.values(), bucket)),
+        last_test=await last_restore_test(session),
     )
 
 

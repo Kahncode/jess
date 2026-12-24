@@ -23,6 +23,7 @@ export function backups(more: Partial<Schemas["BackupsView"]> = {}): Schemas["Ba
     bucket: null,
     heartbeat: null,
     going_back: { earliest: null, last: null, undo: null },
+    last_test: null,
     vault_answers: true,
     off_site_every_minutes: 60,
     ...more,

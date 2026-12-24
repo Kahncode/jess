@@ -119,6 +119,17 @@ def go_back(client: Client, address: str, state: Path, at: str | None) -> None:
         raise ValueError(last["reason"])
 
 
+def restore_tested(client: Client, outcome: str) -> None:
+    """The last restore test had that outcome, and the Inbox has its card only when it failed."""
+    last = client.get("/api/backups").raise_for_status().json()["last_test"]
+    groups = client.get("/api/decisions").raise_for_status().json().values()
+    cards = [card for group in groups for card in group if card["kind"] == "backups.restore_test"]
+    print(f"Restore test: {last}, {len(cards)} card(s)")
+    if (last or {}).get("outcome") != outcome or len(cards) != (outcome == "failed"):
+        msg = f"not a restore test that {outcome}"
+        raise ValueError(msg)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--api", default="http://127.0.0.1:8080")
@@ -135,6 +146,9 @@ def main(argv: list[str] | None = None) -> int:
     going_back = commands.add_parser("go-back")
     going_back.add_argument("state", type=Path)
     going_back.add_argument("at")
+    tested = commands.add_parser("restore-tested")
+    tested.add_argument("state", type=Path)
+    tested.add_argument("outcome", choices=("passed", "failed"))
     for name in ("undo", "nightly", "copy"):
         commands.add_parser(name).add_argument("state", type=Path)
     args = parser.parse_args(argv)
@@ -150,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
                 run_now(client, args.address, "backups.nightly")
             elif args.command == "copy":
                 copy(client, args.address)
+            elif args.command == "restore-tested":
+                restore_tested(client, args.outcome)
             elif args.command in {"go-back", "undo"}:
                 go_back(client, args.address, args.state, getattr(args, "at", None))
         except Exception as error:  # noqa: BLE001 - any failure is the job's failure, said once

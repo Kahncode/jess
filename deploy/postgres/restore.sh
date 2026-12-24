@@ -59,14 +59,17 @@ if [ "${TEST:-}" = yes ]; then
         echo "the database's changes stop before the last one, $last: one is missing or damaged" >&2
         exit 1
     fi
-    # `next` is the first transaction the backup knows nothing of. Counted from the tables themselves, not their
-    # indexes, so every page is read and its checksum verified
+    # `next`: every transaction before it is whole in the backup. The first of the last thousand that isn't, which was
+    # still running then or was given up, or else the first one after the backup. The rows are counted from the tables
+    # themselves, not their indexes, so every page is read and its checksum verified
     psql --no-psqlrc --quiet --host /tmp --username postgres --dbname jess --tuples-only --no-align \
         --set ON_ERROR_STOP=1 --set VERBOSITY=terse <<'SQL'
 SET enable_indexscan = off;
 SET enable_indexonlyscan = off;
 SET enable_bitmapscan = off;
-SELECT 'next', pg_snapshot_xmax(pg_current_snapshot())::xid;
+SELECT 'next', coalesce(min(each) FILTER (WHERE pg_xact_status(each::text::xid8) = 'aborted'), max(each) + 1)::text::xid8::xid
+FROM (SELECT pg_snapshot_xmax(pg_current_snapshot())::text::bigint AS ended) AS backup,
+    generate_series(greatest(ended - 1000, 3), ended - 1) AS each;
 SELECT format('SELECT %L, count(*) FROM public.%I', relname, relname) FROM pg_class
 WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY relname \gexec
 SQL
