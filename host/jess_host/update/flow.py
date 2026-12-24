@@ -122,6 +122,7 @@ def _after_rollback_failed(context: Context, *, retry_rollback: bool) -> int | N
 
 def self_check(context: Context, current: Release) -> list[str] | None:
     """The self-check's failures now: after an update, only a failure not among them counts (tech §1.10)."""
+    context.instance.journal("Running the security self-check")
     try:
         results = context.instance.doctor(current.version)
     except UpdateError as error:
@@ -141,6 +142,7 @@ def install_newer(context: Context, current: Release, baseline: list[str], how: 
     mode = Mode.AUTO if how is How.BY_HAND else asking.mode(context)
     if mode is None:
         return 1
+    context.instance.journal("Looking for a newer release")
     try:
         version = _newer(context, current, skip=how is not How.BY_HAND)
     except (UpdateError, ValueError) as error:
@@ -175,6 +177,7 @@ def _newer(context: Context, current: Release, *, skip: bool) -> str | None:
 def _verified(context: Context, current: Release, version: str) -> Release | None:
     """The release pulled, by digest, once its signature is checked: only then is it offered or installed (D41)."""
     instance = context.instance
+    instance.journal(f"Downloading Jess {version} and checking its signature")
     try:
         check_disk(instance.disk())
         target = instance.pull(current.repository, version)
@@ -201,6 +204,7 @@ def _not_installed(context: Context, current: Release, version: str, reason: str
 def _install(context: Context, current: Release, target: Release, baseline: list[str], notes: str) -> int:
     instance, state = context.instance, context.state
     instance.journal(f"Installing Jess {target.version}, from {current.version}")
+    instance.journal(f"Preparing {target.version}'s files and host tools")
     try:
         instance.stage(target)
     except UpdateError as error:
@@ -208,11 +212,13 @@ def _install(context: Context, current: Release, target: Release, baseline: list
         return 1
     state.attempt = Attempt(current, target, timestamp(instance.now()), baseline, notes=notes)
     context.enter(Phase.PAUSING)
+    instance.journal("Pausing Jess")
     try:
         interrupted = pause(instance)
         if interrupted:
             context.record(Kind.INFO, f"{interrupted} job(s) still running after the drain's timeout were interrupted")
         context.enter(Phase.SNAPSHOT)
+        instance.journal("Taking a snapshot")
         take(context)
     except UpdateError as error:
         return give_up(context, str(error))
