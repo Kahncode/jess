@@ -13,6 +13,8 @@ test("you answer a card, and it stays answered", async ({ jess }, { project }) =
 
   await expect(jess.getByRole("status").getByRole("button", { name: "Undo" })).toBeVisible();
   await jess.reload();
-  await expect(jess.getByRole("heading", { name: "Save your recovery kit" })).toBeVisible();
+  // The Inbox as Jess has it now: empty, or on another card, as the worker raises its own when it gets to them
+  const read = jess.getByText("Nothing needs you.").or(jess.locator(".inbox-item"));
+  await expect(read).toBeVisible();
   await expect(jess.getByText(question)).toHaveCount(0);
 });
