@@ -16,7 +16,7 @@ The production Compose file and the first version of `jess doctor --security`. T
 | `worker` | the job worker | `JESS_UID:JESS_GID` |
 | `secrets-key` | `python -m jess secrets create-key`, once per start: writes the vault's master key on the first start only ([backend](backend.md#secrets)) | `JESS_UID:JESS_GID` |
 | `secrets-rotate` | `python -m jess secrets rotate-key`, only when `jess rotate-key` runs it (its Compose profile): a new master key; `jess new-vault` runs it with `secrets new-vault` ([backend](backend.md#secrets)) | `JESS_UID:JESS_GID` |
-| `secrets` | the vault, secure fields, the broker and the [backups' copy to your bucket](backend.md#the-copy-in-your-bucket), on the `secrets` network at `http://secrets:8082` ([backend](backend.md#secrets)) | `JESS_UID:JESS_GID` |
+| `secrets` | the vault, secure fields, the broker, the [backups' copy to your bucket](backend.md#the-copy-in-your-bucket) and the [heartbeat's pings](backend.md#the-outside-heartbeat), on the `secrets` network at `http://secrets:8082` ([backend](backend.md#secrets)) | `JESS_UID:JESS_GID` |
 
 - The API and the worker start only once `migrate` exited successfully; a failed migration leaves them stopped. `secrets` starts once `secrets-key` did; the API and the worker don't wait for it, so Jess starts without its secrets.
 - Every service has CPU and memory limits, a health check (for the one-shots `migrate`, `secrets-key`, `secrets-rotate` and `wal-g`, their exit code; `backups` has none, so a failed backup never rolls an update back) and logs capped at 3 × 10 MB. The jess containers have a read-only file system with `/tmp` in memory, no capabilities and `no-new-privileges`.

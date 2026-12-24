@@ -128,17 +128,20 @@ it("brings each lost key back with its new value and a test call, and says why o
   ]);
 });
 
-it("brings the bucket's key back through its setup, which tests the bucket", async () => {
-  const lost = { missing_since: "2026-12-20T08:00:00Z", kind: "bucket_key" as const };
-  fakeSettings({ secrets: [{ ...secret("b", "Backup bucket key"), ...lost }] });
+it.each([
+  ["bucket_key", "bucket"],
+  ["heartbeat_url", "heartbeat"],
+] as const)("brings a %s back through its setup, which tests it", async (kind, setup) => {
+  const lost = { missing_since: "2026-12-20T08:00:00Z", kind };
+  fakeSettings({ secrets: [{ ...secret("b", "What was lost"), ...lost }] });
   const { router } = renderAt("/settings/connections");
 
   fireEvent.click(await screen.findByRole("button", { name: /^Enter the key/ }));
 
   await waitFor(() => {
-    expect(router.state.location.href).toBe("/settings/backups?open=bucket");
+    expect(router.state.location.href).toBe(`/settings/backups?open=${setup}`);
   });
-  expect(screen.queryByLabelText("New Backup bucket key")).toBeNull();
+  expect(screen.queryByLabelText("New What was lost")).toBeNull();
 });
 
 it("asks for no key while the old vault is there, and says how to start again without it", async () => {

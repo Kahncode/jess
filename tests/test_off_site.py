@@ -237,11 +237,12 @@ async def test_a_bucket_is_set_up_then_copied_to_by_itself(
 
 
 async def test_no_other_field_takes_a_bucket(jess: Jess, user_id: UUID) -> None:
-    """A bucket saved without its test would pass by default."""
-    new = details("backups", Kind.BUCKET_KEY).model_dump(mode="json")
+    """A bucket, or the heartbeat's addresses, saved without its test would pass by default."""
+    tested = (details("backups", Kind.BUCKET_KEY), details("heartbeat", Kind.HEARTBEAT_URL))
+    new = [("/api/secrets/fields", each.model_dump(mode="json")) for each in tested]
     saved = (await jess.set_up()).json()["id"]
 
-    for path, body in (("/api/secrets/fields", new), (f"/api/secrets/{saved}/fields", {})):
+    for path, body in (*new, (f"/api/secrets/{saved}/fields", {})):
         refused = await jess.api.post(path, headers=write_headers(), json=body)
         assert (refused.status_code, refused.json()["error"]) == (422, "invalid_value")
     assert jess.server.vault.ids(user_id, Kind.BUCKET_KEY) == [UUID(saved)]

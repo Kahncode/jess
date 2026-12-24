@@ -2,5 +2,6 @@
 
 import { BUCKET_GUIDES } from "@/guides/bucket";
 import type { Guide } from "@/guides/guide";
+import { heartbeatGuide } from "@/guides/heartbeat";
 
-export const GUIDES: readonly Guide[] = [...BUCKET_GUIDES];
+export const GUIDES: readonly Guide[] = [...BUCKET_GUIDES, heartbeatGuide(60)];

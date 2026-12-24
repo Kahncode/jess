@@ -3,7 +3,7 @@ The service `jess` calls on the `secrets` network. A value goes in through a sec
 
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
 vault's nightly snapshot, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
-(`cleanup`), and checks the recovery kit's code.
+(`cleanup`), pings the heartbeat service (`heartbeat`), and checks the recovery kit's code.
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -44,12 +44,14 @@ from jess_secrets.errors import (
     VaultError,
     WrongConnectionError,
 )
-from jess_secrets.fields import FieldClosedError, Fields, NewBucket, NewSecret, NewValue
+from jess_secrets.fields import FieldClosedError, Fields, NewSecret, NewSetup, NewValue
+from jess_secrets.heartbeat import HeartbeatRefusedError, Heartbeats
 from jess_secrets.kit import WrongCodeError
 from jess_secrets.off_site import OffSite
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
+from shared.heartbeat_contract import HeartbeatView, Sign
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     BucketView,
@@ -59,11 +61,12 @@ from shared.secrets_contract import (
     ForwardRequest,
     ForwardResponse,
     Held,
+    Kind,
     OldBackups,
-    OpenBucket,
     OpenedField,
     OpenField,
     OpenReplacement,
+    OpenSetup,
     RecoveryKit,
     Saved,
     SecretEvent,
@@ -98,7 +101,9 @@ class Health(BaseModel):
 def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.AsyncClient | None = None) -> FastAPI:
     """The service. `backups`: the local ones. `client` is what sends outside: tests give their own."""
     client = client or new_client()
-    off_site, cleaner = OffSite(vault, client, backups), Cleaner(vault, client)
+    heartbeats = Heartbeats(vault, client)
+    off_site = OffSite(vault, client, backups, copied=heartbeats.after_copy)
+    cleaner = Cleaner(vault, client)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -110,9 +115,10 @@ def create_app(vault: Vault, token: SecretStr, backups: Path, client: httpx2.Asy
     app = FastAPI(title="Jess secrets", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     _add_routes(app, vault)
     _add_backups(app, vault, backups / "vault")
-    _add_field_routes(app, Fields(vault), client)
+    _add_field_routes(app, Fields(vault), client, heartbeats)
     _add_bucket(app, off_site)
     _add_cleanup(app, cleaner)
+    _add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
     _add_broker(app, Broker(vault, client))
     _add_errors(app)
@@ -197,7 +203,19 @@ def _add_cleanup(app: FastAPI, cleaner: Cleaner) -> None:
         return await cleaner.delete(body)
 
 
-def _add_field_routes(app: FastAPI, fields: Fields, client: httpx2.AsyncClient) -> None:
+def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:
+    @app.get("/heartbeat")
+    async def heartbeat(user: UUID) -> HeartbeatView:
+        """When each sign last arrived, never the addresses."""
+        return await heartbeats.view(user)
+
+    @app.post("/heartbeat/alive", status_code=status.HTTP_204_NO_CONTENT)
+    async def alive(user: UUID) -> None:
+        """The worker's checks pass: say that Jess is running. The other sign is sent by the copy alone."""
+        await heartbeats.send(user, Sign.ALIVE)
+
+
+def _add_field_routes(app: FastAPI, fields: Fields, client: httpx2.AsyncClient, heartbeats: Heartbeats) -> None:
     @app.post("/fields", status_code=status.HTTP_201_CREATED)
     async def open_field(body: OpenField) -> OpenedField:
         return fields.open(NewSecret(body.user, body.secret, body.id))
@@ -207,8 +225,12 @@ def _add_field_routes(app: FastAPI, fields: Fields, client: httpx2.AsyncClient) 
         return fields.open(NewValue(body.user, secret_id, body.expires_at))
 
     @app.post("/bucket/fields", status_code=status.HTTP_201_CREATED)
-    async def open_bucket(body: OpenBucket) -> OpenedField:
-        return fields.open(NewBucket(body.user, body.id))
+    async def open_bucket(body: OpenSetup) -> OpenedField:
+        return fields.open(NewSetup(body.user, Kind.BUCKET_KEY, body.id))
+
+    @app.post("/heartbeat/fields", status_code=status.HTTP_201_CREATED)
+    async def open_heartbeat(body: OpenSetup) -> OpenedField:
+        return fields.open(NewSetup(body.user, Kind.HEARTBEAT_URL, body.id))
 
     @app.post("/fields/{token}")
     async def save(token: str, request: Request) -> Saved:
@@ -219,9 +241,11 @@ def _add_field_routes(app: FastAPI, fields: Fields, client: httpx2.AsyncClient) 
             if len(content) > MAX_VALUE_BYTES:
                 raise InvalidValueError
         purpose, value = await run_in_threadpool(fields.take, token, bytes(content))
-        if isinstance(purpose, NewBucket):
-            return Saved(id=await save_bucket(fields.vault, client, purpose.user, value, purpose.secret_id))
-        return Saved(id=await run_in_threadpool(fields.save, purpose, value))
+        if not isinstance(purpose, NewSetup):
+            return Saved(id=await run_in_threadpool(fields.save, purpose, value))
+        if purpose.kind is Kind.HEARTBEAT_URL:
+            return Saved(id=await heartbeats.save(purpose.user, value, purpose.secret_id))
+        return Saved(id=await save_bucket(fields.vault, client, purpose.user, value, purpose.secret_id))
 
 
 def _add_kit_routes(app: FastAPI, vault: Vault) -> None:
@@ -257,11 +281,11 @@ def _add_errors(app: FastAPI) -> None:
         )
 
     @app.exception_handler(BucketRefusedError)
-    async def _bucket_refused(_request: Request, error: BucketRefusedError) -> JSONResponse:
+    @app.exception_handler(HeartbeatRefusedError)
+    async def _test_failed(_request: Request, error: BucketRefusedError | HeartbeatRefusedError) -> JSONResponse:
+        name = "bucket_refused" if isinstance(error, BucketRefusedError) else "heartbeat_refused"
         test = error.test.model_dump(mode="json")
-        return JSONResponse(
-            {"error": "bucket_refused", "test": test}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT
-        )
+        return JSONResponse({"error": name, "test": test}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     @app.exception_handler(VaultError)
     async def _refused(_request: Request, error: VaultError) -> JSONResponse:

@@ -20,6 +20,8 @@ export interface Jess {
   secrets: Schemas["SecretView"][];
   /** What the next tests of a bucket find; none left: it passes. */
   tests: Schemas["BucketTest"][];
+  /** What the next test signs of the heartbeat find; none left: both arrive. */
+  signs: Schemas["HeartbeatTest"][];
   writes: [string, unknown][];
 }
 
@@ -105,6 +107,24 @@ function bucketAnswers(jess: Jess): Record<string, Answer> {
   };
 }
 
+/** The heartbeat's secure field: its two addresses are saved once a test sign reached each. */
+function heartbeatAnswers(jess: Jess): Record<string, Answer> {
+  return {
+    "POST /api/backups/heartbeat/fields": () =>
+      Response.json({ path: "/api/secure-fields/heartbeat", seconds: 600 }),
+    "POST /api/secure-fields/heartbeat": (_, sent) => {
+      jess.writes.push(["POST /api/secure-fields/heartbeat", sent.body]);
+      const test = jess.signs.shift();
+      if (test)
+        return Response.json({ error: "heartbeat_refused", detail: "", test }, { status: 422 });
+      const at = new Date().toISOString();
+      const heartbeat = { secret_id: "h", alive_at: at, backups_at: at };
+      jess.backups = { ...jess.backups, heartbeat };
+      return Response.json({ ...secret("h", "Heartbeat addresses"), kind: "heartbeat_url" });
+    },
+  };
+}
+
 export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
   const jess: Jess = {
     signedIn: true,
@@ -116,6 +136,7 @@ export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
     backups: backups(),
     secrets: [],
     tests: [],
+    signs: [],
     writes: [],
     ...held,
   };
@@ -139,6 +160,7 @@ export function fakeOnboarding(held: Partial<Jess> = {}): Jess {
     "GET /api/backups": () => Response.json(jess.backups),
     "GET /api/secrets": () => Response.json(jess.secrets),
     ...bucketAnswers(jess),
+    ...heartbeatAnswers(jess),
     "GET /api/settings": () => Response.json(jess.settings),
     "GET /api/spaces": () => Response.json(jess.spaces),
     "GET /api/labels": () => Response.json(jess.labels),

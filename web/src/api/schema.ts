@@ -273,6 +273,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/heartbeat/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Heartbeat Field
+         * @description Open a secure field for the heartbeat's two ping addresses, as one JSON value (`Heartbeat`).
+         *
+         *     Each gets a test ping before they are saved, in place of those there were: one that doesn't arrive answers
+         *     `heartbeat_refused`, with the `test`. Those the vault lost come back this way.
+         */
+        post: operations["open_heartbeat_field_api_backups_heartbeat_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions": {
         parameters: {
             query?: never;
@@ -1739,6 +1762,7 @@ export interface components {
         /** BackupsView */
         BackupsView: {
             bucket: components["schemas"]["BucketView"] | null;
+            heartbeat: components["schemas"]["HeartbeatView"] | null;
             /** Off Site Every Minutes */
             off_site_every_minutes: number;
             /** On Server At */
@@ -2284,6 +2308,43 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HeartbeatRefused
+         * @description A test ping to the addresses typed into their field didn't arrive: which one, and why. Neither was saved.
+         */
+        HeartbeatRefused: {
+            /** Detail */
+            detail: string;
+            /**
+             * Error
+             * @constant
+             */
+            error: "heartbeat_refused";
+            test: components["schemas"]["HeartbeatTest"];
+        };
+        /**
+         * HeartbeatTest
+         * @description The test ping to each address, None once it arrived. They are saved once both did, and never otherwise.
+         */
+        HeartbeatTest: {
+            alive: components["schemas"]["PingProblem"] | null;
+            backups: components["schemas"]["PingProblem"] | null;
+        };
+        /**
+         * HeartbeatView
+         * @description When each sign last arrived, never where it goes.
+         */
+        HeartbeatView: {
+            /** Alive At */
+            alive_at: string | null;
+            /** Backups At */
+            backups_at: string | null;
+            /**
+             * Secret Id
+             * Format: uuid
+             */
+            secret_id: string;
         };
         /**
          * HistoryEntry
@@ -3087,6 +3148,12 @@ export interface components {
             until: string | null;
         };
         Payload: components["schemas"]["ChoosePayload"] | components["schemas"]["ApprovePayload"] | components["schemas"]["ConfirmPayload"] | components["schemas"]["FillInPayload"];
+        /**
+         * PingProblem
+         * @description What the setup's test ping found wrong with an address. The app's guide names the step that fixes each.
+         * @enum {string}
+         */
+        PingProblem: "no_answer" | "no_check" | "same";
         /**
          * Preset
          * @enum {string}
@@ -4479,6 +4546,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_heartbeat_field_api_backups_heartbeat_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */
@@ -6790,13 +6884,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Refused: `bucket_refused`, or `invalid_value`, with no test */
+            /** @description Refused: `bucket_refused`, `heartbeat_refused`, or `invalid_value`, with no test */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BucketRefused"];
+                    "application/json": components["schemas"]["BucketRefused"] | components["schemas"]["HeartbeatRefused"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */

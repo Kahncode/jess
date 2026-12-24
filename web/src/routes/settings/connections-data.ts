@@ -2,6 +2,7 @@
 
 import { api, dataOf, type Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
+import { BUCKET_SETUP, HEARTBEAT_SETUP } from "@/routes/settings/backups-data";
 import { inSentence } from "@/routes/settings/device-names";
 import { liveQuery } from "@/shell/live";
 
@@ -25,6 +26,12 @@ export const vaultQuery = liveQuery({
 /** The vault lost it, and its new value isn't tried yet: what needs it waits. */
 export function isWaiting(secret: Secret): boolean {
   return secret.missing_since !== null && secret.back_at === null;
+}
+
+/** Where a secret tested before it is saved gets its new value: its own setup. Undefined for any other. */
+export function setupOf(secret: Secret): string | undefined {
+  if (secret.kind === "bucket_key") return BUCKET_SETUP;
+  return secret.kind === "heartbeat_url" ? HEARTBEAT_SETUP : undefined;
 }
 
 /** Why a change of a secret was refused. */

@@ -12,13 +12,13 @@ import { ConfirmDialog } from "@/components/confirm";
 import { SecretInput } from "@/components/field";
 import { Icon } from "@/components/icon";
 import { saveValue } from "@/lib/secure-field";
-import { BUCKET_SETUP } from "@/routes/settings/backups-data";
 import {
   factsOf,
   isWaiting,
   REFUSED,
   type Secret,
   secretsQuery,
+  setupOf,
 } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
 import { Said } from "@/routes/settings/parts";
@@ -122,8 +122,7 @@ function SecretPane({
 }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
-  // A bucket is tested before it is saved: its setup takes the new key
-  const isBucket = secret.kind === "bucket_key";
+  const setup = setupOf(secret);
   const close = () => {
     onReplacing(false);
   };
@@ -135,14 +134,14 @@ function SecretPane({
     <section aria-label={secret.name}>
       <SecretHead
         secret={secret}
-        replacing={replacing && !isBucket}
+        replacing={replacing && !setup}
         onReplace={() => {
-          if (isBucket) void router.navigate({ href: BUCKET_SETUP });
+          if (setup) void router.navigate({ href: setup });
           else onReplacing(true);
         }}
         onDelete={askToDelete(true)}
       />
-      {replacing && !isBucket && (
+      {replacing && !setup && (
         <SecretInput
           label={`New ${secret.name}`}
           hint={`Goes straight to your vault. I never see it. To get a new one: ${secret.get_again}`}

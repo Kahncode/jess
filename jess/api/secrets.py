@@ -30,6 +30,7 @@ from jess.commands.secrets.recording import record_secret_events
 from jess.db.database import Database
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user
+from shared.heartbeat_contract import HeartbeatTest
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     VALUE_MEDIA_TYPE,
@@ -85,12 +86,22 @@ class BucketRefused(BaseModel):
     test: BucketTest
 
 
-_BUCKET_REFUSED: dict[int | str, dict[str, Any]] = {
+class HeartbeatRefused(BaseModel):
+    """A test ping to the addresses typed into their field didn't arrive: which one, and why. Neither was saved."""
+
+    error: Literal["heartbeat_refused"]
+    detail: str
+    test: HeartbeatTest
+
+
+_TEST_FAILED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.UNPROCESSABLE_CONTENT: {
-        "model": BucketRefused,
-        "description": "Refused: `bucket_refused`, or `invalid_value`, with no test",
+        "model": BucketRefused | HeartbeatRefused,
+        "description": "Refused: `bucket_refused`, `heartbeat_refused`, or `invalid_value`, with no test",
     }
 }
+# Tested before they are saved, so one that was lost is back at once
+_TESTED = frozenset({Kind.BUCKET_KEY, Kind.HEARTBEAT_URL})
 
 
 def _client(request: Request) -> SecretsClient:
@@ -159,7 +170,7 @@ async def delete_secret(request: Request, session: Session, secret_id: UUID) -> 
     return Written(change_set_id=None, value=None)
 
 
-@router.post(f"{_FIELDS}/{{token}}", responses=_REFUSED | _BUCKET_REFUSED, openapi_extra=_VALUE_BODY)
+@router.post(f"{_FIELDS}/{{token}}", responses=_REFUSED | _TEST_FAILED, openapi_extra=_VALUE_BODY)
 @relayed
 async def save_value(request: Request, token: Token) -> SecretView:
     """Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value."""
@@ -174,7 +185,7 @@ async def save_value(request: Request, token: Token) -> SecretView:
         secret_id = await client.save(token, content)
         await record_secret_events(session, client)
         secret = await read_secret(session, secret_id)
-        if secret.waiting and secret.kind is Kind.BUCKET_KEY:  # tested before it was saved, so it is back
+        if secret.waiting and secret.kind in _TESTED:
             return await try_secret(session, client, secret_id)
         return secret
 

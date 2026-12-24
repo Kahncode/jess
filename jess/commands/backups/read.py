@@ -1,6 +1,7 @@
-"""When the last backups were, here and in your bucket, and whether PostgreSQL still saves its changes (tech §2.8)."""
+"""When the last backups were, here and in your bucket, the heartbeat's signs, and whether PostgreSQL still saves its changes."""
 
 import asyncio
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
 from jess.db.user import require_user
 from jess.settings import BackupsSettings
 from shared.backups import last_full_backup
+from shared.heartbeat_contract import HeartbeatView
 from shared.secrets_contract import BucketView
 
 
@@ -22,6 +24,8 @@ class BackupsView(BaseModel):
     on_server_at: AwareDatetime | None
     # Your bucket, never its key; None: none is set up, or `vault_answers` is false
     bucket: BucketView | None
+    # The outside heartbeat's last signs (tech §1.15); None: none is set up, or `vault_answers` is false
+    heartbeat: HeartbeatView | None
     vault_answers: bool
     off_site_every_minutes: int
 
@@ -46,19 +50,26 @@ async def database_backups(session: AsyncSession, folder: Path) -> DatabaseBacku
 
 
 async def read_backups(session: AsyncSession, settings: BackupsSettings, secrets: SecretsClient) -> BackupsView:
-    bucket, answers = None, True
+    user, answers = await require_user(session), True
     try:
-        bucket = await secrets.bucket(await require_user(session))
-    except SecretNotFoundError:
-        pass
+        bucket = await _if_set_up(secrets.bucket(user))
+        heartbeat = await _if_set_up(secrets.heartbeat(user))
     except CommandError:
-        answers = False
+        bucket, heartbeat, answers = None, None, False
     return BackupsView(
         on_server_at=await _on_server_at(session, settings),
         bucket=bucket,
+        heartbeat=heartbeat,
         vault_answers=answers,
         off_site_every_minutes=settings.off_site_every_minutes,
     )
+
+
+async def _if_set_up[T](asked: Awaitable[T]) -> T | None:
+    try:
+        return await asked
+    except SecretNotFoundError:
+        return None
 
 
 async def _on_server_at(session: AsyncSession, settings: BackupsSettings) -> datetime | None:

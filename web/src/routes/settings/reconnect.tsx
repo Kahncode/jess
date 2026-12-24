@@ -12,12 +12,12 @@ import { Command } from "@/components/command";
 import { SecretInput } from "@/components/field";
 import { Dot, Line, Lines, Warning } from "@/components/surfaces";
 import { saveValue } from "@/lib/secure-field";
-import { BUCKET_SETUP } from "@/routes/settings/backups-data";
 import {
   isWaiting,
   REFUSED,
   type Secret,
   secretsQuery,
+  setupOf,
   vaultQuery,
 } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
@@ -77,10 +77,10 @@ function ToBringBack({ secret }: { secret: Secret }) {
   const { data: vault } = useQuery(vaultQuery);
   const { refused, bringBack } = useBringBack(secret);
   const signsIn = secret.kind === "oauth_token";
-  // A bucket is tested before it is saved: its setup takes the key, and brings it back
-  const isBucket = secret.kind === "bucket_key";
+  // Its setup tests it before it is saved, and so brings it back
+  const setup = setupOf(secret);
   const enter = () => {
-    if (isBucket && vault?.state !== "cannot_open") void router.navigate({ href: BUCKET_SETUP });
+    if (setup && vault?.state !== "cannot_open") void router.navigate({ href: setup });
     else setEntering(!entering);
   };
   return (
@@ -103,7 +103,7 @@ function ToBringBack({ secret }: { secret: Secret }) {
         }
       />
       {entering && vault?.state === "cannot_open" && <StartAgain />}
-      {entering && !isBucket && vault && vault.state !== "cannot_open" && (
+      {entering && !setup && vault && vault.state !== "cannot_open" && (
         <div className="pb-3">
           <SecretInput
             label={`New ${secret.name}`}

@@ -45,15 +45,19 @@ class NewValue:
 
 
 @dataclass(frozen=True)
-class NewBucket:
-    """The backup bucket: tested before it is saved (`jess_secrets.bucket`), so no other field takes one."""
+class NewSetup:
+    """The backup bucket or the heartbeat's addresses: tested before it is saved, so no other field takes one."""
 
     user: UUID
-    # The one its key had in a vault that was lost
+    kind: Kind
+    # The one it had in a vault that was lost
     secret_id: UUID | None = None
 
 
-type Purpose = NewSecret | NewValue | NewBucket
+type Purpose = NewSecret | NewValue | NewSetup
+
+# Each saved by its own setup, once it passed its test: `jess_secrets.bucket`, `jess_secrets.heartbeat`
+TESTED = frozenset({Kind.BUCKET_KEY, Kind.HEARTBEAT_URL})
 
 
 @dataclass(frozen=True)
@@ -78,7 +82,7 @@ class Fields:
         self.vault.check_open()
         if isinstance(purpose, NewValue):
             self.vault.check_owner(purpose.secret_id, purpose.user)
-        if self._is_a_bucket(purpose):
+        if self._skips_its_test(purpose):
             raise InvalidValueError
         now, token = self._clock(), secrets.token_urlsafe(32)
         with self._lock:
@@ -87,10 +91,10 @@ class Fields:
             self._open[_hashed(token)] = _Open(purpose, now + FIELD_SECONDS)
         return OpenedField(token=token, seconds=FIELD_SECONDS)
 
-    def _is_a_bucket(self, purpose: Purpose) -> bool:
+    def _skips_its_test(self, purpose: Purpose) -> bool:
         if isinstance(purpose, NewValue):
-            return purpose.secret_id in self.vault.ids(purpose.user, Kind.BUCKET_KEY)
-        return isinstance(purpose, NewSecret) and purpose.details.kind is Kind.BUCKET_KEY
+            return any(purpose.secret_id in self.vault.ids(purpose.user, kind) for kind in TESTED)
+        return isinstance(purpose, NewSecret) and purpose.details.kind in TESTED
 
     def take(self, token: str, content: bytes) -> tuple[Purpose, str]:
         """Close the field, and give what its value is for. What isn't text leaves it open."""
