@@ -125,7 +125,7 @@ async def fill_writes(session: AsyncSession, change_set_id: UUID) -> None:
     write = Noted(uuid.uuid7(), calendar, "block", None, content, None)
     # In a transaction of its own, which waits for no row of this one
     await journal.note(session, [write], at)
-    await journal.close_done(session, change_set_id, {write.id: "1"})
+    await journal.close_done(session, change_set_id, {write.id: "1"}, at)
 
 
 async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:

@@ -82,8 +82,11 @@ async def carry_out[T](
     try:
         for write, kept in ready:
             await _write(providers, write, kept, progress)
-        change_set_id, value = await finish()
-        await journal.close_done(session, change_set_id, {write.id: etag for write, etag in progress.tried})
+        # Failed, it lets go of the rows it wrote: the transaction beside, which writes some too, would wait forever
+        async with session.begin_nested():
+            change_set_id, value = await finish()
+            etags = {write.id: etag for write, etag in progress.tried}
+            await journal.close_done(session, change_set_id, etags, now)
     except Exception as error:
         left = await _take_back(session, providers, ready, progress, now)
         if left or isinstance(error, ProviderError | WriteError):
@@ -96,12 +99,12 @@ async def _write(providers: Providers, write: Noted, kept: KeptEvent | None, pro
     progress.event_id = write.event_id
     progress.tried.append((write, None))
     try:
-        unanswered = await providers.send(write.calendar, write.event_id, kept, write.after)
+        sent = await providers.send(write.calendar, write.event_id, kept, write.after)
     except ProviderError, WriteError:
         # Refused, so it wasn't made: whatever the event says now is yours, never to be taken back
         progress.tried.pop()
         raise
-    after = await providers.read_back(write.calendar, write.event_id, write.after, unanswered)
+    after = await providers.read_back(write.calendar, write.event_id, write.after, sent.unanswered)
     progress.tried[-1] = (write, after.etag if after else None)
 
 
@@ -134,13 +137,17 @@ async def _take_back(
     now: datetime,
 ) -> list[LeftEvent]:
     """Take back what was written, the last first. What couldn't be is told in Activity, and what isn't known is checked again."""
-    states, left = {write.id: "taken_back" for write, _ in ready}, []
+    states, left, versions = {write.id: "taken_back" for write, _ in ready}, [], []
     for write, etag in reversed(progress.tried):
-        if (why := await providers.take_back(write, etag)) is not None:
-            left.append(write.left(why))
-            states[write.id] = "left" if why is Left.CHANGED else "open"
+        back = await providers.take_back(write, etag)
+        versions.append((write, back.etag))
+        if back.left is not None:
+            left.append(write.left(back.left))
+            states[write.id] = "left" if back.left is Left.CHANGED else "open"
     async with journal.beside(session) as own:
         await journal.close(own, states, now)
+        for write, etag in versions:
+            await journal.version_follows(own, write.calendar.external_id, write.event_id, write.etag_before, etag)
         if left:
             await tell_left(own, left)
     return left

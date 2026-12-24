@@ -74,8 +74,8 @@ class CalendarProvider(Protocol):
         """A new event, under an id Jess chose (letters a to v and digits)."""
         ...
 
-    async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> None:
-        """Give the event this content, if this is still its version. A deleted one comes back."""
+    async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> str:
+        """Give the event this content, if this is still its version. A deleted one comes back. Its new version."""
         ...
 
     async def delete_event(self, calendar: CalendarRef, event_id: str, etag: str) -> None:

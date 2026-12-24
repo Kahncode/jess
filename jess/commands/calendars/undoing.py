@@ -8,7 +8,6 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars import journal
@@ -61,7 +60,4 @@ async def _versions_follow(session: AsyncSession, rows: Sequence[CalendarWrite],
     now = {(row.calendar_id, row.event_id): row.etag_after for row in await journal.written_by(session, undone)}
     for row in rows:
         etag = now[row.calendar_id, row.event_id]
-        if etag is not None and row.etag_before is not None:
-            same = (CalendarWrite.calendar_id == row.calendar_id) & (CalendarWrite.event_id == row.event_id)
-            earlier = update(CalendarWrite).where(same, CalendarWrite.etag_after == row.etag_before)
-            await session.execute(earlier.values(etag_after=etag))
+        await journal.version_follows(session, row.calendar_id, row.event_id, row.etag_before, etag)

@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import insert, select, text, update
+from sqlalchemy import insert, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from jess.commands.calendars.writes import Noted, WritableCalendar
@@ -84,11 +84,37 @@ async def is_open(session: AsyncSession, set_id: UUID) -> bool:
     return (await session.execute(query)).first() is not None
 
 
-async def close_done(session: AsyncSession, change_set_id: UUID, etags: Mapping[UUID, str | None]) -> None:
-    """`etags`: each write's version after it. In the transaction of the change set that holds them."""
+async def close_done(
+    session: AsyncSession, change_set_id: UUID, etags: Mapping[UUID, str | None], now: datetime
+) -> None:
+    """
+    `etags`: each write's version after it. In the transaction of the change set that holds them.
+
+    An earlier write of the same events that is still open ends too: they were read since, at a version Jess knew, and
+    settling it would take this one back.
+    """
     for write_id, etag in etags.items():
         values = {"state": "done", "change_set_id": change_set_id, "etag_after": etag}
         await session.execute(update(CalendarWrite).where(CalendarWrite.id == write_id).values(**values))
+    events = select(CalendarWrite.calendar_id, CalendarWrite.event_id).where(CalendarWrite.id.in_(list(etags)))
+    same = tuple_(CalendarWrite.calendar_id, CalendarWrite.event_id).in_(events)
+    earlier = update(CalendarWrite).where(same, CalendarWrite.state == "open")
+    await session.execute(earlier.values(state="taken_back", check_at=now + CHECK_AFTER))
+
+
+async def version_follows(
+    session: AsyncSession, calendar_id: str, event_id: str, before: str | None, etag: str | None
+) -> None:
+    """
+    The event says again what it said at the version `before`, put back by Jess, and is now at `etag`.
+
+    The write that left `before` takes it as its own, so it can still be undone.
+    """
+    if before is None or etag is None:
+        return
+    same = (CalendarWrite.calendar_id == calendar_id) & (CalendarWrite.event_id == event_id)
+    left_it = update(CalendarWrite).where(same, CalendarWrite.etag_after == before)
+    await session.execute(left_it.values(etag_after=etag))
 
 
 async def close(session: AsyncSession, states: Mapping[UUID, str], now: datetime) -> None:

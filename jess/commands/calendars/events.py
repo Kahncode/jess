@@ -24,6 +24,22 @@ from jess.providers.writing import (
 
 
 @dataclass(frozen=True)
+class Sent:
+    """A write the provider didn't refuse: its version as answered, for a change, or that no answer came."""
+
+    etag: str | None = None
+    unanswered: UnreachableError | None = None
+
+
+@dataclass(frozen=True)
+class TakenBack:
+    """`left`: what stopped it, None once the event is as before. `etag`: the version putting it back gave it."""
+
+    left: Left | None = None
+    etag: str | None = None
+
+
+@dataclass(frozen=True)
 class Providers:
     """The way to each account the writes go through."""
 
@@ -46,31 +62,26 @@ class Providers:
     async def read(self, calendar: WritableCalendar, event_id: str) -> KeptEvent | None:
         return await self.by_account[calendar.account_id].read_event(calendar.ref, event_id)
 
-    async def bring(
-        self, calendar: WritableCalendar, event_id: str, kept: KeptEvent | None, to: EventContent | None
-    ) -> KeptEvent | None:
-        """Write what the event, as it was read (`kept`), is to say, or delete it. The event read back."""
-        return await self.read_back(calendar, event_id, to, await self.send(calendar, event_id, kept, to))
-
     async def send(
         self, calendar: WritableCalendar, event_id: str, kept: KeptEvent | None, to: EventContent | None
-    ) -> UnreachableError | None:
+    ) -> Sent:
         """
-        Ask for the write. Raises when it was refused: nothing was written.
+        Write what the event, as it was read (`kept`), is to say, or delete it.
 
-        One without an answer, which is returned, isn't made again: `read_back` says whether it was made.
+        Raises when it was refused: nothing was written. One without an answer isn't made again: `read_back` says
+        whether it was made.
         """
         provider = self.by_account[calendar.account_id]
         try:
             if kept is None and to is not None:
                 await provider.create_event(calendar.ref, event_id, to)
             elif kept is not None and to is not None:
-                await provider.change_event(calendar.ref, event_id, kept.etag, to)
+                return Sent(etag=await provider.change_event(calendar.ref, event_id, kept.etag, to))
             elif kept is not None:
                 await provider.delete_event(calendar.ref, event_id, kept.etag)
         except UnreachableError as error:
-            return error
-        return None
+            return Sent(unanswered=error)
+        return Sent()
 
     async def read_back(
         self, calendar: WritableCalendar, event_id: str, to: EventContent | None, unanswered: UnreachableError | None
@@ -81,25 +92,29 @@ class Providers:
             raise unanswered or NotAsWrittenError
         return now
 
-    async def take_back(self, write: Noted, etag: str | None = None) -> Left | None:
+    async def take_back(self, write: Noted, etag: str | None = None) -> TakenBack:
         """
-        Put the event back as it was before the write, if the write was made. What stopped that, None once it is so.
+        Put the event back as it was before the write, if the write was made.
 
         Only what the write left is changed: `etag` is its version, when known; otherwise the event must say exactly
         what was written.
         """
+        version = None
         try:
             now = await self.read(write.calendar, write.event_id)
             if says(now, write.before):
-                return None
+                # Not put back here: a version that isn't the one before the write may be someone else's
+                return TakenBack()
             if not says(now, write.after) or (etag is not None and now is not None and now.etag != etag):
-                return Left.CHANGED
-            await self.bring(write.calendar, write.event_id, now, write.before)
+                return TakenBack(Left.CHANGED)
+            sent = await self.send(write.calendar, write.event_id, now, write.before)
+            version = sent.etag
+            after = await self.read_back(write.calendar, write.event_id, write.before, sent.unanswered)
         except WriteError:
-            return Left.CHANGED
+            return TakenBack(Left.CHANGED)
         except ProviderError:
-            return Left.UNKNOWN
-        return None
+            return TakenBack(Left.UNKNOWN, version)
+        return TakenBack(etag=after.etag if after else None)
 
 
 def says(kept: KeptEvent | None, content: EventContent | None) -> bool:
