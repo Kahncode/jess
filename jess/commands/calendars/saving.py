@@ -88,6 +88,8 @@ async def save_events(
         # Nor did those that entered it
         changed += sum(before is not None and _touches(kept[each["external_id"]], before) for each in added)
     place: dict[str, Any] = {"token": got.read.token, "last_read_at": now, "problem": None}
+    if changed:
+        place["changes"] = CalendarSync.changes + changed if before is not None else changed
     if got.whole is not None:
         place |= {"covers_from": covers.starts_at, "covers_to": covers.ends_at, "whole_read_at": now}
     recovered = await _save_sync(session, calendar.id, place)

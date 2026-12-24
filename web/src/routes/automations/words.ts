@@ -24,6 +24,18 @@ export function untilWords(format: Formatter, until: string | null): string {
   return until === null ? "until you resume it" : `until ${format.shortDay(until)}`;
 }
 
+/** What it waits for and until when: "when Dentist ends, or on Fri 18/12 at 09:00 at the latest". */
+function whenItComes(format: Formatter, automation: Automation, now: Date): string {
+  const next = automation.next_at ?? null;
+  const what = automation.waits?.said ?? "what it waits for comes";
+  return next ? `when ${what}, or ${at(format, next, now)} at the latest` : `when ${what}`;
+}
+
+/** Why nothing may come for now: the calendar of the event it waits for can't be read. */
+function cannotRead(automation: Automation): string {
+  return automation.waits?.unread ? " I can't read its calendar right now, so I'm waiting." : "";
+}
+
 /** What it does, as Jess says it. */
 export function whatItDoes(format: Formatter, automation: Automation, now = new Date()): string {
   const next = automation.next_at ?? null;
@@ -31,13 +43,13 @@ export function whatItDoes(format: Formatter, automation: Automation, now = new 
     case "routine":
       return "Runs by itself at its times. When a run has something for you, it is in your Inbox.";
     case "condition":
-      return `Tells you ${inSentence(automation)}.`;
+      return `Tells you ${inSentence(automation)}.${cannotRead(automation)}`;
     case "follow_up":
-      return next
-        ? `Puts it in your Inbox when what it waits for comes, or ${at(format, next, now)} at the latest.`
-        : "Puts it in your Inbox when what it waits for comes.";
+      return `Puts it in your Inbox ${whenItComes(format, automation, now)}.${cannotRead(automation)}`;
     case "reminder":
       if (automation.paused) return "Puts it in your Inbox once I'm back on the task.";
+      if (automation.waits)
+        return `Puts it in your Inbox ${whenItComes(format, automation, now)}.${cannotRead(automation)}`;
       return next ? `Puts it in your Inbox ${at(format, next, now)}.` : "Puts it in your Inbox.";
   }
 }

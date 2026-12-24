@@ -376,6 +376,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* `jess` naming the calendar and `secrets` trusting it; a passkey for the yes, too much for a calendar that must already be called "Jess" or be marked by one.
 *Became:* [tech §5.1].
 
+## Conditions on calendar events (24/12/26)
+
+**D81. A calendar's change marker is a count of the changes its reads found, not its sync token.** A routine that reads calendars is skipped while the counts are the same.
+*Why:* each night's whole read brings a new token, and Google may give another one with nothing changed: the first run of each day would never be skipped.
+*Rejected:* the sync token, as first specced.
+*Became:* [tech §3.1].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

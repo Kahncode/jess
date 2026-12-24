@@ -113,6 +113,15 @@ describe("Automations", () => {
     expect(within(reminder).getByText("Always on")).toBeInTheDocument();
   });
 
+  it("says what a reminder waits for, and that its calendar can't be read", async () => {
+    const waits = { said: "Dentist ends", untrusted: true, unread: true };
+    jess([{ ...BANK, waits }]);
+    renderAt("/automations");
+
+    const pane = await screen.findByRole("region", { name: "Call the bank" });
+    expect(pane).toHaveTextContent(/when Dentist ends, or .* at the latest\. I can't read its cal/);
+  });
+
   it("pauses one until a day, with Undo, and a try says what it did with no Undo", async () => {
     const { posted } = jess([INVOICES, NEWSLETTER]);
     renderAt("/automations");

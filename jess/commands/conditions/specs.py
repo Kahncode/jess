@@ -27,7 +27,22 @@ class TimePasses(_Spec):
     at: AwareDatetime
 
 
-type ConditionSpec = Annotated[ItemStatusIs | TimePasses, Field(discriminator="kind")]
+class EventEnds(_Spec):
+    """When a calendar event has ended, as it is then: moved, its new end; cancelled or deleted, at once."""
+
+    kind: Literal["events.ended"] = "events.ended"
+    # Its id in the copy of the calendars (`GET /api/calendar/events`)
+    event_id: UUID
+
+
+class EventChanges(_Spec):
+    """When someone else than Jess changes a calendar event's time, place, title or status, or deletes it."""
+
+    kind: Literal["events.changed"] = "events.changed"
+    event_id: UUID
+
+
+type ConditionSpec = Annotated[ItemStatusIs | TimePasses | EventEnds | EventChanges, Field(discriminator="kind")]
 
 
 class OnCondition(_Spec):

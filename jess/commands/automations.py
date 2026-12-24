@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.conditions.words import waits_for, zone
+from jess.commands.conditions.words import WaitsFor, waiting, zone
 from jess.commands.items.common import Preset, Status
 from jess.commands.pauses import PauseView
 from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
@@ -87,6 +87,8 @@ class AutomationView(BaseModel):
     # How its last run ended, for a routine
     last_result: LastResult | None = None
     paused: PauseView | None = None
+    # What a condition, or what is on one, waits for; None once it fired
+    waits: WaitsFor | None = None
     # What it failed or was blocked for, when that is an account
     account: BrokenAccount | None = None
     # A routine's last runs, the latest first
@@ -173,11 +175,13 @@ async def _conditions(session: AsyncSession, now: datetime, today_ends: datetime
     )
     views = []
     for condition, reminder_id, item_id, title, space_id, space_paused, space_until in await session.execute(query):
+        waits = await waiting(session, condition)
         times = [moment for moment in (condition.at, condition.deadline) if moment is not None]
         view = AutomationView(
             kind=Kind.CONDITION if reminder_id is None else Kind.FOLLOW_UP,
             group=Group.LATER,
-            name=title or f"When {await waits_for(session, condition)}",
+            name=title or f"When {waits.said}",
+            waits=waits,
             condition_id=condition.id,
             reminder_id=reminder_id,
             item_id=item_id,
@@ -204,9 +208,10 @@ async def _reminders(session: AsyncSession, today_ends: datetime) -> list[Automa
     )
     views = []
     for reminder_id, item_id, title, space_id, jess_paused, due_at, condition in await session.execute(query):
-        next_at = due_at
+        next_at, waits = due_at, None
         if next_at is None and condition is not None and condition.fired_at is None:
             next_at = condition.deadline  # it comes when the condition does, by its deadline
+            waits = await waiting(session, condition)
         if next_at is None and not jess_paused:
             continue  # nothing left to come for
         view = AutomationView(
@@ -218,6 +223,7 @@ async def _reminders(session: AsyncSession, today_ends: datetime) -> list[Automa
             space_id=space_id,
             next_at=None if jess_paused else next_at,
             paused=PauseView(until=None, by="item") if jess_paused else None,
+            waits=waits,
         )
         if not jess_paused:
             view.group = _by_time(next_at, today_ends, timeless=Group.LATER)

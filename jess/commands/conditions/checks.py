@@ -1,7 +1,7 @@
 """
 The first checks (tech §3.3): an item's status changed, and a time passed.
 
-Mail and calendar checks come with their connectors (M4, M10).
+A calendar event's are in `jess.commands.calendars.event_checks`. Mail checks come with their connector (M10).
 
 - `items.status`: its state is the status it saw last. It fires when the status changes to the one it waits for, or,
   waiting for none, on any change. With no state yet, an item already in that status fires at once.

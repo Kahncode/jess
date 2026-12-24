@@ -63,6 +63,7 @@ class CalendarWrite(Base):
     __table_args__ = (
         *(CheckConstraint(check, name=name) for name, check in WRITE_CHECKS.items()),
         Index("ix_calendar_writes_change_set_id", "change_set_id"),
+        Index("ix_calendar_writes_event_id", "event_id"),
         Index("ix_calendar_writes_check_at", "check_at", postgresql_where=text("state = 'open'")),
     )
 
@@ -84,6 +85,7 @@ class CalendarWrite(Base):
     # The versions around the write; the last None until it is done, or for a deletion
     etag_before: Mapped[str | None] = mapped_column(Text)
     etag_after: Mapped[str | None] = mapped_column(Text)
-    # While open: when to check it against the provider, should whoever writes it be gone
+    # While open: when to check it against the provider, should whoever writes it be gone. Taken back or left: as long
+    # after that, so a copy of the calendar read before it isn't relied on
     check_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()

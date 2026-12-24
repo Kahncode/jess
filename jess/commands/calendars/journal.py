@@ -91,14 +91,29 @@ async def close_done(session: AsyncSession, change_set_id: UUID, etags: Mapping[
         await session.execute(update(CalendarWrite).where(CalendarWrite.id == write_id).values(**values))
 
 
-async def close(session: AsyncSession, states: Mapping[UUID, str]) -> None:
+async def close(session: AsyncSession, states: Mapping[UUID, str], now: datetime) -> None:
+    """
+    End writes that weren't recorded, or leave one open to be checked again.
+
+    `check_at` follows: a write settled long after it was noted may be in the copy of the calendar until its next read.
+    """
     for write_id, state in states.items():
-        await session.execute(update(CalendarWrite).where(CalendarWrite.id == write_id).values(state=state))
+        values = {"state": state, "check_at": now + CHECK_AFTER}
+        await session.execute(update(CalendarWrite).where(CalendarWrite.id == write_id).values(**values))
 
 
 async def written_by(session: AsyncSession, change_set_id: UUID) -> list[CalendarWrite]:
     query = select(CalendarWrite).where(CalendarWrite.change_set_id == change_set_id).order_by(CalendarWrite.position)
     return list((await session.execute(query.execution_options(populate_existing=True))).scalars())
+
+
+async def writes_of(session: AsyncSession, calendar_id: str, event_id: str, after: UUID | None) -> list[CalendarWrite]:
+    """The writes of an event later than `after`, in their order, and any earlier one that wasn't recorded."""
+    query = select(CalendarWrite).where(CalendarWrite.calendar_id == calendar_id, CalendarWrite.event_id == event_id)
+    if after is not None:
+        query = query.where((CalendarWrite.id > after) | (CalendarWrite.state != "done"))
+    query = query.order_by(CalendarWrite.id).execution_options(populate_existing=True)
+    return list((await session.execute(query)).scalars())
 
 
 async def open_writes(session: AsyncSession, now: datetime) -> list[Noted]:

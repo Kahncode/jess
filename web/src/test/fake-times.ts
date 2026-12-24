@@ -70,6 +70,7 @@ function reminder(itemId: string, when: Body, made: number): Reminder {
           deadline: when.deadline as string,
           fired_at: null,
           fired_by: null,
+          waits: { said: "it is done", untrusted: false, unread: false },
         }
       : null,
     snoozed_until: null,

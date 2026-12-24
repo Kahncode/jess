@@ -85,7 +85,7 @@ async def carry_out[T](
         change_set_id, value = await finish()
         await journal.close_done(session, change_set_id, {write.id: etag for write, etag in progress.tried})
     except Exception as error:
-        left = await _take_back(session, providers, ready, progress)
+        left = await _take_back(session, providers, ready, progress, now)
         if left or isinstance(error, ProviderError | WriteError):
             raise CalendarWriteFailedError(error, _stopped_at(error, progress), left) from error
         raise
@@ -131,6 +131,7 @@ async def _take_back(
     providers: Providers,
     ready: Sequence[tuple[Noted, Any]],
     progress: _Progress,
+    now: datetime,
 ) -> list[LeftEvent]:
     """Take back what was written, the last first. What couldn't be is told in Activity, and what isn't known is checked again."""
     states, left = {write.id: "taken_back" for write, _ in ready}, []
@@ -139,7 +140,7 @@ async def _take_back(
             left.append(write.left(why))
             states[write.id] = "left" if why is Left.CHANGED else "open"
     async with journal.beside(session) as own:
-        await journal.close(own, states)
+        await journal.close(own, states, now)
         if left:
             await tell_left(own, left)
     return left

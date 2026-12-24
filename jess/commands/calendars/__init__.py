@@ -7,6 +7,8 @@ The copy of your calendars and your busy time (tech §2.3, D68), and what Jess w
 - `polling`: the job that syncs each account every minute or two.
 - `busy`: your busy time, the one thing planning uses. It refuses rather than leave a calendar out.
 - `days`: whole days as times, in your time zone.
+- `markers`: the change marker of the routines that read calendars.
+- `event_checks`: the conditions on an event: it ended, or changed.
 - `views`: events and the calendars' health, as the API gives them.
 
 No command writes the copy: it follows the provider, and undoing a sync would make it wrong (D77).
@@ -23,7 +25,9 @@ No command writes the copy: it follows the provider, and undoing a sync would ma
 from jess.commands.calendars import (
     busy,
     commands,
+    event_checks,
     jess_calendar,
+    markers,
     polling,
     reading,
     saving,
@@ -38,7 +42,9 @@ from jess.commands.calendars import (
 __all__ = [
     "busy",
     "commands",
+    "event_checks",
     "jess_calendar",
+    "markers",
     "polling",
     "reading",
     "saving",
