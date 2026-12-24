@@ -2,6 +2,7 @@
 Where the Jess calendar goes once the account that held it was removed (tech §5.1): one card in the Inbox.
 
 It offers the accounts there are, or to wait for the one that left. It closes by itself when that one is back.
+The old calendar stays the one Jess knows until the new one is made, so a move that failed is asked again.
 """
 
 from collections.abc import Sequence
@@ -9,7 +10,7 @@ from datetime import UTC, datetime
 from typing import Any, Self
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.commands import KeepJessCalendar
@@ -36,14 +37,14 @@ _MOST = 3
 
 
 class MoveJessCalendar(Command[None]):
-    """The Jess calendar gets a new one in this account: the old one, in Google, is no longer Jess's."""
+    """A new Jess calendar in this account, in the place of the old one once it is made."""
 
     command = "calendars.move_jess_calendar"
     connection_id: UUID
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         row = await read_row(session, self.connection_id)
-        await session.execute(delete(JessCalendarRow))
+        await session.execute(update(JessCalendarRow).values(moving_to=row.id))
         await defer(session, make_jess_calendar, connection_id=str(row.id))
         return Done(f"Making the Jess calendar in {row.name}", None, space_id=row.space_id)
 
@@ -112,10 +113,16 @@ async def make_jess_calendar(session: AsyncSession, connection_id: str) -> None:
 
 async def move_in(session: AsyncSession, client: SecretsClient, connection_id: UUID) -> None:
     """Make it, or find one of this Jess's there. When the account can't be used, ask again."""
+    moving_to = (await session.execute(select(JessCalendarRow.moving_to))).scalar_one_or_none()
+    if moving_to != connection_id:
+        return  # made already, or your answer was undone or changed
     query = select(Connection).where(Connection.account_id.is_not(None)).order_by(Connection.created_at, Connection.id)
     rows = (await session.execute(query.execution_options(populate_existing=True))).scalars().all()
     if all(row.id != connection_id for row in rows):
         return  # removed meanwhile, which asked again if it had to
-    done = await set_up_jess_calendar(session, client, connection_id, YourAnswer(make_new=True))
+    done = await set_up_jess_calendar(session, client, connection_id, YourAnswer(make_new=True), move=True)
     if done.state == "problem":
         await _ask(session, rows[:_MOST], f"failed {datetime.now(UTC).isoformat()}")
+    else:
+        # Closes the card, if another account connected meanwhile raised it again
+        await ask_new_home(session)

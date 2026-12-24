@@ -29,7 +29,7 @@ class KeepJessCalendar(Command[None]):
     external_id: Annotated[str, Field(min_length=1, max_length=1024)]
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        values = self.model_dump()
+        values = {**self.model_dump(), "moving_to": None}
         row = (await session.execute(select(JessCalendarRow).with_for_update())).scalar_one_or_none()
         if row is None:
             ids = {"id": uuid.uuid7(), "user_id": await require_user(session)}

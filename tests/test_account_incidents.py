@@ -173,6 +173,31 @@ async def test_when_the_jess_calendars_account_goes_you_say_where_a_new_one_is_m
     assert len(jess.google.accounts["1002"].made_by_app) == (1 if answer == "another" else 0)
 
 
+async def test_a_move_that_failed_is_asked_until_the_jess_calendar_has_a_home(desk: Desk) -> None:
+    jess, copy = desk.copy.jess, desk.copy
+    await desk.set_up()
+    other = await add_account(jess, "1002")
+    jess.google.end_sign_in("1002")
+    await jess.remove(str(copy.account))
+
+    async def choose_other() -> None:
+        (card,) = [each for each in await jess.cards() if each["kind"] == "calendars.new_home"]
+        body = {"version": card["version"], "answer": {"template": "choose", "option": other}}
+        assert (await jess.write(f"/api/decisions/{card['id']}/answer", body)).status_code == 200
+        async with copy.database.transaction(user_id=copy.user) as session:
+            await move_in(session, jess.secrets, UUID(other))
+
+    await choose_other()
+    assert await jess.sign_in(other, "1002") == {"reconnected": other}
+    assert jess.google.accounts["1002"].made_by_app == set()
+    # Still asked, and the same answer now works
+    await choose_other()
+
+    (made,) = jess.google.accounts["1002"].made_by_app
+    done = (await jess.catch_up(other))["jess_calendar"]
+    assert (done["state"], done["calendar_id"], await jess.cards()) == ("ready", made, [])
+
+
 async def test_a_routine_that_failed_for_an_account_names_it(
     desk: Desk, settings: JessSettings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

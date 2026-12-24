@@ -53,6 +53,8 @@ class JessCalendarRow(Base):
     # The provider's stable id of the account that has it
     account_id: Mapped[str] = mapped_column(Text)
     external_id: Mapped[str] = mapped_column(Text)
+    # The connection you chose for a new one, once its account was removed. Until that one is made, this one is kept
+    moving_to: Mapped[UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = created_at_column()
 
 

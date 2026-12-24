@@ -1,5 +1,5 @@
 """
-Since when an account can't be read, and what changed in its calendars since its last sign-in
+Since when an account can't be read, what changed since its last sign-in, and where the Jess calendar is moving
 
 Revision ID: 0029
 Revises: 0028
@@ -24,8 +24,10 @@ def upgrade() -> None:
     )
     op.add_column("connection_reads", sa.Column("changed", sa.Integer(), nullable=False, server_default="0"))
     op.create_check_constraint(op.f("ck_connection_reads_changed"), "connection_reads", "changed >= 0")
+    op.add_column("jess_calendars", sa.Column("moving_to", sa.Uuid(), nullable=True))
 
 
 def downgrade() -> None:
+    op.drop_column("jess_calendars", "moving_to")
     op.drop_column("connection_reads", "changed")
     op.drop_column("connections", "broken_since")
