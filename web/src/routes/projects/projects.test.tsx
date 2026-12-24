@@ -85,6 +85,17 @@ describe("Projects", () => {
     });
   });
 
+  it("says an open task is open, and done once it is ticked", async () => {
+    serve(items().routes());
+    renderAt("/projects");
+    const box = await screen.findByRole("button", { name: "Done: Slides" });
+    expect(box).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(box);
+    await waitFor(() => {
+      expect(box).toHaveAttribute("aria-pressed", "true");
+    });
+  });
+
   it("moves with j and k, finishes the open task with d, and opens its page with Enter", async () => {
     const fake = items();
     serve(fake.routes());
