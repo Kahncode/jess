@@ -83,6 +83,32 @@ function Step({
   );
 }
 
+/** The button that ends the guide: its test, or the sign-in on their site. */
+function End({
+  test,
+  busy,
+  again,
+}: {
+  test: Guide["test"];
+  busy: boolean | undefined;
+  again: boolean | undefined;
+}) {
+  if ("none" in test) return null;
+  const signsIn = "signIn" in test;
+  return (
+    <div>
+      <Button
+        type="submit"
+        action={signsIn ? "connect" : "run"}
+        variant={signsIn || again ? "primary" : undefined}
+        aria-disabled={busy ? true : undefined}
+      >
+        {signsIn ? test.signIn : test.button}
+      </Button>
+    </div>
+  );
+}
+
 export interface SetupGuideProps<F extends string> {
   guide: Guide<F>;
   /** What the fields hold at first: never a secret. */
@@ -128,18 +154,7 @@ export function SetupGuide<F extends string>({
       {guide.steps.map((step, i) => (
         <Step key={i} step={step} n={i + 1} values={values as Readonly<Record<string, string>>} />
       ))}
-      {"button" in guide.test && (
-        <div>
-          <Button
-            type="submit"
-            action="run"
-            variant={again ? "primary" : undefined}
-            aria-disabled={busy ? true : undefined}
-          >
-            {guide.test.button}
-          </Button>
-        </div>
-      )}
+      <End test={guide.test} busy={busy} again={again} />
     </form>
   );
 }

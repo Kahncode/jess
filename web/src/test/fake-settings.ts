@@ -54,6 +54,33 @@ export function secret(id: string, name: string, standalone = true): Schemas["Se
   };
 }
 
+/** Your personal Google account, working, with its app's codes and its sign-in in the vault. */
+export function account(more: Partial<Schemas["ConnectionView"]> = {}): Schemas["ConnectionView"] {
+  const calendar = { role: "owner", main: false, jess: false } as const;
+  return {
+    id: "home",
+    provider: "google",
+    kind: "personal",
+    space_id: "p",
+    name: "robin@home.example",
+    health: "working",
+    problem: null,
+    broken_since: null,
+    signed_in: true,
+    project: "123456789012",
+    granted: ["calendars_list", "events_read", "jess_calendar", "own_events_write"],
+    missing: [],
+    ends_at: null,
+    last_read_at: AT,
+    calendars: [
+      { ...calendar, id: "c1", name: "Personal", color: "#0b8043", main: true },
+      { ...calendar, id: "c2", name: "Jess", color: "#039be5", jess: true },
+    ],
+    secrets: [],
+    ...more,
+  };
+}
+
 export interface Held {
   settings: Partial<Schemas["SettingsView"]>;
   spaces: Schemas["SpaceListed"][];
@@ -61,6 +88,7 @@ export interface Held {
   devices: Schemas["DeviceView"][];
   passkeys: Schemas["PasskeyView"][];
   secrets: Schemas["SecretView"][];
+  accounts: Schemas["ConnectionView"][];
   vault: Schemas["VaultView"]["state"];
   /** The refusal of each test call of a key that was missing; none left: it works. */
   refusals: [status: number, error: string][];
@@ -71,7 +99,8 @@ export interface Held {
 const written = (value: unknown = null) =>
   Response.json({ change_set_id: "c1", summary: "Changed it", value });
 
-export function fakeSettings(held: Partial<Held> = {}): Held {
+/** `more`: the API's other answers a test needs. */
+export function fakeSettings(held: Partial<Held> = {}, more: Record<string, Answer> = {}): Held {
   const state: Held = {
     settings: { shortcuts: {}, keys_shown: true, locale: navigator.language },
     spaces: [],
@@ -79,6 +108,7 @@ export function fakeSettings(held: Partial<Held> = {}): Held {
     devices: [],
     passkeys: [],
     secrets: [],
+    accounts: [],
     vault: "open",
     refusals: [],
     writes: [],
@@ -124,6 +154,21 @@ export function fakeSettings(held: Partial<Held> = {}): Held {
       state.secrets = [];
       return written();
     }),
+    "GET /api/connections": () => Response.json(state.accounts),
+    "POST /api/connections/*/sign-in": write(() =>
+      Response.json({ address: "https://accounts.google.com/x", seconds: 600 }),
+    ),
+    "POST /api/connections/*/client/fields": write(() =>
+      Response.json({ path: "/api/secure-fields/once", seconds: 600 }),
+    ),
+    "DELETE /api/connections/*": write(() => {
+      state.accounts = [];
+      return Response.json({
+        change_set_id: null,
+        value: { held_jess_calendar: true, asks_where: true },
+      });
+    }),
+    ...more,
   });
   return state;
 }

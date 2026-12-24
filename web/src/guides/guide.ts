@@ -47,8 +47,8 @@ export interface Guide<
   id: string;
   name: string;
   steps: readonly GuideStep<F>[];
-  /** Its test, or why there is none. */
-  test: GuideTest<C, P> | { none: string };
+  /** Its test, or the button of the sign-in on their site that ends it, or why there is neither. */
+  test: GuideTest<C, P> | { signIn: string } | { none: string };
 }
 
 /** What the test found: for each check, its problem, or null once passed. */

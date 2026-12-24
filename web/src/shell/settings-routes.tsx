@@ -18,14 +18,37 @@ export const settingsRoute = createRoute({
   },
 });
 
+/** What a page's address says beside its name: Connections', and `open` for the others. */
+export interface SettingsSearch {
+  /** The account, or the secret, open. */
+  open?: string;
+  /** Its new value is asked for. */
+  replace?: true;
+  /** Whether to remove the account open is asked. */
+  remove?: true;
+  /** Back from a sign-in (jess/api/oauth.py): the account signed in to, the first time or again. */
+  connected?: string;
+  reconnected?: string;
+  /** Why a sign-in failed, and of which account. */
+  sign_in?: string;
+  connection?: string;
+}
+
+const TEXTS = ["open", "connected", "reconnected", "sign_in", "connection"] as const;
+
+function settingsSearch(search: Record<string, unknown>): SettingsSearch {
+  const texts = TEXTS.filter((name) => typeof search[name] === "string");
+  return {
+    ...Object.fromEntries(texts.map((name) => [name, search[name]])),
+    ...(search.replace === true && { replace: true }),
+    ...(search.remove === true && { remove: true }),
+  };
+}
+
 export const settingsPageRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: "/settings/$page",
-  // Connections: the secret open, and whether its new value is asked for
-  validateSearch: (search: Record<string, unknown>): { open?: string; replace?: boolean } => ({
-    ...(typeof search.open === "string" && { open: search.open }),
-    ...(search.replace === true && { replace: true }),
-  }),
+  validateSearch: settingsSearch,
   loader: ({ params }) => {
     if (!SETTINGS_PAGES.some((page) => page.id === params.page)) notFound({ throw: true });
   },
