@@ -262,7 +262,7 @@ services:
     healthcheck:
       test: ["CMD", "python", "-m", "jess", "healthcheck", "api"]
       interval: 10s
-      timeout: 5s
+      timeout: 30s
       retries: 3
       start_period: 30s
     deploy:
@@ -291,7 +291,7 @@ services:
       # The worker touches its heartbeat file after each tick it records in the database
       test: ["CMD", "python", "-m", "jess", "healthcheck", "worker"]
       interval: 10s
-      timeout: 5s
+      timeout: 30s
       retries: 3
       start_period: 30s
     deploy:
@@ -411,9 +411,10 @@ services:
       secrets-key: {condition: service_completed_successfully}
     healthcheck:
       # Healthy while it serves, the vault open or not: Jess starts without its secrets (tech §2.8, level 4)
-      test: ["CMD", "python", "-m", "jess", "secrets", "healthcheck"]
+      # The standard library alone: loading the app takes several seconds under this container's half CPU
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/health', timeout=20)"]
       interval: 10s
-      timeout: 5s
+      timeout: 30s
       retries: 3
       start_period: 15s
     deploy:
