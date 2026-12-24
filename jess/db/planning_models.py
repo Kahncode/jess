@@ -1,14 +1,14 @@
 """
-The tables later milestones fill (tech §2.2): measures and their readings, and planned blocks.
+Planning's tables (tech §2.2): the items chosen for a week, planned blocks, measures and their readings.
 
-No command writes them yet.
+`week_objectives` is written by `jess.commands.objectives`; the others are tables only, until their milestones.
 """
 
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Numeric, Text, Uuid
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Numeric, Text, Uuid, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -73,3 +73,26 @@ class PlannedBlock(Base):
     google_calendar_id: Mapped[str | None] = mapped_column(Text)
     google_event_id: Mapped[str | None] = mapped_column(Text)
     solver_run_id: Mapped[UUID | None] = mapped_column(Uuid)
+
+
+class WeekObjective(Base):
+    """
+    An item chosen for a week (tech §3.5, D83), apart from its due date and its time box. Past weeks' rows stay.
+
+    `week` is the week's first day in the user's formats when it was chosen: a Friday, Saturday, Sunday or Monday, the
+    first days there are. The unique index takes those four as one week, so another format makes no second row.
+    """
+
+    __tablename__ = "week_objectives"
+    __table_args__ = (
+        CheckConstraint("week > '2001-01-01' AND EXTRACT(isodow FROM week) IN (1, 5, 6, 7)", name="week"),
+        Index("uq_week_objectives_item_id_week", "item_id", text("((week - '2001-01-01'::date + 3) / 7)"), unique=True),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    item_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id"))
+    week: Mapped[date] = mapped_column(Date)
+    # Not suggested for a later week, until it is chosen again
+    dismissed: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    created_at: Mapped[datetime] = created_at_column()

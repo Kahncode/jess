@@ -1,8 +1,8 @@
 """
 How you get around: which way you go, and the time each takes beside the route
 
-Revision ID: 0035
-Revises: 0034
+Revision ID: 0036
+Revises: 0035
 Create Date: 2026-12-24
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import protect_user_rows, record_changes, run_sql_script, user_fk, user_id_column
 
-revision: str = "0035"
-down_revision: str | None = "0034"
+revision: str = "0036"
+down_revision: str | None = "0035"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
