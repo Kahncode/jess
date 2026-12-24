@@ -41,18 +41,18 @@ async def test_the_jess_calendar_is_made_once_and_found_again_renamed_after_its_
     desk: Desk,
 ) -> None:
     made = await desk.set_up()
-    calendar = desk.google.calendars[made["calendar_id"]]
+    calendar = desk.account.calendar(made["calendar_id"])
     assert (made["state"], calendar["summary"]) == ("made", "Jess")
     assert marker_of(desk.copy.user) in calendar["description"]
 
     # You rename it, and empty its description: its id is enough
-    calendar |= {"summary": "Work blocks", "description": ""}
+    desk.add_calendars(calendar | {"summary": "Work blocks", "description": ""})
     await forget_account(desk)
     desk.copy.account = UUID(await desk.copy.jess.add())
     await desk.copy.jess.sign_in(str(desk.copy.account), "1001")
 
     assert await desk.set_up() == made | {"state": "ready"}
-    assert len(desk.google.calendars) == 1
+    assert desk.account.made_by_app == {made["calendar_id"]}
     event_id = new_event_id()
     await desk.write((event_id, content("Outline")))
     assert desk.says(made["calendar_id"]) == {event_id: "Outline"}
@@ -60,10 +60,10 @@ async def test_the_jess_calendar_is_made_once_and_found_again_renamed_after_its_
 
 async def test_a_calendar_with_this_instances_mark_is_found_without_its_id(desk: Desk) -> None:
     # Made, then Jess stopped before it kept the id. Someone else's copy of the mark isn't yours to write in
-    desk.google.calendars |= {
-        "theirs": entry("theirs", "Jess", marker_of(desk.copy.user), role="writer"),
-        "marked": entry("marked", "Blocks", f"Planned.\n{marker_of(desk.copy.user)}"),
-    }
+    desk.add_calendars(
+        entry("theirs", "Jess", marker_of(desk.copy.user), role="writer"),
+        entry("marked", "Blocks", f"Planned.\n{marker_of(desk.copy.user)}"),
+    )
 
     assert await desk.set_up() | {"candidates": []} == {
         "state": "ready",
@@ -77,11 +77,11 @@ async def test_a_calendar_with_this_instances_mark_is_found_without_its_id(desk:
 async def test_a_calendar_only_called_jess_or_of_another_instance_is_used_after_your_yes_alone(
     desk: Desk, answer: str
 ) -> None:
-    desk.google.calendars |= {
-        "named": entry("named", "Jess"),
-        "other": entry("other", "Old one", marker_of(uuid.uuid7())),
-        "work": entry("work", "Work"),
-    }
+    desk.add_calendars(
+        entry("named", "Jess"),
+        entry("other", "Old one", marker_of(uuid.uuid7())),
+        entry("work", "Work"),
+    )
 
     asked = await desk.set_up()
 

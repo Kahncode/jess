@@ -52,7 +52,7 @@ async def test_a_set_is_written_marked_and_undone_as_one(ready: Desk) -> None:
 
     assert ready.says(ready.jess) == {block: "Outline"}
     assert ready.says(ME) == {"yours": "Dentist", travel: "Bike"}
-    kept = ready.google.events.kept[ready.jess][block]
+    kept = ready.google.events.kept(ready.jess)[block]
     assert kept["extendedProperties"] == {"private": {"jess_item": str(item)}}
     linked = {(row.google_calendar_id, row.google_event_id) for row in await ready.rows(PlannedBlock)}
     assert linked == {(ready.jess, block), (ME, travel)}
@@ -62,7 +62,7 @@ async def test_a_set_is_written_marked_and_undone_as_one(ready: Desk) -> None:
     assert (ready.says(ready.jess), ready.says(ME)) == ({block: "Outline, part 2"}, {"yours": "Dentist"})
     assert (await ready.undo(changed)).status_code == 200
     assert (ready.says(ready.jess), ready.says(ME)) == ({block: "Outline"}, {"yours": "Dentist", travel: "Bike"})
-    assert ready.google.events.kept[ready.jess][block]["start"] == kept["start"]
+    assert ready.google.events.kept(ready.jess)[block]["start"] == kept["start"]
     assert (await ready.undo(planned)).status_code == 200
     assert (ready.says(ready.jess), ready.says(ME)) == ({}, {"yours": "Dentist"})
     assert {row.google_event_id for row in await ready.rows(PlannedBlock)} == {None}
@@ -72,7 +72,7 @@ async def test_a_set_is_written_marked_and_undone_as_one(ready: Desk) -> None:
 async def test_an_event_changed_since_it_was_read_is_neither_changed_nor_deleted(ready: Desk) -> None:
     first, second = new_event_id(), new_event_id()
     await ready.write((first, content("Outline")), (second, content("Review", 11)))
-    stale = ready.google.events.kept[ready.jess][second]["etag"]
+    stale = ready.google.events.kept(ready.jess)[second]["etag"]
     ready.google.edit(ready.jess, second, summary="Review with Sam")
     ready.google.writes.clear()
 
@@ -163,16 +163,16 @@ async def test_a_write_whose_answer_is_lost_is_found_and_not_made_twice(ready: D
 async def test_an_event_becomes_a_whole_day_and_back(ready: Desk) -> None:
     event_id, item = new_event_id(), uuid.uuid7()
     await ready.write((event_id, content("Outline", item=item)))
-    timed = ready.google.events.kept[ready.jess][event_id]["start"]
+    timed = ready.google.events.kept(ready.jess)[event_id]["start"]
     day = NOW.date() + timedelta(days=7)
 
     moved = await ready.write(
         (event_id, EventContent(item_id=item, title="Outline", starts_on=day, ends_on=day + timedelta(days=1)))
     )
 
-    assert ready.google.events.kept[ready.jess][event_id]["start"] == {"date": day.isoformat()}
+    assert ready.google.events.kept(ready.jess)[event_id]["start"] == {"date": day.isoformat()}
     assert (await ready.undo(moved)).status_code == 200
-    assert ready.google.events.kept[ready.jess][event_id]["start"] == timed
+    assert ready.google.events.kept(ready.jess)[event_id]["start"] == timed
 
 
 async def test_what_cannot_be_taken_back_is_named_and_told_in_activity(ready: Desk) -> None:
@@ -258,5 +258,5 @@ async def test_an_event_you_made_in_the_jess_calendar_is_put_back_without_an_ite
     changed = await ready.write(("yours", content("Read, part 2", 14)))
 
     assert (await ready.undo(changed)).status_code == 200
-    kept = ready.google.events.kept[ready.jess]["yours"]
+    kept = ready.google.events.kept(ready.jess)["yours"]
     assert (kept["summary"], kept["extendedProperties"], kept["start"]) == ("Read", {"private": {}}, times["start"])

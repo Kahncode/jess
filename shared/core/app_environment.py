@@ -6,3 +6,5 @@ class AppEnvironment(StrEnum):
     DEVELOPMENT = "dev"
     STAGING = "staging"
     PRODUCTION = "prod"
+    # The end-to-end tests' stack (tests/e2e/compose.yaml): as in production, against a fake Google
+    TEST = "test"

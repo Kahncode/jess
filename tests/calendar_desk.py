@@ -26,6 +26,7 @@ from jess.settings import JessSettings
 from tests.calendar_copy import NOW, Copy
 from tests.connected_jess import connected_jess
 from tests.fake_calendar_writes import FakeWrites
+from tests.fake_google.accounts import Account
 
 
 def content(title: str, hour: int = 9, item: UUID | None = None) -> EventContent:
@@ -46,9 +47,18 @@ class Desk:
     def google(self) -> FakeWrites:
         return self.copy.jess.google.writes
 
+    @property
+    def account(self) -> Account:
+        """The account at Google."""
+        return self.copy.jess.google.accounts["1001"]
+
+    def add_calendars(self, *entries: dict[str, Any]) -> None:
+        for each in entries:
+            self.account.calendars.put(each["id"], each)
+
     def says(self, calendar: str) -> dict[str, str]:
         """Each event's title at Google, by id."""
-        return {key: each["summary"] for key, each in self.google.events.kept.get(calendar, {}).items()}
+        return {key: each["summary"] for key, each in self.google.events.kept(calendar).items()}
 
     async def set_up(self, **answer: Any) -> dict[str, Any]:  # noqa: ANN401
         done = await self.copy.jess.write(f"/api/connections/{self.copy.account}/jess-calendar", answer)
@@ -64,7 +74,7 @@ class Desk:
             writes, links = [], []
             for event_id, to in wanted:
                 calendar = yours if event_id in main else own
-                kept = self.google.events.kept.get(calendar.external_id, {}).get(event_id)
+                kept = self.google.events.kept(calendar.external_id).get(event_id)
                 writes.append(EventWrite(calendar, event_id, to, etag=kept["etag"] if kept else None))
                 query = select(PlannedBlock.id).where(PlannedBlock.google_event_id == event_id)
                 block = (await session.execute(query)).scalar_one_or_none() or await example_block(session)
@@ -99,3 +109,6 @@ class _Plan(LinkBlocks):
 async def calendar_desk(settings: JessSettings, database: Database, user_id: UUID, folder: Path) -> AsyncIterator[Desk]:
     async with connected_jess(settings, database, user_id, folder) as jess:
         yield Desk(await Copy.connect(jess, database, user_id), "")
+        # Google's default is to email the guests
+        written = [each.url for each in jess.google.requests if each.method != "GET" and "/events" in each.url.path]
+        assert all(dict(url.params) == {"sendUpdates": "none"} for url in written)

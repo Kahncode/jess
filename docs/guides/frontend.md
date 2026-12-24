@@ -38,6 +38,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources |
+| `web/e2e/` | The [end-to-end journeys](#end-to-end-journeys): the real stack, in a browser |
 | `web/vite.config.ts` | Vite, the dev server's proxy, the manifest and the service worker, and Vitest |
 
 Imports use the `@/` alias for `web/src/`.
@@ -83,7 +84,7 @@ A key or a login is typed in a `SecretInput` (`web/src/components/field.tsx`) an
 
 ## Adding an onboarding step
 
-The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/routes/setup/steps.ts`, fixed in each release. A milestone that sets something up adds its step there, in the same change, and nothing else: the wizard, its count, Back and Skip, where it continues, Settings, You and the Inbox's card read the list, and none of them names a step.
+The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/routes/setup/steps.ts`, fixed in each release. A milestone that sets something up adds its step there, in the same change, and nothing else in the app: the wizard, its count, Back and Skip, where it continues, Settings, You and the Inbox's card read the list, and none of them names a step.
 
 1. Write its screen in `web/src/routes/setup/<step>-step.tsx`, from its approved mockup: what Jess says (`<Say>`), the card, then `<StepEnd go="…" />`, inside a `<form>`. The wizard gives the count, Skip and Back around it. Its form sends with `useStepSubmit(send, refusal)` (`web/src/routes/setup/step.ts`): `send` writes through the API, as every write does, then the wizard goes on; throwing a `StepRefused` stays, saying why. The screen shows what is there already, so going through it again changes it and never creates it twice.
 2. Add a `SetupStep` to `SETUP_STEPS`:
@@ -103,7 +104,7 @@ A feature worth trying gets a `Feature` in `FEATURES`, beside it: its id, the ca
 
 **What follows from the list.** `/setup` opens the first step neither done nor skipped, on any device; `/` opens it too until the onboarding is finished, which the last step's button does (`POST /api/onboarding/finish`, with every step's and feature's id). Skip records the step as skipped (`POST /api/onboarding/skip`), and Settings, You lists it with Set up until it is done. Once you finished, the frame sends this release's steps not done and features (`POST /api/onboarding/news`), and Jess raises one Inbox card for each you never met, once: "Set it up" opens the step, then the Inbox again; "Skip for now" leaves it in Settings. Sign in is the one step shown without a session (`open`), at `/setup/sign-in`: on a fresh Jess (`GET /api/setup` answers `fresh`), anyone without a session is sent there instead of `/sign-in`.
 
-**Test it** through the router with `fakeOnboarding` of `web/src/test/fake-onboarding.ts`; `web/src/routes/setup/setup.test.tsx` adds a step to the list in a test and finds it in the wizard and on the card.
+**Test it** through the router with `fakeOnboarding` of `web/src/test/fake-onboarding.ts`; `web/src/routes/setup/setup.test.tsx` adds a step to the list in a test and finds it in the wizard and on the card. The [end-to-end journeys](#end-to-end-journeys) name the steps: add the new one's id to `STEPS` in `web/e2e/journey.ts`, or the Inbox may offer it as news in the journeys that start signed in, and go through it in `web/e2e/onboarding.spec.ts`.
 
 ## Adding a setup guide
 
@@ -206,6 +207,22 @@ The testing rules of the run apply: a test earns its place. Vitest, with jsdom f
 - Rules about the built output (layers, tokens) build it in the test: `web/tests/styles.test.ts`.
 - What depends on the styles, such as a closed dialog being hidden, renders the component with the real stylesheet, imported with `?inline`, and reads the computed style: `src/components/confirm.test.tsx`.
 - What serves the app is tested in Python: `tests/test_web_app.py`. CI also starts the image and fetches `/`, an app address and an unknown API address.
+
+## End-to-end journeys
+
+A journey is what a person does, on the real stack: the image, PostgreSQL, the worker and `secrets`, against a fake Google. `uv run scripts/e2e.py` starts a stack of its own, runs every journey on a computer and on a phone, and removes it (Linux or macOS, Docker); `-- --project desktop task` runs one file on one of them, and `--keep` leaves the stack up at <http://localhost:18080>. The Nightly workflow runs them each night, and by hand from Actions; it isn't part of `ci-ok`.
+
+A journey costs seconds each night: write one for a milestone's main flow, and leave the cases to the screens' own tests above.
+
+1. Add `web/e2e/<what you do>.spec.ts`, and import `test` and `expect` from `./journey`, never from Playwright: each journey then starts from a Jess just installed and a fake Google just started, so it passes alone and in any order.
+2. Take `jess`, a page signed in, the onboarding behind it; or `page`, the same browser before anything is set up. Both have a virtual passkey device. `test.use({ met: … })` leaves out steps of `STEPS`, which `jess` then finds on the Inbox as a step a release added.
+3. Find things as a person does, by role and name, and expect what the screen shows: Playwright waits for it. Never sleep, and never wait for what the worker raises by itself, such as the recovery kit's card: it checks every 15 seconds or more, and an expectation waits 10. Where the phone's screen differs, ask `project.name`.
+4. For what the journey needs but isn't about, call the API with `write(jess, method, path, body)`.
+5. Take `google` to change what is there: `putEvent`, `putContact`, `addAccount`, or what goes wrong with `switch({ switched_off: ["calendar"] })`, `switch({ unreachable: [id] })`, `endSignIn()` and `expireSyncTokens()` (`web/e2e/google.ts`). Its first account is the recorded one (`tests/recordings/google/`). Everything in it is invented.
+
+A journey that fails leaves its trace, its screenshot and the containers' logs in `web/test-results/`, and a report in `web/playwright-report/`; the workflow keeps them as `failed-journeys`. Open a trace with `pnpm --dir web exec playwright show-trace <trace.zip>`. Nothing is tried again: a journey that fails once is fixed at its cause.
+
+**The fake Google** (`tests/fake_google/`) answers the sign-in, the tokens, the calendar list, events (pages, sync tokens and their 410, etags, writes) and contacts. A new call to Google is added there with the rule Google applies to it, checked in `tests/test_fake_google.py`: a fake that forgives more than Google hides the bug. It doesn't expand repeating events: a journey gives each time as an event, with `recurringEventId`. `secrets` uses it only where `app_environment` is `test` ([as built](../as-built/stack.md#end-to-end-stack)).
 
 ## Components
 

@@ -1,7 +1,9 @@
 """
-No Google token or client secret outside `secrets` (tech §1.5, §1.18): not in an environment, a file or a log.
+Google's credentials stay where they belong (tech §1.5, §1.18).
 
-They are known by the form Google gives them, so one is found under any name. The message says where, never what.
+- No token or client secret outside `secrets`: not in an environment, a file or a log. They are known by the form Google
+  gives them, so one is found under any name. The message says where, never what.
+- `secrets` sends them to Google itself, not to the end-to-end tests' fake one.
 """
 
 import re
@@ -34,3 +36,37 @@ def google_credentials(context: Context) -> list[Result]:
         return [Result("google-credentials", Status.FAILURE, message, _FIX)]
     message = "No Google token or client secret in an environment, config/ or a recent log."
     return [Result("google-credentials", Status.PASS, message)]
+
+
+# What makes `secrets` take another address for Google: the setting itself (jess_secrets.settings, whatever its case),
+# the environment that allows it, or another config file than the image's
+_ELSEWHERE = re.compile(r"google(__.*)?", re.IGNORECASE)
+_PRODUCTION = "prod"
+_IMAGE_CONFIG = re.compile(r"/app/\w+/config/config\.prod(\.\w+)?\.yaml")
+
+
+def _is_the_tests_own(name: str, value: str) -> bool:
+    if name.upper() == "APP_ENVIRONMENT":
+        return value != _PRODUCTION
+    if name.upper() == "CONFIG_YAML_PATH":
+        return not _IMAGE_CONFIG.fullmatch(value)
+    return _ELSEWHERE.fullmatch(name) is not None
+
+
+@check("google-address", group="security")
+def google_address(context: Context) -> list[Result]:
+    """Sign-ins go to Google itself: only the end-to-end tests' stack has a fake one."""
+    places = [
+        f"{container.name} ({name})"
+        for container in context.jess_containers()
+        for name, value in sorted(container.environment.items())
+        if _is_the_tests_own(name, value)
+    ]
+    if places:
+        message = f"Settings that can send your Google sign-ins elsewhere than to Google are on: {', '.join(places)}."
+        fix = (
+            "Remove them from config/compose.yaml, recreate the containers with `docker compose up --detach`, then "
+            "remove Jess's access at https://myaccount.google.com/connections and sign in again."
+        )
+        return [Result("google-address", Status.FAILURE, message, fix)]
+    return [Result("google-address", Status.PASS, "Google sign-ins go to Google itself.")]

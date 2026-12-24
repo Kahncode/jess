@@ -204,8 +204,13 @@ def serve(settings: SecretsSettings) -> int:
         vault = Vault.open(settings.vault.file, key)
         if vault.state is not State.OPEN:
             log.error("The vault can't be opened: secrets runs without it", reason=vault.state)
+        if settings.google is not None:
+            log.warning(
+                "Google is a fake one: this is the end-to-end tests' stack", address=str(settings.google.address)
+            )
+        rp = settings.web.relying_party()
         uvicorn.run(
-            create_app(vault, token, settings.vault.backups, rp=settings.web.relying_party()),
+            create_app(vault, token, settings.vault.backups, rp=rp, google=settings.google),
             host=service.host,
             port=service.port,
             loop=UVICORN_LOOP,

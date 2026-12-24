@@ -52,8 +52,13 @@ class _Started:
 
 
 class SignIns:
-    def __init__(self, vault: Vault, tokens: AccessTokens, origin: str | None) -> None:
-        """`origin`: Jess's address, None when it isn't known: nothing can come back from Google then."""
+    def __init__(self, vault: Vault, tokens: AccessTokens, origin: str | None, page: str = oauth.ADDRESS) -> None:
+        """
+        `origin`: Jess's address, None when it isn't known: nothing can come back from Google then.
+
+        `page`: Google's sign-in page.
+        """
+        self._page = page
         self._vault = vault
         self._tokens = tokens
         self._redirect = f"{origin}{REDIRECT_PATH}" if origin else None
@@ -90,7 +95,7 @@ class SignIns:
         self._started = dict(kept[-(_MAX_OPEN - 1) :])
         self._started[_hashed(state)] = _Started(asked, secret_id, client, verifier, now + VALID_FOR)
         address = oauth.sign_in_address(
-            client, redirect=self._redirect, state=state, verifier=verifier, account_id=asked.expected
+            client, redirect=self._redirect, state=state, verifier=verifier, account_id=asked.expected, at=self._page
         )
         return StartedSignIn(address=str(address), seconds=int(VALID_FOR.total_seconds()))
 
