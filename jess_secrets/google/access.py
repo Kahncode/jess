@@ -68,6 +68,10 @@ class AccessTokens:
         until = self.clock() + timedelta(seconds=access.seconds) - _BEFORE_IT_ENDS
         self._kept[secret_id] = _Kept(refresh_token, access.token, until)
 
+    def drop(self, secret_id: UUID) -> None:
+        """Its sign-in was deleted: so is what was made from it."""
+        self._kept.pop(secret_id, None)
+
     def forget(self, secret_id: UUID, token: str) -> None:
         """Google refused this one before its time: the next request asks for another."""
         if (kept := self._kept.get(secret_id)) is not None and kept.token == token:

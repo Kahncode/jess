@@ -10,6 +10,7 @@ connection's: a sign-in with another one is refused, and its tokens are forgotte
 import hashlib
 import secrets
 import threading
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -49,6 +50,8 @@ class _Started:
     client: OAuthClient = field(repr=False)
     verifier: str = field(repr=False)
     until: datetime
+    # How often the connection's account had been removed: one removed since takes no token
+    removals: int
 
 
 class SignIns:
@@ -68,6 +71,7 @@ class SignIns:
         # Held from the check of whose account it is to its token in the vault: two sign-ins may finish at once, each on
         # its own thread, and nothing else stores a token
         self._saving = threading.Lock()
+        self._removals: Counter[str] = Counter()
 
     def save_client(self, account: AccountRef, value: str, lost_id: UUID | None) -> UUID:
         """Save the app's client ID and secret, in place of the ones there were. Their secret's id."""
@@ -87,13 +91,14 @@ class SignIns:
     async def start(self, asked: StartSignIn) -> StartedSignIn:
         account = asked.account
         check_connection(account.connection)
+        removals = self._removals[account.connection]
         secret_id, client = await run_in_threadpool(read_client, self._vault, account.user, account.connection)
         if self._redirect is None:
             raise SignInError(SignInRefusal.NO_ADDRESS, account.connection)
         now, state, verifier = self._clock(), secrets.token_urlsafe(32), secrets.token_urlsafe(64)
         kept = [(key, each) for key, each in self._started.items() if each.until > now]
         self._started = dict(kept[-(_MAX_OPEN - 1) :])
-        self._started[_hashed(state)] = _Started(asked, secret_id, client, verifier, now + VALID_FOR)
+        self._started[_hashed(state)] = _Started(asked, secret_id, client, verifier, now + VALID_FOR, removals)
         address = oauth.sign_in_address(
             client, redirect=self._redirect, state=state, verifier=verifier, account_id=asked.expected, at=self._page
         )
@@ -105,6 +110,8 @@ class SignIns:
         if started is None or self._redirect is None or started.until <= self._clock():
             raise SignInError(SignInRefusal.STATE_REFUSED)
         connection = started.asked.account.connection
+        if self._was_removed(started):
+            raise SignInError(SignInRefusal.STATE_REFUSED)
         try:
             exchanged = await self._exchange(started, brought, self._redirect)
             return await run_in_threadpool(self._save_alone, started, exchanged)
@@ -132,7 +139,20 @@ class SignIns:
 
     def _save_alone(self, started: _Started, exchanged: Exchanged) -> SignedInAccount:
         with self._saving:
+            # Removed while Google exchanged the code
+            if self._was_removed(started):
+                raise SignInError(SignInRefusal.STATE_REFUSED)
             return self._save(started, exchanged)
+
+    def _was_removed(self, started: _Started) -> bool:
+        return self._removals[started.asked.account.connection] != started.removals
+
+    def forget(self, user: UUID, connection: str) -> None:
+        """Delete all the vault holds of a connection. A sign-in under way for it is refused when it finishes."""
+        with self._saving:
+            self._removals[connection] += 1
+            for secret_id in self._vault.delete_connection(connection, user=user):
+                self._tokens.drop(secret_id)
 
     def _save(self, started: _Started, exchanged: Exchanged) -> SignedInAccount:
         asked, account = started.asked, started.asked.account

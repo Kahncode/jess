@@ -117,6 +117,15 @@ class Fields:
             raise FieldClosedError
         return field.purpose, value
 
+    def forget(self, connection: str) -> None:
+        """Close the fields open for a connection's app: the account was removed."""
+        with self._lock:
+            self._open = {
+                key: field
+                for key, field in self._open.items()
+                if not isinstance(field.purpose, NewClient) or field.purpose.account.connection != connection
+            }
+
     def save(self, purpose: NewSecret | NewValue, value: str) -> UUID:
         """Put the value in the vault. The secret's id."""
         if isinstance(purpose, NewSecret):

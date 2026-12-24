@@ -13,15 +13,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.answering import DismissDecision
+from jess.commands.decisions.beside import Beside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.layer import Actor, Command, execute
 from jess.commands.runs.cards import as_markdown, day
+from jess.commands.secrets.accounts import account_beside
 from jess.db.models import Decision
 from jess.db.secret_models import SecretRow
 from jess.jobs import defer_at, job
+from shared.secrets_contract import Kind
 
 WARN_BEFORE = timedelta(days=7)
 MATTER = "secrets.expiring:"
@@ -37,6 +40,13 @@ class SecretExpiring(DecisionKind):
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:
+        """The account whose sign-in it is: Reconnect goes straight to it. None for a key of no account."""
+        secret_id = UUID(card.matter_key.removeprefix(MATTER))
+        query = select(SecretRow.connection).where(SecretRow.id == secret_id, SecretRow.kind == Kind.OAUTH_TOKEN)
+        connection = (await session.execute(query)).scalar_one_or_none()
+        return None if connection is None else await account_beside(session, UUID(connection.partition(":")[2]))
 
 
 register_kind(SecretExpiring())

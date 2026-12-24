@@ -12,6 +12,8 @@ from jess.api.dependencies import Session
 from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands import Actor, execute
+from jess.commands.accounts.catching_up import CaughtUp, catch_up
+from jess.commands.accounts.removing import RemovedAccount, remove_account
 from jess.commands.calendars.jess_calendar import JessCalendarSetup, YourAnswer, set_up_jess_calendar
 from jess.commands.calendars.trying import WritesTest, try_writes
 from jess.commands.connections.commands import AddConnection
@@ -80,6 +82,19 @@ async def try_now(request: Request, session: Session, connection_id: UUID) -> Wr
     problem = await try_connection(session, _client(request), connection_id)
     view = await read_connection(session, connection_id)
     return Written(change_set_id=None, value=TriedConnection(connection=view, problem=problem))
+
+
+@router.post("/{connection_id}/catch-up", responses=_REFUSED)
+async def catch_up_now(request: Request, session: Session, connection_id: UUID) -> Written[CaughtUp]:
+    """After signing in again: find the Jess calendar, read what changed meanwhile, and say if planning goes on."""
+    done = await catch_up(session, _client(request), connection_id, datetime.now(UTC))
+    return Written(change_set_id=None, value=done)
+
+
+@router.delete("/{connection_id}", responses=_REFUSED)
+async def remove(request: Request, session: Session, connection_id: UUID) -> Written[RemovedAccount]:
+    """Remove the account with its sign-in, its app's client and the copy of its events. The provider keeps everything."""
+    return Written(change_set_id=None, value=await remove_account(session, _client(request), connection_id))
 
 
 @router.post("/{connection_id}/jess-calendar", responses=_REFUSED)

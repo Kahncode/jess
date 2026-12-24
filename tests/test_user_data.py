@@ -23,6 +23,7 @@ from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
 from jess.commands.calendars import journal
+from jess.commands.calendars.commands import KeepJessCalendar
 from jess.commands.calendars.reading import EventsRead, period_to_copy
 from jess.commands.calendars.saving import save_events
 from jess.commands.calendars.writes import Noted, WritableCalendar
@@ -103,7 +104,8 @@ async def fill(session: AsyncSession) -> None:
 
 
 async def fill_calendar(session: AsyncSession) -> None:
-    """An account that was read, with an event in its calendar."""
+    """An account that was read, with an event in its calendar, and the Jess calendar, which moving it forgot."""
+    await execute(session, await KeepJessCalendar.example(session), actor=Actor.JESS)
     account = await SaveCalendars.example(session)
     await execute(session, account, actor=Actor.JESS)
     await mark_read(session, account.connection_id)

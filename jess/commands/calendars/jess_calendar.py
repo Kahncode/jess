@@ -99,6 +99,12 @@ async def jess_calendar(session: AsyncSession) -> WritableCalendar | None:
     return None if row is None else WritableCalendar(row.account_id, row.external_id, main=False)
 
 
+async def holds_jess_calendar(session: AsyncSession, connection_id: UUID) -> bool:
+    """Whether this account is the one that has the Jess calendar."""
+    row = await _kept(session)
+    return row is not None and row.account_id == (await read_row(session, connection_id)).account_id
+
+
 async def main_calendar(session: AsyncSession, connection_id: UUID) -> WritableCalendar | None:
     """An account's main calendar, for travel time. None while the account was never read."""
     query = (

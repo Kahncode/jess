@@ -94,5 +94,20 @@ class ConnectedJess:
         assert tried.status_code == 200, tried.text
         return tried.json()["value"]
 
+    async def remove(self, connection_id: str) -> dict[str, Any]:
+        removed = await self.api.delete(f"/api/connections/{connection_id}", headers=write_headers())
+        assert removed.status_code == 200, removed.text
+        return removed.json()["value"]
+
+    async def catch_up(self, connection_id: str) -> dict[str, Any]:
+        done = await self.write(f"/api/connections/{connection_id}/catch-up")
+        assert done.status_code == 200, done.text
+        return done.json()["value"]
+
+    async def cards(self) -> list[dict[str, Any]]:
+        """The Inbox's open cards."""
+        inbox = (await self.api.get("/api/decisions")).json()
+        return [card for group in inbox.values() for card in group]
+
     async def list(self) -> list[dict[str, Any]]:
         return (await self.api.get("/api/connections")).json()

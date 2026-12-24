@@ -11,11 +11,13 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.broker import calendars_through
 from jess.commands.connections.commands import RecordProblem, SaveCalendars, SaveSignIn
+from jess.commands.connections.incidents import follow_health
 from jess.commands.connections.views import read_connection, read_row, vault_name
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, Executed, execute
@@ -100,6 +102,9 @@ async def save_account(
         granted=tuple(account.granted),
         project=account.project,
     )
+    # What changes from now on is what you missed (`jess.commands.accounts.catching_up`)
+    missed = update(ConnectionRead).where(ConnectionRead.connection_id == connection_id).values(changed=0)
+    await session.execute(missed)
     return await execute(session, signed_in, actor=Actor.YOU)
 
 
@@ -113,6 +118,7 @@ async def read_account(
     refused = events_refused(account)
     saved = SaveCalendars(connection_id=connection_id, read=read, problem=refused.problem if refused else None)
     await execute(session, saved, actor=Actor.JESS)
+    await follow_health(session, connection_id)
     await mark_read(session, connection_id)
     # Lost with an old vault, and back: this read used both
     for secret in (await read_connection(session, connection_id)).secrets:
@@ -123,6 +129,7 @@ async def read_account(
 
 async def _failed(session: AsyncSession, connection_id: UUID, error: ProviderError) -> ProblemView:
     await execute(session, RecordProblem(connection_id=connection_id, problem=error.problem), actor=Actor.JESS)
+    await follow_health(session, connection_id)
     return ProblemView.of(error)
 
 

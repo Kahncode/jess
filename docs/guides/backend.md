@@ -225,6 +225,7 @@ register_routine(
 - Register it at import, in a module under `jess/commands/`. Its name is stored with its runs: never rename it.
 - It is off until a test-fire of it worked (`try_routine`); then it runs at each next time, claimed once by the worker's loop. Every run records one of the five results and its output; a script that raises is `failed`, with its writes rolled back.
 - A script never waits for an answer: like a job, it stores what it needs and ends.
+- **An account:** a need that is one names it (`connection="google:<id>"`, as `needs_secret` does), so Automations offers to reconnect it when the routine fails.
 - **Preflight:** a run whose routine lacks one of its `needs` (or whose script is gone) is `blocked`: its script doesn't run, it waits for its next time, and one card says what is missing.
 - **Skip:** a run whose every source returns a change marker, all as they were at its last run, which worked, is `skipped`. A source that returns `None` can't tell, so the routine always runs. A marker is a value that changes whenever its source does: a condition's saved state, a sync token.
 - **Late:** a wake that came due while Jess was offline runs once, late, within the routine's `late_limit`, for the latest of its times; past it, it joins the one missed card instead (`jess/commands/runs/missed.py`). Declare a limit only when the routine's use is tied to a time. After a restart, only `worker.catch_ups_at_once` catch-ups run at once, and a routine with `calls_model=True` waits `worker.model_wakes_after_start_seconds`.

@@ -41,6 +41,7 @@ CONNECTION_CHECKS = {
     "granted": f"granted <@ {_PERMISSIONS}",
     "health": "health IN ('working', 'broken') AND (health = 'broken') = (problem IS NOT NULL)",
     "problem": f"problem IN {_PROBLEMS}",
+    "broken_since": "broken_since IS NULL OR health = 'broken'",
 }
 CALENDAR_CHECKS = {
     "text": "length(external_id) BETWEEN 1 AND 1024 AND length(name) BETWEEN 1 AND 200",
@@ -50,6 +51,7 @@ CALENDAR_CHECKS = {
 
 READ_CHECKS = {
     "failures": "failures >= 0",
+    "changed": "changed >= 0",
     "problem": f"problem IN {_PROBLEMS[:-1]}, 'rate_limited', 'unreachable', 'calendar_closed')",
 }
 
@@ -77,6 +79,8 @@ class Connection(Base):
     project: Mapped[str | None] = mapped_column(Text)
     health: Mapped[str] = mapped_column(Text)
     problem: Mapped[str | None] = mapped_column(Text)
+    # Since when an account that was read before can't be: what its card in the Inbox is about
+    broken_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -115,3 +119,5 @@ class ConnectionRead(Base):
     problem: Mapped[str | None] = mapped_column(Text)
     # The provider asked not to be called before
     wait_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # How many events its syncs found changed since the last sign-in: what you missed meanwhile
+    changed: Mapped[int] = mapped_column(Integer, server_default="0")

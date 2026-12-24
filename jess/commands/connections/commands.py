@@ -10,9 +10,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.views import AccountKind, Health, read_row
+from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
+from jess.commands.secrets.accounts import account_label
 from jess.commands.spaces import CreateSpace, SpaceNotFoundError
-from jess.db.connection_models import CalendarRow, Connection
+from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.user import require_user
 from jess.providers.calendars import AccountCalendars, Calendar, Role
 from jess.providers.problems import LASTING, Problem
@@ -36,16 +38,27 @@ class AccountConnectedError(CommandError):
         super().__init__("This account is connected already")
 
 
-def account_label(provider: str, kind: str) -> str:
-    """What an account is called before its address is known: "Google, work account"."""
-    return f"{provider.capitalize()}, {kind} account"
-
-
 async def _change(session: AsyncSession, connection: Connection, **values: Any) -> None:  # noqa: ANN401
     """Write what differs: a read that finds nothing new records nothing."""
     changed = {name: value for name, value in values.items() if getattr(connection, name) != value}
     if changed:
         await session.execute(update(Connection).where(Connection.id == connection.id).values(**changed))
+
+
+async def _health(session: AsyncSession, connection: Connection, problem: Problem | None) -> dict[str, Any]:
+    """
+    The columns that say whether it works: `problem`, one that lasts, breaks it.
+
+    `broken_since` starts an incident: only for an account that was read before, so a setup that isn't done yet is none.
+    """
+    if problem is None:
+        return {"health": Health.WORKING, "problem": None, "broken_since": None}
+    since = connection.broken_since
+    if since is None:
+        read = select(ConnectionRead.last_read_at).where(ConnectionRead.connection_id == connection.id)
+        if connection.health == Health.WORKING and (await session.execute(read)).scalar_one_or_none() is not None:
+            since = await database_now(session)
+    return {"health": Health.BROKEN, "problem": problem, "broken_since": since}
 
 
 class AddConnection(Command[UUID]):
@@ -108,8 +121,7 @@ class SaveSignIn(Command[None]):
                 account_id=self.account_id,
                 granted=[each.value for each in self.granted],
                 project=self.project,
-                health=Health.WORKING,
-                problem=None,
+                **await _health(session, connection, None),
             )
         except IntegrityError as error:
             if isinstance(error.orig, UniqueViolation):
@@ -140,9 +152,7 @@ class SaveCalendars(Command[None]):
         connection = await read_row(session, self.connection_id, lock=True)
         name = (self.read.address or connection.name)[:_NAME_LENGTH]
         problem = self.problem if self.problem in LASTING else None
-        await _change(
-            session, connection, name=name, health=Health.BROKEN if problem else Health.WORKING, problem=problem
-        )
+        await _change(session, connection, name=name, **await _health(session, connection, problem))
         query = select(CalendarRow).where(CalendarRow.connection_id == connection.id)
         rows = (await session.execute(query.execution_options(populate_existing=True))).scalars().all()
         known = {row.external_id: row for row in rows}
@@ -170,6 +180,30 @@ class SaveCalendars(Command[None]):
         return cls(connection_id=await _example_connection(session), read=read)
 
 
+class RemoveConnection(Command[None]):
+    """
+    The account leaves Jess, with its calendars and the copy of their events. Its secrets go first (`removing`).
+
+    What names its events by the provider's ids stays: tasks, planned times and the Jess calendar's id. Undone, it is
+    back as an account to sign in to.
+    """
+
+    command = "connections.remove"
+    connection_id: UUID
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        connection = await read_row(session, self.connection_id, lock=True)
+        await session.execute(delete(CalendarRow).where(CalendarRow.connection_id == connection.id))
+        await session.execute(delete(Connection).where(Connection.id == connection.id))
+        return Done(f"Removed {connection.name}", None, space_id=connection.space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        saved = await SaveCalendars.example(session)
+        await execute(session, saved, actor=Actor.JESS)
+        return cls(connection_id=saved.connection_id)
+
+
 class RecordProblem(Command[None]):
     """The account can't be read, until something is done about it. What was read stays."""
 
@@ -180,7 +214,7 @@ class RecordProblem(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         connection = await read_row(session, self.connection_id, lock=True)
         if self.problem in LASTING:
-            await _change(session, connection, health=Health.BROKEN, problem=self.problem)
+            await _change(session, connection, **await _health(session, connection, self.problem))
         why = _WHY.get(self.problem, "couldn't be read just now")
         return Done(f"{connection.name} {why}", None, space_id=connection.space_id)
 

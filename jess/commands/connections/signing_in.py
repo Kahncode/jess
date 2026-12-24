@@ -10,8 +10,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.connections.commands import account_label
 from jess.commands.connections.views import read_row, vault_name
+from jess.commands.secrets.accounts import account_label
 from jess.commands.secrets.client import SecretsClient
 from jess.db.connection_models import Connection
 from jess.db.secret_models import SecretRow

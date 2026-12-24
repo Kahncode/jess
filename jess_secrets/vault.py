@@ -143,6 +143,16 @@ class Vault:
         with transaction(self.path) as db:
             _kit_follows(db, _delete(db, secret_id, user, now), now)
 
+    def delete_connection(self, connection: str, *, user: UUID) -> list[UUID]:
+        """Delete every secret of a connection, all or none. Their ids."""
+        self._open_key()
+        now = now_text()
+        with transaction(self.path) as db:
+            ids = [row.id for row in all_rows(db) if (row.user, row.connection) == (user, connection)]
+            for secret_id in ids:
+                _kit_follows(db, _delete(db, secret_id, user, now), now)
+        return ids
+
     def ids(self, user: UUID, kind: Kind) -> list[UUID]:
         """The user's secrets of a kind, the oldest first."""
         self._open_key()

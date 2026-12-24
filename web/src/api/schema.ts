@@ -382,6 +382,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove
+         * @description Remove the account with its sign-in, its app's client and the copy of its events. The provider keeps everything.
+         */
+        delete: operations["remove_api_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catch Up Now
+         * @description After signing in again: find the Jess calendar, read what changed meanwhile, and say if planning goes on.
+         */
+        post: operations["catch_up_now_api_connections__connection_id__catch_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections/{connection_id}/client/fields": {
         parameters: {
             query?: never;
@@ -1951,6 +1991,7 @@ export interface components {
         };
         /** AutomationView */
         AutomationView: {
+            account?: components["schemas"]["BrokenAccount"] | null;
             /** Condition Id */
             condition_id?: string | null;
             group: components["schemas"]["Group"];
@@ -2010,7 +2051,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"];
         /**
          * BlockView
          * @description Time planned for an item: at times, or on a day alone.
@@ -2043,6 +2084,20 @@ export interface components {
             base_revision_id: string | null;
             /** Body */
             body: string;
+        };
+        /**
+         * BrokenAccount
+         * @description The account a routine needs, and why it can't be read: signing in again is what lets the routine run.
+         */
+        BrokenAccount: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            problem: components["schemas"]["Problem"];
         };
         /**
          * BucketProblem
@@ -2185,6 +2240,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Jess */
+            jess: boolean;
             /** Main */
             main: boolean;
             /** Name */
@@ -2201,6 +2258,27 @@ export interface components {
             /** Name */
             name: string;
             why: components["schemas"]["WhyAsk"];
+        };
+        /** CaughtUp */
+        CaughtUp: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            connection: components["schemas"]["ConnectionView"];
+            jess_calendar?: components["schemas"]["JessCalendarSetup"] | null;
+            problem: components["schemas"]["ProblemView"] | null;
+            /**
+             * Unread
+             * @default []
+             */
+            unread: string[];
+            /**
+             * Waits For
+             * @default []
+             */
+            waits_for: string[];
         };
         /**
          * CeremonyView
@@ -2426,8 +2504,41 @@ export interface components {
             /** Yes Label */
             yes_label: string;
         };
+        /**
+         * ConnectionBeside
+         * @description The account a card is about: one that can't be read any more, or whose sign-in ends soon.
+         */
+        ConnectionBeside: {
+            /** Account */
+            account: string;
+            /** Address */
+            address: string | null;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "connection";
+            /** Last Read At */
+            last_read_at: string | null;
+            /** Name */
+            name: string;
+            problem: components["schemas"]["Problem"] | null;
+            /** Since */
+            since: string | null;
+            /** Working */
+            working: string[];
+        };
         /** ConnectionView */
         ConnectionView: {
+            /** Broken Since */
+            broken_since: string | null;
             /** Calendars */
             calendars: components["schemas"]["CalendarView"][];
             /** Ends At */
@@ -2453,6 +2564,8 @@ export interface components {
             provider: components["schemas"]["Provider"];
             /** Secrets */
             secrets: components["schemas"]["SecretView"][];
+            /** Signed In */
+            signed_in: boolean;
             /**
              * Space Id
              * Format: uuid
@@ -3818,6 +3931,13 @@ export interface components {
             time_of_day: string | null;
         };
         ReminderWhen: components["schemas"]["At"] | components["schemas"]["BeforeDue"] | components["schemas"]["OnCondition"];
+        /** RemovedAccount */
+        RemovedAccount: {
+            /** Asks Where */
+            asks_where: boolean;
+            /** Held Jess Calendar */
+            held_jess_calendar: boolean;
+        };
         Repeat: components["schemas"]["OnSchedule"] | components["schemas"]["AfterDone"];
         /** RepeatBody */
         RepeatBody: {
@@ -4386,6 +4506,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["Answered"];
         };
+        /** Written[CaughtUp] */
+        Written_CaughtUp_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["CaughtUp"];
+        };
         /** Written[CeremonyView] */
         Written_CeremonyView_: {
             /** Change Set Id */
@@ -4498,6 +4626,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["ReminderView"];
+        };
+        /** Written[RemovedAccount] */
+        Written_RemovedAccount_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["RemovedAccount"];
         };
         /** Written[Repeating] */
         Written_Repeating_: {
@@ -5438,6 +5574,96 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    remove_api_connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_RemovedAccount_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    catch_up_now_api_connections__connection_id__catch_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_CaughtUp_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
