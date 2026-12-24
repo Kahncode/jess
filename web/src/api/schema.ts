@@ -338,6 +338,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calendar/ahead": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ahead
+         * @description How many events of each account Jess knows of, from now to 12 months ahead.
+         */
+        get: operations["get_ahead_api_calendar_ahead_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calendar/events": {
         parameters: {
             query?: never;
@@ -380,6 +400,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Connection
+         * @description Change the kind or the space of an account that never signed in. Another kind needs another app's codes.
+         */
+        patch: operations["change_connection_api_connections__connection_id__patch"];
         trace?: never;
     };
     "/api/connections/{connection_id}/client/fields": {
@@ -2155,6 +2195,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Jess
+             * @default false
+             */
+            jess: boolean;
             /** Main */
             main: boolean;
             /** Name */
@@ -2259,6 +2304,15 @@ export interface components {
             theme_enabled: boolean;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+        };
+        /** ChangedAccount */
+        ChangedAccount: {
+            kind: components["schemas"]["AccountKind"];
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
         };
         /** ChangedSinceOut */
         ChangedSinceOut: {
@@ -2400,6 +2454,8 @@ export interface components {
         ConnectionView: {
             /** Calendars */
             calendars: components["schemas"]["CalendarView"][];
+            /** Client Id */
+            client_id: string | null;
             /** Ends At */
             ends_at: string | null;
             /** Granted */
@@ -2586,6 +2642,16 @@ export interface components {
             /** Text */
             text: string | null;
             to_status: components["schemas"]["Status"] | null;
+        };
+        /** EventsAhead */
+        EventsAhead: {
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Events */
+            events: number | null;
         };
         /**
          * Exception_
@@ -4193,6 +4259,7 @@ export interface components {
         /** TriedConnection */
         TriedConnection: {
             connection: components["schemas"]["ConnectionView"];
+            contacts: components["schemas"]["ProblemView"] | null;
             problem: components["schemas"]["ProblemView"] | null;
         };
         /** @enum {string} */
@@ -5317,6 +5384,26 @@ export interface operations {
             };
         };
     };
+    get_ahead_api_calendar_ahead_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventsAhead"][];
+                };
+            };
+        };
+    };
     get_events_api_calendar_events_get: {
         parameters: {
             query: {
@@ -5408,6 +5495,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    change_connection_api_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangedAccount"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ConnectionView_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `signed_in_already`: it is that account's for good */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

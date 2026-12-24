@@ -19,6 +19,7 @@ from jess.commands.secrets.refusals import (
     VaultCannotOpenError,
 )
 from jess.providers.calendars import CalendarProvider
+from jess.providers.contacts import ContactsProvider
 from jess.providers.link import Answer
 from jess.providers.problems import (
     ClientRefusedError,
@@ -28,7 +29,7 @@ from jess.providers.problems import (
     SignInEndedError,
     UnreachableError,
 )
-from jess.providers.registry import calendars_of
+from jess.providers.registry import calendars_of, contacts_of
 from jess.providers.writing import WriteRefusedError
 from shared.secrets_contract import ForwardRequest, ForwardResponse
 from shared.sign_in_contract import Provider, SignedInAccount, SignInRefusal
@@ -106,5 +107,16 @@ def _retry_after(answer: ForwardResponse) -> int | None:
 
 
 def calendars_through(client: SecretsClient, account: SignedInAccount) -> CalendarProvider:
-    link = BrokerLink(client, account.user, account.connection, account.secret_id)
-    return calendars_of(Provider(account.connection.partition(":")[0]), link, account.project)
+    return calendars_of(_provider(account), _link(client, account), account.project)
+
+
+def contacts_through(client: SecretsClient, account: SignedInAccount) -> ContactsProvider:
+    return contacts_of(_provider(account), _link(client, account), account.project)
+
+
+def _provider(account: SignedInAccount) -> Provider:
+    return Provider(account.connection.partition(":")[0])
+
+
+def _link(client: SecretsClient, account: SignedInAccount) -> BrokerLink:
+    return BrokerLink(client, account.user, account.connection, account.secret_id)

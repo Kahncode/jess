@@ -1,6 +1,6 @@
 """Events and the calendars' health, as last read: nothing here asks the provider."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import times_of, touches, zone_or_utc
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
+from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.providers.events import EventKind, EventStatus, Period, Reply
 from jess.providers.problems import Problem
@@ -71,6 +72,34 @@ async def read_period(session: AsyncSession, period: Period) -> CalendarPeriod:
         events.append(CalendarEventView(**shared, starts_at=starts_at, ends_at=ends_at))
     events.sort(key=lambda event: (event.starts_at, event.ends_at, event.id))
     return CalendarPeriod(events=events, calendars=await read_health(session))
+
+
+class EventsAhead(BaseModel):
+    connection_id: UUID
+    # In the next 12 months. None until each calendar that can be read was
+    events: int | None
+
+
+async def count_ahead(session: AsyncSession, now: datetime) -> list[EventsAhead]:
+    """How many events each account's copy holds from now on, the Jess calendar's left out."""
+    zone = await zone_or_utc(session)
+    ahead = touches(Period(starts_at=now, ends_at=now + timedelta(days=365)), zone)
+    own = select(JessCalendarRow.external_id).scalar_subquery()
+    unread = CalendarSync.last_read_at.is_(None) & CalendarSync.problem.is_(None)
+    query = (
+        select(
+            CalendarRow.connection_id,
+            func.count(CalendarEventRow.id).label("events"),
+            func.bool_or(unread).label("unread"),
+        )
+        .outerjoin(CalendarSync, CalendarSync.calendar_id == CalendarRow.id)
+        .outerjoin(CalendarEventRow, (CalendarEventRow.calendar_id == CalendarRow.id) & ahead)
+        .where(CalendarRow.external_id.is_distinct_from(own))
+        .group_by(CalendarRow.connection_id)
+        .order_by(CalendarRow.connection_id)
+    )
+    rows = (await session.execute(query)).all()
+    return [EventsAhead(connection_id=row.connection_id, events=None if row.unread else row.events) for row in rows]
 
 
 async def read_health(session: AsyncSession) -> list[CalendarHealth]:

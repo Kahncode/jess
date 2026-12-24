@@ -13,11 +13,12 @@ from jess.commands.decisions.views import database_now
 from jess.commands.layer import NotFoundError
 from jess.commands.secrets.expiring import WARN_BEFORE
 from jess.commands.secrets.inventory import SecretView, list_secrets
+from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.providers.calendars import Role
 from jess.providers.problems import Problem
 from shared.secrets_contract import Kind
-from shared.sign_in_contract import Permission, Provider, connection_name
+from shared.sign_in_contract import Permission, Provider, connection_name, project_of
 
 
 class AccountKind(StrEnum):
@@ -41,6 +42,8 @@ class CalendarView(BaseModel):
     color: str | None
     role: Role
     main: bool
+    # The one Jess plans your tasks in
+    jess: bool = False
 
 
 class ConnectionView(BaseModel):
@@ -53,6 +56,8 @@ class ConnectionView(BaseModel):
     health: Health
     # Why it is broken
     problem: Problem | None
+    # Its app's id, once a sign-in was started with it
+    client_id: str | None
     # The provider's project its app belongs to, for links to the right page there
     project: str | None
     granted: list[Permission]
@@ -109,9 +114,14 @@ class _Around(BaseModel):
     async def read(cls, session: AsyncSession) -> Self:
         reads = (await session.execute(select(ConnectionRead.connection_id, ConnectionRead.last_read_at))).all()
         around = cls(now=await database_now(session), read_at={row.connection_id: row.last_read_at for row in reads})
+        own = (await session.execute(select(JessCalendarRow.account_id, JessCalendarRow.external_id))).one_or_none()
+        accounts = {
+            row.id: row.account_id for row in (await session.execute(select(Connection.id, Connection.account_id)))
+        }
         query = select(CalendarRow).order_by(CalendarRow.main.desc(), CalendarRow.name, CalendarRow.id)
         for row in (await session.execute(query.execution_options(populate_existing=True))).scalars():
             calendar = CalendarView.model_validate(row, from_attributes=True)
+            calendar.jess = own is not None and tuple(own) == (accounts[row.connection_id], row.external_id)
             around.calendars.setdefault(row.connection_id, []).append(calendar)
         for secret in await list_secrets(session):
             around.secrets.setdefault(secret.connection, []).append(secret)
@@ -129,7 +139,8 @@ class _Around(BaseModel):
             name=row.name,
             health=_health(row, ends_at, self.now),
             problem=Problem(row.problem) if row.problem else None,
-            project=row.project,
+            client_id=row.client_id,
+            project=project_of(row.client_id) if row.client_id else row.project,
             granted=granted,
             missing=[each for each in Permission if each not in granted] if row.account_id else [],
             ends_at=ends_at,
