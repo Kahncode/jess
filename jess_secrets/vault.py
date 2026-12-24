@@ -149,6 +149,12 @@ class Vault:
         with transaction(self.path) as db:
             return [row.id for row in all_rows(db) if (row.user, row.kind) == (user, kind)]
 
+    def connections(self, user: UUID, kind: Kind) -> set[str]:
+        """The user's connections with a secret of a kind."""
+        self._open_key()
+        with transaction(self.path) as db:
+            return {row.connection for row in all_rows(db) if (row.user, row.kind) == (user, kind)}
+
     def find(self, *, user: UUID, connection: str, kind: Kind) -> UUID | None:
         """The connection's secret of a kind, the newest if there were several."""
         self._open_key()

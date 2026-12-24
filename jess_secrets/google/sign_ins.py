@@ -9,6 +9,7 @@ connection's: a sign-in with another one is refused, and its tokens are forgotte
 
 import hashlib
 import secrets
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -59,6 +60,9 @@ class SignIns:
         self._clock = tokens.clock
         # By the hash of their state. Only ever touched on the event loop, so taking one out is atomic
         self._started: dict[bytes, _Started] = {}
+        # Held from the check of whose account it is to its token in the vault: two sign-ins may finish at once, each on
+        # its own thread, and nothing else stores a token
+        self._saving = threading.Lock()
 
     def save_client(self, account: AccountRef, value: str, lost_id: UUID | None) -> UUID:
         """Save the app's client ID and secret, in place of the ones there were. Their secret's id."""
@@ -98,7 +102,7 @@ class SignIns:
         connection = started.asked.account.connection
         try:
             exchanged = await self._exchange(started, brought, self._redirect)
-            return await run_in_threadpool(self._save, started, exchanged)
+            return await run_in_threadpool(self._save_alone, started, exchanged)
         except SignInError as error:
             raise SignInError(error.refusal, connection) from None
 
@@ -121,6 +125,10 @@ class SignIns:
         sign_in = SignIn.of(self._vault.use(secret_id, user=user, connection=connection).value)
         return _view(user, connection, secret_id, sign_in)
 
+    def _save_alone(self, started: _Started, exchanged: Exchanged) -> SignedInAccount:
+        with self._saving:
+            return self._save(started, exchanged)
+
     def _save(self, started: _Started, exchanged: Exchanged) -> SignedInAccount:
         asked, account = started.asked, started.asked.account
         user, connection = account.user, account.connection
@@ -131,7 +139,8 @@ class SignIns:
         own = {each for each in (asked.expected, held.account_id if held else None) if each is not None}
         if own - {exchanged.account_id}:
             raise SignInError(SignInRefusal.OTHER_ACCOUNT)
-        if exchanged.account_id in asked.others:
+        # `others` is as old as the start of this sign-in: another one may have finished since
+        if exchanged.account_id in asked.others or self._held_elsewhere(user, connection, exchanged.account_id):
             raise SignInError(SignInRefusal.ACCOUNT_CONNECTED)
         lasts = exchanged.lasts_seconds
         sign_in = SignIn(
@@ -150,6 +159,11 @@ class SignIns:
             secret_id = self._vault.store(user=user, details=details, value=value, secret_id=asked.token_id)
         self._tokens.keep(secret_id, exchanged.refresh_token, exchanged.access)
         return _view(user, connection, secret_id, sign_in)
+
+    def _held_elsewhere(self, user: UUID, connection: str, account_id: str) -> bool:
+        """Whether the vault holds a sign-in with this account under another of the user's connections."""
+        others = self._vault.connections(user, Kind.OAUTH_TOKEN) - {connection}
+        return any(self.account(user, each).account_id == account_id for each in others if is_google(each))
 
 
 def check_connection(connection: str) -> None:

@@ -230,6 +230,18 @@ async def test_a_state_reused_expired_or_never_given_is_refused(bench: Bench) ->
     assert len(bench.google.requests) == sent
 
 
+async def test_of_two_sign_ins_under_way_with_one_account_the_second_is_refused(bench: Bench) -> None:
+    (_, first), (second, address) = await bench.start(), await bench.start()
+    await bench.finish(bench.google.consent(first, "1001"))
+
+    with pytest.raises(SignInError) as failed:
+        await bench.finish(bench.google.consent(address, "1001"))
+
+    assert failed.value.refusal is SignInRefusal.ACCOUNT_CONNECTED
+    # Its token would tie the connection to the wrong account
+    assert bench.vault.find(user=USER, connection=second, kind=Kind.OAUTH_TOKEN) is None
+
+
 async def test_a_code_of_another_sign_in_is_refused(bench: Bench) -> None:
     (_, first), (_, second) = await bench.start(), await bench.start()
     code = bench.google.consent(first, "1001")["code"]
