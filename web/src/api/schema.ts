@@ -2099,6 +2099,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/weeks/{week}/objectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Objectives
+         * @description The week's objectives, done ones included, and the suggestions: what was chosen before and isn't done.
+         */
+        get: operations["get_objectives_api_weeks__week__objectives_get"];
+        put?: never;
+        /**
+         * Choose
+         * @description Items chosen for the week, or suggestions kept. Refused as a whole with 409 `closed` when one isn't open.
+         */
+        post: operations["choose_api_weeks__week__objectives_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/weeks/{week}/objectives/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find
+         * @description The open items that hold what is typed, to choose one instead of writing it again.
+         */
+        get: operations["find_api_weeks__week__objectives_found_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/weeks/{week}/objectives/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add
+         * @description A new item, chosen for the week in the same change set.
+         */
+        post: operations["add_api_weeks__week__objectives_new_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/weeks/{week}/objectives/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_weeks__week__objectives__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/weeks/{week}/suggestions/{item_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss
+         * @description Not suggested any more, until it is chosen again.
+         */
+        post: operations["dismiss_api_weeks__week__suggestions__item_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/windows": {
         parameters: {
             query?: never;
@@ -2757,6 +2858,11 @@ export interface components {
          * @enum {string}
          */
         CheckState: "works" | "failed" | "not_here";
+        /** Choice */
+        Choice: {
+            /** Item Ids */
+            item_ids: string[];
+        };
         /** ChooseAnswer */
         ChooseAnswer: {
             /** Option */
@@ -2793,6 +2899,16 @@ export interface components {
             template: "choose";
             /** Title */
             title: string;
+        };
+        /**
+         * Chosen
+         * @description An item with what a week's list shows of it: its length and its tasks' progress are the item's.
+         */
+        Chosen: {
+            item: components["schemas"]["ItemSummary"];
+            parent: components["schemas"]["ItemRef"] | null;
+            /** Weeks Chosen */
+            weeks_chosen: number;
         };
         /**
          * CleanupBeside
@@ -3322,6 +3438,21 @@ export interface components {
              * @default false
              */
             drop_open: boolean;
+        };
+        /** FoundItem */
+        FoundItem: {
+            /** Chosen */
+            chosen: boolean;
+            /** Due */
+            due: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            parent: components["schemas"]["ItemRef"] | null;
+            /** Title */
+            title: string;
         };
         /** FreeRange */
         FreeRange: {
@@ -4348,6 +4479,21 @@ export interface components {
              */
             starts: string;
         };
+        /** Objective */
+        Objective: {
+            item: components["schemas"]["ItemSummary"];
+            parent: components["schemas"]["ItemRef"] | null;
+            /** Planned */
+            planned: components["schemas"]["PlannedTime"][];
+            state: components["schemas"]["ObjectiveState"];
+            /** Weeks Chosen */
+            weeks_chosen: number;
+        };
+        /**
+         * ObjectiveState
+         * @enum {string}
+         */
+        ObjectiveState: "not_planned" | "to_do" | "done";
         /**
          * OccurrenceStatus
          * @enum {string}
@@ -4575,6 +4721,23 @@ export interface components {
              */
             found: components["schemas"]["SuggestedPlace"][];
             state: components["schemas"]["MapsState"];
+        };
+        /**
+         * PlannedTime
+         * @description A block in the week, of the item itself or of a task under it: from when to when, or only its day.
+         */
+        PlannedTime: {
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** On Date */
+            on_date: string | null;
+            /** Starts At */
+            starts_at: string | null;
         };
         /**
          * PreferredRule
@@ -5449,6 +5612,18 @@ export interface components {
             unread: boolean;
             /** Untrusted */
             untrusted: boolean;
+        };
+        /** WeekView */
+        WeekView: {
+            /** Objectives */
+            objectives: components["schemas"]["Objective"][];
+            /** Suggestions */
+            suggestions: components["schemas"]["Chosen"][];
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
         };
         /** WeeklyRange */
         WeeklyRange: {
@@ -10903,6 +11078,260 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    get_objectives_api_weeks__week__objectives_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_api_weeks__week__objectives_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Choice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_api_weeks__week__objectives_found_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_weeks__week__objectives_new_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewItem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_weeks__week__objectives__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_api_weeks__week__suggestions__item_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
