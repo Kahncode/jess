@@ -1,6 +1,6 @@
 # Updater
 
-What `jess update`, `jess status` and `jess layout` do today. The target: [tech §1.10, §1.14, §1.18](../spec/technical/01-backbone.md), [D40 and D41](../spec/decisions.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
+What `jess update`, `jess go-back`, `jess status` and `jess layout` do today. The target: [tech §1.10, §1.14, §1.18](../spec/technical/01-backbone.md), [D40 and D41](../spec/decisions.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
 
 ## When it runs
 
@@ -22,7 +22,7 @@ What `jess update`, `jess status` and `jess layout` do today. The target: [tech 
 10. **Or roll back.** `docker compose down` (or, when the Compose file doesn't work, every container of the `jess` project removed), `config/` replaced by the snapshot's (`vault-key/` is moved over from the replaced one, never deleted), the folders repaired to the previous release's layout, the vault's file replaced by the snapshot's, PostgreSQL started alone, the database dropped and created again from the dump, the stack started and checked as above against the previous version, the previous host tools linked, the pause lifted. The release is added to the failed ones and never tried again.
 11. **If the rollback fails too,** the stack is taken down and stays down, the snapshot is kept, and the state records the recovery steps. Every later run does nothing but say so, until a person runs `jess update --rollback`, which tries the rollback again.
 
-The data repository isn't in the snapshot yet (M3); no snapshot holds the vault's master key. PostgreSQL's major upgrades are never automatic.
+The data repository isn't in the snapshot; no snapshot holds the vault's master key. PostgreSQL's major upgrades are never automatic.
 
 ## Folders and secrets
 
@@ -65,6 +65,20 @@ The state file names the phase before its first change, so a crash or reboot at 
 `host/tests/test_update.py` kills the updater at every call it makes, for a healthy release and for one whose migration breaks the previous image, and checks that the next start leaves Jess running one of the two, whole, with its data and unpaused, even when, as after a reboot, Docker is still starting the stack.
 
 After a reboot the service runs while Docker restarts the containers, so before lifting the pause without restarting the stack (`pausing`, `snapshot`, `finishing`) the updater waits up to 5 minutes for the running release to be healthy. If it isn't, the phase stays and the next run tries again.
+
+## Going back to a time
+
+`jess go-back` carries out what you [confirmed with your passkey](backend.md#going-back-to-a-time) (tech §2.8, D75). The code is in [host/jess_host/go_back/](../../host/jess_host/go_back/).
+
+- **When it runs:** `jess-go-back.path`, a systemd path unit, waits for `vault/go-back.json`, which only `secrets` can write, and starts `jess-go-back.service`. The file is read as root without following a link, must be under 15 minutes old, and is deleted whatever comes of it; an id is used once. It takes the updater's lock, and waits up to 15 minutes for an update under way.
+- **In order:**
+  1. *Preparing.* The database of that moment is restored into `updates/going-back/<id>/`, by the one-shot `postgres-restore` ([restore.sh](../../deploy/postgres/restore.sh)), from the last full backup before it, while Jess runs. For a moment before the oldest one here, `secrets-fetch` first brings the backups from the bucket. Then Jess is drained and made read-only as for an update, the passkeys, sessions and secret inventory are copied out ([kept.py](../../host/jess_host/go_back/kept.py)), and the data repository commits what it holds. A failure so far changes nothing.
+  2. *Swapping.* The stack stops, the two databases change places, the data repository goes back, PostgreSQL starts alone, the migrations run, the copy is loaded in place of the old rows, then the stack starts and must be healthy.
+  3. *Finishing.* The pause is lifted and the database left moves to `updates/left/<id>/`, for 7 days. A full backup follows.
+- **Undo** is the same without a restore: the database left takes its place again, with its data repository commit, and the other one is deleted. Only the newest can be undone.
+- **A failure from the swap on** returns to the database and the files that were left (*returning*).
+- **Interrupted**, it is finished or returned from at the next `jess go-back`, or by `jess update`, which does it first, at every boot too. The stage is in `updates/go-back.json`; `jess status` says when one isn't finished. A database left more than 7 days ago is deleted at the next run of either.
+- **Tests:** `host/tests/test_go_back.py`, on a fake server whose databases are folders: going back, undo, each failure, a kill at every call, an approval that is old, false or a link. CI's `install` job does both for real.
 
 ## Cleanup
 

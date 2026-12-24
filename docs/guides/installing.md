@@ -41,7 +41,7 @@ It goes in this order, and stops with the reason at the first step that fails:
    - the app's port served over HTTPS on the tailnet: `tailscale serve --bg --https=443 http://127.0.0.1:8080`. Never Funnel, never the admin port. If Funnel is on for port 443, or something else is served there, the installer stops.
 7. **Offers to add your login user** (the one who ran `sudo`) to the `jess` group, so you can read and edit the shared folders.
 8. **Offers to close public SSH**, if ufw opens it to anyone (below).
-9. **Turns on the updater:** the systemd service `jess-update.service`, run at every boot, and its timer `jess-update.timer`, nightly (below).
+9. **Turns on the updater:** the systemd service `jess-update.service`, run at every boot, and its timer `jess-update.timer`, nightly (below); and `jess-go-back.path`, which waits for a [time to go back to](#going-back-to-an-earlier-time).
 10. **Runs `jess doctor --security`** and prints the app's address, with a setup code under it ([below](#signing-in-the-first-time)).
 
 ## Signing in the first time
@@ -62,7 +62,7 @@ The code works once, for 15 minutes, and stops working after five wrong tries. F
 sudo jess setup-code
 ```
 
-It replaces the last code. It is also the way back in after losing every passkey, or after the server's name on the tailnet changed, which stops the existing passkeys from working (tech §1.9, D54). The code is printed only there: never logged, and stored only as a hash.
+It replaces the last code. A passkey made with a code from the server is also the only kind that can confirm [going back to an earlier time](#going-back-to-an-earlier-time): one added in Settings signs in, and no more (D75). The command is also the way back in after losing every passkey, or after the server's name on the tailnet changed, which stops the existing passkeys from working (tech §1.9, D54). The code is printed only there: never logged, and stored only as a hash.
 
 ## The recovery kit
 
@@ -94,6 +94,39 @@ sudo jess new-vault
 ```
 
 It makes an empty vault with a new key, and refuses while the vault opens. Nothing is deleted: the old vault stays in `/srv/jess/vault/` and its key file, if there was one, in `config/vault-key/`, with the time in their names. Then enter each key in Settings, Connections, and save the new recovery kit. Jess never starts a new vault by itself (D73).
+
+## Going back to an earlier time
+
+In Jess, under Settings, Backups: pick a time, then confirm with your passkey. Within a minute Jess stops, for about 5 minutes, and opens as it was then: tasks, settings and files. Your connections, keys and passkeys stay as they are now. The last 7 days come from the server; an older time comes from your bucket, and takes longer.
+
+What you left stays on the server for 7 days, in `/srv/jess/updates/left/`, and Undo brings it back, from the same page. It needs free disk space for a second database.
+
+- `sudo journalctl -t jess-go-back` shows what it did. If it fails, Jess returns to what you left.
+- If it was interrupted, `sudo jess go-back` finishes it, or returns from it; so does the next `jess update`, which also runs at every boot.
+- If no passkey can confirm it, run `sudo jess setup-code` and create one with that code.
+
+## Restore on a new server
+
+If the server is lost, one command brings Jess back from your bucket, with everything up to the last copy, at most an hour old by default. You need the newest [recovery kit](#the-recovery-kit), made after you set up the bucket.
+
+1. **Turn the old server off** if it still runs: two of them would mix their backups in the bucket.
+2. **Remove it from your tailnet**, on Tailscale's [Machines page](https://login.tailscale.com/admin/machines), then give the new server its name, for example with `sudo hostnamectl hostname <server>` before signing in to Tailscale. Passkeys only work at the address they were made for.
+3. **Prepare the new server** as in [Before you start](#before-you-start), then run, with the release that made the backups:
+
+```sh
+sudo uvx --from 'git+https://github.com/Kahncode/jess@v0.2.0#subdirectory=host' jess restore
+```
+
+It goes as [the installer](#install) does: the review, the fixes, Tailscale, then Jess's user, folders and verified image. Then, before anything starts:
+
+- it asks for the recovery kit: paste it whole, down to its check code. To read it from a file instead, `--kit PATH`; delete that file afterwards;
+- it reads in the bucket which release made the backups. If it isn't this command's, it stops and prints the command to run, so any release will do for a first try;
+- it brings back the vault with its key, your files and the database, with new passwords for the database;
+- it starts Jess, serves it on the tailnet, makes a full backup, and offers what the installer offers last: your login in the `jess` group, and closing public SSH.
+
+Sign in with your passkey. If the server's name changed, a setup code is printed instead, for a new passkey. Lines you had added to `config/.env` aren't in the backups: add them again.
+
+If it stops, fix what it says and run it again: it starts over, or goes on once the database is in place. It refuses to run where Jess already is. It takes the [installer's options](#options), but for `--dry-run`.
 
 ## The review
 
@@ -142,7 +175,10 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `/usr/local/bin/jess` | | | a link to `/opt/jess/<version>/venv/bin/jess` |
 | `updates/` | `root:root` | `700` | the updater's: its state, the staged releases and the snapshots, which hold the database and the secrets |
 | `status.json` | `root:jess` | `640` | written by the updater: the release, the last update, the recent events and, after a failed rollback, how to recover |
+| `backups/release.json` | `root:jess` | `640` | which release makes the backups, and Jess's address: `jess restore` reads it in the bucket |
+| `updates/left/` | `root:root` | `700` | the database left by going back to a time, for 7 days |
 | `/etc/systemd/system/jess-update.service`, `jess-update.timer` | `root:root` | `644` | the updater, at every boot and on its timer |
+| `/etc/systemd/system/jess-go-back.service`, `jess-go-back.path` | `root:root` | `644` | going back to a time, once your passkey confirmed it |
 
 Backups also go to a bucket you own once you set it up in Settings, Backups, every hour; `JESS_BACKUP_EVERY_MINUTES` in `config/.env` changes that, from 15 to 1440 minutes. Syncthing comes later.
 
@@ -183,10 +219,10 @@ Exit codes: `0` when Jess runs, its self-check passes and it printed a setup cod
 
 ## Secrets
 
-Generated passwords and tokens are written straight into their files, and an auth key reaches `tailscale up` as `--auth-key=file:<path>`, from a file only root can read, deleted right after. None is printed, logged, or passed as a command's argument. The setup code is printed by `jess setup-code` itself, straight to your terminal: the installer never holds it.
+Generated passwords and tokens are written straight into their files, and an auth key reaches `tailscale up` as `--auth-key=file:<path>`, from a file only root can read, deleted right after. None is printed, logged, or passed as a command's argument; nor is the recovery kit, which `jess restore` hands to `secrets`' own one-shot on its standard input. The setup code is printed by `jess setup-code` itself, straight to your terminal: the installer never holds it.
 
 ## How it is built and tested
 
 The decisions are separate from the system calls. `server.py` reads the facts; `review.py`, `fixes.py`, `ssh.py`, `layout.py`, `stack.py`, `tailnet.py` and `host_tools.py` turn them into actions (`actions.py`): plain data that `--dry-run` lists and the run applies one at a time through a `Machine`. Only `system.py` touches the server. The tests (`host/tests/test_install*.py`) run the installer against a fake machine, without Docker or root: the owners and modes, a second run, `--dry-run`, declined fixes, SSH, a failed verification, unsupported systems and secrets.
 
-CI's `install` job runs it for real on a disposable runner, with Tailscale and cosign faked (`tests/host/fake_tailscale.py`, `fake_cosign.py`) and the image built from the change, served by a local registry that also stands for an unrelated container: Jess becomes healthy, the folders match tech §1.14, the self-check passes, the recovery kit holds the vault's key for root alone and a new key makes a new kit, a wrong key leaves Jess running until `jess new-vault`, the unrelated container and Docker are untouched, and a second run and `--dry-run` change nothing.
+CI's `install` job runs it for real on a disposable runner, with Tailscale and cosign faked (`tests/host/fake_tailscale.py`, `fake_cosign.py`) and the image built from the change, served by a local registry that also stands for an unrelated container: Jess becomes healthy, the folders match tech §1.14, the self-check passes, the recovery kit holds the vault's key for root alone and a new key makes a new kit, a wrong key leaves Jess running until `jess new-vault`, the unrelated container and Docker are untouched, and a second run and `--dry-run` change nothing. With the passkey made there, Jess goes back to a time and undoes it. At the end the machine is emptied, and `jess restore` brings Jess back from a bucket (`tests/host/fake_s3.py`) with the kit: the last data and files, the same passkey, and the vault.
