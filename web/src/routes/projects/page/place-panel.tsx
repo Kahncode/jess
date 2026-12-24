@@ -149,6 +149,51 @@ function Note({ places }: { places: Places }) {
   );
 }
 
+function SearchField({ typed, onType }: { typed: string; onType: (typed: string) => void }) {
+  return (
+    <div className="field">
+      <Icon name="search" />
+      <input
+        aria-label="Place or address"
+        value={typed}
+        required
+        maxLength={200}
+        autoFocus
+        autoComplete="off"
+        onChange={(event) => {
+          onType(event.target.value);
+        }}
+      />
+    </div>
+  );
+}
+
+interface AnswersProps {
+  asTyped: boolean;
+  onRemove: (() => void) | null;
+  onClose: () => void;
+}
+
+function Answers({ asTyped, onRemove, onClose }: AnswersProps) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {asTyped && (
+        <Button type="submit" action="confirm">
+          Use this address
+        </Button>
+      )}
+      {onRemove && (
+        <Button action="delete" onClick={onRemove}>
+          Remove it
+        </Button>
+      )}
+      <Button action="close" onClick={onClose}>
+        Leave it
+      </Button>
+    </div>
+  );
+}
+
 export function PlacePanel({ item, more }: { item: Detail; more: More }) {
   const [typed, setTyped] = useState("");
   const [lookup] = useState(() => crypto.randomUUID());
@@ -168,46 +213,17 @@ export function PlacePanel({ item, more }: { item: Detail; more: More }) {
   };
   const nothing = places.settled && typed.trim() !== "" && !found.length;
   const asTyped = places.maps !== undefined && (places.maps !== "worked" || nothing);
+  const remove = () => {
+    choose({ place_id: null }, "");
+  };
   return (
     <form className="card" aria-label="Where is it?" onSubmit={keep}>
       <h3>Where is it?</h3>
-      <div className="field">
-        <Icon name="search" />
-        <input
-          aria-label="Place or address"
-          value={typed}
-          required
-          maxLength={200}
-          autoFocus
-          autoComplete="off"
-          onChange={(event) => {
-            setTyped(event.target.value);
-          }}
-        />
-      </div>
+      <SearchField typed={typed} onType={setTyped} />
       <Group label="Found" options={found} choose={choose} />
       <Group label="Yours" options={yourOptions(places, item.place)} choose={choose} />
       <Note places={places} />
-      <div className="flex flex-wrap gap-2">
-        {asTyped && (
-          <Button type="submit" action="confirm">
-            Use this address
-          </Button>
-        )}
-        {item.place && (
-          <Button
-            action="delete"
-            onClick={() => {
-              choose({ place_id: null }, "");
-            }}
-          >
-            Remove it
-          </Button>
-        )}
-        <Button action="close" onClick={close}>
-          Leave it
-        </Button>
-      </div>
+      <Answers asTyped={asTyped} onRemove={item.place && remove} onClose={close} />
     </form>
   );
 }

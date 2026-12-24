@@ -53,18 +53,63 @@ function useMapsKey() {
   return { test, saved, refused, busy, run };
 }
 
-export function MapsKeyPage({
-  onBack,
-  onDone,
-}: {
+function Results({ test }: { test: Test }) {
+  const guide = mapsGuide(test.project ?? null);
+  return <GuideResults test={guide.test} results={{ places: test.places, routes: test.routes }} />;
+}
+
+function Saved({ test, onDone }: { test: Test | null; onDone: () => void }) {
+  return (
+    <>
+      <Section title="It works">{test && <Results test={test} />}</Section>
+      <div>
+        <Button action="confirm" variant="primary" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function KeyGuide({ test, refused, busy, run }: Omit<ReturnType<typeof useMapsKey>, "saved">) {
+  const guide = mapsGuide(test?.project ?? null);
+  return (
+    <>
+      <SetupGuide
+        guide={guide}
+        busy={busy}
+        onTest={({ key }, clear) => void run(key, clear)}
+        end={
+          <div>
+            <Button
+              type="submit"
+              action="confirm"
+              variant="primary"
+              aria-disabled={busy ? true : undefined}
+            >
+              {guide.test.button}
+            </Button>
+          </div>
+        }
+      />
+      {busy && <Working words="Asking Google" />}
+      {refused && <Warning>{refused}</Warning>}
+      {test && (
+        <Section title="Something is missing">
+          <Results test={test} />
+        </Section>
+      )}
+    </>
+  );
+}
+
+interface MapsKeyPageProps {
   onBack: () => void;
   onDone: (secretId: string) => void;
-}) {
-  const { test, saved, refused, busy, run } = useMapsKey();
-  const guide = mapsGuide(test?.project ?? null);
-  const results = test && (
-    <GuideResults test={guide.test} results={{ places: test.places, routes: test.routes }} />
-  );
+}
+
+export function MapsKeyPage({ onBack, onDone }: MapsKeyPageProps) {
+  const { saved, ...key } = useMapsKey();
   return (
     <PageFrame
       title="Google Maps key"
@@ -72,43 +117,14 @@ export function MapsKeyPage({
       onBack={onBack}
     >
       {saved ? (
-        <>
-          <Section title="It works">{results}</Section>
-          <div>
-            <Button
-              action="confirm"
-              variant="primary"
-              onClick={() => {
-                onDone(saved);
-              }}
-            >
-              Done
-            </Button>
-          </div>
-        </>
+        <Saved
+          test={key.test}
+          onDone={() => {
+            onDone(saved);
+          }}
+        />
       ) : (
-        <>
-          <SetupGuide
-            guide={guide}
-            busy={busy}
-            onTest={({ key }, clear) => void run(key, clear)}
-            end={
-              <div>
-                <Button
-                  type="submit"
-                  action="confirm"
-                  variant="primary"
-                  aria-disabled={busy ? true : undefined}
-                >
-                  {guide.test.button}
-                </Button>
-              </div>
-            }
-          />
-          {busy && <Working words="Asking Google" />}
-          {refused && <Warning>{refused}</Warning>}
-          {test && <Section title="Something is missing">{results}</Section>}
-        </>
+        <KeyGuide {...key} />
       )}
     </PageFrame>
   );
