@@ -8,6 +8,7 @@ import { connectionAnswers, type FakeConnections, fakeConnections } from "@/test
 import { type Answer, serve } from "@/test/fakes";
 import { backups, bucket } from "@/test/fake-backups";
 import { kit, kitAnswers } from "@/test/fake-kit";
+import { fakeSchedule, scheduleAnswers } from "@/test/fake-schedule";
 import { label, secret, space } from "@/test/fake-settings";
 
 export interface Jess {
@@ -70,6 +71,12 @@ function writesOf(jess: Jess) {
       record("POST /api/onboarding/skip", sent.body);
       const { key } = sent.body as { key: string };
       jess.progress = { ...jess.progress, marks: { ...jess.progress.marks, [key]: "skipped" } };
+      return written(jess.progress);
+    },
+    "POST /api/onboarding/confirm": (_: URL, sent: { body: unknown }) => {
+      record("POST /api/onboarding/confirm", sent.body);
+      const { key } = sent.body as { key: string };
+      jess.progress = { ...jess.progress, marks: { ...jess.progress.marks, [key]: "confirmed" } };
       return written(jess.progress);
     },
     "POST /api/onboarding/finish": (_: URL, sent: { body: unknown }) => {
@@ -164,6 +171,7 @@ export function fakeOnboarding(
       jess.signedIn = true;
       return Response.json({});
     },
+    ...scheduleAnswers(fakeSchedule()),
     "GET /api/backups": () => Response.json(jess.backups),
     "GET /api/secrets": () => Response.json(jess.secrets),
     ...bucketAnswers(jess),

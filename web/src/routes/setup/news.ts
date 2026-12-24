@@ -5,7 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { write } from "@/lib/api";
-import { newsOf, onboardingQuery, setupSteps, useStepsDone } from "@/routes/setup/data";
+import { newsOf, setupSteps, useStepsDone } from "@/routes/setup/data";
+import { onboardingQuery } from "@/routes/setup/progress";
 
 /** Send what is new once per opening of the app, when there is something: what can't go now goes next time. */
 export function useSetupNews() {

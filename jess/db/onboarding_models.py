@@ -23,16 +23,16 @@ class Onboarding(Base):
 
 class OnboardingMark(Base):
     """
-    What you did with a step or a feature: skipped it, or met it (it was there when you finished, or you opened it).
+    What you did with a step or a feature: skipped it, confirmed it, or met it.
 
-    A step with no mark, after you finished, is new: it arrives as one Inbox card.
+    Met: it was there when you finished, or you opened it. Confirmed: you passed one whose data was there already. A step with no mark, after you finished, is new: it arrives as one Inbox card.
     """
 
     __tablename__ = "onboarding_marks"
     __table_args__ = (
         UniqueConstraint("user_id", "key"),
         CheckConstraint(f"key ~ '{MARK_KEY}'", name="key"),
-        CheckConstraint("state IN ('met', 'skipped')", name="state"),
+        CheckConstraint("state IN ('met', 'skipped', 'confirmed')", name="state"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)

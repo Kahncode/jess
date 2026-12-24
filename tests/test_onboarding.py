@@ -87,3 +87,11 @@ async def test_a_step_added_after_you_finished_raises_one_card_once_and_skipping
     assert (await write(api, "POST", "/api/onboarding/news", news))["value"] == 0
     assert await new_cards(api) == []
     assert (await api.get("/api/onboarding")).json()["marks"]["backups"] == "skipped"
+
+
+async def test_a_step_you_confirmed_after_skipping_it_is_marked_so_and_stays_once_you_finish(api: AsyncClient) -> None:
+    await write(api, "POST", "/api/onboarding/skip", {"key": "windows"})
+    await write(api, "POST", "/api/onboarding/confirm", {"key": "windows"})
+    await write(api, "POST", "/api/onboarding/finish", {"keys": ["windows"]})
+
+    assert (await api.get("/api/onboarding")).json()["marks"] == {"windows": "confirmed"}

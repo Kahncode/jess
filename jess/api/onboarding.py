@@ -16,6 +16,7 @@ from jess.commands import Actor, execute
 from jess.commands.onboarding.helping import ChooseHelp
 from jess.commands.onboarding.news import News, RaiseNews
 from jess.commands.onboarding.progress import (
+    ConfirmStep,
     FinishOnboarding,
     OnboardingView,
     SkipStep,
@@ -48,6 +49,12 @@ async def get_onboarding(session: Session) -> OnboardingView:
 async def skip_step(session: Session, body: Step) -> Written[OnboardingView]:
     """Skip a step for now: Settings, You lists it until it is done."""
     return Written.of(await execute(session, SkipStep(key=body.key), actor=Actor.YOU))
+
+
+@router.post("/confirm")
+async def confirm_step(session: Session, body: Step) -> Written[OnboardingView]:
+    """Pass a step whose data was there already, such as your windows: it is done."""
+    return Written.of(await execute(session, ConfirmStep(key=body.key), actor=Actor.YOU))
 
 
 @router.post("/finish")
