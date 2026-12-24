@@ -119,7 +119,7 @@ sudo uvx --from 'git+https://github.com/Kahncode/jess@v0.2.0#subdirectory=host' 
 
 It goes as [the installer](#install) does: the review, the fixes, Tailscale, then Jess's user, folders and verified image. Then, before anything starts:
 
-- it asks for the recovery kit: paste it whole, down to its check code. To read it from a file instead, `--kit PATH`; delete that file afterwards;
+- it asks for the recovery kit: paste it whole, down to its check code. The lines `jess recovery-kit` prints before it may be there too. To read it from a file instead, `--kit PATH`; delete that file afterwards;
 - it reads in the bucket which release made the backups. If it isn't this command's, it stops and prints the command to run, so any release will do for a first try;
 - it brings back the vault with its key, your files and the database, with new passwords for the database;
 - it starts Jess, serves it on the tailnet, makes a full backup, and offers what the installer offers last: your login in the `jess` group, and closing public SSH.
