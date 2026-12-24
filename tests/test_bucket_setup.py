@@ -1,4 +1,4 @@
-"""The backup bucket (tech §2.8, D65, D73): only one that passes its test is saved, and only S3 calls ever reach it."""
+"""The backup bucket (tech §2.8, D65, D74): only one that passes its test is saved, and only S3 calls ever reach it."""
 
 import re
 import tomllib

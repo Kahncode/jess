@@ -1,5 +1,5 @@
 // The backup bucket's guides (setup-backups.js), one per provider, and one for any other S3 provider, without links.
-// Backups know no provider (D65): only these words do. Nothing checks the lock rule, or that no rule deletes (D73): step 1
+// Backups know no provider (D65): only these words do. Nothing checks the lock rule, or that no rule deletes (D74): step 1
 // says both. Each address is one the provider's documentation gives.
 
 import type { Schemas } from "@/api/client";
