@@ -1,5 +1,5 @@
 """
-The setup's test of a bucket (tech §2.8, D73), before it is saved: what it found, typed, never S3's words.
+The setup's test of a bucket (tech §2.8, D74), before it is saved: what it found, typed, never S3's words.
 
 It writes an object and reads it back. The lock rule, and no rule that deletes, are the user's to set: the guide says so.
 The object stays there: Jess deletes nothing in the bucket.
