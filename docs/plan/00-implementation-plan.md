@@ -139,7 +139,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Scope:**
 - `secrets` container: encrypted store in `vault/`, master key as root-only file mounted read-only, service credential for `jess`; the reason it is a separate container written into the code's docs [tech §6.1, §1.2].
 - **Vault encryption** [tech §6.1]: XChaCha20-Poly1305 with associated data (PyNaCl), a random nonce per value, each value bound to `(vault version, user, connection, secret id, kind)`; a key-check row to tell a wrong key from damaged data; key file checks at every start (owner, mode, regular file, `O_NOFOLLOW`); refusal to generate a master key when encrypted values exist (start in "vault can't be opened" mode instead).
-- Broker skeleton: credential injection proxy with per-connection allowlists (used by every connector from M4 on) [tech §1.5]. Its first users are the off-site copy and the heartbeat pings (D63); `egress` and placeholders are M8's.
+- Broker skeleton: credential injection proxy with per-connection allowlists (used by every connector from M4 on) [tech §1.5]. Its first user is the off-site copy (D63); `egress` and placeholders are M8's.
 - **Secret inventory** in Postgres (name, kind, connection, space, scopes, **allowed hosts**, created, last used, expiry, how to get it again); secure input fields rendered by the vault; values never shown [tech §6.1; features §18b].
 - Master key rotation script [tech §6.1].
 - The vault joins the updater's pre-update snapshot [tech §1.10].
