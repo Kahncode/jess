@@ -207,6 +207,8 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 The testing rules of the run apply: a test earns its place. Vitest, with jsdom for the app and Node for the build tests (`// @vitest-environment node` at the top of the file).
 
 - Screens are tested through the router (`renderAt` of `src/test/app.tsx`, a memory history), with the API and the live stream faked (`serve` and `fakeEventSource` of `src/test/fakes.ts`; a path may have `*` for a segment): `src/router.test.tsx`, `src/routes/activity/activity.test.tsx`. The Inbox's tests use a stateful Jess (`src/test/fake-jess.ts`) that can be out of reach, updating, signed out or refusing an answer.
+- A fake gets the address as it was sent: decode an id taken from `url.pathname` (`decodeURIComponent`), as a server does. Otherwise an id with a space matches nothing, and the screen shows the change only until it reads the data again.
+- `inboxTests()` (`src/test/inbox.ts`) sets the date to noon UTC. Where the words follow the local hour, set a local time instead, `vi.setSystemTime(new Date(2026, 11, 17, 12))`, so the test passes in any time zone: `src/routes/today/today.test.tsx`.
 - IndexedDB is `fake-indexeddb`, empty for each test (`src/test/setup.ts`).
 - Logic with branches gets its own table of cases, beside its file: `src/lib/format.test.ts`, `src/shell/keys.test.ts`.
 - Rules about the built output (layers, tokens) build it in the test: `web/tests/styles.test.ts`.

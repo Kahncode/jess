@@ -44,7 +44,9 @@ test("you settle what doesn't fit in the Week, and its cards close", async ({ je
   expect(await desk.blocks()).toEqual([]);
 
   await jess.goto("/inbox");
-  if (project.name === "phone") await jess.getByRole("button", { name: "All" }).click();
+  // Exactly: the card open there has a button "Allow…"
+  if (project.name === "phone")
+    await jess.getByRole("button", { name: "All", exact: true }).click();
   for (const name of CARDS) await expect(jess.getByRole("button", { name })).toBeVisible();
 
   await openDay(jess, 0);
