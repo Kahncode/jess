@@ -6,13 +6,14 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Select, exists, func, insert, select, text, update
+from sqlalchemy import Select, case, exists, func, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
+from jess.commands.planning.draft import Draft
 from jess.commands.planning.result import PlanResult, Refusal
-from jess.db.models import ChangeSet
+from jess.db.models import Change, ChangeSet
 from jess.db.planning_models import PlanRun
 from jess.db.user import require_user
 
@@ -22,6 +23,8 @@ class PlanRunKind(StrEnum):
 
     REPLAN = "replan"
     EXCEPTION = "exception"
+    # The first plan, shown before it is written (`jess.commands.planning.draft`). Once written, it is a replan
+    PREVIEW = "preview"
 
 
 class PlanRunStatus(StrEnum):
@@ -42,6 +45,8 @@ class PlanRunView(BaseModel):
     item_id: UUID | None
     rule_id: UUID | None
     place_at: datetime | None
+    # The plan shown that it is to write
+    keeps: UUID | None
     # What it wrote, for its one undo; None when nothing changed
     change_set_id: UUID | None
     result: PlanResult | None
@@ -104,14 +109,16 @@ async def is_running(session: AsyncSession, run_id: UUID) -> bool:
     return (await session.execute(query)).scalar_one_or_none() == PlanRunStatus.RUNNING
 
 
-async def end_run(
+async def end_run(  # noqa: PLR0913 - what a run ends with
     session: AsyncSession,
     run_id: UUID,
     *,
     result: PlanResult | None = None,
     refusal: Refusal | None = None,
     change_set_id: UUID | None = None,
+    draft: Draft | None = None,
 ) -> None:
+    """With a `draft`, its plan is only shown. A preview that ends with a result and none was written: it is a replan."""
     status: Literal[PlanRunStatus.PLANNED, PlanRunStatus.REFUSED] = (
         PlanRunStatus.PLANNED if result else PlanRunStatus.REFUSED
     )
@@ -120,8 +127,11 @@ async def end_run(
         "result": result.model_dump(mode="json") if result else None,
         "refusal": refusal.model_dump(mode="json") if refusal else None,
         "change_set_id": change_set_id,
+        "draft": draft.model_dump(mode="json") if draft else None,
         "finished_at": func.now(),
     }
+    if result is not None and draft is None:
+        values["kind"] = case((PlanRun.kind == PlanRunKind.PREVIEW, PlanRunKind.REPLAN), else_=PlanRun.kind)
     ended = update(PlanRun).where(PlanRun.id == run_id, PlanRun.status == PlanRunStatus.RUNNING)
     await session.execute(ended.values(**values))
     await _tell(session)
@@ -139,3 +149,19 @@ async def find_run(session: AsyncSession, query: Select[PlanRun]) -> PlanRunView
     undone = exists().where(ChangeSet.undoes == row.change_set_id)
     said = {name: getattr(row, name) for name in PlanRunView.model_fields if name != "undone"}
     return PlanRunView.model_validate(said | {"undone": (await session.execute(select(undone))).scalar_one()})
+
+
+async def read_draft(session: AsyncSession, run_id: UUID) -> Draft | None:
+    """The plan it showed, None for a run that shows none."""
+    kept = (await session.execute(select(PlanRun.draft).where(PlanRun.id == run_id))).scalar_one_or_none()
+    return Draft.model_validate(kept) if kept else None
+
+
+async def has_plan(session: AsyncSession) -> bool:
+    """Whether a plan of the week put a block in your calendar, and wasn't undone since. One that placed nothing isn't it."""
+    placed = exists().where(
+        Change.change_set_id == PlanRun.change_set_id, Change.table_name == "blocks", Change.after.is_not(None)
+    )
+    undone = exists().where(ChangeSet.undoes == PlanRun.change_set_id)
+    kept = exists().where(PlanRun.kind == PlanRunKind.REPLAN, placed, ~undone)
+    return bool((await session.execute(select(kept))).scalar_one())

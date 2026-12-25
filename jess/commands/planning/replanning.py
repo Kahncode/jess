@@ -10,6 +10,9 @@ A job that holds no transaction while it works, in steps:
    If not, the events and the blocks are written as one change set (D79), and the run ends with its result.
 
 An exception you allow is the same run, for one task beside the plan as it is.
+
+A preview stops after step 3: its plan is shown and kept with the run, and nothing is written. Your yes to it is a run
+too, which reads everything again and writes that plan, or shows a new one when something changed (`draft`).
 """
 
 import asyncio
@@ -28,6 +31,7 @@ from jess.commands.layer import Actor, execute, record_failure
 from jess.commands.planning.answering import offer_again
 from jess.commands.planning.arriving import looked_at
 from jess.commands.planning.cards import follow_replan
+from jess.commands.planning.draft import TIME_TO_READ, Draft, digest_of, has_begun
 from jess.commands.planning.feasibility import changed_flags, due_at_risk
 from jess.commands.planning.fresh import get_around, refresh
 from jess.commands.planning.gathering import LOOK_AHEAD, Focus, Gathered, gather
@@ -36,7 +40,7 @@ from jess.commands.planning.offers import due_soon, from_result
 from jess.commands.planning.placing import place_there
 from jess.commands.planning.reporting import changed_in_google, result_of
 from jess.commands.planning.result import PlanResult, Refusal, RefusedError, WhyRefused
-from jess.commands.planning.runs import PlanRunKind, PlanRunView, end_run, is_running, read_run
+from jess.commands.planning.runs import PlanRunKind, PlanRunView, end_run, is_running, read_draft, read_run
 from jess.commands.planning.trips import with_travel
 from jess.commands.planning.writing import (
     AllowedException,
@@ -117,7 +121,9 @@ async def _refuse(work: Work, run: PlanRunView, refusal: Refusal) -> None:
         await end_run(session, run.id, refusal=refusal)
         why = _WORDS[refusal.why] + "".join(f"; {each.calendar or each.account}" for each in refusal.unread)
         summary = (
-            "Couldn't plan your week" if run.kind is PlanRunKind.REPLAN else "Couldn't plan a task with your exception"
+            "Couldn't plan a task with your exception"
+            if run.kind is PlanRunKind.EXCEPTION
+            else "Couldn't plan your week"
         )
         await record_failure(session, actor=Actor.JESS, summary=summary, failure=why)
 
@@ -139,6 +145,10 @@ class _Planning:
         return Focus(self.of.item_id, self.of.rule_id)
 
     async def run(self) -> None:
+        if self.of.kind is PlanRunKind.PREVIEW:
+            if self.of.keeps is None or not await self._keep(self.of.keeps):
+                await self._show()
+            return
         for _ in range(ATTEMPTS):
             now = self.clock()
             await refresh(self.work, self.client, now)
@@ -148,6 +158,33 @@ class _Planning:
             if await self._write(gathered, week, plan, now):
                 return
         raise RefusedError(Refusal(why=WhyRefused.KEPT_CHANGING))
+
+    async def _show(self) -> None:
+        """Plan, and write nothing. What changes from here on is found when you say yes."""
+        await refresh(self.work, self.client, self.clock())
+        now = self.clock() + TIME_TO_READ
+        gathered = await self._gather(now)
+        week = await self._with_travel(gathered)
+        plan = await asyncio.to_thread(self._solve, week)
+        draft = Draft(now=now, made_from=digest_of(gathered), plan=plan)
+        async with self.work.transaction() as session:
+            await self._check_running(session)
+            shown = replace(gathered, week=week)
+            late, _ = await self._due_dates(session, shown, plan)
+            result = result_of(shown, plan, changes_of(shown, plan), (), late)
+            await end_run(session, self.of.id, result=result, draft=draft)
+
+    async def _keep(self, shown: UUID) -> bool:
+        """Write the plan shown, exactly. Not when a calendar, or anything else it was made from, changed since."""
+        async with self.work.transaction() as session:
+            draft = await read_draft(session, shown)
+        if draft is None:
+            return False
+        await refresh(self.work, self.client, self.clock())
+        gathered = await self._gather(draft.now)
+        if digest_of(gathered) != draft.made_from or has_begun(changes_of(gathered, draft.plan), self.clock()):
+            return False
+        return await self._write(gathered, await self._with_travel(gathered), draft.plan, draft.now)
 
     def _solve(self, week: Week) -> Plan:
         if self._focus is None or self.of.place_at is None:
@@ -188,8 +225,7 @@ class _Planning:
         return True
 
     async def _record(self, session: AsyncSession, calendar: WritableCalendar, gathered: Gathered, plan: Plan) -> None:
-        if not await is_running(session, self.of.id):
-            raise RefusedError(Refusal(why=WhyRefused.FAILED, detail="interrupted"))
+        await self._check_running(session)
         changes = changes_of(gathered, plan)
         late, flags = await self._due_dates(session, gathered, plan)
         in_google = await changed_in_google(session) if self._focus is None else ()
@@ -203,6 +239,10 @@ class _Planning:
             if look:
                 await defer(session, keep_up, daily=True)
             await looked_at(session, [each.id for each in gathered.week.tasks if each.minutes is not None])
+
+    async def _check_running(self, session: AsyncSession) -> None:
+        if not await is_running(session, self.of.id):
+            raise RefusedError(Refusal(why=WhyRefused.FAILED, detail="interrupted"))
 
     async def _due_dates(
         self, session: AsyncSession, gathered: Gathered, plan: Plan

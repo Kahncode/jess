@@ -5,6 +5,8 @@
 import { AboutYouStep } from "@/routes/setup/about-you-step";
 import { BackupsStep } from "@/routes/setup/backups-step";
 import { CalendarStep } from "@/routes/setup/calendar-step";
+import { FirstPlanStep } from "@/routes/setup/first-plan-step";
+import { firstPlanQuery } from "@/routes/setup/first-plan/data";
 import { HelpStep } from "@/routes/setup/help-step";
 import { KitStep } from "@/routes/setup/kit-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
@@ -80,6 +82,18 @@ export const SETUP_STEPS: SetupStep[] = [
     screen: WindowsStep,
     news: { title: "When do you do what?", line: "Your work, deep work and personal hours." },
     wide: true,
+  },
+  {
+    id: "first-plan",
+    order: 80,
+    title: "First plan",
+    done: doneWhen(firstPlanQuery, ({ kept }) => kept),
+    skip: { label: "Not yet" },
+    screen: FirstPlanStep,
+    news: {
+      title: "Shall I plan the rest of your week?",
+      line: "You see it before anything goes in your calendar.",
+    },
   },
   {
     id: "backups",

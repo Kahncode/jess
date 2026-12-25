@@ -7,18 +7,22 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.items.common import OPEN_STATUSES, ItemDroppedError, Status, get_item
 from jess.commands.layer import CommandError, NotFoundError
+from jess.commands.planning.gathering import Horizon
 from jess.commands.planning.replanning import run_plan
 from jess.commands.planning.runs import (
     PlanningNowError,
     PlanRunKind,
+    PlanRunStatus,
     PlanRunView,
     end_interrupted,
     new_run,
     read_run,
     running,
 )
+from jess.commands.planning.tasks import read_wanted
 from jess.db.scheduling_models import SchedulingRule
 from jess.jobs import defer
 from jess.solver.types import Strength
@@ -38,6 +42,25 @@ class NoExceptionError(CommandError):
         super().__init__("Only a rule that says to ask first can have an exception, for a task that isn't finished")
 
 
+class NoJessCalendarError(CommandError):
+    code = "no_jess_calendar"
+
+    def __init__(self) -> None:
+        super().__init__("There is no calendar to write a plan in yet")
+
+
+class NothingToPlanError(CommandError):
+    code = "nothing_to_plan"
+
+    def __init__(self) -> None:
+        super().__init__("There is no task to plan yet")
+
+
+class NoSuchPlanError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("No such plan to keep")
+
+
 async def start_replan(session: AsyncSession) -> PlanRunView:
     """The replan under way, if there is one."""
     await end_interrupted(session)
@@ -46,6 +69,38 @@ async def start_replan(session: AsyncSession) -> PlanRunView:
             return now
         raise PlanningNowError
     return await _start(session, PlanRunKind.REPLAN)
+
+
+async def preview_plan(session: AsyncSession, now: datetime) -> PlanRunView:
+    """The first plan, to show: nothing of it is written. The one under way, if there is one."""
+    if await jess_calendar(session) is None:
+        raise NoJessCalendarError
+    horizon = await Horizon.read(session, now)
+    if not await read_wanted(session, horizon.first, horizon.weeks, horizon.zone):
+        raise NothingToPlanError
+    await end_interrupted(session)
+    if (under_way := await running(session)) is not None:
+        if under_way.kind is PlanRunKind.PREVIEW:
+            return under_way
+        raise PlanningNowError
+    return await _start(session, PlanRunKind.PREVIEW)
+
+
+async def keep_plan_shown(session: AsyncSession, run_id: UUID) -> PlanRunView:
+    """
+    Your yes to a plan shown: its run writes it, and is a replan then.
+
+    When something changed since, it ends as a preview again, with a new plan and nothing written.
+    """
+    shown = await read_run(session, run_id)
+    if shown is None or shown.kind is not PlanRunKind.PREVIEW or shown.status is not PlanRunStatus.PLANNED:
+        raise NoSuchPlanError
+    await end_interrupted(session)
+    if (under_way := await running(session)) is not None:
+        if under_way.keeps == run_id:
+            return under_way
+        raise PlanningNowError
+    return await _start(session, PlanRunKind.PREVIEW, keeps=run_id)
 
 
 async def allow_exception(session: AsyncSession, item_id: UUID, rule_id: UUID, starts_at: datetime) -> PlanRunView:

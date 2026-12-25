@@ -25,6 +25,7 @@ export function planRun(more: Partial<Schemas["PlanRunView"]> = {}): Schemas["Pl
     item_id: null,
     rule_id: null,
     place_at: null,
+    keeps: null,
     change_set_id: "plan-1",
     result: planResult(),
     refusal: null,
