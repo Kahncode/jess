@@ -11,7 +11,7 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
 - **Defaults:** `scheduling.start` writes them as rows with the user's first passkey: the windows Work, Deep work and Personal, and the three rules of D85. `starting.py` alone holds their values. Nothing else runs it.
 - **Refusals:** bad ranges and parameters answer 422 with the `type` of what is wrong (`range_order`, `ranges_overlap`, `date_twice`, `no_hours`, `time_of_day`, `zone_of_fixed`, `one_limit`, `whole_range`, `one_scope`, or Pydantic's own).
 - **Undo:** `windows`, `opening_hours` and `rules` have a `revision`, raised with each change of their hours or parameters, some of which are rows of their own. So once they changed again, an older change of them is refused with `changed_since`, rather than putting its rows back among the later ones.
-- **Tests:** `tests/test_can_happen.py` (each level, both clock changes, a place in another time zone, the sides that don't meet, a task's own opening hours, setting one back), `tests/test_scheduling_rules.py` (the defaults changed and undone, an older change not undone over a later one, refusals, the one list).
+- **Tests:** `tests/test_can_happen.py` (each level, both clock changes, a place in another time zone, the sides that don't meet, a task's own opening hours, setting one back, each rule keeping its strength), `tests/test_scheduling_rules.py` (the defaults changed and undone, an older change not undone over a later one, refusals, the one list).
 
 ## Travel times
 
