@@ -16,7 +16,7 @@ from jess.commands.scheduling.kinds import NoGoRule, Strength
 from jess.commands.scheduling.rules import AddRule
 from jess.commands.series import clock
 from jess.db.database import Database
-from jess.db.models import Item, PlannedBlock
+from jess.db.models import ChangeSet, Item, PlannedBlock
 from jess.settings import JessSettings
 from tests.calendar_copy import NOW
 from tests.planning_desk import PlanningDesk, at, planning_desk
@@ -221,3 +221,23 @@ async def test_no_run_drops_a_task_or_breaks_a_firm_rule_without_your_word(desk:
     planned = await desk.replan()
     assert planned.result is not None
     assert desk.ids["Task 0"] in {each.item_id for each in planned.result.did_not_fit}
+
+
+async def test_what_you_changed_in_google_is_undone_there_too(desk: PlanningDesk) -> None:
+    for title in ("Outline", "Quote"):
+        await desk.task(title, 60)
+    await desk.replan()
+    blocks, before = await desk.blocks(), desk.events()
+    moved, deleted = [(await desk.block(title)).google_event_id for title in ("Outline", "Quote")]
+    assert moved is not None
+    assert deleted is not None
+    desk.move_in_google(moved, at(26, 13), at(26, 15))
+    desk.desk.google.remove(desk.desk.jess, deleted)
+    await desk.sync()
+    assert (await desk.blocks()).keys() == {"Outline"}
+
+    [followed] = [row for row in await desk.desk.rows(ChangeSet) if row.command == "blocks.follow_google"]
+
+    assert followed.actor == "you"
+    assert (await desk.desk.undo(followed.id)).status_code == 200
+    assert (await desk.blocks(), desk.events()) == (blocks, before)

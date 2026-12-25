@@ -4,10 +4,12 @@ import asyncio
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import httpx2
 import pytest
+from sqlalchemy import text
 
 from jess.commands.calendars.journal import CHECK_AFTER
 from jess.commands.items.lifecycle import Drop
@@ -18,6 +20,7 @@ from jess.db.database import Database
 from jess.db.models import CalendarWrite, Item, PlannedBlock
 from jess.settings import JessSettings
 from jess.solver import Plan, Week, solve
+from jess.worker.main import run_worker
 from tests.fake_calendar import ME
 from tests.planning_desk import PlanningDesk, at, planning_desk
 
@@ -218,3 +221,31 @@ async def test_what_does_not_fit_is_listed_with_its_ways_out_until_you_take_one(
     assert [each["title"] for each in left] == ["Think"]
     assert (await desk.desk.undo(UUID(moved.json()["change_set_id"]))).status_code == 200
     assert len((await desk.api.api.get("/api/plan")).json()["did_not_fit"]) == 2
+
+
+async def test_one_run_at_a_time_and_one_cut_short_holds_nothing_back(
+    desk: PlanningDesk, settings: JessSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def ask() -> dict[str, Any]:
+        return (await desk.api.write("/api/plan/replan")).json()
+
+    async def shown(run_id: str) -> str:
+        return (await desk.api.api.get(f"/api/plan/runs/{run_id}")).json()["status"]
+
+    first = await ask()
+    assert (await ask())["id"] == first["id"]
+    async with desk.work.transaction() as session:
+        # Its worker is gone, as after a crash
+        await session.execute(text("UPDATE procrastinate_jobs SET status = 'failed' WHERE task_name = 'plan.run'"))
+    assert (await desk.api.api.get("/api/plan")).json()["running"] is None
+
+    second = await ask()
+
+    assert (await shown(first["id"]), await shown(second["id"])) == ("interrupted", "running")
+    # The job of the first, started late, does nothing
+    assert (await desk.carry_out(UUID(first["id"]))).status is PlanRunStatus.INTERRUPTED
+    # The worker runs the second, for the user who asked. It reaches no `secrets` here, so no calendar
+    monkeypatch.setattr(replanning, "get_settings", lambda: settings)
+    await run_worker(settings, wait=False, install_signal_handlers=False)
+    ended = (await desk.api.api.get("/api/plan")).json()["last"]
+    assert (ended["id"], ended["refusal"]["why"]) == (second["id"], "calendar_unread")
