@@ -39,7 +39,7 @@ async def test_a_new_task_stays_clear_of_the_trips_there_are(you: Traveller) -> 
 
     # Each fits only between the trips, or right beside them
     for number in range(4):
-        await desk.task(f"Quote {number}", 45)
+        await desk.task(f"Quote {number}", 45, due=date(2026, 12, 27))
         assert await desk.keep()
 
     blocks = await desk.blocks()
