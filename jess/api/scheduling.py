@@ -17,7 +17,7 @@ from jess.api.items import REFUSED, run
 from jess.api.written import Written
 from jess.commands import CommandError
 from jess.commands.items.common import Mode
-from jess.commands.scheduling.can_happen import CanHappen, when_it_can_happen
+from jess.commands.scheduling.can_happen import CanHappen, if_it_said, when_it_can_happen
 from jess.commands.scheduling.item_hours import ItemHours, SetItemHours
 from jess.commands.scheduling.kinds import Parameters, Strength
 from jess.commands.scheduling.opening import (
@@ -63,6 +63,22 @@ class RuleChanges(BaseModel):
     strength: Strength | None = None
 
 
+class IfItSaid(BaseModel):
+    """What the item would say, and the period to look at."""
+
+    model_config = ConfigDict(extra="forbid")
+    hours: ItemHours
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+
+
+def _period(starts_at: AwareDatetime, ends_at: AwareDatetime) -> Period:
+    in_years = starts_at.year in _YEARS and ends_at.year in _YEARS
+    if not in_years or not timedelta() < ends_at - starts_at <= LONGEST_PERIOD:
+        raise BadPeriodError
+    return Period(starts_at=starts_at, ends_at=ends_at)
+
+
 @router.get("/windows")
 async def get_windows(session: Session) -> list[WindowView]:
     return await list_windows(session)
@@ -88,7 +104,7 @@ async def remove_window(session: Session, window_id: UUID) -> Written[None]:
 
 @router.get("/opening-hours")
 async def get_opening_hours(session: Session) -> list[OpeningView]:
-    """The opening hours of every place and mode that has some."""
+    """The opening hours of every place, item and mode that has some."""
     return await list_opening_hours(session)
 
 
@@ -139,7 +155,11 @@ async def remove_rule(session: Session, rule_id: UUID) -> Written[None]:
 
 @router.put("/items/{item_id}/hours", responses=REFUSED)
 async def set_item_hours(session: Session, item_id: UUID, body: ItemHours) -> Written[list[RuleView]]:
-    """The item's own windows, days and weekly maximum, in place of what it said: they are rules, in the list too."""
+    """
+    The item's own windows, days and weekly maximum, in place of what it said: they are rules, in the list too.
+
+    With `theirs`, the opening hours too, all in one change: those of its place, so of every item there, or its own.
+    """
     return await run(session, SetItemHours(item_id=item_id, hours=body))
 
 
@@ -152,8 +172,11 @@ async def get_can_happen(
 
     Refused with 409 `no_time_zone` while no time zone is known, and 422 `bad_period`.
     """
-    in_years = starts_at.year in _YEARS and ends_at.year in _YEARS
-    if not in_years or not timedelta() < ends_at - starts_at <= LONGEST_PERIOD:
-        raise BadPeriodError
-    period = Period(starts_at=starts_at, ends_at=ends_at)
+    period = _period(starts_at, ends_at)
     return (await when_it_can_happen(session, [item_id], period))[item_id]
+
+
+@router.post("/items/{item_id}/can-happen", responses=REFUSED)
+async def try_can_happen(session: Session, item_id: UUID, body: IfItSaid) -> CanHappen:
+    """The same, if the item said this: what the form shows before it is saved. It changes nothing."""
+    return await if_it_said(session, item_id, body.hours, _period(body.starts_at, body.ends_at))

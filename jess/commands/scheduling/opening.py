@@ -1,8 +1,8 @@
 """
 Opening hours: when the other side can be reached (features §7), such as a bank, or whoever your calls are with.
 
-They belong to a place, so every item there has them, or to a mode of work, and stay in their own time zone (tech
-§3.10). They are facts, not rules: they have no strength.
+They belong to a place, so every item there has them, to one item, or to a mode of work, and stay in their own time zone
+(tech §3.10). They are facts, not rules: they have no strength.
 """
 
 import uuid
@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.common import Mode
 from jess.commands.layer import Actor, Command, Done, NotFoundError, execute
 from jess.commands.scheduling.hours import Hours, WeeklyRange, read_hours, remove_hours, save_hours
+from jess.commands.scheduling.scope import Scope, named
 from jess.commands.settings import TimeZone
 from jess.db.models import Place
 from jess.db.scheduling_models import OpeningHours
@@ -31,8 +32,9 @@ class NewOpening(BaseModel):
 
 
 class OpeningView(BaseModel):
-    # One of the two
+    # One of the three
     place_id: UUID | None
+    item_id: UUID | None
     mode: Mode | None
     time_zone: str
     hours: Hours
@@ -54,6 +56,7 @@ async def list_opening_hours(session: AsyncSession) -> list[OpeningView]:
     return [
         OpeningView(
             place_id=row.place_id,
+            item_id=row.item_id,
             mode=Mode(row.mode) if row.mode else None,
             time_zone=row.time_zone,
             hours=hours[row.id],
@@ -62,49 +65,73 @@ async def list_opening_hours(session: AsyncSession) -> list[OpeningView]:
     ]
 
 
-class _Of(BaseModel):
-    """Of a place or of a mode, never both."""
+class Reached(BaseModel):
+    """Who has them: a place, an item or a mode, one of the three."""
 
     place_id: UUID | None = None
+    item_id: UUID | None = None
     mode: Mode | None = None
 
     @model_validator(mode="after")
     def _one(self) -> Self:
-        if (self.place_id is None) == (self.mode is None):
-            msg = "Opening hours are those of a place or of a mode"
+        if sum(value is not None for value in (self.place_id, self.item_id, self.mode)) != 1:
+            msg = "Opening hours are those of a place, of an item or of a mode"
             raise ValueError(msg)
         return self
 
+    def _column(self) -> str:
+        return "place_id" if self.place_id else "item_id" if self.item_id else "mode"
+
     def _is_it(self) -> ColumnElement[bool]:
-        return OpeningHours.place_id == self.place_id if self.place_id else OpeningHours.mode == self.mode
+        name = self._column()
+        return getattr(OpeningHours, name) == getattr(self, name)
 
-    def _words(self) -> str:
+    async def _words_and_space(self, session: AsyncSession) -> tuple[str, UUID | None]:
+        """Whose they are, and the space for Activity. Refused when it is gone, or a dropped item."""
+        if self.item_id is not None:
+            scope, space_id = await named(session, Scope(item_id=self.item_id))
+            return f'"{scope.name}"', space_id
         # Not the place's name: it may be someone else's words
-        return "a place" if self.place_id else f'the mode "{self.mode}"'
+        return ("a place" if self.place_id else f'the mode "{self.mode}"'), None
+
+    async def save_opening(self, session: AsyncSession, opening: NewOpening) -> OpeningView:
+        """In place of those there are."""
+        if self.place_id is not None:
+            place = select(Place.id).where(Place.id == self.place_id).with_for_update(read=True, key_share=True)
+            if (await session.execute(place)).scalar_one_or_none() is None:
+                raise PlaceNotFoundError
+        of = {"place_id": self.place_id, "item_id": self.item_id, "mode": self.mode}
+        values = {"id": uuid.uuid7(), "user_id": await require_user(session), "time_zone": opening.time_zone, **of}
+        # Locks the row there is, so two writes at once never both add
+        statement = (
+            upsert(OpeningHours)
+            .values(**values)
+            .on_conflict_do_update(index_elements=["user_id", self._column()], set_={"time_zone": opening.time_zone})
+        )
+        opening_id = (await session.execute(statement.returning(OpeningHours.id))).scalar_one()
+        await save_hours(session, "opening_hours_id", opening_id, opening.hours)
+        return OpeningView(**of, **opening.model_dump())
+
+    async def delete_opening(self, session: AsyncSession) -> bool:
+        """Whether there were any."""
+        query = select(OpeningHours.id).where(self._is_it()).with_for_update()
+        if (opening_id := (await session.execute(query)).scalar_one_or_none()) is None:
+            return False
+        await remove_hours(session, "opening_hours_id", opening_id)
+        await session.execute(delete(OpeningHours).where(OpeningHours.id == opening_id))
+        return True
 
 
-class SetOpeningHours(Command[OpeningView], _Of):
+class SetOpeningHours(Command[OpeningView], Reached):
     """Set them, in place of those there are."""
 
     command = "opening_hours.set"
     opening: NewOpening
 
     async def apply(self, session: AsyncSession) -> Done[OpeningView]:
-        if self.place_id is not None:
-            place = select(Place.id).where(Place.id == self.place_id).with_for_update(read=True, key_share=True)
-            if (await session.execute(place)).scalar_one_or_none() is None:
-                raise PlaceNotFoundError
-        of = {"place_id": self.place_id, "mode": self.mode, "user_id": await require_user(session)}
-        statement = upsert(OpeningHours).values(id=uuid.uuid7(), time_zone=self.opening.time_zone, **of)
-        # Locks the row there is, so two writes at once never both add
-        statement = statement.on_conflict_do_update(
-            index_elements=["user_id", "place_id" if self.place_id else "mode"],
-            set_={"time_zone": self.opening.time_zone},
-        )
-        opening_id = (await session.execute(statement.returning(OpeningHours.id))).scalar_one()
-        await save_hours(session, "opening_hours_id", opening_id, self.opening.hours)
-        view = OpeningView(place_id=self.place_id, mode=self.mode, **self.opening.model_dump())
-        return Done(f"Set the opening hours of {self._words()}", view)
+        words, space_id = await self._words_and_space(session)
+        view = await self.save_opening(session, self.opening)
+        return Done(f"Set the opening hours of {words}", view, space_id=space_id)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -115,18 +142,16 @@ class SetOpeningHours(Command[OpeningView], _Of):
         return cls(place_id=item.place_id, opening=NewOpening(time_zone="Europe/Paris", hours=Hours(weekly=weekly)))
 
 
-class RemoveOpeningHours(Command[None], _Of):
+class RemoveOpeningHours(Command[None], Reached):
     """Reached at any time again."""
 
     command = "opening_hours.remove"
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        query = select(OpeningHours.id).where(self._is_it()).with_for_update()
-        if (opening_id := (await session.execute(query)).scalar_one_or_none()) is None:
+        words, space_id = await self._words_and_space(session)
+        if not await self.delete_opening(session):
             raise NoOpeningHoursError
-        await remove_hours(session, "opening_hours_id", opening_id)
-        await session.execute(delete(OpeningHours).where(OpeningHours.id == opening_id))
-        return Done(f"Removed the opening hours of {self._words()}", None)
+        return Done(f"Removed the opening hours of {words}", None, space_id=space_id)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

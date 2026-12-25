@@ -5,7 +5,7 @@ export interface Segment {
   note?: string | undefined;
 }
 
-/** A switcher between a few views, such as spaces: one is pressed. */
+/** A switcher between a few views, such as spaces: one is pressed, or none with null. */
 export function Segmented({
   label,
   segments,
@@ -14,7 +14,7 @@ export function Segmented({
 }: {
   label: string;
   segments: Segment[];
-  value: string;
+  value: string | null;
   onChange: (id: string) => void;
 }) {
   return (

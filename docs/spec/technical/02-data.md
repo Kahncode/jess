@@ -70,7 +70,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - `trust_rules`: connection × action × space → ask / tell / silent, with its ceiling. The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later.
 - `agreement_docs` with revisions ("how to work with me", method, optional soul file), each with a size cap, and `agreement_fields` (structured fields extracted from them, which code acts on).
 - `settings`: instance settings including update mode, notification cap, your name, home place, home time zone, locale last reported by the app, an optional region override for formats, keyboard shortcuts, whether keys show on buttons, and whether the theme is on (§1.19).
-- `windows` and `opening_hours`, with their `time_ranges`; `rules` and `rule_windows`, an item's own windows, days and weekly maximum included (§3.6, D88). `travel_rules`, how you get around and the buffers (§3.7). Rule strengths, trips, time off and time-engine tables: §3.
+- `windows` and `opening_hours` (of a place, an item or a mode), with their `time_ranges`; `rules` and `rule_windows`, an item's own windows, days and weekly maximum included (§3.6, D88). `travel_rules`, how you get around and the buffers (§3.7). Rule strengths, trips, time off and time-engine tables: §3.
 
 ### 2.7 Undo
 - One undo for anything recorded in a change set, including Jess's bulk adds ("added 8 tasks · undo") and plan changes.

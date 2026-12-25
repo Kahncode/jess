@@ -16,9 +16,12 @@ import { spacesQuery } from "@/shell/queries";
 import type { Detail } from "../data";
 import { placeText } from "../places";
 import { lastDone, onDay, repeatsFact } from "../repeats";
-import { owners } from "../search";
+import { OPEN, owners } from "../search";
+import { canHappenQuery } from "../when/data";
+import { canHappenFact, unknownText } from "../when/words";
 import { dueDay, length, ownerWord } from "../words";
 import { type Changes, useItemWrites } from "../writes";
+import { hasHours } from "./more";
 
 type Priority = Schemas["Priority"];
 const PRIORITIES: { id: Priority; label: string }[] = [
@@ -30,13 +33,24 @@ const PRIORITIES: { id: Priority; label: string }[] = [
 
 const MISSED = { still_needed: "Still needed", skip: "Skipped" } as const;
 
-/** Its own rules, which Settings, Schedule rules lists and changes too. */
+/** When an open task or project can happen, or why it can't. */
+function useCanHappen(item: Detail): [string, string][] {
+  const format = useFormat();
+  const { data, error } = useQuery({
+    ...canHappenQuery(item.id, format.dayKey(new Date())),
+    enabled: hasHours(item) && OPEN.includes(item.status),
+  });
+  if (data) return [["Can happen", canHappenFact(format, data, item.preset === "project")]];
+  return error ? [["Can happen", unknownText(error)]] : [];
+}
+
+/** Its own rules but its hours, which Settings, Schedule rules lists and changes too. */
 function useRuleFacts(item: Detail): [string, string][] {
   const format = useFormat();
   const { data: rules = [] } = useQuery(rulesQuery);
   const { data: windows = [] } = useQuery(windowsQuery);
   return rules
-    .filter((rule) => rule.applies_to.item_id === item.id)
+    .filter((rule) => rule.applies_to.item_id === item.id && rule.parameters.kind !== "hours")
     .map((rule) => ruleFact(format, rule.parameters, windows));
 }
 
@@ -44,6 +58,7 @@ function useFacts(item: Detail): [string, string][] {
   const { name } = useAssistant();
   const format = useFormat();
   const { data: spaces = [] } = useQuery(spacesQuery);
+  const canHappen = useCanHappen(item);
   const rules = useRuleFacts(item);
   const series = item.repeat.series;
   const last = series?.kind === "after_done" ? lastDone(format, item.repeat.occurrences) : null;
@@ -54,8 +69,9 @@ function useFacts(item: Detail): [string, string][] {
     ["Project", item.parent?.title ?? null],
     ["Space", spaces.find((s) => s.id === item.space_id)?.name ?? null],
     [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],
-    ...rules,
     ["Takes", item.estimate_min ? length(item.estimate_min) : null],
+    ...canHappen,
+    ...rules,
     ["Where", item.place ? placeText(item.place) : null],
     ["Priority", PRIORITIES.find((p) => p.id === item.priority)?.label ?? null],
     ["Who", ownerWord(item.owner, name)],

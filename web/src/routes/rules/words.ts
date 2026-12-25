@@ -6,7 +6,13 @@ import type { Formatter } from "@/lib/format";
 import { length, plural } from "@/routes/projects/words";
 import type { Window } from "@/routes/windows/data";
 import { rangeText } from "@/routes/windows/words";
-import type { Parameters, Rule } from "./data";
+import type { Parameters, Rule, Strength } from "./data";
+
+export const STRENGTHS: { id: Strength; label: string }[] = [
+  { id: "always", label: "Always" },
+  { id: "ask_first", label: "Ask me first" },
+  { id: "when_possible", label: "When possible" },
+];
 
 export const MODES: Record<Schemas["Mode"], string> = {
   deep: "Deep work",
@@ -120,18 +126,12 @@ export function subjectOf({ applies_to: scope }: Pick<Rule, "applies_to">): stri
   return scope.mode ? MODES[scope.mode] : (scope.name ?? null);
 }
 
-/** On the page of what it applies to, as a fact: "Can happen", "Tue to Thu, in Work". */
+/** On the page of what it applies to, as a fact: "At most", "16 h a week". */
 export function ruleFact(
   format: Formatter,
   parameters: Parameters,
   windows: readonly Window[],
 ): [string, string] {
-  if (parameters.kind === "hours") {
-    const names = windows.filter(({ id }) => parameters.windows.includes(id));
-    const where = names.length ? [`in ${names.map(({ name }) => name).join(", ")}`] : [];
-    const days = parameters.days ? [daysText(format, parameters.days)] : [];
-    return ["Can happen", capital([...days, ...where].join(", "))];
-  }
   const { says, value, note } = wordsOf(format, parameters, windows, false);
   return [capital(says), [value, note].filter(Boolean).join(", ")];
 }
