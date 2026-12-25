@@ -2,7 +2,7 @@
 Adding something: stored once under the id its device gave it, and never refused for something removed since.
 
 A line you typed is a candidate item at once, in the same transaction, with what you said beside it (D109). The rest,
-a long text, a recording, a picture or anything from outside, waits for Jess to sort it.
+a long text, a recording, a picture, anything from outside, or a line while you have no space, waits for Jess to sort it.
 """
 
 import asyncio
@@ -84,7 +84,9 @@ async def add_text(session: AsyncSession, new: NewText, source: Source) -> Execu
     if (there := await _already(session, new.id)) is not None:
         return Executed(change_set_id=None, value=there)
     known = new.model_copy(update=(await _still_there(session, new)).model_dump())
-    if source is Source.TYPED and len(known.text) <= LINE_LENGTH and len(known.text.splitlines()) == 1:
+    line = source is Source.TYPED and len(known.text) <= LINE_LENGTH and len(known.text.splitlines()) == 1
+    # An item needs a space, and a new Jess may have none: the line then waits like the rest
+    if line and known.space_id is not None:
         return await execute(session, AddLine(**known.model_dump()), actor=Actor.YOU)
     return Executed(change_set_id=None, value=await _insert(session, known, source, text=known.text))
 
@@ -129,7 +131,7 @@ async def _still_there(session: AsyncSession, said: Beside) -> Beside:
     """
     What was said that still exists: it may have waited on a device for days, and is worth more than its project.
 
-    Without a space, it goes in your first one.
+    Without a space, it goes in your first one, or in none while you have none.
     """
     project = select(Item.space_id).where(Item.id == said.project_id, Item.status.in_(OPEN_STATUSES))
     of_project = (await session.execute(project)).scalar_one_or_none()

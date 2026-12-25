@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
 from jess.commands import Actor, undo
 from jess.commands.captures import files
@@ -59,6 +60,19 @@ async def test_a_line_outlives_its_project_and_undo_takes_both_back(capturing: C
 
     assert (await capturing.api.get("/api/captures")).json() == []
     assert (await capturing.api.get("/api/items")).json()["items"] == []
+
+
+async def test_a_line_typed_before_any_space_exists_is_kept_without_an_item(capturing: Capturing) -> None:
+    async with capturing.desk.database.transaction(user_id=capturing.desk.user) as session:
+        made = await session.execute(text("SELECT id FROM change_sets WHERE command = 'spaces.create'"))
+        await undo(session, made.scalar_one(), actor=Actor.YOU)
+
+    added = await capturing.line("Buy paint", space_id=None, priority="high")
+
+    assert added.status_code == 200, added.text
+    (kept,) = (await capturing.api.get("/api/captures")).json()
+    assert (kept["text"], kept["state"], kept["priority"]) == ("Buy paint", "to_sort", "high")
+    assert (kept["space_id"], kept["item_id"]) == (None, None)
 
 
 @pytest.mark.parametrize(
