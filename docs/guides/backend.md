@@ -6,7 +6,7 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 
 | Folder | What it is | May import |
 | --- | --- | --- |
-| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), the [providers](secrets-and-providers.md#providers) of your accounts (`jess/providers/`), calling models ([`jess/ai/`](#calling-a-model)), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the [solver](../as-built/scheduling.md#the-solver) (`jess/solver/`, pure: it imports nothing else of Jess), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
+| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), the [providers](secrets-and-providers.md#providers) of your accounts (`jess/providers/`), calling models ([`jess/ai/`](calling-models.md)), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the [solver](../as-built/scheduling.md#the-solver) (`jess/solver/`, pure: it imports nothing else of Jess), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
 | `shared/` | The library under the app: settings, logging, request IDs, the event loop, what `jess` and `secrets` say to each other (`shared/secrets_contract.py`, `shared/sign_in_contract.py`, `shared/calendar_contract.py`, `shared/heartbeat_contract.py`, `shared/approval_contract.py`, `shared/stream_contract.py`, `shared/models_contract.py`), and the local backups' files (`shared/backups.py`). | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
 | `jess_backups/` | The `backups` container (tech §2.8): the database's nightly full backup with wal-g, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
@@ -252,23 +252,6 @@ register_check(Check(name="pages.changed", interval=timedelta(minutes=15), run=p
 - A condition is written with `add_condition` in the change set of the command that sets it, and fires once (`conditions.fire`). What its firing does is its owner's: a reminder raises its card. Reminders are the only owner until M10.
 - A reminder's wake is computed by the database from the rows it depends on ([as built](../as-built/backend.md#reminders-and-conditions)): a command never writes it. A new fact a reminder's moment depends on gets a trigger calling `jess_sync_reminder_wakes(item)`.
 
-## Calling a model
-
-Every call goes through `jess.ai.client.ModelCalls`, which gives Pydantic AI a model for a role and a purpose:
-
-```python
-calls = ModelCalls(database, secrets)
-model = await calls.model(user_id, Purpose(Role.CLASSIFIER, item_id=item_id, run_id=run_id))
-answer = await Agent(model, output_type=Sorted).run(text)
-```
-
-- **Never build a model another way:** the transport under it (`jess/ai/transport.py`) is what reserves each request in the ledger before it leaves, sends it through `secrets`, and settles it. No model's name is in the code: a job names its `Role`.
-- **The purpose** says what the cost is charged to. An item gives its space and its projects; a routine's call names the routine, or its limit doesn't hold it.
-- **Background or typed (D99):** a call is a background run's, and refused at a limit (`OverLimitError`), unless it is given a `TypedTurn` (`jess/ai/typed.py`). import-linter lets only the client import that module: the path of the chat turn is the one to add to its contract, and nothing else ever is.
-- **Failures** are `ModelCallError`s, one class for each way to fail (`jess/ai/failures.py`); `again` says whether the same call may work later. Nothing is retried below the caller.
-- **No transaction stays open around a call:** it opens its own short ones, so use a `long_job`. Give an agent its own `max_tokens` when it writes little: it bounds what is reserved.
-- **Tests** use `model_desk` (`tests/model_desk.py`): the real `secrets` over HTTP, with the fake OpenRouter of `tests/fake_openrouter.py` beyond it.
-
 ## Update pause
 
 The host updater pauses Jess around an update (§1.10, D40), through the admin API (`jess/api/admin.py`). The state is one row of `update_pause`, so it survives restarts, and only the updater changes it: Jess never lifts it itself, at startup neither.
@@ -288,7 +271,9 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 - `GET /health`: the process is alive, and which build it is: `{"status": "ok", "version": …, "commit": …}`. It never touches the database. The image sets the version and commit from its build (`APP_VERSION` and `APP_COMMIT`, see [releasing](releasing.md)); elsewhere they come from the config file, and the commit is `unknown`.
 - `GET /ready`: 200 when the database answers and the worker ticked recently, 503 otherwise. The body reports each separately: `{"database": "ok" | "unavailable", "worker": "ok" | "stale" | "unknown", "seconds_since_worker_tick": …}`. It answers within 2 seconds, even when the database hangs.
 
-## Secrets and providers
+## Models, secrets and providers
+
+How code calls a model, and what it is charged to: [Calling a model](calling-models.md).
 
 How code uses a secret, reaches Google and talks to the providers of your accounts: [Secrets and providers](secrets-and-providers.md).
 
