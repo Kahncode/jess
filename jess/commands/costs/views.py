@@ -1,4 +1,4 @@
-"""The meter, your limits, and what a month went to: by use, by space and by model (features §21)."""
+"""The meter, your limits, what a month went to by use, space and model, and what one thing cost (features §21)."""
 
 from collections.abc import Mapping
 from datetime import date, datetime
@@ -11,7 +11,6 @@ from sqlalchemy import ColumnElement, Select, SQLColumnExpression, Text, case, c
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.costs.limits import (
-    Dollars,
     Level,
     Target,
     all_limits,
@@ -22,6 +21,8 @@ from jess.commands.costs.limits import (
     routine_name,
     used_since,
 )
+from jess.commands.items.common import Preset, get_item, subtree
+from jess.commands.money import Dollars
 from jess.commands.runs.cards import home_zone
 from jess.db.model_models import CostEntry, ModelPrice, SpeechModel
 from jess.db.models import Item, Space
@@ -67,6 +68,32 @@ class Breakdown(BaseModel):
     by_use: list[CostLine]
     by_space: list[CostLine]
     by_model: list[CostLine]
+
+
+class ItemCost(BaseModel):
+    """What a task or a project cost, calls under way counted at their most."""
+
+    this_month: Dollars
+    total: Dollars
+
+
+async def read_item_cost(session: AsyncSession, item_id: UUID) -> ItemCost:
+    """A project's is what counts against its limit; any other item's, its own with what is under it."""
+    item = await get_item(session, item_id)
+    project = item.preset == Preset.PROJECT
+    ours = Target(project_id=item_id).entries() if project else CostEntry.item_id.in_(subtree(item_id))
+    cost = func.coalesce(CostEntry.cost, CostEntry.reserved)
+    this_month = func.sum(cost).filter(CostEntry.created_at >= await month_start(session))
+    row = (await session.execute(select(this_month, func.sum(cost)).where(ours))).one()
+    return ItemCost(this_month=row[0] or Decimal(0), total=row[1] or Decimal(0))
+
+
+async def routine_costs(session: AsyncSession) -> dict[str, Decimal]:
+    """What each routine cost this month, by its name; one that cost nothing is left out."""
+    cost = func.sum(func.coalesce(CostEntry.cost, CostEntry.reserved))
+    ours = CostEntry.routine.is_not(None) & (CostEntry.created_at >= await month_start(session))
+    rows = (await session.execute(select(CostEntry.routine, cost).where(ours).group_by(CostEntry.routine))).all()
+    return {name: spent for name, spent in rows if name is not None}
 
 
 async def read_meter(session: AsyncSession) -> Meter:

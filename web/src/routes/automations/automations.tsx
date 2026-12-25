@@ -8,10 +8,11 @@ import { useState } from "react";
 import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
+import type { Formatter } from "@/lib/format";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { SpacePauseCard } from "./cards";
-import { counts, idOf } from "./data";
+import { type Automation, counts, idOf } from "./data";
 import { AutomationList } from "./list";
 import { AutomationPane } from "./pane";
 import { useAutomations } from "./use-automations";
@@ -19,6 +20,13 @@ import { untilWords } from "./words";
 import { type AutomationWrites, useAutomationWrites } from "./writes";
 
 type Space = Schemas["SpaceListed"];
+
+/** "2 running, 14 waiting. $3.90 this month." */
+function topLine(format: Formatter, automations: readonly Automation[]): string {
+  const cost = automations.reduce((sum, each) => sum + each.cost, 0);
+  const said = counts(automations);
+  return automations.length ? `${said} ${format.dollars(cost)} this month.` : said;
+}
 
 /** A space paused: until when, what it holds, and Resume. */
 function PausedSpace({ space, writes }: { space: Space; writes: AutomationWrites }) {
@@ -75,6 +83,7 @@ function Top({ line, writes }: { line: string; writes: AutomationWrites }) {
 }
 
 export function AutomationsScreen({ open }: { open?: string | undefined }) {
+  const format = useFormat();
   const state = useAutomations(open);
   const writes = useAutomationWrites();
   const { data: spaces = [] } = useQuery(spacesQuery);
@@ -85,7 +94,7 @@ export function AutomationsScreen({ open }: { open?: string | undefined }) {
         {paused.length ? (
           paused.map((space) => <PausedSpace key={space.id} space={space} writes={writes} />)
         ) : (
-          <Top line={counts(state.all)} writes={writes} />
+          <Top line={topLine(format, state.all)} writes={writes} />
         )}
       </div>
       <div className="panes" data-open={state.opened ? "entry" : "list"}>

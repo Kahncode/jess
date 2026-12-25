@@ -29,6 +29,23 @@ describe("the formatter", () => {
     ]).toEqual([time, date, amount, whole, firstDay]);
   });
 
+  it("writes what models cost in dollars, for any locale", () => {
+    const format = new Formatter("en-GB", ZONE);
+    expect([0, 0.004, 0.4, 13.9, 20].map((cost) => format.dollars(cost))).toEqual([
+      "$0",
+      "under $0.01",
+      "$0.40",
+      "$13.90",
+      "$20",
+    ]);
+    // A price keeps two figures however small it is
+    expect([0.0533, 0.4, 5.333].map((price) => format.price(price))).toEqual([
+      "$0.053",
+      "$0.40",
+      "$5.30",
+    ]);
+  });
+
   it("names the day from the reader's today, in its time zone", () => {
     const format = new Formatter("en-GB", ZONE);
     const now = new Date("2026-12-17T22:30:00Z"); // 23:30 in Paris, still Thursday

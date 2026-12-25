@@ -18,6 +18,14 @@
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
 .undo-dock { position: fixed; z-index: var(--layer-dropdown); left: 50%; bottom: 24px; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); }
 
+/* The month's model spend, always in sight (shell.css, .d-spend): amber once the limit is reached */
+.spend { display: grid; gap: 3px; min-width: 76px; flex: none; color: var(--ink-muted); text-decoration: none; }
+.header .top > .spend { margin-left: auto; }
+.header .top > :is(.field, .jess-bar) + .spend { margin-left: 0; }
+.spend .meter { height: 5px; }
+.spend[data-level="reached"] { color: var(--ink); }
+:is(.spend, .budget)[data-level="reached"] .meter i { background: var(--status-soon); }
+
 /* A screen: its title and search on top, then a list beside its pane, each scrolling on its own */
 .screen { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
 .screen-top { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid var(--line); }
@@ -47,12 +55,14 @@
 .page.reconnect { max-width: 720px; }
 .page.confirm { max-width: 640px; }
 .read { max-width: 64ch; }
+/* A page of its own in one column, such as Model and search costs (shell.css, .body.narrow) */
+.narrow { overflow: auto; min-height: 0; padding: 24px; width: 100%; max-width: 720px; margin: 0 auto; }
 .say { display: grid; gap: 8px; max-width: 60ch; }
 /* An open one's page beside its facts, and its last runs (jess.css: .j-aside, .j-facts.one, .j-runs) */
 .aside { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 40px; align-items: start; }
 .facts.one { grid-template-columns: 1fr; gap: 2px; }
 .facts.one dd { margin-bottom: 12px; }
-.runs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
+.runs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 16px; }
 .back { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; min-height: 32px; justify-self: start; }
 
 /* The onboarding (jess.css, setup-onboarding-2.js): one step at a time, in a column; the step's button, Skip and Back at its end */
@@ -89,6 +99,12 @@
 .facts dd { margin: 0; }
 .key-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
 .btn.key { min-width: 48px; font-family: var(--font-code); }
+/* An amount to type at a line's end (jess.css, .j-short), and a text of yours (daily.css, .d-write) */
+.field.short { width: 112px; }
+.write { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; width: 100%; resize: vertical; min-height: 128px; }
+/* The models to pick from: a long list scrolls on its own */
+.picker { display: grid; gap: 12px; padding: 4px 0 12px; }
+.picker > .opts { max-height: 360px; overflow: auto; }
 select.field { font: inherit; color: var(--ink); width: 100%; }
 .drop { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; color: var(--ink-muted); }
 .drop p { margin: 0; }
@@ -171,6 +187,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .frame > .phone-nav { display: grid; }
   .frame > .updating { margin: 12px 16px 0; }
   .frame-body { overflow: auto; padding: 16px; display: block; }
+  .spend { min-height: 44px; align-content: center; }
   .menu { inset: 68px 16px auto auto; }
   .undo-dock { bottom: 72px; }
   .screen, .panes, .settings { display: block; }
@@ -180,7 +197,8 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .screen-top .field.search { width: 100%; }
   .pane-list { margin-inline: -10px; }
   .panes[data-open="list"] > .pane, .panes[data-open="entry"] > .pane-list, .screen:has(.panes[data-open="entry"]) > :is(.screen-top, .tops) { display: none; }
-  .pane > .back { display: inline-flex; margin-bottom: 8px; min-height: 44px; }
+  .back { min-height: 44px; }
+  .pane > .back { display: inline-flex; margin-bottom: 8px; }
   .list-row { min-height: 44px; }
   .panes[data-open="list"] .list-row[aria-current] { background: none; }
   .settings-nav { display: none; }
@@ -201,6 +219,8 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .line .btn.sm { min-height: 44px; }
   .line .btn.sm.square { width: 44px; }
   .setup { padding: 16px; }
+  .narrow { padding: 0; overflow: visible; }
+  .field.short { height: 44px; }
   .pick { min-height: 44px; }
   .theme-preview { bottom: 72px; flex-wrap: wrap; }
   .theme-preview .grow { flex-basis: 100%; }

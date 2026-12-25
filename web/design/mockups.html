@@ -910,6 +910,7 @@ section > h2.label { margin: 0 0 4px; font: 500 14px/20px var(--font-body); }
 .mock-stage[data-view="desktop"] .phone, .mock-stage[data-view="phone"] .app { display: none; }
 .d-spend { display: grid; gap: 3px; width: 76px; flex: none; color: var(--ink-muted); text-decoration: none; }
 .d-spend .meter { height: 5px; }
+.phone .d-spend { min-height: 44px; align-content: center; }
 .d-spend.over { color: var(--ink); }
 .d-spend.over .meter i { background: var(--status-soon); }
 .app { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; max-width: 1440px; min-height: 800px; background: var(--paper); position: relative; }
@@ -2503,7 +2504,7 @@ J.guide = (() => {
   };
   const runs = a => (a.runs.length ? `<div class="j-runs num">${a.runs.map(([t, r, c]) => `<span class="muted">${t}</span><span>${r}</span><span class="muted">${c}</span>`).join('')}</div>` : `<p class="muted">${a.fresh ? "Not yet. It stays off until it has run once and you've seen what it does." : 'Not yet. This is the first time.'}</p>`);
   const trouble = '<p class="j-read">The sign-in has expired. Contoso\'s messages since yesterday 18:00 are missing from your brief. Nothing else is affected.</p>';
-  const facts = a => [['When', a.when], ['Uses', a.uses], ['May do alone', a.fixed || a.reminder ? 'Always on' : J.link('See what asks', 'settings:What I can do alone')], ['Cost', a.cost]];
+  const facts = a => [['When', a.when], ['Uses', a.uses], ['May do alone', a.fixed || a.reminder ? 'Always on' : J.link('See what asks', 'settings:What I can do alone')], ['Cost', a.cost], ...(a.kind === 'Routine' ? [['Most a month, in dollars', `<span class="field j-short"><input placeholder="No limit" aria-label="Most a month for ${a.name}, in dollars"></span>`]] : [])];
   const pane = (a, state) => `<div><h2>${a.name}</h2><p class="muted">${a.kind} · ${a.space === 'Both' ? 'Work and Personal' : a.space}</p></div>
     ${a.failed ? trouble : ''}<div class="row" data-from="fixed">${acts(a)}</div>${OPENS[state] || ''}
     <div class="j-aside"><div class="j-page">${J.from('jess', `<p class="j-read">${a.what}</p>`)}
@@ -2742,7 +2743,7 @@ const Plan = (() => {
     },
     'Find three examples': {
       kind: 'task', parent: 'Northwind workshop', state: ['active', 'In progress'], owner: 'Jess',
-      facts: [['Who', 'Jess'], ['Started', 'Today, 10:02'], ['Cost so far', '€0.09'], ['Holds up', 'Slides, first pass']],
+      facts: [['Who', 'Jess'], ['Started', 'Today, 10:02'], ['Cost so far', '$0.09'], ['Holds up', 'Slides, first pass']],
       docBy: 'Jess, now',
       doc: 'Workshops of about 20 people that open with an exercise.\n\n- [A pricing game in pairs](#item), 15 min, needs cards\n- [Rewrite one bad page](#item), 20 min, needs laptops\n\nStill looking for one that works without any material.',
       sources: [['link', '14 pages read', 'Two used, with links in the notes']],
@@ -3845,10 +3846,10 @@ KEYS.now = { ...KEYS.defaults };
   /* Model names are invented */
   const money = value => `<span class="num muted">${value}</span>`, allow = (name, spent, most) => J.line(name, '', `${money(spent)}<span class="field j-short"><input value="${most}" placeholder="No limit" aria-label="Most a month for ${name}"></span>`), change = '<button class="btn sm">Change</button>';
   J.pages['Tools and models'] = () => `<div class="j-two"><div class="j-page">
-    ${J.section('Models', J.from('setup', J.lines([J.line('Main model', 'Cedar Large · about $4 per million words read, $20 written', money('$9.20 this month') + change), J.line('Cheap model', 'Cedar Small · about $0.30 per million words read, $1.40 written', money('$2.10 this month') + change), J.line('Speech', 'Cedar Voice · about $0.10 for an hour of talking', money('$0.05 this month') + change)])) + J.summary('Models by job', J.from('fixed', J.lines([J.line('Conversation', 'Main', change), J.line('Planning', 'Main', change), J.line('Drafting', 'Main', change), J.line('Sorting', 'Cheap', change), J.line('Summaries', 'Cheap', change)]))), 'Each job uses one of the two. Speech needs its own kind, so I took the cheapest that does it.')}
+    ${J.section('Models', J.from('setup', J.lines([J.line('Main model', 'Cedar Large · about $4 per million words read, $20 written', money('$9.20 this month') + change), J.line('Cheap model', 'Cedar Small · about $0.30 per million words read, $1.40 written', money('$2.10 this month') + change), J.line('Speech', 'Cedar Voice · about $0.10 for an hour of talking', money('$0.05 this month') + change)])) + J.summary('Models by use', J.from('fixed', J.lines([J.line('Conversation', 'Main', change), J.line('Planning', 'Main', change), J.line('Drafting', 'Main', change), J.line('Pictures', 'Main', change), J.line('Sorting', 'Cheap', change), J.line('Summaries', 'Cheap', change)]))), 'Everything I do uses one of the two, unless you give it its own. Speech needs its own kind, so I took the cheapest that does it.')}
     ${J.section('Tools', J.from('fixed', J.lines([J.line('Web search', '$0.005 a search. If it fails, I say so and stop.', money('$1.10 this month') + change), J.line('Reading pages', 'Free, through the same service', money('$0 this month') + change), J.line('Browser', 'Goes out from the server', J.seg(['Server', 'Home'], 'Server'), true)])))}</div>
     <div class="j-page">${J.section('Model and search costs', `<div class="j-sec" data-from="setup"><div class="row"><span class="grow">This month</span><span class="num">$13.00 of $20</span></div><div class="meter"><i style="width:65%"></i></div>${J.link('See model and search costs', 'activity:Model and search costs')}</div><div class="row" style="align-items:end">${J.field('Most per month, in dollars', '20', '')}<button class="btn">Save</button></div>`, 'I warn you at 80%. At the limit, what I do by myself stops; I still answer what you type.')}
-    ${J.section('Cost limits by space and project', J.from('setup', J.lines([allow('Work', '$8.40', '$12'), allow('Personal', '$4.60', ''), allow('Northwind workshop', '$1.90', '$5'), allow('Sort new mail', '$2.20', '')])), 'Optional. A project or routine sets its own on its page; anything without one counts against the month.')}
+    ${J.section('Cost limits by space and project', J.from('setup', J.lines([allow('Work', '$8.40', '$12'), allow('Personal', '$4.60', ''), allow('Northwind workshop', '$1.90', '$5'), allow('Sort new mail', '$2.20', '')])), 'Optional. A project or an automation sets its own on its page; anything without one counts against the month.')}
     <p class="small muted">What a tool may do without asking is in ${J.link('What I can do alone', 'settings:What I can do alone')}.</p></div></div>`;
 
   /* Yours to write. Loaded in every conversation, so both are short. */
@@ -3890,8 +3891,15 @@ KEYS.now = { ...KEYS.defaults };
     html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
       + step(1, 'Make a key at OpenRouter', '', `Add a little ${J.out('credit')}, then make a key in ${J.out('Keys')}. Which companies may see your data is in its ${J.out('privacy settings')}.`)
       + step(2, 'Bring it here', secret('Key'))
+      + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. You pick it next.'), J.line('Cheap model', 'Sorts and sums up. You pick it next.')])}</div>`,
+    go: 'Check the key', to: 'Models to pick', skipNote: "Until then I can't talk, or sort what you tell me.",
+  };
+  /* Once the key works. It is part of the step, so the count doesn't move. */
+  const pick = {
+    html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
+      + J.section('The key works', '<div><a class="link" href="#onboarding" data-go="onboarding:Models">Use another key</a></div>')
       + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. About $4 per million words read, $20 written', '<button class="btn sm">Cedar Large</button>'), J.line('Cheap model', 'Sorts and sums up. About $0.30 per million words read, $1.40 written', '<button class="btn sm">Cedar Small</button>'), J.line('Spending limit', 'For my models and searches. What I do by myself stops when it is reached.', '<button class="btn sm num">$20 a month</button>')])}</div>`,
-    go: 'Check the key', skipNote: "Until then I can't talk, or sort what you tell me.",
+    go: 'Continue', to: 'What to help with', back: 'Models', skipNote: "Until then I can't talk, or sort what you tell me.",
   };
   const help = {
     html: say('What should I help with?', 'Work and personal life share one plan, and keep their own accounts and rules.')
@@ -3912,7 +3920,7 @@ KEYS.now = { ...KEYS.defaults };
   const KINDS = ['onboarding:Set up Google', 'onboarding:Set up Google, work'];
   const google = which => ({ html: say('Connect a Google account', 'About 5 minutes, once for each account. You can add the others later.') + J.google.guide(which, KINDS), go: 'Sign in at Google', to: 'Google works', back: 'Calendar' });
   const works = { html: say('Your calendars are in', 'From now on I plan around them.') + J.google.tested + J.google.calendars, go: 'Continue', skip: 'Add another account', skipTo: 'Set up Google', back: 'Set up Google' };
-  window.J_PARTS = { 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
+  window.J_PARTS = { 'Models to pick': ['Models', pick], 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
   window.J_STEPS = [
     ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['Models', models], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
   ];

@@ -83,10 +83,13 @@ const devRoutes = import.meta.env.DEV
     ]
   : [];
 
+// Every screen's other addresses, each with its own type
+type MoreRoute = Extract<(typeof SCREENS)[number], { more: unknown }>["more"][number];
+
 const screenRoutes = [
   homeRoute,
   ...SCREENS.map((screen) => screen.route),
-  ...SCREENS.flatMap((screen) => ("more" in screen ? screen.more : [])),
+  ...SCREENS.flatMap((screen): MoreRoute[] => ("more" in screen ? screen.more : [])),
   settingsRoute,
   settingsPageRoute,
   setupRoute,

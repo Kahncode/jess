@@ -58,13 +58,15 @@ export interface HeaderProps {
   current: string;
   /** Beside the wordmark: the Jess bar. */
   bar?: ReactNode | undefined;
+  /** At its end, always in sight: what the month cost. */
+  spend?: ReactNode | undefined;
   /** The id of the popover the android opens: Jess's menu. */
   menu?: string | undefined;
   onMenu?: (() => void) | undefined;
 }
 
 /** The desktop's header: the wordmark with the tabs under it, the android top right, looking at the content. */
-export function Header({ tabs, current, bar, menu, onMenu }: HeaderProps) {
+export function Header({ tabs, current, bar, spend, menu, onMenu }: HeaderProps) {
   const { name } = useAssistant();
   return (
     <header className="header">
@@ -72,6 +74,7 @@ export function Header({ tabs, current, bar, menu, onMenu }: HeaderProps) {
         <div className="top">
           <span className="wordmark">{name}</span>
           {bar}
+          {spend}
         </div>
         <Tabs tabs={tabs} current={current} />
       </div>

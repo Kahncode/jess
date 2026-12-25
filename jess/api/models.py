@@ -12,7 +12,7 @@ from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.backups.first import try_first
-from jess.commands.models.key import open_key_field, try_key
+from jess.commands.models.key import check_credit, open_key_field, try_key
 from jess.commands.models.prices import ROUTINE, ModelView, list_models, read_prices
 from jess.commands.models.roles import ChoicesView, PickModels, Role, SetRoleModel, read_choices
 from jess.commands.models.speech import SpeechModelView, list_speech_models
@@ -25,7 +25,10 @@ _VAULT: dict[int | str, dict[str, Any]] = {
 }
 _KEY: dict[int | str, dict[str, Any]] = _VAULT | {
     HTTPStatus.NOT_FOUND: {"description": "No key yet"},
-    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`key_refused`: OpenRouter refused it"},
+    HTTPStatus.UNPROCESSABLE_CONTENT: {
+        "description": "`key_refused`: OpenRouter refused it; `no_credit`: its account has none left; "
+        "`key_limit_reached`: the key used all of its own limit"
+    },
     HTTPStatus.BAD_GATEWAY: {"description": "`no_answer` or `prices_unread`: OpenRouter didn't answer"},
 }
 _UNLISTED: dict[int | str, dict[str, Any]] = {
@@ -63,9 +66,10 @@ async def open_models_key_field(request: Request, session: Session) -> SecureFie
 
 @router.post("/key/test", responses=_KEY)
 async def test_models_key(request: Request, session: Session) -> Written[SecretView]:
-    """Try the key with one request, which costs nothing, then read the models: from then on, they are read daily."""
+    """Try the key and its credit, which costs nothing, then read the models: from then on, they are read daily."""
     client = _client(request)
     secret = await try_key(session, client)
+    await check_credit(session, client, secret)
     await read_prices(session, client)
     await try_first(session, ROUTINE, datetime.now(UTC))
     return Written(change_set_id=None, value=secret)

@@ -1,5 +1,5 @@
-// Chats' data (features §9b, daily-4-chats.js): the list, a chat with its messages, the models to pick from and the
-// limits, all live.
+// Chats' data (features §9b, daily-4-chats.js): the list, a chat with its messages, all live. The models and the
+// limits are in src/routes/models/ and src/routes/costs/.
 
 import { infiniteQueryOptions } from "@tanstack/react-query";
 
@@ -11,7 +11,6 @@ export type Listed = Schemas["ChatListed"];
 export type Message = Schemas["MessageView"];
 export type Work = Schemas["ReplyWork"];
 export type Changed = Schemas["ChangedTask"];
-export type Model = Schemas["ModelView"];
 
 // A chat's words, its cards, and what its turns changed or you undid
 const TABLES = ["chats", "decisions", "change_sets"];
@@ -32,24 +31,6 @@ export const chatQuery = (id: string) =>
       dataOf(await api.GET("/api/chats/{chat_id}", { params: { path: { chat_id: id } } })),
     tables: TABLES,
   });
-
-export const modelsQuery = liveQuery({
-  queryKey: ["models"],
-  queryFn: async () => dataOf(await api.GET("/api/models")),
-  tables: ["model_prices"],
-});
-
-export const choicesQuery = liveQuery({
-  queryKey: ["model-choices"],
-  queryFn: async () => dataOf(await api.GET("/api/models/roles")),
-  tables: ["model_choices", "change_sets"],
-});
-
-export const limitsQuery = liveQuery({
-  queryKey: ["limits"],
-  queryFn: async () => dataOf(await api.GET("/api/costs/limits")),
-  tables: ["allowances", "cost_entries", "change_sets"],
-});
 
 /** The model conversations use when a chat has none of its own; null: none is set. */
 export function usualModel(choices: Schemas["ChoicesView"] | undefined): string | null {

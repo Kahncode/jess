@@ -12,6 +12,7 @@
 .mock-stage[data-view="desktop"] .phone, .mock-stage[data-view="phone"] .app { display: none; }
 .d-spend { display: grid; gap: 3px; width: 76px; flex: none; color: var(--ink-muted); text-decoration: none; }
 .d-spend .meter { height: 5px; }
+.phone .d-spend { min-height: 44px; align-content: center; }
 .d-spend.over { color: var(--ink); }
 .d-spend.over .meter i { background: var(--status-soon); }
 .app { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; max-width: 1440px; min-height: 800px; background: var(--paper); position: relative; }

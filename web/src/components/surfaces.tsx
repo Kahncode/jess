@@ -66,14 +66,16 @@ export interface MeterProps {
   value: string;
   /** 0 to 1. */
   share: number;
+  /** All of it is used: amber, with words that say so in its note or beside it. */
+  reached?: boolean | undefined;
   note?: string | undefined;
 }
 
 /** A budget meter: what is used of a limit. */
-export function Meter({ label, value, share, note }: MeterProps) {
+export function Meter({ label, value, share, reached, note }: MeterProps) {
   const percent = Math.round(Math.min(1, Math.max(0, share)) * 100);
   return (
-    <div className="budget grid gap-2">
+    <div className="budget grid gap-2" data-level={reached ? "reached" : undefined}>
       <div className="flex items-center gap-2">
         <span className="flex-1">{label}</span>
         <span className="num">{value}</span>

@@ -14,6 +14,8 @@ export interface Choice {
   label: string;
   /** A time or an amount after the label, already formatted. */
   detail?: string | undefined;
+  /** A line under its label. */
+  line?: string | undefined;
   /** A note at its end: "Suggested". */
   note?: string | undefined;
   /** Its key, shown at its end on a computer: "1". */
@@ -90,6 +92,12 @@ export function Option({
       <span>
         {choice.label}
         {choice.detail && <span className="num"> {choice.detail}</span>}
+        {choice.line && (
+          <>
+            <br />
+            <span className="small muted num">{choice.line}</span>
+          </>
+        )}
       </span>
       {choice.note && <span className="small muted">{choice.note}</span>}
       {choice.shortcut && <kbd>{choice.shortcut}</kbd>}

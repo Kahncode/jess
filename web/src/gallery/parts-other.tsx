@@ -131,6 +131,13 @@ export function States() {
             share={0.38}
             note="At this pace, about €23 by the end of the month"
           />
+          <Meter
+            label="This month"
+            value="$20.40 of $20"
+            share={1.02}
+            reached
+            note="The limit is reached."
+          />
         </div>
       </Part>
       <Part name="Notification">

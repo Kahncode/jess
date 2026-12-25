@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from decimal import Decimal
 from uuid import UUID
 
 from httpx2 import ASGITransport, AsyncClient
@@ -11,6 +12,8 @@ from jess.api.events import listening, stream_events
 from jess.api.main import create_app
 from jess.api.sessions import end_session
 from jess.commands import Actor, execute
+from jess.commands.costs.ledger import Purpose, Reserved, Used, reserve, settle
+from jess.commands.models.roles import Role
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database, libpq_url
 from jess.settings import JessSettings
@@ -67,6 +70,18 @@ async def test_a_change_from_another_writer_arrives_and_a_reconnect_replays_it(
     # An id the log no longer holds: everything is refetched
     async with stream(settings, database, user_id, token, last_event_id="1:" + str(UUID(int=1))) as messages:
         assert (await next_message(messages))["event"] == "reset"
+
+
+async def test_a_call_that_was_paid_for_arrives(settings: JessSettings, database: Database, user_id: UUID) -> None:
+    token = await new_token(database, user_id)
+    async with stream(settings, database, user_id, token) as messages:
+        assert (await next_message(messages))["event"] == "ready"
+        # No command writes the ledger, so no change set tells the open apps
+        async with database.transaction(user_id=user_id) as session:
+            entry = await reserve(session, Purpose(Role.CHAT), "cedar/large", Decimal(1), typed=True)
+            assert isinstance(entry, Reserved)
+            await settle(session, entry.entry_id, Used(Decimal(1)))
+        assert (await next_message(messages))["data"] == '{"tables": ["cost_entries"]}'
 
 
 async def test_the_stream_ends_with_its_session(settings: JessSettings, database: Database, user_id: UUID) -> None:

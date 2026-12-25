@@ -107,6 +107,9 @@ class FakeOpenRouter:
     def __init__(self) -> None:
         self.key = KEY
         self.models = [listed(LARGE, "0.000004", "0.00002"), listed(SMALL, "0.000001", "0.000005")]
+        # What is left of the key's own limit, and of the account's credit; None: OpenRouter won't say
+        self.limit_left: float | None = None
+        self.credit: float | None = 5
         self.speech = [speech(LISTENER, "0.00003"), speech(WHISPERER, "0.00001")]
         self.private = [offer(LISTENER, "0.00003"), offer(WHISPERER, "0.00001"), offer(LARGE, "0.000004", "0.00002")]
         # What is said in the next pieces of recordings, or an error's status; the last one stays
@@ -124,15 +127,25 @@ class FakeOpenRouter:
             return httpx2.Response(401, json={"error": {"code": 401, "message": f"No key {self.key}"}})
         speaks = request.url.params.get("output_modalities") == "transcription"
         reads: dict[str, Any] = {
-            "/api/v1/key": {"label": "sk-or-v1-7c0...e21", "limit_remaining": None},
+            "/api/v1/key": {"label": "sk-or-v1-7c0...e21", "limit_remaining": self.limit_left},
             "/api/v1/models": self.speech if speaks else self.models,
             "/api/v1/endpoints/zdr": self.private,
         }
         if request.url.path in reads:
             return httpx2.Response(200, json={"data": reads[request.url.path]})
+        if request.url.path == "/api/v1/credits":
+            return self._credits()
         if request.url.path == "/api/v1/audio/transcriptions":
             return self._transcribe(json.loads(request.content))
         assert request.url.path == "/api/v1/chat/completions"
+        return self._complete(request)
+
+    def _credits(self) -> httpx2.Response:
+        if self.credit is None:
+            return httpx2.Response(403, json={"error": {"code": 403, "message": "Only management keys"}})
+        return httpx2.Response(200, json={"data": {"total_credits": self.credit + 2, "total_usage": 2}})
+
+    def _complete(self, request: httpx2.Request) -> httpx2.Response:
         self.calls.append(request)
         answer = self.answers.pop(0) if self.answers else self.answer
         if isinstance(answer, httpx2.HTTPError):
