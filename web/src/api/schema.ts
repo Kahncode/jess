@@ -3939,8 +3939,7 @@ export interface components {
         ItemHours: {
             /** Days */
             days?: number[] | null;
-            /** @default when_possible */
-            strength: components["schemas"]["Strength"];
+            strength?: components["schemas"]["Strength"] | null;
             theirs?: components["schemas"]["TheirOpening"] | null;
             /** Week Minutes */
             week_minutes?: number | null;

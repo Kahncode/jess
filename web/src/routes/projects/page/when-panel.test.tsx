@@ -85,7 +85,10 @@ it("sets a task back to its project's hours", async () => {
     tried: ({ windows }) => (windows.length ? own : answer()),
     rules: [
       rule("own", { kind: "hours", windows: ["deep"] }, { item_id: "t1" }),
-      rule("cap", { kind: "limit_week", minutes: 120 }, { item_id: "t1" }),
+      {
+        ...rule("cap", { kind: "limit_week", minutes: 120 }, { item_id: "t1" }),
+        strength: "always",
+      },
     ],
   });
   expect(facts.getByText("Mon, Wed, 09:00 to 11:30")).toBeInTheDocument();
@@ -104,8 +107,8 @@ it("sets a task back to its project's hours", async () => {
 
   expect(await screen.findByText("Saved. It counts from your next replan")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Undo/ })).toBeInTheDocument();
-  // Inherited, not copied; its weekly limit, which the form doesn't show, stays
-  const body = { windows: [], days: null, week_minutes: 120, strength: "when_possible" };
+  // Inherited, not copied; its weekly limit, which the form doesn't show, stays as strict as it was
+  const body = { windows: [], days: null, week_minutes: 120, strength: null };
   expect(saved(fake)).toMatchObject([{ path: "/api/items/t1/hours", body }]);
   expect(await facts.findByText("Weekdays, 09:00 to 16:00")).toBeInTheDocument();
 });
@@ -139,6 +142,20 @@ it("shows a place's hours in its time zone with yours beside, and saves them for
   expect(saved(fake)).toMatchObject([
     { body: { theirs: { opening: { time_zone: "Asia/Tokyo", hours: { weekly: hours, dates } } } } },
   ]);
+});
+
+it("says a task's own hours are its own until they are changed for its place", async () => {
+  const weekly = WEEKDAYS.map((day) => ({ day, starts: "09:00:00", ends: "16:00:00" }));
+  const own = { place_id: null, item_id: "t1", mode: null, time_zone: "Europe/Paris" };
+  const { form } = await open({
+    found: answer({ theirs: [{ ...own, hours: { weekly, dates: [] } }] }),
+    place: { id: "pl", source: "typed", name: null, address: "1 Example Street", untrusted: false },
+  });
+  expect(form.getByText(/for this task only\. Change them here/)).toBeInTheDocument();
+
+  fireEvent.click(form.getByRole("button", { name: "Mon to Fri, 09:00 to 16:00" }));
+  fireEvent.click(form.getByRole("button", { name: "Friday" }));
+  expect(form.getByText(/^The hours of 1 Example Street: they count/)).toBeInTheDocument();
 });
 
 it("says which sides don't meet, and gives the focus back to More when it closes", async () => {

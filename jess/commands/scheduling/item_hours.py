@@ -48,7 +48,8 @@ class ItemHours(BaseModel):
     days: Days | None = None
     # At most so long a week, with everything under it
     week_minutes: WeekMinutes | None = None
-    strength: Strength = Strength.WHEN_POSSIBLE
+    # Of its hours and its weekly maximum. None: each rule there is keeps its own, and a new one is when possible
+    strength: Strength | None = None
     # Of its place, or its own without one. None: as they are
     theirs: TheirOpening | None = None
 
@@ -80,17 +81,20 @@ class SetItemHours(Command[list[RuleView]]):
             Kind.HOURS: HoursRule(windows=given.windows, days=given.days) if given.windows or given.days else None,
             Kind.LIMIT_WEEK: LimitWeekRule(minutes=given.week_minutes) if given.week_minutes else None,
         }
-        query = select(SchedulingRule.kind, SchedulingRule.id).where(on.matches(), SchedulingRule.kind.in_(wanted))
-        there = dict((await session.execute(query)).all())
+        query = select(SchedulingRule.kind, SchedulingRule.id, SchedulingRule.strength).where(
+            on.matches(), SchedulingRule.kind.in_(wanted)
+        )
+        there = {kind: (rule_id, Strength(own)) for kind, rule_id, own in await session.execute(query)}
         for kind, parameters in wanted.items():
-            rule_id = there.get(kind)
+            rule_id, own = there.get(kind, (None, Strength.WHEN_POSSIBLE))
+            strength = given.strength or own
             if parameters is None:
                 if rule_id is not None:
                     await delete_rule(session, rule_id)
             elif rule_id is None:
-                await insert_rule(session, NewRule(parameters=parameters, strength=given.strength, applies_to=on))
+                await insert_rule(session, NewRule(parameters=parameters, strength=strength, applies_to=on))
             else:
-                await update_rule(session, rule_id, parameters, given.strength)
+                await update_rule(session, rule_id, parameters, strength)
         if given.theirs is not None:
             await _save_theirs(session, await get_item(session, self.item_id), given.theirs.opening)
         rules = [

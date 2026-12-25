@@ -17,7 +17,7 @@ from jess.commands.places.commands import NewPlace, SetPlace
 from jess.commands.places.views import PlaceSource
 from jess.commands.scheduling.can_happen import CanHappen, Side, Unmet, UsualHours, if_it_said, when_it_can_happen
 from jess.commands.scheduling.item_hours import ItemHours, SetItemHours, TheirOpening
-from jess.commands.scheduling.kinds import HoursRule
+from jess.commands.scheduling.kinds import HoursRule, LimitWeekRule, Strength
 from jess.commands.scheduling.opening import NewOpening, SetOpeningHours
 from jess.commands.scheduling.rules import AddRule
 from jess.commands.scheduling.scope import Scope
@@ -219,3 +219,19 @@ async def test_a_task_set_back_has_what_is_above_it(session: AsyncSession) -> No
     assert ([each.name for each in found.windows.windows], found.above) == (["Late"], inherited.above)
     await run(session, SetItemHours(item_id=task.id, hours=ItemHours()))
     assert await when(session, task.id, *WEEK) == inherited
+
+
+async def test_the_hours_and_the_weekly_limit_keep_their_own_strength(session: AsyncSession) -> None:
+    project = await item(session, "Contoso", preset=Preset.PROJECT, space_id=await space(session, "Work"))
+    on = Scope(item_id=project.id)
+    await run(session, AddRule(parameters=HoursRule(days=(1,)), strength=Strength.ASK_FIRST, applies_to=on))
+    await run(session, AddRule(parameters=LimitWeekRule(minutes=960), strength=Strength.ALWAYS, applies_to=on))
+
+    async def strengths(said: ItemHours) -> dict[str, Strength]:
+        rules = await run(session, SetItemHours(item_id=project.id, hours=said))
+        return {rule.parameters.kind: rule.strength for rule in rules}
+
+    said = ItemHours(days=(2,), week_minutes=960)
+    assert await strengths(said) == {"hours": Strength.ASK_FIRST, "limit_week": Strength.ALWAYS}
+    chosen = said.model_copy(update={"strength": Strength.ALWAYS})
+    assert await strengths(chosen) == {"hours": Strength.ALWAYS, "limit_week": Strength.ALWAYS}

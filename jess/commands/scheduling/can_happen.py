@@ -275,10 +275,10 @@ async def if_it_said(session: AsyncSession, item_id: UUID, hours: ItemHours, per
     items = {each: rule for each, rule in rules.items.items() if each != item_id}
     if hours.windows or hours.days:
         said = HoursRule(windows=hours.windows, days=hours.days)
+        own = rules.items.get(item_id)
+        strength = hours.strength or (own.strength if own else Strength.WHEN_POSSIBLE)
         # Not a rule there is: its id is never read
-        items[item_id] = RuleView(
-            id=item_id, parameters=said, strength=hours.strength, applies_to=ScopeView(item_id=item_id)
-        )
+        items[item_id] = RuleView(id=item_id, parameters=said, strength=strength, applies_to=ScopeView(item_id=item_id))
     openings = await list_opening_hours(session)
     if hours.theirs is not None:
         openings = [each for each in openings if _key(each) not in (item.place_id, item_id)]

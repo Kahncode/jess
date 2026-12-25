@@ -151,6 +151,11 @@ function ProjectParts(props: PartProps) {
             }}
           />
         </div>
+        {draft.strength === null && (
+          <span className="small muted">
+            Its hours and its weekly limit differ, and each stays as it is. Choose one for both.
+          </span>
+        )}
       </div>
       <p className="small muted">
         Its tasks follow this. This and all your other rules are in{" "}

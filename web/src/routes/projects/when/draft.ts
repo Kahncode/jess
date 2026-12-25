@@ -12,7 +12,8 @@ export interface Draft {
   /** Its weekly limit; both empty for none. */
   hours: string;
   minutes: string;
-  strength: Strength;
+  /** Null while its hours and its weekly limit differ: each keeps its own until you choose one for both. */
+  strength: Strength | null;
   open: OpenTimes[];
   zone: string;
   /** The opening hours were changed: only then are they saved. */
@@ -29,13 +30,16 @@ export function draftOf(found: CanHappen, rules: readonly Rule[], zone: string):
   const said = hours?.parameters.kind === "hours" ? hours.parameters : null;
   const week = limit?.parameters.kind === "limit_week" ? limit.parameters.minutes : 0;
   const reached = reachedOf(found);
+  const differ = hours && limit && hours.strength !== limit.strength;
   return {
     windows: said?.windows.length ? said.windows : null,
     days: said?.days ?? null,
     hours: week >= 60 ? String(Math.floor(week / 60)) : "",
     minutes: week % 60 ? String(week % 60) : "",
     // As strict as what it follows, until you say otherwise
-    strength: (hours ?? limit)?.strength ?? found.above.windows.strength ?? "when_possible",
+    strength: differ
+      ? null
+      : ((hours ?? limit)?.strength ?? found.above.windows.strength ?? "when_possible"),
     open: reached ? openTimesOf(reached.hours) : [],
     zone: reached?.time_zone ?? zone,
     opened: false,

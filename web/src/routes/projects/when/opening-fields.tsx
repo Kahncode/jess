@@ -14,7 +14,7 @@ import { useFormat } from "@/shell/format";
 import type { Detail } from "../data";
 import { placeText } from "../places";
 import type { CanHappen } from "./data";
-import type { Draft } from "./draft";
+import { type Draft, reachedOf } from "./draft";
 import { type OpenTimes, openText, openTimesOf, yourTimes } from "./opening";
 
 type SetDraft = (changes: Partial<Draft>) => void;
@@ -95,10 +95,13 @@ function Fields({ draft, change }: { draft: Draft; change: SetDraft }) {
 }
 
 /** Whose hours they are, and in which time zone when it isn't yours. */
-function noteText(item: Detail, zoneName: string | null): string {
-  const whose = item.place
-    ? `The hours of ${placeText(item.place)}: they count for every task there.`
-    : "Their hours, for this task only.";
+function noteText(item: Detail, found: CanHappen, draft: Draft, zoneName: string | null): string {
+  const place = item.place && placeText(item.place);
+  let whose = "Their hours, for this task only.";
+  // Its own still count while its place has none, until they are changed here
+  if (place && reachedOf(found)?.item_id && !draft.opened)
+    whose += ` Change them here, and they become the hours of ${place}, for every task there.`;
+  else if (place) whose = `The hours of ${place}: they count for every task there.`;
   return `${whose} ${zoneName ? `In ${zoneName}.` : "In their time zone, the same as yours."}`;
 }
 
@@ -171,7 +174,7 @@ export function OpeningFields({
         />
       )}
       <span className="small muted">
-        {noteText(item, ahead ? format.zoneName(draft.zone) : null)}
+        {noteText(item, found, draft, ahead ? format.zoneName(draft.zone) : null)}
       </span>
       <OfItsKind found={found} yours={yours} />
     </div>
