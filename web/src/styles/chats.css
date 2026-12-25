@@ -5,330 +5,76 @@
  */
 
 /* The field Jess reads: Send, or Stop while Jess replies and nothing is typed */
-.send {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-mark);
-  background: var(--ink);
-  color: var(--paper);
-  cursor: pointer;
-}
-.send i {
-  width: 10px;
-  height: 10px;
-  background: currentColor;
-}
-.field:has(> .send) {
-  padding-right: 4px;
-}
-.header .top .jess-bar {
-  margin-left: auto;
-  width: 424px;
-  max-width: 50%;
-}
-.header .top .jess-bar .field {
-  width: auto;
-  max-width: none;
-  margin: 0;
-}
-.quiet {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  justify-self: start;
-  font: inherit;
-  color: var(--ink-muted);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.quiet.small {
-  font-size: 13px;
-  line-height: 18px;
-}
-.quiet:hover {
-  color: var(--ink);
-  text-decoration: underline;
-}
-.quiet .icon {
-  width: 14px;
-  height: 14px;
-}
+.send { display: grid; place-items: center; width: 28px; height: 28px; flex: none; padding: 0; border: 0; border-radius: var(--radius-mark); background: var(--ink); color: var(--paper); cursor: pointer; }
+.send i { width: 10px; height: 10px; background: currentColor; }
+.field:has(> .send) { padding-right: 4px; }
+.header .top .jess-bar { margin-left: auto; width: 424px; max-width: 50%; }
+.header .top .jess-bar .field { width: auto; max-width: none; margin: 0; }
+.quiet { display: inline-flex; gap: 4px; align-items: center; justify-self: start; font: inherit; color: var(--ink-muted); background: none; border: 0; padding: 0; cursor: pointer; }
+.quiet.small { font-size: 13px; line-height: 18px; }
+.quiet:hover { color: var(--ink); text-decoration: underline; }
+.quiet .icon { width: 14px; height: 14px; }
 
 /* The list, the conversation, what it makes */
-.chats {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  min-height: 0;
-  height: 100%;
-}
-.chats-side {
-  display: grid;
-  gap: 16px;
-  align-content: start;
-  overflow-y: auto;
-  min-height: 0;
-  padding: 24px 12px;
-  border-right: 1px solid var(--line);
-}
-.chat-row {
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: start;
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  border-radius: var(--radius);
-  padding: 8px;
-  cursor: pointer;
-}
-.chat-row:hover {
-  background: var(--paper-sunken);
-}
-.chat-row[aria-current="true"] {
-  background: var(--accent-soft);
-}
-.chat-row .dot {
-  margin-top: 7px;
-}
-.chat-row .text {
-  display: grid;
-  min-width: 0;
-}
-.chat-row .text > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chat {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 0;
-  min-width: 0;
-}
-.chat[data-panel] {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-}
-.chat-panel {
-  display: grid;
-  gap: 28px;
-  align-content: start;
-  overflow-y: auto;
-  min-height: 0;
-  padding: 24px;
-  border-left: 1px solid var(--line);
-  background: var(--paper-raised);
-}
-.talk {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
-.talk-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-.talk-read {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  max-width: 720px;
-  margin: auto;
-  padding: 24px 32px;
-}
-.talk-read > .back,
-.talk-sides {
-  display: none;
-}
-.talk-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  align-items: baseline;
-  justify-content: space-between;
-}
-.talk-lines {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-.said {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
+.chats { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; height: 100%; }
+.chats-side { display: grid; gap: 16px; align-content: start; overflow-y: auto; min-height: 0; padding: 24px 12px; border-right: 1px solid var(--line); }
+.chat-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: start; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius); padding: 8px; cursor: pointer; }
+.chat-row:hover { background: var(--paper-sunken); }
+.chat-row[aria-current="true"] { background: var(--accent-soft); }
+.chat-row .dot { margin-top: 7px; }
+.chat-row .text { display: grid; min-width: 0; }
+.chat-row .text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; }
+.chat[data-panel] { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+.chat-panel { display: grid; gap: 28px; align-content: start; overflow-y: auto; min-height: 0; padding: 24px; border-left: 1px solid var(--line); background: var(--paper-raised); }
+.talk { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.talk-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.talk-read { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 720px; margin: auto; padding: 24px 32px; }
+.talk-read > .back, .talk-sides { display: none; }
+.talk-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; }
+.talk-lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.said { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* Where you write: what waits, the field, the model and the cost */
-.composer {
-  padding: 12px 32px 20px;
-  border-top: 1px solid var(--line);
-}
-.composer :is(.field, .queued, .under) {
-  max-width: 656px;
-  margin-inline: auto;
-  width: 100%;
-}
-.queued {
-  display: flex;
-  gap: 12px;
-  align-items: start;
-  margin-bottom: 8px;
-  background: var(--paper-sunken);
-  border-radius: var(--radius);
-  padding: 6px 12px;
-  overflow-wrap: anywhere;
-}
-.under {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-top: 6px;
-}
-.under label {
-  min-width: 0;
-}
-.under select {
-  font: inherit;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  max-width: 100%;
-}
-body:has(.composer) .undo-dock {
-  bottom: 112px;
-}
+.composer { padding: 12px 32px 20px; border-top: 1px solid var(--line); }
+.composer :is(.field, .queued, .under) { max-width: 656px; margin-inline: auto; width: 100%; }
+.queued { display: flex; gap: 12px; align-items: start; margin-bottom: 8px; background: var(--paper-sunken); border-radius: var(--radius); padding: 6px 12px; overflow-wrap: anywhere; }
+.under { display: flex; gap: 12px; align-items: center; margin-top: 6px; }
+.under label { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.under .num { white-space: nowrap; }
+.under select { font: inherit; color: var(--ink); background: none; border: 0; min-width: 0; max-width: 100%; }
+body:has(.composer) .undo-dock { bottom: 112px; }
 
 /* Help beside a setup guide */
-.guide-help {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-.guide-help[data-open] {
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-}
-.guide-steps {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  min-width: 0;
-}
-.guide-chat {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  position: sticky;
-  top: 0;
-  padding: 16px;
-  background: var(--paper-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.guide-chat .composer {
-  padding: 0;
-  border: 0;
-}
+.guide-help { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.guide-help[data-open] { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
+.guide-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.guide-chat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; position: sticky; top: 0; padding: 16px; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); }
+.guide-chat .composer { padding: 0; border: 0; }
 
 /* On a phone: the list or one chat, its two sides one at a time, and the bar over the tabs */
 @media (max-width: 760px) {
-  .frame {
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
-  }
-  .frame > .phone-ask {
-    grid-row: 5;
-    padding: 8px 16px;
-    background: var(--paper-raised);
-    border-top: 1px solid var(--line);
-  }
-  .frame > .phone-nav {
-    grid-row: 6;
-  }
-  .frame:has(> .phone-ask) .undo-dock,
-  .frame:has(> .phone-ask) .theme-preview {
-    bottom: 136px;
-  }
-  .send {
-    width: 36px;
-    height: 36px;
-  }
-  .quiet {
-    min-height: 44px;
-  }
-  .chats,
-  .chat[data-panel] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .chats-side {
-    border: 0;
-    padding: 0;
-    margin-inline: -8px;
-  }
-  .chats[data-open="list"] > .chat,
-  .chats[data-open="chat"] > .chats-side {
-    display: none;
-  }
-  .frame-body:has(> .chats[data-open="chat"]) {
-    display: grid;
-    overflow: hidden;
-    padding: 0;
-  }
-  .talk-read {
-    padding: 16px;
-    margin: 0;
-  }
-  .talk-read > .back,
-  .talk-sides {
-    display: inline-flex;
-    justify-self: start;
-    min-height: 44px;
-  }
-  .talk-sides .seg button {
-    height: 36px;
-  }
-  .chat[data-side="panel"] {
-    overflow-y: auto;
-    align-content: start;
-  }
-  .chat[data-side="panel"] .talk {
-    min-height: auto;
-  }
-  .chat[data-side="panel"] :is(.talk-lines, .composer),
-  .chat[data-side="chat"] > .chat-panel {
-    display: none;
-  }
-  .chat-panel {
-    border: 0;
-    padding: 0 16px 16px;
-    background: none;
-  }
-  .composer {
-    padding: 8px 16px;
-  }
-  .under select {
-    min-height: 32px;
-  }
-  body:has(.composer) .undo-dock {
-    bottom: 176px;
-  }
-  .guide-help[data-open] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .guide-help[data-open] > .guide-steps {
-    display: none;
-  }
-  .guide-chat {
-    position: static;
-  }
+  .frame { grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; }
+  .frame > .phone-ask { grid-row: 5; padding: 8px 16px; background: var(--paper-raised); border-top: 1px solid var(--line); }
+  .frame > .phone-nav { grid-row: 6; }
+  .frame:has(> .phone-ask) .undo-dock, .frame:has(> .phone-ask) .theme-preview { bottom: 136px; }
+  .send { width: 36px; height: 36px; }
+  .quiet { min-height: 44px; }
+  .chats, .chat[data-panel] { grid-template-columns: minmax(0, 1fr); }
+  .chats-side { border: 0; padding: 0; margin-inline: -8px; }
+  .chats[data-open="list"] > .chat, .chats[data-open="chat"] > .chats-side { display: none; }
+  .frame-body:has(> .chats[data-open="chat"]) { display: grid; overflow: hidden; padding: 0; }
+  .talk-read { padding: 16px; margin: 0; }
+  .talk-read > .back, .talk-sides { display: inline-flex; justify-self: start; min-height: 44px; }
+  .talk-sides .seg button { height: 36px; }
+  .chat[data-side="panel"] { overflow-y: auto; align-content: start; }
+  .chat[data-side="panel"] .talk { min-height: auto; }
+  .chat[data-side="panel"] :is(.talk-lines, .composer), .chat[data-side="chat"] > .chat-panel { display: none; }
+  .chat-panel { border: 0; padding: 0 16px 16px; background: none; }
+  .composer { padding: 8px 16px; }
+  .under select { min-height: 32px; }
+  body:has(.composer) .undo-dock { bottom: 176px; }
+  .guide-help[data-open] { grid-template-columns: minmax(0, 1fr); }
+  .guide-help[data-open] > .guide-steps { display: none; }
+  .guide-chat { position: static; }
 }
