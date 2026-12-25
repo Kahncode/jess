@@ -75,7 +75,16 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-talk { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .d-read { max-width: 720px; margin: auto; padding: 24px 32px; display: grid; gap: 20px; }
 .d-composer { padding: 12px 32px 20px; border-top: 1px solid var(--line); }
-.d-composer .field { max-width: 656px; margin: auto; }
+.d-composer .field, .d-queued, .d-under { max-width: 656px; margin: auto; width: 100%; }
+.d-queued { margin-bottom: 8px; background: var(--paper-sunken); border-radius: var(--radius); padding: 6px 6px 6px 12px; }
+.d-under { margin-top: 6px; }
+.d-quiet { display: inline-flex; gap: 4px; align-items: center; font: inherit; color: var(--ink-muted); background: none; border: 0; padding: 0; cursor: pointer; }
+.d-quiet:hover { color: var(--ink); text-decoration: underline; }
+.d-quiet .icon { width: 14px; height: 14px; }
+.d-send { display: grid; place-items: center; width: 28px; height: 28px; flex: none; padding: 0; border: 0; border-radius: var(--radius-mark); background: var(--ink); color: var(--paper); cursor: pointer; }
+.d-send i { width: 10px; height: 10px; background: currentColor; }
+.d-composer .field, .phone .field:has(.d-send) { padding-right: 4px; }
+.d-under select { font: inherit; color: var(--ink); background: none; border: 0; }
 .d-panel { border-left: 1px solid var(--line); padding: 24px; display: grid; gap: 28px; align-content: start; overflow-y: auto; background: var(--paper-raised); }
 .d-chat { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: start; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius); padding: 8px; cursor: pointer; }
 .d-chat:hover { background: var(--paper-sunken); }

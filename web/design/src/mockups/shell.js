@@ -18,11 +18,14 @@ const addIcons = symbols => document.querySelector('svg defs').insertAdjacentHTM
 const MENU = [['chats', 'chat', 'Chats'], ['automations', 'repeat', 'Automations'], ['brain', 'book', 'Brain'], ['activity', 'history', 'Activity'], null, ['settings', 'sliders', 'Settings']];
 const jessMenu = size => `<button class="jess-menu" aria-label="Jess's menu" aria-expanded="false"><div class="logo" style="width:${size}px;height:${size}px"></div></button>`;
 
-const appHeader = on => `<div class="header"><div class="rows"><div class="top"><span class="wordmark">jess</span>${jessBar}</div>${tabs(on)}</div><div style="padding:8px 20px 0 0">${jessMenu(72)}</div></div>`;
+/* The month's model spend, always in sight. It opens the costs. */
+const spendMeter = '<a class="d-spend num small" href="#activity" data-go="activity:Model and search costs" data-from="fixed" title="Model and search costs this month"><span>$13 / $20</span><span class="meter"><i style="width:65%"></i></span></a>';
+
+const appHeader = on => `<div class="header"><div class="rows"><div class="top"><span class="wordmark">jess</span>${jessBar}${spendMeter}</div>${tabs(on)}</div><div style="padding:8px 20px 0 0">${jessMenu(72)}</div></div>`;
 const desktopFrame = (s, state) => `<div class="app">${s.bare ? '' : appHeader(s.tab)}${s.desktop(state)}</div>`;
 const phoneFrame = (s, state) => {
   if (s.bare) return `<div class="phone"><div class="inside">${s.phone(state)}</div></div>`;
-  const bar = `<div class="row" style="padding:8px 16px;background:var(--paper-raised);border-bottom:1px solid var(--line)"><span class="wordmark grow">jess</span>${jessMenu(48)}</div>`;
+  const bar = `<div class="row" style="padding:8px 16px;background:var(--paper-raised);border-bottom:1px solid var(--line)"><span class="wordmark grow">jess</span>${spendMeter}${jessMenu(48)}</div>`;
   return `<div class="phone">${bar}<div class="inside">${s.phone(state)}</div><div style="padding:8px 12px;background:var(--paper-raised);border-top:1px solid var(--line)">${jessBar}</div>${phoneNav(s.tab)}</div>`;
 };
 

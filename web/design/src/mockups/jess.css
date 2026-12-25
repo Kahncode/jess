@@ -86,8 +86,6 @@
 .j-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 48px; align-items: start; }
 .j-aside { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 40px; align-items: start; }
 .j-runs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 16px; }
-.j-held .j-row { color: var(--ink-muted); }
-.j-held .j-pane > section > .row { display: none; }
 .j-tree summary { display: flex; gap: 8px; align-items: center; font-size: 16px; line-height: 24px; color: var(--ink); padding: 5px 10px; border-radius: var(--radius); list-style: none; }
 .j-tree summary:hover { background: var(--paper-sunken); }
 .j-tree summary .icon { color: var(--ink-muted); }

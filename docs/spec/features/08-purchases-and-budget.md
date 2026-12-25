@@ -15,11 +15,13 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 Two different things, kept apart. **The budget hasn't been discussed in depth yet;** ideas waiting for that discussion (per-task spend check-ins, a per-run ceiling a run can't raise, helper runs drawing from their parent's budget, a budget stop that keeps the partial result) are parked in [budget-notes.md](../backlog/budget-notes.md).
 
 **Compute budget** (AI models, transcription, search, browser services):
+- The cap starts at $20 a month, shown at setup to change.
+- Model and search costs are shown and capped in US dollars, the currency the providers bill in (D95).
 - One ledger for every cost, tagged with space, project, item, routine and model.
-- Monthly cap, enforced before any call; warnings at 80% and at the cap; you can still talk to Jess to raise it.
+- Monthly cap, checked before every call; warnings at 80% and at the cap. At the cap, background work stops; messages you type are still answered, saying you are over, with a button to raise it (D99).
 - Optional allowances per space, project or routine; anything without one draws from the global cap.
-- A discreet, always-visible meter in the app (e.g. "€34 / €60" next to the space switcher); tapping it opens the breakdown.
-- Cost shown per task, routine and chat, plus a "where it went" breakdown in Activity.
+- A discreet, always-visible meter in the app (e.g. "$13 / $20" in the header); tapping it opens the breakdown.
+- Cost shown per task, routine and chat, plus a "Model and search costs" breakdown in Activity. Each model is shown with its price wherever you choose it.
 - Not now: cost estimates on routine creation, per-task spend check-ins, anomaly breaker (later if needed).
 
 **Purchase budgets** (real money):
@@ -29,4 +31,4 @@ Two different things, kept apart. **The budget hasn't been discussed in depth ye
 - Jess tracks spend against budgets from receipts and card transactions.
 - **Purchases are system records, not memory:** each purchase is stored with its mandate, merchant, amount, date, the budgets it counts against and its receipt, so budgets and history are exact and queryable.
 
-**Model choice:** the model is chosen per kind of job (classification, triage, planning, research…) and for interactive chats, with a switch available mid-chat. Visible and adjustable; picked at onboarding from the provider's current models, never hard-coded.
+**Model choice:** the model is chosen per kind of job (classification, triage, planning, research…) and for interactive chats, with a switch available mid-chat. Visible and adjustable; picked at onboarding from the provider's current models (a main one and a cheap one, D100), never hard-coded.

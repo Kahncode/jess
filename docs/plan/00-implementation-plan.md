@@ -126,11 +126,11 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Skip when nothing changed:** the framework for skipping a routine whose sources' change markers are all unchanged and whose last run succeeded; markers are added by each connector (Calendar in M4, Gmail in M10) [tech §3.1].
 - Late wakes: late limit per kind, run-once-late, grouped "missed while I was offline" card expiring to skip [tech §3.4].
 - **Reminders** on any item, at a time or on a condition with a deadline, as Inbox cards with Done, In an hour and Tomorrow (push in M11); always delivered, however late (D57) [features §3].
-- Stop, first part: pause a routine (skip next, pause until…, pause a whole space), with reminders you set still arriving [features §9]. Stop current work and freeze come with runs that can act (M6, M8).
+- Stop, first part: pause a routine (skip next, pause until…, pause a whole space), with reminders you set still arriving [features §9]. Stop for a chat turn or a running job comes with M6.
 - Script-only routines as the first rung of the ladder [features §2]. No routine of Jess's own ships in M2: the first are backups and the restore test (M3); M2's tests register their own.
 - The routine and follow-up presets in the UI [features §3]: your repeating tasks stay in Projects; routines, follow-ups and reminders are in Automations.
 
-**Onboarding and settings:** the Automations screen (list, pause, skip next, test-fire), without costs, "Change it" and the stop buttons, which come with their milestones [features §9]. Repeat and Remind me on the item page.
+**Onboarding and settings:** the Automations screen (list, pause, skip next, test-fire), without costs, "Change it" and Stop, which come with their milestones [features §9]. Repeat and Remind me on the item page.
 **Done when:** a weekly routine with a moved single occurrence fires correctly across a summer-time change; a routine due during a 3-hour outage runs late or produces one missed card, never twice, and a reminder due during it arrives once, late; a routine failing 10 times in a row produces one alert, not ten; a task due every 2 years and done 3 months late keeps its next date, and one due 12 months after it was done moves by those 3 months.
 
 ## M3 — Vault, recovery kit, backups and heartbeat
@@ -202,23 +202,22 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Scope:**
 - OpenRouter through the broker; **model roles** (`chat`, `classifier`, `drafting`, `planning`, `research`, `vision`, `speech_to_text`, `embeddings`) mapped to model chains; no defaults in code; version pinning [tech §4.3].
 - Harness on Pydantic AI: tool registry, grants offered and executed (network policy enforced from M8), model and agent runs in `runs` (from M2), `run_events`, `tool_calls`, **`run_sources`** (provenance from day one), versioned prompt files, the three shapes with validation and one retry [tech §4.1–4.2, §4.5].
-- **Leases and fence tokens** on every run; the command layer and `secrets` refuse writes and effects whose token is no longer current; Stop, freeze and expired leases invalidate tokens [tech §1.5, §2.1, §2.4].
+- **Leases and fence tokens** on every run; the command layer and `secrets` refuse writes and effects whose token is no longer current; Stop and expired leases invalidate tokens [tech §1.5, §2.1, §2.4].
 - **Context assembly** per job kind with budgets [tech §4.5]: a stable part (system part, always-on context, skill index, tools), an explicit cache boundary, then the per-run part; the stable part frozen for the run; **CI test that the stable part is byte-identical across turns** [tech §1.17].
 - **Always-on context, your part:** the soul file and (from M7) the working agreement loaded in the stable part, each with a size cap enforced on save [tech §2.6, §4.5; features §16b]. The core facts page joins in M9.
-- Prompts written to the voice guide (D); the voice guide's examples become eval cases for the `chat` and `drafting` roles.
-- **Compute budget** as currently specced (budget ideas from the code review stay parked): `cost_entries` reserve then settle, price list refreshed daily, monthly cap enforced before calls, warnings at 80% and the cap, allowances per space/project/routine, always-visible meter, "where it went" in Activity [features §21; tech §2.5, §4.7].
-- **Chat:** turns as async tasks in the API, SSE streaming with replay (`Last-Event-ID`), any number of chats, chat ↔ items links, compaction with a **structured distill before compacting** (item updates; brain facts from M9), distill to items on end (brain added in M9), "show work", model switch mid-chat, long work handed to a background job linked to the thread [features §9b; tech §1.8, §1.16, §4.5].
+- Prompts written to the voice guide (D).
+- **Compute budget** as currently specced (budget ideas from the code review stay parked): `cost_entries` reserve then settle, price list refreshed daily, monthly cap checked before calls (background work stops at it, typed messages are still answered, D99), warnings at 80% and the cap, allowances per space/project/routine, always-visible meter, "Model and search costs" in Activity [features §21; tech §2.5, §4.7].
+- **Chat:** turns as async tasks in the API, SSE streaming with replay (`Last-Event-ID`), any number of chats, chat ↔ items links, compaction with a **structured distill before compacting** (item updates; brain facts from M9), items written during the turn, with no chat end or timed pass (D98), "show work", model switch mid-chat [features §9b; tech §1.8, §1.16, §4.5].
 - Chat tools: items, labels, plans and calendar (create, update, search, plan, solve, propose moves); **ask the user** tool: in chat the run waits; in routines and background jobs the run **stores its state, parks the card and ends**, and a new run resumes from that state on the answer [tech §4.1, §1.8].
 - **Help me with this** on every setup guide: a chat that knows the guide, the step and the last test (D70) [features §18c; tech §5.6].
 - Pasted secrets caught before reaching the model, offered to the vault [features §18b].
-- Stop, remaining levels: stop current work (fence tokens invalidated), freeze (all action permissions revoked) [features §9].
+- **Stop** for one chat turn or one running job (its fence token is invalidated); there is no global stop or freeze (D97) [features §9].
 - Concurrency: job-queue priorities (chat → routines → background), worker cap [tech §1.8].
-- Evals: per-role recorded cases, nightly with a small budget; eval-on-switch comparison before changing a role's model [tech §4.3, §1.17].
 - OpenTelemetry export hook [tech §4.7].
 - Optional soul file [features §1].
 
-**Onboarding and settings:** models step, right after the recovery kit (D71): the OpenRouter guide and key, live list with prices, role table, data-policy one-liner, default spending cap [features §4b]. Settings → Models, Settings → Budget.
-**Done when:** the user plans their week by chat; closing the tab mid-turn and reopening shows the finished turn; hitting the cap stops background calls but chat can still raise it; pressing Stop during a run makes its next write fail; a routine that asks a question frees its worker until answered.
+**Onboarding and settings:** models step, right after the recovery kit (D71): the OpenRouter guide and key, live list with prices, a main and a cheap model (D100), data-policy one-liner, default spending cap [features §4b]. Settings → Tools and models, holding the models and the spending.
+**Done when:** the user plans their week by chat; closing the tab mid-turn and reopening shows the finished turn; hitting the cap stops background calls while typed messages are still answered and can raise it; pressing Stop during a run makes its next write fail; a routine that asks a question frees its worker until answered.
 
 ## M7 — Capture, triage, voice input and the working agreement
 **Goal:** dump anything, by voice or text, and get it sorted into a plan with few questions.
@@ -226,7 +225,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Scope:**
 - Screenshots in "Help me with this" [features §18c].
 - Capture: text, voice, screenshot (vision role), quick capture from the phone with offline queue [features §5; tech §1.16]. Forwarded email comes in M10.
-- **Speech to text:** browser recording uploaded as a file, server transcription on the `speech_to_text` role, EN/FR/ES evals, audio deleted after, costs in Activity; mic in the Jess bar, review before send or hold to send [tech §6.3; features §9].
+- **Speech to text:** browser recording uploaded as a file, server transcription on the `speech_to_text` role, checked in EN, FR and ES, audio deleted after, costs in Activity; mic in the Jess bar, review before send or hold to send [tech §6.3; features §9].
 - **Interpretation** (structured): GTD sort, what it is, mode, estimate, place, windows, confidence; ambiguous items asked, never guessed; one review card per dump with at most a few questions with defaults; duplicate check by the thing; no orphans [features §5; tech §3.8].
 - **Candidates and proposals:** candidate state, per-source/kind trust for creating items, accept/edit/reject statistics, proposals to raise trust; Jess breakdowns added directly with "added 8 tasks · undo" [features §3].
 - Labels: Jess labels what it adds with existing labels, and suggests a new one in the Inbox [features §4].
@@ -261,6 +260,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Approval grants** minted on Approve, single-use, bound to the exact action and, for existing targets, to the target's version; **target re-check** just before executing, asking again if it changed; verified by `secrets`; standing policies [tech §1.5].
 - **Declines:** `declines` table; a plain "no" blocks new cards for the same target until you write again; "no, because…" becomes a new instruction with a new card [tech §1.5, §2.4; features §9].
 - **Trust ladder:** `trust_rules` (action × space → ask / ask with default / tell / silent), one ladder for chat, routines and background work, ceilings for money and deletion, passkey confirmation verified by `secrets` for raising risky trust, "why was this allowed" in Activity [features §9; tech §2.6, §1.5].
+- **Model tests** (D101): recorded cases per role, the voice guide's examples among them for `chat` and `drafting`; the comparison shown before changing a role's model [tech §4.3, §1.17].
 - **Checker pipeline:** code rules (trust ladder, confidentiality, declines) → classifier model (block or escalate, never approve; action serialised by code, small output budget, empty or failed answers escalate) → stronger model or you; the **checker eval set** (including FR and ES phrasing) runs nightly and on every model switch [tech §4.4].
 - **Confidentiality check:** spike first (provenance on real drafts, tuning "same project or person"), then enforcement on every outbound channel with the flag on the approval card [tech §1.5].
 - Security test suite: trifecta table per run kind, broker refuses unapproved effects, egress policies hold, placeholders only reach allowed hosts, sub-runs can't use denied tools, the sandbox validate step refuses weaker settings, cross-client draft flagged [tech §1.17].
@@ -370,6 +370,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Goal:** Jess can research the web and use any of the user's apps through MCP.
 **Depends on:** M13.
 **Scope:**
+- **Long work from a chat** handed to a background job linked to it, which reports back there [features §9b; tech §1.8].
 - **Search and fetch:** provider interface (Firecrawl or Tavily suggested; Brave, Exa) with your key as a placeholder; researcher runs in the sandbox under external policy with a core-written question; typed reports; queries pass the confidentiality check [tech §5.4, §1.3, §1.4].
 - Chat delegates web reading to researcher sub-runs [tech §1.3].
 - Pre-shot research on investigative tasks before their slot [user-c §3.7; features §11].
