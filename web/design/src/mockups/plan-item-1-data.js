@@ -50,7 +50,7 @@
     },
     'Find three examples': {
       kind: 'task', parent: 'Northwind workshop', state: ['active', 'In progress'], owner: 'Jess',
-      facts: [['Who', 'Jess'], ['Started', 'Today, 10:02'], ['Cost so far', '€0.09'], ['Holds up', 'Slides, first pass']],
+      facts: [['Who', 'Jess'], ['Started', 'Today, 10:02'], ['Cost so far', '$0.09'], ['Holds up', 'Slides, first pass']],
       docBy: 'Jess, now',
       doc: 'Workshops of about 20 people that open with an exercise.\n\n- [A pricing game in pairs](#item), 15 min, needs cards\n- [Rewrite one bad page](#item), 20 min, needs laptops\n\nStill looking for one that works without any material.',
       sources: [['link', '14 pages read', 'Two used, with links in the notes']],

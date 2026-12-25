@@ -54,7 +54,7 @@
   };
   const runs = a => (a.runs.length ? `<div class="j-runs num">${a.runs.map(([t, r, c]) => `<span class="muted">${t}</span><span>${r}</span><span class="muted">${c}</span>`).join('')}</div>` : `<p class="muted">${a.fresh ? "Not yet. It stays off until it has run once and you've seen what it does." : 'Not yet. This is the first time.'}</p>`);
   const trouble = '<p class="j-read">The sign-in has expired. Contoso\'s messages since yesterday 18:00 are missing from your brief. Nothing else is affected.</p>';
-  const facts = a => [['When', a.when], ['Uses', a.uses], ['May do alone', a.fixed || a.reminder ? 'Always on' : J.link('See what asks', 'settings:What I can do alone')], ['Cost', a.cost]];
+  const facts = a => [['When', a.when], ['Uses', a.uses], ['May do alone', a.fixed || a.reminder ? 'Always on' : J.link('See what asks', 'settings:What I can do alone')], ['Cost', a.cost], ...(a.kind === 'Routine' ? [['Most a month, in dollars', `<span class="field j-short"><input placeholder="No limit" aria-label="Most a month for ${a.name}, in dollars"></span>`]] : [])];
   const pane = (a, state) => `<div><h2>${a.name}</h2><p class="muted">${a.kind} · ${a.space === 'Both' ? 'Work and Personal' : a.space}</p></div>
     ${a.failed ? trouble : ''}<div class="row" data-from="fixed">${acts(a)}</div>${OPENS[state] || ''}
     <div class="j-aside"><div class="j-page">${J.from('jess', `<p class="j-read">${a.what}</p>`)}

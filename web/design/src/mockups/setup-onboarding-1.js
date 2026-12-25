@@ -22,8 +22,15 @@
     html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
       + step(1, 'Make a key at OpenRouter', '', `Add a little ${J.out('credit')}, then make a key in ${J.out('Keys')}. Which companies may see your data is in its ${J.out('privacy settings')}.`)
       + step(2, 'Bring it here', secret('Key'))
+      + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. You pick it next.'), J.line('Cheap model', 'Sorts and sums up. You pick it next.')])}</div>`,
+    go: 'Check the key', to: 'Models to pick', skipNote: "Until then I can't talk, or sort what you tell me.",
+  };
+  /* Once the key works. It is part of the step, so the count doesn't move. */
+  const pick = {
+    html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
+      + J.section('The key works', '<div><a class="link" href="#onboarding" data-go="onboarding:Models">Use another key</a></div>')
       + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. About $4 per million words read, $20 written', '<button class="btn sm">Cedar Large</button>'), J.line('Cheap model', 'Sorts and sums up. About $0.30 per million words read, $1.40 written', '<button class="btn sm">Cedar Small</button>'), J.line('Spending limit', 'For my models and searches. What I do by myself stops when it is reached.', '<button class="btn sm num">$20 a month</button>')])}</div>`,
-    go: 'Check the key', skipNote: "Until then I can't talk, or sort what you tell me.",
+    go: 'Continue', to: 'What to help with', back: 'Models', skipNote: "Until then I can't talk, or sort what you tell me.",
   };
   const help = {
     html: say('What should I help with?', 'Work and personal life share one plan, and keep their own accounts and rules.')
@@ -44,7 +51,7 @@
   const KINDS = ['onboarding:Set up Google', 'onboarding:Set up Google, work'];
   const google = which => ({ html: say('Connect a Google account', 'About 5 minutes, once for each account. You can add the others later.') + J.google.guide(which, KINDS), go: 'Sign in at Google', to: 'Google works', back: 'Calendar' });
   const works = { html: say('Your calendars are in', 'From now on I plan around them.') + J.google.tested + J.google.calendars, go: 'Continue', skip: 'Add another account', skipTo: 'Set up Google', back: 'Set up Google' };
-  window.J_PARTS = { 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
+  window.J_PARTS = { 'Models to pick': ['Models', pick], 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
   window.J_STEPS = [
     ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['Models', models], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
   ];
