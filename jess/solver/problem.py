@@ -6,7 +6,7 @@ from uuid import UUID
 
 from jess.solver.grid import Range, Ranges, merged, step_after, step_before
 from jess.solver.importance import Rank, ranks_of
-from jess.solver.limits import LimitSpan, TaskGap, limit_spans, task_gaps
+from jess.solver.limits import LimitSpan, TaskGap, TaskLength, limit_spans, task_gaps, task_lengths
 from jess.solver.pauses import Pause, Work, pauses_of
 from jess.solver.placing import SoftRule, legal_starts
 from jess.solver.splitting import current_starts, parts_of
@@ -39,10 +39,11 @@ class Unit:
     rank: Rank
     # In order: each is placed only if the one before is, and after it
     parts: tuple[int, ...]
-    between_parts: int
     # The work that must be done before, and the step it must start after
     after: tuple[int, ...]
     earliest: int
+    # Its own block that stays just before these parts, when only they are planned again
+    before: Range | None = None
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class Problem:
     taken: Ranges
     works: tuple[Work, ...]
     gaps: tuple[TaskGap, ...]
+    lengths: tuple[TaskLength, ...]
     limits: tuple[LimitSpan, ...]
     pauses: tuple[Pause, ...]
     # Tasks that can't be placed whatever the time, with what they wait for (nothing: no length)
@@ -97,16 +99,16 @@ def make_problem(week: Week) -> Problem:
     parts: list[Part] = []
     index_of = {load.task.id: index for index, load in enumerate(loads)}
     for index, load in enumerate(loads):
-        split = parts_of(week, load, lo, taken)
-        currents = current_starts(week, load, split, lo, taken)
+        sizes = parts_of(week, load, lo, taken)
+        currents = current_starts(week, load, sizes, lo, taken)
         first = len(parts)
-        worth = _worth(ranks[index], split.sizes)
-        for size, current, each in zip(split.sizes, currents, worth, strict=True):
+        worth = _worth(ranks[index], sizes)
+        for size, current, each in zip(sizes, currents, worth, strict=True):
             starts, soft = legal_starts(week, load.task, size, (lo, hi), taken)
             parts.append(Part(len(parts), index, size, starts, soft, current, each))
         after = tuple(sorted(index_of[each] for each in load.after))
         mine = tuple(range(first, len(parts)))
-        units.append(Unit(index, load.task.id, ranks[index], mine, split.between, after, load.earliest))
+        units.append(Unit(index, load.task.id, ranks[index], mine, after, load.earliest))
     return Problem(
         lo=lo,
         hi=hi,
@@ -115,6 +117,7 @@ def make_problem(week: Week) -> Problem:
         taken=taken,
         works=tuple(_fixed_work(week)),
         gaps=task_gaps(week, loads),
+        lengths=task_lengths(week, loads),
         limits=limit_spans(week, loads, _break_share(pauses)),
         pauses=pauses,
         blocked=blocked,

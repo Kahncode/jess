@@ -68,11 +68,36 @@ def next_start(taken: Sequence[Range], blocks: Sequence[Work], block: Work) -> i
     return min(after, default=None)
 
 
+def runs(blocks: Sequence[Work]) -> list[list[Work]]:
+    """The parts of a task that touch, together: they are one block in the plan. `blocks` are in order."""
+    found: list[list[Work]] = []
+    for block in blocks:
+        if found and found[-1][-1].unit == block.unit and found[-1][-1].end == block.start:
+            found[-1].append(block)
+        else:
+            found.append([block])
+    return found
+
+
+def joined(blocks: Sequence[Work]) -> list[Work]:
+    return [Work(run[0].start, run[-1].end, run[0].unit) for run in runs(blocks)]
+
+
+def _broken_lengths(problem: Problem, blocks: Sequence[Work]) -> Iterator[Broken]:
+    for run in runs(blocks) if problem.lengths else ():
+        start, end, unit = run[0].start, run[-1].end, run[0].unit
+        for length in problem.lengths:
+            over = sum(part.end - start > length.steps for part in run)
+            if over and unit is not None and unit in length.units:
+                yield Broken(length.rule_id, None if length.cost is None else length.cost * over, start, end, (unit,))
+
+
 def _broken_gaps(problem: Problem, blocks: Sequence[Work]) -> Iterator[Broken]:
+    whole = joined(blocks) if problem.gaps else []
     for gap in problem.gaps:
-        for block in blocks:
+        for block in whole:
             if block.unit in gap.units and block.unit is not None:
-                following = next_start(problem.taken, blocks, block)
+                following = next_start(problem.taken, whole, block)
                 if following is not None and following - block.end < gap.steps:
                     yield Broken(gap.rule_id, gap.cost, block.end, block.end + gap.steps, (block.unit,))
 
@@ -81,6 +106,7 @@ def broken_together(problem: Problem, blocks: Sequence[Work], works: Sequence[Wo
     """The rules that depend on several blocks. `works` is all the work there is, in order."""
     yield from _broken_limits(problem, blocks)
     yield from _broken_gaps(problem, blocks)
+    yield from _broken_lengths(problem, blocks)
     for pause in problem.pauses:
         for stretch in too_long(pause, works):
             units = tuple(sorted(set(stretch.units)))

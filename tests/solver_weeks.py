@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
+from typing import Any
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
@@ -11,15 +12,19 @@ from jess.solver import Plan, Week
 from jess.solver.types import (
     Block,
     BreakPerHour,
+    Busy,
     Exempt,
     Gap,
     Limit,
     LongestTask,
     LongestWithoutBreak,
+    NotPlaced,
     Outside,
     Rule,
     Span,
     Strength,
+    Task,
+    TaskBlock,
     Within,
 )
 
@@ -59,6 +64,38 @@ def local(zone: str, first: date, days: Iterable[int], starts: time, ends: time)
     return tuple(Span(starts_at=each.starts_at, ends_at=each.ends_at) for each in found)
 
 
+PERIOD = Span(starts_at=at(0, 0), ends_at=at(7, 0))
+
+
+def task(name: str, length: int | None = 60, **given: Any) -> Task:  # noqa: ANN401 - a task's own fields
+    """Allowed on Monday from 9:00 to 11:00 when not said."""
+    return Task.model_validate({"id": named(name), "minutes": length, "allowed": daily([0], 9, 11)} | given)
+
+
+def week(*tasks: Task, **given: Any) -> Week:  # noqa: ANN401 - a week's own fields
+    return Week.model_validate({"period": PERIOD, "now": at(0, 8), "tasks": tasks} | given)
+
+
+def busy(day: int, starts: float, ends: float, *, is_meeting: bool = True) -> Busy:
+    return Busy(**dict(span(day, starts, ends)), is_meeting=is_meeting)
+
+
+def block(name: str, day: int, starts: float, ends: float) -> TaskBlock:
+    return TaskBlock(task_id=named(name), **dict(span(day, starts, ends)))
+
+
+def times(plan: Plan, name: str) -> list[tuple[datetime, datetime]]:
+    return [(each.starts_at, each.ends_at) for each in plan.blocks if each.task_id == named(name)]
+
+
+def placed(plan: Plan, *names: str) -> set[str]:
+    return {name for name in names if times(plan, name)}
+
+
+def left_out(plan: Plan, name: str) -> NotPlaced:
+    return next(each for each in plan.not_placed if each.task_id == named(name))
+
+
 def minutes(start: datetime, end: datetime) -> float:
     return (end - start).total_seconds() / 60
 
@@ -71,18 +108,28 @@ def _overlapping(one: Span, other: Span) -> bool:
     return one.starts_at < other.ends_at and other.starts_at < one.ends_at
 
 
-def _too_long_without_break(week: Week, mine: list[Block], rule: LongestWithoutBreak) -> bool:
+def _too_long_without_break(week: Week, mine: list[Block], rule: LongestWithoutBreak | BreakPerHour) -> bool:
     """A stretch of work, with gaps shorter than the break, longer than the rule allows, and planned here."""
+    longest, least, hourly = 0, 0, 0
+    if isinstance(rule, LongestWithoutBreak):
+        longest, least = rule.minutes, rule.break_minutes
+    else:
+        # The break is due when the longest work without one is over, or after an hour
+        without = [each for each in week.rules if isinstance(each, LongestWithoutBreak)]
+        longest = min((each.minutes for each in without), default=60)
+        least, hourly = max((each.break_minutes for each in without), default=0), rule.break_minutes
     ids = {id(each) for each in mine}
     works = sorted([*(b for b in week.busy if b.is_meeting), *week.pinned, *mine], key=lambda each: each.starts_at)
     stretch: list[Span] = []
     for work in [*works, None]:
         end = max((each.ends_at for each in stretch), default=None)
-        if stretch and end and (work is None or minutes(end, work.starts_at) >= rule.break_minutes):
+        earned = max(least, sum(minutes(*each) for each in _joined(stretch)) * hourly / 60)
+        if stretch and end and (work is None or minutes(end, work.starts_at) >= earned):
             planned = any(
                 id(e) in ids and (rule.tasks is None or getattr(e, "task_id", None) in rule.tasks) for e in stretch
             )
-            if planned and minutes(stretch[0].starts_at, end) > rule.minutes:
+            whole = hourly and len(stretch) == 1
+            if planned and not whole and minutes(stretch[0].starts_at, end) > longest:
                 return True
             stretch = []
         if work is not None:
@@ -90,12 +137,17 @@ def _too_long_without_break(week: Week, mine: list[Block], rule: LongestWithoutB
     return False
 
 
+def _exempt(week: Week, rule: Rule, task_id: UUID) -> bool:
+    return rule.strength is Strength.ASK_FIRST and Exempt(rule_id=rule.id, task_id=task_id) in week.exceptions
+
+
 def _keeps(week: Week, planned: list[Block], rule: Rule) -> bool:  # noqa: PLR0911 - one line for each kind
     """Whether the planned blocks keep a rule. What was there already never breaks one by itself."""
     mine = [each for each in planned if rule.tasks is None or each.task_id in rule.tasks]
     match rule:
         case Within():
-            return all(any(s.starts_at <= b.starts_at and b.ends_at <= s.ends_at for s in rule.spans) for b in mine)
+            hours = _joined(rule.spans)
+            return all(any(start <= b.starts_at and b.ends_at <= end for start, end in hours) for b in mine)
         case Outside():
             return not any(_overlapping(block, each) for block in mine for each in rule.spans)
         case LongestTask():
@@ -103,15 +155,17 @@ def _keeps(week: Week, planned: list[Block], rule: Rule) -> bool:  # noqa: PLR09
         case Gap(tasks=None):
             ends = [each.ends_at for each in week.busy if each.is_meeting]
             return not any(0 <= minutes(end, block.starts_at) < rule.minutes for end in ends for block in mine)
-        case Gap():
+        case Gap(tasks=tasks):
             others = [*week.busy, *week.pinned, *planned]
-            return not any(0 <= minutes(b.ends_at, o.starts_at) < rule.minutes for b in mine for o in others)
+            after = any(0 <= minutes(b.ends_at, o.starts_at) < rule.minutes for b in mine for o in others)
+            pinned = [p for p in week.pinned if tasks and p.task_id in tasks and not _exempt(week, rule, p.task_id)]
+            return not after and not any(
+                0 <= minutes(p.ends_at, b.starts_at) < rule.minutes for p in pinned for b in planned
+            )
         case Limit():
             return all(_within_limit(week, mine, rule, each) for each in rule.spans)
-        case LongestWithoutBreak():
+        case LongestWithoutBreak() | BreakPerHour():
             return not _too_long_without_break(week, planned, rule)
-        case BreakPerHour():
-            return True  # with the longest work without a break: its own test
 
 
 def _within_limit(week: Week, mine: list[Block], rule: Limit, each: Span) -> bool:
@@ -120,7 +174,9 @@ def _within_limit(week: Week, mine: list[Block], rule: Limit, each: Span) -> boo
     if not here:
         return True
     if rule.max_tasks is not None:
-        return len({block.task_id for block in (*here, *pinned)}) <= rule.max_tasks
+        there = {each.task_id for each in pinned}
+        more = {block.task_id for block in here} - there
+        return not more or len(there | more) <= rule.max_tasks
     meetings = [busy for busy in week.busy if busy.is_meeting] if rule.counts_meetings else []
     return sum(_shared(block, each) for block in (*here, *pinned, *meetings)) <= (rule.minutes or 0)
 
@@ -170,11 +226,7 @@ def _rules_broken(week: Week, planned: list[Block]) -> list[str]:
     for rule in week.rules:
         if rule.strength is Strength.WHEN_POSSIBLE:
             continue
-        counted = [
-            each
-            for each in planned
-            if rule.strength is Strength.ALWAYS or Exempt(rule_id=rule.id, task_id=each.task_id) not in week.exceptions
-        ]
+        counted = [each for each in planned if not _exempt(week, rule, each.task_id)]
         if not _keeps(week, counted, rule):
             found.append(f"a rule that is {rule.strength}: {rule.kind}")
     return found

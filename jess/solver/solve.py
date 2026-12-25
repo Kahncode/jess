@@ -6,7 +6,7 @@ from jess.solver.explain import Explainer
 from jess.solver.grid import moment_of, step_after, step_before
 from jess.solver.improve import best_plan
 from jess.solver.problem import Problem, make_problem
-from jess.solver.score import Starts, blocks_of
+from jess.solver.score import Starts, blocks_of, joined
 from jess.solver.types import Block, Collision, Plan, Week, Why
 
 
@@ -29,14 +29,6 @@ def solve(week: Week) -> Plan:
 
 def _blocks(week: Week, problem: Problem, starts: Starts) -> tuple[Block, ...]:
     dues = {task.id: task.due for task in week.tasks}
-    joined: list[tuple[int, int, int]] = []
-    for work in blocks_of(problem, starts):
-        if work.unit is None:
-            continue
-        if joined and joined[-1][0] == work.unit and joined[-1][2] == work.start:
-            joined[-1] = (work.unit, joined[-1][1], work.end)
-        else:
-            joined.append((work.unit, work.start, work.end))
     current = {(each.task_id, step_before(each.starts_at), step_after(each.ends_at)) for each in week.current}
     found = [
         Block(
@@ -46,7 +38,8 @@ def _blocks(week: Week, problem: Problem, starts: Starts) -> tuple[Block, ...]:
             why=unit.rank.why,
             kept=(unit.task_id, start, end) in current,
         )
-        for index, start, end in joined
+        for start, end, index in joined(blocks_of(problem, starts))
+        if index is not None
     ]
     found += [Block(**dict(each), why=Why.PINNED, kept=True) for each in week.pinned]
     late = [(due := dues.get(each.task_id)) is not None and each.ends_at > due for each in found]

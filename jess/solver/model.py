@@ -12,8 +12,8 @@ from ortools.sat.python import cp_model
 
 from jess.solver.grid import Range, Ranges, meeting, without
 from jess.solver.importance import LATE_LEVEL, LEVELS
-from jess.solver.limits import LimitSpan, TaskGap
-from jess.solver.problem import Part, Problem
+from jess.solver.limits import LimitSpan, TaskGap, TaskLength
+from jess.solver.problem import Part, Problem, Unit
 from jess.solver.score import early_weight
 
 type Expression = Any
@@ -32,6 +32,7 @@ class WeekModel:
         self.placed: list[Expression] = []
         self.starts: list[Expression] = []
         self._touching: dict[tuple[Range, int], Expression] = {}
+        self._joining: dict[int, Expression] = {}
         self._broken: Expression = 0
         self._most_broken = 0
         self._place_parts()
@@ -41,6 +42,8 @@ class WeekModel:
             self._keep_limit(limit)
         for gap in problem.gaps:
             self._keep_gap(gap)
+        for length in problem.lengths:
+            self._keep_length(length)
         self._others = [*self._missing(), *self._early_and_kept()]
 
     @property
@@ -67,9 +70,9 @@ class WeekModel:
             intervals.append(self.cp.new_optional_fixed_size_interval_var(start, part.size, placed, ""))
         self.cp.add_no_overlap(intervals)
 
-    def _follows(self, part: Part, before: Part, between: int) -> None:
+    def _follows(self, part: Part, before: Part) -> None:
         self.cp.add_implication(self.placed[part.index], self.placed[before.index])
-        after = self.starts[before.index] + before.size + between
+        after = self.starts[before.index] + before.size
         self.cp.add(self.starts[part.index] >= after).only_enforce_if(self.placed[part.index])
 
     def _order_parts(self) -> None:
@@ -79,9 +82,9 @@ class WeekModel:
                 continue
             first = unit.parts[0]
             for before, part in zip(unit.parts, unit.parts[1:], strict=False):
-                self._follows(parts[part], parts[before], unit.between_parts)
+                self._follows(parts[part], parts[before])
             for each in unit.after:
-                self._follows(parts[first], parts[self.problem.units[each].parts[-1]], 0)
+                self._follows(parts[first], parts[self.problem.units[each].parts[-1]])
             self.cp.add(self.starts[first] >= unit.earliest).only_enforce_if(self.placed[first])
 
     def _keep_rules_on_each(self) -> None:
@@ -135,16 +138,72 @@ class WeekModel:
             self.cost(over, limit.cost, most)
         self.cp.add(sum(used) <= limit.room + over * limit.one)
 
+    def _joins(self, unit: Unit, at: int) -> Expression:
+        """Whether this part of the unit touches the one before; None when it has none."""
+        if not at and unit.before is None:
+            return None
+        part = self.problem.parts[unit.parts[at]]
+        if part.index not in self._joining:
+            found = self.cp.new_bool_var("")
+            end: Expression = unit.before[1] if unit.before else 0
+            if at:
+                before = self.problem.parts[unit.parts[at - 1]]
+                end = self.starts[before.index] + before.size
+            placed, start = self.placed[part.index], self.starts[part.index]
+            self.cp.add_implication(found, placed)
+            self.cp.add(start == end).only_enforce_if(found)
+            self.cp.add(start >= end + 1).only_enforce_if(placed, ~found)
+            self._joining[part.index] = found
+        return self._joining[part.index]
+
+    def _over_when(self, unit: Unit, at: int, most: int) -> list[Expression] | None:
+        """What makes this part end more than so long after its block starts; None when nothing does."""
+        sizes = [self.problem.parts[each].size for each in unit.parts[: at + 1]]
+        found = [self.placed[unit.parts[at]]]
+        total = sizes[at]
+        while total <= most:
+            join = self._joins(unit, at) if at >= 0 else None
+            if join is None:
+                return None
+            found.append(join)
+            at -= 1
+            total += sizes[at] if at >= 0 else unit.before[1] - unit.before[0] if unit.before else 0
+        return found
+
+    def _keep_length(self, length: TaskLength) -> None:
+        for index in sorted(length.units):
+            unit = self.problem.units[index]
+            for at in range(len(unit.parts)):
+                over = self._over_when(unit, at, length.steps)
+                if over is None:
+                    continue
+                broken = []
+                if length.cost is not None:
+                    broken = [self.cp.new_bool_var("")]
+                    self.cost(broken[0], length.cost)
+                self.cp.add_bool_or(*broken, *(~each for each in over))
+
+    def _goes_on(self, part: Part) -> Expression:
+        """Whether the next part of its task touches it; None when it is the last."""
+        unit = self.problem.units[part.unit]
+        after = unit.parts.index(part.index) + 1
+        return self._joins(unit, after) if after < len(unit.parts) else None
+
     def _keep_gap(self, gap: TaskGap) -> None:
         intervals = [self.cp.new_fixed_size_interval_var(start, end - start, "") for start, end in self.problem.taken]
         for part in self.problem.parts:
             placed, start = self.placed[part.index], self.starts[part.index]
             free: Expression = gap.steps if part.unit in gap.units else 0
+            unless = [each] if free and (each := self._goes_on(part)) is not None else []
             if free and gap.cost is not None:
                 broken = self.cp.new_bool_var("")
                 self.cp.add_implication(broken, placed)
                 self.cost(broken, gap.cost)
-                free = gap.steps * ~broken
+                unless.append(broken)
+            if unless:
+                kept = self.cp.new_bool_var("")
+                self.cp.add_bool_or(kept, *unless)
+                free = gap.steps * kept
             end = self.cp.new_int_var(self.problem.lo, self.problem.hi + gap.steps, "")
             intervals.append(self.cp.new_optional_interval_var(start, part.size + free, end, placed, ""))
         self.cp.add_no_overlap(intervals)

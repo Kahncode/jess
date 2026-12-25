@@ -1,66 +1,46 @@
 """The solver (tech §3.6): the order of importance, the reasons it gives, and what it never does."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, time, timedelta
 from itertools import pairwise
 from typing import Any
 
 import pytest
 
-from jess.solver import Plan, Week, solve
+from jess.solver import Week, solve
 from jess.solver.types import (
-    BreakPerHour,
-    Busy,
     Exempt,
     Gap,
     Limit,
     LongestTask,
     LongestWithoutBreak,
-    NotPlaced,
     Objective,
     Outside,
     Priority,
     Rule,
     Span,
     Strength,
-    Task,
-    TaskBlock,
     Why,
     WhyNot,
     Within,
 )
-from tests.solver_weeks import MONDAY, at, broken, daily, local, minutes, named, span
+from tests.solver_weeks import (
+    MONDAY,
+    at,
+    block,
+    broken,
+    busy,
+    daily,
+    left_out,
+    local,
+    minutes,
+    named,
+    placed,
+    task,
+    times,
+    week,
+)
 
 ALWAYS, ASK_FIRST, WHEN_POSSIBLE = Strength
-PERIOD = Span(starts_at=at(0, 0), ends_at=at(7, 0))
-
-
-def task(name: str, length: int | None = 60, **given: Any) -> Task:  # noqa: ANN401 - a task's own fields
-    """Allowed on Monday from 9:00 to 11:00 when not said."""
-    return Task.model_validate({"id": named(name), "minutes": length, "allowed": daily([0], 9, 11)} | given)
-
-
-def week(*tasks: Task, **given: Any) -> Week:  # noqa: ANN401 - a week's own fields
-    return Week.model_validate({"period": PERIOD, "now": at(0, 8), "tasks": tasks} | given)
-
-
-def busy(day: int, starts: float, ends: float, *, is_meeting: bool = True) -> Busy:
-    return Busy(**dict(span(day, starts, ends)), is_meeting=is_meeting)
-
-
-def block(name: str, day: int, starts: float, ends: float) -> TaskBlock:
-    return TaskBlock(task_id=named(name), **dict(span(day, starts, ends)))
-
-
-def times(plan: Plan, name: str) -> list[tuple[datetime, datetime]]:
-    return [(each.starts_at, each.ends_at) for each in plan.blocks if each.task_id == named(name)]
-
-
-def placed(plan: Plan, *names: str) -> set[str]:
-    return {name for name in names if times(plan, name)}
-
-
-def left_out(plan: Plan, name: str) -> NotPlaced:
-    return next(each for each in plan.not_placed if each.task_id == named(name))
 
 
 def test_the_same_week_gives_the_same_plan() -> None:
@@ -149,55 +129,6 @@ def test_flexible_work_makes_room_for_what_has_one_time() -> None:
     plan = solve(week(flexible, task("call", priority=Priority.LOW, allowed=daily([0], 9, 10))))
 
     assert placed(plan, "flexible", "call") == {"flexible", "call"}
-
-
-# Parts of a task, breaks and limits
-
-
-def test_a_task_that_can_be_split_takes_the_time_around_meetings() -> None:
-    meeting = busy(0, 10, 10.5)
-    plan = solve(week(task("long", 90, splittable=True), task("whole", 90), busy=(meeting,)))
-
-    assert times(plan, "long") == [(at(0, 9), at(0, 10)), (at(0, 10, 30), at(0, 11))]
-    assert left_out(plan, "whole").why is WhyNot.BUSY
-
-
-def test_an_objective_has_blocks_of_its_own_for_the_time_beyond_its_tasks() -> None:
-    goal = task("goal", 120, objective=Objective.THIS_WEEK)
-    plan = solve(week(goal, task("step", 90, part_of=goal.id), task("other", 30, priority=Priority.URGENT)))
-
-    assert sum(minutes(*each) for each in times(plan, "goal")) == 30
-    assert {each.why for each in plan.blocks} == {Why.OBJECTIVE}
-    assert left_out(plan, "other").why is WhyNot.FULL
-
-
-def test_breaks_come_after_two_hours_and_after_long_work() -> None:
-    without = LongestWithoutBreak(id=named("two hours"), strength=ALWAYS, minutes=120, break_minutes=10)
-    hourly = BreakPerHour(id=named("hourly"), strength=ALWAYS, break_minutes=5)
-    tasks = [task(f"t{index}", 60, allowed=daily([0], 9, 14)) for index in range(4)]
-    plan = solve(week(*tasks, rules=(without, hourly)))
-    starts = sorted(each.starts_at for each in plan.blocks)
-    assert starts == [at(0, 9), at(0, 10), at(0, 11, 10), at(0, 12, 10)]
-
-    # Deep work of almost two hours, with the hourly rule only
-    plan = solve(
-        week(
-            task("deep", 110, allowed=daily([0], 9, 10.9), priority=Priority.URGENT),
-            task("next", 30, allowed=daily([0], 9, 14)),
-            rules=(hourly,),
-        )
-    )
-    assert times(plan, "next") == [(at(0, 11), at(0, 11, 30))]
-
-
-def test_a_full_day_counts_meetings_and_the_breaks_work_earns() -> None:
-    limit = Limit(id=named("day"), strength=ALWAYS, spans=daily([0, 1], 0, 24), minutes=180, counts_meetings=True)
-    hourly = BreakPerHour(id=named("hourly"), strength=WHEN_POSSIBLE, break_minutes=5)
-    tasks = [task(name, 60, allowed=daily([0], 9, 18)) for name in ("a", "b")]
-    given: dict[str, Any] = {"busy": (busy(0, 9, 10),)}
-
-    assert placed(solve(week(*tasks, rules=(limit,), **given)), "a", "b") == {"a", "b"}
-    assert len(placed(solve(week(*tasks, rules=(limit, hourly), **given)), "a", "b")) == 1
 
 
 # What didn't fit

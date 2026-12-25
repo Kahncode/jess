@@ -26,10 +26,11 @@ from jess.solver.types import (
     Why,
     Within,
 )
-from tests.solver_weeks import at, broken, minutes, named
+from tests.solver_weeks import PERIOD, at, block, broken, daily, minutes, named
 
 _quarters = st.integers(0, 3 * 24 * 4 - 1)
 _strengths = st.sampled_from(Strength)
+_KINDS = (Within, Outside, Gap, Limit, LongestTask, LongestWithoutBreak, BreakPerHour)
 _NAMES = [f"task {index}" for index in range(6)]
 _scopes = st.none() | st.frozensets(st.sampled_from([named(name) for name in _NAMES]), min_size=1)
 
@@ -42,11 +43,11 @@ def _spans(draw: st.DrawFn, longest: int = 48) -> Span:
 
 
 @st.composite
-def _rules(draw: st.DrawFn, index: int) -> Rule:
+def _rules(draw: st.DrawFn, index: int, kinds: tuple[type[Rule], ...] = _KINDS) -> Rule:
     said: dict[str, Any] = {"id": named(f"rule {index}"), "strength": draw(_strengths), "tasks": draw(_scopes)}
     length = st.integers(1, 40).map(lambda each: each * 5)
     spans = st.lists(_spans(), min_size=1, max_size=3).map(tuple)
-    kind = draw(st.sampled_from([Within, Outside, Gap, Limit, LongestTask, LongestWithoutBreak, BreakPerHour]))
+    kind = draw(st.sampled_from(kinds))
     if kind in {Within, Outside}:
         said |= {"spans": draw(spans)}
     elif kind is Limit:
@@ -99,6 +100,30 @@ def _weeks(draw: st.DrawFn) -> Week:
         rules=rules,
         exceptions=draw(st.frozensets(exempt, max_size=2)),
     )
+
+
+@st.composite
+def _crowded_mornings(draw: st.DrawFn) -> Week:
+    """More work than time around a pinned block, so that the rules between blocks matter."""
+    between = (Gap, LongestTask, LongestWithoutBreak, BreakPerHour)
+    lengths = st.integers(4, 18).map(lambda each: each * 5)
+    tasks = [
+        Task(id=named(name), minutes=draw(lengths), allowed=daily([0], 9, 13), splittable=draw(st.booleans()))
+        for name in _NAMES
+    ]
+    return Week(
+        period=PERIOD,
+        now=at(0, 8),
+        tasks=tuple(tasks),
+        pinned=(block(draw(st.sampled_from(_NAMES)), 0, 10, 10.5),),
+        rules=tuple(draw(_rules(index, between)) for index in range(draw(st.integers(1, 2)))),
+    )
+
+
+@settings(max_examples=40, deadline=None)
+@given(_crowded_mornings())
+def test_the_rules_between_blocks_hold_when_time_is_short(week: Week) -> None:
+    assert broken(week, solve(week)) == []
 
 
 @settings(max_examples=60, deadline=None)

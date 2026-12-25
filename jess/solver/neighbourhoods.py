@@ -8,7 +8,7 @@ from jess.solver.first_plan import in_order
 from jess.solver.grid import STEP_MINUTES, Range, Ranges, meeting, merged, starts_in, without
 from jess.solver.pauses import Work
 from jess.solver.problem import Part, Problem, Unit
-from jess.solver.score import Starts, blocks_of, used
+from jess.solver.score import Starts, blocks_of, joined, used
 
 _HOUR = 60 // STEP_MINUTES
 _DAY = 24 * _HOUR
@@ -67,10 +67,16 @@ class Neighbourhood:
         stays = blocks_of(week, tuple(None if i in moving else start for i, start in enumerate(plan)))
         taken = merged([*week.taken, *((block.start, block.end) for block in stays)])
         closed = merged([*taken, *self._gaps_after(stays)])
+        own = {(block.unit, block.end): block[:2] for block in joined(stays)}
+        units = tuple(self._unit(unit, chosen, own) for unit in week.units)
+        parts = [self._part(new, week.parts[old], closed) for new, old in enumerate(self.indexes)]
+        for unit in units:
+            if unit.before and unit.parts:
+                parts[unit.parts[0]] = self._touching(parts[unit.parts[0]], unit.before[1], taken)
         self.problem = replace(
             week,
-            parts=tuple(self._part(new, week.parts[old], closed) for new, old in enumerate(self.indexes)),
-            units=tuple(self._unit(unit, chosen) for unit in week.units),
+            parts=tuple(parts),
+            units=units,
             taken=taken,
             works=tuple(Work(*each, None) for each in merged(w[:2] for w in (*week.works, *stays))),
             limits=tuple(replace(e, room=max(0, e.room - used(e, stays))) for e in week.limits),
@@ -118,16 +124,25 @@ class Neighbourhood:
         window = starts_in(self._window, part.size)
         return replace(part, index=index, starts=meeting(meeting(part.starts, clear), window))
 
-    def _unit(self, unit: Unit, chosen: dict[int, list[int]]) -> Unit:
+    def _touching(self, part: Part, end: int, taken: Ranges) -> Part:
+        """It may also follow at once on its own part that stays, whatever gap is asked after that."""
+        free = starts_in(meeting(without(((self._week.lo, self._week.hi),), taken), self._window), part.size)
+        there = meeting(meeting(self._week.parts[self.indexes[part.index]].starts, free), ((end, end + 1),))
+        return replace(part, starts=merged([*part.starts, *there]))
+
+    def _unit(self, unit: Unit, chosen: dict[int, list[int]], blocks: dict[tuple[int | None, int], Range]) -> Unit:
         """After what stays: its own first parts, and what it waits for."""
         parts, week, earliest = chosen.get(unit.index, []), self._week, unit.earliest
         stays = [each for before in unit.after if before not in chosen for each in week.units[before].parts]
         own = [each for each in unit.parts if each not in parts]
-        for each, between in [*((each, 0) for each in stays), *((each, unit.between_parts) for each in own)]:
-            if (start := self._plan[each]) is not None:
-                earliest = max(earliest, start + week.parts[each].size + between)
+        ends = {
+            each: start + week.parts[each].size for each in (*stays, *own) if (start := self._plan[each]) is not None
+        }
+        earliest = max([earliest, *ends.values()])
+        before = blocks[unit.index, ends[own[-1]]] if parts and own else None
         after = tuple(each for each in unit.after if each in chosen)
-        return replace(unit, parts=tuple(self.indexes.index(e) for e in parts), after=after, earliest=earliest)
+        mine = tuple(self.indexes.index(each) for each in parts)
+        return replace(unit, parts=mine, after=after, earliest=earliest, before=before)
 
     def put_back(self, starts: Sequence[int | None]) -> Starts:
         """The week's plan with these starts for the parts planned again."""

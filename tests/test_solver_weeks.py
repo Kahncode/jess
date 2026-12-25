@@ -150,8 +150,10 @@ def test_a_week_planned_again_midway_moves_only_what_the_new_meeting_took() -> N
     plan = solve(again)
 
     assert broken(again, plan) == []
-    kept = {(each.task_id, each.starts_at) for each in plan.blocks if each.kept}
-    assert kept >= {(each.task_id, each.starts_at) for each in left if each != taken}
+    # The hour to place again may make one of its task's other blocks longer: that one still has its time
+    for old in left:
+        stays = [e for e in plan.blocks if e.task_id == old.task_id and e.starts_at <= old.starts_at < e.ends_at]
+        assert [each.ends_at >= old.ends_at for each in stays] == ([] if old == taken else [True])
 
 
 def _sixty_tasks() -> Week:

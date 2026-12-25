@@ -110,13 +110,29 @@ class Builder:
         cost = 0
         for gap in self.problem.gaps:
             before = [other for other in self._blocks if other.end <= block.start]
-            broken = bool(before) and before[-1].unit in gap.units and block.start - before[-1].end < gap.steps
+            space = block.start - before[-1].end if before else gap.steps
+            # The next part of the same task may touch it: they are one block
+            goes_on = not space and before[-1].unit == block.unit
+            broken = space < gap.steps and before[-1].unit in gap.units and not goes_on
             if block.unit in gap.units:
                 following = next_start(self.problem.taken, self._blocks, block)
                 broken = broken or (following is not None and following - block.end < gap.steps)
             if broken and gap.cost is None:
                 raise _RuledOut
             cost += (gap.cost or 0) if broken else 0
+        return cost
+
+    def _lengths_cost(self, block: Work) -> int:
+        """Parts are placed in order, so those it touches are before it."""
+        start, cost = block.start, 0
+        for other in reversed(self._blocks if self.problem.lengths else ()):
+            if other.unit == block.unit and other.end == start:
+                start = other.start
+        for length in self.problem.lengths:
+            if block.unit in length.units and block.end - start > length.steps:
+                if length.cost is None:
+                    raise _RuledOut
+                cost += length.cost
         return cost
 
     def _pauses_cost(self, block: Work) -> int:
@@ -141,7 +157,8 @@ class Builder:
         """With the rules on several blocks; None when one that must hold rules it out."""
         block = Work(look.start, look.start + part.size, part.unit)
         try:
-            cost = self._limits_cost(block) + self._gaps_cost(block) + self._pauses_cost(block)
+            cost = self._limits_cost(block) + self._gaps_cost(block) + self._lengths_cost(block)
+            cost += self._pauses_cost(block)
         except _RuledOut:
             return None
         return look._replace(cost=look.cost + cost)
@@ -169,7 +186,7 @@ class Builder:
                     return False
                 start = place.start
                 self._put(part, start)
-            earliest = max(earliest or 0, start + part.size + unit.between_parts)
+            earliest = max(earliest or 0, start + part.size)
         return True
 
     def keep(self, unit: Unit) -> None:
@@ -186,7 +203,7 @@ class Builder:
                     self._take_back(self.problem.parts[each])
                 return
             self._put(part, place.start)
-            earliest = place.start + part.size + unit.between_parts
+            earliest = place.start + part.size
 
 
 def _index(works: Sequence[Work], block: Work) -> int:
