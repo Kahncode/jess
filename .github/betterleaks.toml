@@ -23,3 +23,10 @@ condition = "AND"
 paths = ['''^host/tests/(fake_doctor_host|test_doctor)\.py$''']
 regexTarget = "secret"
 regexes = ['''^aW52ZW50ZWQtbWFzdGVyLWtleS1mb3ItdGVzdHMtMTI=$''']
+
+[[allowlists]]
+description = "The invented key the tests' fake OpenRouter accepts (tests/fake_openrouter.py); no account has it"
+condition = "AND"
+paths = ['''^tests/fake_openrouter\.py$''']
+regexTarget = "secret"
+regexes = ['''^sk-or-v1-7c0f5e21$''']
