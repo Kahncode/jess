@@ -1,6 +1,6 @@
 # Windows, scheduling rules and travel times
 
-When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85 and D88](../spec/decisions.md); migration 0034): `jess/commands/scheduling/`, `jess/api/scheduling.py`. The routes and commands are listed with the [backend's](backend.md). The solver and the screens aren't built.
+When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85 and D88](../spec/decisions.md); migration 0034): `jess/commands/scheduling/`, `jess/api/scheduling.py`. The routes and commands are listed with the [backend's](backend.md). The solver isn't built. The windows, rules and travel rules are changed in [Settings, Schedule rules](frontend.md).
 
 - **Windows:** `windows`, a name and a time-zone mode (follows you, or fixed in a zone), with their hours in `time_ranges`: ranges of a weekday, and the hours of one date, which replace its weekday's (none: nothing that day). An end at `00:00` is the day's end; hours past midnight are two ranges. A window a rule uses isn't removed (409 `window_in_use`), and two never have the same name, whatever the case (409 `window_name_taken`).
 - **Opening hours:** `opening_hours`, of a place (so of every item there) or of a mode, always in their own time zone, with the same ranges and dates.
@@ -15,7 +15,7 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
 
 ## Travel times
 
-How long it takes to go from one place to another, and which way you would go ([tech §3.7](../spec/technical/03-time.md), [D89](../spec/decisions.md); migration 0036): `jess/commands/travel/`, `jess/providers/routes.py`, `jess/api/travel.py`. Travel blocks and screens aren't built: nothing in Jess asks yet.
+How long it takes to go from one place to another, and which way you would go ([tech §3.7](../spec/technical/03-time.md), [D89](../spec/decisions.md); migration 0036): `jess/commands/travel/`, `jess/providers/routes.py`, `jess/api/travel.py`. Travel blocks aren't built: nothing in Jess asks yet.
 
 - **To ask:** `travel_time(travel, trip, mode)` of `times.py`, by one mode, or `choose_mode(travel, trip, available)` of `choosing.py`, by your rules. `Travel` holds what the question needs, with a `RouteMemory` and a `Home` that whoever asks keeps from one to the next. A trip is two positions and a moment, when you leave or when you must be there.
 - **The time:** the route and a buffer, apart: waiting for a taxi (which is the drive), parking the bike. By public transport the route counts the wait, until the first departure or after arriving ahead of time, so leaving that long before is enough. By car it counts the traffic usual at the moment given, also when that is when you must be there.

@@ -91,7 +91,9 @@ function useDrag(block: WindowBlock, draw: (range: Range | null) => void, end: (
         if (event.button !== 0) return;
         const box = event.currentTarget;
         box.setPointerCapture(event.pointerId);
-        const resizes = event.clientY > box.getBoundingClientRect().bottom - EDGE_PX;
+        const { bottom, height } = box.getBoundingClientRect();
+        // A short one keeps a part to move it by
+        const resizes = event.clientY > bottom - Math.min(EDGE_PX, height / 3);
         held.current = { at: event.clientY, resizes, dragged: false };
         dragged.current = false;
       },
@@ -200,6 +202,7 @@ function Block({ block, place, day, start, help, ...editing }: BlockProps) {
       className="window"
       data-look={block.look}
       data-low={place.low ? true : undefined}
+      data-lanes={place.lanes > 1 ? place.lanes : undefined}
       data-size={height < NAME_PX ? "tiny" : undefined}
       aria-label={label}
       aria-describedby={help}

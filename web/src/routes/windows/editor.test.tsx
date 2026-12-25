@@ -137,7 +137,7 @@ it("opens a window to type its name and times, copy them to a day, and take a da
   fireEvent.click(card.getByRole("button", { name: "Saturday" }));
   await screen.findByRole("button", { name: "Work, Saturday, 09:00 to 17:15" });
 
-  fireEvent.change(card.getByLabelText("On"), { target: { value: "2026-12-31" } });
+  fireEvent.change(card.getByLabelText("Date"), { target: { value: "2026-12-31" } });
   fireEvent.click(card.getByRole("button", { name: "Add an exception" }));
   expect(await card.findByRole("button", { name: /^Remove the exception/ })).toBeInTheDocument();
   fireEvent.change(card.getByLabelText("Name"), { target: { value: "Office" } });

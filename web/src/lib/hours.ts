@@ -87,20 +87,6 @@ interface Placed<T> {
   place: Place;
 }
 
-function inLanes<T extends Range>(group: readonly T[]): Placed<T>[] {
-  const ends: number[] = [];
-  const lanes = group.map((item) => {
-    const found = ends.findIndex((end) => end <= item.from);
-    const lane = found === -1 ? ends.length : found;
-    ends[lane] = item.to;
-    return { item, lane };
-  });
-  return lanes.map(({ item, lane }) => ({
-    item,
-    place: { depth: 0, low: false, lane, lanes: ends.length },
-  }));
-}
-
 /** Those that overlap, one over the other, the longest underneath; null when a name would be hidden. */
 function nested<T extends Range>(group: readonly T[]): Placed<T>[] | null {
   const placed: Placed<T>[] = [];
@@ -117,6 +103,22 @@ function nested<T extends Range>(group: readonly T[]): Placed<T>[] | null {
   return placed;
 }
 
+/** In as few lanes side by side as leave every name readable: one, when they can all be one over the other. */
+function inLanes<T extends Range>(group: readonly T[]): Placed<T>[] {
+  const lanes: { items: T[]; placed: Placed<T>[] }[] = [];
+  for (const item of group) {
+    const found = lanes.find((lane) => {
+      const placed = nested([...lane.items, item]);
+      if (placed) Object.assign(lane, { items: [...lane.items, item], placed });
+      return placed !== null;
+    });
+    if (!found) lanes.push({ items: [item], placed: nested([item]) ?? [] });
+  }
+  return lanes.flatMap(({ placed }, lane) =>
+    placed.map(({ item, place }) => ({ item, place: { ...place, lane, lanes: lanes.length } })),
+  );
+}
+
 /** Each range of a day with its place, in the order given. */
 export function arrange<T extends Range>(ranges: readonly T[]): Placed<T>[] {
   const groups: T[][] = [];
@@ -128,7 +130,7 @@ export function arrange<T extends Range>(ranges: readonly T[]): Placed<T>[] {
     end = Math.max(end, item.to);
   }
   return groups
-    .flatMap((group) => nested(group) ?? inLanes(group))
+    .flatMap((group) => inLanes(group))
     .sort((a, b) => ranges.indexOf(a.item) - ranges.indexOf(b.item));
 }
 

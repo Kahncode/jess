@@ -110,10 +110,14 @@ select.field { font: inherit; color: var(--ink); width: 100%; }
 .window[data-look="dashed"] { border-style: dashed; background: none; }
 .window[data-low] { justify-content: flex-end; padding-bottom: 14px; }
 .window[data-size="tiny"] { padding-block: 0; font-size: 12px; line-height: 12px; }
+/* Side by side, a name and its times take more lines */
+.window[data-lanes] { font-size: 12px; line-height: 15px; padding-inline: 4px; overflow-wrap: anywhere; }
+.window[data-size="tiny"][data-lanes] { line-height: 11px; }
 .window[aria-expanded="true"] { box-shadow: inset 0 0 0 1px currentColor; }
 .window:focus-visible { outline-offset: -2px; }
 .window-name { overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 100%; }
 .window::after { content: ""; position: absolute; inset: auto 0 0; height: 10px; cursor: ns-resize; background: linear-gradient(currentColor, currentColor) center / 16px 2px no-repeat; opacity: 0.5; }
+.window[data-size="tiny"]::after { background: none; }
 
 /* A rule (jess.css, .j-rule): what it says, its value, how strict it is; its editor opens under it */
 .rule { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); min-height: 48px; }

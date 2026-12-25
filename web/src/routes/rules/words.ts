@@ -88,7 +88,7 @@ export function wordsOf(
     }
     case "limit_day": {
       const { starts, ends } = parameters;
-      if (!starts || !ends) return { says: "at most", value: `${most(parameters)} a day` };
+      if (!starts || !ends) return { says: "in a day, at most", value: most(parameters) };
       return {
         says: `${between(format, { starts, ends })}, at most`,
         value: most(parameters),

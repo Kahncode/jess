@@ -61,7 +61,7 @@ it("changes how full a day gets, apart from the other limits, and removes a rule
   open(jess);
 
   const day = await row("Planned in a day, at most");
-  fireEvent.click(day.getByRole("button", { name: "Change it: 6 h a day" }));
+  fireEvent.click(day.getByRole("button", { name: "Change it: 6 h" }));
   expect(day.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
   fireEvent.change(day.getByLabelText("Hours"), { target: { value: "25" } });
   fireEvent.click(day.getByRole("button", { name: "Save" }));
@@ -69,7 +69,7 @@ it("changes how full a day gets, apart from the other limits, and removes a rule
   fireEvent.change(day.getByLabelText("Hours"), { target: { value: "4" } });
   fireEvent.change(day.getByLabelText("Minutes"), { target: { value: "30" } });
   fireEvent.click(day.getByRole("button", { name: "Save" }));
-  expect(await day.findByRole("button", { name: "Change it: 4 h 30 a day" })).toBeInTheDocument();
+  expect(await day.findByRole("button", { name: "Change it: 4 h 30" })).toBeInTheDocument();
 
   const evenings = await row("18:00 to 00:00, at most");
   fireEvent.click(evenings.getByRole("button", { name: "Change it: 1 task" }));

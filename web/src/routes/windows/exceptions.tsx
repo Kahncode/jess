@@ -37,7 +37,7 @@ function AddException({ window, onChange }: { window: Window; onChange: (next: W
     <>
       <div className="flex flex-wrap items-end gap-3">
         <Field
-          label="On"
+          label="Date"
           type="date"
           value={on}
           onChange={(event) => {

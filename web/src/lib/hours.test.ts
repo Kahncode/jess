@@ -49,6 +49,14 @@ describe("ranges at the same time", () => {
     ]);
   });
 
+  it("keeps to two lanes when a third fits over one of them", () => {
+    expect(places([h(9, 18), h(9, 18), h(9, 11.5)])).toEqual([
+      { depth: 0, low: true, lane: 0, lanes: 2 },
+      { depth: 0, low: false, lane: 1, lanes: 2 },
+      { depth: 1, low: false, lane: 0, lanes: 2 },
+    ]);
+  });
+
   it("puts them side by side when one over the other would hide a name", () => {
     expect(places([h(9, 18), h(9, 18), h(18, 20)])).toEqual([
       { depth: 0, low: false, lane: 0, lanes: 2 },
