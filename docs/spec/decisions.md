@@ -196,7 +196,7 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 
 ## Building (19/12/26)
 
-**D52. Nobody uses Jess before a set point in the plan, and nothing is built to make it usable earlier.** Until first use, each part is built once, in its final form, with no stopgaps, no compatibility code and no data worth keeping.
+**D52. Nobody uses Jess before a set point in the plan, and nothing is built to make it usable earlier.** Until first use, each part is built once, in its final form, with no stopgaps, no compatibility code and no data worth keeping. **Extended to 1.0 by D104.**
 *Why:* the whole spec is already broken into milestones. Making each one usable on its own would add temporary behaviour that a later milestone has to remove, and worse code.
 *Rejected:* the owner living on their own instance from M1.
 *Became:* [AGENTS.md](../../AGENTS.md), Critical Rules, section 3, and [the plan](../plan/00-implementation-plan.md), First use.
@@ -467,6 +467,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Why:* Google's terms ([general](https://cloud.google.com/maps-platform/terms), 3.2.3; [service specific](https://cloud.google.com/maps-platform/terms/maps-service-terms), Places API; the [EEA's](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms), 15.4) let an ID be kept for good and a position for 30 days, and don't let names and addresses be saved. The EEA's [permitted uses](https://cloud.google.com/terms/maps-platform/eea-places-api-permitted-uses) include associating tasks with named places. Read on 25/12/26. As for D89, the ten minutes in memory aren't expressly allowed: they are there so that one screen or one replan doesn't ask twice. The ID is also right for longer: an event months away gets the address the place has then.
 *Rejected:* keeping all of it, which breaks the terms on the user's own key; keeping positions for 30 days, which is allowed but needs a clean-up job and saves few requests; asking you to name each place, one question more.
 *Became:* [tech §2.2, §3.7, §5.1].
+
+## Breaking things before 1.0 (25/12/26)
+
+**D104. Until 1.0, anything may break when it makes Jess better, stored data included.** (25/12/26) Extends D52, which stopped at first use. Migrations may be rewritten, data isn't converted, and no compatibility code is written. A change that loses data says so and is marked breaking. Security rules, backups and tests apply in full.
+*Why:* nobody uses Jess yet, and until 1.0 its only user is its owner. A better design now is worth more than what is stored.
+*Rejected:* keeping data and released migrations from first use on, as the plan said.
+*Became:* [AGENTS.md](../../AGENTS.md), Critical Rules, section 3, and [the plan](../plan/00-implementation-plan.md), First use.
 
 ---
 
