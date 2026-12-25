@@ -483,6 +483,10 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 
 ---
 
+## Before 1.0
+What the owner put off, and must be done before 1.0 is declared:
+- **Places from Google Maps follow Google's terms (D103):** for a place picked there, only Google's ID and the words you typed or chose yourself are kept for good. Its name, address and position are asked of Google again by that ID when they are shown or a trip is worked out, and a position is kept 30 days at most, home's too. The history of changes holds none of them. Check the terms again first, the EEA's too.
+
 ## Stretch (after M21; not built in this plan)
 - Codex bridge (same pattern as M21) [tech §4.3].
 - Discord channel [features §22].

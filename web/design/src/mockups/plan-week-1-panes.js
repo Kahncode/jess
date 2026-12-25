@@ -20,6 +20,8 @@ Plan.week = (() => {
     <div class="row" data-from="fixed"><button class="btn" data-pane-home>Undo the plan</button><button class="btn">Talk it over</button></div>
     ${section('What moved', `<div>${[['Slides, second pass', 'Wed 14:00', 'Thu 13:30'], ['Contoso quote', 'Thu 14:00', 'Thu 10:30'], ['Call the bank', 'Tue 16:00', 'Tue 14:30']].map(([n, was, now]) => `<div class="p-line"><span class="grow">${n}</span><span class="small num"><s class="muted">${was}</s> ${now}</span></div>`).join('')}</div>`)}${leftList()}`;
   const nothing = () => `<div><h2 class="p-panetitle">Nothing is planned yet</h2><p class="muted">Your appointments are here. 14 tasks are waiting for a time.</p></div><div class="row" data-from="fixed"><button class="btn primary" data-replan>Plan my week</button></div><p class="small muted">Pick your <button class="d-link" data-tabto="No objectives yet">objectives</button> first, and I plan them before the rest.</p>`;
+  /** On a phone, above the day: your appointments stay in sight. Objectives are a tab away. */
+  const fresh = () => `<div class="row" data-from="fixed"><p class="grow"><b>Nothing is planned yet</b><br><span class="small muted">14 tasks are waiting for a time.</span></p><button class="btn primary" data-replan>Plan my week</button></div>`;
 
   /* Travel: the mode is yours to change for one trip. */
   const MODES = [['Bike', '15 min, and 5 to park'], ['Public transport', '25 min, leaves 12:05'], ['Taxi', '10 min, and 10 to be picked up'], ['On foot', '45 min']];
@@ -38,5 +40,5 @@ Plan.week = (() => {
     else return false;
     return true;
   }
-  return { replanned, nothing, travel, leftButton, leftOne, click };
+  return { replanned, nothing, fresh, travel, leftButton, leftOne, click };
 })();

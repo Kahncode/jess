@@ -461,6 +461,13 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 
 **D102. A message sent during a reply steers it.** (25/12/26) Jess reads it between two tool calls, as agent tools do; there is no separate steer control, and Stop interrupts. Rejected: holding it until the reply ends.
 
+## Places from Google Maps (25/12/26)
+
+**D103. Places picked from Google Maps are kept as they are until before 1.0.** (25/12/26) A place you pick keeps its name, address, position and Google's ID, with no expiry. Before 1.0 it follows Google's terms ([plan](../plan/00-implementation-plan.md), Before 1.0).
+*Why:* the terms ([general](https://cloud.google.com/maps-platform/terms), 3.2.3; [service specific](https://cloud.google.com/maps-platform/terms/maps-service-terms), Places API; read on 25/12/26) let a place's ID be kept for good and its position for 30 days, and don't let names and addresses be saved. Each user has their own key, so what a breach risks is that user's key. Until others install Jess, that is the owner alone, who accepts it.
+*Rejected:* only making positions expire now, which leaves the names and addresses.
+*Became:* [plan, Before 1.0].
+
 ---
 
 ## Visual direction (06–13/12/26)
