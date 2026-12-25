@@ -58,9 +58,13 @@ class Distilled(BaseModel):
     summary: Text
 
 
-def to_leave_out(rows: Sequence[tuple[UUID, list[Any]]], context_tokens: int) -> list[tuple[UUID, list[Any]]]:
-    """The turns to compact: none while the chat is short, else all but the last that take a quarter of the room."""
-    room = min(_MOST_BYTES, context_tokens * _BYTES_A_TOKEN // 2)
+def to_leave_out(rows: Sequence[tuple[UUID, list[Any]]], context_tokens: int | None) -> list[tuple[UUID, list[Any]]]:
+    """
+    The turns to compact: none while the chat is short, else all but the last that take a quarter of the room.
+
+    `context_tokens`: None when the model's isn't known, as one no longer listed.
+    """
+    room = _MOST_BYTES if context_tokens is None else min(_MOST_BYTES, context_tokens * _BYTES_A_TOKEN // 2)
     sizes = [len(json.dumps(steps).encode()) for _, steps in rows]
     if sum(sizes) <= room:
         return []

@@ -113,6 +113,24 @@ async def test_a_turn_cut_with_its_process_keeps_what_it_said_and_the_next_answe
     assert "Hello" in "\n".join(words_of(each) for each in desk.asked()["messages"])
 
 
+async def test_a_turn_that_cant_take_its_lease_leaves_the_chat_free_for_the_next(
+    desk: ChatDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        msg = "no connection"
+        raise OSError(msg)
+
+    with monkeypatch.context() as patched:
+        patched.setattr("jess.chat.turns.hold", broken)
+        chat = await desk.talk("Hello")
+    assert (chat["replying"], chat["messages"][-1]["ended"]) == (None, "interrupted")
+
+    desk.outside.answers = [says("Here I am")]
+    chat = await desk.talk("Are you there?", chat["id"])
+    assert chat["messages"][-1]["text"] == "Here I am"
+    assert "Hello" in "\n".join(words_of(each) for each in desk.asked()["messages"])
+
+
 async def test_a_long_chat_is_compacted_once_what_it_said_is_in_the_items(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path
 ) -> None:

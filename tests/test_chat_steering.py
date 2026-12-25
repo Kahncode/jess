@@ -151,7 +151,9 @@ async def test_a_pasted_key_is_in_no_table_no_log_and_no_request(
     desk: ChatDesk, migrated_database: ScratchDatabase, capfd: pytest.CaptureFixture[str]
 ) -> None:
     text = f"Use {KEY} for this"
-    sent = await desk.say(text)
+    guide = {"id": KEY, "name": f"Guide {KEY}", "steps": [f"Paste {KEY}"], "step": 1, "last_test": f"{KEY} refused"}
+    await desk.write("POST", "/chats", {"guide": guide})
+    sent = await desk.say(text, guide=guide)
     await desk.replied()
 
     (found,) = sent["keys"]

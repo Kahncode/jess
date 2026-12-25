@@ -43,7 +43,7 @@ class GuideContext(BaseModel):
     last_test: Line | None = None
 
     def without_keys(self) -> GuideContext:
-        clean = {"steps": [_clean(each) for each in self.steps]}
+        clean = {"id": _clean(self.id), "name": _clean(self.name), "steps": [_clean(each) for each in self.steps]}
         return self.model_copy(update=clean | {"last_test": self.last_test and _clean(self.last_test)})
 
 
@@ -110,9 +110,10 @@ async def create_chat(session: AsyncSession, new: NewChat) -> Sent:
     if new.model is not None:
         await price_of(session, new.model)
     items = [await get_item(session, item_id) for item_id in new.item_ids]
-    title = checked.text if checked else items[0].title if items else new.guide.name if new.guide else "New chat"
-    guide = None if new.guide is None else new.guide.without_keys().model_dump(mode="json")
-    chat = Chat(user_id=await require_user(session), title=_title(title), model=new.model, guide=guide)
+    guide = None if new.guide is None else new.guide.without_keys()
+    title = checked.text if checked else items[0].title if items else guide.name if guide else "New chat"
+    kept = None if guide is None else guide.model_dump(mode="json")
+    chat = Chat(user_id=await require_user(session), title=_title(title), model=new.model, guide=kept)
     chat.id = uuid7()
     session.add(chat)
     await session.flush()

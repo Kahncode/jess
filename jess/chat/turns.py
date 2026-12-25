@@ -150,6 +150,9 @@ class Turns:
         except CommandError as error:
             # Its chat was deleted meanwhile
             get_logger().info("A turn ended with its chat", run=str(run_id), error=error.code)
+        except Exception:  # noqa: BLE001 - it never started, or its end could not be written: the chat must not wait
+            get_logger().exception("A turn could not be run", run=str(run_id))
+            following = await self._leave(work, run_id)
         finally:
             self._tasks.pop(run_id, None)
             self._woken.pop(run_id, None)
@@ -183,4 +186,7 @@ class Turns:
         except (JessIsUpdatingError, CommandError) as error:
             # Told when the API starts again, or its chat is gone
             get_logger().warning("A cut turn is not closed yet", run=str(run_id), error=type(error).__name__)
+            return None
+        except Exception:  # noqa: BLE001 - the database can't be reached: told when the API starts again
+            get_logger().exception("A cut turn could not be closed", run=str(run_id))
             return None

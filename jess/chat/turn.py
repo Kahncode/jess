@@ -109,12 +109,12 @@ class Turn(Watcher):
             results = ended.results(await self._wait(ended.decision_id))
             ended = await loop.run(None, loop.messages, results)
 
-    async def _model(self) -> tuple[Chat, Model, int]:
+    async def _model(self) -> tuple[Chat, Model, int | None]:
         async with self._transaction() as session:
             chat = await lock_chat(session, self.chat_id)
             name = chat.model or await model_for(session, Role.CHAT)
             known = select(ModelPrice.context_tokens).where(ModelPrice.model == name)
-            context_tokens = (await session.execute(known)).scalar_one_or_none() or 0
+            context_tokens = (await session.execute(known)).scalar_one_or_none()
         return chat, await self._call(Role.CHAT, chat.model), context_tokens
 
     async def _call(self, role: Role, name: str | None = None) -> Model:
@@ -124,7 +124,7 @@ class Turn(Watcher):
         purpose = Purpose(role, item_id=self.held.item_id, run_id=self.held.id)
         return await calls.model(user_id, purpose, turn=TypedTurn(), name=name)
 
-    async def _compact(self, chat: Chat, model: Model, context_tokens: int) -> None:
+    async def _compact(self, chat: Chat, model: Model, context_tokens: int | None) -> None:
         async with self._transaction() as session:
             left_out = to_leave_out(await turns_said(session, chat.id), context_tokens)
             name = await assistant_name(session, self.data)
