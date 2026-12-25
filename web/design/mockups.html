@@ -2682,7 +2682,7 @@ const Plan = (() => {
     ...base(),
     'Car inspection': {
       kind: 'task', parent: 'Personal', state: ['soon', 'Late since Mon 14/12. Still needed'], owner: 'You', repeats: 'Every 2 years',
-      facts: [['Repeats', 'Every 2 years, from 14/12/24'], ['If missed', 'Still needed'], ['Takes', '1 h'], ['Where', 'Inspection centre, Rue Haute']],
+      facts: [['Repeats', 'Every 2 years, from 14/12/24'], ['If missed', 'Still needed'], ['Takes', '1 h'], ['Where', 'Inspection centre, Rue Haute <span class="small muted">Google Maps</span>']],
       times: [['Mon 14/12/26', 'Late. It stays until you do it', true], ['14/12/28', 'The next one, on its own date', true], ['14/12/24', 'Done on 20/12/24']],
       jess: { next: [['Today, 18:00', 'Remind you, with the centre\'s hours']] },
       log: [['You', 'Mon 14/12', 'Booked for Saturday, they had nothing sooner.']],
@@ -3216,6 +3216,8 @@ Plan.week = (() => {
     <div class="row" data-from="fixed"><button class="btn" data-pane-home>Undo the plan</button><button class="btn">Talk it over</button></div>
     ${section('What moved', `<div>${[['Slides, second pass', 'Wed 14:00', 'Thu 13:30'], ['Contoso quote', 'Thu 14:00', 'Thu 10:30'], ['Call the bank', 'Tue 16:00', 'Tue 14:30']].map(([n, was, now]) => `<div class="p-line"><span class="grow">${n}</span><span class="small num"><s class="muted">${was}</s> ${now}</span></div>`).join('')}</div>`)}${leftList()}`;
   const nothing = () => `<div><h2 class="p-panetitle">Nothing is planned yet</h2><p class="muted">Your appointments are here. 14 tasks are waiting for a time.</p></div><div class="row" data-from="fixed"><button class="btn primary" data-replan>Plan my week</button></div><p class="small muted">Pick your <button class="d-link" data-tabto="No objectives yet">objectives</button> first, and I plan them before the rest.</p>`;
+  /** On a phone, above the day: your appointments stay in sight. Objectives are a tab away. */
+  const fresh = () => `<div class="row" data-from="fixed"><p class="grow"><b>Nothing is planned yet</b><br><span class="small muted">14 tasks are waiting for a time.</span></p><button class="btn primary" data-replan>Plan my week</button></div>`;
 
   /* Travel: the mode is yours to change for one trip. */
   const MODES = [['Bike', '15 min, and 5 to park'], ['Public transport', '25 min, leaves 12:05'], ['Taxi', '10 min, and 10 to be picked up'], ['On foot', '45 min']];
@@ -3234,7 +3236,7 @@ Plan.week = (() => {
     else return false;
     return true;
   }
-  return { replanned, nothing, travel, leftButton, leftOne, click };
+  return { replanned, nothing, fresh, travel, leftButton, leftOne, click };
 })();
 </script>
 <script>
@@ -3342,11 +3344,12 @@ Plan.week = (() => {
   }
   function phone(state) {
     const days = daysFor(state), i = { 'A block open': 2, Conflict: 2, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'A block you moved', 'Travel'].includes(state);
-    if (PANES[state]) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
+    const fresh = state === 'Nothing planned';
+    if (PANES[state] && !fresh) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
     if (state === 'An objective open') return `<button class="p-crumb small" data-tabto="Objectives">${icon('left')}Objectives</button><div class="p-main" data-detail>${Plan.objectives.pane(Plan.objectives.STATES[state])}</div>`;
     if (isList(state)) return `<div class="p-titlebar"><h1 class="grow">${/next/.test(state) ? 'Next week' : 'This week'}</h1></div>${tabs(state)}<div class="col" data-phonelist>${Plan.objectives.body(state, true)}</div>`;
     const strip = days.map((x, n) => `<button aria-pressed="${n === i}" aria-label="${x.day} ${x.date}"><span>${x.day[0]}</span><b class="num">${x.date}</b><i class="${x.off ? 'off-mark' : x.trip ? 'trip-mark' : ''}"></i></button>`).join('');
-    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div><div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
+    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div>${fresh ? Plan.week.fresh() : ''}<div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
   }
 
   function ready(root, state) {
