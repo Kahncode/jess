@@ -31,7 +31,7 @@ How long it takes to go from one place to another, and which way you would go ([
 
 Places tasks in time ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D83 to D86, D91](../spec/decisions.md)): `jess/solver/`, on OR-Tools CP-SAT. Nothing calls it yet: reading the tasks and calendars and writing the blocks come next.
 
-- **To plan:** `solve(week) -> Plan` of `jess.solver`, a pure function. import-linter keeps the database, the API, the commands and the providers out of the package. It takes a few seconds of processor time, so async code calls it in a thread.
+- **To plan:** `solve(week) -> Plan` of `jess.solver`, a pure function. import-linter keeps every other module of Jess out of the package ([backend guide](../guides/backend.md)). It takes a few seconds of processor time, so async code calls it in a thread.
 - **What goes in** (`types.py`): the period and now; the tasks, each with what is left to do, its due date, priority, objective, what it waits for and the spans it is allowed; taken time, which counts as work when it is a meeting; the pinned blocks; the current plan; the rules; and the exceptions you allowed, each one rule for one task.
 - **A task's `minutes`** include its pinned blocks still to come and the tasks under it (`part_of`): the solver takes both off and places the rest (`work.py`). A pinned task that can't be split and has none under it has nothing left to place: its block's length is the one you want.
 - **Times are moments.** Whoever calls turns local hours into spans with `jess.commands.scheduling.spans`, over clock changes; the solver knows no time zone. `spans_of` joins days that touch: a daily limit needs one span for each day, or it is one limit for all of them.

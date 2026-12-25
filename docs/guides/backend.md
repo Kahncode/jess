@@ -12,7 +12,7 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 | `jess_backups/` | The `backups` container (tech §2.8): the database's nightly full backup with wal-g, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 | `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault, secure fields, the broker, the sign-ins to Google accounts, the backups' copy to your bucket, the heartbeat's pings and their service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 
-import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` (`secrets`, later `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`.
+import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` (`secrets`, later `brain`…) gets its own top-level folder, and its own contract that it never imports `jess`. The solver's contract lists what it may not import by name, so whoever adds a module directly under `jess/` adds it there.
 
 The API and the worker are two processes of one image (`jess/Dockerfile`), started by `python -m jess`:
 
