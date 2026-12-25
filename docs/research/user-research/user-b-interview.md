@@ -187,7 +187,7 @@ Compared with the spec on 25/12/26. This is evidence, not a decision: nothing he
 **What the spec doesn't cover, or doesn't settle:**
 
 - **WhatsApp and LinkedIn**, read and written. A must-have for User B, whose current setup does both. The spec rules out unofficial WhatsApp clients [features §22].
-- **Sending without asking when outside content started it.** User B wants an invitation sent as soon as a meeting is agreed. Features §18 says every effect that follows outside content asks; tech §1.5 gives threads that send silently as an example.
+- **Sending without asking when outside content started it.** User B wants an invitation sent as soon as a meeting is agreed. Features §18 says every effect that follows outside content asks; tech §1.5 gives threads that send silently as an example. Settled since by D117 and D120.
 - **The preparation done before the question**, such as the invoice found and its amount checked, then "now or later?".
 - **The next step of a project**, shown and not only its progress, and a project that has none.
 - **A weekly review that was skipped.** Replanning is always possible; nothing brings the review back.

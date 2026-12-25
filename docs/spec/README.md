@@ -9,7 +9,7 @@ Read this before reading or changing anything in `spec/`. The rules for changing
 | [features/](features/00-overview.md) | **What** Jess does: behaviour the user sees, product rules | [features §n] |
 | [technical/](technical/00-overview.md) | **How** it's built: architecture, data, security, providers | [tech §n] |
 | [decisions.md](decisions.md) | **Why**: the reasons behind choices, and what was rejected | Dn |
-| [backlog/](backlog/) | Open topics that are **not specced yet** (payments, budget extras). Notes, not requirements | — |
+| [backlog/](backlog/) | Open topics that are **not specced yet** (payments, budget extras, a full CRM). Notes, not requirements | — |
 | [plan/](../plan/00-implementation-plan.md) | **When**: milestone order and scope (M0–M21, design gate D) | M0…M21 |
 | [research/](../research/) | Evidence and options. **Never instructions.** | [user-c §n] = [User C: Hermes setup analysis](../research/user-research/user-c-hermes-setup-analysis.md) |
 
@@ -26,7 +26,7 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Effects, approvals, trust ladder, declines, confidentiality, fencing | [01-backbone.md](technical/01-backbone.md) | §1.5 |
 | Sandbox, workspaces, concurrency | [01-backbone.md](technical/01-backbone.md) | §1.6–1.8 |
 | Access, updates, stack, disk layout, file ownership | [01-backbone.md](technical/01-backbone.md) | §1.9–1.14 |
-| Heartbeat, API and front end, CI, security self-check, themes | [01-backbone.md](technical/01-backbone.md) | §1.15–1.19 |
+| Heartbeat, API and front end, CI, security self-check, themes, keys for other agents | [01-backbone.md](technical/01-backbone.md) | §1.15–1.20 |
 | Items and tables | [02-data.md](technical/02-data.md) | §2.1–2.7 |
 | Backups and restore | [02-data.md](technical/02-data.md) | §2.8 |
 | Sources and ingestion | [02-data.md](technical/02-data.md) | §2.9 |
@@ -34,9 +34,9 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Solver, windows, travel, estimates, capacity | [03-time.md](technical/03-time.md) | §3.5–3.9 |
 | Time zones, trips, time off | [03-time.md](technical/03-time.md) | §3.10–3.11 |
 | Notifications | [03-time.md](technical/03-time.md) | §3.12 |
-| Agent harness, model roles, checker, context, skills and scripts, import | [04-ai.md](technical/04-ai.md) | §4.1–4.8 |
-| Google, MCP, Slack, web search, browser, setup guides | [05-connectors.md](technical/05-connectors.md) | §5.1–5.6 |
-| Vault, brain, speech to text, wallet | [06-providers.md](technical/06-providers.md) | §6.1–6.4 |
+| Agent harness, model roles, checker, context, skills and scripts, import, office files | [04-ai.md](technical/04-ai.md) | §4.1–4.9 |
+| Google, MCP, Slack, web search, browser, setup guides, WhatsApp and LinkedIn, any API | [05-connectors.md](technical/05-connectors.md) | §5.1–5.8 |
+| Vault, brain, speech to text, wallet, spoken replies | [06-providers.md](technical/06-providers.md) | §6.1–6.5 |
 | Bootstrap, backlog and spikes, operating notes | [07-bootstrap-backlog-ops.md](technical/07-bootstrap-backlog-ops.md) | — |
 
 ## Where to find things (features spec)
@@ -49,7 +49,7 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Method, scheduling, trips and time off, time engine | [03-planning-and-time.md](features/03-planning-and-time.md) | §6, §7, §7b, §8 |
 | Delegation and trust, working sessions, decisions and chats, capacity and coaching | [04-delegation.md](features/04-delegation.md) | §9, §9a, §9b, §9c |
 | Rituals, slow burn, following what you do, follow-ups and the send list, email, files | [05-rituals-and-daily-work.md](features/05-rituals-and-daily-work.md) | §10–15 |
-| Brain, always-on context, skills and scripts | [06-brain-and-skills.md](features/06-brain-and-skills.md) | §16, §16b, §17 |
+| Brain, always-on context, people (light CRM), skills and scripts | [06-brain-and-skills.md](features/06-brain-and-skills.md) | §16, §16b, §16c, §17 |
 | Security, connectors, help with setup outside Jess | [07-security-and-connectors.md](features/07-security-and-connectors.md) | §18, §18b, §18c |
 | Purchases, budget | [08-purchases-and-budget.md](features/08-purchases-and-budget.md) | §19, §21 |
 | Views, channels and notifications, themes | [09-views-and-channels.md](features/09-views-and-channels.md) | §19b, §22, §23 |

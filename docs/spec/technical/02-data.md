@@ -18,11 +18,14 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 
 **Hierarchy:** at most one parent per item, so *contains* forms a tree and progress rolls up simply. Anything cross-cutting uses *serves*. Links work across spaces; *contains* doesn't: an item always has its parent's space, and moving it to another space moves everything under it.
 
+**Next step** [features §3]: a query over an item's open descendants with no open child, leaving out what is blocked or waiting; earliest block, then priority, then order. Worked out when read, never stored.
+
 **Side tables:**
 
 | Table | Holds |
 |---|---|
 | `item_links` | `blocks` and `serves` between items (many-to-many) |
+| `agent_notes` | another agent at work on an item: the key, a link, when it lapses (§1.20) |
 | `waiting_on` | who, what, nudge date. An item has an open one exactly while its status is waiting; `owner` is never changed by it |
 | `measures`, `measure_readings` | KPI, target, method; history of values |
 | `labels`, `item_labels` | life areas. A label is in use, suggested or declined; its name is unique per user, ignoring case |
@@ -39,6 +42,8 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
 
 An item can have **many blocks** (splittable and multi-session work), unlike Hermes's one row = one slot [user-c §3.7].
+
+**People** (D128) [features §16c]: `people` and `organisations` hold what code acts on: name, addresses and handles per channel (each `confirmed` or `claimed`, with its source, §1.5), the brain page, the keep-in-touch rhythm. `contacts_made` has one row per exchange (person, channel, when, direction, link to the thread, event or source); last contact is its latest row. Prose stays in the brain page.
 
 ### 2.3 Calendar mirror and combined busy time
 - `calendar_events`: a rolling local copy of all your Google calendars, from every account: 30 days back to 12 months ahead (D68), kept current with sync tokens (incremental, so cheap). A full read each night moves the range forward; one also follows when Google refuses a sync token. A sign-in that ends keeps its rows; removing the account deletes them (§5.1).

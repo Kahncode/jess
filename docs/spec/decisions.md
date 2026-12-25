@@ -559,6 +559,55 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* saved tests before each change of a role's model; a nightly run.
 *Became:* tech §1.17, §4.3, §4.4.
 
+## From user B's interview (25/12/26)
+
+Evidence: [user B's interview](../research/user-research/user-b-interview.md).
+
+**D123. Anything with tasks inside shows its next step, and a task can have some.** (25/12/26) Code picks the step. A task with steps stays a task.
+*Rejected:* turning a task into a project as soon as it has a list; a model choosing the next step.
+*Became:* [features §3], [tech §2.2].
+
+**D124. Taking work has its own trust level, per kind.** (25/12/26) The question is whether Jess may take that work, not whether it may do it. Once taken, it is prepared at once, up to the first effect.
+*Why:* preparing first and asking once is what makes an assistant proactive.
+*Rejected:* a yes for each task found; preparing everything found, which spends the budget on noise.
+*Became:* [features §9].
+
+**D125. A weekly review stays in the Inbox until done or skipped.** (25/12/26) It plans the week, so missing it quietly costs more than a reminder.
+*Rejected:* booking another slot by itself.
+*Became:* [features §10].
+
+**D126. Office files are made by code in the sandbox, with no tool of their own.** (25/12/26) The model writes the code; LibreOffice is there to look at the result. Claude's own document skills work this way.
+*Rejected:* a tool per file type; leaving documents to desktop agents.
+*Became:* [features §15], [tech §1.6, §4.9].
+
+**D127. Code guarantees a file's versions, not what a model changes in it.** (25/12/26) Every version is kept, a save over an unread version is refused, and what changed is listed.
+*Became:* [features §15], [tech §4.9].
+
+**D128. Jess is a light CRM now, and may become a full one.** (25/12/26) People, history, last contact, keep in touch. Pipelines and teams wait, probably until after 1.0.
+*Became:* [features §16c], [tech §2.2], [crm-notes.md](backlog/crm-notes.md).
+
+**D129. Any service can be added by its MCP server, or by its API description and a key.** (25/12/26) Jess doesn't try to ship a connector for everything.
+*Why:* the list has no end, and users need services nobody planned for.
+*Rejected:* a script holding the connection, whose writes would go round the trust ladder.
+*Became:* [features §18b], [tech §5.8].
+
+**D130. Other agents reach Jess's items with a key each, by API or MCP.** (25/12/26) They read, add and update; they never approve.
+*Why:* people work in several agents, and Jess can only keep track of what it can see.
+*Became:* [features §18b], [tech §1.20].
+
+**D131. WhatsApp and LinkedIn are connected, by a bridge or Unipile, as you choose.** (25/12/26) Supersedes "no unofficial WhatsApp clients" in D12.
+*Why:* for many people that is where the messages are. The account is theirs, so is the risk, once stated plainly.
+*Rejected:* drafts only, opened in WhatsApp, which stays for those with no connection; a single provider for everyone.
+*Became:* [features §22], [tech §5.7].
+
+**D132. Jess speaks: replies read aloud, then live conversation.** (25/12/26) A voice never approves anything.
+*Became:* [features §22], [tech §6.5].
+
+**D133. Jess checks that an address fits the person, and warns in large when it doesn't.** (25/12/26) Against the addresses you confirmed, or, with none, from the name, the domain and its age. A large warning always asks, over any "don't ask again". Amends D121: for an address you haven't confirmed, a model also looks when a card is shown, since what it finds is the card's warning.
+*Why:* a wrong or imitated address is the likeliest way for a message or a payment to reach the wrong person, and an ordinary card is easy to approve without reading the address.
+*Rejected:* leaving it to a model alone, since comparing addresses is exact work and a model can be misled; a large warning for every new address, which would soon be ignored.
+*Became:* [features §18], [tech §1.5, §4.4], [DESIGN.md](../design/DESIGN.md).
+
 ---
 
 ## Visual direction (06–13/12/26)

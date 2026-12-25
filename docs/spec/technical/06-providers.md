@@ -59,3 +59,8 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **v1 provider: manual.** Jess prepares the cart and the purchase mandate; you pay. The wallet interface stays as specced [features §19].
 - **Payment spike, when purchases become a priority:** which virtual-card issuer or agent payment program an individual in Spain can actually use. Card-network agent programs (e.g. Mastercard Agent Pay, Visa Intelligent Commerce) are rolling out in Europe but go through certified agent platforms; virtual cards issued to agents exist (e.g. AgentCard on Mastercard) but availability for individuals is unconfirmed.
 - Card numbers live only in the vault and are typed into checkout forms by the doer, never seen by the model. Checkouts prefer the local browser, since with a cloud browser the card passes through the provider.
+
+### 6.5 Speech from text, and live conversation
+- **Reading aloud** (D132) [features §22]: a model role, `text_to_speech`, with the same rules as `speech_to_text` (§6.3): zero data retention, costs in the ledger. Audio is made when you press play, streamed, and not kept. A briefing's audio can be made in advance, as a setting.
+- **Live conversation:** speech to text, the chat's own turn and speech from text, one after the other, so that tools, grants and limits are those of the chat (§1.3). You can interrupt it. A card that needs approval is read out and waits for a tap; a voice never approves.
+- **Spike before it is built:** the delay before Jess answers, on a computer and a phone, and a web app's microphone with the screen locked. A single speech-to-speech model is considered only if the chain is too slow and its tools can go through Jess's harness.
