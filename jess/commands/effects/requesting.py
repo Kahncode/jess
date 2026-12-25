@@ -12,9 +12,10 @@ from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.raising import expire_due
 from jess.commands.decisions.views import DecisionView
 from jess.commands.effects.actions import Effect, EffectRef, TargetState
-from jess.commands.effects.approving import ask
+from jess.commands.effects.approving import ask, matter_of
 from jess.commands.effects.deciding import Wanted, asker_of, decide, is_declined, rules_of, warning_of
 from jess.commands.effects.journal import begin
 from jess.commands.layer import Command, CommandError, Done
@@ -57,6 +58,8 @@ class RequestEffect(Command[Requested]):
         await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
         if already := await _already(session, wanted):
             return Done("Asked for already", Requested.model_validate({"already": already}))
+        # One left unanswered is a no, also before its job marks it
+        await expire_due(session, matter_of(wanted))
         rules = await rules_of(session)
         declined = await is_declined(session, wanted)
         verdict = decide(claim, declared.connection, list(rules.values()), declined=declined)
@@ -84,14 +87,25 @@ class RequestEffect(Command[Requested]):
 
 async def _already(session: AsyncSession, wanted: Wanted) -> str | None:
     """
-    How the very same effect stands, when it isn't to be made again: this run made it, or it is under way, or nobody knows whether it was.
+    How the same effect stands, when it isn't to be made again, whatever its target's version, which it changes itself.
 
-    Another run may make it again once it is done, as a routine does each week.
+    It is under way, nobody knows whether it was made, or it is the last thing this run did to its target. Another run may make it again once it is done, as a
+    routine does each week.
     """
-    query = select(EffectRow.state, EffectRow.run_id).where(EffectRow.digest == wanted.claim.digest)
-    for state, run_id in (await session.execute(query)).all():
-        if state in {"waiting", "running", "uncertain"} or (
-            state == "done" and run_id and run_id == wanted.asker.run_id
-        ):
-            return state
-    return None
+    on_target = select(EffectRow).where(
+        EffectRow.connection == wanted.declared.connection, EffectRow.target == wanted.claim.target
+    )
+    ref = EffectRef.of(wanted.effect)
+    same = EffectRow.action == ref.action, EffectRow.arguments == ref.arguments
+    going = on_target.where(*same, EffectRow.state.in_(("waiting", "running", "uncertain")))
+    if (row := (await session.execute(going.limit(1))).scalar_one_or_none()) is not None:
+        return row.state
+    if wanted.asker.run_id is None:
+        return None
+    mine = on_target.where(EffectRow.run_id == wanted.asker.run_id, EffectRow.state == "done")
+    done = (await session.execute(mine.order_by(EffectRow.id.desc()))).scalars().all()
+    # With no version to tell them apart, the very same is never made twice in one run
+    again = any(row.digest == wanted.claim.digest for row in done) or (
+        bool(done) and (done[0].action, done[0].arguments) == (ref.action, ref.arguments)
+    )
+    return "done" if again else None

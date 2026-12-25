@@ -161,7 +161,7 @@ class RemoveSpace(Command[None]):
 
     Every table that holds a space's rows refers to it. `move_to_space_id` moves every item in it, finished and
     dropped ones included, and its connected accounts to that space first. Its scheduling rules, what you
-    allowed Jess to do there and its cost limit are removed with it.
+    allowed Jess to do there and its cost limit are removed with it, and what Jess asks to do there is closed.
     """
 
     command = "spaces.remove"
@@ -186,10 +186,13 @@ class RemoveSpace(Command[None]):
         return await self._remove(session, name, f', after moving everything in it to "{target}"')
 
     async def _remove(self, session: AsyncSession, name: str, after: str) -> Done[None]:
+        from jess.commands.effects.approving import close_cards_of  # noqa: PLC0415 - the effects import spaces
+
         # Its own scheduling rules go with it: the space its things moved to has its own
         rules = select(SchedulingRule.id).where(SchedulingRule.space_id == self.space_id)
         await session.execute(delete(RuleWindow).where(RuleWindow.rule_id.in_(rules)))
         await session.execute(delete(SchedulingRule).where(SchedulingRule.space_id == self.space_id))
+        await close_cards_of(session, self.space_id)
         # What you allowed there isn't allowed where its things go
         await session.execute(delete(TrustRuleRow).where(TrustRuleRow.space_id == self.space_id))
         # So does its limit; what was spent there stays in the ledger

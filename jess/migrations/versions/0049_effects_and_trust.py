@@ -163,7 +163,7 @@ def _journal() -> None:
         unique=True,
         postgresql_where=sa.text("state NOT IN ('failed', 'asked_again')"),
     )
-    op.create_index("ix_effects_digest", "effects", ["digest"])
+    op.create_index("ix_effects_target", "effects", ["user_id", "connection", "target"])
     op.create_index("ix_effects_run_id", "effects", ["run_id"])
     op.create_index("ix_effects_decision_id", "effects", ["decision_id"])
     op.create_index(

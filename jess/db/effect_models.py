@@ -131,7 +131,7 @@ class EffectRow(Base):
             postgresql_where=text("state NOT IN ('failed', 'asked_again')"),
         ),
         UniqueConstraint("grant_id"),
-        Index("ix_effects_digest", "digest"),
+        Index("ix_effects_target", "user_id", "connection", "target"),
         Index("ix_effects_run_id", "run_id"),
         Index("ix_effects_decision_id", "decision_id"),
         Index("ix_effects_going", "state", postgresql_where=text("state IN ('waiting', 'running')")),

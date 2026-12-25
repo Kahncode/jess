@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from uuid import UUID
 
@@ -14,6 +15,7 @@ from jess.commands.decisions.answering import AnswerDecision, DismissDecision
 from jess.commands.decisions.templates import ApproveAnswer, ConfirmAnswer
 from jess.commands.decisions.views import InvalidAnswerError, database_now
 from jess.commands.effects import deciding
+from jess.commands.effects.doing import make_approved
 from jess.commands.effects.journal import StartEffect
 from jess.commands.effects.requesting import DeclinedError
 from jess.commands.effects.trust import SetTrustRule
@@ -22,7 +24,7 @@ from jess.commands.undo import ChangedSinceError
 from jess.db.database import Database
 from jess.jobs import Work
 from shared.effect_contract import Level
-from tests.effect_desk import EffectDesk, PayThing, RenameThing, effect_desk
+from tests.effect_desk import EffectDesk, PayThing, RenameThing, Things, effect_desk
 
 MARTA, ANNA = "marta@example.com", "anna@example.com"
 WORDS = "no answer"
@@ -42,20 +44,23 @@ async def allow(desk: EffectDesk, recipient: str | None = None, level: Level = L
 
 
 async def test_what_you_ask_for_in_a_chat_and_can_undo_is_done_at_once_and_only_once(desk: EffectDesk) -> None:
-    desk.things.instead = lambda: httpx2.Response(200)  # its version stays, so the second is the very same
     async with desk.run("chat") as held:
         first = await desk.want(held, desk.move())
-        again = await desk.want(held, desk.move())
+        again = await desk.want(held, desk.move())  # though the first changed the thing's version
 
         assert (first.state, again.state, desk.things.moves) == ("done", "done", ["Thursday"])
         (row,) = await desk.effects()
-        assert (row.state, row.allowed_by, row.run_id, row.fence_token) == (
-            "done",
-            "message",
-            held.id,
-            held.fence.token,
-        )
+        assert (row.state, row.allowed_by) == ("done", "message")
+        assert (row.run_id, row.fence_token) == (held.id, held.fence.token)
         assert row.message_id is not None
+
+
+async def test_one_run_may_move_a_thing_there_and_back(desk: EffectDesk) -> None:
+    async with desk.run("chat") as held:
+        for to in ("Thursday", "Friday", "Thursday"):
+            assert (await desk.want(held, desk.move(to=to))).state == "done"
+
+    assert desk.things.moves == ["Thursday", "Friday", "Thursday"]
 
 
 async def test_a_yes_waits_ten_seconds_then_is_carried_out_once(desk: EffectDesk) -> None:
@@ -86,8 +91,6 @@ async def test_a_yes_waits_ten_seconds_then_is_carried_out_once(desk: EffectDesk
 
 
 async def test_undo_within_ten_seconds_stops_it_and_asks_again(desk: EffectDesk) -> None:
-    from jess.commands.effects.doing import make_approved  # noqa: PLC0415
-
     done = await desk.answer(await desk.asked(desk.move(guests=(MARTA,))), dont_ask_again=True)
     (row,) = await desk.effects()
 
@@ -164,21 +167,30 @@ async def test_a_yes_that_waited_while_jess_was_down_is_queued_again(desk: Effec
         assert (await session.execute(text("SELECT count(*) FROM procrastinate_jobs"))).scalar_one() == 1
 
 
-def cut() -> httpx2.Response:
+def refused(_: Things) -> httpx2.Response:
+    return httpx2.Response(500)
+
+
+def lost(_: Things) -> httpx2.Response:
+    raise httpx2.ReadTimeout(WORDS)
+
+
+def landed_then_lost(things: Things) -> httpx2.Response:
+    things.edit(things.moves[-1])
     raise httpx2.ReadTimeout(WORDS)
 
 
 @pytest.mark.parametrize(
     ("instead", "state", "tries_again"),
-    [(lambda: httpx2.Response(500), "failed", True), (cut, "uncertain", False)],
+    [(refused, "failed", True), (lost, "uncertain", False), (landed_then_lost, "uncertain", False)],
 )
 async def test_only_one_known_not_to_be_made_may_be_tried_again(
     desk: EffectDesk,
-    instead: Callable[[], httpx2.Response],
+    instead: Callable[[Things], httpx2.Response],
     state: str,
     tries_again: bool,  # noqa: FBT001
 ) -> None:
-    desk.things.instead = instead
+    desk.things.instead = partial(instead, desk.things)
     async with desk.run("chat") as held:
         assert (await desk.want(held, desk.move())).state == state
     async with desk.run("chat") as held:
@@ -219,6 +231,24 @@ async def test_after_a_no_only_a_later_message_of_yours_brings_it_back(desk: Eff
         assert (await desk.want(routine, desk.move(thing="lunch"))).state == "asked"
     async with desk.run("chat") as later:
         assert (await desk.want(later, desk.move(guests=(MARTA,)))).state == "asked"
+
+
+async def test_a_card_left_to_expire_is_a_no_from_its_expiry_though_no_job_marked_it(desk: EffectDesk) -> None:
+    card = await desk.asked(desk.move(guests=(MARTA,)))
+    await desk.write(f"UPDATE decisions SET expires_at = now() WHERE id = '{card.id}'")  # noqa: S608 - the test's own
+
+    async with desk.run() as routine:
+        with pytest.raises(DeclinedError):
+            await desk.want(routine, desk.move(guests=(MARTA,)))
+    async with desk.run("chat") as later:
+        assert (await desk.want(later, desk.move(guests=(MARTA,)))).state == "asked"
+
+
+async def test_a_yes_whose_target_cannot_be_read_ends_failed(desk: EffectDesk) -> None:
+    await desk.answer(await desk.asked(desk.move()))
+    desk.things.unreadable = True
+
+    assert ((await desk.carry_out()).state, desk.things.moves) == ("failed", [])
 
 
 async def test_a_no_with_a_reason_is_no_final_no(desk: EffectDesk) -> None:

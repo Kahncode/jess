@@ -13,7 +13,7 @@ from jess.commands.spaces import CreateSpace, RemoveSpace
 from jess.db.database import Database
 from jess.jobs import Work
 from tests.conftest import write_headers
-from tests.effect_desk import EffectDesk, effect_desk
+from tests.effect_desk import EffectDesk, RenameThing, effect_desk
 
 
 @pytest.fixture
@@ -74,11 +74,15 @@ async def test_the_database_holds_the_ceilings(desk: EffectDesk, ceiling: str, l
 async def test_what_you_allowed_in_a_space_goes_with_it(api: AsyncClient, desk: EffectDesk) -> None:
     body = {"connection": "jess", "action": "tests.move", "space_id": str(desk.space_id), "level": "tell"}
     await api.put("/api/trust/rules", json=body, headers=write_headers())
+    await desk.asked(desk.move(RenameThing))
 
     async with desk.work.transaction() as session:
         await execute(session, CreateSpace(name="Home"), actor=Actor.YOU)
         await execute(session, RemoveSpace(space_id=desk.space_id), actor=Actor.YOU)
         assert (await session.execute(text("SELECT count(*) FROM trust_rules"))).scalar_one() == 0
+        assert (await session.execute(text("SELECT count(*) FROM declines"))).scalar_one() == 0
+    # What it asked there can't be answered any more, and is asked again elsewhere
+    assert await desk.open_cards() == []
 
 
 async def test_activity_says_why_each_was_allowed(api: AsyncClient, desk: EffectDesk) -> None:

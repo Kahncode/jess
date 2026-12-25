@@ -16,11 +16,11 @@ from uuid import UUID
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.effects import ActionRef
+from jess.commands.decisions.effects import ActionRef, close
 from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, register_kind
 from jess.commands.decisions.raising import Card, raise_card
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, Template
-from jess.commands.decisions.views import Answered, DecisionView, database_now, get_decision
+from jess.commands.decisions.views import Answered, DecisionState, DecisionView, database_now, get_decision, is_due
 from jess.commands.effects.actions import EffectRef, Limit, TargetState
 from jess.commands.effects.deciding import Asker, Wanted
 from jess.commands.effects.journal import wait
@@ -29,7 +29,7 @@ from jess.commands.keys import KeyInAnswerError, find_keys
 from jess.commands.layer import Command, CommandError, Done, Executed
 from jess.commands.secrets.client import SecretsClient
 from jess.db.effect_models import ApprovalGrant, Decline
-from jess.db.models import Space
+from jess.db.models import Decision, Space
 from jess.db.user import require_user
 from jess.jobs import defer_at
 
@@ -53,7 +53,9 @@ class ApproveEffect(Command[UUID]):
     run_id: UUID | None = None
     chat_id: UUID | None = None
     tainted: bool = False
-    space_name: str
+    space_id: UUID
+    # None: it was removed since
+    space_name: str | None
     warning: str | None = None
     # What isn't as you approved it, when Jess asks again: "When: Thu 10:00 → Thu 11:00"
     changed: tuple[Fact, ...] = ()
@@ -116,6 +118,8 @@ class DeclineEffect(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         wanted = (await asked_of(session, self.decision_id)).wanted()
+        card = await get_decision(session, self.decision_id)
+        expired = is_due(card, await database_now(session))
         values = {
             "id": uuid.uuid7(),
             "user_id": await require_user(session),
@@ -123,8 +127,8 @@ class DeclineEffect(Command[None]):
             "connection": wanted.declared.connection,
             "action": wanted.claim.action,
             "target": wanted.claim.target,
-            # The moment itself: what you write after it lifts it, in the same second too
-            "created_at": func.clock_timestamp(),
+            # The moment itself: what you write after it lifts it, in the same second too, or before its expiry is marked
+            "created_at": card.expires_at if expired else func.clock_timestamp(),
         }
         await session.execute(insert(Decline).values(**values))
         return Done(f"Declined: {wanted.effect.title()}", None, space_id=wanted.declared.space_id)
@@ -149,7 +153,7 @@ def tick_of(asked: ApproveEffect) -> str | None:
     """What "Don't ask again" allows, whole; None: it isn't offered."""
     wanted = asked.wanted()
     effect, recipients = wanted.effect, wanted.declared.recipients
-    if asked.warning is not None or effect.limit is Limit.MONEY:
+    if asked.warning is not None or asked.space_name is None or effect.limit is Limit.MONEY:
         return None
     if effect.does_for is not None and recipients:
         said = f"Don't ask again to {effect.does_for} {' and '.join(str(each) for each in recipients)}"
@@ -200,11 +204,25 @@ class EffectKind(ApprovalKind):
 KIND = register_kind(EffectKind())
 
 
+def matter_of(wanted: Wanted) -> str:
+    """The matter of its card: this action on this target, however it is worded."""
+    matter = json.dumps([wanted.declared.connection, wanted.claim.action, wanted.claim.target])
+    return f"effect:{hashlib.sha256(matter.encode()).hexdigest()}"
+
+
+async def close_cards_of(session: AsyncSession, space_id: UUID) -> None:
+    """Close what is asked in a space about to be removed. It is no answer of yours: Jess may ask where its things go."""
+    query = select(Decision).where(Decision.kind == KIND.name, Decision.state == DecisionState.OPEN)
+    for row in (await session.execute(query.order_by(Decision.id).with_for_update())).scalars().all():
+        if (await asked_of(session, row.id)).space_id == space_id:
+            await close(session, row, DecisionState.DISMISSED, None)
+
+
 async def ask(
     session: AsyncSession, wanted: Wanted, *, warning: str | None, changed: tuple[Fact, ...] = ()
 ) -> Done[DecisionView | None]:
     """Raise its card, inside a command. One open for this very effect stays as it is."""
-    declared, claim, asker = wanted.declared, wanted.claim, wanted.asker
+    declared, asker = wanted.declared, wanted.asker
     name = (await session.execute(select(Space.name).where(Space.id == declared.space_id))).scalar_one_or_none()
     action = ApproveEffect(
         effect=EffectRef.of(wanted.effect),
@@ -212,18 +230,18 @@ async def ask(
         run_id=asker.run_id,
         chat_id=asker.chat_id,
         tainted=asker.tainted,
-        space_name=name or "this space",
+        space_id=declared.space_id,
+        space_name=name,
         warning=warning,
         changed=changed,
     )
-    matter = json.dumps([declared.connection, claim.action, claim.target])
     card = Card(
         KIND.name,
         Template.APPROVE,
         KIND.describe(action).model_dump(mode="json"),
         ActionRef.of(action).model_dump(mode="json"),
-        f"effect:{hashlib.sha256(matter.encode()).hexdigest()}",
-        hashlib.sha256(f"{claim.digest}{warning or ''}".encode()).hexdigest(),
+        matter_of(wanted),
+        hashlib.sha256(f"{wanted.claim.digest}{warning or ''}".encode()).hexdigest(),
         None,
         None,
         await database_now(session) + _OPEN_FOR,

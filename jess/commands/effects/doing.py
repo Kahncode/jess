@@ -77,13 +77,19 @@ async def _make(
         raise
     except Exception as error:  # noqa: BLE001 - whatever it is, what it left behind decides
         state: State = "uncertain" if sent.maybe and not isinstance(error, EffectFailedError) else "failed"
-        problem = str(error) if isinstance(error, CommandError) else "I hit a bug of mine. Its details are in my log"
-        if not isinstance(error, CommandError):
-            get_logger().exception("An effect failed", effect=str(effect_id))
+        problem = _problem(error, effect_id)
         await _end(outside, effect_id, state, problem)
         return state, problem
     await _end(outside, effect_id, "done", None)
     return "done", None
+
+
+def _problem(error: Exception, effect_id: UUID) -> str:
+    """What stopped it, in words. A bug's own go in the log only."""
+    if isinstance(error, CommandError):
+        return str(error)
+    get_logger().error("An effect failed", effect=str(effect_id), exc_info=error)
+    return "I hit a bug of mine. Its details are in my log"
 
 
 async def _tell_secrets(work: Work, client: SecretsClient, user_id: UUID, grant: Grant | None) -> None:
@@ -132,11 +138,12 @@ async def make_approved(work: Work, client: SecretsClient, effect_id: UUID) -> N
             return
         asked = await asked_of(session, row.decision_id)
         grant = _as_grant(await session.get_one(ApprovalGrant, row.grant_id))
-    effect, user_id = asked.effect.build(), _user(work)
+    user_id = _user(work)
     try:
+        effect = asked.effect.build()
         target = await effect.read_target(Doing(work, client, user_id, ""))
-    except CommandError as error:
-        await _end(work, effect_id, "failed", str(error))
+    except Exception as error:  # noqa: BLE001 - nothing left yet, and nothing else would end it
+        await _end(work, effect_id, "failed", _problem(error, effect_id))
         return
     if _version(target) != grant.version or grant.expires_at <= now:
         async with work.transaction() as session:

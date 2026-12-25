@@ -88,6 +88,14 @@ async def _latest(session: AsyncSession, matter_key: str) -> Decision | None:
     return (await session.execute(statement)).scalar_one_or_none()
 
 
+async def expire_due(session: AsyncSession, matter_key: str) -> Decision | None:
+    """The matter's latest card, marked expired first when it is due and its job hasn't run yet."""
+    latest, now = await _latest(session, matter_key), await database_now(session)
+    if latest is not None and is_due(latest, now):
+        await expire(session, latest, now)
+    return latest
+
+
 def _approved(card: Decision) -> bool:
     return card.state == DecisionState.ANSWERED and (card.answer or {}).get("approved") is True
 
@@ -106,9 +114,7 @@ async def raise_card(
     again_once_closed: bool = False,
 ) -> Done[DecisionView | None]:
     now = await database_now(session)
-    latest = await _latest(session, card.matter_key)
-    if latest is not None and is_due(latest, now):
-        await expire(session, latest, now)
+    latest = await expire_due(session, card.matter_key)
     again = again or (again_once_closed and latest is not None and latest.state != DecisionState.OPEN)
     again = again or (again_after_yes and latest is not None and _approved(latest))
     if latest is not None and latest.material == card.material and not again:

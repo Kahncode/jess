@@ -132,8 +132,12 @@ class Things:
     moves: list[str] = field(default_factory=list)
     # What happens in place of its answer to a move
     instead: Callable[[], httpx2.Response] | None = None
+    # It answers a page of its proxy's, in place of the thing
+    unreadable: bool = False
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if self.unreadable:
+            return httpx2.Response(503, text="<h1>Unavailable</h1>")
         if request.method == "PATCH":
             self.moves.append(json.loads(request.content)["when"])
             if self.instead is not None:
