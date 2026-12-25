@@ -11,7 +11,7 @@ a session, like every route under /api, carries only its user's events, and ends
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, LiteralString
 from uuid import UUID
 
 import psycopg
@@ -33,10 +33,10 @@ type Wait = Callable[[float], Awaitable[None]]
 
 
 @asynccontextmanager
-async def listening(url: str) -> AsyncIterator[Wait]:
-    """A wait that ends at the next notification on `jess_events`, or after its timeout."""
+async def listening(url: str, channel: LiteralString = CHANNEL) -> AsyncIterator[Wait]:
+    """A wait that ends at the next notification on the channel, or after its timeout."""
     async with await psycopg.AsyncConnection.connect(url, autocommit=True) as connection:
-        await connection.execute(f"LISTEN {CHANNEL}")
+        await connection.execute(f"LISTEN {channel}")
 
         async def wait(seconds: float) -> None:
             async for _ in connection.notifies(timeout=seconds, stop_after=1):

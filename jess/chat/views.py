@@ -1,0 +1,167 @@
+"""Chats as the app reads them: the list, and one with its messages and what each reply did ("Show work")."""
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import Row, exists, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.chat.sending import GuideContext
+from jess.chat.store import ChatNotFoundError, turn_at_work
+from jess.commands.costs.limits import Target
+from jess.commands.decisions.views import DecisionView, read_decision
+from jess.commands.items.read import ItemRef
+from jess.commands.runs.questions import open_question
+from jess.db.chat_models import Chat, ChatItem, Message
+from jess.db.item_models import Item
+from jess.db.models import ChangeSet
+from jess.db.run_models import ToolCall
+from jess.db.time_models import Run
+
+_GIST_LENGTH = 120
+
+
+class ToolUsed(BaseModel):
+    tool: str
+    status: Literal["running", "done", "refused", "failed"]
+    # In a few words, or the code of what refused it
+    said: str | None
+
+
+class Work(BaseModel):
+    """What a reply took, behind "Show work"."""
+
+    run_id: UUID
+    tools: list[ToolUsed]
+    # In US dollars
+    cost: Decimal
+    seconds: float | None
+    # What undoes all it changed (`POST /api/activity/{id}/undo`); None: it changed nothing
+    change_set_id: UUID | None
+
+
+class Reason(BaseModel):
+    code: str
+    words: str
+
+
+class OverLimit(BaseModel):
+    """You are over this limit: the turn was answered all the same (D99)."""
+
+    target: Target
+    amount: Decimal
+    used: Decimal
+
+
+class MessageView(BaseModel):
+    id: UUID
+    author: Literal["you", "jess"]
+    # Of a reply, as it was when the turn ended: its dates, times and amounts are markers (tech §4.2)
+    text: str
+    created_at: datetime
+    # Yours: no turn read it yet, so it can be removed
+    waits: bool
+    # Of a reply: how its turn ended, and why when it isn't an answer
+    ended: Literal["answer", "stopped", "failed", "interrupted"] | None
+    reason: Reason | None
+    over_limit: OverLimit | None
+    work: Work | None
+
+
+class ChatView(BaseModel):
+    id: UUID
+    title: str
+    # Its own; None: the one conversations use
+    model: str | None
+    guide: GuideContext | None
+    items: list[ItemRef]
+    messages: list[MessageView]
+    # The turn at work: its stream is `GET /api/runs/{id}/events`
+    replying: UUID | None
+    question: DecisionView | None
+
+
+class ChatListed(BaseModel):
+    id: UUID
+    title: str
+    state: Literal["question", "replying", "stopped", "failed", "interrupted"] | None
+    # The start of the last message
+    gist: str
+    updated_at: datetime
+
+
+class ChatPage(BaseModel):
+    chats: list[ChatListed]
+    # Where the next ones start, null on the last page
+    next_offset: int | None
+
+
+async def read_chats(session: AsyncSession, *, offset: int, limit: int) -> ChatPage:
+    """The last written in first."""
+    query = select(Chat).order_by(Chat.updated_at.desc(), Chat.id.desc()).offset(offset).limit(limit + 1)
+    chats = (await session.execute(query)).scalars().all()
+    listed = [await _listed(session, chat) for chat in chats[:limit]]
+    return ChatPage(chats=listed, next_offset=offset + limit if len(chats) > limit else None)
+
+
+async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
+    last = select(func.left(Message.text, _GIST_LENGTH), Message.ended).where(Message.chat_id == chat.id)
+    gist, ended = (await session.execute(last.order_by(Message.id.desc()).limit(1))).tuples().first() or ("", None)
+    if await open_question(session, chat.id) is not None:
+        state = "question"
+    elif await turn_at_work(session, chat.id) is not None:
+        state = "replying"
+    else:
+        state = None if ended == "answer" else ended
+    return ChatListed.model_validate(
+        {"id": chat.id, "title": chat.title, "state": state, "gist": gist, "updated_at": chat.updated_at}
+    )
+
+
+async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
+    if (chat := (await session.execute(select(Chat).where(Chat.id == chat_id))).scalar_one_or_none()) is None:
+        raise ChatNotFoundError
+    items = select(Item.id, Item.title).join(ChatItem, ChatItem.item_id == Item.id).where(ChatItem.chat_id == chat_id)
+    card = await open_question(session, chat_id)
+    return ChatView(
+        id=chat.id,
+        title=chat.title,
+        model=chat.model,
+        guide=None if chat.guide is None else GuideContext.model_validate(chat.guide),
+        items=[ItemRef(id=i, title=title) for i, title in (await session.execute(items.order_by(ChatItem.id))).all()],
+        messages=await _messages(session, chat_id),
+        replying=await turn_at_work(session, chat_id),
+        question=None if card is None else await read_decision(session, card),
+    )
+
+
+async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
+    changed = exists().where(ChangeSet.id == Run.change_set_id).label("changed")
+    query = select(Message, Run, changed).outerjoin(Run, Run.id == Message.run_id).where(Message.chat_id == chat_id)
+    rows = (await session.execute(query.order_by(Message.id))).all()
+    tools: dict[UUID, list[ToolUsed]] = {}
+    calls = select(ToolCall).join(Run, Run.id == ToolCall.run_id).where(Run.chat_id == chat_id).order_by(ToolCall.id)
+    for call in (await session.execute(calls)).scalars():
+        used = ToolUsed.model_validate({"tool": call.tool, "status": call.status, "said": call.result or call.refusal})
+        tools.setdefault(call.run_id, []).append(used)
+    return [_message(row, tools) for row in rows]
+
+
+def _message(row: Row[Message, Run, bool], tools: dict[UUID, list[ToolUsed]]) -> MessageView:
+    message, run, changed = row
+    said: dict[str, Any] = {
+        name: getattr(message, name) for name in ("id", "author", "text", "created_at", "ended", "reason", "over_limit")
+    }
+    work = None
+    if message.author == "jess":
+        work = Work(
+            run_id=run.id,
+            tools=tools.get(run.id, []),
+            cost=run.cost,
+            seconds=(run.finished_at - run.started_at).total_seconds() if run.finished_at else None,
+            change_set_id=run.change_set_id if changed else None,
+        )
+    return MessageView(**said, waits=message.author == "you" and message.run_id is None, work=work)

@@ -14,7 +14,9 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from jess.api.dependencies import Session
+from jess.api.guard import unlogged
 from jess.api.written import Written
+from jess.chat.turns import Turns
 from jess.commands import Actor, execute
 from jess.commands.decisions.answering import DismissDecision, Version, answer_card
 from jess.commands.decisions.inbox import read_inbox_beside
@@ -54,13 +56,21 @@ async def get_decision(session: Session, decision_id: UUID) -> DecisionView:
 
 
 @router.post("/{decision_id}/answer", responses=_REFUSED)
+@unlogged
 async def answer_decision(request: Request, session: Session, decision_id: UUID, body: AnswerIn) -> Written[Answered]:
     """An answer about the plan writes in your calendar too: 409 `calendar_unread` or `calendar_write_failed`."""
     client: SecretsClient = request.app.state.secrets
-    return Written.of(await answer_card(session, client, decision_id, body.version, body.answer))
+    done = await answer_card(session, client, decision_id, body.version, body.answer)
+    turns: Turns = request.app.state.turns
+    await turns.card_closed(session, decision_id)
+    return Written.of(done)
 
 
 @router.post("/{decision_id}/dismiss", responses=_REFUSED)
-async def dismiss_decision(session: Session, decision_id: UUID, body: DismissIn) -> Written[DecisionView]:
+async def dismiss_decision(
+    request: Request, session: Session, decision_id: UUID, body: DismissIn
+) -> Written[DecisionView]:
     done = await execute(session, DismissDecision(decision_id=decision_id, version=body.version), actor=Actor.YOU)
+    turns: Turns = request.app.state.turns
+    await turns.card_closed(session, decision_id)
     return Written.of(done)
