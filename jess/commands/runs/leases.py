@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import func, insert, select, update
@@ -53,7 +53,7 @@ class RunKind(StrEnum):
 @dataclass(frozen=True)
 class NewRun:
     kind: Literal[RunKind.MODEL, RunKind.AGENT]
-    trigger: Literal["wake", "test_fire", "chat", "background", "run"]
+    trigger: Literal["wake", "test_fire", "chat", "background", "run", "answer"]
     # The tools it may use, by name (`jess.tools.grants`): none for a model call
     grants: Iterable[str] = ()
     routine: str | None = None
@@ -61,6 +61,12 @@ class NewRun:
     # The run that starts it, whose change set it writes to
     parent_run_id: UUID | None = None
     item_id: UUID | None = None
+    chat_id: UUID | None = None
+    # The run your answer goes on from, and where it was (`jess.commands.runs.parking`)
+    resumes_run_id: UUID | None = None
+    state: dict[str, Any] | None = None
+    # What it starts with holds words someone else may have written
+    tainted: bool = False
 
 
 async def open_run(
@@ -80,6 +86,10 @@ async def open_run(
         "wake_id": new.wake_id,
         "parent_run_id": new.parent_run_id,
         "item_id": new.item_id,
+        "chat_id": new.chat_id,
+        "resumes_run_id": new.resumes_run_id,
+        "state": new.state,
+        "tainted": new.tainted,
         "change_set_id": change_set_id or uuid.uuid7(),
         "grants": sorted(new.grants) if new.kind is RunKind.AGENT else [],
         "job_id": job_id,
@@ -101,6 +111,10 @@ class HeldRun:
     expires_at: datetime
     _outside: Work
     _client: SecretsClient
+    routine: str | None = None
+    chat_id: UUID | None = None
+    # Of a run that goes on from your answer
+    state: dict[str, Any] | None = None
 
     def work(self, commands: frozenset[str] = frozenset()) -> Work:
         """Its transactions, for these commands alone: none unless they are named."""
@@ -134,7 +148,8 @@ async def _take(outside: Work, client: SecretsClient, run_id: UUID) -> HeldRun:
     assert run.lease_expires_at is not None  # noqa: S101 - just written
     fence = Fence(run.id, run.fence_token, run.change_set_id, frozenset())
     grants = frozenset(run.grants)
-    return HeldRun(run.id, RunKind(run.kind), grants, run.item_id, fence, run.lease_expires_at, outside, client)
+    more = {"routine": run.routine, "chat_id": run.chat_id, "state": run.state}
+    return HeldRun(run.id, RunKind(run.kind), grants, run.item_id, fence, run.lease_expires_at, outside, client, **more)
 
 
 async def renew(held: HeldRun) -> None:
@@ -177,8 +192,20 @@ async def hold(outside: Work, client: SecretsClient, run_id: UUID) -> AsyncItera
             await keeper
 
 
-async def finish(held: HeldRun, outcome: Outcome) -> None:
-    """Record how the run ended, once. Raises `RunStoppedError` when it was stopped, or expired, before."""
+async def finish(held: HeldRun, outcome: Outcome, state: dict[str, Any] | None = None) -> None:
+    """
+    Record how the run ended, once. Raises `RunStoppedError` when it was stopped, or expired, before.
+
+    `state`: where it was, for the run that your answer starts.
+    """
+    async with held.record.transaction() as session:
+        await finish_in(session, held, outcome, state)
+
+
+async def finish_in(
+    session: AsyncSession, held: HeldRun, outcome: Outcome, state: dict[str, Any] | None = None
+) -> None:
+    """The same, in a transaction with what else its end writes."""
     failed = outcome.result is RunResult.FAILED
     ended = (
         update(Run)
@@ -190,13 +217,13 @@ async def finish(held: HeldRun, outcome: Outcome) -> None:
             output=outcome.output[:OUTPUT_LENGTH],
             signature=signature(outcome.output) if failed else None,
             finished_at=func.now(),
+            state=state,
         )
         .returning(Run.id)
     )
-    async with held.record.transaction() as session:
-        if (await session.execute(ended)).first() is None:
-            raise RunStoppedError
-        await add_event(session, held.id, "status", {"status": "finished", "result": outcome.result.value})
+    if (await session.execute(ended)).first() is None:
+        raise RunStoppedError
+    await add_event(session, held.id, "status", {"status": "finished", "result": outcome.result.value})
 
 
 async def add_cost(session: AsyncSession, run_id: UUID, dollars: Decimal) -> None:

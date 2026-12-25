@@ -9,6 +9,7 @@ The time engine (tech §3.1, §2.4): the routines turned on, the wakes the worke
 
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -26,7 +27,7 @@ from sqlalchemy import (
     false,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -35,7 +36,7 @@ ROUTINE_NAME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 ROUTINE_NAME_LENGTH = 100
 WAKE_KINDS = "('routine', 'occurrence', 'reminder', 'condition')"
 RUN_KINDS = "('script', 'model', 'agent')"
-TRIGGERS = "('wake', 'test_fire', 'chat', 'background', 'run')"
+TRIGGERS = "('wake', 'test_fire', 'chat', 'background', 'run', 'answer')"
 STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked', 'missed', 'stopped')"
 RESULTS = "('deliver', 'silent', 'progress', 'failed', 'needs_you')"
 OUTPUT_LENGTH = 100_000
@@ -154,8 +155,10 @@ class Run(Base):
         CheckConstraint("sources_digest ~ '^[0-9a-f]{64}$'", name="sources_digest"),
         CheckConstraint("(trigger = 'wake') = (wake_id IS NOT NULL)", name="wake"),
         CheckConstraint(
-            "(kind = 'script' OR trigger IN ('wake', 'test_fire')) = (routine IS NOT NULL)", name="of_routine"
+            "trigger = 'answer' OR (kind = 'script' OR trigger IN ('wake', 'test_fire')) = (routine IS NOT NULL)",
+            name="of_routine",
         ),
+        CheckConstraint("(trigger = 'answer') = (resumes_run_id IS NOT NULL)", name="answer"),
         CheckConstraint("(trigger = 'run') = (parent_run_id IS NOT NULL)", name="parent"),
         CheckConstraint(
             "kind <> 'script' OR (trigger IN ('wake', 'test_fire') AND grants = '{}' AND lease_expires_at IS NULL)",
@@ -165,6 +168,14 @@ class Run(Base):
         CheckConstraint("fence_token >= 1", name="fence_token"),
         Index("ix_runs_change_set_id", "change_set_id", postgresql_where=text("change_set_id IS NOT NULL")),
         Index("ix_runs_parent_run_id", "parent_run_id", postgresql_where=text("parent_run_id IS NOT NULL")),
+        Index("ix_runs_chat_id", "chat_id", postgresql_where=text("chat_id IS NOT NULL")),
+        # A run is resumed once
+        Index(
+            "uq_runs_resumes_run_id",
+            "resumes_run_id",
+            unique=True,
+            postgresql_where=text("resumes_run_id IS NOT NULL"),
+        ),
         Index("ix_runs_user_id_routine_started_at", "user_id", "routine", "started_at"),
         Index("ix_runs_status", "status", postgresql_where=text("status = 'running'")),
         Index("ix_runs_decision_id", "decision_id", postgresql_where=text("decision_id IS NOT NULL")),
@@ -195,6 +206,12 @@ class Run(Base):
     decision_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("decisions.id"))
     # The run that started it
     parent_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # The run that asked you something and ended: your answer started this one, from its `state`
+    resumes_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # The chat it is a turn of, until the chat is deleted
+    chat_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"))
+    # Where it was (`jess.commands.runs.parking`): of a run that asked you, or of a chat's turn at work
+    state: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # The item it works on. Not a key: an undo may remove the item
     item_id: Mapped[UUID | None] = mapped_column(Uuid)
     # The one change set of all it writes, its parent's for a sub-run: a turn is undone together. None for a script

@@ -10,6 +10,7 @@ import contextlib
 
 from procrastinate import PsycopgConnector
 
+from jess.agents.tracing import start_tracing, stop_tracing
 from jess.commands.runs.starting import Restart
 from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database, libpq_url
@@ -35,6 +36,7 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
     With `wait=False`, claim the wakes already due, run the jobs already due and return: used by tests.
     """
     worker = settings.worker
+    tracing = start_tracing(settings.tracing)
     database = Database(settings.database)
     # A connector of its own for each run: procrastinate keeps a pool it was given open after the run, closed
     connector = PsycopgConnector(
@@ -75,3 +77,4 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
                 await task
         await secrets.close()
         await database.close()
+        stop_tracing(tracing)

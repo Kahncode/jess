@@ -104,6 +104,16 @@ class SecretsSettings(Section):
     token_file: Path | None = None
 
 
+class TracingSettings(Section):
+    """Traces of the agents' runs, to an OpenTelemetry collector of yours (tech §4.7). Off unless it has an address."""
+
+    # The collector's address for traces, such as http://collector:4318/v1/traces. It takes no key: a collector that
+    # needs one to send further keeps it, never Jess (tech §1.18)
+    endpoint: HttpUrl | None = None
+    # Also what was said, to the model and by it, and the tools' arguments: private, so left out unless asked for
+    include_content: bool = False
+
+
 class JessSettings(Settings):
     database: DatabaseSettings
     api: ApiSettings = ApiSettings()
@@ -113,6 +123,7 @@ class JessSettings(Settings):
     data: DataSettings = DataSettings()
     backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
+    tracing: TracingSettings = TracingSettings()
 
 
 @cache

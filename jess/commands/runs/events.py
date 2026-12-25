@@ -14,9 +14,12 @@ from jess.db.user import require_user
 _IN_TURN = text("SELECT pg_advisory_xact_lock(hashtextextended('run-events:' || :run_id, 0))")
 
 
-async def add_event(
-    session: AsyncSession, run_id: UUID, kind: Literal["status", "tool_call", "tokens"], data: dict[str, Any]
-) -> int:
+# `tokens`: words of the reply. `restart`: those so far are taken back. `question`: a card waits for your answer.
+# `read`: messages you sent meanwhile were read
+type EventKind = Literal["status", "tool_call", "tokens", "restart", "question", "read"]
+
+
+async def add_event(session: AsyncSession, run_id: UUID, kind: EventKind, data: dict[str, Any]) -> int:
     """Add an event at the end of the run's log. Its number, from 1."""
     await session.execute(_IN_TURN, {"run_id": str(run_id)})
     last = select(func.coalesce(func.max(RunEvent.seq), 0)).where(RunEvent.run_id == run_id)

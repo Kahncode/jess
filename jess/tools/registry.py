@@ -105,6 +105,8 @@ class Tool:
     function: ToolFunction[Any]
     given_to: frozenset[GivenTo]
     commands: frozenset[str]
+    # It waits for you: the model gets your answer, not what the function returns
+    waits: bool = False
 
     def schema(self) -> dict[str, Any]:
         """What the model is told of its arguments, as JSON Schema."""
@@ -114,13 +116,14 @@ class Tool:
 TOOLS: dict[str, Tool] = {}
 
 
-def tool[A: BaseModel](
+def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
     name: str,
     description: str,
     arguments: type[A],
     *,
     given_to: frozenset[GivenTo] = EVERY_RUN,
     commands: Iterable[type[Command[Any]]] = (),
+    waits: bool = False,
 ) -> Callable[[ToolFunction[A]], ToolFunction[A]]:
     """Register the function as a tool. `name` is stored with each call. `commands`: those it runs, if it writes."""
     may_run = frozenset(each.command for each in commands)
@@ -132,7 +135,7 @@ def tool[A: BaseModel](
         raise ValueError(msg)
 
     def register(function: ToolFunction[A]) -> ToolFunction[A]:
-        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run)
+        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, waits)
         return function
 
     return register

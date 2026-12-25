@@ -45,10 +45,12 @@ class ModelCalls:
     def __init__(self, database: Database, secrets: SecretsClient) -> None:
         self._database, self._secrets = database, secrets
 
-    async def model(self, user_id: UUID, purpose: Purpose, *, turn: TypedTurn | None = None) -> Model:
-        """The model the purpose's role uses now. Each of its calls is charged to the purpose."""
+    async def model(
+        self, user_id: UUID, purpose: Purpose, *, turn: TypedTurn | None = None, name: str | None = None
+    ) -> Model:
+        """The model the purpose's role uses now, or `name`. Each of its calls is charged to the purpose."""
         async with self._database.transaction(user_id=user_id) as session:
-            name, key = await model_for(session, purpose.role), await models_key(session)
+            name, key = name or await model_for(session, purpose.role), await models_key(session)
         if name is None:
             raise NoModelPickedError
         if key is None:

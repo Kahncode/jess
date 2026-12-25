@@ -6,7 +6,7 @@ writes, and the jobs it queued, or none of them. It is also where the update pau
 is read-only, every transaction is, and a write raises `JessIsUpdatingError`.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -31,6 +31,14 @@ def sqlalchemy_url(url: SecretStr) -> URL:
 def libpq_url(url: SecretStr) -> str:
     """The URL as psycopg and libpq take it, password included: never log it."""
     return make_url(url.get_secret_value()).set(drivername="postgresql").render_as_string(hide_password=False)
+
+
+_AFTER_COMMIT = "jess.after_commit"
+
+
+def after_commit(session: AsyncSession, callback: Callable[[], None]) -> None:
+    """Call it once the session's transaction is committed, and never if it isn't: for what this process then starts."""
+    session.info.setdefault(_AFTER_COMMIT, []).append(callback)
 
 
 class Database:
@@ -68,6 +76,8 @@ class Database:
                 with fenced(session, fence):
                     yield session
                     await check_before_commit(session)
+            for callback in session.info.pop(_AFTER_COMMIT, ()):
+                callback()
         except Exception as error:
             if refused_as_read_only(error):
                 raise JessIsUpdatingError from error
