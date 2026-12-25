@@ -35,7 +35,7 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 **Why these boundaries (compared with Hermes, which runs agent, tools and tokens in one container [user-c §9]):**
 1. Tokens never sit where tool code runs.
 2. Each run gets only its own files and its own network policy.
-3. **`secrets` stays separate from `jess`** (nod keeps its vault inside its main server; the code review considered merging): `jess` parses outside content (MIME, PDFs, HTML), so a parser bug there is a realistic way in; the passkey check that stops a compromised `jess` from granting itself more trust (§1.5) only means something in a separate process; and placeholder swapping (§1.4) needs a credential holder outside the sandbox anyway.
+3. **`secrets` stays separate from `jess`** (nod keeps its vault inside its main server; the code review considered merging): `jess` parses outside content (MIME, PDFs, HTML), so a parser bug there is a realistic way in; the passkey check on spending (§1.5) and on going back to a time (§1.9) only means something in a separate process; and placeholder swapping (§1.4) needs a credential holder outside the sandbox anyway.
 
 ### 1.3 The run model
 **Rule: every run gets at most two of private data, untrusted content, and a way to send data out** (the "lethal trifecta").
@@ -47,11 +47,12 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 | Web researcher | no: gets only a question written by core | yes | yes, through `egress` (external) | `sandbox` |
 | Code doer | yes | no: approved arguments only | one action | `jess`, one call through `secrets` |
 | LLM doer (e.g. browser checkout) | yes | no: approved arguments only | one tool | `sandbox` |
-| Chat | yes | no, unless you bring outside content in | through Jess's tools under trust rules | loop in `jess` API |
+| Chat | yes | no, unless you bring outside content in | through Jess's tools under trust rules; once tainted, unseen only to recipients you allowed by name | loop in `jess` API |
 
 - **Readers return typed schemas.** Enums, dates, amounts, validated addresses and IDs can be acted on by code. Free-text fields are tainted and shown to you or stored as "claimed by source X" [features §16].
-- **Taint spreads and only tightens.** Items from reader output keep origin = external. Any run that reads tainted text becomes tainted and can only propose. Every effect touching such items needs approval. Learning from a tainted run (skill, script or fact changes) only produces drafts (§4.6).
-- **Chat and the web:** chat doesn't read web pages itself. It delegates to a researcher sub-run and gets back a typed report, plus text shown to you. If you explicitly paste or open outside content in a chat, that chat becomes tainted.
+- **Taint spreads and only tightens.** Items from reader output keep origin = external. Any run that reads tainted text becomes tainted, and so does its chat. Learning from a tainted run (skill, script or fact changes) only produces drafts (§4.6).
+- **What a tainted run may do (D120).** It keeps its tools and what it may change in Jess with an undo. The one limit, in code: an effect that reaches someone runs without a card only when a trust rule names every recipient; any wider rule counts as "ask". Things to do found in the outside text itself are proposals. This is how the way out of "two of three" is closed for a chat: private data can only go, unseen, to someone you named.
+- **Chat and the web:** chat doesn't read web pages itself. It delegates to a researcher sub-run and gets back a typed report, plus text shown to you. A reader's report, others' event titles and what you paste taint the chat.
 - **Untrusted sources, listed.** Every one of these is untrusted content, and reading it taints the run:
   - email bodies, subjects and attachments (except mail you wrote yourself);
   - calendar event titles, descriptions and invite text written by other people;
@@ -83,18 +84,18 @@ Granted per run, checked three times:
 - **Token scopes follow your choice, not a product rule.** When connecting mail, you choose in plain words: drafts only (the default), or drafts and sending. Jess requests the narrowest scopes available for that choice (§5.1).
 - **Send probe:** at connect time, Jess tests whether the token can send, by the scopes granted and two calls that can't send anything: `drafts.send` with a draft that doesn't exist, and `messages.send` with no content. A refusal for lack of scope means it can't; a 400 or 404 means it can; anything else is "not verified". If you chose drafts only and it can, Jess says so; the broker blocks sending either way.
 - **The broker enforces the trust ladder on effects.** A send (or any effect) needs either a single-use **approval grant** (minted when you tap Approve, bound to the exact action, e.g. the message hash) or a standing policy you set (e.g. "Jess: manage" threads send silently). So with sending enabled, a tricked run still can't send without a grant or a matching policy.
-- **One ladder for everything** [features §9]: chat requests, routines and background work all go through the same trust rules. There is no "covered by your words" auto-approval (nod's model) and no separate background mode; explicit requests at an "ask" rung still produce a card.
-- **Raising trust on risky actions** (send, money, deletion) needs your passkey confirmation, which `secrets` verifies. A compromised `jess` can't grant itself new powers.
+- **One ladder for everything** [features §9]: chat requests, routines and background work all go through the same trust rules. Code sorts each action by whether it reaches someone else or can't be undone: if so it asks, unless a rule allows it, also when you asked for it in words (no "covered by your words" approval, nod's model). If it affects only you and can be undone, a run that answers your message does it at once, and any other run asks unless a rule allows it (D119).
+- **Spending needs your passkey**, which `secrets` verifies for the exact purchase (D118). Other approvals and trust rules are a tap, which no run can make. The limit of this: it stops a tricked run, not someone who has taken over the `jess` container, who could forge a tap.
 - **Approval grants are checked against the current target.** A grant for an action on something that already exists (a calendar event, a Gmail draft, a connected account) records the target's version (etag or content hash) at approval time. Just before executing, the doer re-reads the target; if it changed, nothing runs and a new card is shown. Sends are covered by the grant's message hash.
-- **Declines are final in code.** A plain "no" on a card records a decline for that action and its target (thread, event, recipient). Until you've written something after the decline, no new card for the same target can be created; the run continues without the action or ends as "stopped because you declined…". A decline answered with a reason or correction is a new instruction, and the revised action gets a new card [features §9].
+- **Declines are final in code.** A plain "no" on a card records a decline for that action and its target (thread, event, recipient). Only a run that answers a message you wrote after the decline can create a new card for the same action and target; a routine's or a background run never can. Other actions on that target, and the same action on others, are untouched; the run continues without the action or ends as "stopped because you declined…". A decline answered with a reason or correction is a new instruction, and the revised action gets a new card [features §9].
 - **Confidentiality check on everything going out** [features §18]. Private data is confidential by default; nothing is marked.
   - **Provenance:** every run records which items, brain pages, mail threads and files were loaded into its context (`run_sources`). A draft or outgoing payload carries the sources of the run that produced it.
   - **Allowed for a recipient:** what you wrote for this message; the thread it answers; items, notes and files belonging to the same project, the same person or organisation (via the brain's links); public information.
   - **Anything else** (another client's project, personal notes in a work email, a different person's thread) is **flagged on the approval card** ("Uses notes from Project A, a different client") and the effect **requires your yes, whatever its trust level**.
+  - **It checks free text a run wrote that reaches someone else.** An action with only dates, times or choices carries no text and isn't checked.
   - Applies to every outbound channel: email, Slack, shared documents, forms filled by the browser, and web search queries (a researcher's question is written by core and checked the same way).
-  - The **checker model** adds a second look on the text itself ("does this mention someone else's confidential matter?"), but the provenance rule is the one that holds.
   - The sending account follows the item's space (personal items from personal Gmail).
-- **Checker pipeline:** code rules (trust ladder, confidentiality, declines) → a cheap decision model (Jev) that can block but never approve → escalate to a stronger model or to you [features §18]. Details in §4.4.
+- **Order of the checks on an effect, all in code but the last:** declines, then trust rules with the rule on tainted runs, then confidentiality. Each can turn it into a card or refuse it. An effect still allowed to run without a card, and that reaches someone else, goes to the checker: a cheap decision model that can turn it into a card, never approve (D121). Details in §4.4.
 - **Side-effect journal:** every effect is logged with an idempotency key before it runs. An interrupted effect is never re-run automatically: an effect still marked running at startup becomes `uncertain`, and Jess tells you to check rather than trying again.
 - **Turn fencing:** every run holds a lease with a monotonic **fence token**; every write and effect carries it, and `jess` and `secrets` refuse any whose token is no longer current. Stop or an expired lease invalidates the token, so writes already on their way are refused (nod). `secrets` can't read the database, so `jess` tells it which runs are revoked, and it refuses their writes.
 
@@ -239,8 +240,8 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - Front end: TypeScript check, Vitest.
   - Image build.
 - **Nightly:**
-  - **Model evals** per role on recorded cases, with a small budget (§4.3), including the **checker eval set** (§4.4), from when the checker is built (D101).
   - **End-to-end:** the whole Compose stack against a fake Google (recorded responses) and a fake MCP server, with Playwright driving the PWA through capture → plan → decision → draft.
+- **By hand:** the **model benchmark**, for Jess's developers (D122): a workflow, and the same script locally, that runs saved cases against the models given to it and writes a table of results and cost. Never at night, never required to merge, never on a user's server.
 - **Release:** a versioned image to GHCR; the updater picks it up (§1.10).
 
 ### 1.18 Security self-check

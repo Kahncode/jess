@@ -60,7 +60,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | `effects` | Side-effect journal: idempotency key, action, recipients, grant used, fence token, outcome (`done`, `failed`, `uncertain`) |
 | `decisions` | Decision cards: template, payload, what the kind keeps with it (`about`), decide-by, expiry, answer, the run to resume |
 | `approval_grants` | Single-use grants bound to an exact action and, for existing targets, the target's version at approval time (mirrored in `secrets`) |
-| `declines` | A plain "no": action kind, target, time; cleared by your next message (§1.5) |
+| `declines` | A plain "no": action kind, target, time; lifted only for a run that answers a later message of yours (§1.5) |
 | `issues` | Matters Jess has raised: fingerprint (matter key), the material state it was raised with, status (open / dismissed / resolved); a dismissed issue reopens only on a material change [features §9] |
 | `chats`, `messages`, `chat_items` | Transient chats and the items they link to |
 | `change_sets`, `changes` | Undo and Activity |
@@ -73,7 +73,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 
 ### 2.6 Working agreement and spaces
 - `users`, `spaces` (name, accounts attached; its windows are a rule, §3.6).
-- `trust_rules`: connection × action × space → ask / tell / silent, with its ceiling. The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later.
+- `trust_rules`: connection × action × space, optionally for one recipient → ask / tell / silent, with its ceiling (money: ask; deleting: tell). The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later. A rule comes from the tick on a card or from the page What I can do alone, never from a run (D117).
 - `agreement_docs` with revisions: "how to work with me", with its two headings (D112), one for you and optionally one per space, and the optional soul file. Each has a size cap. Nothing is extracted from them for code to act on: a strict rule in them becomes a schedule rule through a card (D106).
 - `settings`: instance settings including update mode, notification cap, your name, home place, home time zone, locale last reported by the app, an optional region override for formats, keyboard shortcuts, whether keys show on buttons, and whether the theme is on (§1.19).
 - `windows` and `opening_hours` (of a place, an item or a mode), with their `time_ranges`; `rules` and `rule_windows`, an item's own windows, days and weekly maximum included (§3.6, D88). `travel_rules`, how you get around and the buffers (§3.7). Rule strengths, trips, time off and time-engine tables: §3.

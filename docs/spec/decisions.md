@@ -522,6 +522,43 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* keeping data and released migrations from first use on, as the plan said.
 *Became:* [AGENTS.md](../../AGENTS.md), Critical Rules, section 3, and [the plan](../plan/00-implementation-plan.md), First use.
 
+## Approvals, trust and the sandbox (25/12/26)
+
+**D116. The sandbox and its network proxy are a milestone of their own, M11b, after first use.** (25/12/26) M8 keeps effects, approvals and trust. Helper runs come with their first user, web research (M14).
+*Why:* nothing runs code before M12's scripts, and code that reads outside content (M8 to M11) has no tools and no network, so nothing before needs the sandbox to be safe.
+*Rejected:* building it in M8, tested but unused until after first use.
+*Became:* [the plan](../plan/00-implementation-plan.md), M8, M11b and M14.
+
+**D117. Trust has three levels, and you loosen one with a tick on the approval card.** (25/12/26) "Ask with a default" is gone, and so is Jess counting your yeses before it offers.
+*Why:* a default that applies when you stay silent contradicts "no answer means no". A tick allows something the first time you know you want it, and says exactly what it allows.
+*Rejected:* an offer after 10 yeses in a row.
+*Became:* features §9, tech §2.6.
+
+**D118. The passkey confirms spending, and no other approval or permission.** (25/12/26) Signing in and going back to a time (D76) keep theirs.
+*Why:* a tricked run can neither tap nor change a permission, so a passkey adds nothing against it. Someone who took over `jess` could forge the taps anyway. Asking for it often would be a chore for little.
+*Rejected:* a passkey to loosen sending and deleting, as the spec said.
+*Became:* features §9, tech §1.2, §1.5.
+
+**D119. Jess asks when someone else is affected or it can't be undone, not whenever something leaves Jess.** (25/12/26) What affects only you and can be undone happens at once when you ask in a chat, your own calendar events without guests included; as Jess's own idea it asks. Amends D14 and D93.
+*Why:* a card for what you have just asked for, and can undo, adds nothing. An email to a guest can't be taken back.
+*Rejected:* a card for every change to your own events; your words in a chat as an approval to send.
+*Became:* features §9, §9b, tech §1.5, §5.1.
+
+**D120. Outside words don't restrict a chat, except in whom it can reach unseen.** (25/12/26) A tainted chat keeps its tools and its undoable changes. An action that reaches someone you haven't allowed by name shows a card. To be judged in use.
+*Why:* nearly every meeting title is someone else's, so a chat that could only propose would ask at each step. The injection classifier can miss an attack, and this keeps your data from going to a stranger.
+*Rejected:* tainted runs that only propose, as the spec said; no limit at all.
+*Became:* features §18, tech §1.3.
+
+**D121. The safety checker looks only at what nobody will see first.** (25/12/26) One cheap model, on effects that reach someone else without a card; any doubt becomes a card.
+*Why:* on a card, you are the check. A second, stronger model adds cost and delay where asking you is safer.
+*Rejected:* every effect checked by a cheap model, then a stronger one; no checker, which would miss the wrong Marta once you allowed something.
+*Became:* features §18, tech §1.5, §4.4.
+
+**D122. Models are benchmarked by Jess's developers, by hand, never on a user's server nor each night.** (25/12/26) Supersedes D101.
+*Why:* you choose models from public benchmarks. What protects you is code, and a model can only add a warning, so testing each switch is machinery for little.
+*Rejected:* saved tests before each change of a role's model; a nightly run.
+*Became:* tech §1.17, §4.3, §4.4.
+
 ---
 
 ## Visual direction (06–13/12/26)
