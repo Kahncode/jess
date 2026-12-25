@@ -8,9 +8,10 @@ import type { IconName } from "@/components/actions";
 import { Icon } from "@/components/icon";
 import { plainText } from "@/lib/markdown";
 import { type Automation, automationsQuery, idOf, type Run } from "@/routes/automations/data";
+import { planQuery } from "@/routes/week/plan/data";
 import { useFormat } from "@/shell/format";
 import { arrangeDay } from "./arrange";
-import { type DayView, planQuery } from "./data";
+import type { DayView } from "./data";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

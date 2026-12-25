@@ -1,5 +1,5 @@
 // What Today reads: the day where you are, from Jess, with the last one kept on the device and shown read only when Jess
-// can't be reached (tech §1.16); and a replan under way.
+// can't be reached (tech §1.16).
 
 import { api, dataOf, type Schemas } from "@/api/client";
 import { loadDay, saveDay } from "@/lib/offline";
@@ -73,9 +73,3 @@ export const otherDayQuery = (day: string, zone: string) =>
     queryFn: () => readDay(day, zone),
     tables: TABLES,
   });
-
-export const planQuery = liveQuery({
-  queryKey: ["plan"],
-  queryFn: async () => dataOf(await api.GET("/api/plan")),
-  tables: ["plan_runs"],
-});

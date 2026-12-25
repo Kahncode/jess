@@ -1,5 +1,4 @@
 // Plan: what the Week screen shows around its grid. What a replan did and what didn't fit, travel.
-addIcons('<symbol id="tack" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-4 5h12l-4-5V3M12 14v7"/></symbol>');
 Plan.week = (() => {
   const section = (title, html, extra = '') => `<section class="p-section" data-from="setup"><div class="row"><h3 class="grow">${title}</h3>${extra}</div>${html}</section>`;
   /* What didn't fit: the reason, and only the ways out that exist. Nothing is dropped without a tap. */

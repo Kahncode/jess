@@ -942,6 +942,7 @@ section > h2.label { margin: 0 0 4px; font: 500 14px/20px var(--font-body); }
 <symbol id="install" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="12" rx="2"/><path d="M12 2v13M8 11l4 4 4-4"/></symbol>
 <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H3V5a2 2 0 0 1 2-2h10v2"/></symbol>
 <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h12M17 8l4 4-4 4"/></symbol>
+<symbol id="tack" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-4 5h12l-4-5V3M12 14v7"/></symbol>
 </defs></svg>
 <div class="mock-page">
   <nav class="mock-nav" id="mock-nav" aria-label="Screens"></nav>
@@ -3149,7 +3150,6 @@ Plan.objectives = (() => {
 </script>
 <script>
 // Plan: what the Week screen shows around its grid. What a replan did and what didn't fit, travel.
-addIcons('<symbol id="tack" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-4 5h12l-4-5V3M12 14v7"/></symbol>');
 Plan.week = (() => {
   const section = (title, html, extra = '') => `<section class="p-section" data-from="setup"><div class="row"><h3 class="grow">${title}</h3>${extra}</div>${html}</section>`;
   /* What didn't fit: the reason, and only the ways out that exist. Nothing is dropped without a tap. */

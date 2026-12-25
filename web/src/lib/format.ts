@@ -182,6 +182,19 @@ export class Formatter {
     return hour + minute / 60;
   }
 
+  /**
+   * The moment a clock there shows so many minutes since midnight on a day given as YYYY-MM-DD: the reverse of `clock`.
+   * An hour the clocks skip is the one after it.
+   */
+  moment(day: string, minutes: number): Date {
+    const shown = Date.parse(`${day}T00:00:00Z`) + minutes * MINUTE;
+    const zone = this.timeZone ?? deviceTimeZone();
+    const ahead = (at: number) => clockMinutes(zone, new Date(at)) * MINUTE - at;
+    const found = ahead(shown - ahead(shown));
+    // Only in a skipped hour do they differ: the clocks were less ahead before it, which lands after it
+    return new Date(shown - Math.min(found, ahead(shown - found)));
+  }
+
   /** A time zone by its name and a city in it: "Central European Time (Paris)". */
   zoneName(zone: string, at: Date = new Date()): string {
     const parts = new Intl.DateTimeFormat(this.locale, {

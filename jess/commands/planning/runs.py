@@ -1,22 +1,20 @@
 """The planner's runs (`plan_runs`): one at a time, each kept with its result. History: no command writes them."""
 
-from datetime import date, datetime
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import func, insert, select, text, update
+from sqlalchemy import Select, exists, func, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.layer import CommandError
-from jess.commands.planning.result import DidNotFit, PlanResult, Refusal
-from jess.db.item_models import Item
-from jess.db.planning_models import PlanException, PlanRun
+from jess.commands.planning.result import PlanResult, Refusal
+from jess.db.models import ChangeSet
+from jess.db.planning_models import PlanRun
 from jess.db.user import require_user
-from jess.solver.types import WhyNot
 
 
 class PlanRunKind(StrEnum):
@@ -50,15 +48,8 @@ class PlanRunView(BaseModel):
     refusal: Refusal | None
     created_at: datetime
     finished_at: datetime | None
-
-
-class PlanView(BaseModel):
-    # The one under way
-    running: PlanRunView | None
-    # The last replan that ended, planned or refused
-    last: PlanRunView | None
-    # What didn't fit in the last plan and still has no way out taken
-    did_not_fit: list[DidNotFit]
+    # You undid what it wrote
+    undone: bool
 
 
 class PlanningNowError(CommandError):
@@ -100,13 +91,11 @@ async def new_run(session: AsyncSession, run_id: UUID, kind: PlanRunKind, **what
 
 
 async def running(session: AsyncSession) -> PlanRunView | None:
-    query = select(PlanRun).where(PlanRun.status == PlanRunStatus.RUNNING, text(_LIVE))
-    return _view((await session.execute(query)).scalar_one_or_none())
+    return await find_run(session, select(PlanRun).where(PlanRun.status == PlanRunStatus.RUNNING, text(_LIVE)))
 
 
 async def read_run(session: AsyncSession, run_id: UUID) -> PlanRunView | None:
-    query = select(PlanRun).where(PlanRun.id == run_id).execution_options(populate_existing=True)
-    return _view((await session.execute(query)).scalar_one_or_none())
+    return await find_run(session, select(PlanRun).where(PlanRun.id == run_id))
 
 
 async def is_running(session: AsyncSession, run_id: UUID) -> bool:
@@ -142,37 +131,11 @@ async def _tell(session: AsyncSession) -> None:
     await session.execute(text("SELECT jess_plan_changed()"))
 
 
-def _view(row: PlanRun | None) -> PlanRunView | None:
-    return None if row is None else PlanRunView.model_validate(row, from_attributes=True)
-
-
-async def read_plan(session: AsyncSession, now: datetime) -> PlanView:
-    ended = select(PlanRun).where(PlanRun.kind == PlanRunKind.REPLAN, PlanRun.status.in_(("planned", "refused")))
-    last = _view((await session.execute(ended.order_by(PlanRun.id.desc()).limit(1))).scalar_one_or_none())
-    planned = ended.where(PlanRun.status == PlanRunStatus.PLANNED).order_by(PlanRun.id.desc()).limit(1)
-    plan = _view((await session.execute(planned)).scalar_one_or_none())
-    left = await _still_left(session, plan.result, now) if plan and plan.result else []
-    return PlanView(running=await running(session), last=last, did_not_fit=left)
-
-
-async def _still_left(session: AsyncSession, result: PlanResult, now: datetime) -> list[DidNotFit]:
-    """Without what was finished, dropped, moved to a later week, given a length or allowed its exception since."""
-    ids = [each.item_id for each in result.did_not_fit]
-    query = select(Item.id, Item.status, Item.plan_from, Item.estimate_min).where(Item.id.in_(ids))
-    items = {row.id: row for row in await session.execute(query)}
-    allowed = select(PlanException.item_id, PlanException.rule_id).where(PlanException.until > now)
-    exceptions = {(item_id, rule_id) for item_id, rule_id in await session.execute(allowed)}
-
-    def left(out: DidNotFit) -> bool:
-        item = items.get(out.item_id)
-        if item is None or item.status not in OPEN_STATUSES or _moved_later(item.plan_from, out.plan_from):
-            return False
-        if out.exception is not None and (out.item_id, out.exception.rule_id) in exceptions:
-            return False
-        return out.why is not WhyNot.NO_LENGTH or item.estimate_min is None
-
-    return [each for each in result.did_not_fit if left(each)]
-
-
-def _moved_later(plan_from: date | None, then: date | None) -> bool:
-    return plan_from is not None and (then is None or plan_from > then)
+async def find_run(session: AsyncSession, query: Select[PlanRun]) -> PlanRunView | None:
+    """The one run the query gives."""
+    row = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
+    if row is None:
+        return None
+    undone = exists().where(ChangeSet.undoes == row.change_set_id)
+    said = {name: getattr(row, name) for name in PlanRunView.model_fields if name != "undone"}
+    return PlanRunView.model_validate(said | {"undone": (await session.execute(select(undone))).scalar_one()})

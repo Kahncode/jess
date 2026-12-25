@@ -83,7 +83,12 @@ def is_free(gathered: Gathered, span: spans.Span, without: Collection[UUID] = ()
 type Places = tuple[spans.Span, ...]
 
 
-def place_block(gathered: Gathered, block: BlockNow, others: Sequence[TaskBlock]) -> Places | None:
+def place_block(
+    gathered: Gathered,
+    block: BlockNow,
+    others: Sequence[TaskBlock],
+    holds: Sequence[Hold] = (Hold.ALL, Hold.HOURS),
+) -> Places | None:
     """The next free time for a block, in one go and within your hours; over a limit or a break only if it must."""
     task = _task(gathered, block.item_id)
     if task is None:
@@ -91,7 +96,7 @@ def place_block(gathered: Gathered, block: BlockNow, others: Sequence[TaskBlock]
     here = task_block(block)
     minutes = -(-int((here.ends_at - here.starts_at).total_seconds()) // 60)
     alone = task.model_copy(update={"id": block.id, "minutes": max(1, minutes), "due": None, "splittable": False})
-    for hold in (Hold.ALL, Hold.HOURS):
+    for hold in holds:
         if found := _placed(gathered, alone, block.item_id, others, hold)[0]:
             return found
     return None
