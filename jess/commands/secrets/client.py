@@ -5,7 +5,9 @@ A value only passes through `save`, from the page to `secrets`: it is never pars
 """
 
 import asyncio
-from typing import Any
+import copy
+from collections.abc import Callable
+from typing import Any, Self
 from uuid import UUID
 
 import httpx2
@@ -21,6 +23,7 @@ from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import forward_request_id
+from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun, RunLease
 from shared.heartbeat_contract import Heartbeat, HeartbeatView
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
@@ -28,8 +31,6 @@ from shared.secrets_contract import (
     CheckCode,
     Cleanup,
     CleanupView,
-    ForwardRequest,
-    ForwardResponse,
     Held,
     OldBackups,
     OpenedField,
@@ -68,12 +69,32 @@ class SecretsClient:
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         self._token_file = settings.token_file
+        self._lease: Callable[[], RunLease] | None = None
         self._client = httpx2.AsyncClient(
             base_url=str(settings.url or ""),
             trust_env=False,
             transport=transport,
             event_hooks={"request": [forward_request_id]},
         )
+
+    def for_run(self, lease: Callable[[], RunLease]) -> Self:
+        """The same client for a run: each request it has sent names the run's lease as it is then, which `secrets` checks."""
+        mine = copy.copy(self)
+        mine._lease = lease  # noqa: SLF001 - a copy of this one
+        return mine
+
+    def outside_run(self) -> Self:
+        mine = copy.copy(self)
+        mine._lease = None  # noqa: SLF001
+        return mine
+
+    @property
+    def in_run(self) -> bool:
+        return self._lease is not None
+
+    async def revoke_run(self, run: RevokeRun) -> None:
+        """Have `secrets` refuse whatever this run still asks for with this token, or an older one."""
+        await self._call("POST", "/runs/revoke", body=run.model_dump_json())
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -102,9 +123,14 @@ class SecretsClient:
         return _HELD.validate_json(await self._call("GET", f"/secrets?user={user}"))
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
-        """Send a request with a secret, through the broker (tech §1.5). The service's answer, whatever its status."""
+        """
+        Send a request with a secret, through the broker (tech §1.5). The service's answer, whatever its status.
+
+        Raises `RunStoppedError` when it is for a run that was stopped or whose lease expired.
+        """
+        body = self._leased(request).model_dump_json()
         return ForwardResponse.model_validate_json(
-            await self._call("POST", "/forward", body=request.model_dump_json(), wait=_FORWARD_SECONDS)
+            await self._call("POST", "/forward", body=body, wait=_FORWARD_SECONDS)
         )
 
     async def stream(self, request: ForwardRequest) -> OpenedStream:
@@ -113,7 +139,7 @@ class SecretsClient:
 
         SecretsLostError, or NoAnswerError but not NotSentError: the service may have got the request all the same.
         """
-        body, headers = request.model_dump_json(), await self._headers("application/json")
+        body, headers = self._leased(request).model_dump_json(), await self._headers("application/json")
         sent = self._client.build_request("POST", STREAM_PATH, content=body, headers=headers, timeout=_FORWARD_SECONDS)
         try:
             return await opened(await self._client.send(sent, stream=True))
@@ -121,6 +147,9 @@ class SecretsClient:
             raise SecretsUnavailableError from None
         except httpx2.RequestError:
             raise SecretsLostError from None
+
+    def _leased(self, request: ForwardRequest) -> ForwardRequest:
+        return request if self._lease is None else request.model_copy(update={"run": self._lease()})
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""

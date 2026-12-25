@@ -26,8 +26,9 @@ from jess.db.database import Database
 from jess.providers.places import Position
 from jess.providers.routes import Moment
 from jess.settings import JessSettings
+from shared.forward_contract import ForwardRequest
 from shared.maps_contract import KEY_HEADER, MAPS_CONNECTION
-from shared.secrets_contract import ForwardRequest, Kind
+from shared.secrets_contract import Kind
 from tests.connected_jess import ConnectedJess, connected_jess
 from tests.fake_google.maps_api import HOME, MAPS_KEY, MAPS_PROJECT, PLACES_HOST, ROUTES_HOST
 from tests.secrets_service import details

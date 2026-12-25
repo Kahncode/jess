@@ -62,7 +62,7 @@ class SetPlace(Command[ItemView]):
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         item = await get_item(session, self.item_id, lock=True)
         if item.status == Status.DROPPED:
-            raise ItemDroppedError(item.title)
+            raise ItemDroppedError(item)
         place_id = await self._known(session) or await self._add(session)
         await session.execute(update(Item).where(Item.id == item.id).values(place_id=place_id))
         item = await get_item(session, item.id)

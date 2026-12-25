@@ -1,0 +1,94 @@
+"""The tools on your items (features §3): find, read, add and change them, on the commands the app itself uses."""
+
+from datetime import date
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import select
+
+from jess.commands.items.body import SaveBody
+from jess.commands.items.change import ChangeItem
+from jess.commands.items.common import Owner, Status
+from jess.commands.items.create import CreateItem, NewItem
+from jess.commands.items.lifecycle import BringBack, Complete, Drop
+from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
+from jess.commands.items.read import read_item
+from jess.commands.items.waiting import SetAside, SetWaiting
+from jess.db.time_models import Run
+from jess.tools.registry import Call, Result, command_tool, tool
+
+
+class ItemsWanted(BaseModel):
+    """Every filter given narrows the search. Dropped items are left out unless their status is asked for."""
+
+    model_config = ConfigDict(extra="forbid")
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
+    space_id: UUID | None = None
+    # Everything under this item, at any depth
+    project_id: UUID | None = None
+    label_id: UUID | None = None
+    owner: Owner | None = None
+    statuses: Annotated[tuple[Status, ...], Field(min_length=1)] | None = None
+    due_before: date | None = None
+    due_after: date | None = None
+    sort: Sort = Sort.CREATED
+    offset: Annotated[int, Field(ge=0)] = 0
+    limit: Annotated[int, Field(ge=1, le=50)] = 20
+
+
+class ItemsFound(BaseModel):
+    items: list[ItemSummary]
+    # Where the next ones start, null on the last page
+    next_offset: int | None
+
+
+class ItemWanted(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_id: UUID
+
+
+@tool("items_search", "Find tasks, projects and other items, by words in them or by what they are.", ItemsWanted)
+async def search(call: Call, wanted: ItemsWanted) -> Result:
+    where = ItemFilter(**wanted.model_dump(exclude={"sort", "offset", "limit"}))
+    async with call.transaction() as session:
+        page = await list_items(session, where, sort=wanted.sort, offset=wanted.offset, limit=wanted.limit)
+    return Result(f"Found {len(page.items)}", ItemsFound(items=page.items, next_offset=page.next_offset))
+
+
+@tool("items_read", "Read one item whole: its notes, labels, links, what is under it and its log.", ItemWanted)
+async def read(call: Call, wanted: ItemWanted) -> Result:
+    async with call.transaction() as session:
+        item = await read_item(session, wanted.item_id)
+    return Result(f'Read "{item.title}"', item)
+
+
+@tool(
+    "items_create",
+    "Add an item: a task, a project, a goal… in a space, or under a parent.",
+    NewItem,
+    commands=(CreateItem,),
+)
+async def create(call: Call, new: NewItem) -> Result:
+    async with call.transaction() as session:
+        tainted = (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
+    given = new.model_dump(include=new.model_fields_set)
+    done = await call.execute(CreateItem.model_validate(given | {"tainted": tainted}))
+    return Result(done.summary or "", done.value)
+
+
+command_tool(
+    ChangeItem,
+    "items_change",
+    "Change an item's title, kind, open status or facets, those given alone. A facet given as null is cleared.",
+)
+command_tool(
+    SaveBody,
+    "items_write_notes",
+    "Rewrite an item's notes. Read the item first, and give its body_revision_id as base_revision_id.",
+)
+command_tool(Complete, "items_complete", "Finish an item, or a repeating one's current occurrence.")
+command_tool(Drop, "items_drop", "Drop an item, and all that is under it: it won't be done.")
+command_tool(BringBack, "items_bring_back", "Bring a dropped item back.")
+command_tool(SetAside, "items_set_aside", "Set an open item aside, until its status changes again.")
+command_tool(SetWaiting, "items_wait", "Mark an item as waiting on someone, for what, and when to chase them.")

@@ -8,6 +8,7 @@ from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError, UnexpectedMode
 
 from jess.commands.costs.limits import Limit, dollars
 from jess.commands.layer import CommandError
+from jess.db.fencing import RunStoppedError
 
 
 class ModelCallError(CommandError):
@@ -146,10 +147,10 @@ def _causes(error: BaseException | None) -> Iterator[BaseException]:
         error = error.__cause__ or error.__context__
 
 
-def failure_of(error: ModelAPIError | UnexpectedModelBehavior) -> ModelCallError:
-    """What went wrong, from what the model library raised: ours when it wrapped one."""
+def failure_of(error: ModelAPIError | UnexpectedModelBehavior) -> ModelCallError | RunStoppedError:
+    """What went wrong, from what the model library raised: ours when it wrapped one, a run's stop included."""
     for cause in _causes(error):
-        if isinstance(cause, ModelCallError):
+        if isinstance(cause, ModelCallError | RunStoppedError):
             return cause
     if isinstance(error, ModelHTTPError):
         return of_status(error.status_code)

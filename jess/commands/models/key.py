@@ -17,8 +17,9 @@ from jess.commands.secrets.reconnect import KeyRefusedError, lost_secret, needs_
 from jess.commands.secrets.refusals import NoAnswerError, SecretNotFoundError
 from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
+from shared.forward_contract import ForwardRequest, ForwardResponse
 from shared.models_contract import MODELS_CONNECTION, MODELS_HOST
-from shared.secrets_contract import ForwardRequest, ForwardResponse, Kind, OpenedField, SecretDetails
+from shared.secrets_contract import Kind, OpenedField, SecretDetails
 
 API = f"https://{MODELS_HOST}/api/v1"
 NEEDS_KEY = needs_secret(MODELS_CONNECTION, "the OpenRouter key")

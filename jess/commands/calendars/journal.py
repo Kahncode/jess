@@ -146,7 +146,9 @@ async def close(session: AsyncSession, states: Mapping[UUID, str], now: datetime
 
 
 async def written_by(session: AsyncSession, change_set_id: UUID) -> list[CalendarWrite]:
-    query = select(CalendarWrite).where(CalendarWrite.change_set_id == change_set_id).order_by(CalendarWrite.position)
+    """In the order they were made: a run's turn writes several sets, and may write one event more than once."""
+    query = select(CalendarWrite).where(CalendarWrite.change_set_id == change_set_id)
+    query = query.order_by(CalendarWrite.set_id, CalendarWrite.position)
     return list((await session.execute(query.execution_options(populate_existing=True))).scalars())
 
 

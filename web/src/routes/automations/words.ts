@@ -100,6 +100,7 @@ const ENDED: Record<Exclude<Run["status"], "finished">, string> = {
   skipped: "Skipped: nothing had changed",
   blocked: "Blocked: something it needs is missing",
   missed: "Missed: I was offline then",
+  stopped: "You stopped it",
 };
 
 /** How one run went: "Tried once. Nothing to say". */

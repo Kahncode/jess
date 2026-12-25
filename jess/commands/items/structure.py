@@ -62,7 +62,7 @@ class ChangeParent(Command[ItemView]):
         if await count(session, select(Item.id).where(Item.id.in_(subtree(item_id)), Item.id == parent.id)):
             raise ParentLoopError
         if parent.status == Status.DROPPED:
-            raise ParentDroppedError(parent.title)
+            raise ParentDroppedError(parent)
         return parent
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:

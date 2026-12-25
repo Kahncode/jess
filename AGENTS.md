@@ -27,7 +27,7 @@ jess/
 ├── deploy/                the production Compose file and PostgreSQL's first-start files, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Release workflow, secret scan rules, Dependabot
-├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
+├── jess/                  the app: API, worker, jobs, the agents' tools, database, migrations, config, Dockerfile
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
@@ -58,7 +58,7 @@ jess/
     └── research/          evidence: competitors and user setups
 ```
 
-Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests; before using a secret or reaching a user's account, [docs/guides/secrets-and-providers.md](docs/guides/secrets-and-providers.md). Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md); before changing the installer, [docs/guides/installing.md](docs/guides/installing.md).
+Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests; before using a secret or reaching a user's account, [docs/guides/secrets-and-providers.md](docs/guides/secrets-and-providers.md); before writing an agent's run or a tool, [docs/guides/agent-runs.md](docs/guides/agent-runs.md). Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md); before changing the installer, [docs/guides/installing.md](docs/guides/installing.md).
 
 ---
 

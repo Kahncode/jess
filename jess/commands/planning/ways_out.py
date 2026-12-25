@@ -12,19 +12,28 @@ from uuid import UUID
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.items.common import OPEN_STATUSES, ItemDroppedError, ItemView, Status, get_item, quoted, view
+from jess.commands.items.common import (
+    OPEN_STATUSES,
+    ItemDroppedError,
+    ItemView,
+    QuotesItemError,
+    Status,
+    get_item,
+    quoted,
+    view,
+)
 from jess.commands.items.create import example_item
-from jess.commands.layer import Command, CommandError, Done
+from jess.commands.layer import Command, Done
 from jess.commands.planning.gathering import Horizon
 from jess.commands.planning.settled import settle
 from jess.db.item_models import Item
 
 
-class FinishedError(CommandError):
+class FinishedError(QuotesItemError):
     code = "finished"
 
-    def __init__(self, title: str) -> None:
-        super().__init__(f"{quoted(title)} is finished")
+    def __init__(self, item: Item) -> None:
+        super().__init__(item, f"{quoted(item.title)} is finished")
 
 
 class MoveToNextWeek(Command[ItemView]):
@@ -38,9 +47,9 @@ class MoveToNextWeek(Command[ItemView]):
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         item = await get_item(session, self.item_id)
         if item.status == Status.DROPPED:
-            raise ItemDroppedError(item.title)
+            raise ItemDroppedError(item)
         if item.status not in OPEN_STATUSES:
-            raise FinishedError(item.title)
+            raise FinishedError(item)
         await session.execute(update(Item).where(Item.id == item.id).values(plan_from=self.week))
         await settle(session, [item.id])
         item = await get_item(session, item.id)

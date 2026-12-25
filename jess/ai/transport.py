@@ -43,9 +43,10 @@ from jess.commands.secrets.refusals import (
 )
 from jess.commands.secrets.streaming import OpenedStream
 from jess.db.database import Database
+from jess.db.fencing import RunStoppedError
 from shared.core.logging import get_logger
+from shared.forward_contract import ForwardRequest
 from shared.models_contract import MODELS_CONNECTION
-from shared.secrets_contract import ForwardRequest
 
 _SENT_HEADERS = ("accept", "content-type")
 _FAILED: dict[type[CommandError], type[ModelCallError]] = {
@@ -106,6 +107,10 @@ class PaidTransport(httpx2.AsyncBaseTransport):
         except CommandError as error:
             await bill.settle(NOTHING if type(error) in _NOT_SENT else meter.unknown())
             raise _FAILED.get(type(error), VaultUnreachableError) from None
+        except RunStoppedError:
+            # `secrets` refused it, so nothing left
+            await bill.settle(NOTHING)
+            raise
         except BaseException:
             # Stopped before the first word: what was sent may be billed
             await bill.settle(meter.used())
@@ -139,7 +144,6 @@ class PaidTransport(httpx2.AsyncBaseTransport):
             user=caller.user,
             connection=MODELS_CONNECTION,
             secret_id=caller.secret_id,
-            run=caller.purpose.run_id,
             method="POST",
             url=str(request.url),
             headers={name: request.headers[name] for name in _SENT_HEADERS if name in request.headers},

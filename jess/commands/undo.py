@@ -9,14 +9,14 @@ An undo, and a recorded failure, can't be undone: there is no redo.
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import exists, select, text
+from sqlalchemy import exists, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes, restore
 from jess.commands.layer import Actor, ChangeSetRow, CommandError, NotFoundError, recording
 from jess.db.calendar_write_models import CalendarWrite
-from jess.db.models import ChangeSet
+from jess.db.models import ChangeSet, Run
 
 # The tables whose rows make the shape of the items, parents and `blocks` links, under the user's tree lock
 TREE_TABLES = frozenset({"items", "item_links"})
@@ -32,6 +32,15 @@ class NotUndoableError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("This can't be undone: it is an undo or a failure, and changed nothing")
+
+
+class StillWorkingError(CommandError):
+    """The run it comes from isn't finished: it would go on writing to what was undone."""
+
+    code = "still_working"
+
+    def __init__(self) -> None:
+        super().__init__("I'm still working on this: stop me first, then undo it")
 
 
 class AlreadyUndoneError(CommandError):
@@ -92,6 +101,11 @@ async def check_undo(session: AsyncSession, change_set_id: UUID) -> tuple[Change
         raise ChangeSetNotFoundError
     if original.undoes is not None or original.failure is not None:
         raise NotUndoableError
+    working = exists().where(
+        Run.change_set_id == change_set_id, Run.status == "running", Run.lease_expires_at > func.clock_timestamp()
+    )
+    if (await session.execute(select(working))).scalar_one():
+        raise StillWorkingError
     if (await session.execute(select(exists().where(ChangeSet.undoes == change_set_id)))).scalar_one():
         raise AlreadyUndoneError
     changes = (await read_changes(session, [change_set_id])).get(change_set_id, [])

@@ -93,6 +93,7 @@ async def move_block(  # noqa: PLR0913 - the block and its times
     ends_at: datetime,
     *,
     now: datetime,
+    actor: Actor = Actor.YOU,
 ) -> Executed[None]:
     """Move it, its event first. Refused with nothing changed when the event can't be written, or changed since."""
     # An event has whole seconds
@@ -107,7 +108,7 @@ async def move_block(  # noqa: PLR0913 - the block and its times
     if block.google_event_id is None or there:
         event = {"calendar_id": block.google_calendar_id, "event_id": block.google_event_id}
         command = MoveBlock(block_id=block_id, starts_at=starts_at, ends_at=ends_at, **event)
-        return await execute(session, command, actor=Actor.YOU)
+        return await execute(session, command, actor=actor)
     if calendar is None:
         raise NoJessCalendarError
     title = (await _item_of(session, block_id)).title
@@ -115,4 +116,4 @@ async def move_block(  # noqa: PLR0913 - the block and its times
     write = (await place_events(session, calendar, [place]))[block_id]
     event = {"calendar_id": calendar.external_id, "event_id": write.event_id}
     command = MoveBlock(block_id=block_id, starts_at=starts_at, ends_at=ends_at, **event)
-    return await write_events(session, client, [write], command, actor=Actor.YOU, now=now)
+    return await write_events(session, client, [write], command, actor=actor, now=now)

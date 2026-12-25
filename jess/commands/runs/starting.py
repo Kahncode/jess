@@ -50,13 +50,17 @@ from jess.settings import WorkerSettings
 CLAIM_BATCH = 50
 
 # Runs still running whose job ended, or whose worker is gone (procrastinate deletes a stalled worker's row, and its
-# jobs keep `doing` with no worker). Locked, so the job of a run still running, which holds its run, is skipped
+# jobs keep `doing` with no worker), and those whose lease expired: their token is void. The job of a script still
+# running holds its run (`jess.commands.runs.running`), which is then skipped
 _ENDED_WITHOUT_RESULT = text("""
-    UPDATE runs SET status = 'interrupted'
+    UPDATE runs SET status = 'interrupted', fence_token = fence_token + 1
     WHERE id IN (
         SELECT r.id FROM runs r LEFT JOIN procrastinate_jobs j ON j.id = r.job_id
-        WHERE r.status = 'running'
-            AND (j.id IS NULL OR j.status NOT IN ('todo', 'doing') OR (j.status = 'doing' AND j.worker_id IS NULL))
+        WHERE r.status = 'running' AND (
+            r.lease_expires_at <= clock_timestamp()
+            OR r.job_id IS NOT NULL
+                AND (j.id IS NULL OR j.status NOT IN ('todo', 'doing') OR (j.status = 'doing' AND j.worker_id IS NULL))
+        ) AND pg_try_advisory_xact_lock(hashtextextended('run:' || r.id::text, 0))
         FOR UPDATE OF r SKIP LOCKED
     )
     RETURNING id

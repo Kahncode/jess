@@ -23,8 +23,10 @@ class AdminSettings(Section):
 
 
 class WorkerSettings(Section):
-    # Jobs run at once by one worker: background agent loops, scripts and the solver (tech §1.8)
-    concurrency: int = Field(default=4, ge=1)
+    # Jobs run at once by one worker: agent runs, scripts and the solver (tech §1.8)
+    concurrency: int = Field(default=8, ge=2)
+    # And of those, agent runs: fewer, so scripts and the solver always find room
+    agent_runs_at_once: int = Field(default=4, ge=1)
     # The worker writes a tick this often; readiness calls it stale once its last tick is older than `stale_after`
     tick_interval_seconds: float = Field(default=15, gt=0)
     stale_after_seconds: float = Field(default=60, gt=0)
@@ -35,6 +37,13 @@ class WorkerSettings(Section):
     # and at most this many catch-ups (wakes that came due while Jess was offline) run at once
     model_wakes_after_start_seconds: float = Field(default=120, ge=0)
     catch_ups_at_once: int = Field(default=3, ge=1)
+
+    @model_validator(mode="after")
+    def _room_beside_agents(self) -> Self:
+        if self.agent_runs_at_once >= self.concurrency:
+            msg = "worker.agent_runs_at_once must be lower than worker.concurrency: scripts need room too"
+            raise ValueError(msg)
+        return self
 
     @model_validator(mode="after")
     def _stale_after_a_missed_tick(self) -> Self:

@@ -24,10 +24,14 @@ from jess.providers.problems import ProviderError
 
 
 async def refresh(work: Work | AsyncSession, client: SecretsClient, now: datetime) -> None:
-    """In a job, each step in a transaction of its own: what one that waits for a provider wrote is told once it ends."""
+    """
+    In a job, each step in a transaction of its own: what one that waits for a provider wrote is told once it ends.
+
+    Outside the run that asked, if one did: what you changed in Google is yours, and undoing its turn leaves it.
+    """
 
     def step() -> AbstractAsyncContextManager[AsyncSession]:
-        return work.transaction() if isinstance(work, Work) else nullcontext(work)
+        return work.outside_run().transaction() if isinstance(work, Work) else nullcontext(work)
 
     async with step() as session:
         starts_at = (await Horizon.read(session, now)).starts_at

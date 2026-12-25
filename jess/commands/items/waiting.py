@@ -37,7 +37,7 @@ What = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 async def _open_item(session: AsyncSession, item_id: UUID) -> Item:
     item = await get_item(session, item_id)
     if item.status not in OPEN_STATUSES:
-        raise ItemClosedError(item.title)
+        raise ItemClosedError(item)
     return item
 
 

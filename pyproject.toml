@@ -125,7 +125,7 @@ source_modules = ["jess.solver"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.ai", "jess.api", "jess.assistant", "jess.commands", "jess.data_command", "jess.data_repo",
     "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.providers", "jess.settings",
-    "jess.theme", "jess.theme_json", "jess.worker",
+    "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
 

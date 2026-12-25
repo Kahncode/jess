@@ -28,7 +28,8 @@ from jess_secrets.errors import RefusedAddressError
 from jess_secrets.google.allowlist import CALENDAR_HOST, EVENT, EVENTS, Address
 from jess_secrets.google.jess_calendar import Entry
 from shared.calendar_contract import JESS_CALENDAR_NAME, JESS_PROPERTY, instance_in
-from shared.secrets_contract import Data, ForwardResponse
+from shared.forward_contract import ForwardResponse
+from shared.secrets_contract import Data
 
 # How Google names the main calendar of whichever account asks
 MAIN = "primary"

@@ -9,14 +9,20 @@ The time engine's runs (tech §3.1): routines registered in code, the runs of th
 - `missed`: the one card for what was missed, past its late limit.
 - `holds`: what holds a routine's times: a pause, its space's, a skip, a move.
 - `pausing`: pause, resume, skip or move the next time of a routine, and the space it works for.
+- `leases`: the lease of a model's or an agent's run, and its end. `agents`: the jobs of agent runs. `events`: what a run
+  did, in order.
+- `stopping`: Stop, for one run.
 - `read`: the runs of the routines, as Automations shows them.
 """
 
 from jess.commands.runs import (
+    agents,
     alerts,
     cards,
+    events,
     holds,
     late,
+    leases,
     missed,
     pausing,
     policy,
@@ -25,13 +31,17 @@ from jess.commands.runs import (
     routines,
     running,
     starting,
+    stopping,
 )
 
 __all__ = [
+    "agents",
     "alerts",
     "cards",
+    "events",
     "holds",
     "late",
+    "leases",
     "missed",
     "pausing",
     "policy",
@@ -40,4 +50,5 @@ __all__ = [
     "routines",
     "running",
     "starting",
+    "stopping",
 ]

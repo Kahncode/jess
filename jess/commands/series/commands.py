@@ -132,7 +132,7 @@ async def _first_occurrences(session: AsyncSession, series: Series, now: datetim
 async def _repeatable(session: AsyncSession, item_id: UUID) -> Item:
     item = await get_item(session, item_id, lock=True)
     if item.status in {Status.DONE, Status.DROPPED}:
-        raise ItemClosedError(item.title)
+        raise ItemClosedError(item)
     return item
 
 

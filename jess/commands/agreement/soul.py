@@ -13,7 +13,6 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.items.body import BodyChangedError
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.db.agreement_models import SOUL_CAP, AgreementDoc, AgreementRevision
 from jess.db.user import require_user
@@ -33,6 +32,20 @@ class SoulTooLongError(CommandError):
 
     def details(self) -> dict[str, Any]:
         return {"length": self.length, "cap": SOUL_CAP}
+
+
+class SoulChangedError(CommandError):
+    """Another save came in between: nothing was saved. Both versions come back, as for an item's notes."""
+
+    code = "body_changed"
+
+    def __init__(self, yours: str, current: str, current_revision_id: UUID | None) -> None:
+        super().__init__("The notes changed while you were writing: yours aren't saved")
+        self.yours, self.current, self.current_revision_id = yours, current, current_revision_id
+
+    def details(self) -> dict[str, Any]:
+        current_id = None if self.current_revision_id is None else str(self.current_revision_id)
+        return {"yours": self.yours, "current": {"body": self.current, "revision_id": current_id}}
 
 
 class SoulView(BaseModel):
@@ -69,7 +82,7 @@ class SaveSoul(Command[SoulView]):
         row = (await session.execute(_query().with_for_update())).scalar_one_or_none()
         body, current = (row.body, row.revision_id) if row else ("", None)
         if current != self.base_revision_id:
-            raise BodyChangedError(self.body, body, current)
+            raise SoulChangedError(self.body, body, current)
         if self.body != body:
             revision_id, doc_id = uuid.uuid7(), row.id if row else uuid.uuid7()
             if row is None:

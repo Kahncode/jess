@@ -20,8 +20,9 @@ from jess_secrets.errors import InvalidValueError, RefusedAddressError, RefusedH
 from jess_secrets.google.allowlist import Address
 from jess_secrets.google.route_request import checked_body, is_route
 from jess_secrets.vault import Vault
+from shared.forward_contract import ForwardRequest
 from shared.maps_contract import KEY_HEADER, MAPS_CONNECTION, PLACES_HOST, ROUTES_HOST, MapsKeyTest, MapsProblem
-from shared.secrets_contract import ForwardRequest, Kind, SecretDetails
+from shared.secrets_contract import Kind, SecretDetails
 
 _TIMEOUT_SECONDS = 15
 _KEY = re.compile(r"[\x21-\x7e]{1,500}")

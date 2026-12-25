@@ -15,7 +15,8 @@ from jess.commands.secrets.refusals import AddressNotAllowedError, NoAnswerError
 from jess_secrets.crypto import new_key
 from jess_secrets.streaming import Masker
 from jess_secrets.vault import Vault
-from shared.secrets_contract import ForwardRequest, Used
+from shared.forward_contract import ForwardRequest
+from shared.secrets_contract import Used
 from shared.sign_in_contract import Provider, connection_name
 from tests.fake_openrouter import KEY, FakeOpenRouter, Reply
 from tests.model_desk import served
@@ -23,6 +24,7 @@ from tests.secrets_service import details
 
 USER = UUID("01900000-0000-7000-8000-000000000001")
 RUN = UUID("01900000-0000-7000-8000-0000000000aa")
+LEASE = {"run": RUN, "token": 1, "expires_at": "2999-01-01T00:00:00Z"}
 
 
 @pytest.fixture
@@ -43,7 +45,7 @@ async def secrets(vault: Vault, outside: FakeOpenRouter, tmp_path: Path) -> Asyn
 
 def _request(vault: Vault, connection: str = "openrouter", **given: Any) -> ForwardRequest:  # noqa: ANN401
     secret_id = vault.store(user=USER, details=details(connection), value=KEY)
-    request = {"user": USER, "connection": connection, "secret_id": secret_id, "run": RUN, "method": "POST"}
+    request = {"user": USER, "connection": connection, "secret_id": secret_id, "run": LEASE, "method": "POST"}
     return ForwardRequest.model_validate(request | {"url": "https://openrouter.ai/api/v1/chat/completions"} | given)
 
 

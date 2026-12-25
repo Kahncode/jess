@@ -31,7 +31,8 @@ from jess_secrets.key_file import read_key, replace_key, write_key
 from jess_secrets.main import create_key, new_vault
 from jess_secrets.settings import SecretsSettings, ServiceSettings, VaultSettings
 from jess_secrets.vault import Vault
-from shared.secrets_contract import VALUE_MEDIA_TYPE, ForwardRequest, Kind
+from shared.forward_contract import ForwardRequest
+from shared.secrets_contract import VALUE_MEDIA_TYPE, Kind
 from tests.conftest import ADDRESS, signed_in_token, write_headers
 from tests.fake_bucket import BUCKET, FakeBucket
 from tests.secrets_service import HOST, client_of, details, service

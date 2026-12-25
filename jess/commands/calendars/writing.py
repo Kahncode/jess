@@ -6,6 +6,9 @@ written one event after the other, each read back and compared, and recorded by 
 its change set, whose undo puts the events back (`undoing`). When anything fails, those written are taken back, and what
 couldn't be is named. A set cut short by a stop is still in the journal, and `settling` checks it.
 
+In a run, nothing is sent once its token isn't current, and only the Jess calendar is written to (D93): `YourCalendarError`
+otherwise. What a stopped run had written already is taken back by Jess itself, outside the run.
+
 No row is written before the provider has answered everything, so the live stream never waits for it.
 """
 
@@ -23,9 +26,10 @@ from jess.commands.calendars import journal
 from jess.commands.calendars.events import Providers, as_read
 from jess.commands.calendars.syncing import wait_for_syncs
 from jess.commands.calendars.writes import CalendarWriteFailedError, EventWrite, Left, LeftEvent, Noted
-from jess.commands.layer import Actor, Command, Executed, execute, record_failure
+from jess.commands.layer import Actor, Command, CommandError, Executed, execute, record_failure
 from jess.commands.secrets.client import SecretsClient
 from jess.db.connection_models import Connection
+from jess.db.fencing import RunStoppedError, check_fence, fence_of, fenced
 from jess.db.pause import refuse_while_read_only
 from jess.providers.problems import ProviderError
 from jess.providers.writing import EventChangedError, KeptEvent, WriteError
@@ -58,6 +62,16 @@ async def write_events[T](  # noqa: PLR0913 - what a command's run takes, and th
     return await carry_out(session, client, writes, finish, now)
 
 
+class YourCalendarError(CommandError):
+    """A run asked for a write in a calendar of yours, which none may make."""
+
+    status = 403
+    code = "your_calendar"
+
+    def __init__(self) -> None:
+        super().__init__("Only you change the events of your own calendars")
+
+
 @dataclass
 class _Progress:
     """What may have been written so far, with each event's version after it: None while unknown."""
@@ -76,6 +90,9 @@ async def carry_out[T](
 ) -> T:
     """Write the events, then `finish`, which gives the change set that holds them. Taken back if either fails."""
     await refuse_while_read_only(session)
+    if fence_of(session) is not None and any(write.calendar.main for write in writes):
+        raise YourCalendarError
+    await check_fence(session)
     await hold_syncs(session, {write.calendar.account_id for write in writes})
     providers, ready = await _read_first(session, client, writes)
     set_id = await journal.note(session, [write for write, _ in ready], now)
@@ -85,14 +102,17 @@ async def carry_out[T](
     progress = _Progress()
     try:
         for write, kept in ready:
+            await check_fence(session)
             await _write(providers, write, kept, progress)
         # Failed, it lets go of the rows it wrote: the transaction beside, which writes some too, would wait forever
         async with session.begin_nested():
+            # A Stop from now on waits until this is committed: the events are never without their record
+            await check_fence(session, hold=True)
             change_set_id, value = await finish()
             etags = {write.id: etag for write, etag in progress.tried}
             await journal.close_done(session, change_set_id, etags, now)
     except Exception as error:
-        left = await _take_back(session, providers, ready, progress, now)
+        left = await _take_back(session, await _outside_run(session, client, providers), ready, progress, now)
         if left or isinstance(error, ProviderError | WriteError):
             raise CalendarWriteFailedError(error, _stopped_at(error, progress), left) from error
         raise
@@ -109,12 +129,23 @@ async def hold_syncs(session: AsyncSession, accounts: Collection[str]) -> None:
     await wait_for_syncs(session, (await session.execute(query)).scalars().all())
 
 
+async def _outside_run(session: AsyncSession, client: SecretsClient, providers: Providers) -> Providers:
+    """What takes the writes back: Jess's own, since `secrets` refuses a stopped run's."""
+    if not client.in_run:
+        return providers
+    with fenced(session, None):
+        try:
+            return await Providers.of(session, client.outside_run(), set(providers.by_account))
+        except ProviderError:
+            return providers
+
+
 async def _write(providers: Providers, write: Noted, kept: KeptEvent | None, progress: _Progress) -> None:
     progress.event_id = write.event_id
     progress.tried.append((write, None))
     try:
         sent = await providers.send(write.calendar, write.event_id, kept, write.after)
-    except ProviderError, WriteError:
+    except ProviderError, WriteError, RunStoppedError:
         # Refused, so it wasn't made: whatever the event says now is yours, never to be taken back
         progress.tried.pop()
         raise

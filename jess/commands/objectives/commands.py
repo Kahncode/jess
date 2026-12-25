@@ -77,7 +77,7 @@ class ChooseForWeek(Command[None]):
         if len(items) != len(ids):
             raise ItemNotFoundError
         if closed := next((item for item in items if item.status not in OPEN_STATUSES), None):
-            raise ItemClosedError(closed.title)
+            raise ItemClosedError(closed)
         await _choose(session, ids, week)
         what = quoted(items[0].title) if len(items) == 1 else f"{len(items)} items"
         spaces = {item.space_id for item in items}

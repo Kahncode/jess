@@ -49,6 +49,10 @@ class RefusedHeaderError(VaultError):
     """A header only the broker sets."""
 
 
+class RunRevokedError(VaultError):
+    """The run a request is for was stopped, or its lease expired: nothing is sent."""
+
+
 class NoAnswerError(VaultError):
     """The service didn't answer, or not in a form `secrets` takes."""
 
