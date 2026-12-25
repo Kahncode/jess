@@ -1,8 +1,8 @@
 """
 Travel blocks (features §7; tech §3.7, D80, D92): the way to and from what has a place, in your main calendar.
 
-The real `secrets` service and a fake Google beyond it, whose home is at 50.85, 4.35. All is by bike or on foot, as no
-time of day changes those, and the times here are far from the real clock.
+The real `secrets` service and a fake Google beyond it, whose home is at 50.85, 4.35. Google
+Maps goes by the test's clock, as it refuses a trip by car in the past.
 """
 
 import json

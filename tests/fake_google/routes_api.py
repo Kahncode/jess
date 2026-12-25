@@ -1,5 +1,6 @@
 """The Routes API of the fake Google: how long a trip takes by each mode, refusing what Google refuses."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -7,6 +8,10 @@ from typing import Any
 
 def _usual() -> dict[str, int | None]:
     return {"BICYCLE": 900, "TRANSIT": 1500, "DRIVE": 600, "WALK": 2400}
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 @dataclass
@@ -18,12 +23,14 @@ class FakeRoutes:
     waits: int | None = None
     # What was asked, in order
     asked: list[dict[str, Any]] = field(default_factory=list)
+    # A test with a time of its own gives it here, or its trips are in Google's past once that day comes
+    clock: Callable[[], datetime] = _utc_now
 
     def answer(self, body: dict[str, Any], fields: str) -> dict[str, Any] | None:
         """None: refused."""
         self.asked.append(body)
         mode = body.get("travelMode", "DRIVE")
-        if _refuses(body, mode):
+        if _refuses(body, mode, self.clock()):
             return None
         lasts = self.lasts[mode]
         if lasts is None:
@@ -47,8 +54,7 @@ class FakeRoutes:
         return [{"staticDuration": f"{before}s"}, riding, {"staticDuration": f"{after}s"}]
 
 
-def _refuses(body: dict[str, Any], mode: str) -> bool:
-    now = datetime.now(UTC)
+def _refuses(body: dict[str, Any], mode: str, now: datetime) -> bool:
     times = [datetime.fromisoformat(body[name]) for name in ("departureTime", "arrivalTime") if name in body]
     if "routingPreference" in body and mode != "DRIVE":
         return True
