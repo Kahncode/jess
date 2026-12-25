@@ -5,6 +5,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { ADDRESS } from "./stack";
 
+// The journeys' own dates are where the browser is, whatever the machine's time zone
+const ZONE = "Europe/Brussels";
+process.env.TZ = ZONE;
+
 export default defineConfig({
   outputDir: "../test-results",
   // One Jess, one user: the journeys take turns, each on a Jess emptied for it
@@ -18,7 +22,7 @@ export default defineConfig({
   use: {
     baseURL: ADDRESS,
     locale: "en-GB",
-    timezoneId: "Europe/Brussels",
+    timezoneId: ZONE,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

@@ -1,7 +1,7 @@
 // The Week (features §19b): three Google accounts in one week, in Google's colors, then a calendar that stops answering.
 
 import { connect } from "./connect";
-import { expect, test, write } from "./journey";
+import { expect, openWeek, showDays, test, write } from "./journey";
 
 // The worker looks for accounts to read every 15 seconds, then reads the calendars
 const READ = { timeout: 45_000 };
@@ -44,7 +44,7 @@ test("three accounts share one week, and one that stops answering is named", asy
     if (name === "Work") work = connection;
   }
 
-  await jess.getByRole("link", { name: "Week" }).click();
+  await openWeek(jess);
   for (const { event, name, color } of accounts) {
     const shown = jess.getByRole("button", { name: new RegExp(`^${event}, .*, ${name}$`) });
     await expect(shown).toBeVisible(READ);
@@ -57,15 +57,18 @@ test("three accounts share one week, and one that stops answering is named", asy
     /^https:\/\/www\.google\.com\/calendar\/event\?eid=.+&authuser=robin%40home\.example$/,
   );
   if (project.name === "phone") await jess.getByRole("button", { name: "Close" }).click();
+  await showDays(jess);
 
   // Its next read is at once after a test, and finds the calendar cut off
   await google.switch({ unreachable: ["robin@work.example"] });
   await write(jess, "POST", `${work}/test`);
-  await expect(jess.getByText("I can't read your Work calendar.")).toBeVisible(READ);
+  // Exactly: Replan, which is off meanwhile, says why with the same words
+  const unread = jess.getByText("I can't read your Work calendar.", { exact: true });
+  await expect(unread).toBeVisible(READ);
   await expect(jess.getByRole("button", { name: /^Standup, .*as last read at/ })).toBeVisible();
   await expect(jess.getByRole("button", { name: /^Kickoff, .*, Client$/ })).toBeVisible();
 
   await google.switch({ unreachable: [] });
   await jess.getByRole("button", { name: /^Reconnect/ }).click();
-  await expect(jess.getByText("I can't read your Work calendar.")).toBeHidden(READ);
+  await expect(unread).toBeHidden(READ);
 });

@@ -8,7 +8,7 @@ queues those that are due; a failure makes the account's next read wait longer (
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.syncing import INTERVAL, sync_accounts, try_lock
@@ -37,13 +37,18 @@ async def sync_calendars(session: AsyncSession, connection_id: str) -> None:
 
 
 async def poll_account(session: AsyncSession, client: SecretsClient, connection_id: UUID, now: datetime) -> None:
-    """Sync the account, unless another sync of it is under way or it was removed meanwhile."""
-    known = (await session.execute(select(Connection.id).where(Connection.id == connection_id))).first()
-    if known and await try_lock(session, connection_id):
-        await sync_accounts(session, client, [connection_id], now)
-        from jess.commands.planning.arriving import queue_after_sync  # noqa: PLC0415 - it uses the syncs
+    """Sync the account, unless it was removed meanwhile. While its lock is held, it stays due: that may be a write."""
+    if (await session.execute(select(Connection.id).where(Connection.id == connection_id))).first() is None:
+        return
+    if not await try_lock(session, connection_id):
+        await session.execute(
+            update(ConnectionRead).where(ConnectionRead.connection_id == connection_id).values(next_read_at=now)
+        )
+        return
+    await sync_accounts(session, client, [connection_id], now)
+    from jess.commands.planning.arriving import queue_after_sync  # noqa: PLC0415 - it uses the syncs
 
-        await queue_after_sync(session, now)
+    await queue_after_sync(session, now)
 
 
 async def queue_due(session: AsyncSession, now: datetime) -> list[UUID]:
