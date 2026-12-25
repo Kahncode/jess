@@ -5,7 +5,7 @@ import type { Status } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
 import { plainText } from "@/lib/markdown";
 import { written } from "@/lib/markers";
-import type { Changed, Chat, Listed, Message, Model, Work } from "./data";
+import type { Changed, Chat, Listed, Message, Work } from "./data";
 
 export const STATES: Record<NonNullable<Listed["state"]>, { word: string; dot: Status }> = {
   question: { word: "Needs an answer", dot: "soon" },
@@ -37,13 +37,6 @@ export function endedWords({ ended, reason }: Pick<Message, "ended" | "reason">)
   return ended === "interrupted" ? "I was offline before I finished this." : null;
 }
 
-/** What it cost: never nothing when it cost something. */
-export function costWords(format: Formatter, dollars: number): string {
-  return dollars > 0 && dollars < 0.01
-    ? `under ${format.amount(0.01, "USD")}`
-    : format.amount(Math.round(dollars * 100) / 100, "USD");
-}
-
 function lasted(seconds: number): string {
   const whole = Math.max(1, Math.round(seconds));
   if (whole >= 60) return `${String(Math.round(whole / 60))} min`;
@@ -56,20 +49,7 @@ export function workSteps(format: Formatter, { tools, seconds, cost }: Work): st
     status === "done" ? (said ?? tool) : `${tool}: ${said ?? status}`,
   );
   const time = seconds === null ? [] : [lasted(seconds)];
-  return [...steps, ...time, costWords(format, Number(cost))];
-}
-
-// Prices are for a million tokens, and English takes about four for three words
-const TOKENS_A_WORD = 4 / 3;
-
-/** "Cedar Large · about $5.30 read, $27 written, per million words". */
-export function modelWords(format: Formatter, model: Model): string {
-  const price = (tokens: number) => {
-    const words = tokens * TOKENS_A_WORD;
-    return format.amount(words >= 10 ? Math.round(words) : Math.round(words * 10) / 10, "USD");
-  };
-  const read = price(model.read_per_million);
-  return `${model.name} · about ${read} read, ${price(model.written_per_million)} written, per million words`;
+  return [...steps, ...time, format.dollars(Number(cost))];
 }
 
 const at = (format: Formatter, planned: string) =>

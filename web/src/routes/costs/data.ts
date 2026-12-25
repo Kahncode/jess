@@ -50,17 +50,20 @@ export function shareOf(used: number, limit: number): number {
 }
 
 /** The limit set on a target, if any. */
-export function limitOn(limits: readonly Limit[], target: Target): number | null {
+export function limitFor(limits: readonly Limit[], target: Target): Limit | undefined {
   const same = (a: string | null | undefined, b: string | null | undefined) =>
     (a ?? null) === (b ?? null);
-  const found = limits.find(
+  return limits.find(
     ({ target: each }) =>
       same(each.space_id, target.space_id) &&
       same(each.project_id, target.project_id) &&
       same(each.routine, target.routine),
   );
-  return found?.amount ?? null;
 }
+
+/** How much that limit is; null: none is set. */
+export const limitOn = (limits: readonly Limit[], target: Target): number | null =>
+  limitFor(limits, target)?.amount ?? null;
 
 /** An amount as it is typed, "12.50" or "12,50"; null when it isn't one the API takes. */
 export function typedAmount(text: string): number | null {

@@ -8,19 +8,11 @@ import { api, ApiError, send } from "@/api/client";
 import { JessBar } from "@/components/field";
 import { Icon } from "@/components/icon";
 import { useAssistant } from "@/lib/theme";
+import { choicesQuery, modelsQuery } from "@/routes/models/data";
+import { modelWords } from "@/routes/models/words";
 import { useFormat } from "@/shell/format";
 import { useSay } from "@/shell/undo-context";
-import {
-  type Chat,
-  chatQuery,
-  choicesQuery,
-  costOf,
-  type Message,
-  modelsQuery,
-  sortOut,
-  usualModel,
-} from "./data";
-import { costWords, modelWords } from "./words";
+import { type Chat, chatQuery, costOf, type Message, sortOut, usualModel } from "./data";
 
 function useRefetch(chatId: string) {
   const queryClient = useQueryClient();
@@ -179,7 +171,7 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare }: Composer
           <ModelPicker chat={chat} />
           <span className="grow" />
           <span className="num" title="What this chat cost">
-            {costWords(format, costOf(chat.messages))}
+            {format.dollars(costOf(chat.messages))}
           </span>
         </div>
       )}

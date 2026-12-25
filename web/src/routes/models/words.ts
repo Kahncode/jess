@@ -6,12 +6,20 @@ import type { JobModel, Model, Slot, SpeechModel } from "./data";
 // Providers bill by pieces of words, about four for three words
 const WORDS_FOR_ONE = 0.75;
 
+const perWords = (format: Formatter, million: number) => format.price(million / WORDS_FOR_ONE);
+
 /** "About $5.30 per million words read, $27 written". */
 export function priceWords(format: Formatter, model: Model): string {
   const { read_per_million: read, written_per_million: written } = model;
   if (read === 0 && written === 0) return "Free";
-  const price = (million: number) => format.price(million / WORDS_FOR_ONE);
-  return `About ${price(read)} per million words read, ${price(written)} written`;
+  return `About ${perWords(format, read)} per million words read, ${perWords(format, written)} written`;
+}
+
+/** "Cedar Large · about $5.30 read, $27 written, per million words": a model and its price in a list's one line. */
+export function modelWords(format: Formatter, model: Model): string {
+  const { name, read_per_million: read, written_per_million: written } = model;
+  if (read === 0 && written === 0) return `${name} · free`;
+  return `${name} · about ${perWords(format, read)} read, ${perWords(format, written)} written, per million words`;
 }
 
 /** "About $0.10 for an hour of talking". */
