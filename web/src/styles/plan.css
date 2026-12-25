@@ -228,7 +228,7 @@
   .p-scroller { padding: 0; overflow: visible; }
   .p-full > * + * { margin-top: 24px; }
   .p-split.three > .p-views { display: none; }
-  :is(.p-phone-day, .p-weekpane) .btn.sm { min-height: 44px; min-width: 44px; }
+  :is(.p-phone-day, .p-weekpane) .btn { min-height: 44px; min-width: 44px; }
   .p-small > .btn.p-square { min-height: 44px; min-width: 44px; }
   .p-objective { min-height: 44px; }
   .p-phone-day > .seg { justify-self: start; }
