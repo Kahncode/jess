@@ -3,6 +3,7 @@
 from bisect import bisect_left
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import NamedTuple
 from uuid import UUID
 
@@ -12,6 +13,9 @@ from jess.solver.limits import LimitSpan, TaskGap
 from jess.solver.pauses import Work, too_long
 from jess.solver.problem import Part, Problem
 from jess.solver.rules import ALLOWED_COST
+
+# What a trip with no time for it is told as: it is no rule of yours, and must hold
+_NO_RULE = UUID(int=0)
 
 # Where each part starts, by its index; None when it isn't placed
 type Starts = tuple[int | None, ...]
@@ -106,12 +110,24 @@ def broken_gap(gap: TaskGap, taken: Ranges, blocks: Sequence[Work]) -> Iterator[
         yield Broken(gap.rule_id, cost, block.end, until, tuple(sorted({block.unit, *exempt})))
 
 
+def _broken_trips(problem: Problem, blocks: Sequence[Work]) -> Iterator[Broken]:
+    """`blocks` are in order."""
+    if not problem.travel:
+        return
+    for one, other in pairwise([None, *blocks, None]):
+        if not problem.travel.fits(one, other, problem.taken, problem.lo):
+            units = tuple(each.unit for each in (one, other) if each and each.unit is not None)
+            start, end = one.end if one else problem.lo, other.start if other else problem.hi
+            yield Broken(_NO_RULE, None, start, end, units)
+
+
 def broken_together(problem: Problem, blocks: Sequence[Work], works: Sequence[Work]) -> Iterator[Broken]:
     """The rules that depend on several blocks. `works` is all the work there is, in order."""
     yield from broken_limits(problem, blocks)
     for gap in problem.gaps:
         yield from broken_gap(gap, problem.taken, blocks)
     yield from _broken_lengths(problem, blocks)
+    yield from _broken_trips(problem, blocks)
     for pause in problem.pauses:
         for stretch in too_long(pause, works):
             units = tuple(sorted(set(stretch.units)))

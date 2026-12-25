@@ -68,7 +68,8 @@ class Explainer:
         allowed = meeting(inside(task.allowed), (period,)) if period[0] < period[1] else ()
         if not has_room(allowed, steps, least):
             return found.model_copy(update={"why": WhyNot.NOT_ALLOWED})
-        if not has_room(without(allowed, self._problem.taken), steps, least):
+        taken = self._problem.travel.widened(self._problem.taken, unit.index)
+        if not has_room(without(allowed, taken), steps, least):
             return found.model_copy(update={"why": WhyNot.BUSY})
         found = found.model_copy(update={"way_out": self._way_out(task, unit)})
         if self._fits(self._week, self._problem, unit, alone=True) is None:
