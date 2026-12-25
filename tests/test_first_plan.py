@@ -1,7 +1,7 @@
 """The first plan (features §4b, §7): shown before it is written, then written exactly as shown, on your yes alone."""
 
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -83,6 +83,20 @@ async def test_nothing_is_written_before_the_yes_then_exactly_what_was_shown(des
     assert kept.change_set_id is not None
     assert (await desk.desk.undo(kept.change_set_id)).status_code == 200
     assert (await desk.blocks(), desk.events(), await has_plan(desk)) == ({}, {}, False)
+
+
+async def test_a_replan_that_places_nothing_is_no_plan_yet(desk: PlanningDesk) -> None:
+    await desk.task("Think", None)
+    empty = await desk.replan()
+    assert (empty.status, empty.change_set_id) == (PlanRunStatus.PLANNED, None)
+    assert not await has_plan(desk)
+
+    # Its change set only says that a due date is at risk
+    await desk.task("Too long", 100 * 60, due=date(2027, 1, 4))
+    flagged = await desk.replan()
+    assert flagged.change_set_id is not None
+    assert await desk.blocks() == {}
+    assert not await has_plan(desk)
 
 
 @pytest.mark.parametrize("changed", ["calendar", "task", "too late"])

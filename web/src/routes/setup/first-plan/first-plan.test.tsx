@@ -7,11 +7,16 @@ import { fakeEventSource } from "@/test/fakes";
 import { fakeOnboarding } from "@/test/fake-onboarding";
 import { leftOut, planResult, planRun } from "@/test/fake-plan";
 
+// Wednesday 16/12/26, noon where the tests run
+const NOW = new Date(2026, 11, 16, 12);
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   fakeEventSource();
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -19,14 +24,9 @@ const press = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
-/** A block some days from today, at an hour of this device. */
-function block(title: string, days: number, hour: number): Schemas["PlannedBlock"] {
-  const at = (minute: number) => {
-    const day = new Date();
-    day.setDate(day.getDate() + days);
-    day.setHours(hour, minute, 0, 0);
-    return day.toISOString();
-  };
+/** A block on a day of December 2026, at an hour of this device. */
+function block(title: string, day: number, hour: number): Schemas["PlannedBlock"] {
+  const at = (minute: number) => new Date(2026, 11, day, hour, minute).toISOString();
   return {
     block_id: title,
     item_id: title,
@@ -45,7 +45,7 @@ const PUT_IT = "Put it in my calendar";
 
 it("shows the plan by day with what waits, and writes it on your yes", async () => {
   const left = [leftOut("a"), leftOut("b", { why: "no_length", minutes: null })];
-  const added = [block("Review the page", 1, 11), block("Call the bank", 0, 14)];
+  const added = [block("Review the page", 17, 11), block("Call the bank", 16, 14)];
   const jess = fakeOnboarding({
     runs: [shown("one", { added, did_not_fit: left }), planRun({ id: "two" })],
   });
@@ -76,8 +76,8 @@ it("shows the plan by day with what waits, and writes it on your yes", async () 
 it("shows the new plan when something changed since, and keeps that one", async () => {
   const jess = fakeOnboarding({
     runs: [
-      shown("one", { added: [block("Outline", 0, 14)] }),
-      shown("two", { added: [block("Quote", 1, 9)] }),
+      shown("one", { added: [block("Outline", 16, 14)] }),
+      shown("two", { added: [block("Quote", 17, 9)] }),
       planRun({ id: "three" }),
     ],
   });

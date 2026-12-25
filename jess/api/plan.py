@@ -35,7 +35,7 @@ class ExceptionAllowed(BaseModel):
 
 
 class FirstPlan(BaseModel):
-    # A plan of the week was written, the first or a later one, and not undone
+    # A plan of the week, the first or a later one, put something in your calendar and wasn't undone
     kept: bool
 
 

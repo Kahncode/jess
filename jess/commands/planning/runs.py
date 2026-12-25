@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.layer import CommandError
 from jess.commands.planning.draft import Draft
 from jess.commands.planning.result import PlanResult, Refusal
-from jess.db.models import ChangeSet
+from jess.db.models import Change, ChangeSet
 from jess.db.planning_models import PlanRun
 from jess.db.user import require_user
 
@@ -158,7 +158,10 @@ async def read_draft(session: AsyncSession, run_id: UUID) -> Draft | None:
 
 
 async def has_plan(session: AsyncSession) -> bool:
-    """Whether a plan of the week was written, and not undone since."""
+    """Whether a plan of the week put a block in your calendar, and wasn't undone since. One that placed nothing isn't it."""
+    placed = exists().where(
+        Change.change_set_id == PlanRun.change_set_id, Change.table_name == "blocks", Change.after.is_not(None)
+    )
     undone = exists().where(ChangeSet.undoes == PlanRun.change_set_id)
-    written = exists().where(PlanRun.kind == PlanRunKind.REPLAN, PlanRun.status == PlanRunStatus.PLANNED, ~undone)
-    return bool((await session.execute(select(written))).scalar_one())
+    kept = exists().where(PlanRun.kind == PlanRunKind.REPLAN, placed, ~undone)
+    return bool((await session.execute(select(kept))).scalar_one())
