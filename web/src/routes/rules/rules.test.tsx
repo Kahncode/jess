@@ -32,7 +32,12 @@ it("changes a project's rule, which then shows on the project's page", async () 
   const jess = fakeSchedule();
   jess.rules.push(rule("days", { kind: "hours", windows: ["work"], days: [1, 2, 3] }, CONTOSO));
   const items = new FakeItems([item("p1", { title: "Contoso", preset: "project" })]);
-  serve(items.routes(scheduleAnswers(jess)));
+  const windows = { windows: [{ id: "work", name: "Work" }], said_by: CONTOSO, strength: "always" };
+  const canHappen = () => {
+    const days = { days: [2, 3], said_by: CONTOSO, strength: "always" };
+    return Response.json({ ranges: [], unmet: null, windows, days, theirs: [], usual: [] });
+  };
+  serve(items.routes({ ...scheduleAnswers(jess), "GET /api/items/p1/can-happen": canHappen }));
   const { router } = renderAt(PAGE);
 
   const contoso = await row("Contoso, only in");

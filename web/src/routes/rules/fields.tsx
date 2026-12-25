@@ -41,7 +41,18 @@ function NumberField({
   );
 }
 
-function Length({ draft, set, most }: FieldsProps & { most: number }) {
+type Typed = Pick<Draft, "hours" | "minutes">;
+
+/** A length, in hours and minutes. */
+export function Length({
+  draft,
+  set,
+  most,
+}: {
+  draft: Typed;
+  set: (changes: Partial<Typed>) => void;
+  most: number;
+}) {
   return (
     <div className="flex flex-wrap gap-3">
       <NumberField
@@ -89,11 +100,17 @@ function Days({ draft, set, label }: FieldsProps & { label: string }) {
   );
 }
 
-function WindowPicks({ draft, set }: FieldsProps) {
+/** Your windows, to press on and off. */
+export function WindowPicks({
+  chosen,
+  onChange,
+}: {
+  chosen: readonly string[];
+  onChange: (chosen: string[]) => void;
+}) {
   const { data: windows = [] } = useQuery(windowsQuery);
   const toggle = (id: string) => {
-    const on = draft.windows.includes(id);
-    set({ windows: on ? draft.windows.filter((each) => each !== id) : [...draft.windows, id] });
+    onChange(chosen.includes(id) ? chosen.filter((each) => each !== id) : [...chosen, id]);
   };
   return (
     <div className="grid gap-1">
@@ -103,8 +120,8 @@ function WindowPicks({ draft, set }: FieldsProps) {
           <button
             key={id}
             type="button"
-            className={draft.windows.includes(id) ? "btn sm p-on" : "btn sm"}
-            aria-pressed={draft.windows.includes(id)}
+            className={chosen.includes(id) ? "btn sm p-on" : "btn sm"}
+            aria-pressed={chosen.includes(id)}
             onClick={() => {
               toggle(id);
             }}
@@ -177,7 +194,12 @@ export function RuleFields({ kind, draft, set }: FieldsProps & { kind: Kind }) {
     case "hours":
       return (
         <>
-          <WindowPicks {...props} />
+          <WindowPicks
+            chosen={draft.windows}
+            onChange={(windows) => {
+              set({ windows });
+            }}
+          />
           <Days {...props} label="Only on" />
         </>
       );

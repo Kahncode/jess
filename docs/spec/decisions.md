@@ -424,6 +424,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* a table of travel times with an expiry of days, as the first version of §3.7 implied; no memory at all, where each replan would ask, and pay, for the same trips several times over.
 *Became:* [tech §3.7].
 
+**D90. A task with no place has opening hours of its own.** Set from a task, the other side's opening hours are its place's when it has one, so they count for every task there. Without a place they are the task's own, and they count until its place has some.
+*Why:* "Call the bank" has no place, yet the bank has hours. On the mode, they would hold for every call.
+*Rejected:* only places and modes, where such a task could have none; the hours copied to each task of a place, which would differ from one to the next.
+*Became:* [features §7], [tech §3.6].
+
 ---
 
 ## Visual direction (06–13/12/26)

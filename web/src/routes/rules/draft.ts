@@ -54,13 +54,15 @@ export function draftOf(parameters?: Parameters): Draft {
 }
 
 const DAY = 24 * 60;
+export const WEEK = 7 * DAY;
 const MOST_TASKS = 100;
 
 function whole(value: number, most: number): number | null {
   return Number.isInteger(value) && value >= 1 && value <= most ? value : null;
 }
 
-const lengthOf = (draft: Draft, most: number) =>
+/** The length typed in hours and minutes; null when there is none, or it is out of bounds. */
+export const lengthOf = (draft: Pick<Draft, "hours" | "minutes">, most: number) =>
   whole(Number(draft.hours) * 60 + Number(draft.minutes), most);
 
 function dayLimit(draft: Draft): Parameters | null {
@@ -74,7 +76,7 @@ function dayLimit(draft: Draft): Parameters | null {
 /** The parameters it makes; null while something is missing or out of bounds. */
 export function parametersOf(kind: Kind, draft: Draft): Parameters | null {
   const days = draft.days.length ? [...draft.days] : null;
-  const minutes = lengthOf(draft, kind === "limit_week" ? 7 * DAY : DAY);
+  const minutes = lengthOf(draft, kind === "limit_week" ? WEEK : DAY);
   switch (kind) {
     case "hours":
       return draft.windows.length || days ? { kind, windows: [...draft.windows], days } : null;

@@ -37,7 +37,7 @@ export function suggestedNote(format: Formatter, found: Suggested): string {
 }
 
 /** What is typed, once you pause: Google is asked for a word, not for each letter. */
-function usePaused(typed: string): string {
+export function usePaused(typed: string): string {
   const [paused, setPaused] = useState(typed);
   useEffect(() => {
     const timer = setTimeout(() => {

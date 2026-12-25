@@ -28,6 +28,7 @@ import { RemindPanel } from "./remind-panel";
 import { RepeatPanel } from "./repeat-panel";
 import { MoveOnePanel, TimesPart } from "./times";
 import { ProgressPart, TasksPart } from "./tasks";
+import { WhenPanel } from "./when-panel";
 
 export type PageMode = "pane" | "full";
 
@@ -142,6 +143,7 @@ function Opened({ item, more, finish }: { item: Detail; more: More; finish: Fini
       {more.panel === "repeat" && <RepeatPanel item={item} more={more} />}
       {more.panel === "remind" && <RemindPanel item={item} more={more} />}
       {more.panel === "place" && <PlacePanel item={item} more={more} />}
+      {more.panel === "can-happen" && <WhenPanel item={item} more={more} />}
       {more.panel === "move-one" && more.moving && (
         <MoveOnePanel key={more.moving.id} item={item} occurrence={more.moving} more={more} />
       )}
