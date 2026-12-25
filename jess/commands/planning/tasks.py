@@ -43,6 +43,8 @@ class Wanted:
     due_at: datetime | None
     # Not before: its occurrence comes then, or you moved it to a later week
     from_at: datetime | None
+    # The week you moved it to, by its first day
+    plan_from: date | None
     priority: Priority | None
     estimate: int | None
     splittable: bool
@@ -147,6 +149,7 @@ def _wanted(items: _Items, row: _Item, occurrence: Any, planned: set[UUID], zone
         due=due,
         due_at=due_at,
         from_at=from_at,
+        plan_from=row.plan_from,
         priority=Priority(row.priority) if row.priority else None,
         estimate=row.estimate_min,
         splittable=row.splittable,

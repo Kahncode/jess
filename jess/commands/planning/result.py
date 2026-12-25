@@ -72,6 +72,8 @@ class DidNotFit(_Kept):
     item_id: UUID
     title: str
     due: date | None
+    # The week it had been moved to by then, by its first day
+    plan_from: date | None = None
     # What didn't fit: all of it, or the rest. None: its length isn't known
     minutes: int | None
     why: WhyNot

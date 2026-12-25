@@ -165,7 +165,7 @@ async def _still_left(session: AsyncSession, result: PlanResult, now: datetime) 
 
     def left(out: DidNotFit) -> bool:
         item = items.get(out.item_id)
-        if item is None or item.status not in OPEN_STATUSES or _is_later(item.plan_from, result):
+        if item is None or item.status not in OPEN_STATUSES or _moved_later(item.plan_from, out.plan_from):
             return False
         if out.exception is not None and (out.item_id, out.exception.rule_id) in exceptions:
             return False
@@ -174,5 +174,5 @@ async def _still_left(session: AsyncSession, result: PlanResult, now: datetime) 
     return [each for each in result.did_not_fit if left(each)]
 
 
-def _is_later(plan_from: date | None, result: PlanResult) -> bool:
-    return plan_from is not None and plan_from > result.period.starts_at.date()
+def _moved_later(plan_from: date | None, then: date | None) -> bool:
+    return plan_from is not None and (then is None or plan_from > then)

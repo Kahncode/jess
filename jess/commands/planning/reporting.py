@@ -98,6 +98,7 @@ def _did_not_fit(gathered: Gathered, out: NotPlaced) -> DidNotFit:
         item_id=wanted.id,
         title=wanted.title,
         due=wanted.due,
+        plan_from=wanted.plan_from,
         minutes=out.minutes,
         why=out.why,
         waits_for=tuple(sorted(out.waits_for)),

@@ -18,7 +18,7 @@ from jess.commands.calendars.busy import BusyRange, BusyRefused, copied_busy_tim
 from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.planning.blocks import BlockNow
-from jess.commands.planning.lengths import lengths
+from jess.commands.planning.lengths import lengths, lengths_later
 from jess.commands.planning.result import Refusal, RefusedError, WhyRefused
 from jess.commands.planning.rules import Hours, as_spans, read_hours
 from jess.commands.planning.tasks import Wanted, read_wanted
@@ -60,8 +60,13 @@ class Horizon:
         return comes_at(self.first, None, self.zone)
 
     @property
+    def next(self) -> date:
+        """The first day of the first week that isn't planned."""
+        return self.first + self.weeks * WEEK
+
+    @property
     def ends_at(self) -> datetime:
-        return comes_at(self.first + self.weeks * WEEK, None, self.zone)
+        return comes_at(self.next, None, self.zone)
 
     @property
     def days(self) -> tuple[date, ...]:
@@ -80,6 +85,8 @@ class Focus:
 class Gathered:
     horizon: Horizon
     week: Week
+    # What comes after the weeks planned, with what is left of it: only its due dates are looked at
+    further: tuple[Task, ...]
     wanted: dict[UUID, Wanted]
     titles: dict[UUID, str]
     # The blocks a plan may move or remove; every other stays where it is
@@ -98,34 +105,28 @@ async def gather(
     minutes = lengths(list(every.values()), blocks, horizon.ends_at, now, skipped=lambda each: _later(each, horizon))
     # Never moved; or to do, with nothing to plan in these weeks: you put it on a day, or moved the rest to a later week
     staying = {each.id for each in every.values() if each.fixed or each.id not in minutes}
-    movable = tuple(
-        each
-        for each in blocks
-        if focus is None
-        and each.kind == "work"
-        and not each.pinned
-        and each.starts_at is not None
-        and now < each.starts_at < horizon.ends_at
-        and each.item_id not in staying
-        and each.event_id not in held
-    )
+    movable = _movable(blocks, staying, held, horizon, now) if focus is None else ()
     fixed = tuple(_task_block(each) for each in blocks if each not in movable and _in_weeks(each, horizon))
+    further: dict[UUID, int] = {}
     if focus is not None:
         minutes = _only(focus, minutes, fixed, now)
+    else:
+        further = lengths_later(list(every.values()), blocks, horizon.ends_at, now, lambda each: _later(each, horizon))
     until = _look_until(every, horizon, now)
     ids = {*minutes, *(each.task_id for each in fixed)}
-    hours = await read_hours(session, ids, horizon.days, until, now, horizon.zone)
+    hours = await read_hours(session, {*ids, *further}, horizon.days, until, now, horizon.zone)
     busy = await _busy(session, horizon.starts_at, until)
     avoided = await _avoided(session, now)
     later = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
-    tasks = [
-        _task(every[each], length, _allowed(every[each], hours.allowed[each], horizon, later, avoided.get(each, ())))
-        for each, length in minutes.items()
-    ]
+
+    def task(each: UUID, length: int | None) -> Task:
+        where = _allowed(every[each], hours.allowed[each], horizon, later, avoided.get(each, ()))
+        return _task(every[each], length, where)
+
     week = Week(
         period=Span(starts_at=horizon.starts_at, ends_at=horizon.ends_at),
         now=now,
-        tasks=tuple(tasks),
+        tasks=tuple(task(*each) for each in minutes.items()),
         busy=tuple(
             Busy(starts_at=each.starts_at, ends_at=each.ends_at, is_meeting=not each.out_of_office) for each in busy
         ),
@@ -135,12 +136,29 @@ async def gather(
         exceptions=hours.exceptions | _yes(focus, hours),
     )
     titles = await _titles(session, {*ids, *(each.item_id for each in movable)})
-    return Gathered(horizon, week, every, titles, movable, hours.origins)
+    return Gathered(
+        horizon, week, tuple(task(*each) for each in further.items()), every, titles, movable, hours.origins
+    )
 
 
 def _later(wanted: Wanted, horizon: Horizon) -> bool:
     """It comes, or you moved it, after the weeks planned."""
     return wanted.from_at is not None and wanted.from_at >= horizon.ends_at
+
+
+def _movable(
+    blocks: Collection[BlockNow], staying: Collection[UUID], held: Collection[str], horizon: Horizon, now: datetime
+) -> tuple[BlockNow, ...]:
+    return tuple(
+        each
+        for each in blocks
+        if each.kind == "work"
+        and not each.pinned
+        and each.starts_at is not None
+        and now < each.starts_at < horizon.ends_at
+        and each.item_id not in staying
+        and each.event_id not in held
+    )
 
 
 def _in_weeks(block: BlockNow, horizon: Horizon) -> bool:

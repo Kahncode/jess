@@ -1,5 +1,5 @@
 """
-A way out of what didn't fit (features §7): the task isn't planned before next week.
+A way out of what didn't fit (features §7): the task isn't planned before the next week, the first after those planned.
 
 The others are commands of their own: drop (`items.drop`), give a length (`items.change`) and an exception to a firm
 rule (`starting.allow_exception`). Each is yours to choose: a run takes none.
@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.common import OPEN_STATUSES, ItemDroppedError, ItemView, Status, get_item, quoted, view
 from jess.commands.items.create import example_item
 from jess.commands.layer import Command, CommandError, Done
-from jess.commands.objectives.weeks import WEEK
 from jess.commands.planning.gathering import Horizon
 from jess.db.item_models import Item
 
@@ -43,7 +42,7 @@ class MoveToNextWeek(Command[ItemView]):
             raise FinishedError(item.title)
         await session.execute(update(Item).where(Item.id == item.id).values(plan_from=self.week))
         item = await get_item(session, item.id)
-        return Done(f"Moved {quoted(item.title)} to next week", view(item), space_id=item.space_id)
+        return Done(f"Moved {quoted(item.title)} to the week of {self.week:%d/%m}", view(item), space_id=item.space_id)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -52,5 +51,5 @@ class MoveToNextWeek(Command[ItemView]):
 
 
 async def next_week(session: AsyncSession, now: datetime | None = None) -> date:
-    """Its first day, where you are and as your weeks start. Raises `NoTimeZoneError` without a time zone."""
-    return (await Horizon.read(session, now or datetime.now(UTC))).first + WEEK
+    """The first day of the first week after those planned, where you are and as your weeks start. Raises `NoTimeZoneError` without a time zone."""
+    return (await Horizon.read(session, now or datetime.now(UTC))).next

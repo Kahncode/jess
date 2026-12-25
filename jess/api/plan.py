@@ -68,7 +68,7 @@ async def allow(session: Session, body: ExceptionAllowed) -> PlanRunView:
 
 @router.post("/plan/items/{item_id}/next-week", responses=REFUSED)
 async def move_to_next_week(session: Session, item_id: UUID) -> Written[ItemView]:
-    """The task isn't planned before next week. 409 `no_time_zone` before you set yours."""
+    """The task isn't planned before the first week after those planned. 409 `no_time_zone` before you set yours."""
     return await run(session, MoveToNextWeek(item_id=item_id, week=await next_week(session)))
 
 

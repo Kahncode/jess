@@ -51,6 +51,32 @@ def lengths(  # noqa: C901 - one rule each for a task and for what it is under
     return {each: found[each] for each in order}
 
 
+def lengths_later(
+    wanted: Sequence[Wanted],
+    blocks: Sequence[BlockNow],
+    ends_at: datetime,
+    now: datetime,
+    later: Callable[[Wanted], bool],
+) -> dict[UUID, int]:
+    """What is left to do of each task that comes after the weeks planned, without the blocks it has in them."""
+    found = lengths(wanted, blocks, ends_at, now, skipped=lambda each: not later(each))
+    under: dict[UUID, int] = defaultdict(int)
+    for each in wanted:
+        if each.part_of is not None:
+            under[each.part_of] += found.get(each.id) or 0
+    kept: dict[UUID, list[BlockNow]] = defaultdict(list)
+    for block in blocks:
+        if not _over(block, now) and not _after(block, ends_at):
+            kept[block.item_id].append(block)
+    left = {
+        each.id: (found.get(each.id) or 0) - under[each.id] - _minutes(kept[each.id])
+        for each in wanted
+        # The length you gave the block of one that isn't split is the one you want
+        if each.splittable or each.has_tasks or not kept[each.id]
+    }
+    return {each: minutes for each, minutes in left.items() if minutes > 0}
+
+
 def _over(block: BlockNow, now: datetime) -> bool:
     return block.ends_at is not None and block.ends_at <= now
 

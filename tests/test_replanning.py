@@ -16,6 +16,8 @@ from jess.commands.items.lifecycle import Drop
 from jess.commands.planning import replanning
 from jess.commands.planning.result import WayOutKind, WhyRefused
 from jess.commands.planning.runs import PlanRunStatus
+from jess.commands.planning.ways_out import MoveToNextWeek, next_week
+from jess.commands.settings import ChangeSettings
 from jess.db.database import Database
 from jess.db.models import CalendarWrite, Item, PlannedBlock
 from jess.settings import JessSettings
@@ -202,10 +204,50 @@ async def test_a_due_date_after_the_week_is_only_checked(desk: PlanningDesk) -> 
     assert all(row.starts_at < at(28, 0) for row in await desk.desk.rows(PlannedBlock))
 
 
+async def test_a_task_moved_to_a_later_week_still_has_its_due_date_checked(desk: PlanningDesk) -> None:
+    """Taking a way out removes no warning, and the time it needs then isn't free for the others."""
+    desk.busy("Away", at(28, 0), at(29, 0))
+    await desk.task("Planned before", 300, due=date(2026, 12, 28))
+    await desk.replan()
+    await desk.task("Too long", 10_000, due=date(2027, 1, 4), splittable=True)
+    # From Tuesday to Monday there are 63 hours: enough for either of these, not for both
+    await desk.task("First due", 3000, due=date(2027, 1, 3), splittable=True)
+    await desk.task("Second due", 2000, due=date(2027, 1, 4), splittable=True)
+    for item_id in desk.ids.values():
+        await desk.run(MoveToNextWeek(item_id=item_id, week=date(2026, 12, 28)))
+
+    planned = await desk.replan()
+
+    assert planned.result is not None
+    assert set(planned.result.due_at_risk) == {desk.ids["Too long"], desk.ids["Second due"]}
+    flagged = {row.title for row in await desk.desk.rows(Item) if row.due_at_risk}
+    assert flagged == {"Too long", "Second due"}
+
+
+async def test_the_next_week_is_the_first_one_after_those_planned(desk: PlanningDesk) -> None:
+    await desk.run(ChangeSettings(planning_weeks=2))
+    desk.busy("Away", at(24, 0), at(24, 0) + timedelta(days=11))
+    await desk.task("Outline", 60)
+    planned = await desk.replan()
+    assert planned.result is not None
+    assert [each.title for each in planned.result.did_not_fit] == ["Outline"]
+
+    async with desk.work.transaction() as session:
+        week = await next_week(session, desk.now)
+    await desk.run(MoveToNextWeek(item_id=desk.ids["Outline"], week=week))
+    again = await desk.replan()
+
+    assert week == date(2027, 1, 4)
+    assert again.result is not None
+    assert again.result.did_not_fit == ()
+
+
 async def test_what_does_not_fit_is_listed_with_its_ways_out_until_you_take_one(desk: PlanningDesk) -> None:
     desk.busy("Away", at(24, 0), at(28, 0))
     await desk.task("Outline", 60)
     await desk.task("Think", None)
+    # Moved to this week a week ago: that way out was for the last plan
+    await desk.run(MoveToNextWeek(item_id=desk.ids["Outline"], week=date(2026, 12, 21)))
 
     planned = await desk.replan()
 
@@ -215,8 +257,8 @@ async def test_what_does_not_fit_is_listed_with_its_ways_out_until_you_take_one(
         "Outline": {WayOutKind.NEXT_WEEK, WayOutKind.DROP},
         "Think": {WayOutKind.GIVE_LENGTH, WayOutKind.DROP},
     }
+    assert len((await desk.api.api.get("/api/plan")).json()["did_not_fit"]) == 2
     moved = await desk.api.write(f"/api/plan/items/{desk.ids['Outline']}/next-week")
-    assert moved.json()["value"]["plan_from"] is not None
     left = (await desk.api.api.get("/api/plan")).json()["did_not_fit"]
     assert [each["title"] for each in left] == ["Think"]
     assert (await desk.desk.undo(UUID(moved.json()["change_set_id"]))).status_code == 200

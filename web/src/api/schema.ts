@@ -1614,7 +1614,7 @@ export interface paths {
         put?: never;
         /**
          * Move To Next Week
-         * @description The task isn't planned before next week. 409 `no_time_zone` before you set yours.
+         * @description The task isn't planned before the first week after those planned. 409 `no_time_zone` before you set yours.
          */
         post: operations["move_to_next_week_api_plan_items__item_id__next_week_post"];
         delete?: never;
@@ -3507,6 +3507,8 @@ export interface components {
             item_id: string;
             /** Minutes */
             minutes: number | null;
+            /** Plan From */
+            plan_from?: string | null;
             /**
              * Rules
              * @default []
