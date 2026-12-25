@@ -8,6 +8,7 @@ first test, so it can't go untested.
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import LiteralString
 from uuid import UUID
 
@@ -28,9 +29,11 @@ from jess.commands.calendars.saving import save_events
 from jess.commands.calendars.writes import Noted, WritableCalendar
 from jess.commands.connections.commands import SaveCalendars
 from jess.commands.connections.reading import mark_read
+from jess.commands.costs.ledger import Purpose, reserve
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
+from jess.commands.models.roles import Role
 from jess.commands.planning.starting import start_replan
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace, list_spaces
@@ -87,6 +90,7 @@ async def fill(session: AsyncSession) -> None:
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_planning_tables(session, item.id)
     await start_replan(session)
+    await reserve(session, Purpose(Role.CHAT), "example/large", Decimal("0.01"), typed=False)
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)

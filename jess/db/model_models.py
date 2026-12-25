@@ -1,0 +1,133 @@
+"""
+Models and what they cost (tech §2.5, §4.3).
+
+- `model_prices`: the provider's models with their prices, as its list last said (`jess.commands.models.prices`).
+- `model_choices`: the main and the cheap model you picked, and the ones set for a role of their own. Written by commands.
+- `cost_entries`: the ledger. One row per call: its worst case, reserved before it, then what it cost. History.
+- `allowances`: your limits a month, for everything, or for a space, a project or a routine. Written by commands.
+"""
+
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    false,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from jess.db.base import Base, created_at_column, user_id_column
+from jess.db.time_models import ROUTINE_NAME, ROUTINE_NAME_LENGTH
+
+MODEL_LENGTH = 200
+ROLES = ("chat", "planning", "drafting", "research", "vision", "classifier", "summaries")
+_ROLES = ", ".join(f"'{role}'" for role in ROLES)
+# Dollars a token, and dollars
+_PRICE, _DOLLARS = Numeric(20, 12), Numeric(16, 8)
+
+
+class ModelPrice(Base):
+    __tablename__ = "model_prices"
+    __table_args__ = (
+        UniqueConstraint("user_id", "model"),
+        CheckConstraint(f"length(model) BETWEEN 1 AND {MODEL_LENGTH} AND length(name) BETWEEN 1 AND 200", name="names"),
+        CheckConstraint("read_price >= 0 AND written_price >= 0 AND call_price >= 0", name="prices"),
+        CheckConstraint("context_tokens > 0 AND max_written_tokens > 0", name="tokens"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    # As the provider names it: `vendor/model`
+    model: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    # Dollars for a token read and for one written, the dearest way each can be billed, and for a call
+    read_price: Mapped[Decimal] = mapped_column(_PRICE)
+    written_price: Mapped[Decimal] = mapped_column(_PRICE)
+    call_price: Mapped[Decimal] = mapped_column(_PRICE)
+    context_tokens: Mapped[int] = mapped_column(Integer)
+    max_written_tokens: Mapped[int] = mapped_column(Integer)
+    # It takes tools, and pictures
+    tools: Mapped[bool] = mapped_column(Boolean)
+    sees: Mapped[bool] = mapped_column(Boolean)
+    # When the list last said so
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ModelChoice(Base):
+    __tablename__ = "model_choices"
+    __table_args__ = (
+        UniqueConstraint("user_id", "slot"),
+        CheckConstraint(f"slot IN ('main', 'cheap', {_ROLES})", name="slot"),
+        CheckConstraint(f"length(model) BETWEEN 1 AND {MODEL_LENGTH}", name="model"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    # `main`, `cheap`, or a role that has its own
+    slot: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+
+
+class CostEntry(Base):
+    """A call, with what it was for. Its tags are plain ids: a space removed keeps its history."""
+
+    __tablename__ = "cost_entries"
+    __table_args__ = (
+        CheckConstraint(f"role IN ({_ROLES})", name="role"),
+        CheckConstraint("reserved >= 0 AND cost >= 0", name="amounts"),
+        CheckConstraint("(cost IS NULL) = (settled_at IS NULL)", name="settled"),
+        CheckConstraint("read_tokens >= 0 AND written_tokens >= 0", name="tokens"),
+        Index("ix_cost_entries_user_id_created_at", "user_id", "created_at"),
+        Index("ix_cost_entries_run_id", "run_id", postgresql_where=text("run_id IS NOT NULL")),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    model: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text)
+    space_id: Mapped[UUID | None] = mapped_column(Uuid)
+    project_id: Mapped[UUID | None] = mapped_column(Uuid)
+    item_id: Mapped[UUID | None] = mapped_column(Uuid)
+    routine: Mapped[str | None] = mapped_column(Text)
+    run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # For a message you typed, which runs over the limits too (D99)
+    typed: Mapped[bool] = mapped_column(Boolean)
+    # The most it could cost, which counts until `cost` is known
+    reserved: Mapped[Decimal] = mapped_column(_DOLLARS)
+    cost: Mapped[Decimal | None] = mapped_column(_DOLLARS)
+    read_tokens: Mapped[int | None] = mapped_column(Integer)
+    written_tokens: Mapped[int | None] = mapped_column(Integer)
+    # The provider didn't say what it cost, as when it was cut: worked out from what was sent and received
+    estimated: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    created_at: Mapped[datetime] = created_at_column()
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Allowance(Base):
+    """A limit a month. The one for everything has no target; without a row, it is the default."""
+
+    __tablename__ = "allowances"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(space_id, project_id, routine) <= 1", name="target"),
+        CheckConstraint("amount >= 0 AND amount <= 100000", name="amount"),
+        CheckConstraint(f"routine ~ '{ROUTINE_NAME}' AND length(routine) <= {ROUTINE_NAME_LENGTH}", name="routine"),
+        UniqueConstraint("user_id", "space_id", "project_id", "routine", postgresql_nulls_not_distinct=True),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    space_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("spaces.id"))
+    project_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id"))
+    routine: Mapped[str | None] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))

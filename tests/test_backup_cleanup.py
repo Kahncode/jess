@@ -18,7 +18,8 @@ from jess.commands import Actor, execute, undo
 from jess.commands.backups import cleanup, size_watch
 from jess.commands.decisions.answering import AnswerDecision
 from jess.commands.decisions.templates import ApproveAnswer
-from jess.commands.secrets.client import SecretNotFoundError, SecretsClient, SecretsUnavailableError
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.refusals import SecretNotFoundError, SecretsUnavailableError
 from jess.commands.undo import ChangedSinceError
 from jess.db.database import Database
 from jess.db.models import BackupCleanup

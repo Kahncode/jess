@@ -22,7 +22,8 @@ from jess.commands.decisions.raising import RaiseApproval, approval
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, PlainText
 from jess.commands.decisions.views import DecisionView, database_now
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
-from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.refusals import SecretNotFoundError
 from jess.db.models import BackupCleanup, Decision
 from jess.db.user import require_user
 from jess.jobs import defer, defer_at, job

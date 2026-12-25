@@ -18,9 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, CommandError, record_entry
 from jess.commands.runs.registry import Need
-from jess.commands.secrets.client import SecretsClient, VaultCannotOpenError
+from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView, read_secret
 from jess.commands.secrets.recording import record_secret_events
+from jess.commands.secrets.refusals import VaultCannotOpenError
 from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
 

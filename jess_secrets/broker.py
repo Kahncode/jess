@@ -12,27 +12,30 @@ rules let through (`jess_secrets.google.writes`). The Maps key goes as it is, on
 (`jess_secrets.google.maps`). What the other connections' requests do (their tool, their effect) is checked from M8 on.
 """
 
-from collections.abc import AsyncIterator, Awaitable, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import Awaitable, Iterator, Mapping
+from contextlib import contextmanager
 from http import HTTPStatus
 
 import httpx2
 from starlette.concurrency import run_in_threadpool
 
-from jess_secrets.errors import NoAnswerError, RefusedAddressError, RefusedHeaderError
+from jess_secrets.errors import NoAnswerError, NotSentError, RefusedAddressError, RefusedHeaderError
 from jess_secrets.google import allowlist, maps
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.jess_calendar import JessCalendars
 from jess_secrets.google.writes import Ask, WriteRules, write_of
+from jess_secrets.streaming import MASK, StreamedAnswer
 from jess_secrets.vault import Vault
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
 from shared.secrets_contract import ForwardRequest, ForwardResponse
+from shared.stream_contract import StreamHead
 
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 _TIMEOUT_SECONDS = 60
 _HTTPS_PORT = 443
-_MASK = "[secret]"
+# No connection was made, so nothing left. After any other error, the service may have got the request
+_NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 # Set by the broker or its connection: `Host` could name another site behind the allowed one's address
 _OWN_HEADERS = frozenset(
     {"host", "content-length", "transfer-encoding", "connection", "keep-alive", "te", "trailer", "upgrade", "expect"}
@@ -55,26 +58,47 @@ class Broker:
         self._writes = WriteRules(JessCalendars(vault.path))
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
+        value, url, host = await self._secret_for(request)
+        if maps.is_maps(request.connection):
+            try:
+                return await self._send(maps.checked(request, url), url, host, value)
+            except RefusedAddressError:
+                raise _refused(request, host) from None
+        if not allowlist.is_google(request.connection):
+            return await self._send(request, url, host, value)
+        if not allowlist.allows(request.method, url, request.headers, request.body):
+            try:
+                return await self._write(request, url, host, value)
+            except RefusedAddressError:
+                raise _refused(request, host) from None
+        _check_header(request)
+        return await self._send_with_access(request, url, host, value)
+
+    async def stream(self, request: ForwardRequest) -> StreamedAnswer:
+        """
+        Send it, and pass the answer on as it arrives: a model's reply.
+
+        Not for Google's connections, whose requests have rules of their own: `forward` alone checks those.
+        """
+        value, url, host = await self._secret_for(request)
+        if maps.is_maps(request.connection) or allowlist.is_google(request.connection):
+            raise _refused(request, host)
+        headers = await self._use(request, host, value)
+        with _no_answer(request):
+            sent = self._client.build_request(request.method, url, headers=headers, content=request.body)
+            answer = await self._client.send(sent, stream=True)
+        head = StreamHead(status=answer.status_code, headers=_masked_headers(answer, value))
+        return StreamedAnswer(answer, head, value, connection=request.connection, limit=MAX_RESPONSE_BYTES)
+
+    async def _secret_for(self, request: ForwardRequest) -> tuple[str, httpx2.URL, str]:
+        """The secret's value, with the address and host it may go to. Refused for any other connection or host."""
         secret = await run_in_threadpool(
             self._vault.use, request.secret_id, user=request.user, connection=request.connection
         )
         url, host = address_of(request.url)
         if host not in secret.allowed_hosts:
             raise _refused(request, host)
-        if maps.is_maps(request.connection):
-            try:
-                return await self._send(maps.checked(request, url), url, host, secret.value)
-            except RefusedAddressError:
-                raise _refused(request, host) from None
-        if not allowlist.is_google(request.connection):
-            return await self._send(request, url, host, secret.value)
-        if not allowlist.allows(request.method, url, request.headers, request.body):
-            try:
-                return await self._write(request, url, host, secret.value)
-            except RefusedAddressError:
-                raise _refused(request, host) from None
-        _check_header(request)
-        return await self._send_with_access(request, url, host, secret.value)
+        return secret.value, url, host
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """You said that this is the Jess calendar: let Jess write there, if it could be."""
@@ -115,34 +139,42 @@ class Broker:
         token = await self._tokens.current(request.secret_id, sign_in, user=user, connection=connection)
         return await self._send(request, url, host, token)
 
-    async def _send(self, request: ForwardRequest, url: httpx2.URL, host: str, value: str) -> ForwardResponse:
+    async def _use(self, request: ForwardRequest, host: str, value: str) -> list[tuple[bytes, bytes]]:
+        """Write the use down, and give the headers to send, with the secret."""
         headers = _headers(request.headers, request.secret_header)
         headers[request.secret_header] = f"{request.secret_prefix}{value}".encode()
         await run_in_threadpool(
             self._vault.record_use, request.secret_id, connection=request.connection, run=request.run, host=host
         )
-        async with self._sent(request, url, headers) as response:
-            body = await _body(response)
-        masked = [
-            (name, text.replace(value, _MASK))
-            for name, text in response.headers.multi_items()
-            if name.lower() not in _STALE_HEADERS
-        ]
-        content = body.replace(value.encode(), _MASK.encode())
-        return ForwardResponse.model_construct(status=response.status_code, headers=masked, body=content)
+        return [(name.encode("ascii"), text) for name, text in headers.items()]
 
-    @asynccontextmanager
-    async def _sent(
-        self, request: ForwardRequest, url: httpx2.URL, headers: Mapping[str, bytes]
-    ) -> AsyncIterator[httpx2.Response]:
-        encoded = [(name.encode("ascii"), value) for name, value in headers.items()]
-        try:
-            async with self._client.stream(request.method, url, headers=encoded, content=request.body) as response:
-                yield response
-        except httpx2.HTTPError as error:
-            # The error's name only: its words may quote a header, the secret's included
-            get_logger().warning("No answer to a request", connection=request.connection, error=type(error).__name__)
-            raise NoAnswerError from None
+    async def _send(self, request: ForwardRequest, url: httpx2.URL, host: str, value: str) -> ForwardResponse:
+        headers = await self._use(request, host, value)
+        with _no_answer(request):
+            async with self._client.stream(request.method, url, headers=headers, content=request.body) as response:
+                body = await _body(response)
+        content = body.replace(value.encode(), MASK.encode())
+        return ForwardResponse.model_construct(
+            status=response.status_code, headers=_masked_headers(response, value), body=content
+        )
+
+
+@contextmanager
+def _no_answer(request: ForwardRequest) -> Iterator[None]:
+    try:
+        yield
+    except httpx2.HTTPError as error:
+        # The error's name only: its words may quote a header, the secret's included
+        get_logger().warning("No answer to a request", connection=request.connection, error=type(error).__name__)
+        raise (NotSentError if isinstance(error, _NOT_SENT) else NoAnswerError) from None
+
+
+def _masked_headers(response: httpx2.Response, value: str) -> list[tuple[str, str]]:
+    return [
+        (name, text.replace(value, MASK))
+        for name, text in response.headers.multi_items()
+        if name.lower() not in _STALE_HEADERS
+    ]
 
 
 def _refused(request: ForwardRequest, host: str) -> RefusedAddressError:

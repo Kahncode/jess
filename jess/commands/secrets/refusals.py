@@ -1,6 +1,9 @@
 """What `secrets` refuses or can't do, as errors with a code the app knows (`jess.commands.secrets.client`)."""
 
+from http import HTTPStatus
 from typing import Any
+
+import httpx2
 
 from jess.commands.layer import CommandError, NotFoundError
 from shared.heartbeat_contract import HeartbeatTest
@@ -15,6 +18,10 @@ class SecretsUnavailableError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("The vault doesn't answer, so nothing was saved or changed")
+
+
+class SecretsLostError(SecretsUnavailableError):
+    """The vault stopped answering once it had the request: it may have sent it on."""
 
 
 class VaultCannotOpenError(CommandError):
@@ -137,6 +144,10 @@ class NoAnswerError(CommandError):
         super().__init__("The service this key is for didn't answer")
 
 
+class NotSentError(NoAnswerError):
+    """The service couldn't be reached, so it never got the request."""
+
+
 class SignInFailedError(CommandError):
     """A sign-in at a provider, or a request with one, was refused (tech §5.1). `connection`: whose, once known."""
 
@@ -149,3 +160,41 @@ class SignInFailedError(CommandError):
 
     def details(self) -> dict[str, Any]:
         return {"refusal": self.refusal.value}
+
+
+_ERRORS: dict[str, type[CommandError]] = {
+    "vault_cannot_open": VaultCannotOpenError,
+    "not_backed_up": VaultNotBackedUpError,
+    "not_found": SecretNotFoundError,
+    "field_closed": FieldClosedError,
+    "invalid_value": InvalidValueError,
+    "wrong_code": WrongCodeError,
+    "no_answer": NoAnswerError,
+    "not_sent": NotSentError,
+    "address_not_allowed": AddressNotAllowedError,
+    "no_confirming_passkey": NoConfirmingPasskeyError,
+    "passkey_refused": PasskeyRefusedError,
+}
+
+
+def refusal(response: httpx2.Response) -> CommandError:
+    """What `secrets` refused with, from its answer, already read."""
+    if (code := _code(response)) == BucketRefusedError.code:
+        return BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
+    if code == HeartbeatRefusedError.code:
+        return HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
+    if code == MapsKeyRefusedError.code:
+        return MapsKeyRefusedError(MapsKeyTest.model_validate(response.json()["test"]))
+    if code == SignInFailedError.code:
+        failed = response.json()
+        return SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
+    return _ERRORS.get(code, SecretsUnavailableError)()
+
+
+def _code(response: httpx2.Response) -> str:
+    if response.status_code == HTTPStatus.UNAUTHORIZED:
+        return ""
+    try:
+        return str(response.json().get("error"))
+    except ValueError, AttributeError:
+        return ""

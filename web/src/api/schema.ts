@@ -47,6 +47,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreement/soul": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Soul
+         * @description The soul file, empty until you write one, with the revision a save starts from and the most it holds.
+         */
+        get: operations["get_soul_api_agreement_soul_get"];
+        /** Save Soul */
+        put: operations["save_soul_api_agreement_soul_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automations": {
         parameters: {
             query?: never;
@@ -599,6 +620,70 @@ export interface paths {
          * @description Write an event to the Jess calendar and remove it, and check that travel time is allowed.
          */
         post: operations["try_writing_api_connections__connection_id__test_writes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Costs
+         * @description The meter: what this month used, of the limit for everything.
+         */
+        get: operations["get_costs_api_costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/costs/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Breakdown
+         * @description What a month went to, by use, by space and by model. `month`: any day of it; this one by default.
+         */
+        get: operations["get_breakdown_api_costs_breakdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/costs/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Limits
+         * @description The limit for everything first, then those of a space, a project or a routine, each with what it used.
+         */
+        get: operations["get_limits_api_costs_limits_get"];
+        /**
+         * Set Limit
+         * @description Set one limit, or with no `amount`, remove it: the one for everything goes back to its default.
+         */
+        put: operations["set_limit_api_costs_limits_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1242,6 +1327,104 @@ export interface paths {
          */
         get: operations["get_manifest_api_manifest_webmanifest_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Models
+         * @description The models to pick from, by name, with their prices. Empty until the key was tested.
+         */
+        get: operations["get_models_api_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/key/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Models Key Field
+         * @description Open a secure field for OpenRouter's key, in place of the one there was. Test it once saved.
+         */
+        post: operations["open_models_key_field_api_models_key_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/key/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Models Key
+         * @description Try the key with one request, which costs nothing, then read the models: from then on, they are read daily.
+         */
+        post: operations["test_models_key_api_models_key_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Roles
+         * @description The main and the cheap model, and the roles this release uses, each with its own model if it has one.
+         */
+        get: operations["get_roles_api_models_roles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Pick Models */
+        patch: operations["pick_models_api_models_roles_patch"];
+        trace?: never;
+    };
+    "/api/models/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Role Model */
+        put: operations["set_role_model_api_models_roles__role__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2944,6 +3127,22 @@ export interface components {
              */
             kind: "break_per_hour";
         };
+        /** Breakdown */
+        Breakdown: {
+            /** By Model */
+            by_model: components["schemas"]["CostLine"][];
+            /** By Space */
+            by_space: components["schemas"]["CostLine"][];
+            /** By Use */
+            by_use: components["schemas"]["CostLine"][];
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Total */
+            total: number;
+        };
         /**
          * BrokenAccount
          * @description The account a routine needs, and why it can't be read: signing in again is what lets the routine run.
@@ -3108,7 +3307,7 @@ export interface components {
             main: boolean;
             /** Name */
             name: string;
-            role: components["schemas"]["Role"];
+            role: components["schemas"]["jess__providers__calendars__Role"];
         };
         /** CanHappen */
         CanHappen: {
@@ -3340,6 +3539,17 @@ export interface components {
         Choice: {
             /** Item Ids */
             item_ids: string[];
+        };
+        /** ChoicesView */
+        ChoicesView: {
+            /** Cheap */
+            cheap: string | null;
+            /** Gone */
+            gone: string[];
+            /** Main */
+            main: string | null;
+            /** Roles */
+            roles: components["schemas"]["RoleView"][];
         };
         /** ChooseAnswer */
         ChooseAnswer: {
@@ -3584,6 +3794,22 @@ export interface components {
          * @enum {string}
          */
         CopyProblem: "refused" | "no_answer" | "local";
+        /** CostLine */
+        CostLine: {
+            /** Calls */
+            calls: number;
+            /** Cost */
+            cost: number;
+            /** Key */
+            key: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "routine" | "project" | "role" | "space" | "model";
+            /** Name */
+            name: string | null;
+        };
         /**
          * DateHours
          * @description The hours of one date, in place of its weekday's. No range: nothing that day.
@@ -4819,6 +5045,11 @@ export interface components {
             why: components["schemas"]["Left"];
         };
         /**
+         * Level
+         * @enum {string}
+         */
+        Level: "ok" | "near" | "reached";
+        /**
          * LimitDayRule
          * @description At most so long a day, or so many tasks, in the whole day or between two times, such as the evening.
          *
@@ -4839,6 +5070,17 @@ export interface components {
             starts?: string | null;
             /** Tasks */
             tasks?: number | null;
+        };
+        /** LimitView */
+        LimitView: {
+            /** Amount */
+            amount: number;
+            level: components["schemas"]["Level"];
+            /** Name */
+            name: string;
+            target: components["schemas"]["Target"];
+            /** Used */
+            used: number;
         };
         /**
          * LimitWeekRule
@@ -5014,6 +5256,24 @@ export interface components {
             into_label_id: string;
         };
         /**
+         * Meter
+         * @description The month against the limit for everything.
+         */
+        Meter: {
+            level: components["schemas"]["Level"];
+            /** Limit */
+            limit: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Under Way */
+            under_way: number;
+            /** Used */
+            used: number;
+        };
+        /**
          * MissedBeside
          * @description What the missed card holds, and the reminders that came late meanwhile: they always come.
          */
@@ -5048,6 +5308,26 @@ export interface components {
          * @enum {string}
          */
         ModeReason: "in_your_city" | "too_far" | "outside_your_city" | "usual_too_slow" | "usual_has_no_route";
+        /**
+         * ModelView
+         * @description A model to pick, with its price in dollars for a million tokens, read and written.
+         */
+        ModelView: {
+            /** Context Tokens */
+            context_tokens: number;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Read Per Million */
+            read_per_million: number;
+            /** Sees */
+            sees: boolean;
+            /** Tools */
+            tools: boolean;
+            /** Written Per Million */
+            written_per_million: number;
+        };
         /** Move */
         Move: {
             /**
@@ -5504,6 +5784,16 @@ export interface components {
          * @enum {string}
          */
         Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read";
+        /**
+         * PickModels
+         * @description Pick the main model, the cheap one, or both. Roles with their own keep it.
+         */
+        PickModels: {
+            /** Cheap */
+            cheap?: string | null;
+            /** Main */
+            main?: string | null;
+        };
         /**
          * PingProblem
          * @description What the setup's test ping found wrong with an address. The app's guide names the step that fixes each.
@@ -6037,10 +6327,21 @@ export interface components {
         ReviewRhythm: "weekly" | "monthly" | "quarterly" | "yearly";
         /**
          * Role
-         * @description What the account may do with a calendar. Stored: never rename one.
          * @enum {string}
          */
-        Role: "owner" | "writer" | "reader" | "free_busy";
+        "Role-Input": "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries";
+        /** RoleModel */
+        RoleModel: {
+            /** Model */
+            model: string | null;
+        };
+        /** RoleView */
+        RoleView: {
+            follows: components["schemas"]["Slot"];
+            /** Own */
+            own: string | null;
+            role: components["schemas"]["jess__commands__models__roles__Role"];
+        };
         /**
          * RuleChanges
          * @description The parameters, all of them and of the same kind, how strict it is, or both.
@@ -6097,6 +6398,16 @@ export interface components {
              * @enum {string}
              */
             trigger: "wake" | "test_fire";
+        };
+        /**
+         * SaveSoul
+         * @description Save the soul file, started from `base_revision_id`: None when none was ever saved.
+         */
+        SaveSoul: {
+            /** Base Revision Id */
+            base_revision_id: string | null;
+            /** Body */
+            body: string;
         };
         /**
          * Scope
@@ -6237,6 +6548,16 @@ export interface components {
             zone_mode: components["schemas"]["ZoneMode"];
         };
         /**
+         * SetLimit
+         * @description Set the most a month for everything, a space, a project or a routine; None: no limit of its own, or the default.
+         */
+        SetLimit: {
+            /** Amount */
+            amount: number | string | null;
+            /** @default {} */
+            target: components["schemas"]["Target"];
+        };
+        /**
          * SettingsView
          * @description Every setting, with its default while the user never changed it. Off and asking are the safe positions.
          */
@@ -6330,11 +6651,28 @@ export interface components {
              */
             other_device: boolean;
         };
+        /** @enum {string} */
+        Slot: "main" | "cheap";
         /**
          * Sort
          * @enum {string}
          */
         Sort: "created" | "due" | "priority" | "title";
+        /** SoulView */
+        SoulView: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Cap
+             * @default 2000
+             */
+            cap: number;
+            /** Revision Id */
+            revision_id?: string | null;
+        };
         /** SpaceListed */
         SpaceListed: {
             /**
@@ -6413,6 +6751,18 @@ export interface components {
             name: string;
             /** Ref */
             ref: string;
+        };
+        /**
+         * Target
+         * @description What a limit is on: a space, a project or a routine; none of them: everything.
+         */
+        Target: {
+            /** Project Id */
+            project_id?: string | null;
+            /** Routine */
+            routine?: string | null;
+            /** Space Id */
+            space_id?: string | null;
         };
         /**
          * TheirHours
@@ -6916,6 +7266,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["CeremonyView"];
         };
+        /** Written[ChoicesView] */
+        Written_ChoicesView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ChoicesView"];
+        };
         /** Written[ConnectionView] */
         Written_ConnectionView_: {
             /** Change Set Id */
@@ -7069,6 +7427,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["SettingsView"];
         };
+        /** Written[SoulView] */
+        Written_SoulView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["SoulView"];
+        };
         /** Written[SpaceView] */
         Written_SpaceView_: {
             /** Change Set Id */
@@ -7155,6 +7521,15 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** Written[list[LimitView]] */
+        Written_list_LimitView__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Value */
+            value: components["schemas"]["LimitView"][];
+        };
         /** Written[list[RuleView]] */
         Written_list_RuleView__: {
             /** Change Set Id */
@@ -7207,6 +7582,11 @@ export interface components {
          */
         jess__commands__automations__Kind: "routine" | "condition" | "follow_up" | "reminder";
         /**
+         * Role
+         * @enum {string}
+         */
+        jess__commands__models__roles__Role: "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries";
+        /**
          * Kind
          * @enum {string}
          */
@@ -7216,6 +7596,12 @@ export interface components {
          * @enum {string}
          */
         jess__commands__series__engine__Kind: "schedule" | "after_done";
+        /**
+         * Role
+         * @description What the account may do with a calendar. Stored: never rename one.
+         * @enum {string}
+         */
+        jess__providers__calendars__Role: "owner" | "writer" | "reader" | "free_busy";
         /** PasskeyAnswer */
         shared__approval_contract__PasskeyAnswer: {
             /** Credential */
@@ -7316,6 +7702,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_soul_api_agreement_soul_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoulView"];
+                };
+            };
+        };
+    };
+    save_soul_api_agreement_soul_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSoul"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SoulView_"];
+                };
+            };
+            /** @description `body_changed`: saved elsewhere since, with both versions */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8570,6 +9014,117 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_costs_api_costs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meter"];
+                };
+            };
+        };
+    };
+    get_breakdown_api_costs_breakdown_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Breakdown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_limits_api_costs_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitView"][];
+                };
+            };
+        };
+    };
+    set_limit_api_costs_limits_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLimit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_list_LimitView__"];
+                };
+            };
+            /** @description No such space, project or routine */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -10309,6 +10864,199 @@ export interface operations {
             };
             /** @description No built app */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_models_api_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelView"][];
+                };
+            };
+        };
+    };
+    open_models_key_field_api_models_key_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    test_models_key_api_models_key_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SecretView_"];
+                };
+            };
+            /** @description No key yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `key_refused`: OpenRouter refused it */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `no_answer` or `prices_unread`: OpenRouter didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_roles_api_models_roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoicesView"];
+                };
+            };
+        };
+    };
+    pick_models_api_models_roles_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickModels"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ChoicesView_"];
+                };
+            };
+            /** @description OpenRouter lists no such model with a price */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `role_not_offered`: nothing uses this role yet */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_role_model_api_models_roles__role__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: components["schemas"]["Role-Input"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleModel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ChoicesView_"];
+                };
+            };
+            /** @description OpenRouter lists no such model with a price */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `role_not_offered`: nothing uses this role yet */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

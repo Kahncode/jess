@@ -5,40 +5,25 @@ A value only passes through `save`, from the page to `secrets`: it is never pars
 """
 
 import asyncio
-from http import HTTPStatus
-from typing import Any, ClassVar
+from typing import Any
 from uuid import UUID
 
 import httpx2
 from pydantic import AwareDatetime, TypeAdapter
 
-from jess.commands.layer import CommandError
 from jess.commands.secrets.refusals import (
-    AddressNotAllowedError,
-    BucketRefusedError,
-    FieldClosedError,
-    HeartbeatRefusedError,
-    InvalidValueError,
-    MapsKeyRefusedError,
-    NoAnswerError,
-    NoConfirmingPasskeyError,
-    PasskeyRefusedError,
-    SecretNotFoundError,
+    SecretsLostError,
     SecretsUnavailableError,
-    SignInFailedError,
-    VaultCannotOpenError,
-    VaultNotBackedUpError,
-    WrongCodeError,
+    refusal,
 )
+from jess.commands.secrets.streaming import OpenedStream, opened
 from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import forward_request_id
-from shared.heartbeat_contract import Heartbeat, HeartbeatTest, HeartbeatView
-from shared.maps_contract import MapsKeyTest
+from shared.heartbeat_contract import Heartbeat, HeartbeatView
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
-    BucketTest,
     BucketView,
     CheckCode,
     Cleanup,
@@ -60,10 +45,10 @@ from shared.sign_in_contract import (
     FinishSignIn,
     OpenClient,
     SignedInAccount,
-    SignInRefusal,
     StartedSignIn,
     StartSignIn,
 )
+from shared.stream_contract import STREAM_PATH
 
 _TIMEOUT_SECONDS = 10
 # `secrets` answers these once the bucket did, or after a minute without an answer from it
@@ -80,19 +65,6 @@ _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
 class SecretsClient:
-    _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
-        "vault_cannot_open": VaultCannotOpenError,
-        "not_backed_up": VaultNotBackedUpError,
-        "not_found": SecretNotFoundError,
-        "field_closed": FieldClosedError,
-        "invalid_value": InvalidValueError,
-        "wrong_code": WrongCodeError,
-        "no_answer": NoAnswerError,
-        "address_not_allowed": AddressNotAllowedError,
-        "no_confirming_passkey": NoConfirmingPasskeyError,
-        "passkey_refused": PasskeyRefusedError,
-    }
-
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         self._token_file = settings.token_file
@@ -134,6 +106,21 @@ class SecretsClient:
         return ForwardResponse.model_validate_json(
             await self._call("POST", "/forward", body=request.model_dump_json(), wait=_FORWARD_SECONDS)
         )
+
+    async def stream(self, request: ForwardRequest) -> OpenedStream:
+        """
+        The same, with the answer as it arrives. Close it, whatever becomes of it: that ends the request.
+
+        SecretsLostError, or NoAnswerError but not NotSentError: the service may have got the request all the same.
+        """
+        body, headers = request.model_dump_json(), await self._headers("application/json")
+        sent = self._client.build_request("POST", STREAM_PATH, content=body, headers=headers, timeout=_FORWARD_SECONDS)
+        try:
+            return await opened(await self._client.send(sent, stream=True))
+        except httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout:
+            raise SecretsUnavailableError from None
+        except httpx2.RequestError:
+            raise SecretsLostError from None
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""
@@ -246,23 +233,17 @@ class SecretsClient:
         media_type: str = "application/json",
         wait: float = _TIMEOUT_SECONDS,
     ) -> bytes:
-        headers = {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
+        headers = await self._headers(media_type)
         try:
             response = await self._client.request(method, path, content=body, headers=headers, timeout=wait)
         except httpx2.RequestError:
             raise SecretsUnavailableError from None
         if response.is_success:
             return response.content
-        if (code := _code(response)) == BucketRefusedError.code:
-            raise BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
-        if code == HeartbeatRefusedError.code:
-            raise HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
-        if code == MapsKeyRefusedError.code:
-            raise MapsKeyRefusedError(MapsKeyTest.model_validate(response.json()["test"]))
-        if code == SignInFailedError.code:
-            failed = response.json()
-            raise SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
-        raise self._ERRORS.get(code, SecretsUnavailableError)
+        raise refusal(response)
+
+    async def _headers(self, media_type: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
 
     def _token(self) -> str:
         """The service credential; without it, or the service's address, there is no vault to call."""
@@ -272,12 +253,3 @@ class SecretsClient:
             return self._token_file.read_text(encoding="utf-8").strip()
         except OSError:
             raise SecretsUnavailableError from None
-
-
-def _code(response: httpx2.Response) -> str:
-    if response.status_code == HTTPStatus.UNAUTHORIZED:
-        return ""
-    try:
-        return str(response.json().get("error"))
-    except ValueError, AttributeError:
-        return ""

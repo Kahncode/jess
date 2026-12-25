@@ -13,6 +13,7 @@ dependencies = [
     "ortools>=9.15.6755,<9.16",
     "procrastinate>=3.12.0",
     "psycopg[binary,pool]>=3.3.10",
+    "pydantic-ai-slim[openai]>=2.84.0",
     "pydantic-settings[yaml]>=2.16.3",
     "pynacl>=1.6",
     "python-dateutil>=4.0.0",
@@ -112,11 +113,17 @@ protected_modules = ["jess.providers.google"]
 allowed_importers = ["jess.providers.registry"]
 
 [[tool.importlinter.contracts]]
+name = "only the path of a chat turn says that you typed something, which no spending limit stops (features §21, D99)"
+type = "protected"
+protected_modules = ["jess.ai.typed"]
+allowed_importers = ["jess.ai.client"]
+
+[[tool.importlinter.contracts]]
 name = "the solver is a pure function: it takes and returns its own types, and reads nothing (tech §3.6)"
 type = "forbidden"
 source_modules = ["jess.solver"]
 forbidden_modules = [
-    "jess.__main__", "jess.access", "jess.api", "jess.assistant", "jess.commands", "jess.data_command", "jess.data_repo",
+    "jess.__main__", "jess.access", "jess.ai", "jess.api", "jess.assistant", "jess.commands", "jess.data_command", "jess.data_repo",
     "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.providers", "jess.settings",
     "jess.theme", "jess.theme_json", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
