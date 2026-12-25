@@ -13,6 +13,7 @@ from jess.solver.model import Expression, WeekModel
 from jess.solver.pauses import Pause, Work, stretches
 from jess.solver.problem import Part, Problem
 from jess.solver.rules import ALLOWED_COST
+from jess.solver.score import joined
 
 # Work so close to a day may be in a stretch of it
 _NEAR = 120 // STEP_MINUTES
@@ -24,7 +25,7 @@ _MOST_STRETCHES = 6
 class _Stretch:
     start: Expression
     end: Expression
-    # The steps of work in it, and how many blocks
+    # The steps of work in it, and how many blocks: the parts of a task that touch are one
     worked: Expression
     count: Expression
     inside: list[tuple[Part, Expression]]
@@ -43,6 +44,8 @@ class BreaksModel:
         self._model, self._problem, self._cp = model, model.problem, model.cp
         if not self._problem.pauses:
             return
+        self._long = {pause.rule_id for pause in self._problem.pauses if pause.long_blocks and self._may_pass(pause)}
+        self._blocks = joined(self._problem.works)
         fixed = _fixed(self._problem)
         edges = [edge for each in (*days, *fixed) for edge in each[:2]]
         self._span = min(edges), max(edges)
@@ -59,6 +62,14 @@ class BreaksModel:
         for pause in self._problem.pauses:
             self._keep(pause)
 
+    def _may_pass(self, pause: Pause) -> bool:
+        """Whether a block, of one part or several that touch, may be longer than the longest work."""
+        for unit in self._problem.units:
+            before = unit.before[1] - unit.before[0] if unit.before else 0
+            if unit.parts and before + sum(self._problem.parts[each].size for each in unit.parts) > pause.longest:
+                return True
+        return False
+
     def _count(self, day: Range, parts: list[Part], fixed: int) -> int:
         """Enough stretches for the work that can be in the day."""
         longest = min(pause.longest for pause in self._problem.pauses)
@@ -69,27 +80,46 @@ class BreaksModel:
     def _add_day(self, day: Range, fixed: list[Work]) -> None:
         parts = [part for part in self._problem.parts if meeting(part.starts, (day,))]
         found = [self._new_stretch() for _ in range(self._count(day, parts, len(fixed)))]
+        # What each of them holds
+        held: list[list[Expression]] = [[] for _ in found]
         for part in parts:
-            for stretch in found:
+            for stretch, holds in zip(found, held, strict=True):
                 chosen = self._cp.new_bool_var("")
                 self._model.in_ranges(part, (day,), chosen)
                 self._cp.add(stretch.start <= self._model.starts[part.index]).only_enforce_if(chosen)
                 self._cp.add(stretch.end >= self._model.starts[part.index] + part.size).only_enforce_if(chosen)
                 self._chosen[part.index].append(chosen)
+                holds.append(chosen)
                 stretch.inside.append((part, chosen))
                 stretch.worked += chosen * part.size
-                stretch.count += chosen
+                stretch.count += self._adds(part, chosen)
         for work in fixed:
+            blocks = sum(work.start <= each.start < work.end for each in self._blocks)
             literals = []
-            for stretch in found:
+            for stretch, holds in zip(found, held, strict=True):
                 chosen = self._cp.new_bool_var("")
                 self._cp.add(stretch.start <= work.start).only_enforce_if(chosen)
                 self._cp.add(stretch.end >= work.end).only_enforce_if(chosen)
+                holds.append(chosen)
                 literals.append(chosen)
                 stretch.worked += chosen * (work.end - work.start)
-                stretch.count += chosen
+                stretch.count += chosen * blocks
             self._cp.add_exactly_one(literals)
+        # The empty ones come last: one between two others would hide that their break is too short
+        for before, after in pairwise(held):
+            for chosen in after:
+                self._cp.add_bool_or(~chosen, *before)
         self._stretches += found
+
+    def _adds(self, part: Part, chosen: Expression) -> Expression:
+        """Whether the part, in this stretch, is a block more: not when it touches the one before it in its task."""
+        unit = self._problem.units[part.unit]
+        joins = self._model.joins(unit, unit.parts.index(part.index)) if self._long else None
+        if joins is None:
+            return chosen
+        adds = self._cp.new_bool_var("")
+        self._cp.add_bool_or(adds, joins, ~chosen)
+        return adds
 
     def _new_stretch(self) -> _Stretch:
         start, end = (self._cp.new_int_var(*self._span, "") for _ in range(2))
@@ -97,7 +127,6 @@ class BreaksModel:
         return _Stretch(start, end, 0, 0, [])
 
     def _keep(self, pause: Pause) -> None:
-        long = any(part.size > pause.longest for part in self._problem.parts)
         bound = [
             self._model.any_of([chosen for part, chosen in each.inside if part.unit in pause.units])
             for each in self._stretches
@@ -111,7 +140,7 @@ class BreaksModel:
                 kept.append(~broken)
                 if pause.cost is None:
                     self._cp.add_bool_or(~broken, *exempt)
-            if pause.long_blocks and long:
+            if pause.rule_id in self._long:
                 alone = self._cp.new_bool_var("")
                 self._cp.add(stretch.count <= 1).only_enforce_if(alone)
                 short = [~alone]

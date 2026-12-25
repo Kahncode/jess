@@ -139,7 +139,7 @@ class WeekModel:
             self.cost(over, limit.cost, most)
         self.cp.add(sum(used) <= limit.room + over * limit.one)
 
-    def _joins(self, unit: Unit, at: int) -> Expression:
+    def joins(self, unit: Unit, at: int) -> Expression:
         """Whether this part of the unit touches the one before; None when it has none."""
         if not at and unit.before is None:
             return None
@@ -163,7 +163,7 @@ class WeekModel:
         found = [self.placed[unit.parts[at]]]
         total = sizes[at]
         while total <= most:
-            join = self._joins(unit, at) if at >= 0 else None
+            join = self.joins(unit, at) if at >= 0 else None
             if join is None:
                 return None
             found.append(join)
@@ -188,7 +188,7 @@ class WeekModel:
         """Whether the next part of its task touches it; None when it is the last."""
         unit = self.problem.units[part.unit]
         after = unit.parts.index(part.index) + 1
-        return self._joins(unit, after) if after < len(unit.parts) else None
+        return self.joins(unit, after) if after < len(unit.parts) else None
 
     def _keep_gap(self, gap: TaskGap) -> None:
         """One that must hold is kept between the units with no exception, and costs beside those with one."""

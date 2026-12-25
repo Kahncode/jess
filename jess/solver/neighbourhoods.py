@@ -8,7 +8,7 @@ from jess.solver.first_plan import in_order
 from jess.solver.grid import STEP_MINUTES, Range, Ranges, meeting, merged, starts_in, without
 from jess.solver.pauses import Work
 from jess.solver.problem import Part, Problem, Unit
-from jess.solver.score import Starts, blocks_of, joined, used
+from jess.solver.score import Starts, blocks_of, joined, used, works_with
 
 _HOUR = 60 // STEP_MINUTES
 _DAY = 24 * _HOUR
@@ -82,7 +82,7 @@ class Neighbourhood:
             parts=tuple(parts),
             units=units,
             taken=taken,
-            works=tuple(Work(*each, None) for each in merged(w[:2] for w in (*week.works, *stays))),
+            works=tuple(works_with(week, stays)),
             limits=tuple(replace(e, room=max(0, e.room - used(e, stays))) for e in week.limits),
         )
 
