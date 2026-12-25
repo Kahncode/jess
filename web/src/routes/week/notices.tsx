@@ -8,6 +8,7 @@ import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useFormat } from "@/shell/format";
 import type { Clash } from "./arrange";
 import type { WeekState } from "./use-week";
+import { DisplacedNotice } from "./plan/displaced";
 import { readAt, type Unread, whenOf, nameOf } from "./words";
 
 function UnreadNotice({ unread, now, first }: { unread: Unread; now: Date; first: boolean }) {
@@ -22,6 +23,7 @@ function UnreadNotice({ unread, now, first }: { unread: Unread; now: Date; first
         {since
           ? `${many ? "Their" : "Its"} events are as of ${readAt(format, since, now)}.`
           : `${many ? "Their" : "Its"} events aren't here yet.`}
+        {first && " I've stopped planning until I can read it."}
         {said && ` ${said}`}
       </p>
       <span className="row">
@@ -69,6 +71,13 @@ function ClashNotice({ clashes, onOpen }: { clashes: Clash[]; onOpen: (id: strin
 }
 
 export function Notices({ week }: { week: WeekState }) {
+  const { view, problem } = week.planned.planning;
+  // One that is on the week shown, before or after
+  const displaced = (view?.displaced ?? []).filter(({ blocks }) =>
+    blocks.some(({ block_id: id }) =>
+      week.entries.some((entry) => entry.id === id || entry.id === `ghost:${id}`),
+    ),
+  );
   return (
     <>
       {week.query.isError && !week.query.data && (
@@ -90,6 +99,13 @@ export function Notices({ week }: { week: WeekState }) {
           first={n === 0}
         />
       ))}
+      {problem && week.pane !== "nothing" && (
+        <div className="p-notice" role="status">
+          <Dot status="failed" />
+          <p className="grow">{problem}</p>
+        </div>
+      )}
+      <DisplacedNotice displaced={displaced} onOpen={week.open} />
       {week.clashes.length > 0 && <ClashNotice clashes={week.clashes} onOpen={week.open} />}
       {week.outside && (
         <p className="muted">

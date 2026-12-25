@@ -55,6 +55,18 @@ describe("the formatter", () => {
     expect([format.hour(9), format.hour(21)].map(plain)).toEqual([morning, evening]);
   });
 
+  it.each([
+    // 28/03/27, 02:00 becomes 03:00; 31/10/27, 03:00 becomes 02:00
+    ["2027-03-28", 1.5, "2027-03-28T00:30:00.000Z"],
+    ["2027-03-28", 9, "2027-03-28T07:00:00.000Z"],
+    ["2027-10-31", 1.5, "2027-10-30T23:30:00.000Z"],
+    ["2027-10-31", 9, "2027-10-31T08:00:00.000Z"],
+  ])("finds the moment of a time on a day the clocks change: %s at %s", (day, hour, at) => {
+    const format = new Formatter("en-GB", ZONE);
+    expect(format.moment(day, hour * 60).toISOString()).toBe(at);
+    expect(format.clock(at)).toBe(hour);
+  });
+
   it("gives a distance no more exactly than it is worth", () => {
     const format = new Formatter("en-GB", ZONE);
     expect([412, 980, 1430, 6000, 12_345].map((far) => plain(format.distance(far)))).toEqual([

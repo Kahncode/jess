@@ -1,5 +1,4 @@
-// A week as the API gives it, for the Week's tests: calendars of several accounts, events, and blocks, which nothing
-// writes until M5.
+// A week as the API gives it, for the Week's tests: calendars of several accounts, events and blocks.
 
 import type { Schemas } from "@/api/client";
 

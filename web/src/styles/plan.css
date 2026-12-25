@@ -160,12 +160,14 @@
 .p-calendar { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
 .p-top { position: sticky; top: -16px; z-index: 4; background: var(--paper); border-bottom: 1px solid var(--line); border-radius: var(--radius); }
 .p-grid { display: grid; }
-.p-head { padding: 8px 10px 6px; border-left: 1px solid var(--line); min-width: 0; }
+.p-head { padding: 8px 10px 6px; border-left: 1px solid var(--line); min-width: 0; display: grid; }
+.p-head > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-head.today b { color: var(--accent-ink); }
 .p-alldays { row-gap: 3px; padding-bottom: 4px; min-height: 8px; }
 .p-hours { position: relative; color: var(--ink-muted); font-size: 14px; line-height: 18px; }
 .p-hours span { position: absolute; right: 8px; transform: translateY(-50%); white-space: nowrap; }
 .p-col { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(transparent 0 calc(var(--hour) - 1px), color-mix(in oklab, var(--line) 70%, transparent) calc(var(--hour) - 1px) var(--hour)); min-width: 0; }
+.p-window { position: absolute; inset-inline: 0; background: color-mix(in oklab, var(--accent) 8%, transparent); }
 .p-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--ink); z-index: 3; pointer-events: none; }
 .p-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
 
@@ -184,6 +186,13 @@
 :is(.p-event, .p-allday).jess { background: var(--paper-raised); border: 1.5px solid var(--accent); }
 :is(.p-event, .p-allday).jess:hover { background: var(--accent-soft); }
 :is(.p-event, .p-allday).jess.done { border-color: var(--line); background: var(--paper); color: var(--ink-muted); }
+.p-event.travel { border-color: var(--line); background-color: var(--paper-raised); }
+.p-event.travel .p-label { background: var(--paper-raised); padding: 0 4px; border-radius: 3px; align-self: flex-start; max-width: 100%; }
+.p-event.ghost { border: 1.5px dashed var(--ink-muted); background: none; color: var(--ink-muted); text-decoration: line-through; }
+/* A block you move: it stays while where it would go is drawn */
+.p-event[data-movable] { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.p-event[data-moving] { opacity: 0.45; cursor: grabbing; }
+.p-event.landing { inset-inline: 3px; z-index: 3; pointer-events: none; background: var(--accent-soft); box-shadow: var(--shadow-popover); }
 :is(.p-event, .p-allday)[data-stale] { border-style: dashed; }
 .p-event.jess[data-clash] { border-color: var(--status-soon); }
 .muted-day .p-event.jess:not(.done) { border-style: dashed; border-color: var(--ink-muted); background: var(--paper); }
@@ -202,6 +211,15 @@
 .p-sheet .p-main > :first-child { padding-right: 56px; }
 .p-panetitle:focus { outline: 0; }
 
+/* What a replan did, and what didn't fit */
+.p-left-out { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.p-left-out:first-child { border-top: 0; padding-top: 0; }
+* + .p-settled { border-top: 1px solid var(--line); }
+.p-left-out:focus, .p-settled:focus { outline: 0; }
+.p-line { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.p-line > .num { white-space: nowrap; }
+.p-notice > p:first-child, .p-notice > p:first-child + .row { grid-column: 1 / -1; }
+
 /* On a phone: the list, or the page, one at a time */
 @media (max-width: 760px) {
   .p-split, .p-full { display: block; height: auto; }
@@ -210,7 +228,7 @@
   .p-scroller { padding: 0; overflow: visible; }
   .p-full > * + * { margin-top: 24px; }
   .p-split.three > .p-views { display: none; }
-  .p-phone-day .p-titlebar .btn.sm { min-height: 44px; min-width: 44px; }
+  :is(.p-phone-day, .p-weekpane) .btn.sm { min-height: 44px; min-width: 44px; }
   .p-small > .btn.p-square { min-height: 44px; min-width: 44px; }
   .p-objective { min-height: 44px; }
   .p-phone-day > .seg { justify-self: start; }

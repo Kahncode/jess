@@ -3,11 +3,26 @@
 // change is drawn as any other.
 
 import type { Formatter } from "@/lib/format";
-import type { Block, Calendar, CalendarEvent, Period } from "./data";
+import type { Block, Calendar, CalendarEvent, Period, Trip } from "./data";
+
+/** Where a block was until something came there. */
+export interface Ghost {
+  block: string;
+  title: string;
+  /** Until what came on it: what is left of its place. */
+  starts_at: string;
+  ends_at: string;
+  /** Where Jess moved it. */
+  now: string;
+  /** What came. */
+  by: string[];
+}
 
 export type Entry =
   | { kind: "google"; id: string; event: CalendarEvent; calendar: Calendar | undefined }
-  | { kind: "jess"; id: string; block: Block };
+  | { kind: "jess"; id: string; block: Block }
+  | { kind: "travel"; id: string; trip: Trip }
+  | { kind: "ghost"; id: string; ghost: Ghost };
 
 export interface Timed {
   entry: Entry;
@@ -57,15 +72,23 @@ export function entriesOf(period: Period): Entry[] {
   ];
 }
 
-interface Times {
+export interface Times {
   starts: string;
   ends: string;
 }
 
+function heldBy(entry: Entry): { starts_at: string | null; ends_at: string | null } {
+  if (entry.kind === "google") return entry.event;
+  if (entry.kind === "jess") return entry.block;
+  return entry.kind === "travel" ? entry.trip : entry.ghost;
+}
+
 /** Its times, or null when it is on whole days. */
 export function timesOf(entry: Entry): Times | null {
-  const it = entry.kind === "google" ? entry.event : entry.block;
-  const whole = entry.kind === "google" ? entry.event.starts_on !== null : entry.block.on_date;
+  const it = heldBy(entry);
+  const whole =
+    (entry.kind === "google" && entry.event.starts_on !== null) ||
+    (entry.kind === "jess" && entry.block.on_date !== null);
   return whole || !it.starts_at || !it.ends_at ? null : { starts: it.starts_at, ends: it.ends_at };
 }
 
@@ -79,8 +102,8 @@ function lastDay({ starts, ends }: Times, format: Formatter): string {
 export function daysOf(entry: Entry, format: Formatter): { first: string; last: string } {
   const times = timesOf(entry);
   if (times) return { first: format.dayKey(times.starts), last: lastDay(times, format) };
-  if (entry.kind === "jess") {
-    const day = entry.block.on_date ?? "";
+  if (entry.kind !== "google") {
+    const day = entry.kind === "jess" ? (entry.block.on_date ?? "") : "";
     return { first: day, last: day };
   }
   const { starts_on, ends_on } = entry.event;
@@ -91,12 +114,17 @@ export function daysOf(entry: Entry, format: Formatter): { first: string; last: 
 
 const lasts = ({ starts, ends }: Times) => (Date.parse(ends) - Date.parse(starts)) / HOUR_MS;
 
-function onDay(entry: Entry, times: Times, day: string, format: Formatter): Timed {
+/** What of it is on a day, in hours by the clock. */
+export function clockOn(
+  times: Times,
+  day: string,
+  format: Formatter,
+): { from: number; to: number } {
   const from = format.dayKey(times.starts) === day ? format.clock(times.starts) : 0;
   let to = format.dayKey(times.ends) === day ? format.clock(times.ends) : DAY_HOURS;
   // The clocks went back while it lasted: it is drawn as long as it is
   if (to < from) to = Math.min(DAY_HOURS, from + lasts(times));
-  return { entry, from, to, lane: 0, lanes: 1 };
+  return { from, to };
 }
 
 /** Those at the same time side by side: each in the first place that is free, and all of a group as wide. */
@@ -113,10 +141,12 @@ export function sideBySide(timed: Timed[]): Timed[] {
   for (const each of sorted) {
     // As they are drawn: two short ones in a row would cover each other
     const from = Math.min(each.from, DAY_HOURS - SHORTEST);
+    // A trip ends where what it is for begins: it stays above it, however short
+    const least = each.entry.kind === "travel" ? 0 : SHORTEST;
     if (ends.every((end) => end <= from)) close();
     const free = ends.findIndex((end) => end <= from);
     const lane = free === -1 ? ends.length : free;
-    ends[lane] = Math.max(each.to, from + SHORTEST);
+    ends[lane] = Math.max(each.to, from + least);
     group.push({ ...each, from, lane });
   }
   close();
@@ -147,7 +177,12 @@ export function arrange(entries: Entry[], days: string[], format: Formatter): Ar
     const times = timesOf(entry);
     if (!times || lasts(times) >= DAY_HOURS)
       across.push({ entry, first: start, days: shown.length });
-    else for (const n of shown) columns[n]?.push(onDay(entry, times, days[n] ?? "", format));
+    else {
+      for (const n of shown) {
+        const at = clockOn(times, days[n] ?? "", format);
+        columns[n]?.push({ entry, ...at, lane: 0, lanes: 1 });
+      }
+    }
   }
   const placed = columns.map(sideBySide);
   const all = placed.flat();
@@ -193,7 +228,10 @@ export function firstToOpen(entries: Entry[], days: string[], format: Formatter,
       return days.some((day) => first <= day && day <= last);
     })
     .sort((a, b) => Date.parse(at(a)) - Date.parse(at(b)));
-  const timed = shown.filter((entry) => timesOf(entry));
+  // Not a trip, nor where a block was
+  const timed = shown.filter(
+    (entry) => timesOf(entry) && (entry.kind === "google" || entry.kind === "jess"),
+  );
   return (
     timed.find((entry) => Date.parse(timesOf(entry)?.ends ?? "") > now.getTime()) ??
     timed[0] ??

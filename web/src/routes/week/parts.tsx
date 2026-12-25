@@ -44,7 +44,18 @@ export function Tabs({ shown, tab }: { shown: ShownWeek; tab: Tab }) {
 }
 
 /** On a computer: the week's name, the tabs, its days, and moving to another. */
-export function TitleBar({ shown, tab, moves }: { shown: ShownWeek; tab: Tab; moves: WeekMoves }) {
+export function TitleBar({
+  shown,
+  tab,
+  moves,
+  children,
+}: {
+  shown: ShownWeek;
+  tab: Tab;
+  moves: WeekMoves;
+  /** Its own buttons, before those that move. */
+  children?: ReactNode;
+}) {
   const format = useFormat();
   const { first, week, weekOfToday } = shown;
   const date = (day: string) => format.date(`${day}T12:00:00`);
@@ -55,7 +66,10 @@ export function TitleBar({ shown, tab, moves }: { shown: ShownWeek; tab: Tab; mo
       <p className="small muted num grow">
         {date(first)} to {date(week.at(-1) ?? first)}
       </p>
-      <Moves moves={moves} step="Week" keys={tab === "calendar"} />
+      <span className="flex flex-wrap gap-2">
+        {children}
+        <Moves moves={moves} step="Week" keys={tab === "calendar"} />
+      </span>
     </div>
   );
 }

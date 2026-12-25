@@ -28,14 +28,15 @@ export function timeText(minutes: number): string {
   return `${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`;
 }
 
-const snap = (minutes: number) => Math.round(minutes / STEP) * STEP;
+const snap = (minutes: number, step = STEP) => Math.round(minutes / step) * step;
 const between = (value: number, least: number, most: number) =>
   Math.max(least, Math.min(most, value));
 
 /** Moved by so many minutes, its length kept, within `room`. */
-export function moved(range: Range, by: number, room: Range): Range {
+export function moved(range: Range, by: number, room: Range, step = STEP): Range {
   const length = range.to - range.from;
-  const from = by === 0 ? range.from : between(snap(range.from + by), room.from, room.to - length);
+  const from =
+    by === 0 ? range.from : between(snap(range.from + by, step), room.from, room.to - length);
   return { from, to: from + length };
 }
 

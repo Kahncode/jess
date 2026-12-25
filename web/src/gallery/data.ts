@@ -190,8 +190,9 @@ const WEEK_ENTRIES: TimedEntry[][] = [
   ],
   [
     timed("jess", 9, 10.5, "Draft the workshop"),
+    timed("travel", 12, 12.5, "Bike"),
     timed("google", 12.5, 13.5, "Lunch", { calendar: CALENDAR.home }),
-    timed("jess", 14.5, 15, "Call the bank"),
+    timed("jess", 14.5, 15.5, "Call the bank", { pinned: true }),
   ],
   [
     timed("jess", 9, 11.5, "Slides, first pass", { clash: true, lanes: 2 }),
@@ -202,7 +203,7 @@ const WEEK_ENTRIES: TimedEntry[][] = [
     timed("google", 9, 10, "Contoso kickoff", { calendar: CALENDAR.client, stale: true }),
     timed("jess", 10.5, 12.5, "Tax papers"),
   ],
-  [],
+  [timed("ghost", 10, 11, "Tax papers, before")],
   [timed("google", 18, 20, "Party", { calendar: CALENDAR.home })],
   [],
 ];
@@ -233,6 +234,8 @@ export const WEEK: Omit<WeekProps, "open" | "onOpen"> = {
     now: n === 1 ? 10.67 : undefined,
     weekend: n > 4,
     muted: n === 3,
+    spare: n === 1 ? "1 h 20 spare" : undefined,
+    bands: n < 5 ? [{ id: "Work", name: "Work", from: 9, to: 18 }] : [],
     entries,
   })),
 };
