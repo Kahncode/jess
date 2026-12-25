@@ -121,6 +121,8 @@ class Command[T](BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     command: ClassVar[str]
+    # In a run, a change set of its own, apart from its turn's: a question to you, which undoing the turn leaves there
+    apart: ClassVar[bool] = False
 
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
@@ -226,7 +228,8 @@ async def _enter_run(session: AsyncSession, row: ChangeSetRow) -> None:
     await check_fence(session)
     if fence.commands is not None and (row.command not in fence.commands or row.undoes is not None):
         raise NotForRunsError(row.command)
-    if fence.change_set_id is not None:
+    apart = row.command is not None and COMMANDS[row.command].apart
+    if fence.change_set_id is not None and not apart:
         row.id, row.of_turn = fence.change_set_id, True
 
 

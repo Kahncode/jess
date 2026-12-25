@@ -17,9 +17,10 @@ from jess.commands.layer import CommandError
 from jess.commands.runs.cards import TRY_NOW, as_markdown, day, when
 from jess.commands.runs.failing import last_worked
 from jess.commands.runs.registry import Failing, Outcome, Routine, RunResult, register_routine
-from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
+from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView
 from jess.commands.secrets.reconnect import needs_secret, register_test
+from jess.commands.secrets.refusals import SecretNotFoundError
 from jess.db.user import require_user
 from jess.settings import get_settings
 from shared.core.logging import get_logger

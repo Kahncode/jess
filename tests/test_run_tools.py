@@ -1,0 +1,115 @@
+"""A turn of an agent's run: its writes undone as one, its calls and what it loaded recorded (tech §1.4, §1.5, §2.1)."""
+
+import uuid
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from jess.commands.items.create import CreateItem
+from jess.commands.runs.leases import HeldRun, finish
+from jess.commands.runs.registry import Outcome, RunResult
+from jess.db.database import Database
+from jess.db.models import Item
+from jess.db.time_models import Run
+from jess.settings import JessSettings
+from jess.tools.executor import call_tool
+from tests.agent_run import agent_run, rows
+from tests.planning_desk import PlanningDesk, at, planning_desk
+
+
+@pytest.fixture
+async def desk(
+    settings: JessSettings, database: Database, user_id: uuid.UUID, tmp_path: Path
+) -> AsyncIterator[PlanningDesk]:
+    async with planning_desk(settings, database, user_id, tmp_path) as desk:
+        yield desk
+
+
+async def use(desk: PlanningDesk, held: HeldRun, tool: str, /, **arguments: Any) -> dict[str, Any]:  # noqa: ANN401
+    answered = await call_tool(held, tool, arguments, lambda: desk.now)
+    assert answered.status == "done", answered.content
+    return answered.content
+
+
+async def test_one_undo_takes_back_a_whole_turn_its_calendar_blocks_included(desk: PlanningDesk) -> None:
+    outline = str(await desk.task("Outline", 60))
+    await desk.task("Quote", 60)
+    await desk.replan()
+    blocks, events = await desk.blocks(), desk.events()
+
+    async with agent_run(desk.work, desk.client) as held:
+        new = await use(desk, held, "items_create", title="Call the bank", space_id=str(desk.space), estimate_min=30)
+        await use(desk, held, "items_change", item_id=outline, title="Outline the talk", estimate_min=120)
+        await use(desk, held, "labels_add_to_item", item_id=new["id"], name="Money")
+        await use(desk, held, "plan_replan")
+        desk.ids["Call the bank"] = uuid.UUID(new["id"])
+        block = await desk.block("Outline")
+        for day in (28, 29):
+            to = {"starts_at": at(day, 9).isoformat(), "ends_at": at(day, 11).isoformat()}
+            await use(desk, held, "blocks_move", block_id=str(block.id), **to)
+        await use(desk, held, "items_complete", item_id=str(desk.ids["Quote"]))
+        during = await desk.desk.undo(turn := held.fence.change_set_id)  # pyright: ignore[reportArgumentType]
+        await finish(held, Outcome(result=RunResult.SILENT, output="Planned"))
+    assert during.json()["error"] == "still_working"
+    assert (await desk.blocks())["Outline"] == (at(29, 9), at(29, 11), True)
+    assert len(desk.events()) >= 2
+
+    undone = await desk.desk.undo(turn)  # pyright: ignore[reportArgumentType]
+
+    assert undone.status_code == 200, undone.text
+    assert (await desk.blocks(), desk.events()) == (blocks, events)
+    assert {(each.title, each.status, each.estimate_min) for each in await desk.desk.rows(Item)} == {
+        ("Outline", "not_started", 60),
+        ("Quote", "not_started", 60),
+    }
+    assert (await desk.api.api.get("/api/labels")).json() == []
+
+
+async def test_each_call_and_what_it_loaded_are_recorded(desk: PlanningDesk) -> None:
+    outline = await desk.task("Outline")
+    await desk.task("Quote")
+    desk.busy("Dentist", at(24, 14), at(24, 15))
+    await desk.desk.copy.sync(desk.now)
+
+    async with agent_run(desk.work, desk.client, "background") as held:
+        found = await use(desk, held, "items_search", text="outl")
+        assert [each["title"] for each in found["items"]] == ["Outline"]
+        await use(desk, held, "items_search", text="outl")
+        day = {"starts_at": at(24, 0).isoformat(), "ends_at": at(25, 0).isoformat()}
+        read = await use(desk, held, "calendar_read", **day)
+        assert [each["title"] for each in read["events"]] == ["Dentist"]
+        wrong = await call_tool(held, "items_read", {"item_id": "Outline\0"})
+        missing = await call_tool(held, "items_read", {"item_id": str(uuid.uuid7())})
+    assert (wrong.content["error"], missing.content["error"]) == ("invalid_arguments", "not_found")
+
+    calls = await rows(desk.work, "tool_calls", held.id)
+    assert [(each["tool"], each["status"]) for each in calls] == [
+        ("items_search", "done"),
+        ("items_search", "done"),
+        ("calendar_read", "done"),
+        ("items_read", "failed"),
+        ("items_read", "refused"),
+    ]
+    assert calls[0]["arguments"] == {"text": "outl"}
+    sources = await rows(desk.work, "run_sources", held.id)
+    assert [each["item_id"] for each in sources if each["kind"] == "item"] == [outline]
+    assert [each["event_id"] for each in sources if each["kind"] == "event"] == ["Dentist"]
+    events = await rows(desk.work, "run_events", held.id)
+    assert [each["seq"] for each in events] == list(range(1, len(events) + 1))
+    assert [each["data"]["status"] for each in events if each["kind"] == "tool_call"][:2] == ["running", "done"]
+
+
+async def test_what_someone_else_wrote_taints_the_run_and_what_it_makes(desk: PlanningDesk) -> None:
+    await desk.task("Outline")
+    made = await desk.run(CreateItem(title="From an email", space_id=desk.space, tainted=True))
+
+    async with agent_run(desk.work, desk.client) as held:
+        first = await use(desk, held, "items_create", title="Before", space_id=str(desk.space))
+        await use(desk, held, "items_read", item_id=str(made.id))
+        second = await use(desk, held, "items_create", title="After", space_id=str(desk.space))
+
+    tainted = {each.id: each.tainted for each in await desk.desk.rows(Item)}
+    assert (tainted[uuid.UUID(first["id"])], tainted[uuid.UUID(second["id"])]) == (False, True)
+    assert [run.tainted for run in await desk.desk.rows(Run) if run.id == held.id] == [True]

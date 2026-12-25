@@ -1,0 +1,157 @@
+"""
+Tools, as code registers them: typed arguments a model fills in, and a function on Jess's own commands.
+
+A tool's transactions let through only the commands it names, and those must be among what a run may do at all
+(`RUN_COMMANDS`): the command layer refuses the rest, whatever the tool's code tries.
+"""
+
+from collections.abc import Awaitable, Callable, Iterable
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.layer import Actor, Command, Executed, execute
+from jess.commands.runs.leases import HeldRun
+from jess.jobs import Work
+
+# Everything a run may do by itself: your items and labels, the blocks on the Jess calendar and replans; and ask you.
+# Your events, your scheduling rules, your settings and the spending cap change only on your tap (D93): never add a
+# command that writes one
+RUN_COMMANDS = frozenset(
+    {
+        "items.create",
+        "items.change",
+        "items.save_body",
+        "items.complete",
+        "items.drop",
+        "items.bring_back",
+        "items.set_aside",
+        "items.wait",
+        "labels.create",
+        "labels.rename",
+        "labels.add_to_item",
+        "labels.remove_from_item",
+        "blocks.move",
+        "blocks.unpin",
+        "plan.write",
+        "plan.next_week",
+        # Questions to you: each has its own change set
+        "plan.close_cards",
+        "decisions.raise",
+        "decisions.raise_approval",
+    }
+)
+
+
+class GivenTo(StrEnum):
+    """What a run is for, which says the tools it gets."""
+
+    CHAT = "chat"
+    ROUTINE = "routine"
+    BACKGROUND = "background"
+    # A run another run started
+    SUB_RUN = "sub_run"
+
+
+EVERY_RUN = frozenset(GivenTo)
+# A sub-run never asks you anything: only the run that started it does (tech §1.4)
+NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
+# Only you start a replan or move a block, by saying so
+CHAT_ONLY = frozenset({GivenTo.CHAT})
+
+
+@dataclass(frozen=True)
+class Result:
+    """What a tool answers: in a few words for the record, and whole for the model."""
+
+    said: str
+    content: BaseModel
+
+
+@dataclass(frozen=True)
+class Call:
+    """One call at work: its run, and what the tool may do."""
+
+    held: HeldRun
+    commands: frozenset[str]
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+
+    @property
+    def work(self) -> Work:
+        return self.held.work(self.commands)
+
+    def transaction(self) -> AbstractAsyncContextManager[AsyncSession]:
+        return self.work.transaction()
+
+    async def execute[T](self, command: Command[T]) -> Executed[T]:
+        async with self.transaction() as session:
+            return await execute(session, command, actor=Actor.JESS)
+
+
+type ToolFunction[A: BaseModel] = Callable[[Call, A], Awaitable[Result]]
+
+
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    # For the model: what it does, and when to use it
+    description: str
+    arguments: type[BaseModel]
+    function: ToolFunction[Any]
+    given_to: frozenset[GivenTo]
+    commands: frozenset[str]
+
+    def schema(self) -> dict[str, Any]:
+        """What the model is told of its arguments, as JSON Schema."""
+        return self.arguments.model_json_schema()
+
+
+TOOLS: dict[str, Tool] = {}
+
+
+def tool[A: BaseModel](
+    name: str,
+    description: str,
+    arguments: type[A],
+    *,
+    given_to: frozenset[GivenTo] = EVERY_RUN,
+    commands: Iterable[type[Command[Any]]] = (),
+) -> Callable[[ToolFunction[A]], ToolFunction[A]]:
+    """Register the function as a tool. `name` is stored with each call. `commands`: those it runs, if it writes."""
+    may_run = frozenset(each.command for each in commands)
+    if beyond := may_run - RUN_COMMANDS:
+        msg = f"No tool may run {', '.join(sorted(beyond))}: raise a card instead"
+        raise ValueError(msg)
+    if name in TOOLS:
+        msg = f"Two tools are named {name}"
+        raise ValueError(msg)
+
+    def register(function: ToolFunction[A]) -> ToolFunction[A]:
+        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run)
+        return function
+
+    return register
+
+
+def command_tool(
+    command: type[Command[Any]], name: str, description: str, *, given_to: frozenset[GivenTo] = EVERY_RUN
+) -> None:
+    """A tool that is one command: its fields are the arguments. Only for a command whose every field a model may set."""
+
+    async def run(call: Call, arguments: Command[Any]) -> Result:
+        done = await call.execute(arguments)
+        content = done.value if isinstance(done.value, BaseModel) else Nothing()
+        return Result(done.summary or "Nothing to change", content)
+
+    tool(name, description, command, given_to=given_to, commands=(command,))(run)
+
+
+class Nothing(BaseModel):
+    """Done, with nothing more to say."""
+
+    done: bool = True

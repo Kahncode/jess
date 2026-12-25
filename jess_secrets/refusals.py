@@ -27,7 +27,7 @@ from jess_secrets.google.oauth import SignInError
 from jess_secrets.heartbeat import HeartbeatRefusedError
 from jess_secrets.kit import WrongCodeError
 from jess_secrets.passkeys import PasskeyRefusedError
-from shared.secrets_contract import RUN_REVOKED
+from shared.forward_contract import RUN_REVOKED
 
 # The status and the `error` code of each refusal
 _REFUSALS: dict[type[VaultError], tuple[int, str]] = {

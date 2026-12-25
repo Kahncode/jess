@@ -60,7 +60,7 @@ async def bench(tmp_path: Path) -> AsyncIterator[Bench]:
         "user": str(USER),
         "connection": "openrouter",
         "secret_id": str(secret_id),
-        "run": str(RUN),
+        "run": {"run": str(RUN), "token": 1, "expires_at": "2999-01-01T00:00:00Z"},
         "method": "POST",
         "url": "https://openrouter.ai/api/v1/chat",
         "headers": {"X-Title": "Jess", "authorization": "Bearer another"},

@@ -21,11 +21,11 @@ from jess.commands.connections.incidents import follow_health
 from jess.commands.connections.views import read_connection, read_row, vault_name
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, Executed, execute
-from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
+from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView
 from jess.commands.secrets.reconnect import register_test, try_secret
 from jess.commands.secrets.recording import record_secret_events
-from jess.commands.secrets.refusals import NoAnswerError
+from jess.commands.secrets.refusals import NoAnswerError, SecretNotFoundError
 from jess.db.connection_models import Connection, ConnectionRead
 from jess.db.user import require_user
 from jess.providers.problems import (

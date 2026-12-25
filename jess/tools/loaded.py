@@ -1,0 +1,91 @@
+"""
+What a tool's answer holds of yours (tech §1.5): every item and event in it, found by its types, whatever the tool.
+
+So a tool can't forget to name a source. `untrusted`: some of its words may be someone else's.
+"""
+
+import uuid
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.calendars.views import CalendarEventView
+from jess.commands.items.common import ItemFields
+from jess.commands.items.read import ItemRef
+from jess.db.calendar_models import CalendarEventRow
+from jess.db.connection_models import CalendarRow
+from jess.db.item_models import Item
+from jess.db.run_models import RunSource
+from jess.db.time_models import Run
+from jess.db.user import require_user
+
+# The fields that name items, in any answer
+_ITEM_FIELDS = frozenset({"item_id", "item_ids", "parent_id", "waits_for", "due_at_risk", "titles"})
+
+
+@dataclass
+class Loaded:
+    items: set[UUID] = field(default_factory=set)
+    # The ids of their rows in the copy of the calendars
+    events: set[UUID] = field(default_factory=set)
+    untrusted: bool = False
+
+
+def loaded_in(content: BaseModel) -> Loaded:
+    found = Loaded()
+    for model in _models(content):
+        if isinstance(model, ItemFields | ItemRef):
+            found.items.add(model.id)
+        elif isinstance(model, CalendarEventView):
+            found.events.add(model.id)
+        for name in _ITEM_FIELDS & type(model).model_fields.keys():
+            found.items.update(_ids(getattr(model, name)))
+        found.untrusted |= getattr(model, "untrusted", False) is True
+    return found
+
+
+def _models(value: object) -> Iterator[BaseModel]:
+    if isinstance(value, BaseModel):
+        yield value
+        for name in type(value).model_fields:
+            yield from _models(getattr(value, name))
+    elif isinstance(value, dict):
+        for each in value.values():
+            yield from _models(each)
+    elif isinstance(value, list | tuple):
+        for each in value:
+            yield from _models(each)
+
+
+def _ids(value: object) -> set[UUID]:
+    if isinstance(value, UUID):
+        return {value}
+    return {each for each in value if isinstance(each, UUID)} if isinstance(value, list | tuple | dict) else set()
+
+
+async def record_sources(session: AsyncSession, run_id: UUID, loaded: Loaded) -> None:
+    """Add them to the run's sources, once each, and taint the run when some words may be someone else's."""
+    shared = {"user_id": await require_user(session), "run_id": run_id}
+    none = {"item_id": None, "calendar_id": None, "event_id": None}
+    tainted = set((await session.execute(select(Item.id).where(Item.id.in_(loaded.items), Item.tainted))).scalars())
+    rows = [
+        {"kind": "item", **none, "item_id": item_id, "untrusted": item_id in tainted}
+        for item_id in sorted(loaded.items)
+    ]
+    event = CalendarEventRow
+    events = (
+        select(CalendarRow.external_id.label("calendar_id"), event.external_id.label("event_id"), event.untrusted)
+        .join(CalendarRow, CalendarRow.id == event.calendar_id)
+        .where(event.id.in_(loaded.events))
+    )
+    rows += [{"kind": "event", **none, **row} for row in (await session.execute(events)).mappings()]
+    if rows:
+        values = [{"id": uuid.uuid7(), **shared, **row} for row in rows]
+        await session.execute(insert(RunSource).on_conflict_do_nothing(), values)
+    if loaded.untrusted or any(row["untrusted"] for row in rows):
+        await session.execute(update(Run).where(Run.id == run_id, ~Run.tainted).values(tainted=True))

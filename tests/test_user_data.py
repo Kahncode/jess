@@ -15,7 +15,7 @@ import psycopg
 import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api import idempotency
@@ -32,16 +32,20 @@ from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
 from jess.commands.planning.starting import start_replan
+from jess.commands.runs.events import add_event
+from jess.commands.runs.leases import NewRun, RunKind, open_run
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace, list_spaces
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
+from jess.db.run_models import ToolCall
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
 from jess.providers.writing import EventContent
 from jess.settings import JessSettings
+from jess.tools.loaded import Loaded, record_sources
 from jess.worker.main import run_worker
 from shared.approval_contract import Action
 from tests.conftest import ScratchDatabase, signed_in_token
@@ -86,6 +90,7 @@ async def fill(session: AsyncSession) -> None:
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_planning_tables(session, item.id)
+    await fill_run_tables(session, item.id)
     await start_replan(session)
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
@@ -135,6 +140,15 @@ async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:
     async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Planned")):
         for statement in PLANNING_ROWS:
             await session.execute(text(statement), {"item": item_id})
+
+
+async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
+    """A run with what it did, written as its executor would, in transactions of its own."""
+    run_id = await open_run(session, NewRun(RunKind.AGENT, "chat"))
+    await add_event(session, run_id, "status", {"status": "running"})
+    call = {"user_id": await require_user(session), "run_id": run_id, "tool": "items_read", "arguments": {}}
+    await session.execute(insert(ToolCall).values(id=uuid.uuid7(), status="running", **call))
+    await record_sources(session, run_id, Loaded(items={item_id}))
 
 
 def _tables(connection: psycopg.Connection, query: LiteralString) -> set[str]:

@@ -32,6 +32,7 @@ from jess.api.places import router as places_router
 from jess.api.plan import router as plan_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
+from jess.api.runs import router as runs_router
 from jess.api.scheduling import router as scheduling_router
 from jess.api.secrets import router as secrets_router
 from jess.api.series import router as series_router
@@ -93,6 +94,7 @@ def add_routes(app: FastAPI) -> None:
         reminders_router,
         objectives_router,
         automations_router,
+        runs_router,
         secrets_router,
         connections_router,
         places_router,

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.secrets.client import SecretNotFoundError
+from jess.commands.secrets.refusals import SecretNotFoundError
 from jess.db.secret_models import SecretRow
 from shared.secrets_contract import Kind
 

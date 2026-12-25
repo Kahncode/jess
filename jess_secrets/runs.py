@@ -12,7 +12,7 @@ from pathlib import Path
 
 from jess_secrets.errors import RunRevokedError
 from jess_secrets.store import transaction
-from shared.secrets_contract import RevokeRun, RunLease
+from shared.forward_contract import RevokeRun, RunLease
 
 _SCHEMA = "CREATE TABLE IF NOT EXISTS revoked_runs (run TEXT PRIMARY KEY, token INTEGER NOT NULL, at TEXT NOT NULL)"
 # Far longer than a lease, which `jess` renews every few seconds and never for a stopped run

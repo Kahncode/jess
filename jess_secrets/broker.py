@@ -28,7 +28,7 @@ from jess_secrets.runs import RevokedRuns
 from jess_secrets.vault import Vault
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
-from shared.secrets_contract import ForwardRequest, ForwardResponse, RevokeRun
+from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
 
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 _TIMEOUT_SECONDS = 60

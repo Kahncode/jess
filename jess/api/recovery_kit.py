@@ -13,8 +13,9 @@ from fastapi import APIRouter, Request
 from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor
-from jess.commands.secrets.client import SecretsClient, SecretsUnavailableError, VaultCannotOpenError
+from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.recovery_kit import follow_kit, saved_line
+from jess.commands.secrets.refusals import SecretsUnavailableError, VaultCannotOpenError
 from jess.db.pause import refuse_while_read_only
 from shared.secrets_contract import CheckCode, RecoveryKit
 

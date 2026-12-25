@@ -16,10 +16,10 @@ While the update pause is on (`jess.db.pause`), the worker starts no job: they s
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import IntEnum
-from typing import Any, Concatenate
+from typing import Any, Concatenate, Self
 from uuid import UUID
 
 import psycopg
@@ -138,6 +138,10 @@ class Work:
 
     def transaction(self) -> AbstractAsyncContextManager[AsyncSession]:
         return self.database.transaction(user_id=self.user_id, fence=self.fence)
+
+    def outside_run(self) -> Self:
+        """For what Jess keeps up to date itself, whoever asks: never part of the run's change set."""
+        return replace(self, fence=None)
 
 
 type LongJobFunction[**P] = Callable[Concatenate[Work, P], Awaitable[None]]

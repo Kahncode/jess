@@ -58,7 +58,7 @@ BackupLimit = Annotated[int, Field(ge=1, le=1_000_000)]
 PlanningWeeks = Annotated[int, Field(ge=1, le=4)]
 DEFAULT_BACKUP_LIMIT_GB = 5
 
-_LABELS = {
+LABELS = {
     "name": "name",
     "home_place": "home place",
     "home_time_zone": "home time zone",
@@ -131,7 +131,7 @@ class ChangeSettings(Command[SettingsView]):
         user_id = await require_user(session)
         current = await read_settings(session)
         given = self.model_dump(include=self.model_fields_set)
-        changed = [name for name in _LABELS if name in given and given[name] != getattr(current, name)]
+        changed = [name for name in LABELS if name in given and given[name] != getattr(current, name)]
         await _write(session, user_id, current, {k: v for k, v in given.items() if k != "shortcuts"})
         if "home_place" in changed and self.home_place is not None:
             # What happens at home follows. Its position is looked up again when home is next picked
@@ -139,7 +139,7 @@ class ChangeSettings(Command[SettingsView]):
             await session.execute(update(Place).where(Place.source == "home").values(**moved))
         if "shortcuts" in given:
             await _replace_shortcuts(session, user_id, current.shortcuts, self.shortcuts)
-        summary = f"Changed settings: {', '.join(_LABELS[name] for name in changed)}" if changed else "Changed settings"
+        summary = f"Changed settings: {', '.join(LABELS[name] for name in changed)}" if changed else "Changed settings"
         return Done(summary, await read_settings(session))
 
     @classmethod

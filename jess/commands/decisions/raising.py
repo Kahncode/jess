@@ -126,6 +126,7 @@ class RaiseDecision(Command[DecisionView | None]):
     """
 
     command = "decisions.raise"
+    apart = True
     kind: KindName
     matter_key: MatterKey
     # The state the matter is raised with: a closed card is raised again only once it differs
@@ -173,6 +174,7 @@ class RaiseApproval(Command[DecisionView | None]):
     """
 
     command = "decisions.raise_approval"
+    apart = True
     kind: KindName
     matter_key: MatterKey
     action: ActionRef

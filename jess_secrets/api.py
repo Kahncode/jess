@@ -52,13 +52,12 @@ from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
+from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
 from shared.heartbeat_contract import Heartbeat, HeartbeatView, Sign
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     BucketView,
     CheckCode,
-    ForwardRequest,
-    ForwardResponse,
     Held,
     Kind,
     OpenedField,
@@ -66,7 +65,6 @@ from shared.secrets_contract import (
     OpenReplacement,
     OpenSetup,
     RecoveryKit,
-    RevokeRun,
     Saved,
     SecretEvent,
 )

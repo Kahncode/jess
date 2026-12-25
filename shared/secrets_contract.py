@@ -11,7 +11,7 @@ from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, Base64Bytes, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 # 64 KiB is more than a token, a key or a login as JSON needs
 MAX_VALUE_BYTES = 64 * 1024
@@ -274,45 +274,3 @@ Code = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 class CheckCode(Data):
     check_code: Code
-
-
-# The `error` code of a request for a run whose token isn't current
-RUN_REVOKED = "run_revoked"
-FenceToken = Annotated[int, Field(ge=1)]
-
-
-class RunLease(Data):
-    """The run a request is for, with its fence token and when its lease ends (tech §1.5)."""
-
-    run: UUID
-    token: FenceToken
-    expires_at: AwareDatetime
-
-
-class RevokeRun(Data):
-    """The run was stopped: `secrets` can't read the database, so `jess` tells it. This token and older ones are void."""
-
-    run: UUID
-    token: FenceToken
-
-
-class ForwardRequest(Data):
-    """A request the broker sends for a connection, with its secret in one header: `<prefix><value>`."""
-
-    user: UUID
-    connection: Connection
-    secret_id: UUID
-    # The run it is for, None outside one. Refused once its lease expired or was revoked
-    run: RunLease | None = None
-    method: Literal["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]
-    url: Annotated[str, StringConstraints(max_length=8192)]
-    headers: dict[str, str] = {}
-    body: Base64Bytes = b""
-    secret_header: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")] = "Authorization"  # noqa: S105 - a header
-    secret_prefix: Annotated[str, StringConstraints(pattern=r"^[A-Za-z ]{0,32}$")] = "Bearer "  # noqa: S105
-
-
-class ForwardResponse(Data):
-    status: int
-    headers: list[tuple[str, str]]
-    body: Base64Bytes

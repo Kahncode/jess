@@ -7,48 +7,25 @@ A value only passes through `save`, from the page to `secrets`: it is never pars
 import asyncio
 import copy
 from collections.abc import Callable
-from http import HTTPStatus
-from typing import Any, ClassVar, Self
+from typing import Any, Self
 from uuid import UUID
 
 import httpx2
 from pydantic import AwareDatetime, TypeAdapter
 
-from jess.commands.layer import CommandError
-from jess.commands.secrets.refusals import (
-    AddressNotAllowedError,
-    BucketRefusedError,
-    FieldClosedError,
-    HeartbeatRefusedError,
-    InvalidValueError,
-    MapsKeyRefusedError,
-    NoAnswerError,
-    NoConfirmingPasskeyError,
-    PasskeyRefusedError,
-    SecretNotFoundError,
-    SecretsUnavailableError,
-    SignInFailedError,
-    VaultCannotOpenError,
-    VaultNotBackedUpError,
-    WrongCodeError,
-)
-from jess.db.fencing import RunStoppedError
+from jess.commands.secrets.refusals import SecretsUnavailableError, refusal_of
 from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import forward_request_id
-from shared.heartbeat_contract import Heartbeat, HeartbeatTest, HeartbeatView
-from shared.maps_contract import MapsKeyTest
+from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun, RunLease
+from shared.heartbeat_contract import Heartbeat, HeartbeatView
 from shared.secrets_contract import (
-    RUN_REVOKED,
     VALUE_MEDIA_TYPE,
-    BucketTest,
     BucketView,
     CheckCode,
     Cleanup,
     CleanupView,
-    ForwardRequest,
-    ForwardResponse,
     Held,
     OldBackups,
     OpenedField,
@@ -56,8 +33,6 @@ from shared.secrets_contract import (
     OpenReplacement,
     OpenSetup,
     RecoveryKit,
-    RevokeRun,
-    RunLease,
     Saved,
     SecretDetails,
     SecretEvent,
@@ -66,7 +41,6 @@ from shared.sign_in_contract import (
     FinishSignIn,
     OpenClient,
     SignedInAccount,
-    SignInRefusal,
     StartedSignIn,
     StartSignIn,
 )
@@ -86,19 +60,6 @@ _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
 class SecretsClient:
-    _ERRORS: ClassVar[dict[str, type[CommandError]]] = {
-        "vault_cannot_open": VaultCannotOpenError,
-        "not_backed_up": VaultNotBackedUpError,
-        "not_found": SecretNotFoundError,
-        "field_closed": FieldClosedError,
-        "invalid_value": InvalidValueError,
-        "wrong_code": WrongCodeError,
-        "no_answer": NoAnswerError,
-        "address_not_allowed": AddressNotAllowedError,
-        "no_confirming_passkey": NoConfirmingPasskeyError,
-        "passkey_refused": PasskeyRefusedError,
-    }
-
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         self._token_file = settings.token_file
@@ -285,18 +246,7 @@ class SecretsClient:
             raise SecretsUnavailableError from None
         if response.is_success:
             return response.content
-        if (code := _code(response)) == BucketRefusedError.code:
-            raise BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
-        if code == HeartbeatRefusedError.code:
-            raise HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
-        if code == MapsKeyRefusedError.code:
-            raise MapsKeyRefusedError(MapsKeyTest.model_validate(response.json()["test"]))
-        if code == SignInFailedError.code:
-            failed = response.json()
-            raise SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
-        if code == RUN_REVOKED:
-            raise RunStoppedError
-        raise self._ERRORS.get(code, SecretsUnavailableError)
+        raise refusal_of(response)
 
     def _token(self) -> str:
         """The service credential; without it, or the service's address, there is no vault to call."""
@@ -306,12 +256,3 @@ class SecretsClient:
             return self._token_file.read_text(encoding="utf-8").strip()
         except OSError:
             raise SecretsUnavailableError from None
-
-
-def _code(response: httpx2.Response) -> str:
-    if response.status_code == HTTPStatus.UNAUTHORIZED:
-        return ""
-    try:
-        return str(response.json().get("error"))
-    except ValueError, AttributeError:
-        return ""

@@ -27,7 +27,7 @@ jess/
 ├── deploy/                the production Compose file and PostgreSQL's first-start files, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Release workflow, secret scan rules, Dependabot
-├── jess/                  the app: API, worker, jobs, database, migrations, config, Dockerfile
+├── jess/                  the app: API, worker, jobs, the agents' tools, database, migrations, config, Dockerfile
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`

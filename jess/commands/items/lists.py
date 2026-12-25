@@ -83,6 +83,8 @@ class ItemFilter:
     due_after: date | None = None
     # What serves the goal, and everything under it
     goal_id: UUID | None = None
+    # These words, in its title or its notes, whatever their case
+    text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +117,9 @@ def _conditions(where: ItemFilter) -> list[ColumnElement[bool]]:
         found.append(Item.due <= where.due_before)
     if where.due_after is not None:
         found.append(Item.due >= where.due_after)
+    if where.text is not None:
+        in_title = Item.title.icontains(where.text, autoescape=True)
+        found.append(in_title | Item.body.icontains(where.text, autoescape=True))
     if where.goal_id is not None:
         serving = select(ItemLink.from_item_id).where(ItemLink.kind == "serves", ItemLink.to_item_id == where.goal_id)
         found.append(Item.id.in_(subtree(serving)))

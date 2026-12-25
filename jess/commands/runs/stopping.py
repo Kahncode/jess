@@ -25,7 +25,7 @@ from jess.commands.secrets.client import SecretsClient
 from jess.db.pause import refuse_while_read_only
 from jess.db.time_models import Run
 from shared.core.logging import get_logger
-from shared.secrets_contract import RevokeRun
+from shared.forward_contract import RevokeRun
 
 _SAID = "Stopped by you"
 # As an update interrupts one (`jess.db.pause`): one still queued never starts

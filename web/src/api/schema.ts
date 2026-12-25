@@ -1897,6 +1897,26 @@ export interface paths {
         patch: operations["change_rule_api_rules__rule_id__patch"];
         trace?: never;
     };
+    "/api/runs/{run_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description What the run had not done yet is refused. One that ended already says how: `status` is then not `stopped`.
+         */
+        post: operations["stop_api_runs__run_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/secrets": {
         parameters: {
             query?: never;
@@ -4796,7 +4816,7 @@ export interface components {
             name: string;
             state: components["schemas"]["LabelState"];
         };
-        LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed");
+        LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed" | "stopped");
         /**
          * Left
          * @description Why a write couldn't be taken back.
@@ -6091,7 +6111,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "running" | "finished" | "interrupted" | "skipped" | "blocked" | "missed";
+            status: "running" | "finished" | "interrupted" | "skipped" | "blocked" | "missed" | "stopped";
             /**
              * Trigger
              * @enum {string}
@@ -6394,6 +6414,19 @@ export interface components {
         Step: {
             /** Key */
             key: string;
+        };
+        /** StoppedRun */
+        StoppedRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "finished" | "interrupted" | "skipped" | "blocked" | "missed" | "stopped";
         };
         /**
          * Strength
@@ -11733,6 +11766,44 @@ export interface operations {
             };
             /** @description Refused: `error` says why */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_runs__run_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoppedRun"];
+                };
+            };
+            /** @description No such run */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

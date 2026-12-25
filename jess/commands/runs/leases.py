@@ -34,7 +34,7 @@ from jess.db.time_models import OUTPUT_LENGTH, Run
 from jess.db.user import require_user
 from jess.jobs import Work
 from shared.core.logging import get_logger
-from shared.secrets_contract import RunLease
+from shared.forward_contract import RunLease
 
 # How long a run may be silent before what it does is refused, and how often it says it is there
 LEASE = timedelta(minutes=2)

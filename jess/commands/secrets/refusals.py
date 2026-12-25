@@ -1,8 +1,13 @@
 """What `secrets` refuses or can't do, as errors with a code the app knows (`jess.commands.secrets.client`)."""
 
+from http import HTTPStatus
 from typing import Any
 
+import httpx2
+
 from jess.commands.layer import CommandError, NotFoundError
+from jess.db.fencing import RunStoppedError
+from shared.forward_contract import RUN_REVOKED
 from shared.heartbeat_contract import HeartbeatTest
 from shared.maps_contract import MapsKeyTest
 from shared.secrets_contract import BucketTest
@@ -149,3 +154,43 @@ class SignInFailedError(CommandError):
 
     def details(self) -> dict[str, Any]:
         return {"refusal": self.refusal.value}
+
+
+_BY_CODE: dict[str, type[CommandError]] = {
+    "vault_cannot_open": VaultCannotOpenError,
+    "not_backed_up": VaultNotBackedUpError,
+    "not_found": SecretNotFoundError,
+    "field_closed": FieldClosedError,
+    "invalid_value": InvalidValueError,
+    "wrong_code": WrongCodeError,
+    "no_answer": NoAnswerError,
+    "address_not_allowed": AddressNotAllowedError,
+    "no_confirming_passkey": NoConfirmingPasskeyError,
+    "passkey_refused": PasskeyRefusedError,
+}
+
+
+def refusal_of(response: httpx2.Response) -> Exception:
+    """The error for what `secrets` answered. One it doesn't explain: the vault doesn't answer."""
+    code = _code(response)
+    if code == BucketRefusedError.code:
+        return BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
+    if code == HeartbeatRefusedError.code:
+        return HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
+    if code == MapsKeyRefusedError.code:
+        return MapsKeyRefusedError(MapsKeyTest.model_validate(response.json()["test"]))
+    if code == SignInFailedError.code:
+        failed = response.json()
+        return SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
+    if code == RUN_REVOKED:
+        return RunStoppedError()
+    return _BY_CODE.get(code, SecretsUnavailableError)()  # pyright: ignore[reportCallIssue] - each takes no argument
+
+
+def _code(response: httpx2.Response) -> str:
+    if response.status_code == HTTPStatus.UNAUTHORIZED:
+        return ""
+    try:
+        return str(response.json().get("error"))
+    except ValueError, AttributeError:
+        return ""
