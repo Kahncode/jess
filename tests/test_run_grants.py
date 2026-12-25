@@ -30,10 +30,12 @@ from tests.agent_run import agent_run, rows
 from tests.calendar_desk import content
 from tests.planning_desk import PlanningDesk, planning_desk
 
-# Your settings, your scheduling rules, and the copy of your calendars
+# Your settings, your models and spending limits, your scheduling rules, and the copy of your calendars
 YOURS = (
     "settings",
     "shortcuts",
+    "model_choices",
+    "allowances",
     "windows",
     "time_ranges",
     "opening_hours",

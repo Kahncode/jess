@@ -407,7 +407,32 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .approval .was { text-decoration: line-through; color: var(--ink-muted); }
 
 /* Capture */
-.popover.d-sheet { top: 52px; right: 96px; width: 460px; padding: 16px; gap: 12px; }
+.jess-bar { display: flex; gap: 8px; }
+.header .top .jess-bar { --control: 36px; margin-left: auto; width: 424px; max-width: 50%; }
+.header .top .jess-bar .field { flex: 1; width: auto; max-width: none; margin: 0; }
+.phone .jess-bar .field { flex: 1; }
+.d-sheet { display: grid; gap: 12px; align-content: start; }
+.popover.d-sheet { top: 52px; right: 96px; width: 500px; padding: 16px; gap: 12px; }
+.phone { position: relative; }
+.d-bottom { position: absolute; inset: auto 0 0; z-index: var(--layer-dropdown); background: var(--paper-raised); border-top: 1px solid var(--line); box-shadow: var(--shadow-popover); }
+.d-bottom .d-sheet { padding: 16px; }
+.d-keyboard { display: grid; place-items: center; height: 230px; background: var(--paper-sunken); border-top: 1px solid var(--line); }
+.d-adding { display: grid; gap: 8px; }
+.d-picks { display: grid; }
+.d-picks:empty { display: none; }
+.d-pick { display: flex; gap: 10px; align-items: center; min-height: var(--control-small); padding: 0 10px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: var(--radius); cursor: pointer; }
+.phone .d-pick { min-height: var(--control); }
+.d-pick[aria-selected="true"], .d-pick:hover { background: var(--accent-soft); }
+.d-bottom .d-wide { display: none; }
+/* On the phone the field sits right above the keyboard, and what was added last right above the field */
+.d-bottom .d-sheet:has([data-new]) { display: flex; flex-direction: column-reverse; }
+.d-bottom .d-adding { display: flex; flex-direction: column-reverse; }
+.d-bottom [data-new] { display: flex; flex-direction: column-reverse; }
+.d-bottom [data-new] .d-row { border-top: 0; border-bottom-width: 1px; }
+.d-hold { display: grid; gap: 12px; }
+.d-hold .icon { vertical-align: -3px; }
+.d-lockup { justify-self: end; display: grid; justify-items: end; gap: 4px; }
+.d-held { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .d-write { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; width: 100%; resize: vertical; min-height: 128px; }
 .d-wave { display: flex; gap: 12px; align-items: center; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
 .d-wave .pencil { position: static; flex: 1; width: 0; min-width: 0; height: 36px; }
@@ -1343,7 +1368,8 @@ const decideBy = (text, soon) => `<div class="row small ${soon ? '' : 'muted'}">
 const decision = ({ q, why, options, by, soon, across }) => `<div class="card decision"><div><h3>${q}</h3><p class="muted">${why}</p></div><div class="opts ${across ? 'across' : ''}">${options.join('')}</div>${decideBy(by, soon)}</div>`;
 const item = (time, name, note = '', right = '') => `<div class="item"><button class="check" aria-pressed="false" aria-label="Done: ${name}"></button><span class="num muted"><span class="time">${time}</span></span><span><span class="name">${name}</span>${note ? `<br><span class="small muted">${note}</span>` : ''}</span><span class="small muted num">${right}</span></div>`;
 const tabs = on => `<div class="tabs">${['Today', 'Inbox', 'Week', 'Projects'].map(t => `<a ${t === on ? 'aria-current="page"' : ''}><span>${t}</span>${t === 'Inbox' ? '<span class="count">2</span>' : ''}</a>`).join('')}</div>`;
-const jessBar = `<div class="field"><input aria-label="Ask or add anything" placeholder="Ask or add anything">${icon('mic')}</div>`;
+/* The bar is for talking to Jess, the + for adding (D108). */
+const jessBar = `<div class="jess-bar"><div class="field"><input aria-label="Ask Jess" placeholder="Ask Jess">${icon('mic')}</div><button class="btn square" data-go="capture:Adding" aria-label="Add something" title="Add something (q)">${icon('plus')}</button></div>`;
 const phoneNav = on => `<nav class="phone-nav">${[['Today', 'sun'], ['Inbox', 'inbox'], ['Week', 'cal'], ['Projects', 'folder']].map(([t, i]) => `<a ${t === on ? 'aria-current="page"' : ''}>${icon(i)}${t}</a>`).join('')}</nav>`;
 </script>
 <script>
@@ -2045,7 +2071,7 @@ DAILY.INBOX = (() => {
   /* One button: Send, or Stop while Jess replies and nothing is typed. */
   const sendOrStop = talk => (talk && talk.busy ? '<button class="d-send" aria-label="Stop" title="Stop"><i></i></button>' : `<button class="d-send" aria-label="Send" title="Send">${icon('plane')}</button>`);
   /* A message sent while Jess replies waits here. The model is this chat's own. */
-  const composer = talk => `<div class="d-composer">${talk ? queuedLine(talk) : ''}<div class="field"><input aria-label="Reply" placeholder="${talk ? 'Reply' : 'Ask or add anything'}">${icon('mic')}${sendOrStop(talk)}</div>${talk ? '<div class="d-under row small muted"><label>Model <select aria-label="Model for this chat" data-from="setup"><option>Cedar Large · $4 read, $20 written, per million words</option><option>Cedar Small · $0.30 read, $1.40 written, per million words</option><option>Another from the list</option></select></label><span class="grow"></span><span class="num">$0.04</span></div>' : ''}</div>`;
+  const composer = talk => `<div class="d-composer">${talk ? queuedLine(talk) : ''}<div class="field"><input aria-label="Reply" placeholder="${talk ? 'Reply' : 'Ask Jess'}">${icon('mic')}${sendOrStop(talk)}</div>${talk ? '<div class="d-under row small muted"><label>Model <select aria-label="Model for this chat" data-from="setup"><option>Cedar Large · $4 read, $20 written, per million words</option><option>Cedar Small · $0.30 read, $1.40 written, per million words</option><option>Another from the list</option></select></label><span class="grow"></span><span class="num">$0.04</span></div>' : ''}</div>`;
   const head = state => `<div class="row"><h2 class="grow">${title(state)}</h2><button class="d-quiet small">${icon('trash')}Delete chat</button></div>`;
 
   function desktop(state) {
@@ -2076,37 +2102,109 @@ DAILY.INBOX = (() => {
 })();
 </script>
 <script>
-// Every day: adding things, and checking what Jess made of them.
+// Every day: adding things by typing or talking, and what Jess made of them.
 (() => {
-  const { section, question, dentist, count, answers, frames } = DAILY;
-  const NOTE = 'Book the train for ski week. Boiler: Mr. Brandt says the cellar is open on Thursdays. Ask Marta about the invoice again. And the thing for Saturday.';
-  const textBox = `<h3>Add anything</h3><textarea class="d-write" aria-label="Add anything">${NOTE}</textarea><p class="small muted">Several things at once are fine. You can also drop a file, a photo or a screenshot.</p><div class="row"><button class="btn">${icon('mic')}Talk</button><button class="btn">${icon('file')}Attach</button><span class="grow"></span><button class="btn primary">${icon('plus')}Add</button></div>`;
-  const voiceBox = `<h3>Listening</h3><div class="d-wave"><svg class="pencil"></svg><span class="num">0:14</span></div><p class="small muted">Say everything in one go. You can read it before it goes. Or hold the mic and let go: that adds it at once.</p><div class="row"><button class="btn">Discard</button><span class="grow"></span><button class="btn primary">${icon('check')}Stop and read</button></div>`;
+  const { section, question, quote, dentist, count, answers, frames, skip } = DAILY;
+  const NOTE = 'Book the train for ski week. Boiler: Mr. Brandt says the cellar is open on Thursdays. Ask Marta about the invoice again. The garden, new fence, find someone and get prices. And the thing for Saturday.';
 
+  /* What was just added: the newest first. `ic` says where it stands. */
+  const LINES = {
+    Adding: [['Ask the school about the trip', 'Sorting', 'clock'], ['Renew my passport', 'Personal · 30 min · at your weekly review', 'check'], ['Pay the plumber by Friday', 'Home repairs · 5 min · Thu 17/12, 17:10', 'check']],
+    'Adding, offline': [['Ask the school about the trip', 'Saved here', 'clock'], ['Renew my passport', 'Saved here', 'clock'], ['Pay the plumber by Friday', 'Saved here', 'clock']],
+  };
+  const line = ([name, note, ic]) => `<div class="d-row d-new">${icon(ic)}<span class="d-text"><span class="name">${name}</span><span class="small muted">${note}</span></span>${ic === 'check' ? `<button class="btn sm" aria-label="Change">${icon('edit')}<span class="d-wide">Change</span></button>` : ''}</div>`;
+  const PICKS = { '#': ['Home repairs', 'Northwind workshop', 'Ski week', 'Taxes 2026'], '@': ['Health', 'Home', 'School'] };
+  const picks = (sign, start) => PICKS[sign].filter(name => name.toLowerCase().startsWith(start.toLowerCase())).map((name, i) => `<button type="button" class="d-pick" data-pick="${name}" aria-selected="${!i}">${icon(sign === '#' ? 'folder' : 'pin')}${name}</button>`).join('');
+  const hint = '<span class="grow small muted"># project, @ label, p1 to p4 priority</span>';
+  const micButton = `<button type="button" class="btn square" data-go="capture:Recording" aria-label="Record" title="Record">${icon('mic')}</button>`;
+
+  const adding = state => `<form class="d-adding" data-adding><div class="d-add"><div class="field"><input aria-label="Add something" placeholder="Add something" value="${state === 'Adding' ? 'Fix the gate #ho' : ''}" autocomplete="off"></div>${micButton}<button class="btn primary" aria-label="Add">${icon('plus')}<span class="d-wide">Add</span></button></div>
+    <div class="d-picks" role="listbox">${state === 'Adding' ? picks('#', 'ho') : ''}</div>
+    <div class="row">${hint}<button type="button" class="btn sm">${icon('file')}Attach</button></div></form>
+    ${state === 'Adding, offline' ? `<p class="row small">${icon('warn')}<span class="grow">No network. I send these when it's back.</span></p>` : ''}
+    <div class="d-list" data-new>${LINES[state].map(line).join('')}</div>`;
+
+  const wave = time => `<div class="d-wave"><svg class="pencil"></svg><span class="num">${time}</span></div>`;
+  const recording = `<h3>Listening</h3>${wave('0:14')}<div class="row"><button class="btn" data-go="capture:Adding">Discard</button><span class="grow"></span><button class="btn" data-go="capture:Read first">${icon('eye')}Read first</button><button class="btn primary" data-go="capture:After a note">Send</button></div>`;
+  const holding = `<div class="d-hold"><div class="d-lockup">${icon('lock')}<span class="small muted">Slide up to go hands-free</span></div>${wave('0:06')}<div class="row"><span class="grow small muted">${icon('left')} Slide to cancel</span><span class="d-held">${icon('mic')}</span></div><p class="small muted">Let go to send.</p></div>`;
+  const reading = `<h3>Your note</h3><textarea class="d-write" rows="7" aria-label="Your note">${NOTE}</textarea><div class="row"><button class="btn" data-go="capture:Adding">Discard</button><span class="grow"></span><button class="btn primary" data-go="capture:After a note">Send</button></div>`;
+  const waiting = `<h3>1 recording is waiting</h3><div class="d-list"><div class="d-row">${icon('mic')}<span class="d-text"><span>Today 09:40, 3 min 12</span><span class="small muted">Saved on this device. I couldn't reach the speech model, and I try again by myself.</span></span></div></div><div class="row"><button class="btn">Delete</button><span class="grow"></span><button class="btn">Try now</button></div>`;
+
+  /* After a note: what was unclear first, then what is done already */
   const SORTED = [
-    ['Book the train for ski week', 'Task in Ski week · 10 min · today 16:00'],
+    ['Book the train for ski week', 'Ski week · 10 min · today 16:00'],
     ['Boiler: the cellar is open on Thursdays', 'Added to the boiler quotes in Home repairs'],
-    ['Ask Marta about the invoice', "Already waiting on Marta. I'll chase Thursday, as planned"],
+    ['Ask Marta about the invoice', "You're already waiting on Marta. I chase Thursday, as planned"],
   ];
-  const dump = `<div><h1>4 things from your voice note</h1><p class="muted">Today, 09:40. Three are sorted, one needs you. <button class="d-link">Read the note</button></p></div><div>${question({ q: 'Is "the thing for Saturday" the party or the market?', why: 'Both are on Saturday 19/12.', options: ['The party', 'The market', 'Something else'], by: 'Decide by Friday', across: true })}</div>${section('Sorted', `<div class="d-list" data-from="jess">${SORTED.map(([t, n]) => `<div class="d-row d-plain"><span>${t}<br><span class="small muted">${n}</span></span><button class="btn sm">Change</button></div>`).join('')}</div>`, `<button class="btn sm">${icon('undo')}Undo all</button>`)}`;
+  const later = by => `<span>${by} <button class="d-link" data-answer="Later">Later</button></span>`;
+  const saturday = question({ q: 'Is "the thing for Saturday" the party or the market?', why: 'Both are on Saturday 19/12.', options: ['The party', 'The market', 'Something else'], by: later('Decide by Friday.'), across: true });
+  const fence = question({ q: 'Is the new fence a project?', why: 'You said two things about it: find someone, and get prices.', options: [['Yes, start a project', 'Suggested'], 'No, just one task'], by: later('No rush.') });
+  /* The first note has nothing to be matched with yet */
+  const FIRST = [['Book the train for ski week', 'Task · 10 min'], ['The cellar for the boiler is open on Thursdays', 'A note for the boiler'], ['Ask Marta about the invoice', 'Task · 5 min']];
+  const sorted = rows => section('Added', `<div class="d-list" data-from="jess">${rows.map(([name, note]) => `<div class="d-row d-plain"><span class="d-text"><span>${name}</span><span class="small muted">${note}</span></span><button class="btn sm">Change</button></div>`).join('')}</div>`, `<button class="btn sm">Undo all</button>`);
+  const review = rows => `<div><h1>5 things from your note</h1><p class="muted">Today, 09:40. Three are added, two need you. <button class="d-link">Read the note</button></p></div><div class="col" style="gap:16px">${saturday}${fence}</div>${sorted(rows)}`;
+  DAILY.firstReview = review(FIRST);
+
+  /* From another app: outside material, so nothing is added before a yes */
+  const FOUND = [['Pay for the school trip', 'Task · 5 min · due Fri 18/12'], ['Sign the form', 'Task · 5 min · due Fri 18/12'], ['School trip to the museum', 'Tue 12/01, 08:30 to 16:00, in your calendar']];
+  const shared = `<div><h1>3 things in what you shared</h1><p class="muted">Nothing is added until you say so.</p></div><div class="card" data-found><div data-from="jess">${FOUND.map(([name, note]) => `<div class="d-row d-plain d-found"><span class="d-text"><span><span class="name">${name}</span></span><span class="small muted">${note}</span></span><button class="btn sm" data-skip>Skip</button></div>`).join('')}</div><div class="row"><button class="btn primary" data-keep>Keep 3</button><button class="btn">Discard</button></div></div>${quote('A picture from Messages, today 09:52', 'Museum trip on Tuesday 12/01, back at 16:00. Please pay €14 and return the signed form by Friday 18/12.')}`;
 
   const day = [item('09:00', 'Draft the workshop outline', 'Northwind', '90 min'), item('11:00', 'Review the pricing page', 'Northwind', '45 min'), item('14:30', 'Call the bank about the rate', 'Open 09:00 to 16:00', '20 min'), item('17:11', 'Pick up the parcel', 'On your way home', '10 min')].join('');
-  const behind = `<div><h1>Two answers before 18:00</h1><p class="muted">Tuesday 15/12/26. Your day is planned, with 1 h 20 to spare.</p></div><div class="two"><div>${dentist}</div><div class="items">${day}</div></div>`;
-  const BOX = { Typing: textBox, Listening: voiceBox }, REVIEW = { 'Review a voice note': dump };
+  const head = '<div><h1>Two answers before 18:00</h1><p class="muted">Tuesday 15/12/26. Your day is planned, with 1 h 20 to spare.</p></div>';
+  const behind = `${head}<div class="two"><div>${dentist}</div><div class="items">${day}</div></div>`;
+  const BOX = { Adding: () => adding('Adding'), 'Adding, offline': () => adding('Adding, offline'), Recording: () => recording, 'Holding the mic': () => holding, 'Read first': () => reading, 'Waiting to go': () => waiting };
+  const PAGE = { 'After a note': review(SORTED), 'Shared from Android': shared };
+
+  /** The suggestions follow the word being typed, when it starts with # or @. */
+  function suggest(form) {
+    const word = /(?:^|\s)([#@])(\S*)$/.exec(form.querySelector('input').value);
+    form.querySelector('.d-picks').innerHTML = word ? picks(word[1], word[2]) : '';
+  }
+  function add(form, offline) {
+    const input = form.querySelector('input'), text = input.value.trim(), list = form.parentElement.querySelector('[data-new]');
+    if (!text) return;
+    input.value = '';
+    suggest(form);
+    list.insertAdjacentHTML('afterbegin', line([text, offline ? 'Saved here' : 'Sorting', 'clock']));
+    writeIn(list.firstElementChild);
+  }
+  function pick(form, button) {
+    const input = form.querySelector('input');
+    input.value = `${input.value.replace(/([#@])\S*$/, `$1${button.dataset.pick}`)} `;
+    suggest(form);
+    input.focus();
+  }
+  function wire(frame, state) {
+    const form = frame.querySelector('[data-adding]'), found = frame.querySelector('[data-found]');
+    answers(frame, { lines: { Later: ['It waits in your Inbox, unplanned'] } });
+    if (found) found.addEventListener('click', ({ target }) => { const button = target.closest('[data-skip]'); if (button) skip(found, button); });
+    if (!form) return;
+    form.addEventListener('input', () => suggest(form));
+    form.addEventListener('submit', () => add(form, state === 'Adding, offline'));
+    form.addEventListener('click', ({ target }) => { const button = target.closest('[data-pick]'); if (button) pick(form, button); });
+  }
 
   screen({
     id: 'capture', group: 'Every day', name: 'Adding things', tab: 'Today',
-    note: 'Say or type anything in one go. Jess sorts it, shows how it understood each part, and asks only about what is unclear. A longer source, such as a meeting, is reviewed in the inbox.',
-    states: ['Typing', 'Listening', 'Review a voice note'],
-    desktop: state => (BOX[state] ? `<div class="body">${behind}</div><div class="popover d-sheet">${BOX[state]}</div>` : `<div class="body narrow">${REVIEW[state]}</div>`),
-    phone: state => (BOX[state] ? `<div class="col">${BOX[state]}</div>` : REVIEW[state]),
-    ready(root) {
+    note: 'The + beside the Jess bar, or q. Type a line, press Enter, type the next: each is saved at once and Jess sorts them afterwards. Or tap the mic and talk. Jess adds what is clear and asks about the rest.',
+    states: ['Adding', 'Adding, offline', 'Recording', 'Holding the mic', 'Read first', 'Waiting to go', 'After a note', 'Shared from Android'],
+    desktop: state => (BOX[state] ? `<div class="body">${behind}</div><div class="popover d-sheet">${BOX[state]()}</div>` : `<div class="body narrow">${PAGE[state]}</div>`),
+    phone: state => (BOX[state] ? `${head}<div class="items">${day}</div>` : PAGE[state]),
+    ready(root, state) {
       count(root, DAILY.INBOX.ITEMS.length);
+      const keys = /^(Adding|Read)/.test(state) ? '<div class="d-keyboard small muted">Keyboard</div>' : '';
+      if (BOX[state]) root.querySelector('.phone').insertAdjacentHTML('beforeend', `<div class="d-bottom"><div class="d-sheet">${BOX[state]()}</div>${keys}</div>`);
       let t = 0;
       const level = () => Math.max(0.04, Math.abs(Math.sin(t++ / 5) * Math.sin(t / 17)) * rand(0.4, 1));
       root.querySelectorAll('.d-wave svg').forEach(svg => { if (svg.clientWidth) drawVoice(svg, level); });
-      frames(root).forEach(frame => answers(frame));
+      frames(root).forEach(frame => wire(frame, state));
     },
+  });
+
+  document.addEventListener('keydown', event => {
+    if (KEYS.action(event) !== 'add' || event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input, textarea, select')) return;
+    event.preventDefault();
+    location.hash = 'capture';
   });
 })();
 </script>
@@ -2351,14 +2449,14 @@ J.brain = (() => {
     page: `${md(CORE.map(([t, p]) => `<div><h3>${t}</h3><p>${p}</p></div>`).join(''))}
       <div class="j-sec j-read" data-from="fixed"><div class="meter"><i style="width:56%"></i></div><span class="small muted">56% full. Half a page is the most it can hold. When it is full, I merge and drop what is old.</span></div>`,
   };
-  const OWN = [['Tone', 'Short answers. Say it when a plan looks wrong, once.'], ['What to ask me about', 'Anything that costs money or reaches a client. <ins>Don\'t ask which bike route to take.</ins>'], ['Planning', 'Put hard things in the morning. Leave one evening a week empty.'], ['In Work', 'Write to clients in English. Sign with my first name only.']];
+  const OWN = [['Tone', 'Short answers. Say it when a plan looks wrong, once.'], ['What to ask me about', 'Anything that costs money or reaches a client. <ins>Don\'t ask which bike route to take.</ins>'], ['Planning', 'Put hard things in the morning. Leave one evening a week empty.'], ['How to judge my tasks', 'Promises to other people and due dates come first. Then what moves my goals.'], ['In Work', 'Write to clients in English. Sign with my first name only.']];
   const how = {
-    name: 'How to work with me', kind: 'You wrote this. I can suggest a change; only you make it', links: ['core', 'method'],
+    name: 'How to work with me', kind: 'You wrote this. I can suggest a change; only you make it', links: ['core'],
     page: `<div class="card"><div><h3>One change to accept?</h3><p class="muted">You told me twice not to ask about bike routes. It is highlighted below.</p></div><div class="row"><button class="btn">Accept</button><button class="btn">Dismiss</button></div></div>
       ${J.from('setup', OWN.map(([t, p]) => `<div><h3>${t}</h3><p>${p}</p></div>`).join(''), 'j-doc j-read')}`,
   };
   const skill = {
-    path: 'Skills', name: 'Write a quote', kind: 'Skill, used 11 times. Changed on 12/12/26, after you shortened a quote', links: ['contoso', 'quote', 'method'],
+    path: 'Skills', name: 'Write a quote', kind: 'Skill, used 11 times. Changed on 12/12/26, after you shortened a quote', links: ['contoso', 'quote'],
     page: `${md('<p>What to ask first, how to set out the price, and what you always want in a quote. I follow it when you or a client ask for one.</p><h3>Steps</h3><ol style="margin:0;padding-left:20px"><li>Read the last two quotes for this client, and the notes since.</li><li>One page: what they get, the price, the dates.</li><li>Give one price. Offer an option only when they asked.</li><li>Never carry a discount over from another client.</li></ol>')}
       ${section('Checked against', [J.line('The October quote for Contoso', 'Same price and dates', good('Passes')), J.line('A quote with a discount from someone else', 'It must refuse', good('Passes'))])}`,
     raw: '---\nname: write-a-quote\nuse_when: you or a client ask for a quote\n---\n1. Read the last two quotes for this client, and the notes since.\n2. One page: what they get, the price, the dates.\n3. Give one price. Offer an option only when they asked.\n4. Never carry a discount over from another client.',
@@ -2371,7 +2469,7 @@ J.brain = (() => {
     raw: 'from jess_scripts.files import save\nfrom jess_scripts.mail import attachments, new_messages\nfrom jess_scripts.money import read_invoice\n\n\ndef check_invoices(since):\n    """Save new invoices and return those due within a week."""\n    due = []\n    for message in new_messages(since, has_attachment=True):\n        for pdf in attachments(message, kind="pdf"):\n            invoice = read_invoice(pdf)\n            if invoice is None:\n                continue\n            save(pdf, "Taxes 2026/invoices", invoice.file_name)\n            if invoice.days_left &lt;= 7:\n                due.append(invoice)\n    return due',
   };
   const FILES = {
-    core, how, method: plain(undefined, 'Your method', 'The default, unchanged', 'One trusted list. Every task gets a next step, and is done, handed over, put off or dropped. Deadlines first, then what matters, then what is quick.'),
+    core, how,
     marta: plain('People', 'Marta', 'Person, at Contoso', 'Your contact at Contoso. Prefers email over calls, and replies in the morning.', ['contoso']),
     brandt: plain('People', 'Mr. Brandt', 'Person, the landlord', 'Has the key to the cellar, which is open on Thursdays.', ['boiler']),
     tom: plain('People', 'Tom', 'Person, a friend', 'Lunch about once a month, often at the café on the square.'),
@@ -2400,7 +2498,7 @@ J.brain = (() => {
 // Jess: Brain. Every file Jess knows from: a tree, the open file, and what it links to.
 (() => {
   const { FILES, FOLDERS } = J.brain;
-  const PINNED = ['core', 'how', 'method'], OPEN = ['People', 'Companies', 'Skills'];
+  const PINNED = ['core', 'how'], OPEN = ['People', 'Companies', 'Skills'];
   const fileRow = (id, on) => J.row({ id, name: FILES[id].name }, on);
   const folder = ([name, count], on) => {
     const ids = Object.keys(FILES).filter(id => FILES[id].path === name), open = OPEN.includes(name) || (FILES[on] && FILES[on].path === name);
@@ -2682,7 +2780,7 @@ const Plan = (() => {
     ...base(),
     'Car inspection': {
       kind: 'task', parent: 'Personal', state: ['soon', 'Late since Mon 14/12. Still needed'], owner: 'You', repeats: 'Every 2 years',
-      facts: [['Repeats', 'Every 2 years, from 14/12/24'], ['If missed', 'Still needed'], ['Takes', '1 h'], ['Where', 'Inspection centre, Rue Haute']],
+      facts: [['Repeats', 'Every 2 years, from 14/12/24'], ['If missed', 'Still needed'], ['Takes', '1 h'], ['Where', 'Inspection centre, Rue Haute <span class="small muted">Google Maps</span>']],
       times: [['Mon 14/12/26', 'Late. It stays until you do it', true], ['14/12/28', 'The next one, on its own date', true], ['14/12/24', 'Done on 20/12/24']],
       jess: { next: [['Today, 18:00', 'Remind you, with the centre\'s hours']] },
       log: [['You', 'Mon 14/12', 'Booked for Saturday, they had nothing sooner.']],
@@ -3216,6 +3314,8 @@ Plan.week = (() => {
     <div class="row" data-from="fixed"><button class="btn" data-pane-home>Undo the plan</button><button class="btn">Talk it over</button></div>
     ${section('What moved', `<div>${[['Slides, second pass', 'Wed 14:00', 'Thu 13:30'], ['Contoso quote', 'Thu 14:00', 'Thu 10:30'], ['Call the bank', 'Tue 16:00', 'Tue 14:30']].map(([n, was, now]) => `<div class="p-line"><span class="grow">${n}</span><span class="small num"><s class="muted">${was}</s> ${now}</span></div>`).join('')}</div>`)}${leftList()}`;
   const nothing = () => `<div><h2 class="p-panetitle">Nothing is planned yet</h2><p class="muted">Your appointments are here. 14 tasks are waiting for a time.</p></div><div class="row" data-from="fixed"><button class="btn primary" data-replan>Plan my week</button></div><p class="small muted">Pick your <button class="d-link" data-tabto="No objectives yet">objectives</button> first, and I plan them before the rest.</p>`;
+  /** On a phone, above the day: your appointments stay in sight. Objectives are a tab away. */
+  const fresh = () => `<div class="row" data-from="fixed"><p class="grow"><b>Nothing is planned yet</b><br><span class="small muted">14 tasks are waiting for a time.</span></p><button class="btn primary" data-replan>Plan my week</button></div>`;
 
   /* Travel: the mode is yours to change for one trip. */
   const MODES = [['Bike', '15 min, and 5 to park'], ['Public transport', '25 min, leaves 12:05'], ['Taxi', '10 min, and 10 to be picked up'], ['On foot', '45 min']];
@@ -3234,7 +3334,7 @@ Plan.week = (() => {
     else return false;
     return true;
   }
-  return { replanned, nothing, travel, leftButton, leftOne, click };
+  return { replanned, nothing, fresh, travel, leftButton, leftOne, click };
 })();
 </script>
 <script>
@@ -3342,11 +3442,12 @@ Plan.week = (() => {
   }
   function phone(state) {
     const days = daysFor(state), i = { 'A block open': 2, Conflict: 2, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'A block you moved', 'Travel'].includes(state);
-    if (PANES[state]) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
+    const fresh = state === 'Nothing planned';
+    if (PANES[state] && !fresh) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
     if (state === 'An objective open') return `<button class="p-crumb small" data-tabto="Objectives">${icon('left')}Objectives</button><div class="p-main" data-detail>${Plan.objectives.pane(Plan.objectives.STATES[state])}</div>`;
     if (isList(state)) return `<div class="p-titlebar"><h1 class="grow">${/next/.test(state) ? 'Next week' : 'This week'}</h1></div>${tabs(state)}<div class="col" data-phonelist>${Plan.objectives.body(state, true)}</div>`;
     const strip = days.map((x, n) => `<button aria-pressed="${n === i}" aria-label="${x.day} ${x.date}"><span>${x.day[0]}</span><b class="num">${x.date}</b><i class="${x.off ? 'off-mark' : x.trip ? 'trip-mark' : ''}"></i></button>`).join('');
-    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div><div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
+    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div>${fresh ? Plan.week.fresh() : ''}<div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
   }
 
   function ready(root, state) {
@@ -3559,7 +3660,7 @@ Plan.week = (() => {
 <script>
 // Set up: Keys and formats. The shortcuts here are the ones every screen uses, so changing one works at once.
 const KEYS = {
-  defaults: { next: 'j', previous: 'k', undo: 'z', one: '1', two: '2', three: '3', yes: 'y', change: 'e', no: 'n', done: 'd', open: 'Enter' },
+  defaults: { add: 'q', next: 'j', previous: 'k', undo: 'z', one: '1', two: '2', three: '3', yes: 'y', change: 'e', no: 'n', done: 'd', open: 'Enter' },
   shown: true,
   action(event) { const key = keyName(event); return Object.keys(this.now).find(a => this.now[a] === key); },
   kbd(action) { return this.shown ? `<kbd>${this.now[action]}</kbd>` : ''; },
@@ -3568,6 +3669,7 @@ KEYS.now = { ...KEYS.defaults };
 
 (() => {
   const GROUPS = [
+    ['Anywhere', { add: 'Add something' }],
     ['In a list', { next: 'Next', previous: 'Previous', undo: 'Undo' }], ['Answering a question', { one: 'First option', two: 'Second option', three: 'Third option' }],
     ['Answering an approval', { yes: 'Yes, send or do it', change: 'Change it', no: 'No, or wait' }], ['On a task', { done: 'Done', open: 'Open its page' }],
   ];
@@ -3640,15 +3742,24 @@ KEYS.now = { ...KEYS.defaults };
   /* Model names are invented */
   const money = value => `<span class="num muted">${value}</span>`, allow = (name, spent, most) => J.line(name, '', `${money(spent)}<span class="field j-short"><input value="${most}" placeholder="No limit" aria-label="Most a month for ${name}"></span>`), change = '<button class="btn sm">Change</button>';
   J.pages['Tools and models'] = () => `<div class="j-two"><div class="j-page">
-    ${J.section('Models', J.from('setup', J.lines([J.line('Main model', 'Cedar Large · about $4 per million words read, $20 written', money('$9.20 this month') + change), J.line('Cheap model', 'Cedar Small · about $0.30 per million words read, $1.40 written', money('$2.10 this month') + change)])) + J.summary('Models by job', J.from('fixed', J.lines([J.line('Conversation', 'Main', change), J.line('Planning', 'Main', change), J.line('Drafting', 'Main', change), J.line('Sorting', 'Cheap', change), J.line('Summaries', 'Cheap', change)]))), 'Each job uses one of the two. Speech needs its own kind of model, and asks when it arrives.')}
+    ${J.section('Models', J.from('setup', J.lines([J.line('Main model', 'Cedar Large · about $4 per million words read, $20 written', money('$9.20 this month') + change), J.line('Cheap model', 'Cedar Small · about $0.30 per million words read, $1.40 written', money('$2.10 this month') + change), J.line('Speech', 'Cedar Voice · about $0.10 for an hour of talking', money('$0.05 this month') + change)])) + J.summary('Models by job', J.from('fixed', J.lines([J.line('Conversation', 'Main', change), J.line('Planning', 'Main', change), J.line('Drafting', 'Main', change), J.line('Sorting', 'Cheap', change), J.line('Summaries', 'Cheap', change)]))), 'Each job uses one of the two. Speech needs its own kind, so I took the cheapest that does it.')}
     ${J.section('Tools', J.from('fixed', J.lines([J.line('Web search', '$0.005 a search. If it fails, I say so and stop.', money('$1.10 this month') + change), J.line('Reading pages', 'Free, through the same service', money('$0 this month') + change), J.line('Browser', 'Goes out from the server', J.seg(['Server', 'Home'], 'Server'), true)])))}</div>
     <div class="j-page">${J.section('Model and search costs', `<div class="j-sec" data-from="setup"><div class="row"><span class="grow">This month</span><span class="num">$13.00 of $20</span></div><div class="meter"><i style="width:65%"></i></div>${J.link('See model and search costs', 'activity:Model and search costs')}</div><div class="row" style="align-items:end">${J.field('Most per month, in dollars', '20', '')}<button class="btn">Save</button></div>`, 'I warn you at 80%. At the limit, what I do by myself stops; I still answer what you type.')}
     ${J.section('Cost limits by space and project', J.from('setup', J.lines([allow('Work', '$8.40', '$12'), allow('Personal', '$4.60', ''), allow('Northwind workshop', '$1.90', '$5'), allow('Sort new mail', '$2.20', '')])), 'Optional. A project or routine sets its own on its page; anything without one counts against the month.')}
     <p class="small muted">What a tool may do without asking is in ${J.link('What I can do alone', 'settings:What I can do alone')}.</p></div></div>`;
 
-  /* The soul file: yours to write. Loaded in every conversation, so it is short. */
+  /* Yours to write. Loaded in every conversation, so both are short. */
   const SOUL = 'Be dry and brief.\nCall me by my first name.\nWhen a plan looks too full, say so once, then do what I ask.';
-  J.pages['How to work with me'] = () => `<div class="j-page">${J.section('Voice and character', J.from('setup', `<textarea class="d-write" aria-label="Voice and character">${SOUL}</textarea>`) + '<div class="j-sec" data-from="fixed"><div class="meter"><i style="width:22%"></i></div><div class="row"><span class="small muted grow">22% full. I read all of it in every conversation.</span><button class="btn">Save</button></div></div>', 'Optional. Leave it empty and I stay plain.')}</div>`;
+  const WORK = "Ask me only what you can't work out.\nKeep small questions together.\nWhen you disagree, say so once, then do it my way.";
+  const JUDGE = "Promises to other people and due dates come first.\nThen what moves my goals.\nThings under 5 minutes go together, in one go.\nWhat I've moved three times: ask me what is in the way.";
+  const words = (title, text) => `<label class="j-sec" style="gap:4px"><span class="label">${title}</span><textarea class="d-write" rows="6" aria-label="${title}">${text}</textarea></label>`;
+  const full = share => `<div class="j-sec" data-from="fixed"><div class="meter"><i style="width:${share}%"></i></div><div class="row"><span class="small muted grow">${share}% full. I read all of it in every conversation.</span><button class="btn">Save</button></div></div>`;
+  const strict = `<div data-from="fixed">${DAILY.question({ q: 'Make "No calls before 10:00" a schedule rule?', why: 'Here I only read it. As a rule, every plan follows it, and you change it in Schedule rules.', options: ['Yes, and ask me before breaking it', 'Yes, when it is possible', 'No, just keep it in mind'], by: 'Saved. This is about one line of it.' })}</div>`;
+  const howToWork = rule => `<div class="j-page">${J.section('How to work with me', J.from('setup', words('Working together', WORK) + words('How to judge my tasks', rule ? `${JUDGE}\nNo calls before 10:00.` : JUDGE), 'j-sec') + full(rule ? 34 : 31) + (rule ? strict : ''), 'I started it with what suits most people. Change any of it.')}
+    ${J.lines([J.line('Different at work?', 'A space can add its own page. I read it after this one.', '<button class="btn sm">Add one for Work</button>')])}
+    ${J.section('Voice and character', J.from('setup', `<textarea class="d-write" aria-label="Voice and character">${SOUL}</textarea>`) + full(22), 'Optional. Leave it empty and I stay plain.')}</div>`;
+  J.pages['How to work with me'] = () => howToWork(false);
+  J.pages['A rule you wrote'] = () => howToWork(true);
 })();
 </script>
 <script>
@@ -3711,10 +3822,11 @@ KEYS.now = { ...KEYS.defaults };
   const { say, choice } = window.J_SETUP;
   const dump = {
     html: say("Tell me what's on your mind", 'Anything, in any order. I sort it and show you what I understood.')
-      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Talk for as long as you like${J.note('Or type below')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`
+      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`
       + J.section('Or bring it with you', J.lines([J.line('From another assistant', 'I give you a text to paste there. It answers with a file, you drop it here.', '<button class="btn sm">Start</button>'), J.line('From Notion, Todoist or Obsidian', '', '<button class="btn sm">Choose</button>')]), 'Nothing you bring is used before you review it on one screen.'),
-    go: 'Sort it',
+    go: 'Sort it', to: 'What I understood',
   };
+  window.J_PARTS['What I understood'] = ['Brain dump', { html: DAILY.firstReview, go: 'Continue', to: 'First plan', back: 'Brain dump', skip: '' }];
   const line = (time, name, sub, right) => `<div class="j-line time"><span class="num muted">${time}</span><span>${name}${J.note(sub)}</span><span class="small muted num">${right}</span></div>`;
   const plan = {
     html: say('Your first plan', "I left room on purpose: I don't know yet how long things take you.")
@@ -3811,15 +3923,15 @@ KEYS.now = { ...KEYS.defaults };
 (() => {
   const NAV = ['You', 'How to work with me', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Devices', 'Updates', 'Backups'];
   /* States that show a page at another moment */
-  const OF = { 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Connect Google, with help': 'Connections', 'Google connected': 'Connections', 'Google reconnected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections', 'Remove Google': 'Connections', 'Google Maps key': 'Connections' };
-  const ABOUT = ['Your name, home and time zone', 'My voice and character', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
+  const OF = { 'A rule you wrote': 'How to work with me', 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Connect Google, with help': 'Connections', 'Google connected': 'Connections', 'Google reconnected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections', 'Remove Google': 'Connections', 'Google Maps key': 'Connections' };
+  const ABOUT = ['Your name, home and time zone', 'What I should know, and my character', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
   const pageOf = state => (NAV.includes(state) ? state : OF[state] || 'Connections');
   const nav = on => `<nav class="j-nav" aria-label="Settings" data-from="fixed"><h1>Settings</h1>${NAV.map(p => `<button data-go="settings:${p}" ${p === on ? 'aria-current="page"' : ''}>${p}</button>`).join('')}</nav>`;
   const list = `<h1>Settings</h1><div class="j-lines">${NAV.map((p, i) => `<a class="j-line" data-go="settings:${p}"><span>${p}${J.note(ABOUT[i])}</span>${icon('right')}</a>`).join('')}</div>`;
   screen({
     id: 'settings', group: 'Set up', name: 'Settings', tab: null,
     note: 'How Jess plans, what it may do alone, what it is connected to and when it may interrupt. The defaults work without a visit.',
-    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Connect Google, with help', 'Google connected', 'Google reconnected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'How to work with me', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Go back', 'Reconnect after a restore', 'Phone list'],
+    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Connect Google, with help', 'Google connected', 'Google reconnected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'How to work with me', 'A rule you wrote', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Go back', 'Reconnect after a restore', 'Phone list'],
     desktop: state => { const s = state === 'Phone list' ? NAV[0] : state; return `<div class="body full"><div class="j-set">${nav(pageOf(s))}<div class="j-body">${J.pages[s](false)}</div></div></div>`; },
     phone: state => (state === 'Phone list' ? list : `<div class="j-phone-head">${J.back('Settings', 'settings:Phone list')}<h1>${pageOf(state)}</h1></div>${J.pages[state](true)}`),
     ready(root, state) { J.fillChosen(root); J.themePreview(state); },

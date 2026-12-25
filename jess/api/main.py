@@ -11,10 +11,12 @@ from starlette.responses import JSONResponse
 from jess.api.access import router as access_router
 from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
+from jess.api.agreement import router as agreement_router
 from jess.api.automations import router as automations_router
 from jess.api.backups import router as backups_router
 from jess.api.calendar import router as calendar_router
 from jess.api.connections import router as connections_router
+from jess.api.costs import router as costs_router
 from jess.api.day import router as day_router
 from jess.api.decisions import router as decisions_router
 from jess.api.errors import command_refused
@@ -25,6 +27,7 @@ from jess.api.health import router as health_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
 from jess.api.manifest import router as manifest_router
+from jess.api.models import router as models_router
 from jess.api.oauth import router as oauth_router
 from jess.api.objectives import router as objectives_router
 from jess.api.onboarding import router as onboarding_router
@@ -96,6 +99,9 @@ def add_routes(app: FastAPI) -> None:
         automations_router,
         runs_router,
         secrets_router,
+        models_router,
+        costs_router,
+        agreement_router,
         connections_router,
         places_router,
         plan_router,

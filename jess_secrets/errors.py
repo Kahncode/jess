@@ -57,6 +57,10 @@ class NoAnswerError(VaultError):
     """The service didn't answer, or not in a form `secrets` takes."""
 
 
+class NotSentError(NoAnswerError):
+    """The service couldn't be reached at all, so it never got the request: it can't have acted on it or billed it."""
+
+
 class WrongConnectionError(VaultError):
     """A secret asked for by another connection or user than its own: refused before it is decrypted."""
 

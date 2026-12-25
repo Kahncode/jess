@@ -102,11 +102,12 @@
   }
   function phone(state) {
     const days = daysFor(state), i = { 'A block open': 2, Conflict: 2, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'A block you moved', 'Travel'].includes(state);
-    if (PANES[state]) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
+    const fresh = state === 'Nothing planned';
+    if (PANES[state] && !fresh) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
     if (state === 'An objective open') return `<button class="p-crumb small" data-tabto="Objectives">${icon('left')}Objectives</button><div class="p-main" data-detail>${Plan.objectives.pane(Plan.objectives.STATES[state])}</div>`;
     if (isList(state)) return `<div class="p-titlebar"><h1 class="grow">${/next/.test(state) ? 'Next week' : 'This week'}</h1></div>${tabs(state)}<div class="col" data-phonelist>${Plan.objectives.body(state, true)}</div>`;
     const strip = days.map((x, n) => `<button aria-pressed="${n === i}" aria-label="${x.day} ${x.date}"><span>${x.day[0]}</span><b class="num">${x.date}</b><i class="${x.off ? 'off-mark' : x.trip ? 'trip-mark' : ''}"></i></button>`).join('');
-    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div><div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
+    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div>${fresh ? Plan.week.fresh() : ''}<div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
   }
 
   function ready(root, state) {

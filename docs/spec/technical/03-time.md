@@ -64,6 +64,7 @@ If the server was down when something should have fired (during an update, a cra
 - **Firm rules and exceptions:** the solver can break one only if you've allowed it; otherwise it returns "fits only if I break X" as a decision card.
 - **Windows:** named weekly ranges with exceptions, inherited space → project → mode → item. Reachability windows attach to places or modes (e.g. bank opening hours), to an item itself while its place has none (D90), and to people once the brain holds them (§6.2). Code intersects allowed and reachability windows before solving; the result is the "when it can happen" line on each item. The windows and days a level allows are a rule like the others, on that level (D88); where no level says anything, any of your windows is allowed.
 - **Rule vocabulary:** common rules are built-in types with parameters (work hours, buffers, gaps, blackouts, daily and evening caps, preferred windows, per-project weekly caps, maximum task length, allowed modes). **Custom rules** described in plain words become small Python functions that Jess writes and tests in the script library (§4.6); they **run in the sandbox**, never inside the solver, and return data (allowed or penalised time ranges) that the solver consumes.
+- **Between replans**, a new task is placed in free time only when it is due by the end of the planned week or was said to be for it (D111). The others are left to the next replan.
 - **Capacity:** plans to your realistic capacity plus a buffer (§3.9), not to all free calendar time. Until that is learned, to the daily limit rule.
 - **The daily limit and breaks are rules of the vocabulary**, with their values and strength in your settings: 6 h a day (tasks, breaks and meetings), a break of 10 minutes after 2 h at most, 5 minutes of break per hour of work [features §7]. No such number is written in the solver.
 - **Pinned blocks:** a block you moved, in Jess or in Google, is fixed for the solver until you unpin it. One that collides with an appointment is never moved by itself: it is reported.
@@ -71,7 +72,7 @@ If the server was down when something should have fired (during an update, a cra
 - **Tests:** properties checked on every run (no collisions, never in the past, hard rules respected); regression scenarios taken from real Hermes weeks; summer-time, trip and time-off cases (§1.17).
 
 ### 3.7 Travel time
-- **Travel times from Google's Routes API** (bike, transit, driving, walking). The same origin, destination, mode and time of day is asked once every few minutes: answers are kept in memory only, never stored, because Google's terms let no travel time be kept (D89). Bike and walking routes are in beta there, and bike isn't available in route matrices, so each bike trip is one route call (fine at personal volumes).
+- **Travel times from Google's Routes API** (bike, transit, driving, walking). The same origin, destination, mode and time of day is asked once every few minutes: answers are kept in memory only, never stored, because Google's terms let no travel time be kept (D89). Positions are asked by the place's ID, or by the address when there is none, and kept in memory as briefly (D103). Bike and walking routes are in beta there, and bike isn't available in route matrices, so each bike trip is one route call (fine at personal volumes).
 - **Mode per trip**, chosen by rules you set, with defaults such as: in your city → bike; other cities or beyond a distance → public transport; taxi when you say so or when nothing else works in time. Taxi = driving time plus a pickup buffer; bike adds a short parking buffer. Your city is what lies within a distance of home, which you set.
 - **Never a guess.** Without a key, a position for both ends or an answer, the travel time is unknown, with the reason.
 - The travel block shows the mode; change it per trip and Jess recomputes.
@@ -81,7 +82,8 @@ If the server was down when something should have fired (during an update, a cra
 
 ### 3.8 Estimates and capture
 - **At capture, Jess interprets each item:** what it is, mode, estimate, place, windows, with a confidence level.
-- **Clear items** appear in the capture review card with Jess's reading ("Call Marc → 15 min call, business hours"); you correct with one tap.
+- **Clear items** are added at once (D105) and listed in the review with Jess's reading ("Call Marc → 15 min call, business hours"); you correct with one tap.
+- **What you typed as a shortcut wins:** a project, label or priority set with `#`, `@` or `p1` is stored as said by you, and interpretation never overwrites it (D109).
 - **Ambiguous items are not guessed.** If Jess can't tell what something is ("Marc", "call"), it asks. The item stays a candidate without an estimate until answered. A "call" may be a 2-hour meeting or a WhatsApp message; Jess must not assume.
 - **Estimates start from history:** per mode and project, and from similar past items.
 - **Learning without your help**, from signals: blocks done as planned, moved, split or extended; time between start and done; you changing a block's length in Google; how often a kind of task slips.

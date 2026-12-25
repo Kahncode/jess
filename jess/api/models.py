@@ -1,0 +1,80 @@
+"""`/api/models`: OpenRouter's key, its models with their prices, and which one each role uses (tech §4.3, D100)."""
+
+from datetime import UTC, datetime
+from http import HTTPStatus
+from typing import Any
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+from jess.api.dependencies import Session
+from jess.api.secrets import SecureField
+from jess.api.written import Written
+from jess.commands import Actor, execute
+from jess.commands.backups.first import try_first
+from jess.commands.models.key import open_key_field, try_key
+from jess.commands.models.prices import ROUTINE, ModelView, list_models, read_prices
+from jess.commands.models.roles import ChoicesView, PickModels, Role, SetRoleModel, read_choices
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.inventory import SecretView
+
+router = APIRouter(prefix="/models", tags=["models"])
+_VAULT: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.SERVICE_UNAVAILABLE: {"description": "The vault doesn't answer, or can't be opened"},
+}
+_KEY: dict[int | str, dict[str, Any]] = _VAULT | {
+    HTTPStatus.NOT_FOUND: {"description": "No key yet"},
+    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`key_refused`: OpenRouter refused it"},
+    HTTPStatus.BAD_GATEWAY: {"description": "`no_answer` or `prices_unread`: OpenRouter didn't answer"},
+}
+_UNLISTED: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.NOT_FOUND: {"description": "OpenRouter lists no such model with a price"},
+    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`role_not_offered`: nothing uses this role yet"},
+}
+
+
+class RoleModel(BaseModel):
+    # None: the main or the cheap one again, as the role follows
+    model: str | None
+
+
+def _client(request: Request) -> SecretsClient:
+    return request.app.state.secrets
+
+
+@router.get("")
+async def get_models(session: Session) -> list[ModelView]:
+    """The models to pick from, by name, with their prices. Empty until the key was tested."""
+    return await list_models(session)
+
+
+@router.post("/key/fields", responses=_VAULT)
+async def open_models_key_field(request: Request, session: Session) -> SecureField:
+    """Open a secure field for OpenRouter's key, in place of the one there was. Test it once saved."""
+    return SecureField.of(await open_key_field(session, _client(request)))
+
+
+@router.post("/key/test", responses=_KEY)
+async def test_models_key(request: Request, session: Session) -> Written[SecretView]:
+    """Try the key with one request, which costs nothing, then read the models: from then on, they are read daily."""
+    client = _client(request)
+    secret = await try_key(session, client)
+    await read_prices(session, client)
+    await try_first(session, ROUTINE, datetime.now(UTC))
+    return Written(change_set_id=None, value=secret)
+
+
+@router.get("/roles")
+async def get_roles(session: Session) -> ChoicesView:
+    """The main and the cheap model, and the roles this release uses, each with its own model if it has one."""
+    return await read_choices(session)
+
+
+@router.patch("/roles", responses=_UNLISTED)
+async def pick_models(session: Session, body: PickModels) -> Written[ChoicesView]:
+    return Written.of(await execute(session, body, actor=Actor.YOU))
+
+
+@router.put("/roles/{role}", responses=_UNLISTED)
+async def set_role_model(session: Session, role: Role, body: RoleModel) -> Written[ChoicesView]:
+    return Written.of(await execute(session, SetRoleModel(role=role, model=body.model), actor=Actor.YOU))

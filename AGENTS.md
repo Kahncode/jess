@@ -125,7 +125,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
-- `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; `jess/solver` imports nothing else of Jess.
+- `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, and later the chat turn, imports `jess/ai/typed.py`; `jess/solver` imports nothing else of Jess.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. They run in four processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
 - `uv run actionlint`: the workflows.
@@ -199,10 +199,10 @@ The spec's security rules are requirements, enforced in code and covered by test
 - Milestones are built in order, and design gate D is signed off before any UI issue is created (`docs/plan/00-implementation-plan.md`).
 - A milestone's scope is complete, not a menu. Everything under Stretch is out.
 - Every milestone meets the plan's definition of done.
-- **Nobody uses Jess before first use**, the point set in the plan under "First use". Until then:
+- **Before 1.0, anything may break when it makes Jess better** (D104): data, schemas, APIs, formats, settings. Never keep a worse design to protect what is stored. Until the owner declares 1.0:
   - Build each part once, in its final form, in the milestone that owns it. No stopgap, placeholder behaviour or temporary screen to make an earlier milestone usable: what can't be built properly yet is left out.
   - No backward or forward compatibility: no shims, deprecated paths or data conversions. Change schemas, APIs and formats directly, and update every caller.
-  - Databases are disposable, so migrations may be rewritten or squashed.
+  - Databases are disposable, so migrations may be rewritten or squashed, released ones included. A change that loses data or needs a new install is marked breaking (`!`) in its commit and says so.
   - Security rules, tests and quality gates apply in full from the start.
 
 ### 4. Quality Gates
@@ -232,7 +232,7 @@ The spec's security rules are requirements, enforced in code and covered by test
 ### NEVER DO
 
 - Never commit or push without being asked.
-- From first use on, never edit a migration that has been released.
+- From 1.0 on, never edit a migration that has been released.
 - Never record progress in the spec: it describes the target.
 
 ---

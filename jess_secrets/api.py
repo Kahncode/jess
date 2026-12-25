@@ -17,7 +17,7 @@ reaches a log or comes back out.
 import hmac
 import shutil
 import sqlite3
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -26,13 +26,15 @@ from typing import Annotated
 from uuid import UUID
 
 import httpx2
-from fastapi import FastAPI, Query, Request, Response, status
+from fastapi import FastAPI, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, SecretStr
 from starlette.concurrency import run_in_threadpool
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from jess_secrets.approvals import Approvals, add_approvals
 from jess_secrets.broker import Broker, new_client
+from jess_secrets.broker_routes import add_broker
 from jess_secrets.bucket import save_bucket
 from jess_secrets.cleanup import Cleaner, add_cleanup
 from jess_secrets.errors import InvalidValueError, NotBackedUpError, State
@@ -50,9 +52,7 @@ from jess_secrets.refusals import add_refusals
 from jess_secrets.settings import GoogleSettings, RelyingParty
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
-from shared.calendar_contract import UseCalendar
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
-from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
 from shared.heartbeat_contract import Heartbeat, HeartbeatView, Sign
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
@@ -120,24 +120,38 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     _add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
     add_approvals(app, Approvals(vault, rp))
-    _add_broker(app, Broker(vault, client, tokens))
+    add_broker(app, Broker(vault, client, tokens))
     add_refusals(app)
 
-    @app.middleware("http")
-    async def _service_credential(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        if (request.method, request.url.path) == ("GET", HEALTH_PATH) or _is_jess(request, token):
-            return await call_next(request)
-        return JSONResponse({"error": "unauthorized"}, status_code=status.HTTP_401_UNAUTHORIZED)
-
+    app.add_middleware(_ServiceCredential, token=token)
     # Outermost, so refused requests are logged too; without bodies, which hold values
     app.add_middleware(RequestIDLoggerMiddleware, log_full=False)
     return app
 
 
-def _is_jess(request: Request, token: SecretStr) -> bool:
-    scheme, _, given = request.headers.get("authorization", "").partition(" ")
-    expected = token.get_secret_value().encode()
-    return scheme.lower() == "bearer" and hmac.compare_digest(given.strip().encode(), expected)
+class _ServiceCredential:
+    """
+    Refuse whoever isn't `jess`.
+
+    Plain ASGI: Starlette's own base class ends an answer that was cut as if it were whole.
+    """
+
+    def __init__(self, app: ASGIApp, token: SecretStr) -> None:
+        self._app = app
+        self._expected = token.get_secret_value().encode()
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or self._may_pass(Request(scope)):
+            await self._app(scope, receive, send)
+            return
+        refused = JSONResponse({"error": "unauthorized"}, status_code=status.HTTP_401_UNAUTHORIZED)
+        await refused(scope, receive, send)
+
+    def _may_pass(self, request: Request) -> bool:
+        if (request.method, request.url.path) == ("GET", HEALTH_PATH):
+            return True
+        scheme, _, given = request.headers.get("authorization", "").partition(" ")
+        return scheme.lower() == "bearer" and hmac.compare_digest(given.strip().encode(), self._expected)
 
 
 def _add_routes(app: FastAPI, vault: Vault) -> None:
@@ -276,20 +290,3 @@ def _add_kit_routes(app: FastAPI, vault: Vault) -> None:
     @app.post("/recovery-kit/check")
     def check(body: CheckCode) -> RecoveryKit:
         return vault.check_code(body.check_code)
-
-
-def _add_broker(app: FastAPI, broker: Broker) -> None:
-    @app.post("/forward")
-    async def forward(body: ForwardRequest) -> ForwardResponse:
-        """The service's answer, whatever its status; a refusal has a code of its own."""
-        return await broker.forward(body)
-
-    @app.post("/runs/revoke", status_code=status.HTTP_204_NO_CONTENT)
-    async def revoke(body: RevokeRun) -> None:
-        """The run was stopped: whatever it still asks for with this token is refused."""
-        await broker.revoke(body)
-
-    @app.post("/jess-calendar", status_code=status.HTTP_204_NO_CONTENT)
-    async def use_calendar(body: UseCalendar) -> None:
-        """You said that this calendar is the Jess calendar. Refused when it isn't called so, nor marked, nor yours."""
-        await broker.use_calendar(body)

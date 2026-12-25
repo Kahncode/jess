@@ -22,6 +22,10 @@ class SecretsUnavailableError(CommandError):
         super().__init__("The vault doesn't answer, so nothing was saved or changed")
 
 
+class SecretsLostError(SecretsUnavailableError):
+    """The vault stopped answering once it had the request: it may have sent it on."""
+
+
 class VaultCannotOpenError(CommandError):
     status = 503
     code = "vault_cannot_open"
@@ -142,6 +146,10 @@ class NoAnswerError(CommandError):
         super().__init__("The service this key is for didn't answer")
 
 
+class NotSentError(NoAnswerError):
+    """The service couldn't be reached, so it never got the request."""
+
+
 class SignInFailedError(CommandError):
     """A sign-in at a provider, or a request with one, was refused (tech §5.1). `connection`: whose, once known."""
 
@@ -156,7 +164,7 @@ class SignInFailedError(CommandError):
         return {"refusal": self.refusal.value}
 
 
-_BY_CODE: dict[str, type[CommandError]] = {
+_ERRORS: dict[str, type[CommandError]] = {
     "vault_cannot_open": VaultCannotOpenError,
     "not_backed_up": VaultNotBackedUpError,
     "not_found": SecretNotFoundError,
@@ -164,16 +172,16 @@ _BY_CODE: dict[str, type[CommandError]] = {
     "invalid_value": InvalidValueError,
     "wrong_code": WrongCodeError,
     "no_answer": NoAnswerError,
+    "not_sent": NotSentError,
     "address_not_allowed": AddressNotAllowedError,
     "no_confirming_passkey": NoConfirmingPasskeyError,
     "passkey_refused": PasskeyRefusedError,
 }
 
 
-def refusal_of(response: httpx2.Response) -> Exception:
-    """The error for what `secrets` answered. One it doesn't explain: the vault doesn't answer."""
-    code = _code(response)
-    if code == BucketRefusedError.code:
+def refusal(response: httpx2.Response) -> CommandError | RunStoppedError:
+    """What `secrets` refused with, from its answer, already read. One it doesn't explain: the vault doesn't answer."""
+    if (code := _code(response)) == BucketRefusedError.code:
         return BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
     if code == HeartbeatRefusedError.code:
         return HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
@@ -184,7 +192,7 @@ def refusal_of(response: httpx2.Response) -> Exception:
         return SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
     if code == RUN_REVOKED:
         return RunStoppedError()
-    return _BY_CODE.get(code, SecretsUnavailableError)()  # pyright: ignore[reportCallIssue] - each takes no argument
+    return _ERRORS.get(code, SecretsUnavailableError)()
 
 
 def _code(response: httpx2.Response) -> str:

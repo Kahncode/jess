@@ -13,7 +13,12 @@ from uuid import UUID
 import httpx2
 from pydantic import AwareDatetime, TypeAdapter
 
-from jess.commands.secrets.refusals import SecretsUnavailableError, refusal_of
+from jess.commands.secrets.refusals import (
+    SecretsLostError,
+    SecretsUnavailableError,
+    refusal,
+)
+from jess.commands.secrets.streaming import OpenedStream, opened
 from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.calendar_contract import UseCalendar
@@ -44,6 +49,7 @@ from shared.sign_in_contract import (
     StartedSignIn,
     StartSignIn,
 )
+from shared.stream_contract import STREAM_PATH
 
 _TIMEOUT_SECONDS = 10
 # `secrets` answers these once the bucket did, or after a minute without an answer from it
@@ -122,11 +128,28 @@ class SecretsClient:
 
         Raises `RunStoppedError` when it is for a run that was stopped or whose lease expired.
         """
-        if self._lease is not None:
-            request = request.model_copy(update={"run": self._lease()})
+        body = self._leased(request).model_dump_json()
         return ForwardResponse.model_validate_json(
-            await self._call("POST", "/forward", body=request.model_dump_json(), wait=_FORWARD_SECONDS)
+            await self._call("POST", "/forward", body=body, wait=_FORWARD_SECONDS)
         )
+
+    async def stream(self, request: ForwardRequest) -> OpenedStream:
+        """
+        The same, with the answer as it arrives. Close it, whatever becomes of it: that ends the request.
+
+        SecretsLostError, or NoAnswerError but not NotSentError: the service may have got the request all the same.
+        """
+        body, headers = self._leased(request).model_dump_json(), await self._headers("application/json")
+        sent = self._client.build_request("POST", STREAM_PATH, content=body, headers=headers, timeout=_FORWARD_SECONDS)
+        try:
+            return await opened(await self._client.send(sent, stream=True))
+        except httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout:
+            raise SecretsUnavailableError from None
+        except httpx2.RequestError:
+            raise SecretsLostError from None
+
+    def _leased(self, request: ForwardRequest) -> ForwardRequest:
+        return request if self._lease is None else request.model_copy(update={"run": self._lease()})
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""
@@ -239,14 +262,17 @@ class SecretsClient:
         media_type: str = "application/json",
         wait: float = _TIMEOUT_SECONDS,
     ) -> bytes:
-        headers = {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
+        headers = await self._headers(media_type)
         try:
             response = await self._client.request(method, path, content=body, headers=headers, timeout=wait)
         except httpx2.RequestError:
             raise SecretsUnavailableError from None
         if response.is_success:
             return response.content
-        raise refusal_of(response)
+        raise refusal(response)
+
+    async def _headers(self, media_type: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
 
     def _token(self) -> str:
         """The service credential; without it, or the service's address, there is no vault to call."""

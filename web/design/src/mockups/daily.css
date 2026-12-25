@@ -100,7 +100,32 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .approval .was { text-decoration: line-through; color: var(--ink-muted); }
 
 /* Capture */
-.popover.d-sheet { top: 52px; right: 96px; width: 460px; padding: 16px; gap: 12px; }
+.jess-bar { display: flex; gap: 8px; }
+.header .top .jess-bar { --control: 36px; margin-left: auto; width: 424px; max-width: 50%; }
+.header .top .jess-bar .field { flex: 1; width: auto; max-width: none; margin: 0; }
+.phone .jess-bar .field { flex: 1; }
+.d-sheet { display: grid; gap: 12px; align-content: start; }
+.popover.d-sheet { top: 52px; right: 96px; width: 500px; padding: 16px; gap: 12px; }
+.phone { position: relative; }
+.d-bottom { position: absolute; inset: auto 0 0; z-index: var(--layer-dropdown); background: var(--paper-raised); border-top: 1px solid var(--line); box-shadow: var(--shadow-popover); }
+.d-bottom .d-sheet { padding: 16px; }
+.d-keyboard { display: grid; place-items: center; height: 230px; background: var(--paper-sunken); border-top: 1px solid var(--line); }
+.d-adding { display: grid; gap: 8px; }
+.d-picks { display: grid; }
+.d-picks:empty { display: none; }
+.d-pick { display: flex; gap: 10px; align-items: center; min-height: var(--control-small); padding: 0 10px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: var(--radius); cursor: pointer; }
+.phone .d-pick { min-height: var(--control); }
+.d-pick[aria-selected="true"], .d-pick:hover { background: var(--accent-soft); }
+.d-bottom .d-wide { display: none; }
+/* On the phone the field sits right above the keyboard, and what was added last right above the field */
+.d-bottom .d-sheet:has([data-new]) { display: flex; flex-direction: column-reverse; }
+.d-bottom .d-adding { display: flex; flex-direction: column-reverse; }
+.d-bottom [data-new] { display: flex; flex-direction: column-reverse; }
+.d-bottom [data-new] .d-row { border-top: 0; border-bottom-width: 1px; }
+.d-hold { display: grid; gap: 12px; }
+.d-hold .icon { vertical-align: -3px; }
+.d-lockup { justify-self: end; display: grid; justify-items: end; gap: 4px; }
+.d-held { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .d-write { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; width: 100%; resize: vertical; min-height: 128px; }
 .d-wave { display: flex; gap: 12px; align-items: center; background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
 .d-wave .pencil { position: static; flex: 1; width: 0; min-width: 0; height: 36px; }

@@ -6,7 +6,8 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 - Jess runs the productivity method for you; you never "do GTD".
 - **Built-in mechanics (code, same for everyone):** one trusted list, next steps, regular review, attention budget for slow-burn work, limit on work in progress, every item gets do / delegate / defer / drop.
-- **Method document (prose, user-editable):** how to classify and weigh items (Eisenhower, GTD, your own mix). Ships with a good default. Jess turns it into structured fields; code acts only on fields.
+- **"How to work with me" is one page with two headings** (D112): how to work with me, and how to judge tasks, which is the method. It ships with a good default, has a size cap, and a space can add its own.
+- **The method (prose, user-editable):** how to classify and weigh items (Eisenhower, GTD, your own mix). Ships with a good default. Jess reads it when it sorts and plans. Code never acts on its words: when you write something strict ("no calls before 10"), Jess offers a card to make it a schedule rule, which you can see and edit (D106).
 
 ## 7. Scheduling
 
@@ -25,12 +26,12 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - Appointments always beat planned work. Out of office comes from the calendar and fails closed. Calendar reads fail closed. Timezones and summer time handled correctly [user-c §3.4–3.5, §10.3].
 - Daily conflict check proposes moves; nothing moves without your yes, except blocks displaced by new appointments, which are reported in one line.
 - Every plan change has an undo.
-- **You plan together, once a week.** The weekly review (Fridays 16:00 by default, yours to move [§10]) is where the week is planned: Jess prepares it, you settle the objectives and what doesn't fit, then the next week is planned. In between, you replan when you like, the evening wrap moves what slipped, and only small things happen without you: a new task in free time, a block displaced by an appointment.
+- **You plan together, once a week.** The weekly review (Fridays 16:00 by default, yours to move [§10]) is where the week is planned: Jess prepares it, you settle the objectives and what doesn't fit, then the next week is planned. In between, you replan when you like, the evening wrap moves what slipped, and only small things happen without you: a new task for this week in free time, a block displaced by an appointment.
 - **What didn't fit is one list** on the week view, after every plan. Each task says why, and offers only the ways out that exist: next week, drop it, or allow one exception to a rule. Jess never drops or breaks a firm rule by itself. A task that would miss its due date is also an Inbox card.
 - **Replan** is a button on the week view, beside asking in chat and the weekly review. The plan is written to the Jess calendar at once, with one undo for the whole plan; you then amend it by moving blocks, replanning or talking. Only the first plan, in onboarding, is shown before it is written.
 - **You move blocks yourself**, in Jess or in Google. Moving never replans anything else: you move what you want, then ask for a replan. A block you moved is pinned, with a mark: a replan leaves it where you put it until you unpin it.
 - **What gets planned:** every active, unfinished task owned by you or together that isn't waiting or blocked, a repeating one by its current occurrence. By priority and urgency until the week is full; the rest are in the list of what didn't fit.
-- **A new task** is placed by itself when it fits in free time without moving anything. When it is urgent and something has to move, Jess asks with a card.
+- **A new task** due this week, or that you said is for this week, is placed by itself when it fits in free time without moving anything. Any other waits, unplanned, for the weekly review or your next replan (D111). When it is urgent and something has to move, Jess asks with a card.
 - **How full a day gets and when you pause are your rules**, not Jess's: they ship as defaults, and you change them in Settings or by saying so. The defaults: 6 h a day of planned tasks, the breaks between them and meetings together; at most 2 h without a break of 10 minutes; 5 minutes of break for each hour of work, taken together after longer work (1 h 50 of deep work, then 10 minutes).
 - **A task without a length isn't placed**, and says so. Capture infers the length and learns from your corrections, and asks when it isn't sure [§5].
 

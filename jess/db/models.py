@@ -1,14 +1,15 @@
 """
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
-Change sets are in `jess.db.change_models`, items and their side tables in `jess.db.item_models`, decision cards in `jess.db.decision_models`, the
-onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models`, your windows and scheduling rules in `jess.db.scheduling_models`,
-repeating series in `jess.db.series_models`, conditions and reminders in `jess.db.reminder_models`, runs in
-`jess.db.time_models`, what each did in `jess.db.run_models`, updates in
+Change sets are in `jess.db.change_models`, items and their side tables in `jess.db.item_models`, decision cards in
+`jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models`,
+your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the
+soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in
+`jess.db.reminder_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
 `jess.db.connection_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`.
-Every table of user data has a `user_id`, protected by row-level security (`jess.db.user`). The ones commands write are
-recorded by the command layer's trigger (`jess.commands`); the rest are listed in `jess.db.user.BOOKKEEPING_TABLES`.
+Every table of user data has a `user_id`, under row-level security (`jess.db.user`). The command layer's trigger records
+those commands write (`jess.commands`); the rest are in `jess.db.user.BOOKKEEPING_TABLES`.
 """
 
 from datetime import datetime
@@ -31,7 +32,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-# The tables of signing in are in their own module; imported here, so `Base.metadata` holds every table
+from jess.db import agreement_models, model_models  # noqa: F401 - so `Base.metadata` holds every table
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
 from jess.db.backup_models import BackupCleanup, RestoreTest
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column

@@ -196,7 +196,7 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 
 ## Building (19/12/26)
 
-**D52. Nobody uses Jess before a set point in the plan, and nothing is built to make it usable earlier.** Until first use, each part is built once, in its final form, with no stopgaps, no compatibility code and no data worth keeping.
+**D52. Nobody uses Jess before a set point in the plan, and nothing is built to make it usable earlier.** Until first use, each part is built once, in its final form, with no stopgaps, no compatibility code and no data worth keeping. **Extended to 1.0 by D104.**
 *Why:* the whole spec is already broken into milestones. Making each one usable on its own would add temporary behaviour that a later milestone has to remove, and worse code.
 *Rejected:* the owner living on their own instance from M1.
 *Became:* [AGENTS.md](../../AGENTS.md), Critical Rules, section 3, and [the plan](../plan/00-implementation-plan.md), First use.
@@ -460,6 +460,59 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 **D101. Model tests arrive with the safety checker.** (25/12/26) Before it, a test against a real model is flaky and guards nothing that can do harm. Rejected: a nightly run, and a required check on pull requests that change a prompt.
 
 **D102. A message sent during a reply steers it.** (25/12/26) Jess reads it between two tool calls, as agent tools do; there is no separate steer control, and Stop interrupts. Rejected: holding it until the reply ends.
+
+## Places from Google Maps (25/12/26)
+
+**D103. A place from Google Maps is kept as its ID and your words, nothing else of Google's.** (25/12/26) Jess stores the place's ID and what you typed to find it. The name and address are asked of Google by that ID when they are shown, and the position when a trip is worked out. The answers stay in memory for ten minutes, as travel times do (D89), and are never stored, home's position included. When Google doesn't answer or no longer knows the ID, Jess shows your words.
+*Why:* Google's terms ([general](https://cloud.google.com/maps-platform/terms), 3.2.3; [service specific](https://cloud.google.com/maps-platform/terms/maps-service-terms), Places API; the [EEA's](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms), 15.4) let an ID be kept for good and a position for 30 days, and don't let names and addresses be saved. The EEA's [permitted uses](https://cloud.google.com/terms/maps-platform/eea-places-api-permitted-uses) include associating tasks with named places. Read on 25/12/26. As for D89, the ten minutes in memory aren't expressly allowed: they are there so that one screen or one replan doesn't ask twice. The ID is also right for longer: an event months away gets the address the place has then.
+*Rejected:* keeping all of it, which breaks the terms on the user's own key; keeping positions for 30 days, which is allowed but needs a clean-up job and saves few requests; asking you to name each place, one question more.
+*Became:* [tech §2.2, §3.7, §5.1].
+
+## Adding things (25/12/26)
+
+**D105. What Jess clearly understands is added at once.** (25/12/26) Undo and Change replace a confirmation. Only what is unclear is asked, and only what came from outside, a screenshot included, waits for a yes.
+*Rejected:* a review to approve for each note, which is work on every capture to catch the few that are wrong.
+*Became:* [features §5].
+
+**D106. No hidden fields are drawn from "How to work with me".** (25/12/26) A strict rule written there is offered as a schedule rule on a card. The table `agreement_fields` is dropped from the spec.
+*Why:* a rule code follows must be one you can see and change in one place.
+*Rejected:* extracting fields at each save, a second set of rules nobody sees.
+*Became:* [features §6], [tech §2.6].
+
+**D107. The speech model is picked without a question.** (25/12/26) The cheapest on the live list that transcribes, shown in Settings. Adds to D100, whose two questions stay two.
+*Rejected:* a third question at setup.
+*Became:* [tech §6.3].
+
+**D108. Two ways in: the Jess bar to talk, a + to add.** (25/12/26) What you type after + is saved on the device at Enter and the field empties for the next one; Jess sorts it afterwards. Things to do said in a chat are sorted the same way.
+*Why:* adding many things has to be as fast as typing them, and a chat waits for an answer.
+*Rejected:* one field for both, which must first find out what you meant.
+*Became:* [features §5], [tech §1.16].
+
+**D109. Dates aren't detected as you type.** (25/12/26) Only `#project`, `@label` and `p1` to `p4` are read by code, each picked from a list. Jess reads the dates when it sorts, in any language.
+*Why:* code that looks for dates finds them in names and titles where there are none.
+*Became:* [features §5].
+
+**D110. Voice is tap first, hold second.** (25/12/26) A tap starts, and Send or Read first ends it. Holding also works, as in WhatsApp: letting go sends, sliding left cancels, sliding up locks. A recording that can't be sent or transcribed waits on the device and goes by itself later. Speech to text on the server stays a stretch goal.
+*Rejected:* hold only, tiring for a long note; a speech model on the phone (§6.3).
+*Became:* [features §5, §9], [tech §1.16].
+
+**D111. Only what is for this week takes this week's free time.** (25/12/26) A new task due this week, or said to be for this week, is placed at once. Any other waits for the weekly review or the next replan. Replaces placing every new task that fits.
+*Why:* a brain dump of thirty things would fill the week with whatever came first.
+*Became:* [features §7], [tech §3.6].
+
+**D112. "How to work with me" is one page with two headings.** (25/12/26) How to work with me, and how to judge tasks (the method), beside "Voice and character".
+*Rejected:* two documents, when nobody can say in which one a sentence belongs.
+*Became:* [features §6], [tech §2.6].
+
+**D113. Sharing to Jess and shortcuts on its icon are made for Android.** (25/12/26) iPhone gives web apps neither; there, you open Jess and add.
+*Became:* [features §5], [tech §1.16].
+
+## Breaking things before 1.0 (25/12/26)
+
+**D104. Until 1.0, anything may break when it makes Jess better, stored data included.** (25/12/26) Extends D52, which stopped at first use. Migrations may be rewritten, data isn't converted, and no compatibility code is written. A change that loses data says so and is marked breaking. Security rules, backups and tests apply in full.
+*Why:* nobody uses Jess yet, and until 1.0 its only user is its owner. A better design now is worth more than what is stored.
+*Rejected:* keeping data and released migrations from first use on, as the plan said.
+*Became:* [AGENTS.md](../../AGENTS.md), Critical Rules, section 3, and [the plan](../plan/00-implementation-plan.md), First use.
 
 ---
 

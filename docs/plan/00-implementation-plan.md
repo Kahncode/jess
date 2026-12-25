@@ -12,7 +12,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 ## First use
 **First use is the end of M11** (D52): by then Jess has the calendar, planning, chat, capture, the security core, the brain, email (reading, sorting and drafting), notifications and the daily rituals. Before first use, a milestone is complete when its tests and exit criteria pass, not when someone could live with it. The rules this sets for code are in the root [AGENTS.md](../../AGENTS.md), Critical Rules, section 3.
 
-**First use is not 1.0.** The owner declares 1.0 after using Jess for a long time, once it is stable. Between the two, data is kept and released migrations are never edited, but expand/contract isn't required yet (D42).
+**First use is not 1.0.** The owner declares 1.0 after using Jess for a long time, once it is stable. Until then anything may break when it makes Jess better, stored data included (D104): migrations may still be rewritten, and expand/contract isn't required (D42).
 
 ## Decisions settled in this plan
 1. **Design before code.** Voice, design system and mockups of the core screens are done and signed off (gate D) before any UI issue is created; work with no UI doesn't wait for it. Screens that D doesn't cover get a mockup as the first task of the milestone that introduces them.
@@ -224,17 +224,18 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Depends on:** M6.
 **Scope:**
 - Screenshots in "Help me with this" [features §18c].
-- Capture: text, voice, screenshot (vision role), quick capture from the phone with offline queue [features §5; tech §1.16]. Forwarded email comes in M10.
-- **Speech to text:** browser recording uploaded as a file, server transcription on the `speech_to_text` role, checked in EN, FR and ES, audio deleted after, costs in Activity; mic in the Jess bar, review before send or hold to send [tech §6.3; features §9].
-- **Interpretation** (structured): GTD sort, what it is, mode, estimate, place, windows, confidence; ambiguous items asked, never guessed; one review card per dump with at most a few questions with defaults; duplicate check by the thing; no orphans [features §5; tech §3.8].
+- Capture: + to add, with its key and typing shortcuts; text, voice, screenshot (vision role), quick capture from the phone with offline queue; sharing to Jess and icon shortcuts on Android [features §5; tech §1.16; D108, D109, D113]. Forwarded email, PDFs and long documents come in M10.
+- **Speech to text:** browser recording uploaded as a file, server transcription on the `speech_to_text` role, checked in EN, FR and ES, audio deleted after, costs in Activity; mic in the Jess bar and in Add, tap or hold, recordings that wait when they can't go [tech §1.16, §6.3; features §5, §9; D107, D110].
+- **Interpretation** (structured): GTD sort, what it is, mode, estimate, place, windows, confidence; clear items added at once, ambiguous ones asked, never guessed; one review per dump with all its questions; a new project only when clearly named or confirmed; duplicate check by the thing; no orphans [features §5; tech §3.8].
 - **Candidates and proposals:** candidate state, per-source/kind trust for creating items, accept/edit/reject statistics, proposals to raise trust; Jess breakdowns added directly with "added 8 tasks · undo" [features §3].
 - Labels: Jess labels what it adds with existing labels, and suggests a new one in the Inbox [features §4].
+- Between replans, only new tasks for this week are placed in free time (D111) [features §7; tech §3.6].
 - Estimates from history per mode and project [tech §3.8].
-- **Working agreement:** "how to work with me" document (global, optional per space) and the method document with a good default, each with a size cap; extraction into `agreement_fields` that code acts on; loaded in the always-on part of the context [features §6, §9, §16b; tech §2.6, §4.5].
-- Every item gets do / delegate / defer / drop; limit on work in progress (mechanics in code) [features §6].
+- **Working agreement:** "How to work with me" (global, optional per space), one page with two headings and a good default, with a size cap (D112); a strict rule written there is offered as a schedule rule on a card (D106); loaded in the always-on part of the context [features §6, §9, §16b; tech §2.6, §4.5].
+- Every item gets do / delegate / defer / drop [features §6]. The limit on work in progress is M11's, with the weekly review. An item is Jess's only when you say so; Jess taking work by itself comes with M15, which can do it.
 
-**Onboarding and settings:** brain dump step (voice or text; import option appears in M13) [features §4b]. Settings → Working agreement (both documents, extracted fields shown).
-**Done when:** a 3-minute voice dump becomes one review card, its answers produce items with estimates and windows, and they're planned in the next replan.
+**Onboarding and settings:** brain dump step (voice or text; import option appears in M13) [features §4b]. Settings → How to work with me.
+**Done when:** a 3-minute voice dump becomes one review; what is clear is added with estimates and windows, the answers settle the rest, what is for this week is placed and the others are planned in the next replan. Ten lines typed after + with no network arrive once each.
 
 ## M8 — Sandbox and security core
 **Goal:** the run model, effects and approvals are enforced in code, so a tricked run is harmless.
@@ -387,6 +388,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Goal:** Jess works its own queue between your slots and meets you in regular sessions, like a human assistant.
 **Depends on:** M14.
 **Scope:**
+- Jess takes work by itself, where its trust allows it; until here, an item is Jess's only when you say so.
 - Work queue for Jess-owned items: background agent runs per item with isolated context, typed outcomes (progressed / needs you / waiting on third party / joint session), parent-owned writes; approvals parked as cards without holding a worker (from M6) [user-c §11; tech §4.1, §1.8].
 - Jess never marks your tasks done without telling you; anything it closes is listed for a check [features §9].
 - **Jess's backlog** (proposals, suggested tasks, candidate routines, trust promotions, skill and script changes, code-curator refactors) and **working sessions**: scheduled in your windows, prepped, run jointly, waking Jess at their slot; length and frequency adapt; accepted kinds move to autonomy over time [features §9a].
