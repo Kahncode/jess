@@ -7,7 +7,7 @@ What you add, kept until it is sorted ([features §5](../spec/features/02-onboar
 - **What no longer exists** of what was said beside it, such as a project removed since, is left out. Without a space, it goes in your first one. While you have no space at all, as when the setup was skipped, a typed line waits as a capture with no item.
 - **Outside material:** all but `typed` and `voice`. The code decides, not the device, and a constraint holds it.
 - **A file** (`POST /api/captures/{id}/file`) is the body itself. Its first bytes must agree with its type (`files.py`): webm, ogg, mp4, wav, flac, mp3 or aac up to 64 MB, or jpeg, png, webp, gif or heic up to 20 MB. It is in the folder `captures.root` names (`/srv/jess/captures`), under the capture's id.
-- **States:** `waiting` for its text, `failed` with a code, a reason and the next try, `to_read` by you (read first), `to_sort`. `PUT …/text` sends the text you read, `POST …/try` tries now, `DELETE` removes it and its file for good.
+- **States:** `waiting` for its text, `failed` with a code, a reason and the next try, `to_read` by you (read first), `to_sort`. `PUT …/text` sends the text you read, `POST …/try` tries now, `DELETE` removes it and its file for good, but is refused (409 `became_item`) once it is an item.
 - **Live:** the table isn't recorded by the command layer, as undoing a transcription couldn't bring the recording back. A trigger of its own writes the event `captures` when one is added, removed or changes state.
 
 ## From recording to text
