@@ -6,7 +6,7 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 
 | Folder | What it is | May import |
 | --- | --- | --- |
-| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), the [tools](#runs-of-agents-and-their-tools) of its agents (`jess/tools/`), the [providers](secrets-and-providers.md#providers) of your accounts (`jess/providers/`), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the [solver](../as-built/scheduling.md#the-solver) (`jess/solver/`, pure: it imports nothing else of Jess), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
+| `jess/` | The app: the API (`jess/api/`), the worker (`jess/worker/`), the job queue (`jess/jobs/`), the [command layer](#commands) (`jess/commands/`), the [tools](agent-runs.md) of its agents (`jess/tools/`), the [providers](secrets-and-providers.md#providers) of your accounts (`jess/providers/`), signing in (`jess/access/`: passkeys, setup codes, devices), the [data repository](#the-data-repository) (`jess/data_repo.py`), the [solver](../as-built/scheduling.md#the-solver) (`jess/solver/`, pure: it imports nothing else of Jess), the user's theme files (`jess/theme.py`, its `theme.json` in `jess/theme_json.py`), the assistant's name from it (`jess/assistant.py`), the database (`jess/db/`) and the migrations (`jess/migrations/`). | `shared` |
 | `shared/` | The library under the app: settings, logging, request IDs, the event loop, what `jess` and `secrets` say to each other (`shared/secrets_contract.py`, `shared/forward_contract.py`, `shared/sign_in_contract.py`, `shared/calendar_contract.py`, `shared/heartbeat_contract.py`, `shared/approval_contract.py`), and the local backups' files (`shared/backups.py`). | nothing of Jess |
 | `host/` | The host tools, an independent package (`jess-host`, module `jess_host`) with the `jess` command. Linux only. | nothing of Jess |
 | `jess_backups/` | The `backups` container (tech §2.8): the database's nightly full backup with wal-g, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
@@ -195,34 +195,12 @@ async def ask_summary(session: Session, item_id: str) -> None:
 
 - A job that computes or waits for seconds is a `long_job(name=...)`: it has no transaction of its own, and opens short ones with the `Work` it gets as its first argument (`work.transaction()`). What it committed stays when it fails, so it records where it is, as the [planner's runs](../as-built/scheduling.md#replanning) do.
 - `defer(session, task, **kwargs)` is the one way to queue a job; `defer_at(session, at, task, **kwargs)` queues it to run once `at` has come. The job's transaction acts for the user the caller's did, or for none. It queues on the session's own connection, so the job exists only if that transaction commits: the job and the data it needs commit together (§1.11). Arguments are keywords and stored as JSON.
-- The highest priority starts first (`Priority`), then the oldest: `CHAT` for what you wait for, `ROUTINE` for every job that names none, `BACKGROUND`. The jobs of agent runs are queued with `queue_run`, never `defer` ([below](#runs-of-agents-and-their-tools)).
+- The highest priority starts first (`Priority`), then the oldest: `CHAT` for what you wait for, `ROUTINE` for every job that names none, `BACKGROUND`. The jobs of agent runs are queued with `queue_run`, never `defer` ([Runs of agents and their tools](agent-runs.md)).
 - A job's name is what the queue stores: never rename it, or jobs already queued under the old name fail.
 - Jobs are declared under `jess/commands/`, which the worker imports (`import_paths` of `jess/jobs/queue.py`): a job declared elsewhere is never found.
 - A job runs in its own transaction, given as its first argument. When it raises, its writes and the jobs it queued are rolled back and the job is marked failed.
 - Waiting never holds a worker: a job that needs an answer stores its state and ends (§1.8).
 - The worker writes a tick to `worker_ticks` every `worker.tick_interval_seconds`. `/ready` reports the worker as stale once the last tick is older than `worker.stale_after_seconds`.
-
-## Runs of agents and their tools
-
-A model's or an agent's run (tech §1.5, §1.8) works under a lease, which Stop cuts (`jess/commands/runs/leases.py`, `stopping.py`). [As built](../as-built/backend.md#runs-of-models-and-agents) has what each part does.
-
-```python
-@agent_job(name="chat.turn")  # its job: many short transactions, under the worker's cap on agent runs
-async def turn(held: HeldRun) -> Outcome:
-    answered = await call_tool(held, "items_search", {"text": "invoice"})
-    ...
-
-
-new = NewRun(RunKind.AGENT, "chat", grants=grants_for(RunKind.AGENT, "chat"))
-await queue_run(session, turn, new)
-```
-
-- **Everything a run does goes through its `HeldRun`:** `held.work(commands).transaction()` for the database, `held.client` for `secrets`. Both carry its fence token, and raise `RunStoppedError` once it isn't current: let it through, never catch it to go on. `held.record` is only for what Jess notes about the run, such as its events and its cost.
-- **Never hold a transaction while a model answers.** Stop waits for a commit under way, and for nothing else.
-- **One change set for a turn:** each command a run executes adds to it, and its sub-runs' too. A command whose `apart` is true, which asks you something, has its own.
-- **A new tool** is a function under `jess/tools/` with `@tool(name, description, arguments, given_to=..., commands=...)`, or `command_tool(...)` when it is one command whose every field a model may set. Name every command it runs: the command layer refuses the others. `given_to` is every kind of run unless you narrow it.
-- **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules, the spending cap or your own events never goes there (D93): propose it as an approval (`jess/commands/proposals/`).
-- **What a tool answers** is a Pydantic model. The items and events in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, and one that holds words someone else may have written has a field `untrusted`. A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
 
 ## Routines and wakes
 
