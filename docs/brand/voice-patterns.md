@@ -97,7 +97,7 @@ Right after a yes that leaves Jess, the line counts down: "Sending to Marta in 1
 
 **Large warning, an address that doesn't fit:** what is wrong takes the title: "This isn't Anna's usual address", or "This may not be Paul Berg" when you have no address for them. Then the two values, "This email goes to" and "Anna's usual address" (or "Contoso writes from"), and one line why: "One letter is different." The options name what they do, the safe one first: "Send to the usual address · Send to the new one anyway · Don't send", or "Don't send · Send it anyway". A check that failed says "Couldn't check".
 
-**Prompt injection warning:** that title, then "This text seems to give me orders. I took nothing from it.", where it was found, the passage in quotes. Options: "Ignore it · Read it anyway". It isn't an approval and never uses its frame.
+**Prompt injection warning:** that title, then "This text seems to give me orders. I took nothing from it.", where it was found, the passage in quotes. Options: "Ignore it · Read it anyway". It looks like the other large warning, but isn't an approval and never uses its frame.
 
 ## Notifications
 

@@ -144,8 +144,10 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-kinds > div { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 32px; align-items: center; max-width: 920px; }
 .d-news { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 
-/* The large warning: an address that doesn't fit (D133) */
-.d-loud .title { background: var(--status-soon); color: var(--on-soon); padding-block: 14px; align-items: flex-start; }
+/* The large warning: someone may be trying to trick you. On an approval, an address that doesn't fit (D133); on a plain card, a prompt injection. */
+.card.d-loud { padding: 0; gap: 0; overflow: hidden; }
+.card.d-loud > * { padding: 12px 16px; }
+.d-loud > .title { display: flex; gap: 8px; background: var(--status-soon); color: var(--on-soon); padding-block: 14px; align-items: flex-start; }
 .d-loud .title h3 { color: inherit; }
 .d-loud .title .icon { flex: none; margin-top: 4px; }
 .d-loud .d-compare { display: grid; gap: 12px; border-bottom: 1px solid var(--line); }

@@ -7,7 +7,7 @@
   // An approval never shares a key with a question: going fast must not approve.
   const QUESTION = ['one', 'two', 'three'], APPROVAL = ['yes', 'change', 'no'];
   // A large warning has a key for no, and none for yes.
-  const keyOf = (button, i, all) => (button.closest('.d-loud') ? (button.dataset.answer.startsWith("Don't") ? 'no' : undefined) : button.closest('.approval') ? APPROVAL[all.length === 2 && i ? 2 : i] : QUESTION[i]);
+  const keyOf = (button, i, all) => (button.closest('.approval.d-loud') ? (button.dataset.answer.startsWith("Don't") ? 'no' : undefined) : button.closest('.approval') ? APPROVAL[all.length === 2 && i ? 2 : i] : QUESTION[i]);
   const session = '<p class="small muted">5 suggestions wait for our session, Wednesday 17:00. <button class="d-link">See them now</button></p>';
   const offline = `<div class="d-band small">${icon('history')}<span>You're offline. This is from 10:32. Your answers go when you're back.</span></div>`;
 
