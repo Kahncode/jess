@@ -1,0 +1,78 @@
+"""Jess with a key, prices and models picked, the real `secrets` over HTTP, and a fake OpenRouter beyond it."""
+
+import asyncio
+import socket
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+from uuid import UUID
+
+import uvicorn
+from pydantic import HttpUrl
+from sqlalchemy import select
+
+from jess.ai.client import ModelCalls
+from jess.commands import Actor, execute
+from jess.commands.costs.limits import SetLimit, Target
+from jess.commands.models.prices import read_prices
+from jess.commands.models.roles import PickModels
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.recording import record_secret_events
+from jess.db.database import Database
+from jess.db.model_models import CostEntry
+from jess.settings import SecretsSettings
+from jess_secrets.crypto import new_key
+from jess_secrets.vault import Vault
+from tests.fake_openrouter import KEY, LARGE, SMALL, FakeOpenRouter
+from tests.secrets_service import TOKEN, details, service
+
+
+@asynccontextmanager
+async def served(vault: Vault, outside: FakeOpenRouter, folder: Path) -> AsyncIterator[SecretsClient]:
+    """Jess's client of a `secrets` on a port of its own: over HTTP, so an answer really arrives in parts."""
+    token_file = folder / "secrets_token"
+    token_file.write_text(TOKEN, encoding="utf-8")
+    listening = socket.create_server(("127.0.0.1", 0))
+    server = uvicorn.Server(uvicorn.Config(service(vault, outside), log_config=None, timeout_graceful_shutdown=5))
+    serving = asyncio.create_task(server.serve([listening]))
+    address = HttpUrl(f"http://127.0.0.1:{listening.getsockname()[1]}")
+    client = SecretsClient(SecretsSettings(url=address, token_file=token_file))
+    try:
+        yield client
+    finally:
+        await client.close()
+        server.should_exit = True
+        await asyncio.wait_for(serving, 10)
+
+
+@dataclass
+class ModelDesk:
+    database: Database
+    user: UUID
+    secrets: SecretsClient
+    outside: FakeOpenRouter
+    calls: ModelCalls
+    key_id: UUID
+
+    async def limit(self, amount: str, **target: UUID | str) -> None:
+        command = SetLimit(target=Target.model_validate(target), amount=Decimal(amount))
+        async with self.database.transaction(user_id=self.user) as session:
+            await execute(session, command, actor=Actor.YOU)
+
+    async def entries(self) -> list[CostEntry]:
+        async with self.database.transaction(user_id=self.user) as session:
+            return list((await session.execute(select(CostEntry).order_by(CostEntry.id))).scalars())
+
+
+@asynccontextmanager
+async def model_desk(database: Database, user: UUID, folder: Path) -> AsyncIterator[ModelDesk]:
+    vault, outside = Vault.open(folder / "vault.db", new_key()), FakeOpenRouter()
+    key_id = vault.store(user=user, details=details(), value=KEY)
+    async with served(vault, outside, folder) as secrets:
+        async with database.transaction(user_id=user) as session:
+            await record_secret_events(session, secrets)
+            await read_prices(session, secrets)
+            await execute(session, PickModels(main=LARGE, cheap=SMALL), actor=Actor.YOU)
+        yield ModelDesk(database, user, secrets, outside, ModelCalls(database, secrets), key_id)

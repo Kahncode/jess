@@ -67,7 +67,7 @@ class _Top(BaseModel):
     max_completion_tokens: _Tokens | None = None
 
 
-class _Listed(BaseModel):
+class Listed(BaseModel):
     id: Annotated[str, StringConstraints(min_length=1, max_length=MODEL_LENGTH, pattern=r"^[\x21-\x7e]+$")]
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     context_length: _Tokens
@@ -94,16 +94,16 @@ class ModelView(BaseModel):
     sees: bool
 
 
-_ENTRY = TypeAdapter(_Listed)
+_ENTRY = TypeAdapter(Listed)
 
 
-def _entries(body: bytes) -> list[_Listed]:
+def _entries(body: bytes) -> list[Listed]:
     """The models of a list, but those it can't be sure of the price of."""
     try:
         listed = _List.model_validate_json(body).data
     except ValidationError:
         raise PricesUnreadError from None
-    found: dict[str, _Listed] = {}
+    found: dict[str, Listed] = {}
     for each in listed:
         try:
             entry = _ENTRY.validate_python(each)
@@ -128,7 +128,7 @@ async def read_prices(session: AsyncSession, client: SecretsClient) -> int:
     return len(entries)
 
 
-async def save_prices(session: AsyncSession, entries: Sequence[_Listed]) -> None:
+async def save_prices(session: AsyncSession, entries: Sequence[Listed]) -> None:
     user_id, now = await require_user(session), await database_now(session)
     rows = [{"id": uuid.uuid7(), "user_id": user_id, "read_at": now, **_row(entry)} for entry in entries]
     statement = upsert(ModelPrice)
@@ -139,7 +139,7 @@ async def save_prices(session: AsyncSession, entries: Sequence[_Listed]) -> None
     await session.execute(delete(ModelPrice).where(ModelPrice.model.not_in([entry.id for entry in entries])))
 
 
-def _row(entry: _Listed) -> dict[str, Any]:
+def _row(entry: Listed) -> dict[str, Any]:
     price = entry.pricing
     return {
         "model": entry.id,
@@ -184,7 +184,7 @@ async def price_of(session: AsyncSession, model: str) -> ModelPrice:
 async def examples(session: AsyncSession) -> tuple[str, str]:
     """A main and a cheap model of invented names, for the commands' examples."""
     listed = [
-        _Listed(
+        Listed(
             id=f"example/{name}",
             name=name,
             context_length=100_000,

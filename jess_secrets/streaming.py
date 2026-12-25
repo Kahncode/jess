@@ -11,11 +11,14 @@ import httpx2
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
-from jess_secrets.errors import NoAnswerError
 from shared.core.logging import get_logger
 from shared.stream_contract import STREAM_MEDIA_TYPE, StreamHead
 
 MASK = "[secret]"
+
+
+class CutError(Exception):
+    """The service's answer stopped before its end, or is too long: raised so that the one to `jess` stops too."""
 
 
 class Masker:
@@ -58,12 +61,12 @@ class StreamedAnswer(StreamingResponse):
             async for chunk in self._answer.aiter_bytes():
                 size += len(chunk)
                 if size > self._limit:
-                    raise NoAnswerError
+                    raise CutError
                 if ready := self._masker.feed(chunk):
                     yield ready
         except httpx2.HTTPError as error:
-            # The error's name only: its words may quote the secret. Raising cuts the connection to `jess` too
+            # The error's name only: its words may quote the secret
             get_logger().warning("An answer was cut", connection=self._connection, error=type(error).__name__)
-            raise NoAnswerError from None
+            raise CutError from None
         if rest := self._masker.rest():
             yield rest
