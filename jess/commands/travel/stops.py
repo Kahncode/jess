@@ -56,7 +56,7 @@ class PlaceOf:
 
 
 async def read_stops(session: AsyncSession, starts_at: datetime, ends_at: datetime) -> list[Stop]:
-    """All that begins in the period, the earliest first."""
+    """All that is in the period, the earliest first: what began before it and still goes on has a way back in it."""
     mains = await _Mains.read(session)
     found = [*await _events(session, mains, starts_at, ends_at), *await _blocks(session, mains, starts_at, ends_at)]
     return sorted(found, key=lambda each: (each.starts_at, each.ends_at, str(each.anchor)))
@@ -116,7 +116,7 @@ async def _events(session: AsyncSession, mains: _Mains, starts_at: datetime, end
     query = (
         select(event, CalendarRow.external_id.label("calendar"), CalendarRow.connection_id)
         .join(CalendarRow, CalendarRow.id == event.calendar_id)
-        .where(event.starts_at >= starts_at, event.starts_at < ends_at, event.ends_at > event.starts_at)
+        .where(event.ends_at > starts_at, event.starts_at < ends_at, event.ends_at > event.starts_at)
         .where(event.busy, event.place != "", ~event.made_by_jess, event.kind == EventKind.NORMAL)
         .where(or_(event.reply.is_(None), event.reply == Reply.ACCEPTED), CalendarRow.role == Role.OWNER)
         .order_by(CalendarRow.main.desc(), CalendarRow.connection_id, event.id)
@@ -138,7 +138,7 @@ async def _blocks(session: AsyncSession, mains: _Mains, starts_at: datetime, end
         select(row.id, row.starts_at, row.ends_at, Item.space_id, Place)
         .join(Item, Item.id == row.item_id)
         .join(Place, Place.id == Item.place_id)
-        .where(row.starts_at >= starts_at, row.starts_at < ends_at)
+        .where(row.ends_at > starts_at, row.starts_at < ends_at)
         .execution_options(populate_existing=True)
     )
     found = []

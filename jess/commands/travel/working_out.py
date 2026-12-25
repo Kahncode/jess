@@ -16,7 +16,7 @@ from jess.commands.travel.between import Between, Key, Way
 from jess.commands.travel.choosing import Choice, ModeReason, choose_mode, kilometers
 from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.stops import PlaceOf, Stop
-from jess.commands.travel.times import Travel, Trip, Unknown, WhyUnknown, travel_time
+from jess.commands.travel.times import PASSING, Travel, Trip, Unknown, WhyUnknown, travel_time
 from jess.providers.places import Position
 from jess.providers.problems import ClientRefusedError, NotSignedInError, ProviderError
 from jess.providers.routes import Moment
@@ -121,6 +121,11 @@ async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]
         back, there = await _back(ways, before, asked), await _there(ways, None, after, asked)
         if _home_between(before, back, after, there):
             return {back_key: back, there_key: there}
+        if (why := _not_yet(back, there)) is not None:
+            return {
+                key: Leg(leg.at, origin=leg.origin, destination=leg.destination, why=why)
+                for key, leg in ((back_key, back), (there_key, there))
+            }
     there = await _there(ways, before, after, asked)
     onward = WhyUnknown.SAME_PLACE if there.why is WhyUnknown.SAME_PLACE else WhyUnknown.ONWARD
     return {back_key: Leg(before.ends_at, origin=before.address, why=onward), there_key: there}
@@ -131,6 +136,12 @@ def _home_between(before: Stop, back: Leg, after: Stop, there: Leg) -> bool:
     if any(leg.starts_at is None and leg.why is not WhyUnknown.SAME_PLACE for leg in (back, there)):
         return False
     return (back.ends_at or before.ends_at) <= (there.starts_at or after.starts_at)
+
+
+def _not_yet(back: Leg, there: Leg) -> WhyUnknown | None:
+    """Why it isn't known yet whether there is time for home: neither trip is then, so both are tried again together."""
+    missing = [leg.why for leg in (back, there) if leg.why is not None and leg.why is not WhyUnknown.SAME_PLACE]
+    return missing[0] if missing and PASSING.issuperset(missing) else None
 
 
 async def _there(ways: Ways, before: Stop | None, stop: Stop, asked: Mapping[Key, TravelMode]) -> Leg:
