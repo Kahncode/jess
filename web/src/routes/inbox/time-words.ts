@@ -9,6 +9,7 @@ import { type Card, isBackupFailure, isEnded, isRestoreTest } from "@/routes/inb
 export const REMINDER = "reminders.due";
 export const MISSED = "runs.missed";
 export const FAILED = "runs.failed";
+const PLAN: readonly string[] = ["plan.no_fit", "plan.moves"];
 
 type Beside = NonNullable<Card["beside"]>;
 export type BesideOf<K extends Beside["kind"]> = Extract<Beside, { kind: K }>;
@@ -90,6 +91,7 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
 export function iconOf(card: Card): IconName | undefined {
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
+  if (PLAN.includes(card.kind)) return "cal";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   return undefined;
 }

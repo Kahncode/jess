@@ -9,6 +9,7 @@ import type { RefusedBecause } from "@/shell/answers-send";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
 import { GROUPS, isCleanup, isEnded, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
+import { planGist } from "@/routes/inbox/plan-words";
 import { gistOf, iconOf, quiet } from "@/routes/inbox/time-words";
 
 /** Offline, or updating: what is shown, and that answers wait. */
@@ -72,7 +73,7 @@ function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => v
       ? format.time(card.decide_by)
       : format.day(card.decide_by)
     : "";
-  const gist = gistOf(card, format) ?? note(shown);
+  const gist = gistOf(card, format) ?? planGist(card, format) ?? note(shown);
   return (
     <button type="button" className="inbox-row" aria-current={on} onClick={onOpen}>
       <Icon name={rowIcon(shown)} />
@@ -129,6 +130,7 @@ const REFUSED: Record<RefusedBecause, string> = {
   expired: "This expired before your answer reached me, so I didn't use it.",
   answered: "This was answered somewhere else before your answer reached me.",
   dismissed: "This was dismissed before your answer reached me.",
+  unread: "I can't read your calendars right now, so I changed nothing. Answer again in a while.",
   unfit: "Your answer no longer fits this, so I didn't use it.",
 };
 
