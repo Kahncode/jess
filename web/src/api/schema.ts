@@ -761,7 +761,11 @@ export interface paths {
          */
         get: operations["get_can_happen_api_items__item_id__can_happen_get"];
         put?: never;
-        post?: never;
+        /**
+         * Try Can Happen
+         * @description The same, if the item said this: what the form shows before it is saved. It changes nothing.
+         */
+        post: operations["try_can_happen_api_items__item_id__can_happen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -816,6 +820,8 @@ export interface paths {
         /**
          * Set Item Hours
          * @description The item's own windows, days and weekly maximum, in place of what it said: they are rules, in the list too.
+         *
+         *     With `theirs`, the opening hours too, all in one change: those of its place, so of every item there, or its own.
          */
         put: operations["set_item_hours_api_items__item_id__hours_put"];
         post?: never;
@@ -1235,6 +1241,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/onboarding/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Step
+         * @description Pass a step whose data was there already, such as your windows: it is done.
+         */
+        post: operations["confirm_step_api_onboarding_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/onboarding/finish": {
         parameters: {
             query?: never;
@@ -1324,7 +1350,7 @@ export interface paths {
         };
         /**
          * Get Opening Hours
-         * @description The opening hours of every place and mode that has some.
+         * @description The opening hours of every place, item and mode that has some.
          */
         get: operations["get_opening_hours_api_opening_hours_get"];
         put?: never;
@@ -2303,6 +2329,14 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * Above
+         * @description What it would have if it said nothing itself.
+         */
+        Above: {
+            days: components["schemas"]["DaysPart"] | null;
+            windows: components["schemas"]["WindowsPart"];
+        };
+        /**
          * AccountKind
          * @description Whose account it is, which says what app it needs (D69). Stored: never rename one.
          * @enum {string}
@@ -2710,6 +2744,7 @@ export interface components {
         };
         /** CanHappen */
         CanHappen: {
+            above: components["schemas"]["Above"];
             days: components["schemas"]["DaysPart"] | null;
             /** Ranges */
             ranges: components["schemas"]["FreeRange"][];
@@ -3750,6 +3785,23 @@ export interface components {
             windows: string[];
         };
         /**
+         * IfItSaid
+         * @description What the item would say, and the period to look at.
+         */
+        IfItSaid: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            hours: components["schemas"]["ItemHours"];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /**
          * IfMissed
          * @enum {string}
          */
@@ -3887,8 +3939,8 @@ export interface components {
         ItemHours: {
             /** Days */
             days?: number[] | null;
-            /** @default when_possible */
-            strength: components["schemas"]["Strength"];
+            strength?: components["schemas"]["Strength"] | null;
+            theirs?: components["schemas"]["TheirOpening"] | null;
             /** Week Minutes */
             week_minutes?: number | null;
             /**
@@ -4354,7 +4406,7 @@ export interface components {
          * MarkState
          * @enum {string}
          */
-        MarkState: "met" | "skipped";
+        MarkState: "met" | "skipped" | "confirmed";
         /** Merge */
         Merge: {
             /**
@@ -4662,6 +4714,8 @@ export interface components {
         /** OpeningView */
         OpeningView: {
             hours: components["schemas"]["Hours"];
+            /** Item Id */
+            item_id: string | null;
             mode: components["schemas"]["Mode"] | null;
             /** Place Id */
             place_id: string | null;
@@ -5318,7 +5372,7 @@ export interface components {
          * @description What says when an item can happen: your windows and days, then their hours.
          * @enum {string}
          */
-        Side: "windows" | "days" | "place" | "mode";
+        Side: "windows" | "days" | "place" | "item" | "mode";
         /**
          * SignInAddress
          * @description The provider's address to open in this window: good once, within `seconds`.
@@ -5423,15 +5477,24 @@ export interface components {
         };
         /**
          * TheirHours
-         * @description The opening hours of the item's place, or of its mode, in their time zone.
+         * @description The opening hours of the item's place, of itself or of its mode, in their time zone.
          */
         TheirHours: {
             hours: components["schemas"]["Hours"];
+            /** Item Id */
+            item_id: string | null;
             mode: components["schemas"]["Mode"] | null;
             /** Place Id */
             place_id: string | null;
             /** Time Zone */
             time_zone: string;
+        };
+        /**
+         * TheirOpening
+         * @description The opening hours to set. None: they can be reached at any time.
+         */
+        TheirOpening: {
+            opening?: components["schemas"]["NewOpening"] | null;
         };
         /** ThemeFileView */
         ThemeFileView: {
@@ -7893,6 +7956,55 @@ export interface operations {
             };
         };
     };
+    try_can_happen_api_items__item_id__can_happen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IfItSaid"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanHappen"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     complete_api_items__item_id__complete_post: {
         parameters: {
             query?: never;
@@ -9191,6 +9303,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardingView"];
+                };
+            };
+        };
+    };
+    confirm_step_api_onboarding_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Step"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OnboardingView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

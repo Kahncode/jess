@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { api, ApiError, type Schemas } from "@/api/client";
 import { type Call, useWrite, type Written } from "@/shell/undo-context";
 import type { Choice } from "./places";
+import type { ItemHours } from "./when/data";
 
 export type NewItem = Schemas["NewItem"];
 export type Changes = Schemas["ItemChanges"];
@@ -54,6 +55,12 @@ function contentWrites(send: Send) {
             ? api.PATCH("/api/items/{item_id}", { ...path(id), body: choice, ...init })
             : api.PUT("/api/items/{item_id}/place", { ...path(id), body: choice, ...init }),
         () => (name ? `Where: ${name}` : "Removed the place"),
+      ),
+    /** When it can happen: its own windows, days and weekly limit, and the other side's opening hours. */
+    hours: (id: string, body: ItemHours) =>
+      send(
+        (init) => api.PUT("/api/items/{item_id}/hours", { ...path(id), body, ...init }),
+        () => "Saved. It counts from your next replan",
       ),
     space: (id: string, spaceId: string) =>
       send((init) =>
@@ -134,6 +141,8 @@ export function useItemWrites() {
       void queryClient.invalidateQueries({ queryKey: ["items"] });
       void queryClient.invalidateQueries({ queryKey: ["item"] });
       void queryClient.invalidateQueries({ queryKey: ["labels"] });
+      void queryClient.invalidateQueries({ queryKey: ["can-happen"] });
+      void queryClient.invalidateQueries({ queryKey: ["rules"] });
       return done;
     };
     return { ...contentWrites(send), ...labelWrites(send), ...lifeWrites(send) };

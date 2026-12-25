@@ -4,7 +4,7 @@ version = "0.0.0"
 description = "Jess: a security-first, tasks-first personal assistant. The API, the worker and secrets."
 readme = "README.md"
 license = "Apache-2.0"
-# Below 3.15: OR-Tools has no 3.15 wheels for both image platforms (amd64 and arm64) yet (D90)
+# Below 3.15: OR-Tools has no 3.15 wheels for both image platforms (amd64 and arm64) yet (D91)
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.20.1",

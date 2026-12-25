@@ -17,6 +17,13 @@ test("you set Jess up, then sign in again with your passkey", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Connect your calendars" })).toBeVisible();
   await page.getByRole("button", { name: "Skip for now" }).click();
 
+  await expect(page.getByRole("heading", { name: "When do you do what?" })).toBeVisible();
+  const work = page.getByRole("button", { name: /^Work, Monday/ });
+  await work.press("Shift+ArrowUp");
+  await expect(work).toHaveAccessibleName(/17:30|5:30/);
+  await expect(page.getByRole("button", { name: /Undo/ })).toBeVisible();
+  await page.getByRole("button", { name: "Use this week" }).click();
+
   await expect(page.getByRole("heading", { name: "Keep a copy somewhere safe" })).toBeVisible();
   await page.getByRole("button", { name: "Open Inbox" }).click();
   await expect(page).toHaveURL("/inbox");

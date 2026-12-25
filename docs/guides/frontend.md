@@ -27,14 +27,14 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
-| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; connecting an account, which both show, in `connect/` |
+| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; what both show in a folder of its own: connecting an account in `connect/`, the windows editor in `windows/`. The scheduling rules are in `rules/`, whose words a project's page uses too |
 | `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
 | `web/src/guides/` | The setup guides: what a guide is (`guide.ts`), one file per thing to set up, and all of them (`all.ts`) ([below](#adding-a-setup-guide)) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
-| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), leaving for another site's sign-in and coming back (`leaving.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
+| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the hours of a week as they are drawn and dragged (`hours.ts`), whether the window is a phone's (`phone.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), leaving for another site's sign-in and coming back (`leaving.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources, the mockups page's scripts |
@@ -86,7 +86,7 @@ A key or a login is typed in a `SecretInput` (`web/src/components/field.tsx`) an
 
 The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/routes/setup/steps.ts`, fixed in each release. A milestone that sets something up adds its step there, in the same change, and nothing else in the app: the wizard, its count, Back and Skip, where it continues, Settings, You and the Inbox's card read the list, and none of them names a step.
 
-1. Write its screen in `web/src/routes/setup/<step>-step.tsx`, from its approved mockup: what Jess says (`<Say>`), the card, then `<StepEnd go="…" />`, inside a `<form>`. The wizard gives the count, Skip and Back around it. Its form sends with `useStepSubmit(send, refusal)` (`web/src/routes/setup/step.ts`): `send` writes through the API, as every write does, then the wizard goes on; throwing a `StepRefused` stays, saying why. The screen shows what is there already, so going through it again changes it and never creates it twice.
+1. Write its screen in `web/src/routes/setup/<step>-step.tsx`, from its approved mockup: what Jess says (`<Say>`), the card, then `<StepEnd go="…" />`, inside a `<form>`. What has forms of its own, such as the windows editor, goes beside that form, never in it. The wizard gives the count, Skip and Back around it. Its form sends with `useStepSubmit(send, refusal)` (`web/src/routes/setup/step.ts`): `send` writes through the API, as every write does, then the wizard goes on; throwing a `StepRefused` stays, saying why. The screen shows what is there already, so going through it again changes it and never creates it twice.
 2. Add a `SetupStep` to `SETUP_STEPS`:
 
 | Field | What it is |
@@ -94,7 +94,7 @@ The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/rou
 | `id` | Stable, never renamed: Jess stores it with what you skipped, and the step's address is `/setup/<id>` |
 | `order` | Its place, in the order of §4b: the comment of `SetupStep` gives each step's |
 | `title` | Its name in Settings, You |
-| `done` | How it knows it is done, read from what it sets up: `doneWhen(query, (data) => …)`, with a `liveQuery`, so every device agrees |
+| `done` | How it knows it is done, read from what it sets up: `doneWhen(query, (data) => …)`, with a `liveQuery`, so every device agrees. When its data is there from the start, as your windows are, the step's button sends `POST /api/onboarding/confirm` and `done` reads that mark from `onboardingQuery` (`progress.ts`) |
 | `skip` | `{}` for Skip for now, `{ label, note }` for other words and a note beside it, `false` when it can't be skipped |
 | `screen` | The step's component |
 | `news` | The question and line of its Inbox card, for someone who finished before the release that adds it; `false` for a step whose card Jess raises itself |
@@ -140,7 +140,7 @@ Every change writes `change_sets` too, so a query on Activity says `["change_set
 
 ## Formats
 
-The formatter, `web/src/lib/format.ts`, is the only code that writes a date, time or amount (D49): ESLint refuses `Intl` and `toLocale…String` anywhere else. In a screen, `useFormat()` (`web/src/shell/format.tsx`) gives it in the browser's language, or `en-<region>` with the region override: `format.time(at)`, `format.day(at)` (Today, Yesterday, the weekday, `Tue 22/12`, `14/01/27`), `format.when(at)`, `format.ago(at)`, `format.amount(value, "EUR")`, `format.size(bytes)` (`1.2 GB`, 1000 at a time), `format.distance(meters)` (`400 m`, `1.4 km`), `format.firstDayOfWeek()`. For a calendar: `format.longDay(at)` (`Tuesday 22/12`), `format.columnDay(day)` (a column's head), `format.hour(9)` (`09:00`, or `9 AM`), and `format.clock(at)`, the hours a clock shows then (9.5 at 09:30), which places an event and is never shown. The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
+The formatter, `web/src/lib/format.ts`, is the only code that writes a date, time or amount (D49): ESLint refuses `Intl` and `toLocale…String` anywhere else. In a screen, `useFormat()` (`web/src/shell/format.tsx`) gives it in the browser's language, or `en-<region>` with the region override: `format.time(at)`, `format.day(at)` (Today, Yesterday, the weekday, `Tue 22/12`, `14/01/27`), `format.when(at)`, `format.ago(at)`, `format.amount(value, "EUR")`, `format.size(bytes)` (`1.2 GB`, 1000 at a time), `format.distance(meters)` (`400 m`, `1.4 km`), `format.firstDayOfWeek()`. For a calendar: `format.longDay(at)` (`Tuesday 22/12`), `format.columnDay(day)` (a column's head), `format.hour(9)` (`09:00`, or `9 AM`), `format.timeOfDay(570)` (`09:30`, from minutes since midnight), `format.weekdayName(0, "short")` (`Mon`), and `format.clock(at)`, the hours a clock shows then (9.5 at 09:30), which places an event and is never shown. The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
 
 ## The undo line and the space switcher
 

@@ -18,6 +18,27 @@ export function timeZones(): string[] {
   return Intl.supportedValuesOf("timeZone");
 }
 
+/** What the clocks of a zone show then, as if it were UTC, in minutes. */
+function clockMinutes(zone: string, at: Date): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(at);
+  const part = (type: string) => Number(parts.find((each) => each.type === type)?.value);
+  const [year, month, day] = [part("year"), part("month"), part("day")];
+  return Date.UTC(year, month - 1, day, part("hour"), part("minute")) / 60_000;
+}
+
+/** How many minutes the clocks of `zone` are ahead of those of `other` then; fewer than none when they are behind. */
+export function minutesAhead(zone: string, other: string, at: Date = new Date()): number {
+  return clockMinutes(zone, at) - clockMinutes(other, at);
+}
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -137,6 +158,22 @@ export class Formatter {
       hour: twelve ? "numeric" : "2-digit",
       ...(!twelve && { minute: "2-digit" }),
     }).format(new Date(Date.UTC(2026, 0, 1, hour)));
+  }
+
+  /** A time of day given in minutes since midnight, whatever the date: 09:30, or 9:30 AM. */
+  timeOfDay(minutes: number): string {
+    return new Intl.DateTimeFormat(this.locale, {
+      timeZone: "UTC",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(Date.UTC(2026, 0, 1, 0, minutes)));
+  }
+
+  /** A day of the week, 0 being Monday: Mon, or Monday. */
+  weekdayName(day: number, width: "short" | "long"): string {
+    // 5 January 2026 is a Monday
+    const at = new Date(Date.UTC(2026, 0, 5 + day));
+    return new Intl.DateTimeFormat(this.locale, { timeZone: "UTC", weekday: width }).format(at);
   }
 
   /** What the clock shows then, in hours since midnight: 9.5 at 09:30, whatever the day lasted so far. */

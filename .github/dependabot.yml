@@ -25,7 +25,7 @@ updates:
     directory: "/jess"
     schedule:
       interval: "weekly"
-    # Python stays on 3.14 (D90). Remove once a stable OR-Tools has 3.15 wheels for amd64 and arm64
+    # Python stays on 3.14 (D91). Remove once a stable OR-Tools has 3.15 wheels for amd64 and arm64
     ignore:
       - dependency-name: "python"
         versions: [">=3.15"]

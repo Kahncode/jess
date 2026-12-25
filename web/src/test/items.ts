@@ -186,6 +186,8 @@ export class FakeItems {
     }
     if (method === "GET" && action === "reminders")
       return Response.json(this.times.remindersOf(id));
+    // When it can happen: a test that shows it answers it itself
+    if (action === "can-happen") return new Response(null, { status: 404 });
     if (path === "/api/items") return this.create(sent.body as Partial<Stored>);
     if (method === "GET") {
       const stored = this.items.get(id);

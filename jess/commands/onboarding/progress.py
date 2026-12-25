@@ -1,9 +1,10 @@
 """
 The onboarding's progress: what you did with each step, and when you first finished.
 
-Whether a step is done is read from what it sets up (the app's `useDone`), never stored. What is stored is what the
-data can't tell: a step you skipped, which Settings, You lists until it is done; that you finished once; and the steps
-and features you met, so a release that adds one raises a card only for what you never saw.
+Whether a step is done is read from what it sets up (the app's `useStepsDone`), not stored. What is stored is what the
+data can't tell: a step you skipped, which Settings, You lists until it is done; one you confirmed though what it sets
+up was there already, such as your windows; that you finished once; and the steps and features you met, so a release that
+adds one raises a card only for what you never saw.
 """
 
 import uuid
@@ -28,6 +29,8 @@ class MarkState(StrEnum):
     # It was there when you finished, or you opened it from its card
     MET = "met"
     SKIPPED = "skipped"
+    # You confirmed what was there already, which no data tells
+    CONFIRMED = "confirmed"
 
 
 class OnboardingView(BaseModel):
@@ -72,6 +75,21 @@ class SkipStep(Command[OnboardingView]):
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:  # noqa: ARG003
         return cls(key="you")
+
+
+class ConfirmStep(Command[OnboardingView]):
+    """Pass a step that shows what Jess starts from, changed or not: it is done."""
+
+    command = "onboarding.confirm"
+    key: StepKey
+
+    async def apply(self, session: AsyncSession) -> Done[OnboardingView]:
+        await mark(session, self.key, MarkState.CONFIRMED, replace=True)
+        return Done("Set up a step. You can change it in Settings.", await read_onboarding(session))
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:  # noqa: ARG003
+        return cls(key="windows")
 
 
 class MeetStep(Command[OnboardingView]):

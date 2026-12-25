@@ -8,7 +8,9 @@ import { CalendarStep } from "@/routes/setup/calendar-step";
 import { HelpStep } from "@/routes/setup/help-step";
 import { KitStep } from "@/routes/setup/kit-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
+import { onboardingQuery } from "@/routes/setup/progress";
 import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
+import { WindowsStep } from "@/routes/setup/windows-step";
 import { connectionsQuery, isConnected } from "@/routes/connect/data";
 import { backupsQuery } from "@/routes/settings/backups-data";
 import { kitQuery } from "@/routes/settings/recovery-kit";
@@ -67,6 +69,17 @@ export const SETUP_STEPS: SetupStep[] = [
       title: "Connect your calendars?",
       line: "I plan around what is already there. About 5 minutes.",
     },
+  },
+  {
+    id: "windows",
+    order: 60,
+    title: "Your windows",
+    // There from the start, so only you can say they fit
+    done: doneWhen(onboardingQuery, (progress) => progress.marks.windows === "confirmed"),
+    skip: {},
+    screen: WindowsStep,
+    news: { title: "When do you do what?", line: "Your work, deep work and personal hours." },
+    wide: true,
   },
   {
     id: "backups",

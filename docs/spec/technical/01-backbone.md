@@ -147,7 +147,7 @@ Granted per run, checked three times:
 - Chat is down from the snapshot until the pause is lifted; the app shows "updating, back shortly".
 
 ### 1.11 Stack
-- **Backend:** Python (3.14 for now, D90), FastAPI, Postgres, procrastinate (Postgres job queue), SQLAlchemy 2 + Alembic, Pydantic v2, uv, ruff, pytest. Built from the owner's updated FastAPI template (see Bootstrap). Conventions: the [backend guide](../../guides/backend.md).
+- **Backend:** Python (3.14 for now, D91), FastAPI, Postgres, procrastinate (Postgres job queue), SQLAlchemy 2 + Alembic, Pydantic v2, uv, ruff, pytest. Built from the owner's updated FastAPI template (see Bootstrap). Conventions: the [backend guide](../../guides/backend.md).
 - **Front end:** React + Vite PWA, desktop first, installable on the phone, Web Push. No Expo, no app stores. Known limit: iOS push only once added to the home screen. Details in §1.16. TypeScript, pnpm, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library; dialogs and menus use the browser's own `<dialog>` and popover (D51). The API serves the built app from the same image; in development, Vite serves it and proxies the API.
 - **AI:** Pydantic AI (v2) as the agent library under Jess's own harness; OpenRouter for models by default, through `secrets` (§4).
 - **Solver:** Google OR-Tools CP-SAT (§3.6).
