@@ -12,9 +12,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 
 from jess.commands import Command
+from jess.commands.calendars.polling import poll_account
 from jess.commands.calendars.settling import settle
 from jess.commands.planning.following import follow_google
 from jess.commands.planning.freeing import delete_events_of
+from jess.commands.planning.keeping import keep_plan
 from jess.commands.planning.replanning import plan
 from jess.commands.planning.runs import PlanRunView, read_run
 from jess.commands.planning.starting import start_replan
@@ -25,6 +27,7 @@ from jess.jobs import Work
 from jess.settings import JessSettings
 from tests.calendar_copy import NOW
 from tests.calendar_desk import Desk, calendar_desk
+from tests.conftest import write_headers
 from tests.fake_calendar import ME, event
 from tests.items import item, run, space
 
@@ -79,6 +82,39 @@ class PlanningDesk:
             ended = await read_run(session, run_id)
         assert ended is not None
         return ended
+
+    async def keep(self, *, daily: bool = False) -> bool:
+        """The job between two replans, or the daily check."""
+        return await keep_plan(self.work, self.client, lambda: self.now, daily=daily)
+
+    async def cards(self) -> list[dict[str, Any]]:
+        """The Inbox's cards about the plan."""
+        inbox = (await self.api.api.get("/api/decisions")).json()
+        every = [*inbox["today"], *inbox["this_week"], *inbox["no_rush"]]
+        return [each for each in every if each["kind"].startswith("plan.")]
+
+    async def answer(self, card: dict[str, Any], option: str) -> Any:  # noqa: ANN401
+        body = {"version": card["version"], "answer": {"template": "choose", "option": option}}
+        return await self.api.write(f"/api/decisions/{card['id']}/answer", body)
+
+    async def change(self, title: str, **fields: Any) -> None:  # noqa: ANN401
+        """An item's fields, changed in the app."""
+        path = f"/api/items/{self.ids[title]}"
+        changed = await self.api.api.patch(path, headers=write_headers(), json=fields)
+        assert changed.status_code == 200, changed.text
+
+    async def queued(self) -> int:
+        """How many jobs that keep the plan up wait, which this takes away."""
+        async with self.work.transaction() as session:
+            gone = text("DELETE FROM procrastinate_jobs WHERE task_name = 'plan.keep_up' RETURNING id")
+            return len((await session.execute(gone)).all())
+
+    async def poll(self) -> int:
+        """An account's sync, as the worker does it: how many jobs it queued to keep the plan up."""
+        await self.queued()
+        async with self.work.transaction() as session:
+            await poll_account(session, self.client, self.desk.copy.account, self.now)
+        return await self.queued()
 
     async def blocks(self) -> dict[str, tuple[datetime, datetime, bool]]:
         """Each planned task's block, and whether it is pinned. For tasks that have one block."""

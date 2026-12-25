@@ -89,7 +89,7 @@ class PlannedBlock(Base):
     # The event written for it, by Google's ids: they outlive the account's connection
     google_calendar_id: Mapped[str | None] = mapped_column(Text)
     google_event_id: Mapped[str | None] = mapped_column(Text)
-    # The run of `plan_runs` that last placed it
+    # The run of `plan_runs` that last placed it; None when it was placed between two replans
     solver_run_id: Mapped[UUID | None] = mapped_column(Uuid)
     # You moved it, in Jess or in Google: a replan leaves it there (D84)
     pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())
@@ -162,6 +162,37 @@ class PlanRun(Base):
     refusal: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
+
+
+class NewTask(Base):
+    """
+    An item the planner hasn't looked at yet: it takes free time by itself once it is ready to plan (features §7).
+
+    It leaves with the first plan that knows its length, or once it was looked at by itself, whatever came of it.
+    """
+
+    __tablename__ = "new_tasks"
+
+    item_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class SeenConflict(Base):
+    """
+    A block on something else in your calendar that Jess dealt with, once: moved, asked about or told.
+
+    `key` is the block and both times, so undoing a move doesn't have it made again.
+    """
+
+    __tablename__ = "seen_conflicts"
+    __table_args__ = (Index("uq_seen_conflicts_user_id_key", "user_id", "key", unique=True),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    key: Mapped[str] = mapped_column(Text)
+    # When the block is over: it says nothing any more
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class WeekObjective(Base):

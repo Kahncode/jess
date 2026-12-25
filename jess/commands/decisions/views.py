@@ -51,6 +51,17 @@ class DecisionView(BaseModel):
     beside: Beside | None = None
 
 
+class Answered(BaseModel):
+    """
+    The card as the answer left it, and the line that says what happened, which Undo goes with.
+
+    Still open when the answer came too late: it then shows what can be answered now.
+    """
+
+    card: DecisionView
+    summary: str
+
+
 class Inbox(BaseModel):
     """The open cards by when they are needed, in the user's home time zone; the soonest first."""
 

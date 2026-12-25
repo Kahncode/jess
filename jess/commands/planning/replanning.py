@@ -21,28 +21,35 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.busy import BusyRefused, busy_time
 from jess.commands.calendars.jess_calendar import jess_calendar
-from jess.commands.calendars.syncing import UnreadCalendar
 from jess.commands.calendars.writes import CalendarWriteFailedError, Reason, WritableCalendar
 from jess.commands.calendars.writing import hold_syncs, write_events
 from jess.commands.layer import Actor, execute, record_failure
-from jess.commands.planning.blocks import delete_events, place_events
+from jess.commands.planning.answering import offer_again
+from jess.commands.planning.arriving import looked_at
+from jess.commands.planning.cards import follow_replan
 from jess.commands.planning.feasibility import changed_flags, due_at_risk
-from jess.commands.planning.following import follow_google
-from jess.commands.planning.gathering import LOOK_AHEAD, Focus, Gathered, Horizon, gather
+from jess.commands.planning.fresh import refresh
+from jess.commands.planning.gathering import LOOK_AHEAD, Focus, Gathered, gather
+from jess.commands.planning.keeping import keep_up
+from jess.commands.planning.offers import due_soon, from_result
 from jess.commands.planning.placing import place_there
 from jess.commands.planning.reporting import changed_in_google, result_of
 from jess.commands.planning.result import PlanResult, Refusal, RefusedError, WhyRefused
 from jess.commands.planning.runs import PlanRunKind, PlanRunView, end_run, is_running, read_run
-from jess.commands.planning.writing import AllowedException, Changes, PlanOutdatedError, changes_of, command_for
+from jess.commands.planning.writing import (
+    AllowedException,
+    Changes,
+    PlanOutdatedError,
+    changes_of,
+    command_for,
+    events_of,
+)
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.series.engine import NoTimeZoneError
 from jess.db.item_models import Item
 from jess.db.pause import JessIsUpdatingError
-from jess.jobs import Work, long_job
-from jess.providers.events import Period
-from jess.providers.problems import ProviderError
+from jess.jobs import Work, defer, long_job
 from jess.settings import get_settings
 from jess.solver import Plan, solve
 from shared.core.logging import get_logger
@@ -95,6 +102,9 @@ async def plan(work: Work, client: SecretsClient, run_id: UUID, clock: Callable[
     else:
         return
     await _refuse(work, run, refusal)
+    if refusal.why is WhyRefused.NO_LONGER_FREE and run.item_id is not None:
+        async with work.transaction() as session:
+            await offer_again(session, run.item_id, await gather(session, clock()))
 
 
 async def _refuse(work: Work, run: PlanRunView, refusal: Refusal) -> None:
@@ -128,7 +138,7 @@ class _Planning:
     async def run(self) -> None:
         for _ in range(ATTEMPTS):
             now = self.clock()
-            await self._sync(now)
+            await refresh(self.work, self.client, now)
             gathered = await self._gather(now)
             plan = await asyncio.to_thread(self._solve, gathered)
             if await self._write(gathered, plan, now):
@@ -140,23 +150,7 @@ class _Planning:
             return solve(gathered.week)
         return place_there(gathered.week, self._focus.item_id, self.of.place_at)
 
-    async def _sync(self, now: datetime) -> None:
-        """What a transaction that waits for a provider wrote is told once it ends, so this is one of its own."""
-        async with self.work.transaction() as session:
-            starts_at = (await Horizon.read(session, now)).starts_at
-            busy = await busy_time(session, self.client, Period(starts_at=starts_at, ends_at=now + LOOK_AHEAD), now)
-        if isinstance(busy, BusyRefused):
-            raise RefusedError(Refusal(why=WhyRefused.CALENDAR_UNREAD, unread=busy.unread))
-
     async def _gather(self, now: datetime) -> Gathered:
-        async with self.work.transaction() as session:
-            calendar = await jess_calendar(session)
-            try:
-                await follow_google(session, self.client, now)
-            except ProviderError as error:
-                name = calendar.external_id if calendar else ""
-                unread = UnreadCalendar(account=name, problem=error.problem)
-                raise RefusedError(Refusal(why=WhyRefused.CALENDAR_UNREAD, unread=(unread,))) from error
         async with self.work.transaction() as session:
             return await gather(session, now, self._held, self._focus)
 
@@ -191,6 +185,13 @@ class _Planning:
         change_set_id = await self._write_blocks(session, calendar, gathered, changes, flags)
         result: PlanResult = result_of(gathered, plan, changes, in_google, late)
         await end_run(session, self.of.id, result=result, change_set_id=change_set_id)
+        if self._focus is None:
+            unplaced = [from_result(gathered, each, plan.blocks) for each in result.did_not_fit]
+            late_ids = {each.task_id for each in plan.blocks if each.late and due_soon(gathered, each.task_id)}
+            await follow_replan(session, [e for e in unplaced if e is not None], late_ids, gathered.week.now)
+            if late_ids:
+                await defer(session, keep_up, daily=True)
+            await looked_at(session, [each.id for each in gathered.week.tasks if each.minutes is not None])
 
     async def _due_dates(
         self, session: AsyncSession, gathered: Gathered, plan: Plan
@@ -214,13 +215,9 @@ class _Planning:
         if (focus := self._focus) is not None:
             until = gathered.week.period.ends_at
             exception = AllowedException(item_id=focus.item_id, rule_id=focus.rule_id, until=until)
-        places = [to for _, to, _ in changes.moved] + [to for to, _ in changes.added]
-        writes = await place_events(session, calendar, places)
-        gone = [each.event_id for each in changes.removed if each.event_id]
-        removed = await delete_events(session, calendar, gone)
-        events = {block_id: (calendar.external_id, write.event_id) for block_id, write in writes.items()}
+        sent, events = await events_of(session, calendar, changes)
         command = command_for(self.of.id, changes, events, flags, exception)
-        if sent := [*removed, *writes.values()]:
+        if sent:
             done = await write_events(session, self.client, sent, command, actor=Actor.JESS, now=self.clock())
         else:
             done = await execute(session, command, actor=Actor.JESS)

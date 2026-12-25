@@ -156,6 +156,9 @@ class CreateItem(Command[ItemView], NewItem):
             from jess.commands.reminders.rows import add_reminder  # noqa: PLC0415 - reminders read items
 
             await add_reminder(session, await get_item(session, item_id), self.wake)
+        from jess.commands.planning.arriving import note_new  # noqa: PLC0415 - planning uses the items' commands
+
+        await note_new(session, item_id)
         item = view(await get_item(session, item_id))
         return Done(f'Added "{self.title}"', item, space_id=space_id)
 

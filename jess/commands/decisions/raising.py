@@ -61,6 +61,7 @@ class _Card:
     item_id: UUID | None
     decide_by: datetime | None
     expires_at: datetime | None
+    about: dict[str, Any] | None = None
 
 
 async def _latest(session: AsyncSession, matter_key: str) -> Decision | None:
@@ -80,16 +81,16 @@ async def _latest(session: AsyncSession, matter_key: str) -> Decision | None:
 
 
 def _values(card: _Card) -> dict[str, Any]:
-    names = ("kind", "template", "payload", "action", "material", "item_id", "decide_by", "expires_at")
+    names = ("kind", "template", "payload", "action", "material", "item_id", "decide_by", "expires_at", "about")
     return {name: getattr(card, name) for name in names}
 
 
-async def raise_card(session: AsyncSession, card: _Card) -> Done[DecisionView | None]:
+async def raise_card(session: AsyncSession, card: _Card, *, again: bool = False) -> Done[DecisionView | None]:
     now = await database_now(session)
     latest = await _latest(session, card.matter_key)
     if latest is not None and is_due(latest, now):
         await expire(session, latest, now)
-    if latest is not None and latest.material == card.material:
+    if latest is not None and latest.material == card.material and not again:
         # Raised already with this material state: open, it stays as it is; closed, it stays closed
         view = card_view(latest, now) if latest.state == DecisionState.OPEN else None
         return Done("Raised already", view)
@@ -133,6 +134,10 @@ class RaiseDecision(Command[DecisionView | None]):
     item_id: UUID | None = None
     decide_by: AwareDatetime | None = None
     expires_at: AwareDatetime | None = None
+    # What its kind keeps with it, which `beside` and the answer read
+    about: dict[str, Any] | None = None
+    # Also when it was raised with this material already: an open card takes the new words, a closed one opens again
+    again: bool = False
 
     async def apply(self, session: AsyncSession) -> Done[DecisionView | None]:
         kind = get_kind(self.kind)
@@ -148,8 +153,9 @@ class RaiseDecision(Command[DecisionView | None]):
             self.item_id,
             self.decide_by,
             self.expires_at,
+            self.about,
         )
-        return await raise_card(session, card)
+        return await raise_card(session, card, again=self.again)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

@@ -631,7 +631,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer Decision */
+        /**
+         * Answer Decision
+         * @description An answer about the plan writes in your calendar too: 409 `calendar_unread` or `calendar_write_failed`.
+         */
         post: operations["answer_decision_api_decisions__decision_id__answer_post"];
         delete?: never;
         options?: never;
@@ -2561,6 +2564,8 @@ export interface components {
         /**
          * Answered
          * @description The card as the answer left it, and the line that says what happened, which Undo goes with.
+         *
+         *     Still open when the answer came too late: it then shows what can be answered now.
          */
         Answered: {
             card: components["schemas"]["DecisionView"];
@@ -2686,7 +2691,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"];
         /**
          * BlockView
          * @description Time planned for an item: at times, or on a day alone.
@@ -3200,6 +3205,13 @@ export interface components {
             /** Weekly Bytes */
             weekly_bytes: number;
         };
+        /** ComesAfter */
+        ComesAfter: {
+            /** Starts At */
+            starts_at: string | null;
+            /** Title */
+            title: string;
+        };
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"];
         /** ConditionView */
         ConditionView: {
@@ -3383,6 +3395,18 @@ export interface components {
              * @default []
              */
             ranges: components["schemas"]["HourRange"][];
+        };
+        /** DayLeft */
+        DayLeft: {
+            /** Away */
+            away: boolean;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Free Minutes */
+            free_minutes: number;
         };
         /** DaysPart */
         DaysPart: {
@@ -4699,6 +4723,20 @@ export interface components {
             /** Due Time */
             due_time?: string | null;
         };
+        /** MoveBeside */
+        MoveBeside: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Now Starts At */
+            now_starts_at: string | null;
+            /** Title */
+            title: string;
+            /** Was Starts At */
+            was_starts_at: string | null;
+        };
         /** MoveTo */
         MoveTo: {
             /**
@@ -4706,6 +4744,23 @@ export interface components {
              * Format: date-time
              */
             to: string;
+        };
+        /**
+         * MovesBeside
+         * @description Other times for what is planned: each thing that moves, and those that have nowhere else to go.
+         */
+        MovesBeside: {
+            /** Due */
+            due: string | null;
+            /** Item Id */
+            item_id: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "moves";
+            /** Moves */
+            moves: components["schemas"]["MoveBeside"][];
         };
         /** Name */
         Name: {
@@ -4817,6 +4872,39 @@ export interface components {
             line?: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * NoFitBeside
+         * @description A task that doesn't fit before its due date: the task, and what each day until then has left.
+         */
+        NoFitBeside: {
+            /** After */
+            after: components["schemas"]["ComesAfter"][];
+            /** Days */
+            days: components["schemas"]["DayLeft"][];
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /** Exception At */
+            exception_at: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "no_fit";
+            /** Minutes */
+            minutes: number;
+            /** Outside */
+            outside: string[];
+            /** Project */
+            project: string | null;
         };
         /**
          * NoGoRule
