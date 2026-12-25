@@ -48,7 +48,7 @@
     ...base(),
     'Car inspection': {
       kind: 'task', parent: 'Personal', state: ['soon', 'Late since Mon 14/12. Still needed'], owner: 'You', repeats: 'Every 2 years',
-      facts: [['Repeats', 'Every 2 years, from 14/12/24'], ['If missed', 'Still needed'], ['Takes', '1 h'], ['Where', 'Inspection centre, Rue Haute']],
+      facts: [['Repeats', 'Every 2 years, from 14/12/24'], ['If missed', 'Still needed'], ['Takes', '1 h'], ['Where', 'Inspection centre, Rue Haute <span class="small muted">Google Maps</span>']],
       times: [['Mon 14/12/26', 'Late. It stays until you do it', true], ['14/12/28', 'The next one, on its own date', true], ['14/12/24', 'Done on 20/12/24']],
       jess: { next: [['Today, 18:00', 'Remind you, with the centre\'s hours']] },
       log: [['You', 'Mon 14/12', 'Booked for Saturday, they had nothing sooner.']],

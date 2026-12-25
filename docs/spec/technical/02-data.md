@@ -26,7 +26,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `waiting_on` | who, what, nudge date. An item has an open one exactly while its status is waiting; `owner` is never changed by it |
 | `measures`, `measure_readings` | KPI, target, method; history of values |
 | `labels`, `item_labels` | life areas. A label is in use, suggested or declined; its name is unique per user, ignoring case |
-| `places` | where an item happens, pointed to by `place_id`: name, address, position when known, and where it came from (typed, home, a contact, Google) |
+| `places` | where an item happens, pointed to by `place_id`: where it came from (typed, home, a contact, Google) and its address; for a contact's, their name and their ID there; for Google's, only its ID and the words you typed to find it (D103). No position is stored |
 | `week_objectives` | the items chosen for a week: `item_id`, `week` (§3.5) |
 | `blocks` | planned slots: `item_id`, start/end or date only, kind (work / joint), Google calendar and event ids, solver run that placed it, whether you pinned it (§3.6) |
 | `travel_blocks` | the way to an event or a planned block, or back: when and by which mode, or why there is no time for it, its event in the main calendar, whether you moved or deleted that (§3.7, D92) |

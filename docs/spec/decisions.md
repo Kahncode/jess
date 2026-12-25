@@ -463,10 +463,10 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 
 ## Places from Google Maps (25/12/26)
 
-**D103. Places picked from Google Maps are kept as they are until before 1.0.** (25/12/26) A place you pick keeps its name, address, position and Google's ID, with no expiry. Before 1.0 it follows Google's terms ([plan](../plan/00-implementation-plan.md), Before 1.0).
-*Why:* the terms ([general](https://cloud.google.com/maps-platform/terms), 3.2.3; [service specific](https://cloud.google.com/maps-platform/terms/maps-service-terms), Places API; read on 25/12/26) let a place's ID be kept for good and its position for 30 days, and don't let names and addresses be saved. Each user has their own key, so what a breach risks is that user's key. Until others install Jess, that is the owner alone, who accepts it.
-*Rejected:* only making positions expire now, which leaves the names and addresses.
-*Became:* [plan, Before 1.0].
+**D103. A place from Google Maps is kept as its ID and your words, nothing else of Google's.** (25/12/26) Jess stores the place's ID and what you typed to find it. The name and address are asked of Google by that ID when they are shown, and the position when a trip is worked out. The answers stay in memory for ten minutes, as travel times do (D89), and are never stored, home's position included. When Google doesn't answer or no longer knows the ID, Jess shows your words.
+*Why:* Google's terms ([general](https://cloud.google.com/maps-platform/terms), 3.2.3; [service specific](https://cloud.google.com/maps-platform/terms/maps-service-terms), Places API; the [EEA's](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms), 15.4) let an ID be kept for good and a position for 30 days, and don't let names and addresses be saved. The EEA's [permitted uses](https://cloud.google.com/terms/maps-platform/eea-places-api-permitted-uses) include associating tasks with named places. Read on 25/12/26. As for D89, the ten minutes in memory aren't expressly allowed: they are there so that one screen or one replan doesn't ask twice. The ID is also right for longer: an event months away gets the address the place has then.
+*Rejected:* keeping all of it, which breaks the terms on the user's own key; keeping positions for 30 days, which is allowed but needs a clean-up job and saves few requests; asking you to name each place, one question more.
+*Became:* [tech §2.2, §3.7, §5.1].
 
 ---
 

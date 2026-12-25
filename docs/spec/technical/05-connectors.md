@@ -29,7 +29,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 - **Which account it is:** Jess also asks for the account's id (`openid`), which gives no name, address or data. It never changes, unlike the address, so a connection is tied to it.
 - Setup is a guide (§5.6), once per account, and ends with test calls. A Google API that isn't switched on in the project (`SERVICE_DISABLED`) is told apart from a refusal, with a link that opens the right page in the right project.
 
-**Maps key:** places and routes need an API key of the user's own, from a Google project with billing turned on. It is optional, kept in the vault, and usable only for the Maps hosts. Without it, an address is kept as typed and no travel time is worked out.
+**Maps key:** places and routes need an API key of the user's own, from a Google project with billing turned on. It is optional, kept in the vault, and usable only for the Maps hosts. Without it, an address is kept as typed and no travel time is worked out. Of a place picked from Google Maps, only its ID and your words are stored; its name and address are asked again when they are shown, and "Google Maps" is written beside them, as its terms ask (D103).
 
 **A sign-in that ends deletes nothing.** The connection is marked broken, its mirrored events stay as last read, and planning stops (§2.3). Signing in again continues from the saved sync token, or from a full read compared with the mirror if Google refuses the token. Signing in with another account than the connection's is refused.
 
