@@ -116,8 +116,10 @@ name = "the solver is a pure function: it takes and returns its own types, and r
 type = "forbidden"
 source_modules = ["jess.solver"]
 forbidden_modules = [
-    "jess.__main__", "jess.access", "jess.api", "jess.commands", "jess.db", "jess.jobs", "jess.migrations",
-    "jess.providers", "jess.settings", "jess.worker", "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
+    "jess.__main__", "jess.access", "jess.api", "jess.assistant", "jess.commands", "jess.data_command", "jess.data_repo",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.providers", "jess.settings",
+    "jess.theme", "jess.theme_json", "jess.worker",
+    "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
 
 [[tool.importlinter.contracts]]
