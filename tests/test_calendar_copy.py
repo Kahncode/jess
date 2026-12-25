@@ -10,8 +10,11 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from sqlalchemy import select
 
 from jess.commands.calendars.polling import poll_account, queue_due
+from jess.commands.calendars.syncing import wait_for_syncs
+from jess.db.connection_models import ConnectionRead
 from jess.db.database import Database
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
@@ -202,6 +205,22 @@ async def test_one_calendar_or_account_that_fails_leaves_the_others_and_waits_as
     async with database.transaction(user_id=user_id) as session:
         assert await queue_due(session, later + timedelta(minutes=10)) == [copy.account]
     assert await copy.sync(later + timedelta(minutes=10)) == []
+
+
+async def test_a_read_skipped_while_the_account_is_written_to_stays_due(
+    copy: Copy, database: Database, user_id: UUID
+) -> None:
+    copy.jess.google.writes.events.put(ME, event("Dentist", "2027-01-04", "2027-01-05"))
+    now = datetime.now(UTC) + timedelta(seconds=1)
+    async with database.transaction(user_id=user_id) as session:
+        assert await queue_due(session, now) == [copy.account]
+    async with database.transaction(user_id=user_id) as writing:
+        await wait_for_syncs(writing, [copy.account])
+        async with database.transaction(user_id=user_id) as session:
+            await poll_account(session, copy.jess.secrets, copy.account, now)
+    assert await copy.titles() == []
+    async with database.transaction(user_id=user_id) as session:
+        assert (await session.execute(select(ConnectionRead.next_read_at))).scalar_one() == now
 
 
 async def test_the_worker_runs_the_queued_syncs_and_backs_off_while_the_vault_is_away(
