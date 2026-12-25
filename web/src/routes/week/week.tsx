@@ -1,90 +1,20 @@
 // The Week (features §19b, plan-week.js): your events from every account and the blocks planned around them. On a
-// computer, seven days beside what is open; on a phone, one day, and what you open over it.
+// computer, seven days beside what is open; on a phone, one day, and what you open over it. Its other tab is the
+// week's objectives (objectives/).
 
-import { type ReactNode, type TouchEvent, useEffect, useRef } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
 import { Day, Week } from "@/components/week";
 import { useFormat } from "@/shell/format";
-import { useShortcutKey } from "@/shell/shortcut-registry";
 import { Details, DETAILS_ID } from "./details";
 import { weekProps } from "./draw";
 import { Notices } from "./notices";
+import { ObjectivesScreen } from "./objectives/screen";
+import { Moves, Swiped, Tabs, TitleBar } from "./parts";
 import type { WeekSearch } from "./search";
 import { useWeek, type WeekState } from "./use-week";
-import { dayName, weekName } from "./words";
-
-/** Before, Today and after, each with its key. */
-function Moves({ week, step }: { week: WeekState; step: "Week" | "Day" }) {
-  const keys = {
-    previous: useShortcutKey("previous"),
-    today: useShortcutKey("today"),
-    next: useShortcutKey("next"),
-  };
-  return (
-    <span className="flex gap-2">
-      <Button
-        small
-        square
-        aria-label={`${step} before`}
-        aria-keyshortcuts={keys.previous}
-        onClick={week.previous}
-      >
-        <Icon name="left" />
-      </Button>
-      <Button small aria-keyshortcuts={keys.today} onClick={week.toToday}>
-        Today
-      </Button>
-      <Button
-        small
-        square
-        aria-label={`${step} after`}
-        aria-keyshortcuts={keys.next}
-        onClick={week.next}
-      >
-        <Icon name="right" />
-      </Button>
-    </span>
-  );
-}
-
-// A swipe goes this far, in pixels, and more across than down
-const SWIPE = 60;
-
-/** Swiping left goes on, right goes back, as on the paper. */
-function Swiped({
-  week,
-  className,
-  children,
-}: {
-  week: WeekState;
-  className: string;
-  children: ReactNode;
-}) {
-  const from = useRef<{ x: number; y: number } | null>(null);
-  const start = (event: TouchEvent) => {
-    const touch = event.touches[0];
-    from.current =
-      touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
-  };
-  const end = (event: TouchEvent) => {
-    const touch = event.changedTouches[0];
-    const began = from.current;
-    from.current = null;
-    if (!touch || !began) return;
-    const across = touch.clientX - began.x;
-    if (Math.abs(across) < SWIPE || Math.abs(across) < 2 * Math.abs(touch.clientY - began.y))
-      return;
-    if (across < 0) week.next();
-    else week.previous();
-  };
-  return (
-    <div className={className} onTouchStart={start} onTouchEnd={end}>
-      {children}
-    </div>
-  );
-}
+import { dayName } from "./words";
 
 function useCalendar(week: WeekState) {
   const format = useFormat();
@@ -98,22 +28,11 @@ function useCalendar(week: WeekState) {
 }
 
 function Computer({ week }: { week: WeekState }) {
-  const format = useFormat();
   const calendar = useCalendar(week);
-  const [first = week.day] = week.week;
-  const last = week.week.at(-1) ?? first;
-  const thisWeek = week.weekOfToday;
-  const date = (day: string) => format.date(`${day}T12:00:00`);
   return (
     <div className="p-split calendar">
-      <Swiped week={week} className="p-scroller">
-        <div className="p-titlebar">
-          <h1 aria-live="polite">{weekName(format, first, thisWeek)}</h1>
-          <p className="small muted num grow">
-            {date(first)} to {date(last)}
-          </p>
-          <Moves week={week} step="Week" />
-        </div>
+      <Swiped moves={week} className="p-scroller">
+        <TitleBar shown={week} tab="calendar" moves={week} />
         <Week {...calendar} />
       </Swiped>
       <div className="p-scroller p-pane" role="region" aria-label="Details">
@@ -190,7 +109,8 @@ function Phone({ week }: { week: WeekState }) {
   const calendar = useCalendar(week);
   const at = `${week.day}T12:00:00`;
   return (
-    <Swiped week={week} className="p-phone-day">
+    <Swiped moves={week} className="p-phone-day">
+      <Tabs shown={week} tab="calendar" />
       <Strip week={week} />
       <Notices week={week} />
       <div className="p-titlebar">
@@ -201,7 +121,7 @@ function Phone({ week }: { week: WeekState }) {
             {week.day === week.today && ", today"}
           </p>
         </div>
-        <Moves week={week} step="Day" />
+        <Moves moves={week} step="Day" keys />
       </div>
       <Day {...calendar} />
       {week.opened && (
@@ -218,7 +138,15 @@ function Phone({ week }: { week: WeekState }) {
   );
 }
 
-export function WeekScreen({ search }: { search: WeekSearch }) {
+function CalendarScreen({ search }: { search: WeekSearch }) {
   const week = useWeek(search);
   return week.phone ? <Phone week={week} /> : <Computer week={week} />;
+}
+
+export function WeekScreen({ search }: { search: WeekSearch }) {
+  return search.tab === "objectives" ? (
+    <ObjectivesScreen search={search} />
+  ) : (
+    <CalendarScreen search={search} />
+  );
 }

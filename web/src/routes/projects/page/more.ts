@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 
+import type { ThisWeek } from "@/routes/week/objectives/this-week";
 import type { Detail } from "../data";
 import type { IconName } from "@/components/actions";
 import type { Choice, Entry } from "../menu";
@@ -62,6 +63,20 @@ const choice = (key: string, label: string, icon: IconName, onChoose: () => void
   icon,
   onChoose,
 });
+
+/** An objective for this week, or not one any more. */
+function weekEntry(item: Detail, more: More, week: ThisWeek): Choice | false {
+  if (!OPEN.includes(item.status) || (item.preset !== "task" && item.preset !== "project"))
+    return false;
+  const { chosen, choose, remove } = week;
+  return chosen
+    ? choice("not-this-week", "Not this week", "clock", () => {
+        more.run(remove);
+      })
+    : choice("this-week", "Do it this week", "cal", () => {
+        more.run(choose);
+      });
+}
 
 /** Finishing, opening again, waiting, setting aside: what changes where it is in its life. */
 function lifeEntries(
@@ -149,7 +164,7 @@ function placeEntries(item: Detail, more: More): (Choice | false)[] {
 }
 
 /** What the menu offers for this item, as it is now. */
-export function moreEntries(item: Detail, more: More, finish: Finish): Entry[] {
+export function moreEntries(item: Detail, more: More, finish: Finish, week: ThisWeek): Entry[] {
   const { run } = more;
   if (item.status === "dropped")
     return [
@@ -161,6 +176,7 @@ export function moreEntries(item: Detail, more: More, finish: Finish): Entry[] {
   const entries: (Entry | false)[] = [
     ...life.head,
     ...timeEntries(item, more),
+    weekEntry(item, more, week),
     ...placeEntries(item, more),
     ...life.tail,
     "line",

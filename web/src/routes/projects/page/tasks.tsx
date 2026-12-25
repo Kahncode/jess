@@ -32,7 +32,15 @@ export function ProgressPart({ item }: { item: Detail }) {
   );
 }
 
-function AddUnder({ item, label, onClose }: { item: Detail; label: string; onClose: () => void }) {
+export function AddUnder({
+  item,
+  label,
+  onClose,
+}: {
+  item: Detail;
+  label: string;
+  onClose: () => void;
+}) {
   const writes = useItemWrites();
   const [name, setName] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
@@ -71,22 +79,27 @@ function AddUnder({ item, label, onClose }: { item: Detail; label: string; onClo
   );
 }
 
-function Child({
+export function Child({
   child,
   finish,
   onOpen,
+  when,
 }: {
   child: Item;
+  /** At its end, in place of its due day or its state. */
+  when?: string | undefined;
   finish: Finish;
   onOpen: (id: string) => void;
 }) {
   const format = useFormat();
   const done = child.status === "done";
-  const right = child.due
-    ? dueDay(format, child.due)
-    : OPEN.includes(child.status)
-      ? ""
-      : statusWord(child.status);
+  const right =
+    when ??
+    (child.due
+      ? dueDay(format, child.due)
+      : OPEN.includes(child.status)
+        ? ""
+        : statusWord(child.status));
   return (
     <div className="item p-small" data-state={done ? "done" : "open"}>
       <button

@@ -154,11 +154,17 @@ export class FakeItems {
     stored.body_revision_id = `rev-${String(++this.made)}`;
   }
 
-  private create(body: Partial<Stored>): Response {
+  /** An item added, by any route that makes one. */
+  make(body: Partial<Pick<Stored, "title" | "parent_id">> & { space_id?: string | null }): Stored {
     const id = `new-${String(++this.made)}`;
     const parent = body.parent_id ? this.items.get(body.parent_id) : undefined;
     const made = item(id, { ...body, space_id: parent?.space_id ?? body.space_id ?? "work" });
     this.items.set(id, made);
+    return made;
+  }
+
+  private create(body: Partial<Stored>): Response {
+    const made = this.make(body);
     return this.written(made, `Added "${made.title}"`);
   }
 

@@ -1,6 +1,8 @@
-// What a Week address holds: the day it shows, or the week around it, and the event or block open.
+// What a Week address holds: its tab, the day it shows, or the week around it, and the event, block or objective open.
 
 export interface WeekSearch {
+  /** Left out: the calendar. */
+  tab?: "objectives" | undefined;
   /** YYYY-MM-DD. Left out: today, also once tomorrow comes. */
   day?: string | undefined;
   open?: string | undefined;
@@ -17,5 +19,6 @@ function dayOf(value: unknown): string | undefined {
 export function parseSearch(raw: Record<string, unknown>): WeekSearch {
   const day = dayOf(raw.day);
   const open = typeof raw.open === "string" && raw.open.length <= 100 ? raw.open : undefined;
-  return { ...(day && { day }), ...(open && { open }) };
+  const tab = raw.tab === "objectives" ? raw.tab : undefined;
+  return { ...(tab && { tab }), ...(day && { day }), ...(open && { open }) };
 }
