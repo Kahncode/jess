@@ -131,6 +131,23 @@ class UnreadableAnswerError(ModelCallError):
         super().__init__("The model's answer makes no sense")
 
 
+class InvalidOutputError(ModelCallError):
+    """What it wrote doesn't hold, and again when asked once more (tech §4.2)."""
+
+    code = "invalid_output"
+    again = True
+
+    def __init__(self) -> None:
+        super().__init__("The model's answer isn't one I can use, twice in a row")
+
+
+class TooManyStepsError(ModelCallError):
+    code = "too_many_steps"
+
+    def __init__(self) -> None:
+        super().__init__("This took more steps than I allow myself")
+
+
 _BY_STATUS: dict[int, type[ModelCallError]] = {
     HTTPStatus.UNAUTHORIZED: ModelKeyRefusedError,
     HTTPStatus.PAYMENT_REQUIRED: NoCreditError,

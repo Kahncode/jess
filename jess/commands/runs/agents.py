@@ -11,10 +11,11 @@ from typing import Any
 from uuid import UUID
 
 from procrastinate.tasks import Task
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.runs.leases import HeldRun, NewRun, finish, hold, open_run
+from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.secrets.client import SecretsClient
 from jess.db.fencing import RunStoppedError
@@ -24,7 +25,7 @@ from jess.jobs import AGENTS, Priority, Work, defer_run, long_job
 from jess.settings import get_settings
 from shared.core.logging import get_logger
 
-type AgentFunction = Callable[[HeldRun], Awaitable[Outcome]]
+type AgentFunction = Callable[[HeldRun], Awaitable[Outcome | Parked]]
 _PRIORITIES = {
     "chat": Priority.CHAT,
     "wake": Priority.ROUTINE,
@@ -42,7 +43,12 @@ def agent_job(*, name: str) -> Callable[[AgentFunction], Task[Any, Any, ...]]:
             client = SecretsClient(get_settings().secrets)
             try:
                 async with hold(work, client, UUID(run_id)) as held:
-                    await finish(held, await _outcome(function, held))
+                    ended = await _outcome(function, held)
+                    if isinstance(ended, Parked):
+                        # Ends here, so it holds no worker: your answer starts another from this state
+                        await finish(held, ended.outcome, ended.stored(name))
+                    else:
+                        await finish(held, ended)
             finally:
                 await client.close()
 
@@ -51,7 +57,7 @@ def agent_job(*, name: str) -> Callable[[AgentFunction], Task[Any, Any, ...]]:
     return register
 
 
-async def _outcome(function: AgentFunction, held: HeldRun) -> Outcome:
+async def _outcome(function: AgentFunction, held: HeldRun) -> Outcome | Parked:
     try:
         return await function(held)
     except RunStoppedError, JessIsUpdatingError:
@@ -62,15 +68,15 @@ async def _outcome(function: AgentFunction, held: HeldRun) -> Outcome:
 
 
 async def queue_run(session: AsyncSession, task: Task[Any, Any, ...], new: NewRun) -> UUID:
-    """Record the run and queue its job, in the session's transaction. A run another starts goes with its priority."""
+    """Record the run and queue its job, in the session's transaction. One started by another has its priority."""
     run_id = uuid.uuid7()
     job_id = await defer_run(session, task, await _priority(session, new), run_id=str(run_id))
     return await open_run(session, new, run_id=run_id, job_id=job_id)
 
 
 async def _priority(session: AsyncSession, new: NewRun) -> Priority:
-    trigger, parent = new.trigger, new.parent_run_id
-    while trigger == "run":
-        query = select(Run.trigger, Run.parent_run_id).where(Run.id == parent)
+    trigger, parent = new.trigger, new.parent_run_id or new.resumes_run_id
+    while trigger in {"run", "answer"}:
+        query = select(Run.trigger, func.coalesce(Run.parent_run_id, Run.resumes_run_id)).where(Run.id == parent)
         trigger, parent = (await session.execute(query)).one()
     return _PRIORITIES[trigger]

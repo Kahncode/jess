@@ -11,7 +11,8 @@ The time engine's runs (tech §3.1): routines registered in code, the runs of th
 - `pausing`: pause, resume, skip or move the next time of a routine, and the space it works for.
 - `leases`: the lease of a model's or an agent's run, and its end. `agents`: the jobs of agent runs. `events`: what a run
   did, in order.
-- `stopping`: Stop, for one run.
+- `stopping`: Stop, for one run. `parking`: a run that asked you ends, and your answer starts another; `questions`: its
+  cards.
 - `read`: the runs of the routines, as Automations shows them.
 """
 
@@ -24,8 +25,10 @@ from jess.commands.runs import (
     late,
     leases,
     missed,
+    parking,
     pausing,
     policy,
+    questions,
     read,
     registry,
     routines,
@@ -43,8 +46,10 @@ __all__ = [
     "late",
     "leases",
     "missed",
+    "parking",
     "pausing",
     "policy",
+    "questions",
     "read",
     "registry",
     "routines",

@@ -21,7 +21,7 @@ class RunEvent(Base):
     __tablename__ = "run_events"
     __table_args__ = (
         UniqueConstraint("run_id", "seq"),
-        CheckConstraint("kind IN ('status', 'tool_call', 'tokens')", name="kind"),
+        CheckConstraint("kind IN ('status', 'tool_call', 'tokens', 'restart', 'question', 'read')", name="kind"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)

@@ -8,6 +8,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 from starlette.responses import JSONResponse
 
+from jess.agents.tracing import start_tracing, stop_tracing
 from jess.api.access import router as access_router
 from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
@@ -16,6 +17,7 @@ from jess.api.automations import router as automations_router
 from jess.api.backups import router as backups_router
 from jess.api.calendar import router as calendar_router
 from jess.api.captures import router as captures_router
+from jess.api.chats import router as chats_router
 from jess.api.connections import router as connections_router
 from jess.api.costs import router as costs_router
 from jess.api.day import router as day_router
@@ -36,6 +38,7 @@ from jess.api.places import router as places_router
 from jess.api.plan import router as plan_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
+from jess.api.run_events import router as run_events_router
 from jess.api.runs import router as runs_router
 from jess.api.scheduling import router as scheduling_router
 from jess.api.secrets import router as secrets_router
@@ -46,6 +49,7 @@ from jess.api.travel import router as travel_router
 from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
+from jess.chat.turns import Turns
 from jess.commands import CommandError
 from jess.commands.places.lookup import Home
 from jess.commands.secrets.client import SecretsClient
@@ -100,6 +104,8 @@ def add_routes(app: FastAPI) -> None:
         objectives_router,
         automations_router,
         runs_router,
+        run_events_router,
+        chats_router,
         secrets_router,
         models_router,
         costs_router,
@@ -133,7 +139,12 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
         # The admin API, beside the app on a port of its own (jess.api.admin)
         async with serve_admin_api(settings, database) as admin_address:
             app.state.admin_address = admin_address
+            tracing = start_tracing(settings.tracing)
+            recovering = asyncio.create_task(app.state.turns.recover_when_possible())
             yield
+        recovering.cancel()
+        await app.state.turns.close()
+        stop_tracing(tracing)
         await app.state.secrets.close()
         await database.close()
 
@@ -151,6 +162,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     app.state.database = database
     app.state.secrets = SecretsClient(settings.secrets)
     app.state.home = Home()
+    app.state.turns = Turns(database, app.state.secrets, settings.data.root)
     # Wherever a request writes, during an update (jess.db.pause)
     app.add_exception_handler(JessIsUpdatingError, _updating)
 

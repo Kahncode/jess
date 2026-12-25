@@ -5,8 +5,9 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `grants`: which tools a run gets, from what kind of run it is, and the commands no tool may go beyond (D93).
 - `executor`: runs one call: refuses what wasn't granted, records the call, and what it loaded (`loaded`).
 - `items`, `labels`, `plans`, `calendar`: your items, and your plan. `asking`: what needs your tap, as a card.
+- `questions`: asks you something, and waits for the answer.
 """
 
-from jess.tools import asking, calendar, executor, grants, items, labels, plans, registry
+from jess.tools import asking, calendar, executor, grants, items, labels, plans, questions, registry
 
-__all__ = ["asking", "calendar", "executor", "grants", "items", "labels", "plans", "registry"]
+__all__ = ["asking", "calendar", "executor", "grants", "items", "labels", "plans", "questions", "registry"]

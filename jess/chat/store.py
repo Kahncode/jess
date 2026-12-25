@@ -1,0 +1,163 @@
+"""
+The rows of chats.
+
+Whoever starts, ends or joins a turn holds the chat's row, so a chat has one turn at a time, and a message is read by
+the turn at work or by the next, never by both or neither.
+"""
+
+import uuid
+from collections.abc import Collection, Sequence
+from typing import Any, Literal
+from uuid import UUID
+
+from sqlalchemy import and_, exists, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.layer import NotFoundError
+from jess.commands.runs.events import add_event
+from jess.commands.runs.leases import NewRun, RunKind, open_run
+from jess.commands.runs.parking import carry_sources
+from jess.db.chat_models import Chat, ChatItem, Message
+from jess.db.item_models import Item
+from jess.db.models import Change
+from jess.db.run_models import RunEvent
+from jess.db.time_models import Run
+from jess.db.user import require_user
+from jess.tools.grants import grants_for
+
+type Ending = Literal["answer", "stopped", "failed", "interrupted"]
+
+
+class ChatNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("No such chat")
+
+
+async def lock_chat(session: AsyncSession, chat_id: UUID) -> Chat:
+    query = select(Chat).where(Chat.id == chat_id).with_for_update().execution_options(populate_existing=True)
+    if (chat := (await session.execute(query)).scalar_one_or_none()) is None:
+        raise ChatNotFoundError
+    return chat
+
+
+async def touch(session: AsyncSession, chat_id: UUID, **values: Any) -> None:  # noqa: ANN401 - the chat's columns
+    """Something was said: open screens hear of it."""
+    await session.execute(update(Chat).where(Chat.id == chat_id).values(**values, updated_at=func.clock_timestamp()))
+
+
+async def link_items(session: AsyncSession, chat_id: UUID, item_ids: Collection[UUID]) -> None:
+    """Link those that are there."""
+    known = (await session.execute(select(Item.id).where(Item.id.in_(item_ids)).order_by(Item.id))).scalars().all()
+    if known:
+        shared = {"user_id": await require_user(session), "chat_id": chat_id}
+        rows = [{"id": uuid.uuid7(), **shared, "item_id": item_id} for item_id in known]
+        await session.execute(insert(ChatItem).on_conflict_do_nothing(), rows)
+
+
+async def linked_items(session: AsyncSession, chat_id: UUID) -> list[UUID]:
+    query = select(ChatItem.item_id).where(ChatItem.chat_id == chat_id).order_by(ChatItem.id)
+    return list((await session.execute(query)).scalars())
+
+
+async def add_message(session: AsyncSession, chat_id: UUID, text: str) -> UUID:
+    message_id = uuid.uuid7()
+    values = {"id": message_id, "user_id": await require_user(session), "chat_id": chat_id, "author": "you"}
+    await session.execute(insert(Message).values(**values, text=text))
+    return message_id
+
+
+def _unread(chat_id: UUID) -> Any:  # noqa: ANN401 - a condition
+    return and_(Message.chat_id == chat_id, Message.author == "you", Message.run_id.is_(None))
+
+
+async def read_unread(session: AsyncSession, chat_id: UUID, run_id: UUID) -> list[tuple[UUID, str]]:
+    """What you wrote that no turn read yet: this one does. The oldest first."""
+    read = update(Message).where(_unread(chat_id)).values(run_id=run_id).returning(Message.id, Message.text)
+    return sorted((message_id, text) for message_id, text in (await session.execute(read)).all())
+
+
+async def turn_at_work(session: AsyncSession, chat_id: UUID) -> UUID | None:
+    query = select(Run.id).where(
+        Run.chat_id == chat_id,
+        Run.status == "running",
+        or_(Run.lease_expires_at.is_(None), Run.lease_expires_at > func.clock_timestamp()),
+    )
+    return (await session.execute(query)).scalar_one_or_none()
+
+
+async def open_turn(session: AsyncSession, chat: Chat) -> UUID | None:
+    """A turn that will read what is unread; None: nothing is. Whoever calls starts it once this is committed."""
+    if not (await session.execute(select(exists().where(_unread(chat.id))))).scalar_one():
+        return None
+    items = await linked_items(session, chat.id)
+    before = select(Run.id).where(Run.chat_id == chat.id).order_by(Run.id.desc()).limit(1)
+    last = (await session.execute(before)).scalar_one_or_none()
+    grants = grants_for(RunKind.AGENT, "chat")
+    new = NewRun(
+        RunKind.AGENT, "chat", grants=grants, item_id=items[0] if items else None, chat_id=chat.id, tainted=chat.tainted
+    )
+    run_id = await open_run(session, new)
+    if last is not None:
+        await carry_sources(session, last, run_id)
+    return run_id
+
+
+async def add_reply(  # noqa: PLR0913 - a reply's columns
+    session: AsyncSession,
+    chat_id: UUID,
+    run_id: UUID,
+    *,
+    ended: Ending,
+    text: str,
+    steps: Sequence[Any],
+    reason: dict[str, Any] | None = None,
+    over_limit: dict[str, Any] | None = None,
+) -> None:
+    """What the turn left, whatever ended it, with the items it wrote and whether it read others' words."""
+    values = {"id": uuid.uuid7(), "user_id": await require_user(session), "chat_id": chat_id, "author": "jess"}
+    said = {"text": text, "run_id": run_id, "ended": ended, "reason": reason, "over_limit": over_limit}
+    await session.execute(insert(Message).values(**values, **said, steps=list(steps)))
+    wrote = select(Change.row_id).join(Run, Run.change_set_id == Change.change_set_id)
+    wrote = wrote.where(Run.id == run_id, Change.table_name == "items")
+    await link_items(session, chat_id, set((await session.execute(wrote)).scalars()))
+    tainted = (await session.execute(select(Run.tainted).where(Run.id == run_id))).scalar_one()
+    await touch(session, chat_id, **({"tainted": True} if tainted else {}))
+
+
+async def text_so_far(session: AsyncSession, run_id: UUID) -> str:
+    """The reply as its events tell it: what a client that follows them shows."""
+    kinds = RunEvent.kind.in_(("tokens", "restart"))
+    query = select(RunEvent.kind, RunEvent.data).where(RunEvent.run_id == run_id, kinds).order_by(RunEvent.seq)
+    text = ""
+    for kind, data in (await session.execute(query)).all():
+        text = data["text"] if kind == "restart" else text + data["text"]
+    return text.strip()
+
+
+async def close_lost(session: AsyncSession, chat_id: UUID, *, nothing_runs: bool = False) -> None:
+    """
+    Give each turn that ended without a reply the one it had begun: stopped, or cut with its process.
+
+    `nothing_runs`: this process just started, so no turn is at work, whatever its lease says.
+    """
+    replied = exists().where(Message.run_id == Run.id, Message.author == "jess")
+    expired = Run.lease_expires_at <= func.clock_timestamp()
+    lost = or_(Run.status.in_(("stopped", "interrupted")), Run.status == "running" if nothing_runs else expired)
+    query = (
+        select(Run)
+        .where(Run.chat_id == chat_id, Run.status != "finished", ~replied, lost)
+        .order_by(Run.id)
+        .with_for_update()
+    )
+    for run in (await session.execute(query.execution_options(populate_existing=True))).scalars().all():
+        status = run.status
+        if status == "running":
+            status = "interrupted"
+            ended = update(Run).where(Run.id == run.id).values(status=status, fence_token=Run.fence_token + 1)
+            await session.execute(ended)
+            await add_event(session, run.id, "status", {"status": status})
+        ending: Ending = "stopped" if status == "stopped" else "interrupted"
+        steps = (run.state or {}).get("history", [])
+        await add_reply(session, chat_id, run.id, ended=ending, text=await text_so_far(session, run.id), steps=steps)
+        await session.execute(update(Run).where(Run.id == run.id).values(state=None))

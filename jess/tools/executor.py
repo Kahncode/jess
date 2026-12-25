@@ -53,7 +53,7 @@ async def call_tool(
 ) -> Answered:
     """Run the tool a model asked for, with the arguments it gave."""
     # As PostgreSQL can keep them
-    name, arguments = _plain(name)[:_NAME_LENGTH], _plain(arguments)
+    name, arguments = plain(name)[:_NAME_LENGTH], plain(arguments)
     call_id = await _started(held, name, arguments)
     try:
         ended = await _run(held, name, arguments, clock)
@@ -68,13 +68,13 @@ async def call_tool(
     return Answered(ended.status, ended.content)
 
 
-def _plain[T](value: T) -> T:
-    """A model may write what isn't text: a NUL, or half of a surrogate pair."""
+def plain[T](value: T) -> T:
+    """As PostgreSQL can keep it: a model may write what isn't text, a NUL, or half of a surrogate pair."""
     if isinstance(value, str):
         return value.replace("\0", "").encode("utf-8", "replace").decode()  # pyright: ignore[reportReturnType]
     if isinstance(value, dict):
-        return {_plain(key): _plain(each) for key, each in value.items()}  # pyright: ignore[reportReturnType]
-    return [_plain(each) for each in value] if isinstance(value, list) else value  # pyright: ignore[reportReturnType]
+        return {plain(key): plain(each) for key, each in value.items()}  # pyright: ignore[reportReturnType]
+    return [plain(each) for each in value] if isinstance(value, list) else value  # pyright: ignore[reportReturnType]
 
 
 async def _run(held: HeldRun, name: str, arguments: dict[str, Any], clock: Callable[[], datetime]) -> _Ended:

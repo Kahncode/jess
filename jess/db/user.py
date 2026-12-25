@@ -21,7 +21,8 @@ USER_SETTING = "jess.user_id"
 
 # Tables with a `user_id` that commands don't write, so the command layer doesn't record them: its own history and the
 # event log it writes for each change set, the items' update log and the results of updates, of going back and of restore tests (history
-# too, append-only), the time engine's schedule, its runs (`jess.db.time_models`), what each did, called and read (`jess.db.run_models`) and the conditions' saved states, the secret inventory and
+# too, append-only), the time engine's schedule, its runs (`jess.db.time_models`), what each did, called and read (`jess.db.run_models`), your chats, whose
+# words go for good with them (`jess.db.chat_models`), and the conditions' saved states, the secret inventory and
 # its uses, which follow the vault (`jess.db.secret_models`), when each account was last read, the copy of its calendars,
 # which follows the provider (`jess.db.calendar_models`), the journal of what Jess writes there (`jess.db.calendar_write_models`), the planner's runs and
 # what it hasn't looked at yet or has already, the provider's models with their prices and what each call cost
@@ -48,6 +49,9 @@ BOOKKEEPING_TABLES = frozenset(
         "run_events",
         "tool_calls",
         "run_sources",
+        "chats",
+        "messages",
+        "chat_items",
         "secrets",
         "secret_uses",
         "connection_reads",
