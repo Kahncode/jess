@@ -68,7 +68,7 @@ class ChangedSinceError(CommandError):
         }
 
 
-async def _lock(session: AsyncSession, change_set_id: UUID) -> None:
+async def lock_undo(session: AsyncSession, change_set_id: UUID) -> None:
     # Until the transaction ends: a second undo of the same change set waits, then finds it undone
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"undo:{change_set_id}"}
@@ -86,7 +86,7 @@ class WroteEventsError(CommandError):
 
 async def check_undo(session: AsyncSession, change_set_id: UUID) -> tuple[ChangeSet, list[RecordedChange]]:
     """The change set and its changes, if it may be undone now. Its rows stay locked until the transaction ends."""
-    await _lock(session, change_set_id)
+    await lock_undo(session, change_set_id)
     original = (await session.execute(select(ChangeSet).where(ChangeSet.id == change_set_id))).scalar_one_or_none()
     if original is None:
         raise ChangeSetNotFoundError

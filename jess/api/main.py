@@ -28,6 +28,7 @@ from jess.api.oauth import router as oauth_router
 from jess.api.objectives import router as objectives_router
 from jess.api.onboarding import router as onboarding_router
 from jess.api.places import router as places_router
+from jess.api.plan import router as plan_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
 from jess.api.scheduling import router as scheduling_router
@@ -94,6 +95,7 @@ def add_routes(app: FastAPI) -> None:
         secrets_router,
         connections_router,
         places_router,
+        plan_router,
         scheduling_router,
         travel_router,
         calendar_router,

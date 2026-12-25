@@ -165,10 +165,17 @@ async def _save(session: AsyncSession, connection_id: UUID, read: AccountRead, n
                 saved_events = await save_events(session, calendar, got, yours, now)
                 news |= saved_events.news
                 changed += saved_events.changed
+                await _follow(session, calendar.external_id, now)
     if changed:
         this = ConnectionRead.connection_id == connection_id
         await session.execute(update(ConnectionRead).where(this).values(changed=ConnectionRead.changed + changed))
     return news
+
+
+async def _follow(session: AsyncSession, external_id: str, now: datetime) -> None:
+    from jess.commands.planning.following import queue_following  # noqa: PLC0415 - it uses the syncs
+
+    await queue_following(session, external_id, now)
 
 
 def _stopped(read: AccountRead) -> ProviderError | None:

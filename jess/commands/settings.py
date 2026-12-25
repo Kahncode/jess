@@ -55,6 +55,7 @@ Region = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 Action = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")]
 Key = Annotated[str, StringConstraints(min_length=1, max_length=32)]
 BackupLimit = Annotated[int, Field(ge=1, le=1_000_000)]
+PlanningWeeks = Annotated[int, Field(ge=1, le=4)]
 DEFAULT_BACKUP_LIMIT_GB = 5
 
 _LABELS = {
@@ -68,6 +69,7 @@ _LABELS = {
     "shortcuts": "shortcuts",
     "keys_shown": "keys on buttons",
     "backup_limit_gb": "limit for your backups' size",
+    "planning_weeks": "weeks planned at once",
 }
 
 
@@ -88,6 +90,8 @@ class SettingsView(BaseModel):
     keys_shown: bool = True
     # The size of the backups in your bucket to be warned at, in GB of 1000 MB, as storage is sold (tech §2.8)
     backup_limit_gb: int = DEFAULT_BACKUP_LIMIT_GB
+    # How many weeks a replan places blocks in, this one included (tech §3.5)
+    planning_weeks: int = 1
 
 
 async def read_settings(session: AsyncSession) -> SettingsView:
@@ -113,6 +117,7 @@ class ChangeSettings(Command[SettingsView]):
     shortcuts: dict[Action, Key] = Field(default_factory=dict)
     keys_shown: bool = True
     backup_limit_gb: BackupLimit = DEFAULT_BACKUP_LIMIT_GB
+    planning_weeks: PlanningWeeks = 1
 
     @field_validator("shortcuts")
     @classmethod
@@ -152,6 +157,7 @@ class ChangeSettings(Command[SettingsView]):
             update_mode=UpdateMode.ASK,
             keys_shown=False,
             backup_limit_gb=20,
+            planning_weeks=2,
             # inbox.open goes, items.new takes its key, items.done is new
             shortcuts={"items.new": "i", "items.done": "d"},
         )

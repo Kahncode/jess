@@ -1,14 +1,31 @@
 """
 Planning's tables (tech §2.2): the items chosen for a week, planned blocks, measures and their readings.
 
-`week_objectives` is written by `jess.commands.objectives`; the others are tables only, until their milestones.
+`week_objectives` is written by `jess.commands.objectives`, `blocks` and the two tables of your choices about a plan by
+`jess.commands.planning`; the measures are tables only, until their milestone. `plan_runs` is history: each replan, with
+its result.
 """
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Numeric, Text, Uuid, false, text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    Text,
+    Uuid,
+    false,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -50,7 +67,7 @@ class MeasureReading(Base):
 
 
 class PlannedBlock(Base):
-    """A planned slot of an item, timed or date only (table `blocks`). Planning (M5) writes them; `LinkBlocks` their events."""
+    """A planned slot of an item, timed or date only (table `blocks`). `jess.commands.planning` writes them."""
 
     __tablename__ = "blocks"
     __table_args__ = (
@@ -72,7 +89,79 @@ class PlannedBlock(Base):
     # The event written for it, by Google's ids: they outlive the account's connection
     google_calendar_id: Mapped[str | None] = mapped_column(Text)
     google_event_id: Mapped[str | None] = mapped_column(Text)
+    # The run of `plan_runs` that last placed it
     solver_run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # You moved it, in Jess or in Google: a replan leaves it there (D84)
+    pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())
+
+
+class PlanException(Base):
+    """Your yes to one exception: this rule doesn't hold for this task until then. The rule may be gone since."""
+
+    __tablename__ = "plan_exceptions"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    item_id: Mapped[UUID] = _item_id()
+    rule_id: Mapped[UUID] = mapped_column(Uuid)
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class AvoidedTime(Base):
+    """Where a block of the item was that you deleted in Google: it isn't planned there again."""
+
+    __tablename__ = "avoided_times"
+    __table_args__ = (CheckConstraint("starts_at < ends_at", name="when"),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    item_id: Mapped[UUID] = _item_id()
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class PlanRun(Base):
+    """
+    One run of the planner: a replan, or one exception you allowed, with what it did or why it did nothing.
+
+    One at a time: the unique index. `place_at` is the time an exception was offered for.
+    """
+
+    __tablename__ = "plan_runs"
+    __table_args__ = (
+        CheckConstraint("kind IN ('replan', 'exception')", name="kind"),
+        CheckConstraint(
+            "(kind = 'exception') = (item_id IS NOT NULL) AND (item_id IS NULL) = (rule_id IS NULL)"
+            " AND (item_id IS NULL) = (place_at IS NULL)",
+            name="exception",
+        ),
+        CheckConstraint("status IN ('running', 'planned', 'refused', 'interrupted')", name="status"),
+        CheckConstraint(
+            "(status = 'planned') = (result IS NOT NULL) AND (status = 'refused') = (refusal IS NOT NULL)"
+            " AND (status = 'running') = (finished_at IS NULL)",
+            name="ended",
+        ),
+        Index("uq_plan_runs_running", "user_id", unique=True, postgresql_where=text("status = 'running'")),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    kind: Mapped[str] = mapped_column(Text)
+    item_id: Mapped[UUID | None] = mapped_column(Uuid)
+    rule_id: Mapped[UUID | None] = mapped_column(Uuid)
+    place_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text)
+    # The queue's job that runs it (`procrastinate_jobs`)
+    job_id: Mapped[int | None] = mapped_column(BigInteger)
+    # What it wrote, undone as one; None when nothing changed
+    change_set_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("change_sets.id"))
+    # `jess.commands.planning.result`
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    refusal: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class WeekObjective(Base):

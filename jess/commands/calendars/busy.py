@@ -62,11 +62,17 @@ async def busy_time(
     An account you never signed in to has no calendar yet, so it is left out. Raises `NoTimeZoneError` without a time
     zone: whole days can't be placed.
     """
-    zone = await home_zone(session)
+    await home_zone(session)
     signed_in = select(Connection.id).where(Connection.account_id.is_not(None))
     unread = await sync_accounts(session, client, (await session.execute(signed_in)).scalars().all(), now)
     if unread:
         return BusyRefused(unread=tuple(unread))
+    return await copied_busy_time(session, period)
+
+
+async def copied_busy_time(session: AsyncSession, period: Period) -> BusyTime | BusyRefused:
+    """The same from the copy as it is, for who has just had it synced."""
+    zone = await home_zone(session)
     covers = await _covered(session)
     if covers and not (covers.starts_at <= period.starts_at and period.ends_at <= covers.ends_at):
         return BusyRefused(covers=covers)

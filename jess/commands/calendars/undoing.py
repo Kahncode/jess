@@ -12,11 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars import journal
 from jess.commands.calendars.writes import CalendarWriteFailedError, EventWrite, Reason
-from jess.commands.calendars.writing import carry_out
+from jess.commands.calendars.writing import carry_out, hold_syncs
 from jess.commands.changes import ChangedSince
 from jess.commands.layer import Actor
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.undo import ChangedSinceError, check_undo, undo
+from jess.commands.undo import ChangedSinceError, check_undo, lock_undo, undo
 from jess.db.calendar_write_models import CalendarWrite
 
 
@@ -24,9 +24,12 @@ async def undo_change_set(
     session: AsyncSession, client: SecretsClient, change_set_id: UUID, *, actor: Actor, now: datetime
 ) -> UUID:
     """Undo a change set, its events included, and return the undo's. For whatever undoes on your word."""
+    # The events of what a finished task freed are written after its change set (`jess.commands.planning.freeing`)
+    await lock_undo(session, change_set_id)
     rows = await journal.written_by(session, change_set_id)
     if not rows:
         return await undo(session, change_set_id, actor=actor)
+    await hold_syncs(session, {row.account_id for row in rows})
     # Refused before the provider hears of it. The rows stay locked until the end
     await check_undo(session, change_set_id)
 

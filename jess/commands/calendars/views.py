@@ -57,6 +57,8 @@ class BlockView(BaseModel):
     starts_at: datetime | None
     ends_at: datetime | None
     on_date: date | None
+    # You moved it: a replan leaves it there
+    pinned: bool
 
 
 class CalendarHealth(BaseModel):
@@ -125,6 +127,7 @@ async def _read_blocks(session: AsyncSession, period: Period, zone: ZoneInfo) ->
             row.starts_at,
             row.ends_at,
             row.on_date,
+            row.pinned,
         )
         .join(Item, Item.id == row.item_id)
         .where(in_period, row.kind != "travel")

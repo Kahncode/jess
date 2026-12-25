@@ -1,0 +1,196 @@
+"""
+Your rules and hours as the solver takes them (tech §3.6): local hours as moments, and what each rule applies to.
+
+What an item's windows and days are is a rule of the kind "hours" with its strength, so the solver may relax it. What
+nothing relaxes is where a task is `allowed`: in some window of yours, whichever, while who it needs can be reached.
+"""
+
+import uuid
+from collections import defaultdict
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.scheduling import spans
+from jess.commands.scheduling.can_happen import Book, Side, read_book
+from jess.commands.scheduling.inheritance import Placed, read_hours_rules, read_placed
+from jess.commands.scheduling.kinds import (
+    BreakPerHourRule,
+    GapRule,
+    HoursRule,
+    LimitDayRule,
+    LimitWeekRule,
+    LongestTaskRule,
+    LongestWithoutBreakRule,
+    NoGoRule,
+    PreferredRule,
+)
+from jess.commands.scheduling.opening import list_opening_hours
+from jess.commands.scheduling.rules import RuleView, list_rules
+from jess.commands.scheduling.scope import ScopeView
+from jess.commands.series.rules import comes_at
+from jess.db.planning_models import PlanException
+from jess.providers.events import Period
+from jess.solver.types import (
+    BreakPerHour,
+    Exempt,
+    Gap,
+    Limit,
+    LongestTask,
+    LongestWithoutBreak,
+    Outside,
+    Rule,
+    Span,
+    Spans,
+    Strength,
+    Within,
+)
+
+_DAY, _WEEK = timedelta(days=1), 7
+type _Days = tuple[date, ...]
+
+
+@dataclass(frozen=True)
+class Hours:
+    """Where each item is allowed, and every rule for the solver."""
+
+    allowed: dict[UUID, tuple[spans.Span, ...]]
+    rules: tuple[Rule, ...]
+    # The solver's rules by id: the rule of yours each one comes from
+    origins: dict[UUID, UUID]
+    exceptions: frozenset[Exempt]
+
+
+def as_spans(found: Iterable[spans.Span]) -> Spans:
+    return tuple(Span(starts_at=each.starts_at, ends_at=each.ends_at) for each in found)
+
+
+@dataclass
+class _Translation:
+    zone: ZoneInfo
+    # Every day of the weeks planned
+    days: _Days
+    items: list[Placed]
+    rules: list[Rule] = field(default_factory=list)
+    origins: dict[UUID, UUID] = field(default_factory=dict)
+
+    def on_days(self, weekdays: Collection[int] | None, starts: time, ends: time) -> Spans:
+        """The same local hours on each of the days, one span for each: a limit is for one day."""
+        found = []
+        for day in self.days:
+            if weekdays is not None and day.weekday() not in weekdays:
+                continue
+            last = day + _DAY if ends == spans.MIDNIGHT else day
+            starts_at, ends_at = comes_at(day, starts, self.zone), comes_at(last, ends, self.zone)
+            if starts_at < ends_at:  # a clock change may skip all of it
+                found.append(Span(starts_at=starts_at, ends_at=ends_at))
+        return tuple(found)
+
+    def weeks(self) -> Spans:
+        firsts = self.days[::_WEEK]
+        return tuple(
+            Span(
+                starts_at=comes_at(day, None, self.zone), ends_at=comes_at(day + timedelta(days=_WEEK), None, self.zone)
+            )
+            for day in firsts
+        )
+
+    def tasks_of(self, scope: ScopeView) -> frozenset[UUID] | None:
+        """None: everything."""
+        if scope.space_id is not None:
+            return frozenset(each.id for each in self.items if each.space_id == scope.space_id)
+        if scope.item_id is not None:
+            return frozenset(each.id for each in self.items if scope.item_id in (each.id, *each.above))
+        if scope.mode is not None:
+            return frozenset(each.id for each in self.items if each.mode == scope.mode)
+        return None
+
+    def add(self, rule: RuleView) -> None:  # noqa: C901 - one case for each kind
+        tasks = self.tasks_of(rule.applies_to)
+        if tasks is not None and not tasks:
+            return
+        said = {"id": rule.id, "strength": Strength(rule.strength.value), "tasks": tasks}
+        self.origins[rule.id] = rule.id
+        match rule.parameters:
+            case NoGoRule(days=days, starts=starts, ends=ends):
+                self.rules.append(Outside(**said, spans=self.on_days(days, starts, ends)))
+            case PreferredRule(days=days, starts=starts, ends=ends):
+                self.rules.append(Within(**said, spans=self.on_days(days, starts, ends)))
+            case GapRule(minutes=minutes):
+                self.rules.append(Gap(**said, minutes=minutes))
+            case LimitDayRule() as limit:
+                within = self.on_days(None, limit.starts or spans.MIDNIGHT, limit.ends or spans.MIDNIGHT)
+                counts = tasks is None and limit.minutes is not None
+                most = {"minutes": limit.minutes, "max_tasks": limit.tasks, "counts_meetings": counts}
+                self.rules.append(Limit(**said, spans=within, **most))
+            case LimitWeekRule(minutes=minutes):
+                self.rules.append(Limit(**said, spans=self.weeks(), minutes=minutes))
+            case LongestTaskRule(minutes=minutes):
+                self.rules.append(LongestTask(**said, minutes=minutes))
+            case LongestWithoutBreakRule(minutes=minutes, break_minutes=least):
+                self.rules.append(LongestWithoutBreak(**said, minutes=minutes, break_minutes=least))
+            case BreakPerHourRule(break_minutes=minutes):
+                self.rules.append(BreakPerHour(**said, break_minutes=minutes))
+            case HoursRule():
+                pass  # `add_hours`: which one holds for an item is inherited
+
+    def add_hours(self, book: Book) -> None:
+        """
+        Each rule on hours, for the items that get their windows from it, their days, or both.
+
+        Both are one rule for the solver, so one exception to it is enough.
+        """
+        groups: dict[tuple[UUID, bool, bool], set[UUID]] = defaultdict(set)
+        by_id: dict[UUID, RuleView] = {}
+        for item in self.items:
+            windows, days = book.rules.windows_of(item), book.rules.days_of(item)
+            said = {rule.id: rule for rule, _ in (each for each in (windows, days) if each)}
+            by_id |= said
+            for rule_id in said:
+                key = (rule_id, bool(windows) and windows[0].id == rule_id, bool(days) and days[0].id == rule_id)
+                groups[key].add(item.id)
+        for (rule_id, windows, days), items in groups.items():
+            rule, parameters = by_id[rule_id], by_id[rule_id].parameters
+            assert isinstance(parameters, HoursRule)  # noqa: S101 - `HoursRules` has no other
+            sides = [book.asked.windows(parameters.windows)] if windows else []
+            sides += [book.asked.days(parameters.days or ())] if days else []
+            within = sides[0] if len(sides) == 1 else spans.meeting(*sides)
+            made = uuid.uuid5(rule_id, f"{windows}-{days}")
+            self.origins[made] = rule_id
+            strength = Strength(rule.strength.value)
+            self.rules.append(Within(id=made, strength=strength, tasks=frozenset(items), spans=as_spans(within)))
+
+
+def _allowed(book: Book, item: Placed) -> tuple[spans.Span, ...]:
+    found = book.asked.windows(book.every_window)
+    for side, theirs in book.asked.sides(item):
+        if side not in (Side.WINDOWS, Side.DAYS):
+            found = spans.meeting(found, theirs)
+    return found
+
+
+async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
+    session: AsyncSession, item_ids: Collection[UUID], days: _Days, until: datetime, now: datetime, zone: ZoneInfo
+) -> Hours:
+    """For these items, on the days planned; where each is allowed goes on until `until`, for due dates further out."""
+    period = Period(starts_at=comes_at(days[0], None, zone), ends_at=until)
+    book = await read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
+    items = await read_placed(session, item_ids)
+    made = _Translation(zone, days, items)
+    for rule in await list_rules(session):
+        made.add(rule)
+    made.add_hours(book)
+    yes = select(PlanException.rule_id, PlanException.item_id).where(PlanException.until > now)
+    given = {(rule_id, item_id) for rule_id, item_id in await session.execute(yes)}
+    exceptions = frozenset(
+        Exempt(rule_id=made_id, task_id=item_id)
+        for made_id, rule_id in made.origins.items()
+        for said, item_id in given
+        if said == rule_id
+    )
+    return Hours({item.id: _allowed(book, item) for item in items}, tuple(made.rules), made.origins, exceptions)

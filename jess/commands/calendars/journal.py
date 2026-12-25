@@ -56,26 +56,43 @@ async def note(session: AsyncSession, writes: Sequence[Noted], now: datetime) ->
     set_id = uuid.uuid7()
     async with beside(session) as own:
         user = await require_user(own)
-        rows = [
-            {
-                "id": write.id,
-                "user_id": user,
-                "set_id": set_id,
-                "position": position,
-                "state": "open",
-                "account_id": write.calendar.account_id,
-                "calendar_id": write.calendar.external_id,
-                "main": write.calendar.main,
-                "event_id": write.event_id,
-                "before": _json(write.before),
-                "after": _json(write.after),
-                "etag_before": write.etag_before,
-                "check_at": now + CHECK_AFTER,
-            }
-            for position, write in enumerate(writes)
-        ]
+        rows = [_row(write, user, set_id, position, now) for position, write in enumerate(writes)]
         await own.execute(insert(CalendarWrite), rows)
     return set_id
+
+
+async def note_yours(
+    session: AsyncSession, change_set_id: UUID, writes: Sequence[tuple[Noted, str | None]], now: datetime
+) -> None:
+    """
+    Your own changes at the provider that a change set recorded, each with its version after it.
+
+    Noted as done, so undoing the change set puts the events back as it does for Jess's own writes.
+    """
+    user, set_id = await require_user(session), uuid.uuid7()
+    rows = [
+        _row(write, user, set_id, position, now) | {"state": "done", "change_set_id": change_set_id, "etag_after": etag}
+        for position, (write, etag) in enumerate(writes)
+    ]
+    await session.execute(insert(CalendarWrite), rows)
+
+
+def _row(write: Noted, user: UUID, set_id: UUID, position: int, now: datetime) -> dict[str, Any]:
+    return {
+        "id": write.id,
+        "user_id": user,
+        "set_id": set_id,
+        "position": position,
+        "state": "open",
+        "account_id": write.calendar.account_id,
+        "calendar_id": write.calendar.external_id,
+        "main": write.calendar.main,
+        "event_id": write.event_id,
+        "before": _json(write.before),
+        "after": _json(write.after),
+        "etag_before": write.etag_before,
+        "check_at": now + CHECK_AFTER,
+    }
 
 
 async def is_open(session: AsyncSession, set_id: UUID) -> bool:

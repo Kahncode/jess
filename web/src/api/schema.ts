@@ -337,6 +337,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/blocks/{block_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move
+         * @description Move a block, with its event, and pin it. 409 `calendar_write_failed` when the event can't be written.
+         */
+        post: operations["move_api_blocks__block_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blocks/{block_id}/unpin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unpin
+         * @description The next replan may move it again.
+         */
+        post: operations["unpin_api_blocks__block_id__unpin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calendar/ahead": {
         parameters: {
             query?: never;
@@ -1523,6 +1563,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan
+         * @description The run under way, the last replan, and what still doesn't fit.
+         */
+        get: operations["get_plan_api_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow
+         * @description Place a task at the time shown, against one firm rule. The run is refused, `no_longer_free`, once it is taken.
+         */
+        post: operations["allow_api_plan_exceptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/items/{item_id}/next-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move To Next Week
+         * @description The task isn't planned before next week. 409 `no_time_zone` before you set yours.
+         */
+        post: operations["move_to_next_week_api_plan_items__item_id__next_week_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/replan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replan
+         * @description Start a replan, or give the one under way. Its end is told as `plan_runs` in the live stream.
+         */
+        post: operations["replan_api_plan_replan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run */
+        get: operations["get_run_api_plan_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recovery-kit": {
         parameters: {
             query?: never;
@@ -2571,6 +2708,8 @@ export interface components {
             item_id: string;
             /** On Date */
             on_date: string | null;
+            /** Pinned */
+            pinned: boolean;
             /** Starts At */
             starts_at: string | null;
             /** Title */
@@ -2881,6 +3020,11 @@ export interface components {
             locale?: string | null;
             /** Name */
             name?: string | null;
+            /**
+             * Planning Weeks
+             * @default 1
+             */
+            planning_weeks: number;
             /** Region Override */
             region_override?: string | null;
             /** Shortcuts */
@@ -2938,6 +3082,23 @@ export interface components {
              * Format: uuid
              */
             space_id: string;
+        };
+        /**
+         * ChangedInGoogle
+         * @description A block you moved or deleted in Google since the last replan. `now`: None once deleted, or on a day alone.
+         */
+        ChangedInGoogle: {
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            now: components["schemas"]["When"] | null;
+            /** Title */
+            title: string;
+            was: components["schemas"]["When"] | null;
         };
         /** ChangedSinceOut */
         ChangedSinceOut: {
@@ -3334,6 +3495,34 @@ export interface components {
             /** User Agent */
             user_agent: string | null;
         };
+        /** DidNotFit */
+        DidNotFit: {
+            /** Due */
+            due: string | null;
+            exception?: components["schemas"]["OfferedException"] | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Minutes */
+            minutes: number | null;
+            /**
+             * Rules
+             * @default []
+             */
+            rules: string[];
+            /** Title */
+            title: string;
+            /**
+             * Waits For
+             * @default []
+             */
+            waits_for: string[];
+            /** Ways Out */
+            ways_out: components["schemas"]["WayOutKind"][];
+            why: components["schemas"]["WhyNot"];
+        };
         /** DismissIn */
         DismissIn: {
             /** Version */
@@ -3453,6 +3642,27 @@ export interface components {
             connection_id: string;
             /** Events */
             events: number | null;
+        };
+        /**
+         * ExceptionAllowed
+         * @description As a run's `did_not_fit` offered it.
+         */
+        ExceptionAllowed: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * Exception_
@@ -3896,6 +4106,8 @@ export interface components {
             done_kind: components["schemas"]["DoneKind"];
             /** Due */
             due: string | null;
+            /** Due At Risk */
+            due_at_risk: boolean;
             /** Estimate Min */
             estimate_min: number | null;
             /** Fixed */
@@ -3925,6 +4137,8 @@ export interface components {
             place: components["schemas"]["PlaceView"] | null;
             /** Place Id */
             place_id: string | null;
+            /** Plan From */
+            plan_from: string | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
@@ -4023,6 +4237,8 @@ export interface components {
             done_kind: components["schemas"]["DoneKind"];
             /** Due */
             due: string | null;
+            /** Due At Risk */
+            due_at_risk: boolean;
             /** Estimate Min */
             estimate_min: number | null;
             /** Fixed */
@@ -4046,6 +4262,8 @@ export interface components {
             parent_id: string | null;
             /** Place Id */
             place_id: string | null;
+            /** Plan From */
+            plan_from: string | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
@@ -4086,6 +4304,8 @@ export interface components {
             done_kind: components["schemas"]["DoneKind"];
             /** Due */
             due: string | null;
+            /** Due At Risk */
+            due_at_risk: boolean;
             /** Estimate Min */
             estimate_min: number | null;
             /** Fixed */
@@ -4106,6 +4326,8 @@ export interface components {
             parent_id: string | null;
             /** Place Id */
             place_id: string | null;
+            /** Plan From */
+            plan_from: string | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             review_rhythm: components["schemas"]["ReviewRhythm"] | null;
@@ -4554,6 +4776,19 @@ export interface components {
             /** @default when_possible */
             strength: components["schemas"]["Strength"];
         };
+        /** NewTimes */
+        NewTimes: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
         /** NewValue */
         NewValue: {
             /** Expires At */
@@ -4663,6 +4898,22 @@ export interface components {
              */
             series_id: string;
             status: components["schemas"]["OccurrenceStatus"];
+        };
+        /**
+         * OfferedException
+         * @description The one firm rule to break for the task to fit, and when it would start.
+         */
+        OfferedException: {
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * OnCondition
@@ -4820,6 +5071,29 @@ export interface components {
          */
         PingProblem: "no_answer" | "no_check" | "same";
         /**
+         * PinnedOnSomething
+         * @description A block you pinned that is on a meeting, or on another pinned block: it isn't moved.
+         */
+        PinnedOnSomething: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * PlaceSource
          * @description Where a place came from. Stored: never rename one.
          * @enum {string}
@@ -4848,6 +5122,119 @@ export interface components {
              */
             found: components["schemas"]["SuggestedPlace"][];
             state: components["schemas"]["MapsState"];
+        };
+        /** PlanResult */
+        PlanResult: {
+            /**
+             * Added
+             * @default []
+             */
+            added: components["schemas"]["PlannedBlock"][];
+            /**
+             * Changed In Google
+             * @default []
+             */
+            changed_in_google: components["schemas"]["ChangedInGoogle"][];
+            /**
+             * Collisions
+             * @default []
+             */
+            collisions: components["schemas"]["PinnedOnSomething"][];
+            /**
+             * Did Not Fit
+             * @default []
+             */
+            did_not_fit: components["schemas"]["DidNotFit"][];
+            /**
+             * Due At Risk
+             * @default []
+             */
+            due_at_risk: string[];
+            /**
+             * Moved
+             * @default []
+             */
+            moved: components["schemas"]["PlannedBlock"][];
+            period: components["schemas"]["When"];
+            /**
+             * Relaxed
+             * @default []
+             */
+            relaxed: components["schemas"]["RelaxedRule"][];
+            /**
+             * Removed
+             * @default []
+             */
+            removed: components["schemas"]["RemovedBlock"][];
+        };
+        /**
+         * PlanRunKind
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        PlanRunKind: "replan" | "exception";
+        /**
+         * PlanRunStatus
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        PlanRunStatus: "running" | "planned" | "refused" | "interrupted";
+        /** PlanRunView */
+        PlanRunView: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Id */
+            item_id: string | null;
+            kind: components["schemas"]["PlanRunKind"];
+            /** Place At */
+            place_at: string | null;
+            refusal: components["schemas"]["Refusal"] | null;
+            result: components["schemas"]["PlanResult"] | null;
+            /** Rule Id */
+            rule_id: string | null;
+            status: components["schemas"]["PlanRunStatus"];
+        };
+        /** PlanView */
+        PlanView: {
+            /** Did Not Fit */
+            did_not_fit: components["schemas"]["DidNotFit"][];
+            last: components["schemas"]["PlanRunView"] | null;
+            running: components["schemas"]["PlanRunView"] | null;
+        };
+        /**
+         * PlannedBlock
+         * @description A block the plan added or moved: `was` is where it was before.
+         */
+        PlannedBlock: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Late */
+            late: boolean;
+            now: components["schemas"]["When"];
+            /** Title */
+            title: string;
+            was?: components["schemas"]["When"] | null;
+            why: components["schemas"]["Why"];
         };
         /**
          * PlannedTime
@@ -4997,6 +5384,48 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Refusal */
+        Refusal: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Left
+             * @default []
+             */
+            left: components["schemas"]["LeftEvent"][];
+            /**
+             * Unread
+             * @default []
+             */
+            unread: components["schemas"]["UnreadCalendar"][];
+            why: components["schemas"]["WhyRefused"];
+        };
+        /**
+         * RelaxedRule
+         * @description A rule the plan doesn't keep then: one of "when possible", or one you allowed an exception to.
+         */
+        RelaxedRule: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Item Ids */
+            item_ids: string[];
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
         /** Release */
         Release: {
             /** News */
@@ -5077,6 +5506,20 @@ export interface components {
             asks_where: boolean;
             /** Held Jess Calendar */
             held_jess_calendar: boolean;
+        };
+        /**
+         * RemovedBlock
+         * @description A block that is gone: its task is among those that didn't fit, or isn't to be planned any more.
+         */
+        RemovedBlock: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Title */
+            title: string;
+            was: components["schemas"]["When"];
         };
         Repeat: components["schemas"]["OnSchedule"] | components["schemas"]["AfterDone"];
         /** RepeatBody */
@@ -5352,6 +5795,11 @@ export interface components {
             locale?: string | null;
             /** Name */
             name?: string | null;
+            /**
+             * Planning Weeks
+             * @default 1
+             */
+            planning_weeks: number;
             /** Region Override */
             region_override?: string | null;
             /** Shortcuts */
@@ -5669,6 +6117,19 @@ export interface components {
             one: components["schemas"]["Side"][];
             other: components["schemas"]["Side"];
         };
+        /**
+         * UnreadCalendar
+         * @description A calendar that couldn't be read, and why.
+         */
+        UnreadCalendar: {
+            /** Account */
+            account: string;
+            /** Calendar */
+            calendar?: string | null;
+            /** Calendar Id */
+            calendar_id?: string | null;
+            problem: components["schemas"]["Problem"];
+        };
         /** Until */
         Until: {
             /** Until */
@@ -5794,6 +6255,11 @@ export interface components {
             /** Untrusted */
             untrusted: boolean;
         };
+        /**
+         * WayOutKind
+         * @enum {string}
+         */
+        WayOutKind: "next_week" | "drop" | "allow_exception" | "give_length";
         /** WeekView */
         WeekView: {
             /** Objectives */
@@ -5821,11 +6287,40 @@ export interface components {
              */
             starts: string;
         };
+        /** When */
+        When: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /**
+         * Why
+         * @description Why a block has its place in the plan.
+         * @enum {string}
+         */
+        Why: "pinned" | "overdue" | "due" | "carried_over" | "objective" | "needed_first" | "priority";
         /**
          * WhyAsk
          * @enum {string}
          */
         WhyAsk: "name" | "another_jess";
+        /**
+         * WhyNot
+         * @enum {string}
+         */
+        WhyNot: "no_length" | "waits" | "not_allowed" | "busy" | "rules" | "full";
+        /**
+         * WhyRefused
+         * @enum {string}
+         */
+        WhyRefused: "calendar_unread" | "no_time_zone" | "no_jess_calendar" | "write_failed" | "kept_changing" | "no_longer_free" | "failed";
         /**
          * Window
          * @description An occurrence's flexible window: earliest, ideal and latest, each optional, in that order.
@@ -6918,6 +7413,100 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    move_api_blocks__block_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTimes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpin_api_blocks__block_id__unpin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -9849,6 +10438,197 @@ export interface operations {
                 };
             };
             /** @description No such window, rule, place, space or item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_api_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanView"];
+                };
+            };
+        };
+    };
+    allow_api_plan_exceptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExceptionAllowed"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_to_next_week_api_plan_items__item_id__next_week_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replan_api_plan_replan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_run_api_plan_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunView"];
+                };
+            };
+            /** @description No such item */
             404: {
                 headers: {
                     [name: string]: unknown;

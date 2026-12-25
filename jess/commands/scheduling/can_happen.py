@@ -148,7 +148,7 @@ def _key(opening: OpeningView) -> UUID | Mode | None:
 class _Week:
     """The hours of every window, day and opening over one stretch of time, each worked out once."""
 
-    def __init__(self, book: _Book, within: Span, *, usual: bool) -> None:
+    def __init__(self, book: Book, within: Span, *, usual: bool) -> None:
         self._book, self._within, self._usual = book, within, usual
         self._known: dict[Any, tuple[Span, ...]] = {}
 
@@ -157,7 +157,7 @@ class _Week:
             self._known[key] = spans_of(lambda day: hours.on(day, usual=self._usual), zone, self._within)
         return self._known[key]
 
-    def _windows(self, ids: tuple[UUID, ...]) -> tuple[Span, ...]:
+    def windows(self, ids: tuple[UUID, ...]) -> tuple[Span, ...]:
         if ids not in self._known:
             windows = [self._book.windows[each] for each in ids]
             zones = [ZoneInfo(each.time_zone) if each.time_zone else self._book.zone for each in windows]
@@ -165,7 +165,7 @@ class _Week:
             self._known[ids] = merged(span for spans in each_spans for span in spans)
         return self._known[ids]
 
-    def _days(self, days: tuple[int, ...]) -> tuple[Span, ...]:
+    def days(self, days: tuple[int, ...]) -> tuple[Span, ...]:
         if days not in self._known:
             whole = (LocalRange(MIDNIGHT, MIDNIGHT),)
             self._known[days] = spans_of(
@@ -174,9 +174,9 @@ class _Week:
         return self._known[days]
 
     def sides(self, item: Placed) -> _Sides:
-        found: _Sides = [(Side.WINDOWS, self._windows(self._book.windows_of(item)[1]))]
+        found: _Sides = [(Side.WINDOWS, self.windows(self._book.windows_of(item)[1]))]
         if days := self._book.rules.days_of(item):
-            found.append((Side.DAYS, self._days(days[1])))
+            found.append((Side.DAYS, self.days(days[1])))
         for opening in self._book.theirs(item):
             side = Side.PLACE if opening.place_id else Side.ITEM if opening.item_id else Side.MODE
             key = _key(opening)
@@ -184,7 +184,7 @@ class _Week:
         return found
 
 
-class _Book:
+class Book:
     """Every window, rule and opening hours, read once for all the items asked about."""
 
     def __init__(
@@ -195,15 +195,15 @@ class _Book:
         self._openings = {_key(opening): opening for opening in openings}
         first = within.starts_at.astimezone(zone).date()
         week = Span(comes_at(first, None, zone), comes_at(first + timedelta(days=7), None, zone))
-        self._asked, self._usual = _Week(self, within, usual=False), _Week(self, week, usual=True)
+        self.asked, self._usual = _Week(self, within, usual=False), _Week(self, week, usual=True)
 
     @cached_property
-    def _every_window(self) -> tuple[UUID, ...]:
+    def every_window(self) -> tuple[UUID, ...]:
         return tuple(self.windows)
 
     def windows_of(self, item: Placed, *, above: bool = False) -> tuple[WindowsPart, tuple[UUID, ...]]:
         said = self.rules.windows_of(item, above=above)
-        rule, ids = said or (None, self._every_window)
+        rule, ids = said or (None, self.every_window)
         part = WindowsPart(
             windows=tuple(NamedWindow(id=each, name=self.windows[each].name) for each in ids),
             said_by=rule.applies_to if rule else None,
@@ -231,7 +231,7 @@ class _Book:
         return tuple(sorted(found, key=lambda each: (each.days, each.starts)))
 
     def can_happen(self, item: Placed) -> CanHappen:
-        sides = self._asked.sides(item)
+        sides = self.asked.sides(item)
         spans = _together(sides)
         return CanHappen(
             ranges=tuple(FreeRange(starts_at=starts_at, ends_at=ends_at) for starts_at, ends_at in spans),
@@ -259,13 +259,13 @@ async def when_it_can_happen(
 
     Raises `NoTimeZoneError` without a time zone for what follows you, and `ItemNotFoundError` for an unknown item.
     """
-    book = await _read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
+    book = await read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
     return {item.id: book.can_happen(item) for item in await read_placed(session, item_ids)}
 
 
-async def _read_book(session: AsyncSession, period: Period, rules: HoursRules, openings: list[OpeningView]) -> _Book:
+async def read_book(session: AsyncSession, period: Period, rules: HoursRules, openings: list[OpeningView]) -> Book:
     within = Span(period.starts_at, period.ends_at)
-    return _Book(await home_zone(session), await list_windows(session), rules, openings, within)
+    return Book(await home_zone(session), await list_windows(session), rules, openings, within)
 
 
 async def if_it_said(session: AsyncSession, item_id: UUID, hours: ItemHours, period: Period) -> CanHappen:
@@ -287,4 +287,4 @@ async def if_it_said(session: AsyncSession, item_id: UUID, hours: ItemHours, per
             openings.append(OpeningView(**of, **dict(given)))
     if not set(hours.windows) <= {window.id for window in await list_windows(session)}:
         raise WindowNotFoundError
-    return (await _read_book(session, period, replace(rules, items=items), openings)).can_happen(item)
+    return (await read_book(session, period, replace(rules, items=items), openings)).can_happen(item)

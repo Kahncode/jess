@@ -11,6 +11,8 @@ While the update pause is on (`jess.db.pause`), the worker starts no job: they s
 """
 
 from collections.abc import Awaitable, Callable, Iterable
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Concatenate
 from uuid import UUID
@@ -67,6 +69,39 @@ def job[**P](*, name: str, queue: str = "default") -> Callable[[JobFunction[P]],
             user_id = kwargs.pop(USER_ARGUMENT, None)
             async with database.transaction(user_id=UUID(str(user_id)) if user_id else None) as session:
                 await function(session, *args, **kwargs)
+
+        run.__doc__ = function.__doc__
+        return job_app.task(name=name, queue=queue, pass_context=True)(run)
+
+    return register
+
+
+@dataclass(frozen=True)
+class Work:
+    """What a job without a transaction of its own works in: as many as it needs, each for the user who queued it."""
+
+    database: Database
+    user_id: UUID | None
+
+    def transaction(self) -> AbstractAsyncContextManager[AsyncSession]:
+        return self.database.transaction(user_id=self.user_id)
+
+
+type LongJobFunction[**P] = Callable[Concatenate[Work, P], Awaitable[None]]
+
+
+def long_job[**P](*, name: str, queue: str = "default") -> Callable[[LongJobFunction[P]], Task[Any, Any, P]]:
+    """
+    Declare a job that holds no transaction while it works, for one that computes or waits for seconds.
+
+    It opens its own from its first argument, so one that fails keeps what it committed before: it records where it is.
+    """
+
+    def register(function: LongJobFunction[P]) -> Task[Any, Any, P]:
+        async def run(context: JobContext, *args: P.args, **kwargs: P.kwargs) -> None:
+            user_id = kwargs.pop(USER_ARGUMENT, None)
+            database: Database = context.additional_context[DATABASE_CONTEXT_KEY]
+            await function(Work(database, UUID(str(user_id)) if user_id else None), *args, **kwargs)
 
         run.__doc__ = function.__doc__
         return job_app.task(name=name, queue=queue, pass_context=True)(run)

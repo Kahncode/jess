@@ -127,6 +127,10 @@ class ItemFields(BaseModel):
     time_box_end: date | None
     review_rhythm: ReviewRhythm | None
     jess_paused: bool
+    # Not planned before that day: you moved it to a later week
+    plan_from: date | None
+    # The last replan found too little time before its due date, which is after the weeks it planned
+    due_at_risk: bool
     origin_kind: OriginKind
     origin_ref: UUID | None
     tainted: bool
