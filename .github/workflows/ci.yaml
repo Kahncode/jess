@@ -14,8 +14,64 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  paths:
+    # What a PR touches, so each job below runs only for what it checks. A push to `main` always runs every job: the
+    # Release workflow needs them all green on the commit it releases. A PR of docs only (docs/, AGENTS.md, CLAUDE.md,
+    # READMEs) runs the secret scan alone. The PR itself is never filtered: a required check that never starts blocks it.
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read # the PR's changed files
+    outputs:
+      code: ${{ github.event_name != 'pull_request' || steps.except.outputs.code == 'true' }}
+      python: ${{ github.event_name != 'pull_request' || steps.except.outputs.python == 'true' }}
+      image: ${{ github.event_name != 'pull_request' || steps.except.outputs.image == 'true' }}
+      web: ${{ github.event_name != 'pull_request' || steps.touched.outputs.web == 'true' }}
+    steps:
+      # `every`: a file counts when it matches all the patterns, so these are everything but the exclusions, and a new
+      # folder is checked until it is excluded here
+      - id: except
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: every
+          filters: |
+            code: &code
+              - "**"
+              - "!docs/**"
+              - "!AGENTS.md"
+              - "!CLAUDE.md"
+              - "!**/README*.md"
+            python:
+              - *code
+              - "!web/**"
+              - "!brand/**"
+            # What the image is built from, and the stack it runs in: not the mockups, nor the web app's own tests
+            image:
+              - *code
+              - "!brand/**"
+              - "!web/design/src/**"
+              - "!web/design/*.html"
+              - "!web/e2e/**"
+              - "!web/tests/**"
+      - id: touched
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          # The API's code too: the web app's types are generated from it
+          filters: |
+            web:
+              - "web/**"
+              - "jess/**"
+              - "shared/**"
+              - "scripts/**"
+              - "pyproject.toml"
+              - "uv.lock"
+              - ".python-version"
+              - ".gitattributes"
+              - ".github/workflows/ci.yaml"
+
   secrets:
-    # Scans the commits the change adds. Same version and flags as .pre-commit-config.yaml
+    # Every change, docs included. Scans the commits the change adds. Same version and flags as .pre-commit-config.yaml
     runs-on: ubuntu-latest
     env:
       BETTERLEAKS_VERSION: "1.10.1"
@@ -42,6 +98,8 @@ jobs:
             --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
 
   lint:
+    needs: paths
+    if: needs.paths.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -60,8 +118,12 @@ jobs:
       - run: uv run scripts/design_system.py --check
       - run: uv run scripts/app_icons.py --check
       - run: uv run scripts/pencil_masks.py --check
+      - run: uv run --with pytest --with pillow --with numpy pytest scripts/tests
+        timeout-minutes: 5
 
   test:
+    needs: paths
+    if: needs.paths.outputs.python == 'true'
     runs-on: ubuntu-latest
     services:
       # The tests create their accounts and one database per test on it, and migrate each up and down
@@ -87,10 +149,10 @@ jobs:
         timeout-minutes: 10
         env:
           JESS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      - run: uv run --with pytest --with pillow --with numpy pytest scripts/tests
-        timeout-minutes: 5
 
   web:
+    needs: paths
+    if: needs.paths.outputs.code == 'true' && needs.paths.outputs.web == 'true'
     # The web app: its generated client, lint and format, types, unit tests and the build
     runs-on: ubuntu-latest
     defaults:
@@ -125,6 +187,8 @@ jobs:
       - run: pnpm build
 
   stack:
+    needs: paths
+    if: needs.paths.outputs.image == 'true'
     # The production Compose file (deploy/compose.yaml) on the image built here: a failed migration keeps the API and
     # the worker stopped; then the stack starts healthy, serves the web app, owns its files as configured, keeps
     # PostgreSQL to `jess` and the passwords out of every environment, restores its database to a moment seconds before a
@@ -315,6 +379,8 @@ jobs:
         run: $COMPOSE down || true
 
   install:
+    needs: paths
+    if: needs.paths.outputs.python == 'true'
     # `jess install` on a disposable machine, the runner: Docker is already there, with an unrelated container (a
     # registry, which serves the image built here as a release would). Tailscale's sign-in and the image's signature
     # are faked. Jess becomes healthy; the setup code it prints creates a passkey; the unrelated container and Docker are
@@ -589,6 +655,8 @@ jobs:
         run: sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" down || true
 
   update:
+    needs: paths
+    if: needs.paths.outputs.python == 'true'
     # `jess update` for real, on a disposable machine, the runner. Releases built from this change are published, one
     # at a time, to a local registry that also stands for an unrelated container; their signatures are faked. A newer
     # healthy release is installed with its Compose file and host tools, the folder and the secret it adds, and the data
@@ -732,9 +800,10 @@ jobs:
         run: sudo docker compose --env-file "$JESS_ROOT/config/.env" -f "$JESS_ROOT/config/compose.yaml" down || true
 
   ci-ok:
-    # The one check to require in a branch ruleset, whatever jobs are added above
+    # The one check to require in a branch ruleset, whatever jobs are added above. A job `paths` skipped is fine; if
+    # `paths` itself fails, so does this
     if: always()
-    needs: [secrets, lint, test, web, stack, install, update]
+    needs: [paths, secrets, lint, test, web, stack, install, update]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
