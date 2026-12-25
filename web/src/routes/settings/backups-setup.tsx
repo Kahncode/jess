@@ -4,11 +4,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { GuideResults, SetupGuide } from "@/components/guide";
+import { GuideResults } from "@/components/guide";
 import { Working } from "@/components/progress";
 import { Segmented } from "@/components/segmented";
 import { Warning } from "@/components/surfaces";
 import { BUCKET_GUIDES, type BucketGuide } from "@/guides/bucket";
+import { HelpedGuide } from "@/routes/chats/guide-help";
 import { type Backups, useBucketSetup } from "@/routes/settings/backups-data";
 import { HeartbeatSection } from "@/routes/settings/heartbeat";
 import { NewKitSection } from "@/routes/settings/kit-section";
@@ -41,7 +42,7 @@ export function BucketSetup({ backups }: { backups: Backups }) {
               onChange={setChosen}
             />
           </div>
-          <SetupGuide
+          <HelpedGuide
             guide={guide}
             values={{
               address: bucket?.address ?? "",
@@ -50,6 +51,7 @@ export function BucketSetup({ backups }: { backups: Backups }) {
             }}
             busy={busy}
             again={failed}
+            results={test}
             onTest={(typed, clear) => void run(typed, clear)}
           />
         </div>

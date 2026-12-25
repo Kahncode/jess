@@ -65,14 +65,21 @@ function Step({
   n,
   values,
   saved,
+  onStep,
 }: {
   step: GuideStep<string>;
   n: number;
   values: Values;
   saved: Saved;
+  onStep: SetupGuideProps<string>["onStep"];
 }) {
   return (
-    <section className="sec">
+    <section
+      className="sec"
+      onFocusCapture={() => {
+        onStep?.(n);
+      }}
+    >
       <div>
         <h3>
           <span className="num">{n}.</span> {step.title}
@@ -108,6 +115,8 @@ export interface SetupGuideProps<F extends string> {
   saved?: Partial<Record<F, ReactNode>>;
   /** Told of what is typed in a field, never in a secret one: a link may depend on it. */
   onTyped?: (field: F, value: string) => void;
+  /** The step you went to, from 1: a field or a link of it. */
+  onStep?: ((step: number) => void) | undefined;
   /** In place of the test's button: what ends the page this guide is on, with a button that submits. */
   end?: ReactNode;
   /** The test is under way: pressing again does nothing. */
@@ -139,6 +148,7 @@ export function SetupGuide<F extends string>({
   values = {},
   saved = {},
   onTyped,
+  onStep,
   end,
   busy,
   again,
@@ -165,7 +175,14 @@ export function SetupGuide<F extends string>({
       }}
     >
       {guide.steps.map((step, i) => (
-        <Step key={i} step={step} n={i + 1} values={values as Values} saved={saved as Saved} />
+        <Step
+          key={i}
+          step={step}
+          n={i + 1}
+          values={values as Values}
+          saved={saved as Saved}
+          onStep={onStep}
+        />
       ))}
       {end}
       {!end && "button" in guide.test && (

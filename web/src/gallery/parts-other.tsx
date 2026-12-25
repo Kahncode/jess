@@ -11,7 +11,6 @@ import { Empty, Header, Logo, PhoneNav } from "@/components/nav";
 import { Notification } from "@/components/notification";
 import { PencilImage } from "@/components/pencil-image";
 import { Segmented } from "@/components/segmented";
-import { StopControls } from "@/components/stop";
 import { Chip, Line, Lines, Meter, Warning } from "@/components/surfaces";
 import { Switch } from "@/components/switch";
 import { TimelineGraph } from "@/components/timeline";
@@ -210,19 +209,12 @@ export function States() {
   );
 }
 
-/** Stopping, and confirming what can't be undone. */
-export function Stops() {
+/** Confirming what can't be undone. */
+export function Finals() {
   return (
-    <>
-      <Part name="Stop, in three steps">
-        <div className="card">
-          <StopControls onPause={ignore} onStop={ignore} onFreeze={ignore} />
-        </div>
-      </Part>
-      <Part name="Final confirmation">
-        <FinalConfirmation />
-      </Part>
-    </>
+    <Part name="Final confirmation">
+      <FinalConfirmation />
+    </Part>
   );
 }
 

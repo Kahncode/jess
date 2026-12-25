@@ -43,15 +43,35 @@ export function Field({ label, hideLabel, end, hint, ...input }: FieldProps) {
   );
 }
 
-/** Ask or add anything: the field Jess listens on, with the microphone. */
-export function JessBar(props: Omit<FieldProps, "label" | "hideLabel" | "end">) {
+/** The send button of a field Jess reads, or Stop while it replies: a square in the field's end. */
+export function SendButton({ onStop }: { onStop?: (() => void) | undefined }) {
+  return onStop ? (
+    <button type="button" className="send" aria-label="Stop" title="Stop" onClick={onStop}>
+      <i />
+    </button>
+  ) : (
+    <button type="submit" className="send" aria-label="Send" title="Send">
+      <Icon name="plane" />
+    </button>
+  );
+}
+
+/** The field Jess reads, with Send, or with Stop when `onStop` is given. In a form, which sends it. */
+export function JessBar({
+  label,
+  onStop,
+  ...input
+}: Omit<FieldProps, "hideLabel" | "end" | "hint"> & { onStop?: (() => void) | undefined }) {
   return (
     <Field
-      label="Ask or add anything"
+      label={label}
       hideLabel
-      placeholder="Ask or add anything"
-      end={<Icon name="mic" />}
-      {...props}
+      placeholder={label}
+      maxLength={20_000}
+      autoComplete="off"
+      enterKeyHint="send"
+      end={<SendButton onStop={onStop} />}
+      {...input}
     />
   );
 }

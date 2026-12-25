@@ -204,7 +204,7 @@ async def test_what_a_turn_asks_your_yes_for_stays_with_its_chat(desk: ChatDesk)
     chat = await desk.talk("Plan three weeks ahead")
     (card,) = chat["approvals"]
     listed = await desk.read("/chats")
-    assert (card["state"], listed["chats"][0]["state"]) == ("open", "approval")
+    assert (card["state"], listed["chats"][0]["state"]) == ("open", "needs_yes")
 
     no = {"version": card["version"], "answer": {"template": "approve", "approved": False}}
     await desk.write("POST", f"/decisions/{card['id']}/answer", no)

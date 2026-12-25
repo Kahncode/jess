@@ -91,7 +91,7 @@ class ChatView(BaseModel):
 class ChatListed(BaseModel):
     id: UUID
     title: str
-    state: Literal["question", "replying", "approval", "stopped", "failed", "interrupted"] | None
+    state: Literal["question", "replying", "needs_yes", "stopped", "failed", "interrupted"] | None
     # The start of the last message
     gist: str
     updated_at: datetime
@@ -119,7 +119,7 @@ async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
     elif await turn_at_work(session, chat.id) is not None:
         state = "replying"
     elif await needs_yes(session, chat.id):
-        state = "approval"
+        state = "needs_yes"
     else:
         state = None if ended == "answer" else ended
     return ChatListed.model_validate(

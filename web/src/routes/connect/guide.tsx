@@ -4,11 +4,11 @@
 import { type ReactNode, useState } from "react";
 
 import { SecretField } from "@/components/field";
-import { SetupGuide } from "@/components/guide";
 import { Segmented } from "@/components/segmented";
 import { LinkButton } from "@/components/button";
 import { Warning } from "@/components/surfaces";
 import { type GoogleKind, googleGuide, projectOf } from "@/guides/google";
+import { HelpedGuide } from "@/routes/chats/guide-help";
 import {
   chosenAmong,
   type Connection,
@@ -178,7 +178,7 @@ export function ConnectGuide(props: ConnectGuideProps) {
     <>
       {(refused || warning) && <Warning>{refused || warning}</Warning>}
       {!fixed && <Whose spaces={spaces} chosen={chosen} />}
-      <SetupGuide
+      <HelpedGuide
         guide={guide}
         values={{ clientId: codes.clientId }}
         saved={savedFields(codes)}

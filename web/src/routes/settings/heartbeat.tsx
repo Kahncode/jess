@@ -4,10 +4,11 @@
 import { useRouter } from "@tanstack/react-router";
 
 import { Button } from "@/components/button";
-import { GuideResults, SetupGuide } from "@/components/guide";
+import { GuideResults } from "@/components/guide";
 import { Working } from "@/components/progress";
 import { Dot, Line, Lines, Warning } from "@/components/surfaces";
 import { type HeartbeatField, heartbeatGuide } from "@/guides/heartbeat";
+import { HelpedGuide } from "@/routes/chats/guide-help";
 import {
   type Backups,
   type Heartbeat,
@@ -119,11 +120,12 @@ export function HeartbeatSetup({ backups }: { backups: Backups }) {
         title="Who tells you when I am down?"
         about="An outside service waits for my signs, and emails you when one stops."
       >
-        <SetupGuide
+        <HelpedGuide
           guide={guide}
           values={backups.heartbeat?.addresses ?? {}}
           busy={busy}
           again={failed}
+          results={test}
           onTest={(typed) => void run(typed)}
         />
       </Section>

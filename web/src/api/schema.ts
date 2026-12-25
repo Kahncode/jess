@@ -4005,7 +4005,7 @@ export interface components {
              */
             id: string;
             /** State */
-            state: ("question" | "replying" | "approval" | "stopped" | "failed" | "interrupted") | null;
+            state: ("question" | "replying" | "needs_yes" | "stopped" | "failed" | "interrupted") | null;
             /** Title */
             title: string;
             /**

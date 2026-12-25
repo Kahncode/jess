@@ -2,7 +2,7 @@
 const ACTION_ICONS = [
   [/^(don't|leave|let it go|dismiss|discard|close|no$)/i, 'close'], [/^(delete|remove|drop)/i, 'trash'], [/^(undo|back to|go back)/i, 'undo'],
   [/^send/i, 'plane'], [/^(wait|later|another time|not yet|not now)/i, 'clock'], [/^remind/i, 'bell'], [/^(ask me again|keep telling|keep asking|repeat)/i, 'repeat'],
-  [/^(skip)/i, 'skip'], [/^pause/i, 'pause'], [/^stop/i, 'close'], [/^(resume|start|run|unfreeze|try|test)/i, 'run'], [/^freeze/i, 'lock'],
+  [/^(skip)/i, 'skip'], [/^pause/i, 'pause'], [/^stop/i, 'close'], [/^(resume|start|run|try|test)/i, 'run'],
   [/^(change|edit|review|write)/i, 'edit'], [/^(reconnect|connect|sign in|set up|set it up|replace|enter the key)/i, 'plug'], [/^create a passkey/i, 'key'],
   [/^(move|plan|replan|put it in)/i, 'cal'], [/^(open in)/i, 'external'], [/^(open|see|show|preview)/i, 'eye'], [/^download/i, 'download'], [/^install/i, 'install'],
   [/^(add|new)/i, 'plus'], [/^(talk|ask)/i, 'chat'], [/^(give it to|prepare)/i, 'right'], [/^(i'll do it)/i, 'user'], [/^less of/i, 'down'],
