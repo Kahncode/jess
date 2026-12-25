@@ -29,6 +29,8 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `places` | where an item happens, pointed to by `place_id`: name, address, position when known, and where it came from (typed, home, a contact, Google) |
 | `week_objectives` | the items chosen for a week: `item_id`, `week` (§3.5) |
 | `blocks` | planned slots: `item_id`, start/end or date only, kind (work / travel / joint), Google calendar and event ids, solver run that placed it, whether you pinned it (§3.6) |
+| `plan_runs` | each replan and each exception placed: its state, its result or why it was refused, and its change set (§3.6) |
+| `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
 

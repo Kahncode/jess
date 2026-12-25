@@ -1,0 +1,86 @@
+"""`/api/plan` and `/api/blocks`: replanning, what a run did, the ways out, and moving a block (features §7)."""
+
+from datetime import UTC, datetime
+from http import HTTPStatus
+from typing import Self
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import AwareDatetime, BaseModel, model_validator
+
+from jess.api.dependencies import Session
+from jess.api.items import REFUSED, run
+from jess.api.written import Written
+from jess.commands.items.common import ItemView
+from jess.commands.planning.moving import UnpinBlock, move_block
+from jess.commands.planning.runs import PlanRunView, PlanView, read_plan, read_run
+from jess.commands.planning.starting import allow_exception, start_replan
+from jess.commands.planning.ways_out import MoveToNextWeek, next_week
+from jess.commands.secrets.client import SecretsClient
+
+router = APIRouter(tags=["plan"])
+
+
+class ExceptionAllowed(BaseModel):
+    """As a run's `did_not_fit` offered it."""
+
+    item_id: UUID
+    rule_id: UUID
+    starts_at: AwareDatetime
+
+
+class NewTimes(BaseModel):
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _in_order(self) -> Self:
+        if self.starts_at.replace(microsecond=0) >= self.ends_at.replace(microsecond=0):
+            msg = "A block ends after it starts"
+            raise ValueError(msg)
+        return self
+
+
+@router.get("/plan")
+async def get_plan(session: Session) -> PlanView:
+    """The run under way, the last replan, and what still doesn't fit."""
+    return await read_plan(session, datetime.now(UTC))
+
+
+@router.get("/plan/runs/{run_id}", responses=REFUSED)
+async def get_run(session: Session, run_id: UUID) -> PlanRunView:
+    if (found := await read_run(session, run_id)) is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, "No such run")
+    return found
+
+
+@router.post("/plan/replan", status_code=HTTPStatus.ACCEPTED, responses=REFUSED)
+async def replan(session: Session) -> PlanRunView:
+    """Start a replan, or give the one under way. Its end is told as `plan_runs` in the live stream."""
+    return await start_replan(session)
+
+
+@router.post("/plan/exceptions", status_code=HTTPStatus.ACCEPTED, responses=REFUSED)
+async def allow(session: Session, body: ExceptionAllowed) -> PlanRunView:
+    """Place a task at the time shown, against one firm rule. The run is refused, `no_longer_free`, once it is taken."""
+    return await allow_exception(session, body.item_id, body.rule_id, body.starts_at)
+
+
+@router.post("/plan/items/{item_id}/next-week", responses=REFUSED)
+async def move_to_next_week(session: Session, item_id: UUID) -> Written[ItemView]:
+    """The task isn't planned before the first week after those planned. 409 `no_time_zone` before you set yours."""
+    return await run(session, MoveToNextWeek(item_id=item_id, week=await next_week(session)))
+
+
+@router.post("/blocks/{block_id}/move", responses=REFUSED)
+async def move(request: Request, session: Session, block_id: UUID, body: NewTimes) -> Written[None]:
+    """Move a block, with its event, and pin it. 409 `calendar_write_failed` when the event can't be written."""
+    client: SecretsClient = request.app.state.secrets
+    now = datetime.now(UTC)
+    return Written.of(await move_block(session, client, block_id, body.starts_at, body.ends_at, now=now))
+
+
+@router.post("/blocks/{block_id}/unpin", responses=REFUSED)
+async def unpin(session: Session, block_id: UUID) -> Written[None]:
+    """The next replan may move it again."""
+    return await run(session, UnpinBlock(block_id=block_id))

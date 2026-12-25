@@ -82,6 +82,9 @@ class ChangeItem(Command[ItemView], ItemChanges):
                 await close_waits(session, [item.id])
             if item.status == Status.DONE:
                 values["done_at"] = None
+        if item.due_at_risk and {"due", "estimate_min"} & set(changed):
+            # Not known until the next replan
+            values["due_at_risk"] = False
         if values:
             await session.execute(update(Item).where(Item.id == item.id).values(**values))
         item = await get_item(session, item.id)

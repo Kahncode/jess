@@ -64,6 +64,13 @@ async def drop(session: AsyncSession, item_ids: list[UUID]) -> None:
     await close_waits(session, item_ids)
     statement = update(Item).where(Item.id.in_(item_ids))
     await session.execute(statement.values(status_before_drop=Item.status, status=Status.DROPPED, drop_id=uuid.uuid7()))
+    await _free(session, item_ids)
+
+
+async def _free(session: AsyncSession, item_ids: list[UUID]) -> None:
+    from jess.commands.planning.freeing import free_blocks  # noqa: PLC0415 - planning uses the items' commands
+
+    await free_blocks(session, item_ids)
 
 
 async def _example_project(session: AsyncSession) -> ItemView:
@@ -102,6 +109,7 @@ class Complete(Command[ItemView]):
             raise ItemDroppedError(item.title)
         if (occurrence := await oldest_open(session, item.id, lock=True)) is not None:
             await finish(session, occurrence)
+            await _free(session, [item.id])
             summary = f"Finished {quoted(item.title)} of {occurrence.scheduled_on.isoformat()}"
             return Done(summary, view(item), space_id=item.space_id)
         summary = f"Finished {quoted(item.title)}"
@@ -114,6 +122,7 @@ class Complete(Command[ItemView]):
             await close_waits(session, [item.id])
             statement = update(Item).where(Item.id == item.id)
             await session.execute(statement.values(status=Status.DONE, done_at=func.now()))
+            await _free(session, [item.id])
         item = await get_item(session, item.id)
         return Done(summary, view(item), space_id=item.space_id)
 

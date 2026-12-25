@@ -108,6 +108,10 @@ class Item(Base):
     time_box_end: Mapped[date | None] = mapped_column(Date)
     review_rhythm: Mapped[str | None] = mapped_column(Text)
     jess_paused: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # Not planned before that day: you moved it to a later week
+    plan_from: Mapped[date | None] = mapped_column(Date)
+    # At the last replan, its due date was beyond the planned weeks and no longer had the time it needs (tech §3.5)
+    due_at_risk: Mapped[bool] = mapped_column(Boolean, server_default=false())
     origin_kind: Mapped[str] = mapped_column(Text)
     origin_ref: Mapped[UUID | None] = mapped_column(Uuid)
     tainted: Mapped[bool] = mapped_column(Boolean, server_default=false())

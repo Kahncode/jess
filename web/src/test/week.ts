@@ -64,6 +64,7 @@ export function block(
     starts_at: starts,
     ends_at: ends,
     on_date: null,
+    pinned: false,
     ...more,
   };
 }

@@ -180,9 +180,7 @@ class Space(Base):
 
 
 class UserSettings(Base):
-    """
-    The user's settings (tech §2.6), one row, written by the first change: without it, every setting has its default.
-    """
+    """The user's settings (tech §2.6), one row, written by the first change: without it, all have their defaults."""
 
     __tablename__ = "settings"
     __table_args__ = (
@@ -194,6 +192,7 @@ class UserSettings(Base):
         CheckConstraint("region_override ~ '^[A-Z]{2}$'", name="region_override"),
         CheckConstraint("update_mode IN ('auto', 'ask')", name="update_mode"),
         CheckConstraint("backup_limit_gb > 0", name="backup_limit_gb"),
+        CheckConstraint("planning_weeks BETWEEN 1 AND 4", name="planning_weeks"),
     )
 
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
@@ -208,8 +207,9 @@ class UserSettings(Base):
     update_mode: Mapped[str] = mapped_column(Text)
     # Keys shown on buttons, on a computer
     keys_shown: Mapped[bool] = mapped_column(Boolean, server_default=true())
-    # The backups' size in the bucket to be warned at
     backup_limit_gb: Mapped[int] = mapped_column(Integer, server_default=text("5"))
+    # How many weeks a replan places blocks in, this one included
+    planning_weeks: Mapped[int] = mapped_column(Integer, server_default=text("1"))
 
 
 class Shortcut(Base):

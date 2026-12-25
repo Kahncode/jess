@@ -10,19 +10,22 @@ No row is written before the provider has answered everything, so the live strea
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars import journal
 from jess.commands.calendars.events import Providers, as_read
+from jess.commands.calendars.syncing import wait_for_syncs
 from jess.commands.calendars.writes import CalendarWriteFailedError, EventWrite, Left, LeftEvent, Noted
 from jess.commands.layer import Actor, Command, Executed, execute, record_failure
 from jess.commands.secrets.client import SecretsClient
+from jess.db.connection_models import Connection
 from jess.db.pause import refuse_while_read_only
 from jess.providers.problems import ProviderError
 from jess.providers.writing import EventChangedError, KeptEvent, WriteError
@@ -73,6 +76,7 @@ async def carry_out[T](
 ) -> T:
     """Write the events, then `finish`, which gives the change set that holds them. Taken back if either fails."""
     await refuse_while_read_only(session)
+    await hold_syncs(session, {write.calendar.account_id for write in writes})
     providers, ready = await _read_first(session, client, writes)
     set_id = await journal.note(session, [write for write, _ in ready], now)
     await journal.lock_writes(session)
@@ -93,6 +97,16 @@ async def carry_out[T](
             raise CalendarWriteFailedError(error, _stopped_at(error, progress), left) from error
         raise
     return value
+
+
+async def hold_syncs(session: AsyncSession, accounts: Collection[str]) -> None:
+    """
+    No sync of these accounts runs until the transaction ends, so none takes an event of before the writes for yours.
+
+    A transaction that also locks blocks calls it first: a sync and what follows it take the locks in that order.
+    """
+    query = select(Connection.id).where(Connection.account_id.in_(accounts))
+    await wait_for_syncs(session, (await session.execute(query)).scalars().all())
 
 
 async def _write(providers: Providers, write: Noted, kept: KeptEvent | None, progress: _Progress) -> None:
