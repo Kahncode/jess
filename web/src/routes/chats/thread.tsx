@@ -1,0 +1,171 @@
+// What was said in a chat (daily-4-chats.js): your messages, Jess's replies with what each took and its Undo, the reply
+// being written, and the cards that wait. The same in Chats and beside a setup guide.
+
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
+
+import { Message as Bubble, ShowWork } from "@/components/chat";
+import { Icon } from "@/components/icon";
+import { Markdown } from "@/components/markdown";
+import { Working } from "@/components/progress";
+import { written } from "@/lib/markers";
+import { useChats } from "@/shell/chats-context";
+import { useFormat } from "@/shell/format";
+import { useUndo } from "@/shell/undo-context";
+import { CapCard } from "./cap-card";
+import { ChatCard } from "./chat-card";
+import { type Chat, type Message, sortOut } from "./data";
+import { CaughtCard } from "./key-cards";
+import type { Reply } from "./use-reply";
+import { answerWords, doing, endedWords, workSteps } from "./words";
+
+const REMOVED = "[key removed]";
+
+/** Yours, as you typed it, a key taken out marked as such. */
+export function Yours({ text }: { text: string }) {
+  return (
+    <Bubble from="you">
+      <span className="said">
+        {text.split(REMOVED).map((part, i) => (
+          <Fragment key={i}>
+            {i > 0 && <span className="muted">{REMOVED}</span>}
+            {part}
+          </Fragment>
+        ))}
+      </span>
+    </Bubble>
+  );
+}
+
+function Replied({ message, last }: { message: Message; last: boolean }) {
+  const format = useFormat();
+  const undo = useUndo();
+  const { text, work } = message;
+  const ended = endedWords(message);
+  const changeSet = work?.change_set_id;
+  return (
+    <>
+      <Bubble from="jess">
+        {text && <Markdown className="read" text={written(format, text)} />}
+        {ended && (
+          <p className="small muted flex items-center gap-2">
+            <Icon name={message.ended === "stopped" ? "close" : "warn"} />
+            {ended}
+          </p>
+        )}
+        {work && work.tools.length > 0 && <ShowWork steps={workSteps(format, work)} />}
+        {changeSet && (
+          <button type="button" className="quiet small" onClick={() => void undo(changeSet)}>
+            <Icon name="undo" />
+            Undo
+          </button>
+        )}
+      </Bubble>
+      {last && message.over_limit && <CapCard over={message.over_limit} />}
+    </>
+  );
+}
+
+/** The reply as it is written, then what Jess is at, unless it waits for you. */
+function Replying({ reply, asks }: { reply: Reply; asks: boolean }) {
+  const format = useFormat();
+  if (asks && !reply.text) return null;
+  return (
+    <Bubble from="jess">
+      {reply.text && <Markdown className="read" text={written(format, reply.text)} />}
+      {!asks && <Working words={doing(reply.tool)} />}
+    </Bubble>
+  );
+}
+
+interface Line {
+  at: string;
+  key: string;
+  shown: ReactNode;
+}
+
+/** The messages, and your answers to approvals where you gave them. */
+function useLines(chat: Chat): Line[] {
+  const format = useFormat();
+  const { said } = sortOut(chat);
+  const last = said.findLast(({ author }) => author === "jess");
+  const messages = said.map((message) => ({
+    at: message.created_at,
+    key: message.id,
+    shown:
+      message.author === "you" ? (
+        <Yours text={message.text} />
+      ) : (
+        <Replied message={message} last={message === last} />
+      ),
+  }));
+  const answers = chat.approvals.flatMap((card) => {
+    const words = answerWords(format, card);
+    if (!words) return [];
+    const shown = <p className="small muted">{words}</p>;
+    return [{ at: card.answered_at ?? card.expires_at ?? card.created_at, key: card.id, shown }];
+  });
+  // A stable sort: messages keep Jess's order
+  return [...messages, ...answers].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+/** Stay at the end as it grows, unless you scrolled up to read. */
+function useFollowEnd(grows: unknown) {
+  const end = useRef<HTMLDivElement>(null);
+  const reading = useRef(false);
+  useEffect(() => {
+    const scroller = end.current?.closest<HTMLElement>("[data-scroll], .frame-body");
+    if (!scroller) return;
+    const scrolled = () => {
+      reading.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 80;
+    };
+    scroller.addEventListener("scroll", scrolled, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", scrolled);
+    };
+  }, []);
+  useEffect(() => {
+    if (!reading.current) end.current?.scrollIntoView({ block: "nearest" });
+  }, [grows]);
+  return end;
+}
+
+export interface ThreadProps {
+  chat: Chat;
+  reply: Reply | null;
+  /** The page an answered card comes back to. */
+  back: string;
+  /** What is being sent: shown at once. */
+  sending: string | null;
+  children?: ReactNode;
+}
+
+export function Thread({ chat, reply, back, sending, children }: ThreadProps) {
+  const { caught } = useChats();
+  const lines = useLines(chat);
+  const { question } = chat;
+  const end = useFollowEnd(`${String(lines.length)}:${reply?.text ?? ""}:${sending ?? ""}`);
+  return (
+    <>
+      {lines.map(({ key, shown }) => (
+        <Fragment key={key}>{shown}</Fragment>
+      ))}
+      {reply && <Replying reply={reply} asks={question !== null} />}
+      {question && (
+        <ChatCard
+          key={question.id}
+          card={question}
+          back={back}
+          foot="Also in your Inbox. Or just type: I read that instead."
+        />
+      )}
+      {caught
+        .filter(({ chatId }) => chatId === chat.id)
+        .map((key) => (
+          <CaughtCard key={key.id} caught={key} />
+        ))}
+      {sending !== null && <Yours text={sending} />}
+      {children}
+      <div ref={end} />
+    </>
+  );
+}

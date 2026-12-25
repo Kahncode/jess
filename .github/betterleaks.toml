@@ -25,8 +25,8 @@ regexTarget = "secret"
 regexes = ['''^aW52ZW50ZWQtbWFzdGVyLWtleS1mb3ItdGVzdHMtMTI=$''']
 
 [[allowlists]]
-description = "The invented key the tests' fake OpenRouter accepts (tests/fake_openrouter.py); no account has it"
+description = "The invented key the tests' fake OpenRouter accepts (tests/fake_openrouter.py), which the end-to-end journeys give it (web/e2e/models.ts); no account has it"
 condition = "AND"
-paths = ['''^tests/fake_openrouter\.py$''']
+paths = ['''^(tests/fake_openrouter\.py|web/e2e/models\.ts)$''']
 regexTarget = "secret"
 regexes = ['''^sk-or-v1-7c0f5e21$''']

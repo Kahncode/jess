@@ -39,7 +39,8 @@ class Asked(BaseModel):
 
 def _asked(card: DecisionView | None) -> Result:
     said = "Nothing to ask" if card is None else f"Asked: {card.payload.title}"
-    return Result(said, Asked(decision_id=card.id if card else None))
+    raised = card.id if card else None
+    return Result(said, Asked(decision_id=raised), raised)
 
 
 @tool("settings_read", "Read the user's settings.", NoArguments)

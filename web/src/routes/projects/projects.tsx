@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Warning } from "@/components/surfaces";
+import { usePhone } from "@/lib/phone";
+import { useItemOnScreen } from "@/shell/chats-context";
 import { Adding } from "./adding";
 import { Filters } from "./filters";
 import { ProjectList } from "./list";
@@ -155,6 +157,9 @@ export function ProjectsScreen({ search }: { search: ProjectsSearch }) {
   const projects = useProjects(search);
   const { shown } = projects;
   const fresh = Boolean(projects.query.data) && !projects.items.length;
+  // On a phone, the list alone until one is opened
+  const phone = usePhone();
+  useItemOnScreen(phone && !projects.opened ? null : shown?.id);
   return (
     <div className="p-split three" data-open={projects.opened ? "item" : "list"}>
       <Views

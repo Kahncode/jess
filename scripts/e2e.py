@@ -1,5 +1,5 @@
 """
-The end-to-end journeys: the production stack against a fake Google, driven in a browser. Linux or macOS, Docker.
+The end-to-end journeys: the production stack against a fake Google and a fake OpenRouter, driven in a browser. Linux or macOS, Docker.
 
     uv run scripts/e2e.py                          # build the image, start a new stack, run every journey, remove it
     uv run scripts/e2e.py -- --project phone task  # only the journeys of web/e2e/task.spec.ts, on the phone
@@ -25,14 +25,19 @@ WEB = stack.REPO / "web"
 RESULTS = WEB / "test-results"
 PROJECT = "jess-e2e"
 # Beside the development stack's, so both can run
-APP_PORT, ADMIN_PORT, GOOGLE_PORT = 18080, 18081, 18090
+APP_PORT, ADMIN_PORT, GOOGLE_PORT, MODELS_PORT = 18080, 18081, 18090, 18091
 ADDRESS = f"http://localhost:{APP_PORT}"
 
 
 def prepare(image: str) -> list[str]:
     """Prepare the stack's folder. Returns the start of its Compose commands."""
     env_file = stack.prepare(ROOT, image, ADDRESS)
-    ports = {"JESS_APP_PORT": APP_PORT, "JESS_ADMIN_PORT": ADMIN_PORT, "JESS_E2E_GOOGLE_PORT": GOOGLE_PORT}
+    ports = {
+        "JESS_APP_PORT": APP_PORT,
+        "JESS_ADMIN_PORT": ADMIN_PORT,
+        "JESS_E2E_GOOGLE_PORT": GOOGLE_PORT,
+        "JESS_E2E_MODELS_PORT": MODELS_PORT,
+    }
     with env_file.open("a", encoding="utf-8") as env:
         env.writelines(f"{name}={port}\n" for name, port in ports.items())
     return [*stack.compose(env_file), "--file", str(OVERRIDE), "--project-name", PROJECT]
@@ -57,6 +62,7 @@ def journeys(compose: list[str], arguments: list[str]) -> int:
         "JESS_E2E_COMPOSE": json.dumps(compose),
         "JESS_E2E_ADDRESS": ADDRESS,
         "JESS_E2E_GOOGLE": f"http://localhost:{GOOGLE_PORT}",
+        "JESS_E2E_MODELS": f"http://localhost:{MODELS_PORT}",
     }
     command = [*playwright, "test", "--config", "e2e/playwright.config.ts", *arguments]
     return subprocess.run(command, cwd=WEB, env=os.environ | told, check=False).returncode  # noqa: S603 - our own command

@@ -4,6 +4,7 @@ design/
 src/styles/components.css
 src/styles/screens.css
 src/styles/plan.css
+src/styles/chats.css
 dist/
 pnpm-lock.yaml
 # Generated from the API by scripts/api_client.py

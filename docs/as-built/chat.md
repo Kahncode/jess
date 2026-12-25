@@ -1,6 +1,6 @@
 # Chat
 
-Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migration 0046). It works on [runs](runs.md) and [models](models.md); no screen shows it yet.
+Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046 and 0048). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
 
 ## The agent loop
 
@@ -19,6 +19,7 @@ Talking with Jess, in the API: the agent loop, chats and their turns, questions,
 - **While it replies** (D102), what you write waits. The turn reads it before its next request to the model, or the next turn starts with it. Until then it can be removed; after, 409 `already_read`. Stop ends the turn, and what still waits starts the next one.
 - **What the model reads** (`context.py`): the stable part (the prompt and your soul file, kept with the chat, then the tools), the boundary of the cache, what was said, and what is true now: the time, the chat's items, your scheduling rules, the guide. Each of these is given again only when it changed. What was exchanged is kept as `json`, not `jsonb`, which would reorder it and lose the cache. A tool call that never got its result, as when you stop a turn at its question, is given one that says it was interrupted.
 - **Compaction** (`compaction.py`): once what was said fills half the model's context, or 300 KB, its start is distilled into notes on its items, tasks and a summary, by the model for summaries, or the chat's own when that one fails. All are written in one transaction with its removal from the context. When both fail, the chat goes on whole. The messages you see stay.
+- **What it asks and changes** (`changed.py`, `views.py`): a chat gives the approvals its tool calls raised (`tool_calls.decision_id`), open and answered, and the tasks its replies added, changed or moved, with their planned time before and after, without what you undid. A reply names its change set until it is undone. In the list, a chat waiting for an approval is `needs_yes`.
 - **Over a limit** (D99) the turn answers, and its reply says which limit (`over_limit`).
 - **A chat that read others' words** stays tainted: its later turns start tainted, with the sources of those before.
 

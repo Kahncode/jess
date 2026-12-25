@@ -6,11 +6,12 @@ import { useState } from "react";
 
 import { api, ApiError, type Schemas } from "@/api/client";
 import { Button } from "@/components/button";
-import { GuideResults, SetupGuide } from "@/components/guide";
+import { GuideResults } from "@/components/guide";
 import { Working } from "@/components/progress";
 import { Warning } from "@/components/surfaces";
 import { mapsGuide } from "@/guides/maps";
 import { saveValue } from "@/lib/secure-field";
+import { HelpedGuide } from "@/routes/chats/guide-help";
 import { PageFrame } from "@/routes/settings/connect-page";
 import { REFUSED, secretsQuery } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
@@ -75,9 +76,10 @@ function KeyGuide({ test, refused, busy, run }: Omit<ReturnType<typeof useMapsKe
   const guide = mapsGuide(test?.project ?? null);
   return (
     <>
-      <SetupGuide
+      <HelpedGuide
         guide={guide}
         busy={busy}
+        results={test && { places: test.places, routes: test.routes }}
         onTest={({ key }, clear) => void run(key, clear)}
         end={
           <div>

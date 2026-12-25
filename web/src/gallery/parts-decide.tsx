@@ -69,7 +69,8 @@ export function Fields() {
             inputMode="numeric"
             hint="Last year you spent 55."
           />
-          <JessBar />
+          <JessBar label="Ask Jess" onSubmit={ignore} />
+          <JessBar label="Reply" onStop={ignore} />
         </div>
       </Part>
       <Part name="Secret field: the value never comes back">

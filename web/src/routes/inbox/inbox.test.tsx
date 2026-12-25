@@ -67,7 +67,7 @@ const ANSWERS: [string, Schemas["DecisionView"], () => void, Schemas["Answer"]][
     RENT,
     () => {
       fillRent();
-      fireEvent.submit(screen.getByRole("textbox"));
+      fireEvent.submit(screen.getByRole("textbox", { name: "Rent (EUR)" }));
     },
     { template: "fill_in", value: "1200" },
   ],

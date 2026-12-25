@@ -3,7 +3,7 @@ Google's credentials stay where they belong (tech §1.5, §1.18).
 
 - No token or client secret outside `secrets`: not in an environment, a file or a log. They are known by the form Google
   gives them, so one is found under any name. The message says where, never what.
-- `secrets` sends them to Google itself, not to the end-to-end tests' fake one.
+- `secrets` sends them to Google itself, and the model key to OpenRouter itself, not to the end-to-end tests' fake ones.
 """
 
 import re
@@ -38,9 +38,9 @@ def google_credentials(context: Context) -> list[Result]:
     return [Result("google-credentials", Status.PASS, message)]
 
 
-# What makes `secrets` take another address for Google: the setting itself (jess_secrets.settings, whatever its case),
+# What makes `secrets` take another address for Google or OpenRouter: the setting itself (jess_secrets.settings, whatever its case),
 # the environment that allows it, or another config file than the image's
-_ELSEWHERE = re.compile(r"google(__.*)?", re.IGNORECASE)
+_ELSEWHERE = re.compile(r"(google|openrouter)(__.*)?", re.IGNORECASE)
 _PRODUCTION = "prod"
 _IMAGE_CONFIG = re.compile(r"/app/\w+/config/config\.prod(\.\w+)?\.yaml")
 
@@ -55,7 +55,7 @@ def _is_the_tests_own(name: str, value: str) -> bool:
 
 @check("google-address", group="security")
 def google_address(context: Context) -> list[Result]:
-    """Sign-ins go to Google itself: only the end-to-end tests' stack has a fake one."""
+    """Sign-ins go to Google itself, and the model key to OpenRouter: only the end-to-end tests' stack has fake ones."""
     places = [
         f"{container.name} ({name})"
         for container in context.jess_containers()
@@ -63,10 +63,16 @@ def google_address(context: Context) -> list[Result]:
         if _is_the_tests_own(name, value)
     ]
     if places:
-        message = f"Settings that can send your Google sign-ins elsewhere than to Google are on: {', '.join(places)}."
+        message = (
+            "Settings that can send your Google sign-ins or your OpenRouter key elsewhere than to Google and OpenRouter "
+            f"are on: {', '.join(places)}."
+        )
         fix = (
             "Remove them from config/compose.yaml, recreate the containers with `docker compose up --detach`, then "
-            "remove Jess's access at https://myaccount.google.com/connections and sign in again."
+            "remove Jess's access at https://myaccount.google.com/connections and sign in again, and make a new key at "
+            "OpenRouter in place of the one there is."
         )
         return [Result("google-address", Status.FAILURE, message, fix)]
-    return [Result("google-address", Status.PASS, "Google sign-ins go to Google itself.")]
+    return [
+        Result("google-address", Status.PASS, "Google sign-ins go to Google itself, and the model key to OpenRouter.")
+    ]

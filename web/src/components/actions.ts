@@ -70,8 +70,7 @@ export const ACTION_ICONS = {
   repeat: "repeat", // Ask me again, Keep telling me
   skip: "skip",
   pause: "pause",
-  run: "run", // Resume, Start, Run, Unfreeze, Try it now, Test the bucket
-  freeze: "lock",
+  run: "run", // Resume, Start, Run, Try it now, Test the bucket
   edit: "edit", // Change, Edit, Review, Write
   connect: "plug", // Connect, Reconnect, Sign in, Set up, Replace, Enter the key
   passkey: "key", // Create a passkey, Confirm with your passkey

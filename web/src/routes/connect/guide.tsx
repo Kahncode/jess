@@ -4,11 +4,12 @@
 import { type ReactNode, useState } from "react";
 
 import { SecretField } from "@/components/field";
-import { SetupGuide } from "@/components/guide";
 import { Segmented } from "@/components/segmented";
 import { LinkButton } from "@/components/button";
 import { Warning } from "@/components/surfaces";
-import { type GoogleKind, googleGuide, projectOf } from "@/guides/google";
+import { type GoogleGuide, type GoogleKind, googleGuide, projectOf } from "@/guides/google";
+import type { Found } from "@/routes/chats/guide-found";
+import { HelpedGuide } from "@/routes/chats/guide-help";
 import {
   chosenAmong,
   type Connection,
@@ -149,6 +150,18 @@ function StoppedAtGoogle({ onBlocked }: { onBlocked: () => void }) {
   );
 }
 
+/** What stopped the sign-in, and the step to take again: the codes', or the sign-in's, the last. */
+function stoppedBy(
+  { warning, codesRefused }: ConnectGuideProps,
+  refused: string,
+  guide: GoogleGuide,
+): Found | null {
+  if (refused) return { words: refused, step: null };
+  if (!warning) return null;
+  const step = codesRefused ? guide.test.problems.app_refused.step : guide.steps.length;
+  return { words: warning, step };
+}
+
 export function ConnectGuide(props: ConnectGuideProps) {
   const { connection, spaces, warning, from, onAdded, onBlocked, children } = props;
   const chosen = useChosen(props);
@@ -178,8 +191,9 @@ export function ConnectGuide(props: ConnectGuideProps) {
     <>
       {(refused || warning) && <Warning>{refused || warning}</Warning>}
       {!fixed && <Whose spaces={spaces} chosen={chosen} />}
-      <SetupGuide
+      <HelpedGuide
         guide={guide}
+        stopped={stoppedBy(props, refused, guide)}
         values={{ clientId: codes.clientId }}
         saved={savedFields(codes)}
         onTyped={(field, value) => {

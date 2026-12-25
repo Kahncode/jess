@@ -6,7 +6,6 @@ are checked here, once.
 """
 
 import json
-import threading
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -16,7 +15,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx2
 import pytest
-import uvicorn
 from pydantic import HttpUrl, SecretStr, ValidationError
 
 from jess_secrets.api import create_app as create_secrets
@@ -28,6 +26,7 @@ from tests.fake_google import CALENDAR_LIST, CLIENT, FakeGoogle
 from tests.fake_google.maps_api import MAPS_KEY
 from tests.fake_google.server import create_app as create_fake
 from tests.secrets_service import TOKEN
+from tests.serving import served
 
 ROOT = Path(__file__).parents[1]
 EVENTS = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
@@ -232,23 +231,8 @@ def test_a_test_switches_off_one_api_one_calendar_or_one_sign_in() -> None:
 
 @pytest.fixture
 def fake_address() -> Iterator[str]:
-    """The fake Google, served on a port the system picks."""
-    server = uvicorn.Server(uvicorn.Config(create_fake(), host="127.0.0.1", port=0, log_config=None))
-    started = threading.Event()
-    startup = server.startup
-
-    async def tell(*args: Any, **kwargs: Any) -> None:  # noqa: ANN401
-        await startup(*args, **kwargs)
-        started.set()
-
-    server.startup = tell
-    thread = threading.Thread(target=server.run)
-    thread.start()
-    assert started.wait(10)
-    yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
-    server.should_exit = True
-    thread.join(10)
-    assert not thread.is_alive()
+    with served(create_fake()) as address:
+        yield address
 
 
 async def test_secrets_signs_in_and_reads_at_the_fake_google(fake_address: str, tmp_path: Path) -> None:
@@ -281,16 +265,25 @@ async def test_secrets_signs_in_and_reads_at_the_fake_google(fake_address: str, 
     assert read["status"] == 200
 
 
-def test_a_production_setting_cant_point_google_elsewhere(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("service", "setting"),
+    [
+        ("google", {"ADDRESS": "http://elsewhere.example", "SIGN_IN": "http://elsewhere.example/sign-in"}),
+        ("openrouter", {"ADDRESS": "http://elsewhere.example"}),
+    ],
+)
+def test_a_production_setting_cant_point_a_service_elsewhere(
+    monkeypatch: pytest.MonkeyPatch, service: str, setting: dict[str, str]
+) -> None:
     monkeypatch.setenv("CONFIG_YAML_PATH", str(ROOT / "jess_secrets" / "config" / "config.prod.yaml"))
-    assert SecretsSettings.load().google is None
+    assert getattr(SecretsSettings.load(), service) is None
 
-    monkeypatch.setenv("GOOGLE__ADDRESS", "http://elsewhere.example")
-    monkeypatch.setenv("GOOGLE__SIGN_IN", "http://elsewhere.example/sign-in")
+    for name, value in setting.items():
+        monkeypatch.setenv(f"{service.upper()}__{name}", value)
     for environment in ("prod", "staging", "dev", "local"):
         monkeypatch.setenv("APP_ENVIRONMENT", environment)
         with pytest.raises(ValidationError, match="end-to-end tests"):
             SecretsSettings.load()
     # The tests' stack alone (tests/e2e/compose.yaml)
     monkeypatch.setenv("APP_ENVIRONMENT", "test")
-    assert SecretsSettings.load().google is not None
+    assert getattr(SecretsSettings.load(), service) is not None

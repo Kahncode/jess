@@ -2,7 +2,7 @@
 The fake Google over HTTP, for the end-to-end tests' stack (tests/e2e/compose.yaml).
 
 One address answers for all of Google, by the `Host` of the request: `secrets` keeps Google's own there
-(`jess_secrets.google.elsewhere`). Under any other host are the sign-in page, which the browser opens, and `/control`,
+(`jess_secrets.elsewhere`). Under any other host are the sign-in page, which the browser opens, and `/control`,
 where a test says what happens at Google (docs/guides/frontend.md, End-to-end journeys).
 """
 

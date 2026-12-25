@@ -2,12 +2,14 @@
 
 import { useNavigate } from "@tanstack/react-router";
 
+import { useItemOnScreen } from "@/shell/chats-context";
 import { useFinish } from "../use-finish";
 import { ItemPage } from "./page";
 
 export function WholePage({ itemId }: { itemId: string }) {
   const navigate = useNavigate();
   const finish = useFinish();
+  useItemOnScreen(itemId);
   return (
     <ItemPage
       key={itemId}

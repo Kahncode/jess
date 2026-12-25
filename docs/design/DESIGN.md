@@ -97,7 +97,7 @@ Today shows only what must be decided today. Everything else waits under "Can wa
 | Code field | Text to take elsewhere as it is: a command, an address, a message, a file. Copy is an icon in its top right corner, never a link or a button beside it. A tick says it was copied |
 | Link to another site | In the sentence that needs it, on the page's name: "Open Google, Create a client". Never a button of its own, and never its address in a code field |
 | Chat | Your message on sunken paper, Jess's as plain text. "Show work" is closed |
-| Others | In the gallery: capture review, connections, budget meter, notification, undo, space switcher, chips, timeline graph, stop controls |
+| Others | In the gallery: capture review, connections, budget meter, notification, undo, space switcher, chips, timeline graph |
 
 ## Motion
 

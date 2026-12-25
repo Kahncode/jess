@@ -6,9 +6,10 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Row, exists, func, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals, read_changed
 from jess.chat.sending import GuideContext
 from jess.chat.store import ChatNotFoundError, turn_at_work
 from jess.commands.costs.limits import Target
@@ -17,7 +18,6 @@ from jess.commands.items.read import ItemRef
 from jess.commands.runs.questions import open_question
 from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item
-from jess.db.models import ChangeSet
 from jess.db.run_models import ToolCall
 from jess.db.time_models import Run
 
@@ -39,7 +39,7 @@ class ReplyWork(BaseModel):
     # In US dollars
     cost: Decimal
     seconds: float | None
-    # What undoes all it changed (`POST /api/activity/{id}/undo`); None: it changed nothing
+    # What undoes all it changed (`POST /api/activity/{id}/undo`); None: it changed nothing, or you undid it
     change_set_id: UUID | None
 
 
@@ -82,12 +82,16 @@ class ChatView(BaseModel):
     # The turn at work: its stream is `GET /api/runs/{id}/events`
     replying: UUID | None
     question: DecisionView | None
+    # What its turns asked your yes for, answered or not
+    approvals: list[DecisionView]
+    # What its turns changed, less what you undid
+    changed: list[ChangedTask]
 
 
 class ChatListed(BaseModel):
     id: UUID
     title: str
-    state: Literal["question", "replying", "stopped", "failed", "interrupted"] | None
+    state: Literal["question", "replying", "needs_yes", "stopped", "failed", "interrupted"] | None
     # The start of the last message
     gist: str
     updated_at: datetime
@@ -114,6 +118,8 @@ async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
         state = "question"
     elif await turn_at_work(session, chat.id) is not None:
         state = "replying"
+    elif await needs_yes(session, chat.id):
+        state = "needs_yes"
     else:
         state = None if ended == "answer" else ended
     return ChatListed.model_validate(
@@ -135,11 +141,13 @@ async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
         messages=await _messages(session, chat_id),
         replying=await turn_at_work(session, chat_id),
         question=None if card is None else await read_decision(session, card),
+        approvals=await read_approvals(session, chat_id),
+        changed=await read_changed(session, chat_id),
     )
 
 
 async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
-    changed = exists().where(ChangeSet.id == Run.change_set_id).label("changed")
+    changed = not_undone().label("changed")
     query = select(Message, Run, changed).outerjoin(Run, Run.id == Message.run_id).where(Message.chat_id == chat_id)
     rows = (await session.execute(query.order_by(Message.id))).all()
     tools: dict[UUID, list[ToolUsed]] = {}

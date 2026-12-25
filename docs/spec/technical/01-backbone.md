@@ -256,7 +256,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - each run kind's egress policy, and that no token or key sits in the environment of `jess`, `sandbox` or `brain`;
   - no Google token or client secret outside `secrets`: in an environment, in `config/` or in a recent log;
   - the broker's write rules for calendars, tried in the `secrets` container (§5.1);
-  - no setting that can send Google sign-ins elsewhere than to Google, which only the end-to-end tests have (§1.17);
+  - no setting that can send Google sign-ins elsewhere than to Google, or the OpenRouter key elsewhere than to OpenRouter, which only the end-to-end tests have (§1.17);
   - the sandbox hardening and per-run isolation settings (§1.6);
   - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);
   - the send probe: a drafts-only Gmail token can't send (§1.5);
