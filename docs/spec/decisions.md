@@ -424,6 +424,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* a table of travel times with an expiry of days, as the first version of §3.7 implied; no memory at all, where each replan would ask, and pay, for the same trips several times over.
 *Became:* [tech §3.7].
 
+**D90. Jess runs on Python 3.14 for now, for the solver.** OR-Tools comes from its stable 9.15 series, which has wheels up to Python 3.14 for both platforms of the image, `linux/amd64` and `linux/arm64`. The app's Python is held below 3.15, and Dependabot doesn't propose it. Jess returns to 3.15 once a stable OR-Tools has 3.15 wheels for both platforms.
+*Why:* on 24/12/26 no OR-Tools has a 3.15 wheel for `linux/arm64`: 9.15 has none for 3.15, and the 10.0 pre-release has one for `linux/amd64` only.
+*Rejected:* waiting for such a release, with no known date; dropping `linux/arm64` and using the 10.0 pre-release, which would leave ARM servers without updates; building the wheel ourselves, a long C++ build to maintain.
+*Became:* [tech §1.11], [tech §3.6].
+
 ---
 
 ## Visual direction (06–13/12/26)
