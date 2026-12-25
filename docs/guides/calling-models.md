@@ -7,9 +7,10 @@ Every call goes through `jess.ai.client.ModelCalls`, which gives Pydantic AI a m
 ```python
 calls = ModelCalls(database, held.client)
 model = await calls.model(user_id, Purpose(Role.CLASSIFIER, item_id=item_id, run_id=run_id))
-answer = await Agent(model, output_type=Sorted).run(text)
+answer = await structured(model, prompt("sort", "Jess"), text, Sorted)
 ```
 
+- **One typed answer** is `structured` (`jess/agents/structured.py`): one that doesn't fit its type, or your own check (`problem`), is asked again once, then it is an `InvalidOutputError`. An agent with tools goes through [the loop](agent-runs.md).
 - **Never build a model another way:** the transport under it (`jess/ai/transport.py`) is what reserves each request in the ledger before it leaves, sends it through `secrets`, and settles it. No model's name is in the code: a job names its `Role`.
 - **The purpose** says what the cost is charged to. An item gives its space and its projects; a routine's call names the routine, or its limit doesn't hold it.
 - **A run's calls** go through its `held.client` ([runs](agent-runs.md)), whose lease `secrets` checks before it sends one. A call of a stopped run raises `RunStoppedError` and costs nothing: let it through. Outside a run, give the process's own client.
