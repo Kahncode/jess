@@ -7,7 +7,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { api, dataOf, type Schemas } from "@/api/client";
 import { loadInbox, saveInbox } from "@/lib/offline";
-import { type Refusal, useAnswers } from "@/shell/answers-context";
+import { beginRead, type Refusal, useAnswers } from "@/shell/answers-context";
 import { liveQuery } from "@/shell/live";
 
 export type Card = Schemas["DecisionView"];
@@ -60,13 +60,12 @@ export interface InboxRead {
   at: string;
   /** Read from the device: Jess couldn't be reached. */
   saved: boolean;
-  /** Which read this is, counting up: a card answered after it is still in it. */
+  /** Which read this is, counting up as each begins: a card answered after that may still be in it. */
   read: number;
 }
 
-let reads = 0;
-
 async function readInbox(): Promise<InboxRead> {
+  const read = beginRead();
   let inbox: Schemas["Inbox"];
   try {
     inbox = dataOf(await api.GET("/api/decisions"));
@@ -75,11 +74,11 @@ async function readInbox(): Promise<InboxRead> {
     if (!(error instanceof TypeError)) throw error;
     const saved = await loadInbox().catch(() => undefined);
     if (!saved) throw error;
-    return { ...saved, saved: true, read: ++reads };
+    return { ...saved, saved: true, read };
   }
   const at = new Date().toISOString();
   await saveInbox({ inbox, at }).catch(() => undefined);
-  return { inbox, at, saved: false, read: ++reads };
+  return { inbox, at, saved: false, read };
 }
 
 export const inboxQuery = {

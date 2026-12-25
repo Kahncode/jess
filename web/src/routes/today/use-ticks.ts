@@ -17,6 +17,8 @@ export function useTicks(day: string, zone: string) {
   const undo = useUndo();
   // A task whose tick is on its way takes no other: its undo isn't known yet
   const going = useRef(new Set<string>());
+  // Those of them Jess answered, not read again yet
+  const answered = useRef(new Set<string>());
 
   const show = (task: DayTask, done: boolean) => {
     // Finished, all its times are; a repeating one, this time alone
@@ -34,6 +36,16 @@ export function useTicks(day: string, zone: string) {
     else if (task.finished_by) await undo(task.finished_by);
     else await finish.toggle({ ...item, status: "done" });
   };
+  /** As Jess has it, once no tick is on its way: a day read before one is applied would show it undone. */
+  const readAgain = async () => {
+    const settled = () => answered.current.size === going.current.size;
+    if (!settled()) return;
+    await queryClient.invalidateQueries({ queryKey: ["day"] });
+    // Another began meanwhile: it reads the day again after it
+    if (!settled()) return;
+    going.current.clear();
+    answered.current.clear();
+  };
   const toggle = async (task: DayTask) => {
     if (going.current.has(task.item_id)) return;
     going.current.add(task.item_id);
@@ -42,9 +54,9 @@ export function useTicks(day: string, zone: string) {
       show(task, !task.done);
       await send(task);
     } finally {
-      // As Jess has it: also when it was refused, or asked first
-      await queryClient.invalidateQueries({ queryKey: ["day"] });
-      going.current.delete(task.item_id);
+      // Also when it was refused, or asked first
+      answered.current.add(task.item_id);
+      await readAgain();
     }
   };
   return { finish, toggle };

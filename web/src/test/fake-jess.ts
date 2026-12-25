@@ -35,6 +35,8 @@ interface State {
   offline: boolean;
   signedOut: boolean;
   updating: boolean;
+  /** While set, a read of the cards is answered once it resolves, with the cards as they were when it was asked. */
+  slowRead: Promise<void> | null;
   refuse: Record<string, { reason: string; current: Card }>;
   /** Cards whose answers come too late: they stay open, as they are given here, and Jess says this. */
   late: Record<string, { current: Card; summary: string }>;
@@ -95,6 +97,7 @@ export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
     offline: false,
     signedOut: false,
     updating: false,
+    slowRead: null,
     refuse: {},
     late: {},
   };
@@ -108,14 +111,16 @@ export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
       if (state.signedOut) return Response.json({ error: "signed_out" }, { status: 401 });
       return Response.json({ id: "s1" });
     },
-    "GET /api/decisions": () => {
+    "GET /api/decisions": async () => {
       reach();
       const isToday = (c: Card) => state.today.includes(c.id);
-      return Response.json({
+      const inbox = {
         today: state.open.filter(isToday),
         this_week: state.open.filter((c) => !isToday(c)),
         no_rush: [],
-      });
+      };
+      await state.slowRead;
+      return Response.json(inbox);
     },
     "POST /api/decisions/*/answer": answering(state, reach),
     "POST /api/activity/*/undo": (url) => {

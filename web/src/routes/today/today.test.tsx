@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
 import { dayTask, dayView } from "@/test/day";
 import { fakeJess, setOnline } from "@/test/fake-jess";
-import { FakeEventSource, type Sent } from "@/test/fakes";
+import { FakeEventSource, held, type Sent } from "@/test/fakes";
 import { DENTIST, inboxTests, LISBON, QUOTE, RENT, tap } from "@/test/inbox";
 import { calendar, event } from "@/test/week";
 
@@ -24,6 +24,10 @@ function jess(tasks: Tasks, cards = [DENTIST], more: Partial<Schemas["DayView"]>
   const days: Record<string, Tasks> = { "2026-12-17": tasks };
   const today = () => days["2026-12-17"] ?? [];
   const sent: [string, unknown][] = [];
+  // The answers to finishing these items wait for these
+  const slow: Record<string, Promise<void>> = {};
+  // How many are on their way, and how often today was read meanwhile
+  const finishing = { now: 0, reads: 0 };
   let reach: () => void = () => undefined;
   const mark = (itemId: string, done: boolean) => {
     days["2026-12-17"] = today().map((task) =>
@@ -39,11 +43,15 @@ function jess(tasks: Tasks, cards = [DENTIST], more: Partial<Schemas["DayView"]>
     "GET /api/days/*": (url) => {
       reach();
       const day = url.pathname.split("/")[3] ?? "";
+      if (finishing.now && day === "2026-12-17") finishing.reads += 1;
       return Response.json(dayView({ ...more, day, tasks: days[day] ?? [] }));
     },
-    "POST /api/items/*/complete": (url) => {
+    "POST /api/items/*/complete": async (url) => {
       const id = url.pathname.split("/")[3] ?? "";
       sent.push([url.pathname, null]);
+      finishing.now += 1;
+      await slow[id];
+      finishing.now -= 1;
       mark(id, true);
       return written(`finished-${id}`, "Done");
     },
@@ -57,7 +65,7 @@ function jess(tasks: Tasks, cards = [DENTIST], more: Partial<Schemas["DayView"]>
   reach = () => {
     if (fake.state.offline) throw new TypeError("Failed to fetch");
   };
-  return { ...fake, sent, days, mark };
+  return { ...fake, sent, days, slow, finishing };
 }
 
 const title = (name: string) => screen.findByRole("heading", { level: 1, name });
@@ -138,6 +146,34 @@ it("ticks, unticks and adds, and says when the day is finished", async () => {
     "/api/days/2026-12-17/tasks",
     { title: "Water the plants", body: "", preset: "task", space_id: "work" },
   ]);
+});
+
+it("keeps a tick on its way when the one before it is done", async () => {
+  const { sent, slow, finishing } = jess([OUTLINE, BANK], []);
+  const outline = held();
+  const bank = held();
+  slow["item-Outline"] = outline.until;
+  slow["item-Call the bank"] = bank.until;
+  renderAt("/today");
+  await title("Your day is planned");
+  tap("Done: Outline");
+  await screen.findByText("1 of 2 done");
+  tap("Done: Call the bank");
+  await screen.findByText("2 of 2 done");
+  await waitFor(() => {
+    expect(sent).toHaveLength(2);
+  });
+
+  outline.release();
+  await screen.findByText("Done", { selector: ".undo-line *" });
+  bank.release();
+  // Read again once both are done: only then can both be undone
+  await waitFor(() => {
+    tap("Done: Call the bank");
+    expect(screen.getByText("1 of 2 done")).toBeInTheDocument();
+  });
+  // A day read while a tick is on its way would show it unticked
+  expect(finishing.reads).toBe(0);
 });
 
 it("becomes the next day at midnight, without reloading", async () => {
