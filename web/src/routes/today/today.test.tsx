@@ -11,6 +11,8 @@ import { calendar, event } from "@/test/week";
 
 inboxTests();
 beforeEach(() => {
+  // Noon where the test runs, in any time zone: the day's words follow the local hour
+  vi.setSystemTime(new Date(2026, 11, 17, 12));
   vi.spyOn(navigator, "language", "get").mockReturnValue("en-GB");
 });
 
@@ -42,12 +44,15 @@ function jess(tasks: Tasks, cards = [DENTIST], more: Partial<Schemas["DayView"]>
     "GET /api/spaces": () => Response.json([{ id: "work", name: "Work" }]),
     "GET /api/days/*": (url) => {
       reach();
+      for (const { item_id, finished_by } of today())
+        if (finished_by && fake.state.undone.includes(finished_by)) mark(item_id, false);
       const day = url.pathname.split("/")[3] ?? "";
       if (finishing.now && day === "2026-12-17") finishing.reads += 1;
       return Response.json(dayView({ ...more, day, tasks: days[day] ?? [] }));
     },
     "POST /api/items/*/complete": async (url) => {
-      const id = url.pathname.split("/")[3] ?? "";
+      // Decoded, as a server reads it: an id here has its title's spaces
+      const id = decodeURIComponent(url.pathname.split("/")[3] ?? "");
       sent.push([url.pathname, null]);
       finishing.now += 1;
       await slow[id];
@@ -128,12 +133,13 @@ it("ticks, unticks and adds, and says when the day is finished", async () => {
   expect(heading).toBeInTheDocument();
   await title("Thursday 17/12/26");
   expect(screen.getByText("Your evening is free.")).toBeInTheDocument();
-
   await waitFor(() => {
     expect(sent).toHaveLength(2);
   });
+
   await waitFor(() => {
-    tap("Done: Outline");
+    // Not taken while a tick is on its way; once undone, another would finish it again
+    if (!state.undone.length) tap("Done: Outline");
     expect(state.undone).toEqual(["finished-item-Outline"]);
   });
 
