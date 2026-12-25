@@ -8,6 +8,9 @@ import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Warning } from "@/components/surfaces";
 import { useAssistant } from "@/lib/theme";
+import { rulesQuery } from "@/routes/rules/data";
+import { ruleFact } from "@/routes/rules/words";
+import { windowsQuery } from "@/routes/windows/data";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import type { Detail } from "../data";
@@ -27,10 +30,21 @@ const PRIORITIES: { id: Priority; label: string }[] = [
 
 const MISSED = { still_needed: "Still needed", skip: "Skipped" } as const;
 
+/** Its own rules, which Settings, Schedule rules lists and changes too. */
+function useRuleFacts(item: Detail): [string, string][] {
+  const format = useFormat();
+  const { data: rules = [] } = useQuery(rulesQuery);
+  const { data: windows = [] } = useQuery(windowsQuery);
+  return rules
+    .filter((rule) => rule.applies_to.item_id === item.id)
+    .map((rule) => ruleFact(format, rule.parameters, windows));
+}
+
 function useFacts(item: Detail): [string, string][] {
   const { name } = useAssistant();
   const format = useFormat();
   const { data: spaces = [] } = useQuery(spacesQuery);
+  const rules = useRuleFacts(item);
   const series = item.repeat.series;
   const last = series?.kind === "after_done" ? lastDone(format, item.repeat.occurrences) : null;
   const facts: [string, string | null][] = [
@@ -40,6 +54,7 @@ function useFacts(item: Detail): [string, string][] {
     ["Project", item.parent?.title ?? null],
     ["Space", spaces.find((s) => s.id === item.space_id)?.name ?? null],
     [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],
+    ...rules,
     ["Takes", item.estimate_min ? length(item.estimate_min) : null],
     ["Where", item.place ? placeText(item.place) : null],
     ["Priority", PRIORITIES.find((p) => p.id === item.priority)?.label ?? null],
@@ -220,7 +235,7 @@ export function Facts({ item }: { item: Detail }) {
       ) : (
         <dl className="p-facts">
           {facts.map(([name, value]) => (
-            <div key={name}>
+            <div key={`${name} ${value}`}>
               <dt>{name}</dt>
               <dd>{value}</dd>
             </div>

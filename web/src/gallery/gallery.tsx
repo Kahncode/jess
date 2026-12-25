@@ -7,6 +7,7 @@ import { Approvals, Around, Buttons, Fields, Guides, Questions } from "@/gallery
 import { Frames, Lists, Reading, States, Stops } from "@/gallery/parts-other";
 import { YourDay } from "@/gallery/today";
 import { Colors, Contrast, Type } from "@/gallery/tokens";
+import { Windows } from "@/gallery/windows";
 
 type Mode = "light" | "dark";
 const root = document.documentElement;
@@ -136,6 +137,7 @@ function Components() {
         <div className="grid gap-6">
           <Reading />
         </div>
+        <Windows />
       </Section>
     </>
   );

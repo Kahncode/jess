@@ -3,20 +3,13 @@
 
 import { useQueries } from "@tanstack/react-query";
 
-import { api, dataOf, type Schemas } from "@/api/client";
+import type { Schemas } from "@/api/client";
+import type { Progress } from "@/routes/setup/progress";
 import { FEATURES, SETUP_STEPS } from "@/routes/setup/steps";
 import type { SetupStep } from "@/routes/setup/step";
 import { inOrder } from "@/shell/registry";
-import { liveQuery } from "@/shell/live";
 
-export type Progress = Schemas["OnboardingView"];
 export type News = Schemas["News"];
-
-export const onboardingQuery = liveQuery({
-  queryKey: ["onboarding"],
-  queryFn: async () => dataOf(await api.GET("/api/onboarding")),
-  tables: ["onboarding", "onboarding_marks"],
-});
 
 /** The steps, in order: read when asked, so a step added in a test is in them. */
 export function setupSteps(): SetupStep[] {

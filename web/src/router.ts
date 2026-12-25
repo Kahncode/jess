@@ -9,7 +9,7 @@ import {
 import { createElement } from "react";
 
 import { connectSearch, type ConnectSearch } from "@/routes/connect/search";
-import { onboardingQuery } from "@/routes/setup/data";
+import { onboardingQuery } from "@/routes/setup/progress";
 import { OpenStep, SetupPlace, WizardStep } from "@/routes/setup/wizard";
 import { SignInPage } from "@/routes/sign-in";
 import { NAVIGATION, SCREENS } from "@/screens";

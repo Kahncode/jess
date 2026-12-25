@@ -8,7 +8,8 @@ import { useRouter } from "@tanstack/react-router";
 import { Button, LinkButton } from "@/components/button";
 import { Line, Lines } from "@/components/surfaces";
 import { Section } from "@/routes/settings/parts";
-import { onboardingQuery, setupSteps, stepAddress, useStepsDone } from "@/routes/setup/data";
+import { setupSteps, stepAddress, useStepsDone } from "@/routes/setup/data";
+import { onboardingQuery } from "@/routes/setup/progress";
 
 const HERE = "/settings/you";
 

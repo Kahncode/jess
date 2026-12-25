@@ -9,6 +9,7 @@ import { projectsScreen } from "@/routes/projects/screen";
 import { backupsPage } from "@/routes/settings/backups-page";
 import { connectionsPage } from "@/routes/settings/connections-page";
 import { devices, keys, spaces, you } from "@/routes/settings/pages";
+import { scheduleRulesPage } from "@/routes/settings/schedule-rules-page";
 import { themePage } from "@/routes/settings/theme-page";
 import { updatesPage } from "@/routes/settings/updates-page";
 import { weekScreen } from "@/routes/week/screen";
@@ -29,6 +30,7 @@ export const SCREENS = [
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   you,
   spaces,
+  scheduleRulesPage,
   connectionsPage,
   keys,
   themePage,

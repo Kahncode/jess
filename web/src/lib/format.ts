@@ -139,6 +139,22 @@ export class Formatter {
     }).format(new Date(Date.UTC(2026, 0, 1, hour)));
   }
 
+  /** A time of day given in minutes since midnight, whatever the date: 09:30, or 9:30 AM. */
+  timeOfDay(minutes: number): string {
+    return new Intl.DateTimeFormat(this.locale, {
+      timeZone: "UTC",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(Date.UTC(2026, 0, 1, 0, minutes)));
+  }
+
+  /** A day of the week, 0 being Monday: Mon, or Monday. */
+  weekdayName(day: number, width: "short" | "long"): string {
+    // 5 January 2026 is a Monday
+    const at = new Date(Date.UTC(2026, 0, 5 + day));
+    return new Intl.DateTimeFormat(this.locale, { timeZone: "UTC", weekday: width }).format(at);
+  }
+
   /** What the clock shows then, in hours since midnight: 9.5 at 09:30, whatever the day lasted so far. */
   clock(at: Date | string): number {
     const [hour = 0, minute = 0] = this.clocks.format(new Date(at)).split(":").map(Number);

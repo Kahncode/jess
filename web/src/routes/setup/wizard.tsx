@@ -11,15 +11,9 @@ import { api } from "@/api/client";
 import { Warning } from "@/components/surfaces";
 import { returnTo } from "@/lib/return-to";
 import { refusalText } from "@/routes/settings/data";
-import {
-  onboardingQuery,
-  placeOf,
-  setupKeys,
-  setupSteps,
-  stepAddress,
-  useStepsDone,
-} from "@/routes/setup/data";
+import { placeOf, setupKeys, setupSteps, stepAddress, useStepsDone } from "@/routes/setup/data";
 import { SetupFrame } from "@/routes/setup/frame";
+import { onboardingQuery } from "@/routes/setup/progress";
 import { type SetupStep, StepContext } from "@/routes/setup/step";
 import { NAVIGATION } from "@/screens";
 import { useWrite } from "@/shell/undo-context";

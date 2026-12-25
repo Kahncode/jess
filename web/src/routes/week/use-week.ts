@@ -2,8 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { usePhone } from "@/lib/phone";
 import { useFormat } from "@/shell/format";
 import { useShortcut } from "@/shell/shortcut-registry";
 import { clashesOf, entriesOf, firstToOpen } from "./arrange";
@@ -11,27 +12,9 @@ import { addDays, weekOf, weekQuery } from "./data";
 import type { WeekSearch } from "./search";
 import { unreadOf } from "./words";
 
-// As the styles have it (plan.css, screens.css)
-const PHONE = "(max-width: 760px)";
 const MINUTE = 60_000;
 // The copy of your calendars (tech §2.3, D68): what is outside it isn't known
 const KEPT = { back: 30, ahead: 366 };
-
-const media = () =>
-  typeof window.matchMedia === "function" ? window.matchMedia(PHONE) : undefined;
-
-export function usePhone(): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const query = media();
-      query?.addEventListener("change", changed);
-      return () => {
-        query?.removeEventListener("change", changed);
-      };
-    },
-    () => media()?.matches ?? false,
-  );
-}
 
 /** The time, each minute: the line of now moves, and today becomes tomorrow. */
 function useNow(): Date {
