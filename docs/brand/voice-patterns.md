@@ -79,7 +79,7 @@ Right after a yes that leaves Jess, the line counts down: "Sending to Marta in 1
 | Uses another client's material | "The text uses notes from **Northwind**, and this goes to **Contoso**." |
 | Uses something personal | "The text uses a note from **Personal**, and this goes to **Contoso**." |
 | Asked for by outside content | "This started from an email by **Marta**, not from you." |
-| New recipient | "You've never written to this address." |
+| New recipient, nothing wrong | "You've never written to this address.", a plain line under the address, not a warning |
 | Asks although you allowed the action | "You allowed this, but I've read someone else's words in this chat, and you haven't allowed **files@upload.example** by name." |
 | The safety checker has a doubt | "I'm not sure this is what you asked for: you said **Marta**, and this goes to **Marta Ruiz**." |
 | Only fits in time off | "This only fits during your time off: Fri 18/12 15:00." |
@@ -94,6 +94,8 @@ Right after a yes that leaves Jess, the line counts down: "Sending to Marta in 1
 | Unclear whether it happened | "I can't tell if the email to Marta went out. Check your Sent folder. I won't send it twice." |
 
 **The tick:** "Don't ask again to" + the exact action and its limit: "Don't ask again to email office@accountant.example", "Don't ask again to move events with guests in Work". Never beside a warning, never for money. After a yes with the tick: "Moved to Thursday 14:00. Next time I'll just tell you."
+
+**Large warning, an address that doesn't fit:** what is wrong takes the title: "This isn't Anna's usual address", or "This may not be Paul Berg" when you have no address for them. Then the two values, "This email goes to" and "Anna's usual address" (or "Contoso writes from"), and one line why: "One letter is different." The options name what they do, the safe one first: "Send to the usual address · Send to the new one anyway · Don't send", or "Don't send · Send it anyway". A check that failed says "Couldn't check".
 
 **Prompt injection warning:** that title, then "This text seems to give me orders. I took nothing from it.", where it was found, the passage in quotes. Options: "Ignore it · Read it anyway". It isn't an approval and never uses its frame.
 

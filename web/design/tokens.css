@@ -14,6 +14,7 @@
   --accent-soft: #e9ddd7;
   --on-accent: #fbf8f4;
   --status-soon: #dc932e;
+  --on-soon: #242a2c;
   --status-failed: #89221c;
   --on-failed: #ffffff;
   --status-done: #3f704b;
@@ -92,6 +93,7 @@
   --accent-soft: #373634;
   --on-accent: #1d1c19;
   --status-soon: #ffc761;
+  --on-soon: #181c1e;
   --status-failed: #e66f62;
   --on-failed: #1d1c19;
   --status-done: #6fb880;

@@ -143,3 +143,14 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .d-kinds { display: grid; gap: 20px; }
 .d-kinds > div { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 32px; align-items: center; max-width: 920px; }
 .d-news { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* The large warning: an address that doesn't fit (D133) */
+.d-loud .title { background: var(--status-soon); color: var(--on-soon); padding-block: 14px; align-items: flex-start; }
+.d-loud .title h3 { color: inherit; }
+.d-loud .title .icon { flex: none; margin-top: 4px; }
+.d-loud .d-compare { display: grid; gap: 12px; border-bottom: 1px solid var(--line); }
+.d-loud .d-compare dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.d-loud .d-compare dd { font-size: 21px; line-height: 30px; }
+.d-loud .d-compare dd + dt { margin-top: 8px; }
+.d-loud mark { background: none; color: inherit; font-weight: 700; text-decoration: underline 3px var(--status-soon); text-underline-offset: 5px; }
+.d-loud .d-action { display: flex; gap: 8px; align-items: center; padding-bottom: 0; }
