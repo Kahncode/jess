@@ -146,7 +146,8 @@ async def find_run(session: AsyncSession, query: Select[PlanRun]) -> PlanRunView
     row = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
     if row is None:
         return None
-    undone = exists().where(ChangeSet.undoes == row.change_set_id)
+    # One that wrote nothing has nothing to undo: compared with no id, every change that undoes none would match
+    undone = exists().where(ChangeSet.undoes == row.change_set_id, ChangeSet.undoes.is_not(None))
     said = {name: getattr(row, name) for name in PlanRunView.model_fields if name != "undone"}
     return PlanRunView.model_validate(said | {"undone": (await session.execute(select(undone))).scalar_one()})
 

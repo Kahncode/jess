@@ -70,6 +70,8 @@ async def test_planning_again_with_no_change_writes_nothing(desk: PlanningDesk) 
 
     assert again.status is PlanRunStatus.PLANNED
     assert again.change_set_id is None
+    # Nor was it undone
+    assert not again.undone
     assert (await desk.blocks(), desk.events(), desk.desk.google.writes) == (blocks, events, [])
 
 
