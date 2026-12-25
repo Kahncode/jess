@@ -1,7 +1,7 @@
 """
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
-Change sets are in `jess.db.change_models`, items and their side tables in `jess.db.item_models`, decision cards in
+Change sets are in `jess.db.change_models`, what you add in `jess.db.capture_models`, items and their side tables in `jess.db.item_models`, decision cards in
 `jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models`,
 your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the
 soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in
@@ -38,6 +38,7 @@ from jess.db.backup_models import BackupCleanup, RestoreTest
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import CalendarWrite, JessCalendarRow
+from jess.db.capture_models import Capture
 from jess.db.change_models import Change, ChangeSet
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.decision_models import Decision
@@ -64,6 +65,7 @@ __all__ = [
     "CalendarRow",
     "CalendarSync",
     "CalendarWrite",
+    "Capture",
     "Change",
     "ChangeSet",
     "Condition",

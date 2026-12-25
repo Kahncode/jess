@@ -44,7 +44,7 @@ In `host/jess_host/doctor/`. Each check is a function registered with `@check(id
 
 | Check | Result ids | Fails when | Warns when |
 | --- | --- | --- | --- |
-| `shared-folders` | `shared-folders:data`, `:backups`, `:workspaces` | a folder is missing, isn't owned by `JESS_UID:JESS_GID`, has no setgid bit, isn't open to its group or is open to others (expected `2770`) | |
+| `shared-folders` | `shared-folders:data`, `:backups`, `:captures`, `:workspaces` | a folder is missing, isn't owned by `JESS_UID:JESS_GID`, has no setgid bit, isn't open to its group or is open to others (expected `2770`) | |
 | `vault-folder` | `vault-folder` | `vault/` is missing, isn't owned by `JESS_UID`, isn't open to its owner or is open to its group or others (expected `700`) | |
 | `vault-key` | `vault-key` | the master key's file, `config/vault-key/master.key`, is missing, is a symlink or anything but a regular file, isn't owned by `JESS_UID`, can't be read by its owner or is open to its group or others (expected `400`) | |
 | `listeners` | `listeners:jess:<port>`, `listeners:other:<port>`, or `listeners` | a Jess container publishes a port beyond `127.0.0.1` | another program listens on an address other than loopback or the tailnet (TCP, from `/proc/net`) |

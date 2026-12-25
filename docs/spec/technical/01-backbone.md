@@ -60,6 +60,7 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
   - Slack and chat messages from other people;
   - web pages and search results;
   - ingested sources and their segments (§2.9);
+  - what you paste, a picture you add and what another app shares (§1.16);
   - imports from other assistants and tools (§4.8);
   - sandbox output of anything that fetched outside content;
   - brain pages or facts recorded as "claimed by" an outside source;
@@ -151,6 +152,7 @@ Granted per run, checked three times:
 - **Front end:** React + Vite PWA, desktop first, installable on the phone, Web Push. No Expo, no app stores. Known limit: iOS push only once added to the home screen. Details in §1.16. TypeScript, pnpm, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library; dialogs and menus use the browser's own `<dialog>` and popover (D51). The API serves the built app from the same image; in development, Vite serves it and proxies the API.
 - **AI:** Pydantic AI (v2) as the agent library under Jess's own harness; OpenRouter for models by default, through `secrets` (§4).
 - **Solver:** Google OR-Tools CP-SAT (§3.6).
+- **Sound:** PyAV, which reads and cuts the recordings (§6.3, D114).
 - **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2). **File sync to your laptop:** Syncthing (§6.2).
 - **Sandbox isolation:** bubblewrap (or nsjail) inside the `sandbox` container (§1.6).
 - **Database access:** plain SQLAlchemy sessions with one transaction per request or job, and psycopg as the only driver. Two accounts: the owner, used only by migrations, and a restricted one for the app, so row-level security applies to it (§2.1). Migrations run as their own step before the app starts.
@@ -178,6 +180,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `vault/` | The vault's encrypted store: tokens, keys, website logins. Beside it, the heartbeat's addresses (§1.15) | Nightly snapshots | Yes, the store still encrypted with the vault master key |
 | `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]) and `theme/` (the user's theme, §1.19) | Git | Yes |
 | `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain, not synced to the laptop | None needed: files never change, new ones are added | Yes |
+| `captures/` | The recordings and pictures you add, until they are read (§1.16) | None | No (temporary) |
 | `workspaces/` | Temporary per-task working folders | None | No (temporary) |
 | `index/` | GBrain's search index | None | No (rebuilt from `brain/`) |
 | `backups/` | Local backup tier (§2.8) | n/a | Is the source of the off-site copy |
@@ -194,7 +197,7 @@ Problem seen with Hermes: files written by a container appear owned by the conta
 
 - **One host user, `jess`, owns `/srv/jess/`.** The install script creates it and writes its UID and GID to `config/.env`.
 - **Everything that writes shared folders runs as that UID:GID:** the `jess`, `secrets` and `brain` containers (`user:` in Compose, from `.env`), and Syncthing on the host (§1.2). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
-- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
+- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
 - **Sandbox per-run users never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders, and for the database, `postgres` and `backups` (§2.8).
 - **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`. `backups/db/` is written by that user too (wal-g), and read by the `jess` group.
 - **On your laptop** the issue doesn't arise: Syncthing writes the synced brain as your own user.
@@ -219,7 +222,7 @@ Jess can't tell you it's down if it's down.
 - **Formats:** the API sends ISO dates and plain numbers; one front-end formatter writes them with `Intl` and the browser's locale (`navigator.language`), or `en-<region>` when the override is set. The app sends its locale to the server, as it does its time zone. Dates inside text a model wrote are marked in the text and go through the same formatter (§4.2) and so do notifications, which the server formats.
 - **Shortcuts:** stored per user as action → key, unique across all actions. Letters match `event.key`; digits match the physical digit row (`event.code`), so they need no Shift on AZERTY; layouts with no Latin letters fall back to the key's position.
 - **Offline (service worker):** the app shell and the last-seen Today and Inbox are cached read-only. Captures (text and voice) and decision answers are queued and sent when back online. Nothing else works offline.
-- **Captures** are written to IndexedDB before anything else, each with its own id, which is also its idempotency key, so a resend adds nothing twice. They are sent when the app opens, when the network returns, and by Background Sync where the browser has it. The server stores a line as a candidate item at once; sorting is a job.
+- **Captures** are written to IndexedDB before anything else, each with its own id, which is also its idempotency key, so a resend adds nothing twice. They are sent when the app opens, when the network returns, and by Background Sync where the browser has it. The server stores a line as a candidate item at once; sorting is a job. What was said with it and no longer exists, such as a project removed since, is left out: a capture is never refused for it. A file's type is read from its content, and it has a size limit.
 - **Android** (D113): the manifest declares a share target (text, address, pictures) handled by the service worker, which queues what it receives as a capture marked as outside material, and two shortcuts, Add and Record. A share does nothing else: it can't answer, approve or start a chat.
 - **Voice:** recorded in the browser and uploaded as a file; transcription happens on the server (§6.3). No live audio stream. The recording is saved to IndexedDB in pieces while you speak, so a closed app loses at most the last seconds, and the screen is kept on. It is deleted from the device once the server has it, and from the server once its text is stored. When transcription fails, the server keeps it and tries again.
 

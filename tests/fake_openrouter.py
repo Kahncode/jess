@@ -12,6 +12,8 @@ from shared.models_contract import MODELS_HOST
 KEY = "sk-or-v1-7c0f5e21"
 # $4 and $20 a million tokens, read and written; then $1 and $5
 LARGE, SMALL = "cedar/large", "cedar/small"
+# They transcribe: $0.00001 a second, and $0.00003
+WHISPERER, LISTENER = "cedar/whisperer", "cedar/listener"
 
 
 def listed(model: str, prompt: str, completion: str, **given: Any) -> dict[str, Any]:  # noqa: ANN401
@@ -24,6 +26,16 @@ def listed(model: str, prompt: str, completion: str, **given: Any) -> dict[str, 
         "top_provider": {"max_completion_tokens": 100},
         "supported_parameters": ["tools"],
     } | given
+
+
+def speech(model: str, prompt: str) -> dict[str, Any]:
+    shape = {"input_modalities": ["audio"], "output_modalities": ["transcription"]}
+    return listed(model, prompt, "0", context_length=0, architecture=shape, top_provider={"max_completion_tokens": 0})
+
+
+def offer(model: str, prompt: str, completion: str = "0") -> dict[str, Any]:
+    """What `/endpoints/zdr` lists: a model as one provider offers it, keeping nothing."""
+    return {"model_id": model, "provider_name": "Cedar", "pricing": {"prompt": prompt, "completion": completion}}
 
 
 def event(**said: Any) -> bytes:  # noqa: ANN401
@@ -63,6 +75,11 @@ class FakeOpenRouter:
     def __init__(self) -> None:
         self.key = KEY
         self.models = [listed(LARGE, "0.000004", "0.00002"), listed(SMALL, "0.000001", "0.000005")]
+        self.speech = [speech(LISTENER, "0.00003"), speech(WHISPERER, "0.00001")]
+        self.private = [offer(LISTENER, "0.00003"), offer(WHISPERER, "0.00001"), offer(LARGE, "0.000004", "0.00002")]
+        # What is said in the next pieces of recordings, or an error's status; the last one stays
+        self.said: list[str | int] = ["Call the plumber."]
+        self.heard: list[dict[str, Any]] = []
         # What the next calls answer: a reply, or an error's status
         self.answer: Reply | int | httpx2.HTTPError = Reply(REPLY)
         self.calls: list[httpx2.Request] = []
@@ -71,10 +88,16 @@ class FakeOpenRouter:
         assert request.url.host == MODELS_HOST
         if request.headers["authorization"] != f"Bearer {self.key}":
             return httpx2.Response(401, json={"error": {"code": 401, "message": f"No key {self.key}"}})
-        if request.url.path == "/api/v1/key":
-            return httpx2.Response(200, json={"data": {"label": "sk-or-v1-7c0...e21", "limit_remaining": None}})
-        if request.url.path == "/api/v1/models":
-            return httpx2.Response(200, json={"data": self.models})
+        speaks = request.url.params.get("output_modalities") == "transcription"
+        reads: dict[str, Any] = {
+            "/api/v1/key": {"label": "sk-or-v1-7c0...e21", "limit_remaining": None},
+            "/api/v1/models": self.speech if speaks else self.models,
+            "/api/v1/endpoints/zdr": self.private,
+        }
+        if request.url.path in reads:
+            return httpx2.Response(200, json={"data": reads[request.url.path]})
+        if request.url.path == "/api/v1/audio/transcriptions":
+            return self._transcribe(json.loads(request.content))
         assert request.url.path == "/api/v1/chat/completions"
         self.calls.append(request)
         if isinstance(self.answer, httpx2.HTTPError):
@@ -82,3 +105,10 @@ class FakeOpenRouter:
         if isinstance(self.answer, int):
             return httpx2.Response(self.answer, json={"error": {"code": self.answer, "message": "no"}})
         return httpx2.Response(200, headers={"content-type": "text/event-stream"}, stream=self.answer)
+
+    def _transcribe(self, asked: dict[str, Any]) -> httpx2.Response:
+        said = self.said.pop(0) if len(self.said) > 1 else self.said[0]
+        if isinstance(said, int):
+            return httpx2.Response(said, json={"error": {"code": said, "message": "no"}})
+        self.heard.append(asked)
+        return httpx2.Response(200, json={"text": said, "usage": {"seconds": 2, "cost": 0.00002}})

@@ -69,8 +69,8 @@ class Item(Base):
         CheckConstraint("review_rhythm IN ('weekly', 'monthly', 'quarterly', 'yearly')", name="review_rhythm"),
         CheckConstraint("origin_kind IN ('you', 'jess_breakdown', 'extracted', 'import')", name="origin_kind"),
         CheckConstraint("origin_kind <> 'extracted' OR tainted", name="extracted_is_tainted"),
-        # A candidate has no priority yet (features §3)
-        CheckConstraint("state = 'active' OR priority IS NULL", name="candidate"),
+        # A candidate has no priority yet (features §3), but the one you typed with it (D109)
+        CheckConstraint("state = 'active' OR priority IS NULL OR origin_kind = 'you'", name="candidate"),
         CheckConstraint("status <> 'done' OR done_at IS NOT NULL", name="done_at"),
         CheckConstraint(
             "(status = 'dropped') = (drop_id IS NOT NULL) AND (drop_id IS NULL) = (status_before_drop IS NULL)"

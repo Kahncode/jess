@@ -6,7 +6,7 @@ import stat
 from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Context
 
-SHARED_FOLDERS = ("data", "backups", "workspaces")
+SHARED_FOLDERS = ("data", "backups", "captures", "workspaces")
 # setgid, so new files get the folder's group; read, write and enter for the owner and the group; nothing for others
 MODE = 0o2770
 _OWNER_AND_GROUP = 0o770

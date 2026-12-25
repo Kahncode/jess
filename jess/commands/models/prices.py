@@ -2,24 +2,23 @@
 The provider's models and their prices (tech §4.3, §4.7), read through the broker: at the key's test, then every day.
 
 Only a model whose price is known can be picked or called, as each call is paid for before it is sent. One whose
-price depends on what answers, as OpenRouter's own router's does, is left out. So is what doesn't write text.
+price depends on what answers, as OpenRouter's own router's does, is left out. So is what doesn't write text: the models that
+transcribe are read with them, and kept apart (`jess.commands.models.speech`).
 """
 
-import uuid
 from collections.abc import Sequence
 from datetime import datetime, time, timedelta
 from decimal import Decimal
-from http import HTTPStatus
 from typing import Annotated, Any
 
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, ValidationError
-from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert as upsert
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError, NotFoundError
-from jess.commands.models.key import NEEDS_KEY, ask_provider, models_key
+from jess.commands.models.key import NEEDS_KEY, models_key
+from jess.commands.models.listing import PricesUnreadError, keep_listed, read_list
+from jess.commands.models.speech import read_speech_models
 from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SecretNotFoundError
@@ -34,14 +33,6 @@ _READ_AGAIN_AT = time(4)
 
 type _Price = Annotated[Decimal, Field(ge=0, lt=1000, allow_inf_nan=False)]
 type _Tokens = Annotated[int, Field(gt=0, le=_MOST_TOKENS)]
-
-
-class PricesUnreadError(CommandError):
-    status = 502
-    code = "prices_unread"
-
-    def __init__(self) -> None:
-        super().__init__("OpenRouter didn't give its models with their prices, so the last ones stay")
 
 
 class ModelNotListedError(NotFoundError):
@@ -77,10 +68,6 @@ class Listed(BaseModel):
     supported_parameters: list[str] = []
 
 
-class _List(BaseModel):
-    data: list[Any]
-
-
 class ModelView(BaseModel):
     """A model to pick, with its price in dollars for a million tokens, read and written."""
 
@@ -97,12 +84,8 @@ class ModelView(BaseModel):
 _ENTRY = TypeAdapter(Listed)
 
 
-def _entries(body: bytes) -> list[Listed]:
+def _entries(listed: list[Any]) -> list[Listed]:
     """The models of a list, but those it can't be sure of the price of."""
-    try:
-        listed = _List.model_validate_json(body).data
-    except ValidationError:
-        raise PricesUnreadError from None
     found: dict[str, Listed] = {}
     for each in listed:
         try:
@@ -117,26 +100,18 @@ def _entries(body: bytes) -> list[Listed]:
 
 
 async def read_prices(session: AsyncSession, client: SecretsClient) -> int:
-    """Read the list and keep it in place of the last one. How many models it has; without a whole list, none change."""
+    """Read the lists and keep them in place of the last ones. How many models; without whole lists, none change."""
     if (secret_id := await models_key(session)) is None:
         raise SecretNotFoundError
-    answer = await ask_provider(client, await require_user(session), secret_id, "/models")
-    if answer.status != HTTPStatus.OK:
-        raise PricesUnreadError
-    entries = _entries(answer.body)
+    user = await require_user(session)
+    entries = _entries(await read_list(client, user, secret_id, "/models"))
+    count = await read_speech_models(session, client, secret_id)
     await save_prices(session, entries)
-    return len(entries)
+    return len(entries) + count
 
 
 async def save_prices(session: AsyncSession, entries: Sequence[Listed]) -> None:
-    user_id, now = await require_user(session), await database_now(session)
-    rows = [{"id": uuid.uuid7(), "user_id": user_id, "read_at": now, **_row(entry)} for entry in entries]
-    statement = upsert(ModelPrice)
-    changed = {name: statement.excluded[name] for name in rows[0] if name not in {"id", "user_id", "model"}}
-    # In one order, so two reads at once never wait for each other
-    rows.sort(key=lambda row: row["model"])
-    await session.execute(statement.on_conflict_do_update(index_elements=["user_id", "model"], set_=changed), rows)
-    await session.execute(delete(ModelPrice).where(ModelPrice.model.not_in([entry.id for entry in entries])))
+    await keep_listed(session, ModelPrice, [_row(entry) for entry in entries])
 
 
 def _row(entry: Listed) -> dict[str, Any]:

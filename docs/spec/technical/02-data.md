@@ -34,6 +34,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `new_tasks` | the tasks planning hasn't looked at since they were added (§3.6) |
 | `seen_conflicts` | the blocks something else is on that were dealt with or asked about, so each is once (§3.6) |
 | `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |
+| `captures` | what you add until it is sorted: its text or file, where it came from, whether it is outside material, its state, and what you said beside it (§1.16) |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
 

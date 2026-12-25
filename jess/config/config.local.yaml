@@ -22,3 +22,7 @@ secrets:
 # The data folder (tech §1.13), as `uv run scripts/stack.py` prepares it: the user's theme is in its theme/
 data:
   root: ".tmp/jess/data"
+
+# The recordings and pictures you add, until they are read
+captures:
+  root: ".tmp/jess/captures"

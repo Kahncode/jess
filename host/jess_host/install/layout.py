@@ -48,6 +48,7 @@ FOLDERS = (
     Spec(DATABASE_BACKUPS, POSTGRES_ID, GROUP, 0o2750),
     Spec(VAULT_BACKUPS, USER, GROUP, 0o700),
     Spec(DATA_BACKUPS, USER, GROUP, 0o2770),
+    Spec("captures", USER, GROUP, 0o2770),
     Spec("workspaces", USER, GROUP, 0o2770),
     Spec("vault", USER, GROUP, 0o700),
     Spec("db", POSTGRES_ID, POSTGRES_ID, 0o700, create_only=True),
