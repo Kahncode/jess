@@ -154,6 +154,44 @@ it("opens a window to type its name and times, copy them to a day, and take a da
   expect(jess.windows[0]?.hours.weekly.at(-1)).toEqual({ day: 5, starts: "09:00", ends: "17:15" });
 });
 
+it("keeps the focus where it went when a time or the name is saved, and shows a later move", async () => {
+  await open();
+  fireEvent.click(block("Work, Monday, 09:00 to 18:00"));
+  const card = within(await screen.findByRole("region", { name: "Work, Monday" }));
+  const to = card.getByLabelText("To");
+
+  act(() => {
+    card.getByLabelText("From").focus();
+  });
+  fireEvent.change(card.getByLabelText("From"), { target: { value: "10:00" } });
+  act(() => {
+    to.focus();
+  });
+  await screen.findByRole("button", { name: "Work, Monday, 10:00 to 18:00" });
+  expect(to).toHaveFocus();
+
+  fireEvent.change(to, { target: { value: "17:00" } });
+  fireEvent.keyDown(to, { key: "Enter" });
+  await screen.findByRole("button", { name: "Work, Monday, 10:00 to 17:00" });
+  expect(to).toHaveFocus();
+
+  keys("Work, Monday, 10:00 to 17:00", "ArrowDown", 2);
+  await waitFor(() => {
+    expect(to).toHaveValue("18:00");
+  });
+  expect(card.getByLabelText("From")).toHaveValue("11:00");
+
+  const name = card.getByLabelText("Name");
+  act(() => {
+    name.focus();
+  });
+  fireEvent.change(name, { target: { value: "Office" } });
+  const form = name.closest("form");
+  if (form) fireEvent.submit(form);
+  await screen.findByRole("region", { name: "Office, Monday" });
+  expect(name).toHaveFocus();
+});
+
 it("adds a window, and says why one can't be removed", async () => {
   const jess = await open();
   fireEvent.click(screen.getByRole("button", { name: "Add a window" }));

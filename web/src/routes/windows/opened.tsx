@@ -25,6 +25,12 @@ interface OpenedProps {
 
 function Name({ window, onChange }: Pick<OpenedProps, "window" | "onChange">) {
   const [name, setName] = useState(window.name);
+  const [saved, setSaved] = useState(window.name);
+  // Renamed or undone: shown again as it is, the field staying in place with its focus
+  if (saved !== window.name) {
+    setSaved(window.name);
+    setName(window.name);
+  }
   const save = () => {
     const typed = name.trim();
     if (!typed) setName(window.name);
@@ -53,6 +59,13 @@ function When({ window, spot, range, onChange }: OpenedProps) {
   const typed = { from: timeText(range.from), to: timeText(range.to) };
   const [times, setTimes] = useState(typed);
   const [wrong, setWrong] = useState("");
+  const [saved, setSaved] = useState(typed);
+  // Typed, dragged or undone: shown again as they are, the fields staying in place with their focus
+  if (saved.from !== typed.from || saved.to !== typed.to) {
+    setSaved(typed);
+    setTimes(typed);
+    setWrong("");
+  }
   const save = () => {
     const next = typedRange(times);
     const others = rangesOn(window, spot.day).filter((_, at) => at !== spot.nth);
@@ -81,9 +94,8 @@ export function OpenedWindow(props: OpenedProps) {
       <h3>
         {window.name}, {day}
       </h3>
-      <Name key={window.name} window={window} onChange={onChange} />
-      {/* Typed again from what it is, once dragged or undone */}
-      <When key={`${String(range.from)}-${String(range.to)}`} {...props} />
+      <Name window={window} onChange={onChange} />
+      <When {...props} />
       <DayPicks
         label="At these times on"
         chosen={daysWith(window, range)}

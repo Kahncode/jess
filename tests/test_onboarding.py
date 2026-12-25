@@ -4,11 +4,14 @@ The onboarding (features §4b): "What to help with" adds nothing twice, and new 
 A step a release adds after you finished arrives as one card, raised once; skipped, it stays skipped.
 """
 
+import asyncio
 from typing import Any
 
+import psycopg
+import pytest
 from httpx2 import AsyncClient
 
-from tests.conftest import write_headers
+from tests.conftest import ScratchDatabase, migrate, write_headers
 
 
 async def write(api: AsyncClient, method: str, url: str, body: dict[str, Any]) -> Any:  # noqa: ANN401
@@ -95,3 +98,17 @@ async def test_a_step_you_confirmed_after_skipping_it_is_marked_so_and_stays_onc
     await write(api, "POST", "/api/onboarding/finish", {"keys": ["windows"]})
 
     assert (await api.get("/api/onboarding")).json()["marks"] == {"windows": "confirmed"}
+
+
+async def test_a_confirmed_step_is_met_once_its_migration_is_rolled_back(
+    api: AsyncClient, migrated_database: ScratchDatabase
+) -> None:
+    await write(api, "POST", "/api/onboarding/confirm", {"key": "windows"})
+
+    await asyncio.to_thread(migrate, migrated_database.owner_url, "0036", down=True)
+
+    with migrated_database.owner_connection() as connection:
+        assert connection.execute("SELECT key, state FROM onboarding_marks").fetchall() == [("windows", "met")]
+        # Writes outside a command are refused again
+        with pytest.raises(psycopg.DatabaseError, match="outside the command layer"):
+            connection.execute("UPDATE onboarding_marks SET state = 'skipped'")

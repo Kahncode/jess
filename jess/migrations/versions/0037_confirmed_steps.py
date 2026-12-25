@@ -27,6 +27,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # A step confirmed was met
+    # A step confirmed was met. The command layer's trigger refuses a write outside a command, such as this one
+    op.execute("ALTER TABLE onboarding_marks DISABLE TRIGGER record_change")
     op.execute("UPDATE onboarding_marks SET state = 'met' WHERE state = 'confirmed'")
+    op.execute("ALTER TABLE onboarding_marks ENABLE TRIGGER record_change")
     _allow("met", "skipped")
