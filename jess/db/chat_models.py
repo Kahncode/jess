@@ -9,7 +9,19 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Text, UniqueConstraint, Uuid, false, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    false,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -69,7 +81,8 @@ class Message(Base):
     # The limit the turn went on over (D99): what it is for, its amount and what is used
     over_limit: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # All the turn exchanged with the model, for the next one's context. None once compacted
-    steps: Mapped[list[Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # JSON, as it is sent again byte for byte: JSONB would reorder it
+    steps: Mapped[list[Any] | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = created_at_column()
 
 

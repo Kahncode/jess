@@ -47,6 +47,12 @@ async def served(vault: Vault, outside: FakeOpenRouter, folder: Path) -> AsyncIt
         await asyncio.wait_for(serving, 10)
 
 
+def reach(client: SecretsClient) -> SecretsSettings:
+    """The settings of another client of the same service, such as the worker's."""
+    url, token_file = client._client.base_url, client._token_file  # noqa: SLF001 - a test's
+    return SecretsSettings(url=HttpUrl(str(url)), token_file=token_file)
+
+
 @dataclass
 class ModelDesk:
     database: Database

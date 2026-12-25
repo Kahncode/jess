@@ -20,6 +20,7 @@ from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api import idempotency
+from jess.chat.sending import NewChat, create_chat
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
@@ -149,6 +150,7 @@ async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:
 async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     """A run with what it did, written as its executor would, in transactions of its own."""
     run_id = await open_run(session, NewRun(RunKind.AGENT, "chat"))
+    await create_chat(session, NewChat(text="Run 10 km", item_ids=[item_id]))
     await add_event(session, run_id, "status", {"status": "running"})
     call = {"user_id": await require_user(session), "run_id": run_id, "tool": "items_read", "arguments": {}}
     await session.execute(insert(ToolCall).values(id=uuid.uuid7(), status="running", **call))

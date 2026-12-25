@@ -13,6 +13,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -27,7 +28,7 @@ from sqlalchemy import (
     false,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -211,7 +212,8 @@ class Run(Base):
     # The chat it is a turn of, until the chat is deleted
     chat_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"))
     # Where it was (`jess.commands.runs.parking`): of a run that asked you, or of a chat's turn at work
-    state: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # JSON, as it holds what is sent to a model again, byte for byte
+    state: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     # The item it works on. Not a key: an undo may remove the item
     item_id: Mapped[UUID | None] = mapped_column(Uuid)
     # The one change set of all it writes, its parent's for a sub-run: a turn is undone together. None for a script

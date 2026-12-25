@@ -165,8 +165,7 @@ class Turn(Watcher):
             unread = await read_unread(session, self.chat_id, self.held.id)
             if unread:
                 await self._note(session, "read", {"message_ids": [str(message_id) for message_id, _ in unread]})
-                asked = ModelRequest(parts=[UserPromptPart(content=[text for _, text in unread])])
-                await self._keep(session, [*self._new, asked])
+                await self._keep(session, [*self._new, *_written(unread)])
                 await touch(session, self.chat_id)
         return [text for _, text in unread]
 
@@ -226,6 +225,9 @@ class Turn(Watcher):
         said = f"Stopped: {reason['words']}" if reason else "Answered"
         async with self.held.record.transaction() as session:
             await lock_chat(session, self.chat_id)
+            if ended == "failed" and not self._new:
+                # It failed before it read anything: what you wrote is its own, or the next turn would fail the same
+                self._new = _written(await read_unread(session, self.chat_id, self.held.id))
             await finish_in(session, self.held, Outcome(result=result, output=said))
             await drop_questions(session, run_id=self.held.id)
             if self._new or text or reason:
@@ -249,3 +251,7 @@ class Turn(Watcher):
             return None
         limit, used = reached
         return {"target": limit.target.model_dump(mode="json"), "amount": str(limit.amount), "used": str(used)}
+
+
+def _written(unread: Sequence[tuple[UUID, str]]) -> list[ModelMessage]:
+    return [ModelRequest(parts=[UserPromptPart(content=[text for _, text in unread])])] if unread else []

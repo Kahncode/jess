@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
+from itertools import zip_longest
 from typing import Any
 
 from pydantic_ai.messages import (
@@ -29,7 +30,8 @@ def restored(steps: Sequence[Any]) -> list[ModelMessage]:
 
 def settled(messages: list[ModelMessage]) -> list[ModelMessage]:
     """Without what was cut: calls that never got their results, which no provider takes back."""
-    return [each for each, after in zip(messages, [*messages[1:], None], strict=True) if not _cut(each, after)]
+    following = zip_longest(messages, messages[1:])
+    return [each for each, after in following if each is not None and not _cut(each, after)]
 
 
 def _cut(message: ModelMessage, after: ModelMessage | None) -> bool:

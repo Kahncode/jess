@@ -109,7 +109,7 @@ async def read_chats(session: AsyncSession, *, offset: int, limit: int) -> ChatP
 
 async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
     last = select(func.left(Message.text, _GIST_LENGTH), Message.ended).where(Message.chat_id == chat.id)
-    gist, ended = (await session.execute(last.order_by(Message.id.desc()).limit(1))).tuples().first() or ("", None)
+    gist, ended = (await session.execute(last.order_by(Message.id.desc()).limit(1))).first() or ("", None)
     if await open_question(session, chat.id) is not None:
         state = "question"
     elif await turn_at_work(session, chat.id) is not None:

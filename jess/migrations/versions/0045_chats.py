@@ -84,7 +84,7 @@ def upgrade() -> None:
     _create_chat_items()
     op.add_column("runs", sa.Column("chat_id", sa.Uuid(), nullable=True))
     op.add_column("runs", sa.Column("resumes_run_id", sa.Uuid(), nullable=True))
-    op.add_column("runs", sa.Column("state", JSONB(), nullable=True))
+    op.add_column("runs", sa.Column("state", sa.JSON(), nullable=True))
     op.create_foreign_key(op.f("fk_runs_chat_id_chats"), "runs", "chats", ["chat_id"], ["id"], ondelete="SET NULL")
     op.create_foreign_key(op.f("fk_runs_resumes_run_id_runs"), "runs", "runs", ["resumes_run_id"], ["id"])
     op.create_index("ix_runs_chat_id", "runs", ["chat_id"], postgresql_where="chat_id IS NOT NULL")
@@ -131,7 +131,7 @@ def _create_messages() -> None:
         sa.Column("ended", sa.Text(), nullable=True),
         sa.Column("reason", JSONB(), nullable=True),
         sa.Column("over_limit", JSONB(), nullable=True),
-        sa.Column("steps", JSONB(), nullable=True),
+        sa.Column("steps", sa.JSON(), nullable=True),
         created_at_column(),
         sa.CheckConstraint("author IN ('you', 'jess')", name=op.f("ck_messages_author")),
         sa.CheckConstraint(

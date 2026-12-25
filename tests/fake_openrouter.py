@@ -39,15 +39,20 @@ def words(text: str, finish: str | None = None) -> bytes:
 USAGE = event(usage={"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12, "cost": 0.00008})
 REPLY = [words("Good "), words("morning", "stop"), USAGE, b"data: [DONE]\n\n"]
 
+END = [USAGE, b"data: [DONE]\n\n"]
+
 
 class Reply(httpx2.AsyncByteStream):
     """The parts of a body, one by one. With `gate`, all but the first wait for it; `cut` breaks the line at the end."""
 
     def __init__(self, parts: list[bytes], *, gate: asyncio.Event | None = None, cut: bool = False) -> None:
         self._parts, self._gate, self._cut = parts, gate, cut
+        # The request for it came
+        self.asked = asyncio.Event()
         self.closed = asyncio.Event()
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
+        self.asked.set()
         for number, part in enumerate(self._parts):
             if number and self._gate is not None:
                 await self._gate.wait()
@@ -59,12 +64,29 @@ class Reply(httpx2.AsyncByteStream):
         self.closed.set()
 
 
+def says(text: str, **given: Any) -> Reply:  # noqa: ANN401
+    """A whole reply, in two parts."""
+    half = len(text) // 2
+    return Reply([words(text[:half]), words(text[half:], "stop"), *END], **given)
+
+
+def calls(tool: str, *, gate: asyncio.Event | None = None, **arguments: Any) -> Reply:  # noqa: ANN401
+    """A reply that calls a tool, which waits for the gate."""
+    function = {"name": tool, "arguments": json.dumps(arguments)}
+    call = {"index": 0, "id": "call-1", "type": "function", "function": function}
+    delta = {"role": "assistant", "content": None, "tool_calls": [call]}
+    choice = {"index": 0, "delta": delta, "finish_reason": "tool_calls", "native_finish_reason": "tool_calls"}
+    return Reply([b": thinking\n\n", event(choices=[choice]), *END], gate=gate)
+
+
 class FakeOpenRouter:
     def __init__(self) -> None:
         self.key = KEY
         self.models = [listed(LARGE, "0.000004", "0.00002"), listed(SMALL, "0.000001", "0.000005")]
         # What the next calls answer: a reply, or an error's status
         self.answer: Reply | int | httpx2.HTTPError = Reply(REPLY)
+        # Taken first, one a call
+        self.answers: list[Reply | int] = []
         self.calls: list[httpx2.Request] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
@@ -77,8 +99,9 @@ class FakeOpenRouter:
             return httpx2.Response(200, json={"data": self.models})
         assert request.url.path == "/api/v1/chat/completions"
         self.calls.append(request)
-        if isinstance(self.answer, httpx2.HTTPError):
-            raise self.answer
-        if isinstance(self.answer, int):
-            return httpx2.Response(self.answer, json={"error": {"code": self.answer, "message": "no"}})
-        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, stream=self.answer)
+        answer = self.answers.pop(0) if self.answers else self.answer
+        if isinstance(answer, httpx2.HTTPError):
+            raise answer
+        if isinstance(answer, int):
+            return httpx2.Response(answer, json={"error": {"code": answer, "message": "no"}})
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, stream=answer)
