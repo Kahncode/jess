@@ -245,6 +245,12 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/data
         target: /srv/jess/data
         bind: {create_host_path: false}
+      # The recordings and pictures you add, until they are read
+      - &captures
+        type: bind
+        source: ${JESS_ROOT:-/srv/jess}/captures
+        target: /srv/jess/captures
+        bind: {create_host_path: false}
       # When the database's last backup was
       - &database-backups
         type: bind
@@ -279,6 +285,7 @@ services:
     secrets: [db_app_password, secrets_token]
     volumes:
       - *data
+      - *captures
       - *database-backups
       # The data folder's nightly bundles
       - type: bind

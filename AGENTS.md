@@ -73,6 +73,7 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 | Jobs       | procrastinate (queue in Postgres)                           | Jobs are short: wake, think, act once, sleep (D6)      |
 | AI         | Pydantic AI under Jess's own harness, OpenRouter for models | Typed outputs that code applies; no LangChain (D7)     |
 | Scheduling | OR-Tools CP-SAT                                             | A solver places time slots, never a model              |
+| Recordings | PyAV (FFmpeg's libraries)                                   | Decoded and cut on the server for any speech model (D114) |
 | Front end  | React and Vite PWA, Tailwind, TanStack Router and Query, Web Push | One home on desktop and phone, no app stores (D12, D51) |
 | Live data  | REST and Server-Sent Events                                 | Streams replay from an event log (§1.16)               |
 | Deployment | Docker Compose on a VPS, Tailscale, images on GHCR          | Self-hosted, with a host updater that can roll back    |
@@ -125,7 +126,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
-- `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, and later the chat turn, imports `jess/ai/typed.py`; `jess/solver` imports nothing else of Jess.
+- `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription, and later the chat turn, import `jess/ai/typed.py`; `jess/solver` imports nothing else of Jess.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. They run in four processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
 - `uv run actionlint`: the workflows.

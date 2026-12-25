@@ -28,7 +28,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | **Preset** | A named combination of facets (task, project, goal, objective, routine, follow-up). It only changes how the UI shows the item; behaviour follows the facets |
 | **Space** | A tag that separates accounts and rules, typically Work and Personal. Not a wall: Jess sees everything across spaces |
 | **Label** | A life area (home, couple, health…) on an item |
-| **Candidate** | An item Jess proposed (e.g. from an email) that you haven't confirmed yet; no slot or priority |
+| **Candidate** | An item Jess proposed (e.g. from an email) that you haven't confirmed yet, or a line you added that isn't sorted yet; no slot, and no priority but the one you typed |
 | **Block** | One planned slot of time for an item on the calendar. An item can have several |
 | **Window** | A named range of your time (business hours, deep-work mornings) where certain items may be placed |
 | **Wake** | The next time something needs attention (a routine, a follow-up check, a joint session) |

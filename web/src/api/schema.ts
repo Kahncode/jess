@@ -458,6 +458,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/captures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Captures
+         * @description What isn't sorted yet, the newest first.
+         */
+        get: operations["get_captures_api_captures_get"];
+        put?: never;
+        /**
+         * Add
+         * @description Add a text, under the id the device gave it: sent again, it answers what is there and adds nothing.
+         *
+         *     A line you typed is a candidate item in the answer (`item_id`). What was said beside it and no longer exists, such
+         *     as a project removed since, is left out.
+         */
+        post: operations["add_api_captures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/captures/{capture_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_captures__capture_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete
+         * @description For good, with its file. Refused with 409 `became_item` once it is an item.
+         */
+        delete: operations["delete_api_captures__capture_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/captures/{capture_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add A File
+         * @description Add a recording or a picture, its content as the body, with its type. Sent again, it adds nothing.
+         */
+        post: operations["add_a_file_api_captures__capture_id__file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/captures/{capture_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send Corrected
+         * @description The text you read first, as you corrected it. Refused with 409 `not_to_read` unless it waits for you.
+         */
+        put: operations["send_corrected_api_captures__capture_id__text_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/captures/{capture_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Again
+         * @description Transcribe it now. Refused with 409 `nothing_to_try` unless it is a recording without its text.
+         */
+        post: operations["try_again_api_captures__capture_id__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections": {
         parameters: {
             query?: never;
@@ -1425,6 +1533,26 @@ export interface paths {
         get?: never;
         /** Set Role Model */
         put: operations["set_role_model_api_models_roles__role__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Speech Models
+         * @description The models that turn a recording into text and keep nothing of it, the cheapest first.
+         */
+        get: operations["get_speech_models_api_models_speech_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3353,6 +3481,49 @@ export interface components {
             name: string;
             why: components["schemas"]["WhyAsk"];
         };
+        /**
+         * CaptureState
+         * @enum {string}
+         */
+        CaptureState: "waiting" | "failed" | "to_read" | "to_sort";
+        /** CaptureView */
+        CaptureView: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Id */
+            item_id: string | null;
+            /** Label Ids */
+            label_ids: string[];
+            /** Media Type */
+            media_type: string | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Outside */
+            outside: boolean;
+            priority: components["schemas"]["Priority"] | null;
+            /** Project Id */
+            project_id: string | null;
+            /** Read First */
+            read_first: boolean;
+            source: components["schemas"]["Source"];
+            /** Space Id */
+            space_id: string | null;
+            state: components["schemas"]["CaptureState"];
+            /** Text */
+            text: string | null;
+            /** Why */
+            why: string | null;
+        };
         /** CaughtUp */
         CaughtUp: {
             /**
@@ -3564,6 +3735,8 @@ export interface components {
         ChoicesView: {
             /** Cheap */
             cheap: string | null;
+            /** Cheapest Speech */
+            cheapest_speech: string | null;
             /** Gone */
             gone: string[];
             /** Main */
@@ -3814,6 +3987,11 @@ export interface components {
          * @enum {string}
          */
         CopyProblem: "refused" | "no_answer" | "local";
+        /** Corrected */
+        Corrected: {
+            /** Text */
+            text: string;
+        };
         /** CostLine */
         CostLine: {
             /** Calls */
@@ -6349,7 +6527,7 @@ export interface components {
          * Role
          * @enum {string}
          */
-        "Role-Input": "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries";
+        "Role-Input": "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text";
         /** RoleModel */
         RoleModel: {
             /** Model */
@@ -6672,7 +6850,7 @@ export interface components {
             other_device: boolean;
         };
         /** @enum {string} */
-        Slot: "main" | "cheap";
+        Slot: "main" | "cheap" | "cheapest_speech";
         /**
          * Sort
          * @enum {string}
@@ -6693,6 +6871,11 @@ export interface components {
             /** Revision Id */
             revision_id?: string | null;
         };
+        /**
+         * Source
+         * @enum {string}
+         */
+        Source: "typed" | "voice" | "pasted" | "picture" | "shared";
         /** SpaceListed */
         SpaceListed: {
             /**
@@ -6742,6 +6925,18 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * SpeechModelView
+         * @description A model that transcribes, with about what an hour of sound costs, in dollars.
+         */
+        SpeechModelView: {
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Per Hour */
+            per_hour: number;
         };
         /**
          * Status
@@ -6796,6 +6991,31 @@ export interface components {
             routine?: string | null;
             /** Space Id */
             space_id?: string | null;
+        };
+        /** TextIn */
+        TextIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Label Ids
+             * @default []
+             */
+            label_ids: string[];
+            priority?: components["schemas"]["Priority"] | null;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "typed" | "pasted" | "shared";
+            /** Space Id */
+            space_id?: string | null;
+            /** Text */
+            text: string;
         };
         /**
          * TheirHours
@@ -7283,6 +7503,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["Answered"];
         };
+        /** Written[CaptureView] */
+        Written_CaptureView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["CaptureView"];
+        };
         /** Written[CaughtUp] */
         Written_CaughtUp_: {
             /** Change Set Id */
@@ -7618,7 +7846,7 @@ export interface components {
          * Role
          * @enum {string}
          */
-        jess__commands__models__roles__Role: "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries";
+        jess__commands__models__roles__Role: "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text";
         /**
          * Kind
          * @enum {string}
@@ -8596,6 +8824,318 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CalendarPeriod"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_captures_api_captures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureView"][];
+                };
+            };
+        };
+    };
+    add_api_captures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_CaptureView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_one_api_captures__capture_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_captures__capture_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_a_file_api_captures__capture_id__file_post: {
+        parameters: {
+            query: {
+                source: "voice" | "picture" | "shared";
+                /** @description Wait for you to read the text, once there */
+                read_first?: boolean;
+                space_id?: string | null;
+                project_id?: string | null;
+                priority?: components["schemas"]["Priority"] | null;
+                label_id?: string[];
+            };
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "audio/aac": string;
+                "audio/flac": string;
+                "audio/mp4": string;
+                "audio/mpeg": string;
+                "audio/ogg": string;
+                "audio/wav": string;
+                "audio/webm": string;
+                "image/gif": string;
+                "image/heic": string;
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_CaptureView_"];
+                };
+            };
+            /** @description `too_large` */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `wrong_type`: not a recording or a picture, or not what it says */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description `no_captures_folder`: Jess has nowhere to keep files */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    send_corrected_api_captures__capture_id__text_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Corrected"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_CaptureView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_again_api_captures__capture_id__try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_CaptureView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -11094,6 +11634,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_speech_models_api_models_speech_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechModelView"][];
+                };
             };
         };
     };

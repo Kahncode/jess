@@ -85,6 +85,12 @@ class DataSettings(Section):
     root: Path | None = None
 
 
+class CapturesSettings(Section):
+    # The folder of the recordings and pictures you add, until they are read (tech §1.13): `/srv/jess/captures` in the
+    # image. None: no folder, and Jess takes in text only
+    root: Path | None = None
+
+
 class BackupsSettings(Section):
     """The local backups' folders, in `backups/`, None as in development: Jess makes no backup; and the off-site copy (tech §2.8)."""
 
@@ -111,6 +117,7 @@ class JessSettings(Settings):
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
     data: DataSettings = DataSettings()
+    captures: CapturesSettings = CapturesSettings()
     backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
 

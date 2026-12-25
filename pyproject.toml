@@ -8,6 +8,7 @@ license = "Apache-2.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.20.1",
+    "av>=16",
     "fastapi>=0.168.3",
     "httpx2>=2.18.1",
     "ortools>=9.15.6755,<9.16",
@@ -113,10 +114,10 @@ protected_modules = ["jess.providers.google"]
 allowed_importers = ["jess.providers.registry"]
 
 [[tool.importlinter.contracts]]
-name = "only the path of a chat turn says that you typed something, which no spending limit stops (features §21, D99)"
+name = "only the paths of a chat turn and of your own recordings say that you typed something, which no spending limit stops (features §21, D99)"
 type = "protected"
 protected_modules = ["jess.ai.typed"]
-allowed_importers = ["jess.ai.client"]
+allowed_importers = ["jess.ai.client", "jess.ai.speech", "jess.commands.captures.transcribing"]
 
 [[tool.importlinter.contracts]]
 name = "the solver is a pure function: it takes and returns its own types, and reads nothing (tech §3.6)"
