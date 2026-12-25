@@ -269,7 +269,7 @@ export function Reading() {
           </Message>
         </div>
       </Part>
-      <Part name="Week: Google's colors as a tint, Jess's blocks outlined; dashed, what may have changed; amber, at the same time">
+      <Part name="Week: Google's colors as a tint, Jess's blocks outlined; travel hatched; your windows as bands; the tack, what you moved; dashed, what may have changed; amber, at the same time">
         <div className="overflow-x-auto">
           <div className="min-w-[760px]">
             <Week {...WEEK} open={open} onOpen={setOpen} />

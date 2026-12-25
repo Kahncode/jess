@@ -1,9 +1,10 @@
 // What the calendar component is given: the entries arranged on the days shown, with their words.
 
-import type { AcrossEntry, TimedEntry, WeekEntry, WeekProps } from "@/components/week";
+import type { AcrossEntry, Band, TimedEntry, WeekEntry, WeekProps } from "@/components/week";
 import type { Formatter } from "@/lib/format";
-import { arrange, type Clash, type Entry } from "./arrange";
-import { dayName, hoursOf, nameOf, readAt, whenOf } from "./words";
+import { arrange, type Clash, clockOn, daysOf, type Entry, timesOf } from "./arrange";
+import type { PlanDay } from "./data";
+import { dayName, hoursOf, nameOf, readAt, spareOf, whenOf } from "./words";
 
 export interface Shown {
   entries: Entry[];
@@ -12,20 +13,39 @@ export interface Shown {
   clashes: Clash[];
   /** A calendar can't be read: what is planned from today on is unsure. */
   unsure: boolean;
+  /** Your windows and the time left, of the days known. */
+  plan: PlanDay[];
 }
 
 /** What its look says, in words. */
 function said(entry: Entry, clash: boolean, format: Formatter, now: Date): string[] {
   if (entry.kind === "jess")
-    return ["planned", entry.block.done && "done", clash && "at the same time as an event"].filter(
-      (word) => typeof word === "string",
-    );
+    return [
+      "planned",
+      entry.block.done && "done",
+      entry.block.pinned && "you put it there",
+      clash && "at the same time as an event",
+    ].filter((word) => typeof word === "string");
+  if (entry.kind === "travel") return ["travel"];
+  if (entry.kind === "ghost") return ["moved since"];
   const { calendar } = entry;
   const read = calendar?.last_read_at;
   return [
     calendar?.name ?? "",
     calendar?.problem && read ? `as last read at ${readAt(format, read, now)}` : "",
   ].filter(Boolean);
+}
+
+/** What its look depends on, besides its kind. */
+function lookOf(entry: Entry, clash: boolean, format: Formatter): Partial<WeekEntry> {
+  if (entry.kind === "jess") {
+    const { done, pinned } = entry.block;
+    const { first, last } = daysOf(entry, format);
+    return { done, clash, pinned, movable: !done && timesOf(entry) !== null && first === last };
+  }
+  if (entry.kind !== "google") return {};
+  const { calendar } = entry;
+  return { calendar: calendar?.color ?? undefined, stale: Boolean(calendar?.problem) };
 }
 
 function drawn(entry: Entry, shown: Shown, format: Formatter, now: Date): WeekEntry {
@@ -37,14 +57,17 @@ function drawn(entry: Entry, shown: Shown, format: Formatter, now: Date): WeekEn
     name: nameOf(entry),
     time: hoursOf(entry, format),
     label: words.join(", "),
-    ...(entry.kind === "jess"
-      ? { done: entry.block.done, clash }
-      : {
-          calendar: entry.calendar?.color ?? undefined,
-          stale: Boolean(entry.calendar?.problem),
-        }),
+    ...lookOf(entry, clash, format),
   };
 }
+
+/** Its windows, by the clock. */
+const bandsOf = (day: string, plan: PlanDay | undefined, format: Formatter): Band[] =>
+  (plan?.windows ?? []).map(({ window_id: id, name, starts_at, ends_at }) => ({
+    id: `${id} ${starts_at}`,
+    name,
+    ...clockOn({ starts: starts_at, ends: ends_at }, day, format),
+  }));
 
 const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
 
@@ -52,10 +75,13 @@ export function weekProps(
   shown: Shown,
   format: Formatter,
   now: Date,
-): Omit<WeekProps, "open" | "onOpen"> {
+): Omit<WeekProps, "open" | "onOpen" | "onMove"> {
   const { across, columns, start, end } = arrange(shown.entries, shown.days, format);
   const today = format.dayKey(now);
+  const plan = new Map(shown.plan.map((day) => [day.day, day]));
+  const spare = (day: string) => plan.get(day)?.spare_minutes ?? null;
   return {
+    times: (from, to) => `${format.timeOfDay(from)} to ${format.timeOfDay(to)}`,
     start,
     end,
     hours: Array.from({ length: end - start - 1 }, (_, n) => ({
@@ -74,6 +100,8 @@ export function weekProps(
       weekend: isWeekend(day),
       now: day === today ? format.clock(now) : undefined,
       muted: shown.unsure && day >= today,
+      spare: spare(day) === null || shown.unsure ? undefined : spareOf(spare(day) ?? 0),
+      bands: bandsOf(day, plan.get(day), format),
       entries: (columns[n] ?? []).map(({ entry, ...place }): TimedEntry => ({
         ...drawn(entry, shown, format, now),
         ...place,

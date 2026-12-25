@@ -18,7 +18,9 @@ from jess.api.items import REFUSED
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.series import clock
 from jess.commands.travel.changing import change_mode
+from jess.commands.travel.other_ways import TripWay, read_ways
 from jess.commands.travel.rules import ChangeTravelRules, TravelMode, TravelRules, read_travel_rules
 from jess.commands.travel.views import TripView, read_trips
 from jess.commands.travel.writing import KNOWN
@@ -48,6 +50,13 @@ async def get_travel(
     if not timedelta(0) < ends_at - starts_at <= LONGEST:
         raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, "The period must end after it starts, within 100 days")
     return await read_trips(session, Period(starts_at=starts_at, ends_at=ends_at))
+
+
+@router.get("/travel/{trip_id}/ways", responses=REFUSED)
+async def get_ways(request: Request, session: Session, trip_id: UUID) -> list[TripWay]:
+    """How long the trip takes by each mode, or why it isn't known. 409 `trip_over` once it is past or its event changed."""
+    client: SecretsClient = request.app.state.secrets
+    return await read_ways(session, client, KNOWN, trip_id, clock.now())
 
 
 class AskedMode(BaseModel):

@@ -15,6 +15,7 @@ import { AddUnder, Child } from "@/routes/projects/page/tasks";
 import { OPEN } from "@/routes/projects/search";
 import { dueDay } from "@/routes/projects/words";
 import { useFormat } from "@/shell/format";
+import { LeftOne } from "../plan/left-out";
 import type { Objective } from "./data";
 import type { Objectives } from "./use-objectives";
 import { doneAt, dueOf, plannedAt, takesOf, whenOf } from "./words";
@@ -186,6 +187,7 @@ export function ObjectivePane({ objective, week }: PaneProps) {
         />
       )}
       {failed && <Warning>{failed}</Warning>}
+      {!week.isDone(objective) && !week.over && <LeftOne itemId={id} />}
       <Facts objective={objective} week={week} />
       {item && !week.isDone(objective) && <Tasks objective={objective} week={week} item={item} />}
     </div>

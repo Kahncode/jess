@@ -357,6 +357,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/blocks/{block_id}/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place
+         * @description Why a block is there, what it comes before and after, and up to three other times it fits.
+         */
+        get: operations["get_place_api_blocks__block_id__place_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/blocks/{block_id}/unpin": {
         parameters: {
             query?: never;
@@ -1586,6 +1606,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Days
+         * @description Each day's windows, and the time it has left for tasks, from Jess's copy of your calendars.
+         */
+        get: operations["get_days_api_plan_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan/exceptions": {
         parameters: {
             query?: never;
@@ -2286,6 +2326,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/travel/{trip_id}/ways": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ways
+         * @description How long the trip takes by each mode, or why it isn't known. 409 `trip_over` once it is past or its event changed.
+         */
+        get: operations["get_ways_api_travel__trip_id__ways_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/updates": {
         parameters: {
             query?: never;
@@ -2736,6 +2796,18 @@ export interface components {
             kind: "before_due";
         };
         Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"];
+        /** BlockPlace */
+        BlockPlace: {
+            /** After */
+            after: components["schemas"]["NextTo"][];
+            /** Fits */
+            fits: components["schemas"]["When"][];
+            /** Late */
+            late: boolean;
+            /** Needed By */
+            needed_by: components["schemas"]["NextTo"][];
+            why: components["schemas"]["Why"] | null;
+        };
         /**
          * BlockView
          * @description Time planned for an item: at times, or on a day alone.
@@ -3452,6 +3524,29 @@ export interface components {
             /** Free Minutes */
             free_minutes: number;
         };
+        /**
+         * DayWindow
+         * @description One stretch of a window on that day.
+         */
+        DayWindow: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Name */
+            name: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Window Id
+             * Format: uuid
+             */
+            window_id: string;
+        };
         /** DaysPart */
         DaysPart: {
             /** Days */
@@ -3597,6 +3692,43 @@ export interface components {
         DismissIn: {
             /** Version */
             version: number;
+        };
+        /**
+         * Displaced
+         * @description What was moved together, undone as one.
+         */
+        Displaced: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Blocks */
+            blocks: components["schemas"]["DisplacedBlock"][];
+            /** By */
+            by: string[];
+            /**
+             * Change Set Id
+             * Format: uuid
+             */
+            change_set_id: string;
+        };
+        /** DisplacedBlock */
+        DisplacedBlock: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            now: components["schemas"]["When"];
+            /** Title */
+            title: string;
+            was: components["schemas"]["When"];
         };
         /**
          * DoneKind
@@ -4923,6 +5055,21 @@ export interface components {
             title: string;
         };
         /**
+         * NextTo
+         * @description An open task it comes before or after, with the start of that one's next block.
+         */
+        NextTo: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Starts At */
+            starts_at: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
          * NoFitBeside
          * @description A task that doesn't fit before its due date: the task, and what each day until then has left.
          */
@@ -5262,6 +5409,18 @@ export interface components {
             found: components["schemas"]["SuggestedPlace"][];
             state: components["schemas"]["MapsState"];
         };
+        /** PlanDay */
+        PlanDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Spare Minutes */
+            spare_minutes: number | null;
+            /** Windows */
+            windows: components["schemas"]["DayWindow"][];
+        };
         /** PlanResult */
         PlanResult: {
             /**
@@ -5344,13 +5503,23 @@ export interface components {
             /** Rule Id */
             rule_id: string | null;
             status: components["schemas"]["PlanRunStatus"];
+            /** Undone */
+            undone: boolean;
         };
         /** PlanView */
         PlanView: {
             /** Did Not Fit */
             did_not_fit: components["schemas"]["DidNotFit"][];
+            /** Displaced */
+            displaced: components["schemas"]["Displaced"][];
             last: components["schemas"]["PlanRunView"] | null;
             running: components["schemas"]["PlanRunView"] | null;
+            /** Titles */
+            titles: {
+                [key: string]: string;
+            };
+            /** To Plan */
+            to_plan: number;
         };
         /**
          * PlannedBlock
@@ -6243,6 +6412,17 @@ export interface components {
             why: components["schemas"]["WhyUnknown"] | null;
             /** Yours */
             yours: boolean;
+        };
+        /** TripWay */
+        TripWay: {
+            /** Buffer Minutes */
+            buffer_minutes: number;
+            /** Leaves At */
+            leaves_at: string | null;
+            /** Minutes */
+            minutes: number | null;
+            mode: components["schemas"]["TravelMode"];
+            why: components["schemas"]["WhyUnknown"] | null;
         };
         /** TypedPlace */
         TypedPlace: {
@@ -7624,6 +7804,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_place_api_blocks__block_id__place_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockPlace"];
                 };
             };
             /** @description No such item */
@@ -10668,6 +10893,40 @@ export interface operations {
             };
         };
     };
+    get_days_api_plan_days_get: {
+        parameters: {
+            query: {
+                /** @description The first day, where you are */
+                first: string;
+                /** @description The last one, at most 100 days with the first */
+                last: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDay"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     allow_api_plan_exceptions_post: {
         parameters: {
             query?: never;
@@ -12388,6 +12647,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ways_api_travel__trip_id__ways_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripWay"][];
                 };
             };
             /** @description No such item */

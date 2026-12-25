@@ -1,13 +1,30 @@
 // The Week's words: what an event and a block are called, when they are, and what stops a calendar.
 
+import type { Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
+import { length } from "@/routes/projects/words";
 import type { Problem } from "@/routes/settings/account-words";
 import { daysOf, type Entry, timesOf } from "./arrange";
 import { addDays, type Calendar } from "./data";
 
+/** How you go. */
+export const MODE: Record<Schemas["TravelMode"], string> = {
+  bike: "Bike",
+  transit: "Public transport",
+  driving: "Car",
+  walking: "On foot",
+  taxi: "Taxi",
+};
+
+/** The time left on a day: "1 h 20 spare". */
+export const spareOf = (minutes: number) =>
+  minutes > 0 ? `${length(minutes)} spare` : "No time spare";
+
 /** One without a title, as a calendar shared as free or busy gives them. */
 export function nameOf(entry: Entry): string {
   if (entry.kind === "jess") return entry.block.title;
+  if (entry.kind === "ghost") return entry.ghost.title;
+  if (entry.kind === "travel") return entry.trip.mode ? MODE[entry.trip.mode] : "Travel";
   return entry.event.title.trim() || (entry.event.busy ? "Busy" : "No title");
 }
 

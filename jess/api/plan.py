@@ -1,22 +1,27 @@
 """`/api/plan` and `/api/blocks`: replanning, what a run did, the ways out, and moving a block (features §7)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from http import HTTPStatus
-from typing import Self
+from typing import Annotated, Self
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import AwareDatetime, BaseModel, model_validator
 
+from jess.api.calendar import LONGEST
 from jess.api.dependencies import Session
 from jess.api.items import REFUSED, run
 from jess.api.written import Written
 from jess.commands.items.common import ItemView
+from jess.commands.planning.days import PlanDay, read_days
 from jess.commands.planning.moving import UnpinBlock, move_block
-from jess.commands.planning.runs import PlanRunView, PlanView, read_plan, read_run
+from jess.commands.planning.place import BlockPlace, read_place
+from jess.commands.planning.runs import PlanRunView, read_run
 from jess.commands.planning.starting import allow_exception, start_replan
+from jess.commands.planning.view import PlanView, read_plan
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.series import clock
 
 router = APIRouter(tags=["plan"])
 
@@ -44,7 +49,19 @@ class NewTimes(BaseModel):
 @router.get("/plan")
 async def get_plan(session: Session) -> PlanView:
     """The run under way, the last replan, and what still doesn't fit."""
-    return await read_plan(session, datetime.now(UTC))
+    return await read_plan(session, clock.now())
+
+
+@router.get("/plan/days")
+async def get_days(
+    session: Session,
+    first: Annotated[date, Query(description="The first day, where you are")],
+    last: Annotated[date, Query(description="The last one, at most 100 days with the first")],
+) -> list[PlanDay]:
+    """Each day's windows, and the time it has left for tasks, from Jess's copy of your calendars."""
+    if not timedelta(0) <= last - first < LONGEST:
+        raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, "The last day comes after the first, within 100 days")
+    return await read_days(session, first, last, clock.now())
 
 
 @router.get("/plan/runs/{run_id}", responses=REFUSED)
@@ -70,6 +87,12 @@ async def allow(session: Session, body: ExceptionAllowed) -> PlanRunView:
 async def move_to_next_week(session: Session, item_id: UUID) -> Written[ItemView]:
     """The task isn't planned before the first week after those planned. 409 `no_time_zone` before you set yours."""
     return await run(session, MoveToNextWeek(item_id=item_id, week=await next_week(session)))
+
+
+@router.get("/blocks/{block_id}/place", responses=REFUSED)
+async def get_place(session: Session, block_id: UUID) -> BlockPlace:
+    """Why a block is there, what it comes before and after, and up to three other times it fits."""
+    return await read_place(session, block_id, clock.now())
 
 
 @router.post("/blocks/{block_id}/move", responses=REFUSED)
