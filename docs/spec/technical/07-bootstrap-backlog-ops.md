@@ -12,18 +12,21 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ## Backlog and spikes
 - **Build order and milestones:** settled in [00-implementation-plan.md](../../plan/00-implementation-plan.md) (design gate first, then M0–M21; stretch listed there). Each spike below is scheduled in the milestone that needs it. The plan was updated on 15/12/26 to place this revision's items (its decision 13).
 - **Google account tests:** done on 23/12/26, see [google-setup.md](../../research/google-setup.md), section 9. Left: whether a Personal app's sign-in still works after 8 days, from 01/01/27.
-- **Egress spike:** evaluate Hermes's iron-proxy (`ironsh/iron-proxy`) as the `egress` implementation (placeholder swapping, per-run policies, SSRF guard) before building our own.
+- **Egress spike:** evaluate Hermes's iron-proxy (`ironsh/iron-proxy`) as the `egress` implementation (placeholder swapping, per-run policies, SSRF guard) before building our own. From its README on 25/12/26, not tested: policies per tenant fetched from a control plane, and names resolved before the address check; but no forwarding to another proxy (§5.5 needs it), only loopback and metadata addresses named as refused by default, and nothing on what happens to an unknown placeholder. Compare with a small proxy of our own on mitmproxy.
 - **Sandbox isolation spike:** bubblewrap vs nsjail inside the hardened `sandbox` container; Playwright under per-run namespaces.
 - **Claude adapter spike:** one role (drafting) through `claude-bridge`; measure latency and reliability.
 - **Codex adapter:** same pattern, after the Claude spike (stretch).
 - **Brain spike:** import the Hermes Obsidian vault into the brain; GBrain answer quality against a plain Postgres baseline; GBrain on Jess's Postgres; Syncthing round trip with Obsidian.
-- **Confidentiality check spike:** provenance tracking on real drafts; tune what counts as "belonging to the same project or person" so flags are useful, not noisy.
-- **Checker eval set:** write the scenarios (§4.4) before the checker ships.
+- **Confidentiality check spike** (M10): provenance tracking on real drafts; tune what counts as "belonging to the same project or person" so flags are useful, not noisy.
 - **Script library architecture:** package layout, shared modules, conventions; how the code curator proposes and applies refactors.
 - **CI:** adapt §1.17 to what fact already provides.
 - **Budget discussion:** parked ideas in [budget-notes.md](../backlog/budget-notes.md).
 - **Payments spec and spike:** research notes in [payments-notes.md](../backlog/payments-notes.md); virtual cards / agent payment programs usable by an individual in Spain (stretch).
 - **Home route spike** (before M19): Tailscale container in userspace mode with an exit node and outbound proxy; Playwright through `egress` → `home-exit`; Windows exit node behaviour across sleep and reboot (§5.5).
+- **Messages spike** (before M20): Baileys linked to a real account for two weeks (reconnections, history received, restrictions); Unipile for both services; what LinkedIn's EU data-access API gives (§5.7).
+- **Live conversation spike** (before M20): delay and microphone behaviour (§6.5).
+- **Office files comparison** (in M18): the same real deck made by Jess and by Claude Code, to improve the skill (§4.9).
+- **CRM spec** (after 1.0): [crm-notes.md](../backlog/crm-notes.md).
 - **Backend conventions section** (after the template update).
 - **Off-site backup cleanup** beyond the size-watch card (stretch).
 

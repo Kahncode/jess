@@ -21,8 +21,8 @@
     go: 'Keep these',
   };
   const trust = {
-    html: say('I ask before I act for you', 'When you keep saying yes to the same thing, I ask if I can stop asking. You decide, and you can take it back.')
-      + `<div class="card">${J.lines([J.line('Plan your day', 'You can undo any of it', '<span class="chip">Tells you after</span>'), J.line('Send, book, share or delete', '', '<span class="chip">Asks first</span>'), J.line('Spend money', '', '<span class="chip">Always asks</span>'), J.line('Anything new', 'Also what a connection adds later', '<span class="chip">Asks first</span>')])}</div>`,
+    html: say('I ask before I act for you', 'What only affects you, I do when you ask, and you can undo it. To stop a question for good, tick "Don\'t ask again" on its card. You can take it back.')
+      + `<div class="card">${J.lines([J.line('Plan your day', 'You can undo any of it', '<span class="chip">Tells you after</span>'), J.line('Send, invite, share or delete', 'Anything that reaches someone else', '<span class="chip">Asks first</span>'), J.line('Spend money', 'With your passkey', '<span class="chip">Always asks</span>'), J.line('Anything new', 'Also what a connection adds later', '<span class="chip">Asks first</span>')])}</div>`,
     go: 'Continue',
   };
   const last = {

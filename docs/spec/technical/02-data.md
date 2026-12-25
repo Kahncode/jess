@@ -18,11 +18,14 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 
 **Hierarchy:** at most one parent per item, so *contains* forms a tree and progress rolls up simply. Anything cross-cutting uses *serves*. Links work across spaces; *contains* doesn't: an item always has its parent's space, and moving it to another space moves everything under it.
 
+**Next step** [features §3]: a query over an item's open descendants with no open child, leaving out what is blocked or waiting; earliest block, then priority, then order. Worked out when read, never stored.
+
 **Side tables:**
 
 | Table | Holds |
 |---|---|
 | `item_links` | `blocks` and `serves` between items (many-to-many) |
+| `agent_notes` | another agent at work on an item: the key, a link, when it lapses (§1.20) |
 | `waiting_on` | who, what, nudge date. An item has an open one exactly while its status is waiting; `owner` is never changed by it |
 | `measures`, `measure_readings` | KPI, target, method; history of values |
 | `labels`, `item_labels` | life areas. A label is in use, suggested or declined; its name is unique per user, ignoring case |
@@ -39,6 +42,8 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
 
 An item can have **many blocks** (splittable and multi-session work), unlike Hermes's one row = one slot [user-c §3.7].
+
+**People** (D128) [features §16c]: `people` and `organisations` hold what code acts on: name, addresses and handles per channel (each `confirmed` or `claimed`, with its source, §1.5), the brain page, the keep-in-touch rhythm. `contacts_made` has one row per exchange (person, channel, when, direction, link to the thread, event or source); last contact is its latest row. Prose stays in the brain page.
 
 ### 2.3 Calendar mirror and combined busy time
 - `calendar_events`: a rolling local copy of all your Google calendars, from every account: 30 days back to 12 months ahead (D68), kept current with sync tokens (incremental, so cheap). A full read each night moves the range forward; one also follows when Google refuses a sync token. A sign-in that ends keeps its rows; removing the account deletes them (§5.1).
@@ -60,7 +65,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | `effects` | Side-effect journal: idempotency key, action, recipients, grant used, fence token, outcome (`done`, `failed`, `uncertain`) |
 | `decisions` | Decision cards: template, payload, what the kind keeps with it (`about`), decide-by, expiry, answer, the run to resume |
 | `approval_grants` | Single-use grants bound to an exact action and, for existing targets, the target's version at approval time (mirrored in `secrets`) |
-| `declines` | A plain "no": action kind, target, time; cleared by your next message (§1.5) |
+| `declines` | A plain "no": action kind, target, time; lifted only for a run that answers a later message of yours (§1.5) |
 | `issues` | Matters Jess has raised: fingerprint (matter key), the material state it was raised with, status (open / dismissed / resolved); a dismissed issue reopens only on a material change [features §9] |
 | `chats`, `messages`, `chat_items` | Transient chats and the items they link to |
 | `change_sets`, `changes` | Undo and Activity |
@@ -73,7 +78,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 
 ### 2.6 Working agreement and spaces
 - `users`, `spaces` (name, accounts attached; its windows are a rule, §3.6).
-- `trust_rules`: connection × action × space → ask / tell / silent, with its ceiling. The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later.
+- `trust_rules`: connection × action × space, optionally for one recipient → ask / tell / silent, with its ceiling (money: ask; deleting: tell). The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later. A rule comes from the tick on a card or from the page What I can do alone, never from a run (D117).
 - `agreement_docs` with revisions: "how to work with me", with its two headings (D112), one for you and optionally one per space, and the optional soul file. Each has a size cap. Nothing is extracted from them for code to act on: a strict rule in them becomes a schedule rule through a card (D106).
 - `settings`: instance settings including update mode, notification cap, your name, home place, home time zone, locale last reported by the app, an optional region override for formats, keyboard shortcuts, whether keys show on buttons, and whether the theme is on (§1.19).
 - `windows` and `opening_hours` (of a place, an item or a mode), with their `time_ranges`; `rules` and `rule_windows`, an item's own windows, days and weekly maximum included (§3.6, D88). `travel_rules`, how you get around and the buffers (§3.7). Rule strengths, trips, time off and time-engine tables: §3.

@@ -522,6 +522,92 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* keeping data and released migrations from first use on, as the plan said.
 *Became:* [AGENTS.md](../../AGENTS.md), Critical Rules, section 3, and [the plan](../plan/00-implementation-plan.md), First use.
 
+## Approvals, trust and the sandbox (25/12/26)
+
+**D116. The sandbox and its network proxy are a milestone of their own, M11b, after first use.** (25/12/26) M8 keeps effects, approvals and trust. Helper runs come with their first user, web research (M14).
+*Why:* nothing runs code before M12's scripts, and code that reads outside content (M8 to M11) has no tools and no network, so nothing before needs the sandbox to be safe.
+*Rejected:* building it in M8, tested but unused until after first use.
+*Became:* [the plan](../plan/00-implementation-plan.md), M8, M11b and M14.
+
+**D117. Trust has three levels, and you loosen one with a tick on the approval card.** (25/12/26) "Ask with a default" is gone, and so is Jess counting your yeses before it offers.
+*Why:* a default that applies when you stay silent contradicts "no answer means no". A tick allows something the first time you know you want it, and says exactly what it allows.
+*Rejected:* an offer after 10 yeses in a row.
+*Became:* features §9, tech §2.6.
+
+**D118. The passkey confirms spending, and no other approval or permission.** (25/12/26) Signing in and going back to a time (D76) keep theirs.
+*Why:* a tricked run can neither tap nor change a permission, so a passkey adds nothing against it. Someone who took over `jess` could forge the taps anyway. Asking for it often would be a chore for little.
+*Rejected:* a passkey to loosen sending and deleting, as the spec said.
+*Became:* features §9, tech §1.2, §1.5.
+
+**D119. Jess asks when someone else is affected or it can't be undone, not whenever something leaves Jess.** (25/12/26) What affects only you and can be undone happens at once when you ask in a chat, your own calendar events without guests included; as Jess's own idea it asks. Amends D14 and D93.
+*Why:* a card for what you have just asked for, and can undo, adds nothing. An email to a guest can't be taken back.
+*Rejected:* a card for every change to your own events; your words in a chat as an approval to send.
+*Became:* features §9, §9b, tech §1.5, §5.1.
+
+**D120. Outside words don't restrict a chat, except in whom it can reach unseen.** (25/12/26) A tainted chat keeps its tools and its undoable changes. An action that reaches someone you haven't allowed by name shows a card. To be judged in use.
+*Why:* nearly every meeting title is someone else's, so a chat that could only propose would ask at each step. The injection classifier can miss an attack, and this keeps your data from going to a stranger.
+*Rejected:* tainted runs that only propose, as the spec said; no limit at all.
+*Became:* features §18, tech §1.3.
+
+**D121. The safety checker looks only at what nobody will see first.** (25/12/26) One cheap model, on effects that reach someone else without a card; any doubt becomes a card.
+*Why:* on a card, you are the check. A second, stronger model adds cost and delay where asking you is safer.
+*Rejected:* every effect checked by a cheap model, then a stronger one; no checker, which would miss the wrong Marta once you allowed something.
+*Became:* features §18, tech §1.5, §4.4.
+
+**D122. Models are benchmarked by Jess's developers, by hand, never on a user's server nor each night.** (25/12/26) Supersedes D101.
+*Why:* you choose models from public benchmarks. What protects you is code, and a model can only add a warning, so testing each switch is machinery for little.
+*Rejected:* saved tests before each change of a role's model; a nightly run.
+*Became:* tech §1.17, §4.3, §4.4.
+
+## From user B's interview (25/12/26)
+
+Evidence: [user B's interview](../research/user-research/user-b-interview.md).
+
+**D123. Anything with tasks inside shows its next step, and a task can have some.** (25/12/26) Code picks the step. A task with steps stays a task.
+*Rejected:* turning a task into a project as soon as it has a list; a model choosing the next step.
+*Became:* [features §3], [tech §2.2].
+
+**D124. Taking work has its own trust level, per kind.** (25/12/26) The question is whether Jess may take that work, not whether it may do it. Once taken, it is prepared at once, up to the first effect.
+*Why:* preparing first and asking once is what makes an assistant proactive.
+*Rejected:* a yes for each task found; preparing everything found, which spends the budget on noise.
+*Became:* [features §9].
+
+**D125. A weekly review stays in the Inbox until done or skipped.** (25/12/26) It plans the week, so missing it quietly costs more than a reminder.
+*Rejected:* booking another slot by itself.
+*Became:* [features §10].
+
+**D126. Office files are made by code in the sandbox, with no tool of their own.** (25/12/26) The model writes the code; LibreOffice is there to look at the result. Claude's own document skills work this way.
+*Rejected:* a tool per file type; leaving documents to desktop agents.
+*Became:* [features §15], [tech §1.6, §4.9].
+
+**D127. Code guarantees a file's versions, not what a model changes in it.** (25/12/26) Every version is kept, a save over an unread version is refused, and what changed is listed.
+*Became:* [features §15], [tech §4.9].
+
+**D128. Jess is a light CRM now, and may become a full one.** (25/12/26) People, history, last contact, keep in touch. Pipelines and teams wait, probably until after 1.0.
+*Became:* [features §16c], [tech §2.2], [crm-notes.md](backlog/crm-notes.md).
+
+**D129. Any service can be added by its MCP server, or by its API description and a key.** (25/12/26) Jess doesn't try to ship a connector for everything.
+*Why:* the list has no end, and users need services nobody planned for.
+*Rejected:* a script holding the connection, whose writes would go round the trust ladder.
+*Became:* [features §18b], [tech §5.8].
+
+**D130. Other agents reach Jess's items with a key each, by API or MCP.** (25/12/26) They read, add and update; they never approve.
+*Why:* people work in several agents, and Jess can only keep track of what it can see.
+*Became:* [features §18b], [tech §1.20].
+
+**D131. WhatsApp and LinkedIn are connected, by a bridge or Unipile, as you choose.** (25/12/26) Supersedes "no unofficial WhatsApp clients" in D12.
+*Why:* for many people that is where the messages are. The account is theirs, so is the risk, once stated plainly.
+*Rejected:* drafts only, opened in WhatsApp, which stays for those with no connection; a single provider for everyone.
+*Became:* [features §22], [tech §5.7].
+
+**D132. Jess speaks: replies read aloud, then live conversation.** (25/12/26) A voice never approves anything.
+*Became:* [features §22], [tech §6.5].
+
+**D133. Jess checks that an address fits the person, and warns in large when it doesn't.** (25/12/26) Against the addresses you confirmed, or, with none, from the name, the domain and its age. A large warning always asks, over any "don't ask again". Amends D121: for an address you haven't confirmed, a model also looks when a card is shown, since what it finds is the card's warning.
+*Why:* a wrong or imitated address is the likeliest way for a message or a payment to reach the wrong person, and an ordinary card is easy to approve without reading the address.
+*Rejected:* leaving it to a model alone, since comparing addresses is exact work and a model can be misled; a large warning for every new address, which would soon be ignored.
+*Became:* [features §18], [tech §1.5, §4.4], [DESIGN.md](../design/DESIGN.md).
+
 ---
 
 ## Visual direction (06–13/12/26)
