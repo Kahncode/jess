@@ -16,7 +16,15 @@ from jess.api.items import REFUSED, run
 from jess.api.written import Written
 from jess.commands.items.common import ItemView
 from jess.commands.items.create import NewItem
-from jess.commands.objectives.commands import AddObjective, ChooseForWeek, DismissSuggestion, ItemIds, RemoveFromWeek
+from jess.commands.objectives.commands import (
+    AddObjective,
+    ChooseForWeek,
+    DismissSuggestion,
+    ItemIds,
+    KeepSuggestions,
+    RemoveFromWeek,
+    SuggestedIds,
+)
 from jess.commands.objectives.views import FoundItem, WeekView, find_open_items, read_week
 from jess.commands.objectives.weeks import Week
 
@@ -25,6 +33,11 @@ router = APIRouter(prefix="/weeks/{week}", tags=["objectives"])
 
 class Choice(BaseModel):
     item_ids: ItemIds
+
+
+class Settled(BaseModel):
+    kept: SuggestedIds
+    left: SuggestedIds
 
 
 @router.get("/objectives")
@@ -57,6 +70,12 @@ async def add(session: Session, week: Week, body: NewItem) -> Written[ItemView]:
 @router.delete("/objectives/{item_id}", responses=REFUSED)
 async def remove(session: Session, week: Week, item_id: UUID) -> Written[None]:
     return await run(session, RemoveFromWeek(item_id=item_id, week=week))
+
+
+@router.post("/suggestions", responses=REFUSED)
+async def settle(session: Session, week: Week, body: Settled) -> Written[None]:
+    """The suggestions kept, chosen for the week, and the others, not suggested any more: one change set."""
+    return await run(session, KeepSuggestions(kept=body.kept, left=body.left, week=week))
 
 
 @router.post("/suggestions/{item_id}/dismiss", responses=REFUSED)
