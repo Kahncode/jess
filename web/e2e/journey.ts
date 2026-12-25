@@ -11,6 +11,7 @@ export const STEPS = [
   "sign-in",
   "you",
   "recovery-kit",
+  "models",
   "help",
   "calendar",
   "windows",

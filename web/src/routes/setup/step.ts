@@ -25,8 +25,8 @@ export interface SetupStep {
   /** Stable: stored with what you skipped, and its address, /setup/<id>. Never rename it. */
   id: string;
   /**
-   * Its place among the others, in the order of features §4b: sign in 10, about you 20, recovery kit 30, what to help
-   * with 40, calendar 50, windows 60, brain dump 70, first plan 80, routines 90, trust 100, last things 110.
+   * Its place among the others, in the order of features §4b: sign in 10, about you 20, recovery kit 30, models 35,
+   * what to help with 40, calendar 50, windows 60, brain dump 70, first plan 80, routines 90, trust 100, last things 110.
    */
   order: number;
   /** Its name in Settings, You. */

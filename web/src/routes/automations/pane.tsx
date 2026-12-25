@@ -1,11 +1,13 @@
 // One automation, open in the pane (jess-automations.js): its name, kind and space, its buttons by kind, what opens
-// under them, then what it does and its last runs beside its facts. "Change it" by talking, Stop this and the costs
-// come with runs that call a model (M6); the links of Uses to skills and scripts with M12.
+// under them, then what it does and its last runs beside its facts. "Change it" by talking, Stop this comes
+// with runs that call a model (M6); the links of Uses to skills and scripts with M12.
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/components/button";
+import { limitOn, limitsQuery } from "@/routes/costs/data";
+import { LimitField } from "@/routes/costs/limit-field";
 import { Said } from "@/routes/settings/parts";
 import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useFormat } from "@/shell/format";
@@ -160,8 +162,23 @@ function Runs({ automation }: { automation: Automation }) {
         <div className="contents" key={run.id}>
           <span className="muted">{runWhen(format, run)}</span>
           <span>{runWords(run)}</span>
+          <span className="muted">{run.status === "missed" ? "" : format.dollars(run.cost)}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The most it may cost a month: optional. */
+function RoutineLimit({ routine, name }: { routine: string; name: string }) {
+  const { data: limits } = useQuery(limitsQuery);
+  if (!limits) return null;
+  return (
+    <div className="contents">
+      <dt className="small">Most a month, in dollars</dt>
+      <dd>
+        <LimitField target={{ routine }} name={name} amount={limitOn(limits, { routine })} />
+      </dd>
     </div>
   );
 }
@@ -174,6 +191,7 @@ function Facts({ automation }: { automation: Automation }) {
   ];
   // A reminder you set always comes; what the others may do alone is in Settings once that page exists
   if (automation.kind === "reminder") facts.push(["May do alone", "Always on"]);
+  facts.push(["Cost", `${format.dollars(automation.cost)} this month`]);
   return (
     <dl className="facts one">
       {facts.map(([term, value]) => (
@@ -182,6 +200,7 @@ function Facts({ automation }: { automation: Automation }) {
           <dd>{value}</dd>
         </div>
       ))}
+      {automation.routine && <RoutineLimit routine={automation.routine} name={automation.name} />}
     </dl>
   );
 }

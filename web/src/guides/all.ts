@@ -5,6 +5,7 @@ import type { Guide } from "@/guides/guide";
 import { googleGuide } from "@/guides/google";
 import { heartbeatGuide } from "@/guides/heartbeat";
 import { mapsGuide } from "@/guides/maps";
+import { OPENROUTER_GUIDE } from "@/guides/openrouter";
 
 const GOOGLE = { address: "https://jess.example.ts.net/oauth/google/callback", project: null };
 
@@ -14,4 +15,5 @@ export const GUIDES: readonly Guide[] = [
   googleGuide("personal", GOOGLE),
   googleGuide("work", { ...GOOGLE, project: "123456789012" }),
   mapsGuide(null),
+  OPENROUTER_GUIDE,
 ];

@@ -8,9 +8,11 @@ import { inboxScreen } from "@/routes/inbox/screen";
 import { projectsScreen } from "@/routes/projects/screen";
 import { backupsPage } from "@/routes/settings/backups-page";
 import { connectionsPage } from "@/routes/settings/connections-page";
+import { howToWorkPage } from "@/routes/settings/how-to-work-page";
 import { devices, keys, spaces, you } from "@/routes/settings/pages";
 import { scheduleRulesPage } from "@/routes/settings/schedule-rules-page";
 import { themePage } from "@/routes/settings/theme-page";
+import { toolsAndModelsPage } from "@/routes/settings/tools-and-models-page";
 import { updatesPage } from "@/routes/settings/updates-page";
 import { todayScreen } from "@/routes/today/screen";
 import { weekScreen } from "@/routes/week/screen";
@@ -27,15 +29,17 @@ export const SCREENS = [
   activityScreen,
 ] as const satisfies readonly Screen[];
 
-// In the order of the Settings list (setup-settings.js): You, Spaces, Schedule rules, What I can do alone,
-// Connections, Notifications, Keys and formats, Theme, Tools and models, Devices, Updates, Backups
+// In the order of the Settings list (setup-settings.js): You, How to work with me, Spaces, Schedule rules,
+// What I can do alone, Connections, Notifications, Keys and formats, Theme, Tools and models, Devices, Updates, Backups
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   you,
+  howToWorkPage,
   spaces,
   scheduleRulesPage,
   connectionsPage,
   keys,
   themePage,
+  toolsAndModelsPage,
   devices,
   updatesPage,
   backupsPage,

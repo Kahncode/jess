@@ -24,6 +24,7 @@ import { JessMenu, MENU_ID } from "@/shell/menu";
 import { currentEntry } from "@/shell/navigation";
 import { settingsQuery } from "@/shell/queries";
 import { ShortcutProvider } from "@/shell/shortcuts";
+import { SpendMeter } from "@/shell/spend-meter";
 import { useSignedOut } from "@/shell/signed-out";
 import { ThemePreview } from "@/shell/theme-preview";
 import { useTheme } from "@/shell/use-theme";
@@ -51,11 +52,13 @@ function useLive(signedOut: () => void) {
   );
 }
 
-/** The tabs are plain links: within the app, the router follows them without loading the page again. */
+/** The tabs and the meter are plain links: within the app, the router follows them without loading the page again. */
 function useFollowLinks() {
   const router = useRouter();
   return (event: MouseEvent) => {
-    const link = (event.target as Element).closest<HTMLAnchorElement>(".tabs a, .phone-nav a");
+    const link = (event.target as Element).closest<HTMLAnchorElement>(
+      ".tabs a, .phone-nav a, .spend",
+    );
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     void router.navigate({ to: link.getAttribute("href") ?? "/" });
@@ -81,9 +84,10 @@ function Frame({ keysShown }: { keysShown: boolean }) {
     );
   return (
     <div className="frame" data-keys={keysShown ? undefined : "hidden"} onClick={follow}>
-      <Header tabs={tabs} current={current} menu={MENU_ID} />
+      <Header tabs={tabs} current={current} menu={MENU_ID} spend={<SpendMeter />} />
       <div className="phone-bar">
         <span className="wordmark grow">{name}</span>
+        <SpendMeter />
         <MenuButton size={48} menu={MENU_ID} />
       </div>
       <JessMenu groups={NAVIGATION.menu} />

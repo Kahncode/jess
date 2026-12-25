@@ -9,11 +9,13 @@ import { FirstPlanStep } from "@/routes/setup/first-plan-step";
 import { firstPlanQuery } from "@/routes/setup/first-plan/data";
 import { HelpStep } from "@/routes/setup/help-step";
 import { KitStep } from "@/routes/setup/kit-step";
+import { ModelsStep } from "@/routes/setup/models-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
 import { onboardingQuery } from "@/routes/setup/progress";
 import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
 import { WindowsStep } from "@/routes/setup/windows-step";
 import { connectionsQuery, isConnected } from "@/routes/connect/data";
+import { choicesQuery, isPicked } from "@/routes/models/data";
 import { backupsQuery } from "@/routes/settings/backups-data";
 import { kitQuery } from "@/routes/settings/recovery-kit";
 import { settingsQuery, spacesQuery } from "@/shell/queries";
@@ -47,6 +49,18 @@ export const SETUP_STEPS: SetupStep[] = [
     screen: KitStep,
     // Its card is in the Inbox until the kit is saved, whatever you did here
     news: false,
+  },
+  {
+    id: "models",
+    order: 35,
+    title: "Models",
+    done: doneWhen(choicesQuery, isPicked),
+    skip: { note: "Until then I can't talk, or sort what you tell me." },
+    screen: ModelsStep,
+    news: {
+      title: "Give me a model to think with?",
+      line: "A key from OpenRouter, and two models to pick, each with its price.",
+    },
   },
   {
     id: "help",

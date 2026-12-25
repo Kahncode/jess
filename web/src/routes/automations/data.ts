@@ -14,7 +14,7 @@ export type Run = Schemas["RunView"];
 export const automationsQuery = liveQuery({
   queryKey: ["automations"],
   queryFn: async () => dataOf(await api.GET("/api/automations")),
-  tables: ["change_sets", "runs", "wakes"],
+  tables: ["change_sets", "runs", "wakes", "cost_entries"],
 });
 
 export const GROUPS: Record<Group, string> = {

@@ -17,6 +17,7 @@ import { repeatState } from "../repeats";
 import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { stateOf } from "../words";
+import { CostPart } from "./cost";
 import { Facts } from "./facts";
 import { LogPart } from "./log";
 import { FinishQuestion } from "./finish-question";
@@ -200,6 +201,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
         <div className="p-scroller">
           <JessPart item={item} />
           <Facts item={item} />
+          <CostPart item={item} />
         </div>
       </div>
     );
@@ -208,6 +210,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
       {top}
       <JessPart item={item} />
       <Facts item={item} />
+      <CostPart item={item} />
       {middle}
       <LogPart item={item} />
     </div>

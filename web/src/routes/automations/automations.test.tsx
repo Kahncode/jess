@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import type { Automation } from "@/routes/automations/data";
 import { renderAt } from "@/test/app";
+import { fakeModels, modelAnswers } from "@/test/fake-models";
 import { FakeEventSource, fakeEventSource, serve, type Sent } from "@/test/fakes";
 
 // Thursday 17/12/26, 10:00
@@ -21,6 +22,7 @@ function automation(more: Partial<Automation> & Pick<Automation, "name">): Autom
     next_at: null,
     last_result: null,
     paused: null,
+    cost: 0,
     runs: [],
     ...more,
   };
@@ -31,6 +33,7 @@ const INVOICES = automation({
   routine: "invoices.check",
   group: "today",
   next_at: "2026-12-17T14:00:00Z",
+  cost: 1.2,
 });
 const NEWSLETTER = automation({
   name: "The newsletter",
@@ -65,7 +68,9 @@ function jess(automations: Automation[]) {
     posted.push([url.pathname, sent.body]);
     return written(summary, id);
   };
+  const models = fakeModels();
   serve({
+    ...modelAnswers(models),
     "GET /api/session": () => Response.json({ id: "s" }),
     "GET /api/settings": () => Response.json({ shortcuts: {}, region_override: "GB" }),
     "GET /api/spaces": () => Response.json(state.spaces),
@@ -81,7 +86,7 @@ function jess(automations: Automation[]) {
     "POST /api/spaces/*/resume": post("Resumed Personal"),
     "POST /api/activity/c1/undo": post("Undid it"),
   });
-  return { state, posted };
+  return { state, models, posted };
 }
 
 beforeEach(() => {
@@ -99,13 +104,22 @@ const row = (name: string) => screen.getByRole("button", { name: new RegExp(name
 
 describe("Automations", () => {
   it("lists them in their groups beside the first, and filters by kind", async () => {
-    jess([INVOICES, BANK, NEWSLETTER]);
+    const { models } = jess([INVOICES, BANK, NEWSLETTER]);
     renderAt("/automations");
 
     const pane = await screen.findByRole("region", { name: "The invoice check" });
     expect(within(pane).getByRole("button", { name: "Skip next" })).toBeInTheDocument();
-    expect(screen.getByText("3 waiting.")).toBeInTheDocument();
+    expect(screen.getByText("3 waiting. $1.20 this month.")).toBeInTheDocument();
     expect(screen.getByText("Not on yet")).toBeInTheDocument();
+    expect(within(pane).getByText("$1.20 this month")).toBeInTheDocument();
+    const most = await within(pane).findByLabelText(/^Most a month for The invoice check/);
+    fireEvent.change(most, { target: { value: "3" } });
+    fireEvent.blur(most);
+    await waitFor(() => {
+      expect(models.writes).toEqual([
+        ["PUT /api/costs/limits", { target: { routine: "invoices.check" }, amount: 3 }],
+      ]);
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Reminders" }));
     expect(screen.queryByRole("button", { name: /The newsletter/ })).toBeNull();

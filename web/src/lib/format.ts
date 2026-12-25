@@ -220,15 +220,34 @@ export class Formatter {
     return this.when(at, now);
   }
 
-  /** €30, €11.40, €1,470: no cents on a whole amount. */
-  amount(value: number, currency: string): string {
+  /** €30, €11.40, €1,470: no cents on a whole amount. `digits`: the most it may have. */
+  amount(value: number, currency: string, digits = 2): string {
     const whole = Number.isInteger(value);
     return new Intl.NumberFormat(this.locale, {
       style: "currency",
       currency,
+      // $, where the locale would write US$
+      currencyDisplay: "narrowSymbol",
       minimumFractionDigits: whole ? 0 : 2,
-      maximumFractionDigits: whole ? 0 : 2,
+      maximumFractionDigits: whole ? 0 : digits,
     }).format(value);
+  }
+
+  /** What models cost, in dollars: $13, $2.20, under $0.01. */
+  dollars(value: number): string {
+    const cents = Math.round(value * 100) / 100;
+    return value > 0 && cents === 0 ? `under ${this.dollars(0.01)}` : this.amount(cents, "USD");
+  }
+
+  /** About how much something costs, in dollars: $5.30, $27, $0.013. */
+  price(value: number): string {
+    return this.amount(Number(value.toPrecision(2)), "USD", 3);
+  }
+
+  /** The month of a day given as YYYY-MM-DD: December. */
+  month(day: string): string {
+    const at = new Date(`${day}T12:00:00Z`);
+    return new Intl.DateTimeFormat(this.locale, { timeZone: "UTC", month: "long" }).format(at);
   }
 
   /** 1.2 GB, 340 MB: a size as storage is sold, 1000 at a time, never under a MB. */

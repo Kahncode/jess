@@ -8,6 +8,7 @@ import { connectionAnswers, type FakeConnections, fakeConnections } from "@/test
 import { type Answer, serve } from "@/test/fakes";
 import { backups, bucket } from "@/test/fake-backups";
 import { kit, kitAnswers } from "@/test/fake-kit";
+import { type FakeModels, fakeModels, modelAnswers } from "@/test/fake-models";
 import { runningRun } from "@/test/fake-plan";
 import { fakeSchedule, scheduleAnswers } from "@/test/fake-schedule";
 import { label, secret, space } from "@/test/fake-settings";
@@ -28,6 +29,7 @@ export interface Jess {
   /** Whether there is a plan in the calendar, and how each run to come ends; none left: there is no calendar. */
   planned: boolean;
   runs: Schemas["PlanRunView"][];
+  models: FakeModels;
   writes: [string, unknown][];
 }
 
@@ -178,6 +180,7 @@ export function fakeOnboarding(
     signs: [],
     planned: false,
     runs: [],
+    models: fakeModels(),
     writes: [],
     ...held,
   };
@@ -201,7 +204,8 @@ export function fakeOnboarding(
     },
     ...scheduleAnswers(fakeSchedule()),
     "GET /api/backups": () => Response.json(jess.backups),
-    "GET /api/secrets": () => Response.json(jess.secrets),
+    ...modelAnswers(jess.models),
+    "GET /api/secrets": () => Response.json([...jess.secrets, ...jess.models.secrets]),
     ...bucketAnswers(jess),
     ...heartbeatAnswers(jess),
     ...firstPlanAnswers(jess),
