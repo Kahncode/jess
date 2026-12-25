@@ -59,6 +59,9 @@
 .setup { width: 100%; max-width: 640px; margin: 0 auto; padding: 32px 24px 48px; display: grid; gap: 24px; }
 .setup.wide { max-width: 960px; }
 .setup a.wordmark { color: inherit; text-decoration: none; }
+/* The first plan: when, what, how long (jess.css: .j-line.time) */
+.line.time { grid-template-columns: minmax(48px, max-content) minmax(0, 1fr) auto; }
+.line.time > .num:first-child { align-self: start; }
 .end { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
 /* Settings: the list of pages beside the one open */

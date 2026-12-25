@@ -7,7 +7,16 @@ import { Google } from "./google";
 import { emptyJess, setupCode } from "./stack";
 
 /** Every step of this release's onboarding (web/src/routes/setup/steps.ts). */
-export const STEPS = ["sign-in", "you", "recovery-kit", "help", "calendar", "windows", "backups"];
+export const STEPS = [
+  "sign-in",
+  "you",
+  "recovery-kit",
+  "help",
+  "calendar",
+  "windows",
+  "first-plan",
+  "backups",
+];
 
 /** A device that makes and gives passkeys without asking, in the place of a fingerprint. */
 async function addPasskeyDevice(page: Page): Promise<void> {

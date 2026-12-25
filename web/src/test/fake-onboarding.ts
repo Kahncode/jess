@@ -8,6 +8,7 @@ import { connectionAnswers, type FakeConnections, fakeConnections } from "@/test
 import { type Answer, serve } from "@/test/fakes";
 import { backups, bucket } from "@/test/fake-backups";
 import { kit, kitAnswers } from "@/test/fake-kit";
+import { runningRun } from "@/test/fake-plan";
 import { fakeSchedule, scheduleAnswers } from "@/test/fake-schedule";
 import { label, secret, space } from "@/test/fake-settings";
 
@@ -24,6 +25,9 @@ export interface Jess {
   tests: Schemas["BucketTest"][];
   /** What the next test signs of the heartbeat find; none left: both arrive. */
   signs: Schemas["HeartbeatTest"][];
+  /** Whether there is a plan in the calendar, and how each run to come ends; none left: there is no calendar. */
+  planned: boolean;
+  runs: Schemas["PlanRunView"][];
   writes: [string, unknown][];
 }
 
@@ -115,6 +119,28 @@ function bucketAnswers(jess: Jess): Record<string, Answer> {
   };
 }
 
+/** The first plan: each press starts the next run, which has ended by the time it is asked about. */
+function firstPlanAnswers(jess: Jess): Record<string, Answer> {
+  const ended = new Map<string, Schemas["PlanRunView"]>();
+  const start: Answer = (url) => {
+    const run = jess.runs.shift();
+    if (!run) return Response.json({ error: "no_jess_calendar", detail: "" }, { status: 409 });
+    jess.writes.push([`POST ${url.pathname}`, null]);
+    ended.set(run.id, run);
+    return Response.json(runningRun({ id: run.id, kind: "preview" }), { status: 202 });
+  };
+  return {
+    "GET /api/plan/first": () => Response.json({ kept: jess.planned }),
+    "POST /api/plan/first": start,
+    "POST /api/plan/first/*/keep": start,
+    "GET /api/plan/runs/*": (url) => {
+      const run = ended.get(url.pathname.split("/").at(-1) ?? "");
+      jess.planned ||= run?.kind === "replan" && run.status === "planned";
+      return Response.json(run);
+    },
+  };
+}
+
 /** The heartbeat's two addresses are saved once a test sign reached each. */
 function heartbeatAnswers(jess: Jess): Record<string, Answer> {
   return {
@@ -150,6 +176,8 @@ export function fakeOnboarding(
     secrets: [],
     tests: [],
     signs: [],
+    planned: false,
+    runs: [],
     writes: [],
     ...held,
   };
@@ -176,6 +204,7 @@ export function fakeOnboarding(
     "GET /api/secrets": () => Response.json(jess.secrets),
     ...bucketAnswers(jess),
     ...heartbeatAnswers(jess),
+    ...firstPlanAnswers(jess),
     "GET /api/settings": () => Response.json(jess.settings),
     "GET /api/spaces": () => Response.json(jess.spaces),
     "GET /api/labels": () => Response.json(jess.labels),

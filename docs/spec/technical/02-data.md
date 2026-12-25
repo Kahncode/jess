@@ -30,7 +30,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `week_objectives` | the items chosen for a week: `item_id`, `week` (§3.5) |
 | `blocks` | planned slots: `item_id`, start/end or date only, kind (work / joint), Google calendar and event ids, solver run that placed it, whether you pinned it (§3.6) |
 | `travel_blocks` | the way to an event or a planned block, or back: when and by which mode, or why there is no time for it, its event in the main calendar, whether you moved or deleted that (§3.7, D92) |
-| `plan_runs` | each replan and each exception placed: its state, its result or why it was refused, and its change set (§3.6) |
+| `plan_runs` | each replan, each exception placed and the first plan as it was shown: its state, its result or why it was refused, and its change set (§3.6) |
 | `new_tasks` | the tasks planning hasn't looked at since they were added (§3.6) |
 | `seen_conflicts` | the blocks something else is on that were dealt with or asked about, so each is once (§3.6) |
 | `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |

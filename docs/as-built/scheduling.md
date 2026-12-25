@@ -80,11 +80,21 @@ One command reads the calendars, plans the week, writes it to the Jess calendar 
 - **Finished or dropped early** (`freeing.py`): the task's blocks to come go in the same change set. A job deletes their events right after and adds them to that change set, so its undo brings back all three. A block under way stays.
 - **Tests:** `tests/test_replanning.py` (the whole with its undo, calendars unread, a plan cut short at each write, changes meanwhile), `tests/test_blocks_and_ways_out.py` (pins, deletions, exceptions, freeing, and the invariant that no run drops a task or breaks a firm rule), on `tests/planning_desk.py`.
 
+## The first plan
+
+Shown before it is written, the only one that is ([features §4b, §7](../spec/features/02-onboarding-and-capture.md); migration 0042): `draft.py`, with the runs and the job of a [replan](#replanning). The [onboarding's step](frontend.md) shows it.
+
+- **To show it:** `POST /api/plan/first` starts a run of the kind `preview`, or gives the one under way. It syncs, gathers and solves as a replan does, then ends `planned` with the plan as its `result`, and writes no event and no block. Its block ids are for that answer alone. The run keeps the plan and a digest of all it was made from (`plan_runs.draft`). 409 `no_jess_calendar`, `no_time_zone` or `nothing_to_plan` when there is nothing to show.
+- **Your yes:** `POST /api/plan/first/{run_id}/keep` starts another run (`keeps`). It syncs, and reads everything again for the moment the plan was made for. With the same digest, that plan is written as it was shown, in one change set, and the run becomes a `replan`: from there on it is one like any other. Travel is worked out again, but no block moves for it.
+- **When something changed since,** in a calendar, a task or a rule, or when one of its times has begun, nothing is written: the run plans again and ends as a `preview`, with the new plan to show. Nothing is planned in the 15 minutes after a preview, so there is time to read it (`TIME_TO_READ`).
+- **Until a plan is written,** nothing else counts a preview: Jess keeps nothing up by itself, and the Week has no last replan. `GET /api/plan/first` says whether one was written and not undone (`kept`).
+- **Tests:** `tests/test_first_plan.py` (nothing written before the yes, then exactly what was shown, with its undo; a calendar, a task or the time that changed; nothing to show).
+
 ## Between replans
 
 New tasks take free time, appointments push blocks aside, and the rest is asked about ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D86](../spec/decisions.md); migration 0041): `jess/commands/planning/`.
 
-- **One job**, `plan.keep_up` (`keeping.py`), a `long_job` like a replan's: it syncs every account, gathers, searches with no transaction open, then holds the syncs and gathers again before it writes. A calendar that can't be read ends it there, with nothing placed, moved or asked. It does nothing before your first replan.
+- **One job**, `plan.keep_up` (`keeping.py`), a `long_job` like a replan's: it syncs every account, gathers, searches with no transaction open, then holds the syncs and gathers again before it writes. A calendar that can't be read ends it there, with nothing placed, moved or asked. It does nothing before your first replan, or the [first plan](#the-first-plan) you kept.
 - **What queues it** (`arriving.py`): an item you add or change, 15 seconds later; a sync, when a block is on something not dealt with yet or a new task is ready. One waits at a time, beside a check that tries again later. The routine `plan.check` (`checking.py`), turned on by the worker after the first replan (turned off, it stays off), queues it each day at 04:30 UTC to look over the whole plan too, trying again during the day when a calendar can't be read. So does a replan that planned something after its due date, or that leaves a pinned block on something else.
 - **Without a yes, two things only**, each written as `plan.write`:
   - **A new task** takes free time within all of its rules, those "when possible" included. It is new (`new_tasks`) until it was looked at once with a length and nothing holding it.
