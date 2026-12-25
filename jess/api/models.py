@@ -15,6 +15,7 @@ from jess.commands.backups.first import try_first
 from jess.commands.models.key import check_credit, open_key_field, try_key
 from jess.commands.models.prices import ROUTINE, ModelView, list_models, read_prices
 from jess.commands.models.roles import ChoicesView, PickModels, Role, SetRoleModel, read_choices
+from jess.commands.models.speech import SpeechModelView, list_speech_models
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView
 
@@ -49,6 +50,12 @@ def _client(request: Request) -> SecretsClient:
 async def get_models(session: Session) -> list[ModelView]:
     """The models to pick from, by name, with their prices. Empty until the key was tested."""
     return await list_models(session)
+
+
+@router.get("/speech")
+async def get_speech_models(session: Session) -> list[SpeechModelView]:
+    """The models that turn a recording into text and keep nothing of it, the cheapest first."""
+    return await list_speech_models(session)
 
 
 @router.post("/key/fields", responses=_VAULT)

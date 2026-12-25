@@ -13,6 +13,7 @@ const USES: Record<Role, string> = {
   vision: "Pictures",
   classifier: "Sorting",
   summaries: "Summaries",
+  speech_to_text: "Speech",
 };
 
 const GONE = {

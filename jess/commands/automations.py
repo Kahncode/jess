@@ -62,7 +62,7 @@ class Group(StrEnum):
 
 
 _ORDER = {group: index for index, group in enumerate(Group)}
-type LastResult = RunResult | Literal["interrupted", "skipped", "blocked", "missed"]
+type LastResult = RunResult | Literal["interrupted", "skipped", "blocked", "missed", "stopped"]
 
 
 class BrokenAccount(BaseModel):

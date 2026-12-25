@@ -10,15 +10,18 @@ import { type MouseEvent, useEffect, useMemo } from "react";
 import { Icon } from "@/components/icon";
 import { Header, MenuButton, PhoneNav, type Tab } from "@/components/nav";
 import { Formatter, formatLocale } from "@/lib/format";
+import { usePhone } from "@/lib/phone";
 import { fetchSignedIn } from "@/lib/session";
 import { useAssistant } from "@/lib/theme";
 import { useUpdating } from "@/lib/updating";
 import { useSetupNews } from "@/routes/setup/news";
 import { NAVIGATION, useTabCounts } from "@/screens";
 import { AnswersProvider } from "@/shell/answers";
+import { ChatsProvider } from "@/shell/chats";
 import { useDeviceNameReport, useDeviceReport } from "@/shell/device";
 import { FormatContext } from "@/shell/format";
 import { resolveKeys } from "@/shell/keys";
+import { AskBar } from "@/shell/jess-bar";
 import { connectLive } from "@/shell/live";
 import { JessMenu, MENU_ID } from "@/shell/menu";
 import { currentEntry } from "@/shell/navigation";
@@ -74,6 +77,11 @@ function Frame({ keysShown }: { keysShown: boolean }) {
   const tabs = TABS.map((tab) => ({ ...tab, count: counts[tab.href] }));
   const current = currentEntry(NAVIGATION, pathname)?.label ?? "";
   const { name } = useAssistant();
+  const phone = usePhone();
+  // On a phone, a chat has its own field in the bar's place
+  const inChat = useLocation({
+    select: ({ pathname: at, search }) => at === "/chats" && "open" in search,
+  });
   // The onboarding has the page to itself
   if (pathname === "/setup" || pathname.startsWith("/setup/"))
     return (
@@ -84,7 +92,13 @@ function Frame({ keysShown }: { keysShown: boolean }) {
     );
   return (
     <div className="frame" data-keys={keysShown ? undefined : "hidden"} onClick={follow}>
-      <Header tabs={tabs} current={current} menu={MENU_ID} spend={<SpendMeter />} />
+      <Header
+        tabs={tabs}
+        current={current}
+        menu={MENU_ID}
+        bar={phone ? undefined : <AskBar />}
+        spend={<SpendMeter />}
+      />
       <div className="phone-bar">
         <span className="wordmark grow">{name}</span>
         <SpendMeter />
@@ -100,6 +114,11 @@ function Frame({ keysShown }: { keysShown: boolean }) {
       <main className="frame-body">
         <Outlet />
       </main>
+      {phone && !inChat && (
+        <div className="phone-ask">
+          <AskBar />
+        </div>
+      )}
       {tabs.length > 0 && <PhoneNav tabs={tabs} current={current} />}
       <ThemePreview />
     </div>
@@ -125,7 +144,9 @@ export function AppFrame() {
       <ShortcutProvider keys={keys}>
         <UndoProvider>
           <AnswersProvider onSignedOut={signedOut}>
-            <Frame keysShown={settings?.keys_shown ?? true} />
+            <ChatsProvider>
+              <Frame keysShown={settings?.keys_shown ?? true} />
+            </ChatsProvider>
           </AnswersProvider>
         </UndoProvider>
       </ShortcutProvider>

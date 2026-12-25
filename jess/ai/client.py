@@ -1,12 +1,13 @@
 """
 A model for Pydantic AI (tech §4.1, §4.3), for a role and a purpose: its calls go through `secrets` and the ledger.
 
-    calls = ModelCalls(database, secrets)
+    calls = ModelCalls(database, held.client)  # a run's, which carries its lease; else the process's client
     model = await calls.model(user_id, Purpose(Role.CLASSIFIER, item_id=item_id, run_id=run_id))
     answer = await Agent(model, output_type=Sorted).run(text)
 
 A call is a background run's unless `turn` says that you typed it: a limit then stops it before anything is sent
-(`OverLimitError`). Every other way it can fail is a `ModelCallError` too (`jess.ai.failures`). Nothing is retried here.
+(`OverLimitError`). Every other way it can fail is a `ModelCallError` too (`jess.ai.failures`),
+but a stopped run's `RunStoppedError`. Nothing is retried here.
 """
 
 from collections.abc import AsyncIterator
@@ -44,10 +45,12 @@ class ModelCalls:
     def __init__(self, database: Database, secrets: SecretsClient) -> None:
         self._database, self._secrets = database, secrets
 
-    async def model(self, user_id: UUID, purpose: Purpose, *, turn: TypedTurn | None = None) -> Model:
-        """The model the purpose's role uses now. Each of its calls is charged to the purpose."""
+    async def model(
+        self, user_id: UUID, purpose: Purpose, *, turn: TypedTurn | None = None, name: str | None = None
+    ) -> Model:
+        """The model the purpose's role uses now, or `name`. Each of its calls is charged to the purpose."""
         async with self._database.transaction(user_id=user_id) as session:
-            name, key = await model_for(session, purpose.role), await models_key(session)
+            name, key = name or await model_for(session, purpose.role), await models_key(session)
         if name is None:
             raise NoModelPickedError
         if key is None:

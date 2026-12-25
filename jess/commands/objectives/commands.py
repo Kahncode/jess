@@ -77,8 +77,13 @@ class ChooseForWeek(Command[None]):
         if len(items) != len(ids):
             raise ItemNotFoundError
         if closed := next((item for item in items if item.status not in OPEN_STATUSES), None):
-            raise ItemClosedError(closed.title)
+            raise ItemClosedError(closed)
         await _choose(session, ids, week)
+        from jess.commands.planning.arriving import look_again  # noqa: PLC0415 - planning reads the objectives
+
+        for each in ids:
+            # A new task is for this week now
+            await look_again(session, each)
         what = quoted(items[0].title) if len(items) == 1 else f"{len(items)} items"
         spaces = {item.space_id for item in items}
         space_id = spaces.pop() if len(spaces) == 1 else None
@@ -127,6 +132,7 @@ class AddObjective(Command[ItemView], NewItem):
 
     command = "objectives.add"
     week: Week
+    tainted: bool = False
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         week = await in_formats(session, self.week)

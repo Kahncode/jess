@@ -59,17 +59,28 @@ class GoogleSettings(Section):
     sign_in: HttpUrl
 
 
+class OpenRouterSettings(Section):
+    """Another OpenRouter than OpenRouter's own: the end-to-end tests' fake one."""
+
+    # What answers for OpenRouter's host, as `secrets` reaches it
+    address: HttpUrl
+
+
 class SecretsSettings(Settings):
     web: WebSettings = WebSettings()
-    # None, always outside the end-to-end tests' stack: Google itself
+    # None, always outside the end-to-end tests' stack: Google itself, OpenRouter itself
     google: GoogleSettings | None = None
+    openrouter: OpenRouterSettings | None = None
     vault: VaultSettings
     service: ServiceSettings
 
     @model_validator(mode="after")
-    def _only_the_tests_have_another_google(self) -> Self:
-        """Whoever answers for Google gets the sign-ins: `secrets` doesn't start with another one anywhere else."""
-        if self.google is not None and self.app_environment is not AppEnvironment.TEST:
-            msg = "google is for the end-to-end tests' stack only: remove it"
-            raise ValueError(msg)
+    def _only_the_tests_have_fakes(self) -> Self:
+        """Whoever answers for them gets the sign-ins and the model key: `secrets` doesn't start with one elsewhere."""
+        if self.app_environment is AppEnvironment.TEST:
+            return self
+        for name in ("google", "openrouter"):
+            if getattr(self, name) is not None:
+                msg = f"{name} is for the end-to-end tests' stack only: remove it"
+                raise ValueError(msg)
         return self

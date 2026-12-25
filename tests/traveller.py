@@ -120,6 +120,7 @@ async def traveller(
             name, street = words.split(", ")
             location = {"latitude": latitude, "longitude": 4.35}
             you.maps.places.append({"id": place_id, "name": name, "street": street, "kinds": [], "location": location})
+        you.maps.routes.clock = lambda: desk.now
         you.maps.routes.lasts |= {"BICYCLE": 600, "WALK": 1800}
         yield you
 

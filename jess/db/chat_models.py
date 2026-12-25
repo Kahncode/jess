@@ -1,0 +1,98 @@
+"""
+Chats (tech §2.4, features §9b): what was said, and the items each chat is linked to.
+
+Not written by commands: a deleted chat's words go for good, where a change set would keep them. What its turns changed
+and cost is in their runs' change sets and in the ledger, and stays.
+"""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    false,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from jess.db.base import Base, created_at_column, user_id_column
+
+ENDINGS = "('answer', 'stopped', 'failed', 'interrupted')"
+
+
+class Chat(Base):
+    __tablename__ = "chats"
+    __table_args__ = (
+        CheckConstraint("length(title) BETWEEN 1 AND 200", name="title"),
+        Index("ix_chats_user_id_updated_at", "user_id", "updated_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    # The start of its first message
+    title: Mapped[str] = mapped_column(Text)
+    # Its own model; None: the one conversations use
+    model: Mapped[str | None] = mapped_column(Text)
+    # The setup guide it was opened on: its steps, the one you are at, and what its last test found
+    guide: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The stable part of its prompt, as every turn sends it until the chat is compacted (tech §4.5)
+    stable: Mapped[str | None] = mapped_column(Text)
+    # What the messages compacted so far said
+    summary: Mapped[str | None] = mapped_column(Text)
+    # A turn read something someone else may have written: every later one has it in its context
+    tainted: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    created_at: Mapped[datetime] = created_at_column()
+    # The last thing said, or asked
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Message(Base):
+    """Something you wrote, or a reply. Yours has no run until one read it: it can be removed until then."""
+
+    __tablename__ = "messages"
+    __table_args__ = (
+        CheckConstraint("author IN ('you', 'jess')", name="author"),
+        CheckConstraint(f"ended IN {ENDINGS} AND (author = 'jess') = (ended IS NOT NULL)", name="ended"),
+        CheckConstraint("author = 'jess' OR (steps IS NULL AND over_limit IS NULL AND reason IS NULL)", name="reply"),
+        Index("ix_messages_chat_id_id", "chat_id", "id"),
+        Index("ix_messages_run_id", "run_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    chat_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="CASCADE"))
+    author: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    # The turn that read it, or wrote it
+    run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # How the turn ended, and what stopped it: a code, and its words
+    ended: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The limit the turn went on over (D99): what it is for, its amount and what is used
+    over_limit: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # All the turn exchanged with the model, for the next one's context. None once compacted
+    # JSON, as it is sent again byte for byte: JSONB would reorder it
+    steps: Mapped[list[Any] | None] = mapped_column(JSON(none_as_null=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class ChatItem(Base):
+    __tablename__ = "chat_items"
+    __table_args__ = (UniqueConstraint("chat_id", "item_id"), Index("ix_chat_items_item_id", "item_id"))
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    chat_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="CASCADE"))
+    # Gone with the item, as when what a turn added is undone
+    item_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = created_at_column()

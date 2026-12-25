@@ -6,10 +6,11 @@ import { useState } from "react";
 
 import { Button, LinkButton } from "@/components/button";
 import { SecretField } from "@/components/field";
-import { GuideResults, SetupGuide } from "@/components/guide";
+import { GuideResults } from "@/components/guide";
 import { Working } from "@/components/progress";
 import { Card, Line, Lines, Warning } from "@/components/surfaces";
 import { OPENROUTER_GUIDE } from "@/guides/openrouter";
+import { HelpedGuide } from "@/routes/chats/guide-help";
 import { limitsQuery } from "@/routes/costs/data";
 import { LimitField } from "@/routes/costs/limit-field";
 import { type Choices, choicesQuery, isPicked, modelsQuery } from "@/routes/models/data";
@@ -79,8 +80,9 @@ function KeyPart({ modelsKey }: { modelsKey: ModelsKey }) {
   );
   return (
     <>
-      <SetupGuide
+      <HelpedGuide
         guide={OPENROUTER_GUIDE}
+        results={results}
         busy={busy}
         saved={held ? { key: held } : {}}
         onTest={({ key }, clear) => void check(key, clear)}

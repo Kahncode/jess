@@ -65,6 +65,24 @@ it("shows each model with its price and what it cost, and gives a job its own", 
   });
 });
 
+it("shows what turns speech into text with the price of an hour, and gives it another", async () => {
+  const { models } = show();
+  await screen.findByText(/Cedar Voice · About \$0.10 for an hour of talking/);
+  fireEvent.click(screen.getByRole("button", { name: "Change: Speech" }));
+  const picker = screen.getByRole("group", { name: "Speech" });
+  expect(within(picker).queryByText("Cedar Large")).not.toBeInTheDocument();
+  fireEvent.click(within(picker).getByRole("button", { name: /Cedar Scribe.*\$0.40 for an hour/ }));
+  await screen.findByText(/Cedar Scribe · About \$0.40/);
+
+  fireEvent.click(screen.getByRole("button", { name: "Change: Speech" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to the cheapest" }));
+  await screen.findByText(/Cedar Voice · About/);
+  expect(models.writes).toEqual([
+    ["PUT /api/models/roles/speech_to_text", { model: "cedar/scribe" }],
+    ["PUT /api/models/roles/speech_to_text", { model: null }],
+  ]);
+});
+
 it("sets, refuses and removes the limits of the month, a space and a project", async () => {
   const { models } = show();
   const work = await screen.findByLabelText("Most a month for Work, in dollars");

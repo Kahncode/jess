@@ -12,8 +12,8 @@ Built in, because the product depends on it [features §18b], and reached throug
 | Service | Access |
 |---|---|
 | Gmail | Read all mail; labels; drafts. Sending only through the broker's grant check |
-| Calendar | Read every calendar; write only the Jess calendar and travel blocks on your main calendar |
-| Drive | Only files Jess creates, plus folders you share with it |
+| Calendar | Read every calendar; write the Jess calendar and travel blocks on your main calendar by itself, and other events on calendars you own as an effect (§1.5) |
+| Drive | Your choice: files Jess creates plus folders you share with it (default), or all of it, read-only or with writing [features §18b]. Whatever the choice, files others own or shared are untrusted (§1.3), and deleting and sharing are effects |
 | Contacts | Read only |
 | Maps | Routes and places (§3.7) |
 
@@ -48,7 +48,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 **Calendar writes:**
 - **Never over your own edit:** a change or deletion carries the event's etag, and Google refuses it if the event has changed since Jess read it. Jess then re-reads and replans.
 - **Marked as Jess's:** each event Jess creates carries its item's id in a private property, so an event whose write was cut short is found at the next sync.
-- **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Google has no permission that narrow (D39 covers guests). `secrets` finds out for itself which calendar and whose event it is (D80).
+- **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Any other event on a calendar you own is an effect: `secrets` sends it only with a grant or a trust rule for that exact change (D119). Google has no permission that narrow. An event others organise can't be changed. When an event has guests, the write says they are emailed, and so does the card. `secrets` finds out for itself which calendar and whose event it is (D80).
 
 ### 5.2 MCP connectors
 - Pydantic AI's MCP client over streamable HTTP. OAuth handled by the Connections screen; tokens in the vault; the broker injects them.
@@ -98,5 +98,22 @@ Everything you set up outside Jess uses one guide (D70) [features §18c].
 - **The test returns typed results, never text from the provider.** Each failure names the step that fixes it. A guide with no test says so in code.
 - **One component draws every guide**, in onboarding and in Settings. A test fails when a guide holds an image, or when a screen links to instructions in a code host.
 - **Help me with this** opens an ordinary chat. Code gives it the guide's definition, the current step, the last test's typed results and the values that aren't secret. It has one extra tool: run this guide's test again. The secret fields stay in the guide, so a key never passes through the chat; a pasted one is caught [features §18b].
-- A screenshot you send there is outside content: it taints the chat (§1.3), which can still explain and test, both without effects.
+- A screenshot you send there is outside content: it taints the chat (§1.3), which can still explain and test.
 - The button is shown only when the `chat` role has a working model.
+
+### 5.7 WhatsApp and LinkedIn
+- **One messages interface, several adapters** (D131), as for calendars (§5.1): list threads, read, send, know what is new. The rest of Jess doesn't know which one is used, and you can connect more than one.
+  - **WhatsApp bridge:** Baileys, in its own optional container `whatsapp-bridge`, linked as a device by QR code. The link's keys stay in that container's own folder; it reaches only WhatsApp's servers. Free, unofficial.
+  - **Unipile:** WhatsApp and LinkedIn, by API with your key. Paid, and a third party sees the messages.
+  - **LinkedIn directly:** no official API to read and send personal messages was found (25/12/26). To test: LinkedIn's data-access API for members in the EU, which may allow reading.
+- **Sending goes through `secrets`**, which alone can reach the bridge and checks the grant as for mail (§1.5). The card shows the account, the recipient and the exact text.
+- **Kept safe for the account:** no message to several people at once, no first message to a stranger without a card, and a limit on messages an hour, in code.
+- Messages are untrusted content (§1.3), and are copied as sources only for the threads you choose (§2.9).
+- **The connect card states the risk** before the QR code, and a connection WhatsApp ends is a broken connection like any other.
+
+### 5.8 Any API
+For a service with no MCP server (D129) [features §18b].
+- **From an API description to tools:** an OpenAPI file, or one Jess drafts from the documentation in a researcher run, becomes a list of typed operations, handled from there as MCP tools are (§5.2): pinned, picked by you, reads on, actions set to ask, untrusted by default.
+- **The key goes in the secure field**, bound to the hosts you confirmed on the card. `secrets` adds it and lets through only the picked operations, by method and address (§1.5). An operation that isn't plainly a read counts as an action.
+- A drafted description is a proposal: you see its hosts and operations before the key is used.
+- Scripts may use the connection for reads; an action always goes through the trust ladder.

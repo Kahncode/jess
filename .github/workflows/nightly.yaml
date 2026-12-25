@@ -1,7 +1,8 @@
 name: Nightly
 
-# The end-to-end journeys (tech §1.17): the whole Compose stack against a fake Google, driven in a browser on a computer
-# and on a phone (scripts/e2e.py). Each night, and by hand: Actions > Nightly > Run workflow. Not part of `ci-ok`.
+# The end-to-end journeys (tech §1.17): the whole Compose stack against a fake Google and a fake OpenRouter, driven in
+# a browser on a computer and on a phone (scripts/e2e.py). Each night, and by hand: Actions > Nightly > Run workflow.
+# Not part of `ci-ok`.
 #
 # A run that fails keeps each failed journey's trace and screenshot, the report and the containers' logs, for 14 days:
 # open a trace with `pnpm --dir web exec playwright show-trace <trace.zip>`.

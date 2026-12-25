@@ -11,7 +11,9 @@ import { useWrite } from "@/shell/undo-context";
 export type Model = Schemas["ModelView"];
 export type Choices = Schemas["ChoicesView"];
 export type JobModel = Schemas["RoleView"];
-export type Slot = JobModel["follows"];
+export type SpeechModel = Schemas["SpeechModelView"];
+/** The two you pick; speech follows the cheapest that does it. */
+export type Slot = Exclude<JobModel["follows"], "cheapest_speech">;
 
 /** Empty until the key was tested. */
 export const modelsQuery = liveQuery({
@@ -20,10 +22,17 @@ export const modelsQuery = liveQuery({
   tables: ["model_prices"],
 });
 
+/** Those that turn speech into text, the cheapest first. */
+export const speechQuery = liveQuery({
+  queryKey: ["models", "speech"],
+  queryFn: async () => dataOf(await api.GET("/api/models/speech")),
+  tables: ["speech_models"],
+});
+
 export const choicesQuery = liveQuery({
   queryKey: ["models", "choices"],
   queryFn: async () => dataOf(await api.GET("/api/models/roles")),
-  tables: ["model_choices", "model_prices"],
+  tables: ["model_choices", "model_prices", "speech_models"],
 });
 
 /** Both picked: what the onboarding's step asks for. */

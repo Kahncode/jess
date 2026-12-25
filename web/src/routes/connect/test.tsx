@@ -9,11 +9,12 @@ import { Button } from "@/components/button";
 import { Findings } from "@/components/guide";
 import { Working } from "@/components/progress";
 import { Line, Lines, Warning } from "@/components/surfaces";
-import { googleGuide } from "@/guides/google";
+import { type GoogleGuide, googleGuide } from "@/guides/google";
 import { JESS_CALENDAR } from "@/lib/jess-calendar";
+import { HelpBeside } from "@/routes/chats/guide-help";
 import { Calendars } from "@/routes/connect/calendars";
 import { aheadQuery, type Connection } from "@/routes/connect/data";
-import { linesOf, titleOf } from "@/routes/connect/found";
+import { type FoundLine, linesOf, titleOf } from "@/routes/connect/found";
 import { useChecks } from "@/routes/connect/use-checks";
 import { useConnect } from "@/routes/connect/use-connect";
 import { Section } from "@/routes/settings/section";
@@ -83,6 +84,32 @@ function WhichIsMine({
   );
 }
 
+/** What the test found, with the guide's help until all works. */
+function FoundWithHelp({
+  guide,
+  lines,
+  why,
+  works,
+  children,
+}: {
+  guide: GoogleGuide;
+  lines: readonly FoundLine[];
+  /** Why the sign-in or the test itself failed. */
+  why: string;
+  works: boolean;
+  children: ReactNode;
+}) {
+  const said = [why, lines.map(({ text }) => text).join(". ")].filter(Boolean).join(" ");
+  // You come here from the sign-in, the last step
+  const step = lines.find((line) => line.step !== null)?.step ?? guide.steps.length;
+  return (
+    <HelpBeside guide={guide} step={step} lastTest={said.slice(0, 1000) || null} works={works}>
+      {why && <Warning>{why}</Warning>}
+      {children}
+    </HelpBeside>
+  );
+}
+
 export interface AccountTestProps {
   connection: Connection;
   /** Why the last sign-in failed. */
@@ -112,23 +139,23 @@ export function AccountTest({ connection, warning, from, children }: AccountTest
       Sign in again
     </Button>
   );
+  const shown = lines.map((line) => ({ ...line, end: line.id === first && signInAgain }));
   const why = signIn.refused || refused || warning;
+  const works = checked ? lines.every(({ ok }) => ok) && !asked.length : refused ? false : null;
   const body = (
     <>
-      {why && <Warning>{why}</Warning>}
-      {busy && <Working words="Testing the account" />}
-      {checked && (
-        <Section title={titleOf(lines)}>
-          <Findings
-            found={lines.map((line) => ({ ...line, end: line.id === first && signInAgain }))}
-          />
-        </Section>
-      )}
+      <FoundWithHelp guide={guide} lines={lines} why={why} works={works !== false && !why}>
+        {busy && <Working words="Testing the account" />}
+        {checked && (
+          <Section title={titleOf(lines)}>
+            <Findings found={shown} />
+          </Section>
+        )}
+      </FoundWithHelp>
       {asked.length > 0 && <WhichIsMine candidates={asked} onSay={say} />}
       <Calendars connection={connection} />
     </>
   );
-  const works = checked ? lines.every(({ ok }) => ok) && !asked.length : refused ? false : null;
   return children(
     works,
     body,

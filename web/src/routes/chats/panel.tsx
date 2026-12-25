@@ -1,0 +1,78 @@
+// What a chat makes, beside it (daily-4-chats.js): what waits for your yes, the tasks it changed, and the tasks and
+// projects it is about. On a phone, the other side of the chat.
+
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+
+import type { Schemas } from "@/api/client";
+import { itemQuery } from "@/routes/projects/data";
+import { KIND_WORD } from "@/routes/projects/page/more";
+import { dueDay } from "@/routes/projects/words";
+import { useFormat } from "@/shell/format";
+import { spacesQuery } from "@/shell/queries";
+import { ChatCard } from "./chat-card";
+import type { Chat } from "./data";
+import { changeWords } from "./words";
+
+// The first ones: a chat that went over a whole project is about more than a panel shows
+const MOST_ITEMS = 5;
+
+function Facts({ facts }: { facts: [string, string][] }) {
+  return (
+    <dl className="facts">
+      {facts.map(([name, value], i) => (
+        <div key={i} className="contents">
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function About({ item }: { item: Schemas["ItemRef"] }) {
+  const format = useFormat();
+  const { data } = useQuery(itemQuery(item.id));
+  const { data: spaces = [] } = useQuery(spacesQuery);
+  const space = spaces.find(({ id }) => id === data?.space_id)?.name;
+  const facts: [string, string | undefined][] = [
+    ["Project", data?.parent?.title],
+    ["Space", space],
+    ["Due", data?.due ? dueDay(format, data.due) : undefined],
+  ];
+  return (
+    <section className="sec">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3>{data ? KIND_WORD[data.preset] : "Task"}</h3>
+        <Link className="link small" to="/projects/$itemId" params={{ itemId: item.id }}>
+          Open it
+        </Link>
+      </div>
+      <p>{item.title}</p>
+      <Facts facts={facts.filter((fact): fact is [string, string] => fact[1] !== undefined)} />
+    </section>
+  );
+}
+
+export function Panel({ chat, back }: { chat: Chat; back: string }) {
+  const format = useFormat();
+  const { approvals, changed, items } = chat;
+  return (
+    <>
+      {approvals
+        .filter(({ state }) => state === "open")
+        .map((card) => (
+          <ChatCard key={card.id} card={card} back={back} />
+        ))}
+      {changed.length > 0 && (
+        <section className="sec">
+          <h3>Changed tasks</h3>
+          <Facts facts={changed.map((task) => [task.title, changeWords(format, task)])} />
+        </section>
+      )}
+      {items.slice(0, MOST_ITEMS).map((item) => (
+        <About key={item.id} item={item} />
+      ))}
+    </>
+  );
+}

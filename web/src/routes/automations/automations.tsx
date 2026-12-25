@@ -1,6 +1,6 @@
 // Automations (features §9, jess-automations.js): everything Jess does by itself, in its groups, beside the one open.
 // On top, how many run, wait and failed, and Pause a space; while a space is paused, that, with Resume. On a phone the
-// open one replaces the list. Stop current work and Freeze Jess come with M6 and M8.
+// open one replaces the list.
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

@@ -209,11 +209,12 @@ def test_a_broken_rule_for_writing_to_the_calendars_fails_and_is_named() -> None
     [
         {"GOOGLE__ADDRESS": "http://elsewhere.example"},
         {"google": '{"address": "http://elsewhere.example"}'},
+        {"OPENROUTER__ADDRESS": "http://elsewhere.example"},
         {"APP_ENVIRONMENT": "test"},
         {"CONFIG_YAML_PATH": "/srv/jess/data/config.yaml"},
     ],
 )
-def test_a_setting_that_can_point_google_elsewhere_fails(setting: dict[str, str]) -> None:
+def test_a_setting_that_can_send_credentials_elsewhere_fails(setting: dict[str, str]) -> None:
     host = safe_host()
     host.running.append(Container("jess-secrets-1", setting))
     code, results = run(host)

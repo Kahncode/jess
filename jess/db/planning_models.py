@@ -223,6 +223,8 @@ class PlanRun(Base):
     status: Mapped[str] = mapped_column(Text)
     # The queue's job that runs it (`procrastinate_jobs`)
     job_id: Mapped[int | None] = mapped_column(BigInteger)
+    # The agent run that asked for it and carries it out, in its lease; None for one of yours
+    asked_by_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     # What it wrote, undone as one; None when nothing changed
     change_set_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("change_sets.id"))
     # `jess.commands.planning.result`

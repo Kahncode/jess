@@ -53,9 +53,10 @@ from jess.commands.planning.writing import (
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.series.engine import NoTimeZoneError
 from jess.commands.travel.following import queue_travel
+from jess.db.fencing import RunStoppedError
 from jess.db.item_models import Item
 from jess.db.pause import JessIsUpdatingError
-from jess.jobs import Work, defer, long_job
+from jess.jobs import Priority, Work, defer, long_job
 from jess.settings import get_settings
 from jess.solver import Plan, Week, solve
 from shared.core.logging import get_logger
@@ -78,7 +79,7 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-@long_job(name="plan.run")
+@long_job(name="plan.run", priority=Priority.CHAT)
 async def run_plan(work: Work, run_id: str) -> None:
     client = SecretsClient(get_settings().secrets)
     try:
@@ -99,7 +100,7 @@ async def plan(work: Work, client: SecretsClient, run_id: UUID, clock: Callable[
         refusal = error.refusal
     except NoTimeZoneError:
         refusal = Refusal(why=WhyRefused.NO_TIME_ZONE)
-    except JessIsUpdatingError:
+    except JessIsUpdatingError, RunStoppedError:
         raise
     except Exception as error:
         get_logger().exception("The plan failed", run=str(run_id))

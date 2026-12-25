@@ -6,7 +6,7 @@ writes, and the jobs it queued, or none of them. It is also where the update pau
 is read-only, every transaction is, and a write raises `JessIsUpdatingError`.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from pydantic import SecretStr
 from sqlalchemy import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from jess.db.fencing import Fence, check_before_commit, fenced
 from jess.db.pause import JessIsUpdatingError, apply_pause, refused_as_read_only
 from jess.db.user import set_user
 from shared.core.config import DatabaseSettings
@@ -32,6 +33,14 @@ def libpq_url(url: SecretStr) -> str:
     return make_url(url.get_secret_value()).set(drivername="postgresql").render_as_string(hide_password=False)
 
 
+_AFTER_COMMIT = "jess.after_commit"
+
+
+def after_commit(session: AsyncSession, callback: Callable[[], None]) -> None:
+    """Call it once the session's transaction is committed, and never if it isn't: for what this process then starts."""
+    session.info.setdefault(_AFTER_COMMIT, []).append(callback)
+
+
 class Database:
     def __init__(self, settings: DatabaseSettings) -> None:
         # Creating the engine opens no connection: the first transaction does
@@ -46,12 +55,14 @@ class Database:
 
     @asynccontextmanager
     async def transaction(
-        self, *, user_id: UUID | None = None, ignore_pause: bool = False
+        self, *, user_id: UUID | None = None, ignore_pause: bool = False, fence: Fence | None = None
     ) -> AsyncIterator[AsyncSession]:
         """
         A session in a transaction, committed at the end of the block and rolled back if it raises.
 
         `user_id` is the user it acts for (`jess.db.user`): without one, it sees and writes no user's rows.
+
+        `fence`: the run it is for (`jess.db.fencing`): nothing of it is committed once the run's token isn't current.
 
         `ignore_pause` is for the worker's tick and the admin API's own state only: every other transaction, each
         request's and each job's, is read-only during an update.
@@ -62,7 +73,11 @@ class Database:
                     await apply_pause(session)
                 if user_id is not None:
                     await set_user(session, user_id)
-                yield session
+                with fenced(session, fence):
+                    yield session
+                    await check_before_commit(session)
+            for callback in session.info.pop(_AFTER_COMMIT, ()):
+                callback()
         except Exception as error:
             if refused_as_read_only(error):
                 raise JessIsUpdatingError from error

@@ -20,6 +20,7 @@ from jess.commands.items.common import (
     ItemDroppedError,
     ItemView,
     Preset,
+    QuotesItemError,
     Status,
     close_waits,
     get_item,
@@ -30,29 +31,29 @@ from jess.commands.items.common import (
 )
 from jess.commands.items.create import example_item
 from jess.commands.items.waiting import SetWaiting
-from jess.commands.layer import Actor, Command, CommandError, Done, execute
+from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.series.engine import finish, oldest_open
 from jess.db.models import Item, WaitingOn
 
 
-class OpenItemsError(CommandError):
+class OpenItemsError(QuotesItemError):
     """Finishing an item with open items under it: refused, with their number, so nothing is planned for them."""
 
     code = "open_items"
 
-    def __init__(self, title: str, number: int) -> None:
-        super().__init__(f"{items_word(number)} under {quoted(title)} still open")
+    def __init__(self, item: Item, number: int) -> None:
+        super().__init__(item, f"{items_word(number)} under {quoted(item.title)} still open")
         self.number = number
 
     def details(self) -> dict[str, Any]:
         return {"open": self.number}
 
 
-class ParentDroppedError(CommandError):
+class ParentDroppedError(QuotesItemError):
     code = "parent_dropped"
 
-    def __init__(self, title: str) -> None:
-        super().__init__(f"It is inside {quoted(title)}, which is dropped: bring that back first")
+    def __init__(self, parent: Item) -> None:
+        super().__init__(parent, f"It is inside {quoted(parent.title)}, which is dropped: bring that back first")
 
 
 def _open_under(item_id: UUID) -> Select[UUID]:
@@ -68,9 +69,11 @@ async def drop(session: AsyncSession, item_ids: list[UUID]) -> None:
 
 
 async def _free(session: AsyncSession, item_ids: list[UUID]) -> None:
-    from jess.commands.planning.freeing import free_blocks  # noqa: PLC0415 - planning uses the items' commands
+    from jess.commands.captures.asking import close_questions  # noqa: PLC0415 - sorting uses the items' commands
+    from jess.commands.planning.freeing import free_blocks  # noqa: PLC0415 - so does planning
 
     await free_blocks(session, item_ids)
+    await close_questions(session, item_ids)
 
 
 async def _example_project(session: AsyncSession) -> ItemView:
@@ -106,7 +109,7 @@ class Complete(Command[ItemView]):
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         item = await get_item(session, self.item_id)
         if item.status == Status.DROPPED:
-            raise ItemDroppedError(item.title)
+            raise ItemDroppedError(item)
         if (occurrence := await oldest_open(session, item.id, lock=True)) is not None:
             await finish(session, occurrence)
             await _free(session, [item.id])
@@ -115,7 +118,7 @@ class Complete(Command[ItemView]):
         summary = f"Finished {quoted(item.title)}"
         if open_ids := list((await session.execute(_open_under(item.id))).scalars()):
             if not self.drop_open:
-                raise OpenItemsError(item.title, len(open_ids))
+                raise OpenItemsError(item, len(open_ids))
             await drop(session, open_ids)
             summary += f", with {items_word(len(open_ids))} under it dropped"
         if item.status != Status.DONE:
@@ -161,11 +164,13 @@ class BringBack(Command[ItemView]):
     item_id: UUID
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
+        from jess.commands.captures.asking import ask_again  # noqa: PLC0415 - sorting uses the items' commands
+
         item = await get_item(session, self.item_id)
         if item.status != Status.DROPPED:
             return Done(f"Brought back {quoted(item.title)}", view(item), space_id=item.space_id)
         if item.parent_id is not None and (parent := await get_item(session, item.parent_id)).status == Status.DROPPED:
-            raise ParentDroppedError(parent.title)
+            raise ParentDroppedError(parent)
         query = select(Item.id).where(Item.id.in_(subtree(item.id)), Item.drop_id == item.drop_id)
         ids = list((await session.execute(query)).scalars())
         waiting = select(Item.id).where(Item.id.in_(ids), Item.status_before_drop == Status.WAITING)
@@ -183,6 +188,7 @@ class BringBack(Command[ItemView]):
             .ext(distinct_on(WaitingOn.item_id))
         )
         await session.execute(update(WaitingOn).where(WaitingOn.id.in_(last_waits)).values(closed_at=None))
+        await ask_again(session, ids)
         others = len(ids) - 1
         summary = f"Brought back {quoted(item.title)}" + (f", with {items_word(others)} under it" if others else "")
         item = await get_item(session, item.id)

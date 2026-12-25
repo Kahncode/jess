@@ -76,6 +76,12 @@ async def _tell_the_plan(session: AsyncSession, item_id: UUID, changed: list[str
         await settle(session, [item_id], over=True)
 
 
+async def _ask_again(session: AsyncSession, item_id: UUID) -> None:
+    from jess.commands.captures.asking import ask_again  # noqa: PLC0415 - sorting uses the items' commands
+
+    await ask_again(session, [item_id])
+
+
 class ChangeItem(Command[ItemView], ItemChanges):
     command = "items.change"
     item_id: UUID
@@ -83,10 +89,11 @@ class ChangeItem(Command[ItemView], ItemChanges):
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         item = await get_item(session, self.item_id)
         if item.status == Status.DROPPED:
-            raise ItemDroppedError(item.title)
+            raise ItemDroppedError(item)
         fields = ("title", "preset", "status", *FACETS)
         values = {name: getattr(self, name) for name in fields if name in self.model_fields_set}
         changed = [name for name, value in values.items() if value != getattr(item, name)]
+        reopened = "status" in changed and item.status == Status.DONE
         if "status" in changed:
             if item.status == Status.WAITING:
                 await close_waits(session, [item.id])
@@ -97,6 +104,8 @@ class ChangeItem(Command[ItemView], ItemChanges):
             values["due_at_risk"] = False
         if values:
             await session.execute(update(Item).where(Item.id == item.id).values(**values))
+            if reopened:
+                await _ask_again(session, item.id)
             await _tell_the_plan(session, item.id, changed)
         item = await get_item(session, item.id)
         words = ", ".join(dict.fromkeys(_WORDS.get(name, "time box") for name in changed))

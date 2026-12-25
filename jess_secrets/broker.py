@@ -9,7 +9,7 @@ repeats it.
 A Google connection's secret is its sign-in, which never leaves for a request: an access token made from it does
 (`jess_secrets.google.access`), and only on a read its allowlist holds (`jess_secrets.google.allowlist`) or a write its
 rules let through (`jess_secrets.google.writes`). The Maps key goes as it is, on the requests listed for it alone
-(`jess_secrets.google.maps`). What the other connections' requests do (their tool, their effect) is checked from M8 on.
+(`jess_secrets.google.maps`). A request for a run that was stopped, or whose lease expired, isn't sent (`jess_secrets.runs`). What the other connections' requests do (their tool, their effect) is checked from M8 on.
 """
 
 from collections.abc import Awaitable, Iterator, Mapping
@@ -24,11 +24,12 @@ from jess_secrets.google import allowlist, maps
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.jess_calendar import JessCalendars
 from jess_secrets.google.writes import Ask, WriteRules, write_of
+from jess_secrets.runs import RevokedRuns
 from jess_secrets.streaming import MASK, StreamedAnswer
 from jess_secrets.vault import Vault
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
-from shared.secrets_contract import ForwardRequest, ForwardResponse
+from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
 from shared.stream_contract import StreamHead
 
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
@@ -45,7 +46,7 @@ _STALE_HEADERS = frozenset({"content-encoding", "content-length", "transfer-enco
 
 
 def new_client(mounts: Mapping[str, httpx2.AsyncBaseTransport] | None = None) -> httpx2.AsyncClient:
-    """`mounts`: hosts another address answers for, in the end-to-end tests' stack (`jess_secrets.google.elsewhere`)."""
+    """`mounts`: hosts another address answers for, in the end-to-end tests' stack (`jess_secrets.elsewhere`)."""
     # No proxy or other setting from the environment, and no redirect: either would take the secret elsewhere
     return httpx2.AsyncClient(follow_redirects=False, trust_env=False, timeout=_TIMEOUT_SECONDS, mounts=mounts)
 
@@ -55,6 +56,7 @@ class Broker:
         self._vault = vault
         self._client = client
         self._tokens = tokens
+        self._runs = RevokedRuns(vault.path)
         self._writes = WriteRules(JessCalendars(vault.path))
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
@@ -100,6 +102,9 @@ class Broker:
             raise _refused(request, host)
         return secret.value, url, host
 
+    async def revoke(self, run: RevokeRun) -> None:
+        await run_in_threadpool(self._runs.revoke, run)
+
     async def use_calendar(self, asked: UseCalendar) -> None:
         """You said that this is the Jess calendar: let Jess write there, if it could be."""
         if not allowlist.is_google(asked.connection):
@@ -143,8 +148,11 @@ class Broker:
         """Write the use down, and give the headers to send, with the secret."""
         headers = _headers(request.headers, request.secret_header)
         headers[request.secret_header] = f"{request.secret_prefix}{value}".encode()
+        # At the last moment, for each request that leaves, the reads a write needs included
+        await run_in_threadpool(self._runs.check, request.run)
+        run = request.run.run if request.run else None
         await run_in_threadpool(
-            self._vault.record_use, request.secret_id, connection=request.connection, run=request.run, host=host
+            self._vault.record_use, request.secret_id, connection=request.connection, run=run, host=host
         )
         return [(name.encode("ascii"), text) for name, text in headers.items()]
 

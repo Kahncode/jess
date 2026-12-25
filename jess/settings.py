@@ -23,8 +23,10 @@ class AdminSettings(Section):
 
 
 class WorkerSettings(Section):
-    # Jobs run at once by one worker: background agent loops, scripts and the solver (tech §1.8)
-    concurrency: int = Field(default=4, ge=1)
+    # Jobs run at once by one worker: agent runs, scripts and the solver (tech §1.8)
+    concurrency: int = Field(default=8, ge=2)
+    # And of those, agent runs: fewer, so scripts and the solver always find room
+    agent_runs_at_once: int = Field(default=4, ge=1)
     # The worker writes a tick this often; readiness calls it stale once its last tick is older than `stale_after`
     tick_interval_seconds: float = Field(default=15, gt=0)
     stale_after_seconds: float = Field(default=60, gt=0)
@@ -35,6 +37,13 @@ class WorkerSettings(Section):
     # and at most this many catch-ups (wakes that came due while Jess was offline) run at once
     model_wakes_after_start_seconds: float = Field(default=120, ge=0)
     catch_ups_at_once: int = Field(default=3, ge=1)
+
+    @model_validator(mode="after")
+    def _room_beside_agents(self) -> Self:
+        if self.agent_runs_at_once >= self.concurrency:
+            msg = "worker.agent_runs_at_once must be lower than worker.concurrency: scripts need room too"
+            raise ValueError(msg)
+        return self
 
     @model_validator(mode="after")
     def _stale_after_a_missed_tick(self) -> Self:
@@ -76,6 +85,12 @@ class DataSettings(Section):
     root: Path | None = None
 
 
+class CapturesSettings(Section):
+    # The folder of the recordings and pictures you add, until they are read (tech §1.13): `/srv/jess/captures` in the
+    # image. None: no folder, and Jess takes in text only
+    root: Path | None = None
+
+
 class BackupsSettings(Section):
     """The local backups' folders, in `backups/`, None as in development: Jess makes no backup; and the off-site copy (tech §2.8)."""
 
@@ -95,6 +110,16 @@ class SecretsSettings(Section):
     token_file: Path | None = None
 
 
+class TracingSettings(Section):
+    """Traces of the agents' runs, to an OpenTelemetry collector of yours (tech §4.7). Off unless it has an address."""
+
+    # The collector's address for traces, such as http://collector:4318/v1/traces. It takes no key: a collector that
+    # needs one to send further keeps it, never Jess (tech §1.18)
+    endpoint: HttpUrl | None = None
+    # Also what was said, to the model and by it, and the tools' arguments: private, so left out unless asked for
+    include_content: bool = False
+
+
 class JessSettings(Settings):
     database: DatabaseSettings
     api: ApiSettings = ApiSettings()
@@ -102,8 +127,10 @@ class JessSettings(Settings):
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
     data: DataSettings = DataSettings()
+    captures: CapturesSettings = CapturesSettings()
     backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
+    tracing: TracingSettings = TracingSettings()
 
 
 @cache

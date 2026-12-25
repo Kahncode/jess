@@ -1,9 +1,10 @@
 // Settings, Tools and models (setup-notices.js; features §21, tech §4.3): the two models and the one of each job, each
-// with its price, what the month cost, its limit, and the limits by space and project. Speech, web search, reading pages
-// and the browser come with the parts of Jess that use them.
+// with its price, what the month cost, its limit, and the limits by space and project. Web search, reading pages and the
+// browser come with the parts of Jess that use them.
 
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/button";
 import { Line, Lines, Meter } from "@/components/surfaces";
@@ -30,8 +31,38 @@ import { spacesQuery } from "@/shell/queries";
 
 const HERE = "/settings/tools-and-models";
 
+/** What turns speech into text: a kind of its own, the cheapest unless you pick another. */
+function Speech({
+  job,
+  choices,
+  cost,
+}: {
+  job: JobModel;
+  choices: Choices;
+  cost: (model: string) => ReactNode;
+}) {
+  const { setJob } = useModelWrites();
+  const model = job.own ?? choices.cheapest_speech;
+  if (!model) return null;
+  return (
+    <ModelLine
+      title={JOBS[job.role]}
+      model={model}
+      speech
+      cost={cost(model)}
+      onPick={(picked) => setJob(job.role, picked)}
+      reset={
+        job.own
+          ? { label: "Back to the cheapest", onReset: () => setJob(job.role, null) }
+          : undefined
+      }
+    />
+  );
+}
+
 function Job({ job, choices }: { job: JobModel; choices: Choices }) {
   const { setJob } = useModelWrites();
+  if (job.follows === "cheapest_speech") return null;
   const followed = SLOTS[job.follows].title.toLowerCase();
   return (
     <ModelLine
@@ -72,6 +103,7 @@ function Models() {
   const { data: spent } = useQuery(breakdownQuery);
   if (!choices) return null;
   if (!choices.main && !choices.cheap) return <SetUp />;
+  const speech = choices.roles.find(({ role }) => role === "speech_to_text");
   const costOf = (model: string) => {
     const cost = spent?.by_model.find((line) => line.key === model)?.cost ?? 0;
     return spent && <span className="num muted">{format.dollars(cost)} this month</span>;
@@ -79,10 +111,11 @@ function Models() {
   return (
     <Section
       title="Models"
-      about="Everything I do uses one of the two, unless you give it its own."
+      about="Everything I do uses one of the two, unless you give it its own. Speech needs its own kind, so I took the cheapest that does it."
     >
       <Lines>
         <TwoModels choices={choices} cost={costOf} />
+        {speech && <Speech job={speech} choices={choices} cost={costOf} />}
       </Lines>
       <details>
         <summary>Models by use</summary>

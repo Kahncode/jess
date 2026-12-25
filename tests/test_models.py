@@ -17,7 +17,7 @@ from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
 from tests.conftest import ADDRESS, signed_in_token, write_headers
 from tests.connected_jess import VALUE_HEADERS
-from tests.fake_openrouter import KEY, LARGE, SMALL, FakeOpenRouter, listed
+from tests.fake_openrouter import KEY, LARGE, LISTENER, SMALL, WHISPERER, FakeOpenRouter, listed, offer, speech
 from tests.secrets_service import client_of, service
 
 
@@ -114,12 +114,42 @@ async def test_roles_follow_the_two_models_unless_one_has_its_own(jess: AsyncCli
         "chat": ("main", None),
         "planning": ("main", SMALL),
         "drafting": ("main", None),
+        "vision": ("main", None),
         "classifier": ("cheap", None),
         "summaries": ("cheap", None),
+        "speech_to_text": ("cheapest_speech", None),
     }
-    unused = await jess.put("/api/models/roles/vision", json={"model": SMALL}, headers=write_headers())
+    unused = await jess.put("/api/models/roles/research", json={"model": SMALL}, headers=write_headers())
     assert (unused.status_code, unused.json()["error"]) == (422, "role_not_offered")
 
     outside.models = outside.models[:1]
     await jess.post("/api/models/key/test", headers=write_headers())
     assert (await jess.get("/api/models/roles")).json()["gone"] == [SMALL]
+
+
+async def test_speech_to_text_takes_the_cheapest_that_keeps_nothing_until_you_pick_one(
+    jess: AsyncClient, outside: FakeOpenRouter
+) -> None:
+    # The cheapest of all is offered by nobody who keeps nothing. Prices are for a second, for tokens or for an hour
+    outside.speech += [speech(f"cedar/{name}", "0") for name in ("free", "tokens", "hourly")]
+    outside.private += [
+        offer("cedar/tokens", "0.000002", "0.000012"),
+        offer("cedar/hourly", "0.1"),
+        offer(WHISPERER, "0.000012"),  # the dearest of its offers counts
+    ]
+    await _give_key(jess)
+
+    listed_ = (await jess.get("/api/models/speech")).json()
+    assert [(each["model"], round(each["per_hour"], 4)) for each in listed_] == [
+        (WHISPERER, 0.0432),
+        ("cedar/hourly", 0.1),
+        (LISTENER, 0.108),
+        ("cedar/tokens", 1.44),
+    ]
+    assert (await jess.get("/api/models/roles")).json()["cheapest_speech"] == WHISPERER
+    assert {each["model"] for each in (await jess.get("/api/models")).json()} == {LARGE, SMALL}
+
+    path = "/api/models/roles/speech_to_text"
+    assert (await jess.put(path, json={"model": LARGE}, headers=write_headers())).status_code == 404
+    choices = (await jess.put(path, json={"model": LISTENER}, headers=write_headers())).json()["value"]
+    assert (choices["roles"][-1]["own"], choices["gone"]) == (LISTENER, [])

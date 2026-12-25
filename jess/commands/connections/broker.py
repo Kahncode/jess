@@ -31,7 +31,7 @@ from jess.providers.problems import (
 )
 from jess.providers.registry import calendars_of, contacts_of
 from jess.providers.writing import WriteRefusedError
-from shared.secrets_contract import ForwardRequest, ForwardResponse
+from shared.forward_contract import ForwardRequest, ForwardResponse
 from shared.sign_in_contract import Provider, SignedInAccount, SignInRefusal
 
 _REFUSED: dict[SignInRefusal, type[ProviderError]] = {

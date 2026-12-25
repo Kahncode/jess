@@ -10,13 +10,32 @@ import { Field } from "@/components/field";
 import { Line, Warning } from "@/components/surfaces";
 import { refusalText } from "@/routes/settings/data";
 import { useFormat } from "@/shell/format";
-import { type Model, modelsQuery } from "./data";
-import { priceWords } from "./words";
+import { modelsQuery, speechQuery } from "./data";
+import { hourWords, priceWords } from "./words";
 
 const SHOWN = 20;
 
+interface Offered {
+  model: string;
+  name: string;
+  /** Its price, in words. */
+  price: string;
+  /** Whether it can call Jess's functions. */
+  tools: boolean;
+}
+
+/** The provider's list, for speech or for the rest; undefined until it is here. */
+function useOffered(speech: boolean): Offered[] | undefined {
+  const format = useFormat();
+  const { data: models } = useQuery({ ...modelsQuery, enabled: !speech });
+  const { data: speaking } = useQuery({ ...speechQuery, enabled: speech });
+  return speech
+    ? speaking?.map((each) => ({ ...each, price: hourWords(format, each), tools: false }))
+    : models?.map((each) => ({ ...each, price: priceWords(format, each) }));
+}
+
 /** Those whose name or maker holds every word typed. */
-function matching(models: readonly Model[], typed: string): Model[] {
+function matching(models: readonly Offered[], typed: string): Offered[] {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   return models.filter((model) => {
     const text = `${model.name} ${model.model}`.toLowerCase();
@@ -27,7 +46,7 @@ function matching(models: readonly Model[], typed: string): Model[] {
 interface PickerProps {
   /** What it is for: "Main model". */
   title: string;
-  models: readonly Model[];
+  models: readonly Offered[];
   chosen: string | null;
   onPick: (model: string) => void;
   /** Beside Leave it: another way out, such as the model it follows. */
@@ -36,7 +55,6 @@ interface PickerProps {
 }
 
 function Picker({ title, models, chosen, onPick, end, onClose }: PickerProps) {
-  const format = useFormat();
   const [typed, setTyped] = useState("");
   const found = matching(models, typed);
   const more = found.length - SHOWN;
@@ -62,7 +80,7 @@ function Picker({ title, models, chosen, onPick, end, onClose }: PickerProps) {
         {found.slice(0, SHOWN).map((model) => (
           <Option
             key={model.model}
-            choice={{ id: model.model, label: model.name, line: priceWords(format, model) }}
+            choice={{ id: model.model, label: model.name, line: model.price }}
             pressed={model.model === chosen}
             onPress={() => {
               onPick(model.model);
@@ -93,7 +111,9 @@ export interface ModelLineProps {
   /** The one in use; null while none is picked. */
   model: string | null;
   /** Only models that can call Jess's functions. */
-  tools: boolean;
+  tools?: boolean;
+  /** Only models that turn speech into text. */
+  speech?: boolean;
   /** At its end, before the button: what it cost. */
   cost?: ReactNode;
   onPick: (model: string) => Promise<void>;
@@ -102,12 +122,14 @@ export interface ModelLineProps {
 }
 
 /** What the line says: the model's name and its price, or what is missing. Its id alone until the list is here. */
-function useNote(model: string | null, does: string | undefined): string {
-  const format = useFormat();
-  const { data: models } = useQuery(modelsQuery);
+function noteOf(
+  models: readonly Offered[] | undefined,
+  model: string | null,
+  does: string | undefined,
+): string {
   const used = models?.find((each) => each.model === model);
   const said = used
-    ? `${used.name} · ${priceWords(format, used)}`
+    ? `${used.name} · ${used.price}`
     : !model
       ? "Not picked yet"
       : models
@@ -116,11 +138,13 @@ function useNote(model: string | null, does: string | undefined): string {
   return does ? `${does}. ${said}` : said;
 }
 
-export function ModelLine({ title, does, model, tools, cost, onPick, reset }: ModelLineProps) {
-  const { data: models = [] } = useQuery(modelsQuery);
+export function ModelLine(props: ModelLineProps) {
+  const { title, does, model, tools = false, speech = false, cost, onPick, reset } = props;
+  const offered = useOffered(speech);
+  const models = offered ?? [];
   const [open, setOpen] = useState(false);
   const [refused, setRefused] = useState("");
-  const note = useNote(model, does);
+  const note = noteOf(offered, model, does);
   const send = (write: Promise<void>) => {
     setRefused("");
     write

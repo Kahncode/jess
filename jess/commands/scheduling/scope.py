@@ -62,7 +62,7 @@ async def named(session: AsyncSession, scope: Scope) -> tuple[ScopeView, UUID | 
     if scope.item_id is not None:
         item = await get_item(session, scope.item_id, lock=True)
         if item.status == Status.DROPPED:
-            raise ItemDroppedError(item.title)
+            raise ItemDroppedError(item)
         name, space_id = item.title, item.space_id
     return ScopeView(**scope.model_dump(), name=name), space_id
 

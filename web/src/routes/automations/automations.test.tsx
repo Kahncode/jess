@@ -85,6 +85,10 @@ function jess(automations: Automation[]) {
     ),
     "POST /api/spaces/*/resume": post("Resumed Personal"),
     "POST /api/activity/c1/undo": post("Undid it"),
+    "POST /api/runs/*/stop": (url) => {
+      posted.push([url.pathname, undefined]);
+      return Response.json({ id: "r1", status: "stopped" });
+    },
   });
   return { state, models, posted };
 }
@@ -134,6 +138,25 @@ describe("Automations", () => {
 
     const pane = await screen.findByRole("region", { name: "Call the bank" });
     expect(pane).toHaveTextContent(/when Dentist ends, or .* at the latest\. I can't read its cal/);
+  });
+
+  it("stops the one that runs", async () => {
+    const run = {
+      id: "r1",
+      status: "running" as const,
+      trigger: "wake" as const,
+      started_at: "2026-12-17T09:59:00Z",
+      finished_at: null,
+      late_for: null,
+      output: null,
+      result: null,
+      cost: 0,
+    };
+    const { posted } = jess([{ ...INVOICES, group: "running_now", runs: [run] }]);
+    renderAt("/automations");
+    fireEvent.click(await screen.findByRole("button", { name: "Stop this" }));
+    expect(await screen.findByText("Stopped")).toBeInTheDocument();
+    expect(posted).toEqual([["/api/runs/r1/stop", undefined]]);
   });
 
   it("pauses one until a day, with Undo, and a try says what it did with no Undo", async () => {

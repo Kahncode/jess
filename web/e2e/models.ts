@@ -1,0 +1,41 @@
+// What a journey does at the fake OpenRouter (tests/fake_openrouter_server.py): what the models say next. All invented.
+
+import type { APIRequestContext, Page } from "@playwright/test";
+
+import { saveSecret } from "./connect";
+import { write } from "./journey";
+import { MODELS } from "./stack";
+
+// The fake one's (tests/fake_openrouter.py)
+const KEY = "sk-or-v1-7c0f5e21";
+const MAIN = "cedar/large";
+const CHEAP = "cedar/small";
+
+/** One answer of a model: words, or a tool it calls. `held`: it begins, and ends once released. */
+type Reply = ({ says: string } | { calls: string; arguments?: object }) & { held?: boolean };
+
+export class Models {
+  private readonly request: APIRequestContext;
+
+  constructor(request: APIRequestContext) {
+    this.request = request;
+  }
+
+  reset = () => this.tell("reset");
+  /** What the next calls answer, in order. A call with nothing left to say fails. */
+  next = (...replies: Reply[]) => this.tell("replies", replies);
+  /** The replies held end. */
+  release = () => this.tell("release");
+  /** The key saved and tested, then the main and the cheap model picked. */
+  setUp = async (jess: Page): Promise<void> => {
+    await saveSecret(jess, "/api/models/key/fields", KEY);
+    await write(jess, "POST", "/api/models/key/test");
+    await write(jess, "PATCH", "/api/models/roles", { main: MAIN, cheap: CHEAP });
+  };
+
+  private async tell(path: string, data?: object): Promise<void> {
+    const answer = await this.request.post(`${MODELS}/control/${path}`, { ...(data && { data }) });
+    if (!answer.ok())
+      throw new Error(`The fake OpenRouter refused ${path}: ${await answer.text()}`);
+  }
+}

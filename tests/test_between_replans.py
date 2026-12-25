@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.objectives.commands import ChooseForWeek
 from jess.commands.planning.keeping import keep_up
 from jess.commands.planning.moving import MoveBlock
 from jess.commands.series import clock
@@ -20,6 +21,7 @@ from tests.fake_calendar import ME
 from tests.planning_desk import PlanningDesk, at, planning_desk
 
 HOUR = timedelta(hours=1)
+THIS_WEEK = date(2026, 12, 27)
 
 
 @pytest.fixture
@@ -46,8 +48,12 @@ async def test_a_new_task_takes_free_time_once_and_moves_nothing(desk: PlanningD
     await desk.replan()
     before = await desk.blocks()
 
-    await desk.task("Quote", 60)
-    await desk.task("No length yet", None)
+    quote = await desk.task("Quote", 60)
+    await desk.run(ChooseForWeek(item_ids=(quote,), week=date(2026, 12, 21)))
+    await desk.task("No length yet", None, due=THIS_WEEK)
+    # Nothing says it is for this week (D111): they wait for the next replan
+    await desk.task("No date", 60)
+    await desk.task("In a month", 60, due=THIS_WEEK + timedelta(days=30))
     assert await desk.queued() == 1
     assert await desk.keep()
 
@@ -154,7 +160,7 @@ async def test_nothing_is_placed_or_moved_while_a_calendar_cant_be_read(desk: Pl
     before = await desk.blocks()
     start, end, _ = before["Outline"]
     desk.busy("Dentist", start, end)
-    await desk.task("Quote", 60)
+    await desk.task("Quote", 60, due=THIS_WEEK)
     google = desk.desk.copy.jess.google
     google.writes.events.refuses[ME] = (403, {}) if unread == "calendar" else (503, {})
     google.writes.writes.clear()

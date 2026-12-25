@@ -21,11 +21,13 @@ USER_SETTING = "jess.user_id"
 
 # Tables with a `user_id` that commands don't write, so the command layer doesn't record them: its own history and the
 # event log it writes for each change set, the items' update log and the results of updates, of going back and of restore tests (history
-# too, append-only), the time engine's schedule, its runs (`jess.db.time_models`) and the conditions' saved states, the secret inventory and
+# too, append-only), the time engine's schedule, its runs (`jess.db.time_models`), what each did, called and read (`jess.db.run_models`), your chats, whose
+# words go for good with them (`jess.db.chat_models`), and the conditions' saved states, the secret inventory and
 # its uses, which follow the vault (`jess.db.secret_models`), when each account was last read, the copy of its calendars,
 # which follows the provider (`jess.db.calendar_models`), the journal of what Jess writes there (`jess.db.calendar_write_models`), the planner's runs and
 # what it hasn't looked at yet or has already, the provider's models with their prices and what each call cost
-# (`jess.db.model_models`), and what sign-in and
+# (`jess.db.model_models`), what you add until it is sorted, whose recording is gone once its text is there
+# (`jess.db.capture_models`), and what sign-in and
 # idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
 # `user_id` is recorded, as tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
@@ -44,6 +46,12 @@ BOOKKEEPING_TABLES = frozenset(
         "wakes",
         "condition_states",
         "runs",
+        "run_events",
+        "tool_calls",
+        "run_sources",
+        "chats",
+        "messages",
+        "chat_items",
         "secrets",
         "secret_uses",
         "connection_reads",
@@ -54,6 +62,8 @@ BOOKKEEPING_TABLES = frozenset(
         "new_tasks",
         "seen_conflicts",
         "model_prices",
+        "speech_models",
+        "captures",
         "cost_entries",
     }
 )

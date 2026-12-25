@@ -1,6 +1,6 @@
 // One automation, open in the pane (jess-automations.js): its name, kind and space, its buttons by kind, what opens
-// under them, then what it does and its last runs beside its facts. "Change it" by talking, Stop this comes
-// with runs that call a model (M6); the links of Uses to skills and scripts with M12.
+// under them, then what it does and its last runs beside its facts. The links of Uses to skills and scripts come with
+// M12.
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -70,7 +70,18 @@ function ReconnectAccount({ account }: { account: NonNullable<Automation["accoun
 
 function RoutineButtons({ automation, state, writes }: PaneProps) {
   const name = automation.routine ?? "";
-  if (automation.group === "running_now") return <PauseButton state={state} />;
+  const running = automation.runs.find(({ status }) => status === "running");
+  if (automation.group === "running_now")
+    return (
+      <>
+        {running && (
+          <Button action="close" onClick={() => void writes.stop(running.id)}>
+            Stop this
+          </Button>
+        )}
+        <PauseButton state={state} />
+      </>
+    );
   if (automation.account)
     return (
       <>

@@ -47,7 +47,9 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Spike:** import the Hermes Obsidian vault and compare GBrain's answers with expectations **and with a plain Postgres baseline** (full-text plus pgvector, as OpenClaw's ~300-line hybrid search: vector 0.7 / keyword 0.3, diversity re-ranking, recency decay). Keep GBrain unless the baseline is close; dropping it would remove a container and a runtime.
 
 ### 6.3 Speech to text: cloud model role, self-hosted Whisper as an option
-- **Default: a cloud model behind the `speech_to_text` role**, through OpenRouter's transcription endpoint. When you pick your models at onboarding, Jess takes the cheapest one on the live list that transcribes, without a question; Settings changes it (D107). Best quality, costs cents per hour of audio. Multilingual dictation (EN/FR/ES) is part of the role's evals.
+- **Default: a cloud model behind the `speech_to_text` role**, through OpenRouter's transcription endpoint. When you pick your models at onboarding, Jess takes the cheapest one on the live list that transcribes, without a question; Settings changes it (D107). Only models offered with zero data retention count, compared by what a second of sound costs (D115), and each request asks for it. Best quality, costs cents per hour of audio. Multilingual dictation (EN/FR/ES) is part of the role's evals.
+- **Long recordings** are cut on the server in pieces of two minutes at most, each in a silence, so a provider answers in time and no word is lost (D114). The text of each piece is kept as it comes: another try pays for the rest only.
+- **When it can't be done**, the recording is kept, the capture says why, and it is tried again with the backoff of §3.1, then every hour. A recording that can't be read, or in which nothing is said, waits for you.
 - **Option: self-hosted Whisper on the VPS** (faster-whisper): audio never leaves your server, free; slower on long dumps without a GPU.
 - **On the phone itself: not planned.** In a web app it means a large model download, battery drain and smaller, less accurate models; native apps do this much better.
 - Audio is deleted after transcription unless you keep it; costs appear in Activity [features §9].
@@ -57,3 +59,8 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **v1 provider: manual.** Jess prepares the cart and the purchase mandate; you pay. The wallet interface stays as specced [features §19].
 - **Payment spike, when purchases become a priority:** which virtual-card issuer or agent payment program an individual in Spain can actually use. Card-network agent programs (e.g. Mastercard Agent Pay, Visa Intelligent Commerce) are rolling out in Europe but go through certified agent platforms; virtual cards issued to agents exist (e.g. AgentCard on Mastercard) but availability for individuals is unconfirmed.
 - Card numbers live only in the vault and are typed into checkout forms by the doer, never seen by the model. Checkouts prefer the local browser, since with a cloud browser the card passes through the provider.
+
+### 6.5 Speech from text, and live conversation
+- **Reading aloud** (D132) [features §22]: a model role, `text_to_speech`, with the same rules as `speech_to_text` (§6.3): zero data retention, costs in the ledger. Audio is made when you press play, streamed, and not kept. A briefing's audio can be made in advance, as a setting.
+- **Live conversation:** speech to text, the chat's own turn and speech from text, one after the other, so that tools, grants and limits are those of the chat (§1.3). You can interrupt it. A card that needs approval is read out and waits for a tap; a voice never approves.
+- **Spike before it is built:** the delay before Jess answers, on a computer and a phone, and a web app's microphone with the screen locked. A single speech-to-speech model is considered only if the chain is too slow and its tools can go through Jess's harness.

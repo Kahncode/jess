@@ -1,0 +1,46 @@
+// The cards of a chat (features §9b): a question and an approval as the Inbox draws them, so an answer here is the same
+// as there. Several fields are on screen, so no key answers a card here and none is shown.
+
+import { type ReactNode, useState } from "react";
+
+import { InboxCard } from "@/routes/inbox/card";
+import type { Card } from "@/routes/inbox/data";
+import { Refused } from "@/routes/inbox/parts";
+import { useAnswerCard } from "@/routes/inbox/use-answer-card";
+import { useAnswers } from "@/shell/answers-context";
+import { KeysContext } from "@/shell/shortcut-registry";
+
+const NO_KEYS = {};
+const always = () => true;
+
+/** A card to answer here; gone once it is, and back with the reason when the answer is refused. */
+export function ChatCard({ card, back, foot }: { card: Card; back: string; foot?: ReactNode }) {
+  const answerCard = useAnswerCard(back);
+  const { queued, refused } = useAnswers();
+  const [answered, setAnswered] = useState(false);
+  const refusal = refused[card.id];
+  const waits = queued.some(({ decisionId }) => decisionId === card.id);
+  if ((answered || waits) && !refusal) return null;
+  return (
+    <KeysContext value={NO_KEYS}>
+      <div className="grid gap-2">
+        {refusal && <Refused because={refusal.because} />}
+        <InboxCard
+          key={card.version}
+          card={card}
+          soon={false}
+          armed={always}
+          onAnswer={(value, label) => {
+            answerCard(card, value, label, () => {
+              setAnswered(false);
+            });
+          }}
+          onDone={() => {
+            setAnswered(true);
+          }}
+        />
+        {foot && <p className="small muted">{foot}</p>}
+      </div>
+    </KeysContext>
+  );
+}

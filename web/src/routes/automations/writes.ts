@@ -1,4 +1,4 @@
-// Every change Automations makes: run now (or try it once), skip or move the next one, pause and resume one, remove a
+// Every change Automations makes: stop the one running, run now (or try it once), skip or move the next one, pause and resume one, remove a
 // reminder, pause and resume a space. Each goes through the undo line with Jess's summary and Undo; a try changes
 // nothing of yours, so its line has no Undo. A refusal says why on the line. The list follows the live stream, and
 // this tab refetches at once.
@@ -6,7 +6,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { api } from "@/api/client";
+import { api, send as sendIt } from "@/api/client";
 import { type Call, useSay, useWrite, type Written } from "@/shell/undo-context";
 import type { Automation } from "./data";
 import { refusal } from "./words";
@@ -111,7 +111,19 @@ export function useAutomationWrites() {
       for (const key of ["automations", "spaces"])
         void queryClient.invalidateQueries({ queryKey: [key] });
     };
-    return { ...routineWrites(send), ...holdWrites(send), ...spaceWrites(send) };
+    const stop = async (runId: string) => {
+      const params = { path: { run_id: runId } };
+      try {
+        const { status } = await sendIt((init) =>
+          api.POST("/api/runs/{run_id}/stop", { params, ...init }),
+        );
+        say(status === "stopped" ? "Stopped" : "It had ended already");
+      } catch (error) {
+        say(refusal(error));
+      }
+      void queryClient.invalidateQueries({ queryKey: ["automations"] });
+    };
+    return { stop, ...routineWrites(send), ...holdWrites(send), ...spaceWrites(send) };
   }, [write, say, queryClient]);
 }
 

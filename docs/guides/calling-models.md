@@ -5,14 +5,17 @@ Part of the [backend conventions](backend.md). How prices, the ledger and the li
 Every call goes through `jess.ai.client.ModelCalls`, which gives Pydantic AI a model for a role and a purpose:
 
 ```python
-calls = ModelCalls(database, secrets)
+calls = ModelCalls(database, held.client)
 model = await calls.model(user_id, Purpose(Role.CLASSIFIER, item_id=item_id, run_id=run_id))
-answer = await Agent(model, output_type=Sorted).run(text)
+answer = await structured(model, prompt("sort", "Jess"), text, Sorted)
 ```
 
+- **One typed answer** is `structured` (`jess/agents/structured.py`): one that doesn't fit its type, or your own check (`problem`), is asked again once, then it is an `InvalidOutputError`. An agent with tools goes through [the loop](agent-runs.md).
 - **Never build a model another way:** the transport under it (`jess/ai/transport.py`) is what reserves each request in the ledger before it leaves, sends it through `secrets`, and settles it. No model's name is in the code: a job names its `Role`.
 - **The purpose** says what the cost is charged to. An item gives its space and its projects; a routine's call names the routine, or its limit doesn't hold it.
-- **Background or typed (D99):** a call is a background run's, and refused at a limit (`OverLimitError`), unless it is given a `TypedTurn` (`jess/ai/typed.py`). import-linter lets only the client import that module: the path of the chat turn is the one to add to its contract, and nothing else ever is.
+- **A run's calls** go through its `held.client` ([runs](agent-runs.md)), whose lease `secrets` checks before it sends one. A call of a stopped run raises `RunStoppedError` and costs nothing: let it through. Outside a run, give the process's own client.
+- **Background or typed (D99):** a call is a background run's, and refused at a limit (`OverLimitError`), unless it is given a `TypedTurn` (`jess/ai/typed.py`). import-linter lets only the client, `jess/ai/speech.py`, the chat's turn (`jess/chat/turn.py`) and the transcription of your recordings (`jess/commands/captures/transcribing.py`) import that module, and nothing else ever is added.
+- **Speech** goes through `SpeechCalls` (`jess/ai/speech.py`) instead, one short piece of sound at a time, paid from the same ledger and with the same failures. Only the captures' job calls it ([as built](../as-built/captures.md)).
 - **Failures** are `ModelCallError`s, one class for each way to fail (`jess/ai/failures.py`); `again` says whether the same call may work later. Nothing is retried below the caller.
 - **No transaction stays open around a call:** it opens its own short ones, so use a `long_job`. Give an agent its own `max_tokens` when it writes little: it bounds what is reserved.
 - **Tests** use `model_desk` (`tests/model_desk.py`): the real `secrets` over HTTP, with the fake OpenRouter of `tests/fake_openrouter.py` beyond it.

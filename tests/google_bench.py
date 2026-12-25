@@ -12,7 +12,7 @@ from jess_secrets.broker import Broker
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.vault import Vault
-from shared.secrets_contract import ForwardRequest
+from shared.forward_contract import ForwardRequest
 from shared.sign_in_contract import (
     AccountRef,
     FinishSignIn,

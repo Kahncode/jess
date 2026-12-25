@@ -4,7 +4,7 @@ import { Segmented } from "@/components/segmented";
 import { Section } from "@/gallery/frame";
 import { Moments } from "@/gallery/moments";
 import { Approvals, Around, Buttons, Fields, Guides, Questions } from "@/gallery/parts-decide";
-import { Frames, Lists, Reading, States, Stops } from "@/gallery/parts-other";
+import { Finals, Frames, Lists, Reading, States } from "@/gallery/parts-other";
 import { YourDay } from "@/gallery/today";
 import { Colors, Contrast, Type } from "@/gallery/tokens";
 import { Windows } from "@/gallery/windows";
@@ -119,7 +119,7 @@ function Components() {
           <Buttons />
           <Fields />
           <Guides />
-          <Stops />
+          <Finals />
         </Cards>
       </Section>
       <Section title="Frames">

@@ -11,20 +11,20 @@ from uuid import UUID
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.items.common import Body, ItemView, get_item, new_revision, quoted, view
+from jess.commands.items.common import Body, ItemView, QuotesItemError, get_item, new_revision, quoted, view
 from jess.commands.items.create import example_item
-from jess.commands.layer import Command, CommandError, Done
+from jess.commands.layer import Command, Done
 from jess.db.models import Item
 
 
-class BodyChangedError(CommandError):
+class BodyChangedError(QuotesItemError):
     """The body changed since the save started: nothing was saved. Both versions come back."""
 
     code = "body_changed"
 
-    def __init__(self, yours: str, current: str, current_revision_id: UUID | None) -> None:
-        super().__init__("The notes changed while you were writing: yours aren't saved")
-        self.yours, self.current, self.current_revision_id = yours, current, current_revision_id
+    def __init__(self, item: Item, yours: str) -> None:
+        super().__init__(item, "The notes changed while you were writing: yours aren't saved")
+        self.yours, self.current, self.current_revision_id = yours, item.body, item.body_revision_id
 
     def details(self) -> dict[str, Any]:
         current_id = None if self.current_revision_id is None else str(self.current_revision_id)
@@ -43,7 +43,7 @@ class SaveBody(Command[ItemView]):
         # Locked: of two saves from the same revision, the second finds it is no longer current
         item = await get_item(session, self.item_id, lock=True)
         if item.body_revision_id != self.base_revision_id:
-            raise BodyChangedError(self.body, item.body, item.body_revision_id)
+            raise BodyChangedError(item, self.body)
         if self.body != item.body:
             revision_id = await new_revision(session, item.id, self.body)
             await session.execute(

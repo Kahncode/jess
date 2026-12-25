@@ -12,6 +12,8 @@ export interface FoundLine extends Finding {
   ok: boolean;
   /** Signing in again fixes it. */
   again: boolean;
+  /** The guide's step that fixes it; null when it works, or nothing there would. */
+  step: number | null;
 }
 
 const CHECKS: readonly GoogleCheck[] = ["calendars", "jessCalendar", "travel", "contacts"];
@@ -52,11 +54,11 @@ export function linesOf(
   const line = (id: GoogleCheck, problem: CheckFound): FoundLine => {
     if (problem === "unknown") {
       const note = "Google didn't answer as it should. Test again in a few minutes.";
-      return { id, ok: false, again: false, text: UNKNOWN[id], note };
+      return { id, ok: false, again: false, step: null, text: UNKNOWN[id], note };
     }
     if (problem !== null) {
-      const { text, note, again = false } = test.problems[problem];
-      return { id, ok: false, again, text, note };
+      const { text, note, step, again = false } = test.problems[problem];
+      return { id, ok: false, again, step, text, note };
     }
     const passed = test.checks[id];
     const said =
@@ -65,7 +67,7 @@ export function linesOf(
         : id === "jessCalendar"
           ? jessCalendarFinding(jessCalendar, passed)
           : passed;
-    return { id, ok: true, again: false, ...said };
+    return { id, ok: true, again: false, step: null, ...said };
   };
   const lines = CHECKS.flatMap((id) => {
     const problem = found[id];

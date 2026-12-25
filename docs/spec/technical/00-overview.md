@@ -28,7 +28,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | **Preset** | A named combination of facets (task, project, goal, objective, routine, follow-up). It only changes how the UI shows the item; behaviour follows the facets |
 | **Space** | A tag that separates accounts and rules, typically Work and Personal. Not a wall: Jess sees everything across spaces |
 | **Label** | A life area (home, couple, health…) on an item |
-| **Candidate** | An item Jess proposed (e.g. from an email) that you haven't confirmed yet; no slot or priority |
+| **Candidate** | An item Jess proposed (e.g. from an email) that you haven't confirmed yet, or a line you added that isn't sorted yet; no slot, and no priority but the one you typed |
 | **Block** | One planned slot of time for an item on the calendar. An item can have several |
 | **Window** | A named range of your time (business hours, deep-work mornings) where certain items may be placed |
 | **Wake** | The next time something needs attention (a routine, a follow-up check, a joint session) |
@@ -38,7 +38,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | **Time off** | A period out of office, with its own rules that you describe in your own words |
 | **Run** | One model call or agent job, with its own tool grants and network policy |
 | **Reader / researcher / doer** | Kinds of run: reads untrusted content without effects or network / browses the web without private data / performs one approved action |
-| **Taint** | A mark on a run or item that touched outside content; tainted runs can only propose |
+| **Taint** | A mark on a run or item that touched outside content; a tainted run reaches someone unseen only if you allowed them by name (§1.3) |
 | **Provenance** | The record of which items, notes, threads and files went into a piece of content; used by the confidentiality check |
 | **Source** | One piece of outside material Jess ingested (a meeting transcript, an email thread, a document), recorded with where it came from; linked or copied, never part of the brain |
 | **Segment** | One topic within a source, with its span; items and brain pages link to segments |

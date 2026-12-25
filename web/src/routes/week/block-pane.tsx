@@ -16,6 +16,7 @@ import { Field } from "@/routes/projects/page/panels";
 import { useFinish } from "@/routes/projects/use-finish";
 import { canHappenQuery } from "@/routes/projects/when/data";
 import { length } from "@/routes/projects/words";
+import { useItemOnScreen } from "@/shell/chats-context";
 import { useFormat } from "@/shell/format";
 import { useShortcut } from "@/shell/shortcut-registry";
 import type { Clash, Entry } from "./arrange";
@@ -198,6 +199,7 @@ export function BlockPane({ entry, clash, now, quiet, phone, moving }: BlockPane
   const { data: item, isError, refetch } = useQuery(itemQuery(block.item_id));
   const { data: place } = useQuery(placeQuery(block.id));
   const finish = useFinish();
+  useItemOnScreen(block.item_id);
   const minutes = minutesOf(block);
   const { refused } = moving;
   return (

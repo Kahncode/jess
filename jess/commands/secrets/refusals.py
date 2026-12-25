@@ -6,6 +6,8 @@ from typing import Any
 import httpx2
 
 from jess.commands.layer import CommandError, NotFoundError
+from jess.db.fencing import RunStoppedError
+from shared.forward_contract import RUN_REVOKED
 from shared.heartbeat_contract import HeartbeatTest
 from shared.maps_contract import MapsKeyTest
 from shared.secrets_contract import BucketTest
@@ -177,8 +179,8 @@ _ERRORS: dict[str, type[CommandError]] = {
 }
 
 
-def refusal(response: httpx2.Response) -> CommandError:
-    """What `secrets` refused with, from its answer, already read."""
+def refusal(response: httpx2.Response) -> CommandError | RunStoppedError:
+    """What `secrets` refused with, from its answer, already read. One it doesn't explain: the vault doesn't answer."""
     if (code := _code(response)) == BucketRefusedError.code:
         return BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
     if code == HeartbeatRefusedError.code:
@@ -188,6 +190,8 @@ def refusal(response: httpx2.Response) -> CommandError:
     if code == SignInFailedError.code:
         failed = response.json()
         return SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
+    if code == RUN_REVOKED:
+        return RunStoppedError()
     return _ERRORS.get(code, SecretsUnavailableError)()
 
 

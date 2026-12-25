@@ -13,7 +13,7 @@ import httpx2
 from jess_secrets.errors import RefusedAddressError
 from jess_secrets.google.writes import MAIN, WriteRules, write_of
 from shared.calendar_contract import JESS_PROPERTY
-from shared.secrets_contract import ForwardResponse
+from shared.forward_contract import ForwardResponse
 
 _USER = UUID("00000000-0000-4000-8000-000000000001")
 _API = "https://www.googleapis.com/calendar/v3"

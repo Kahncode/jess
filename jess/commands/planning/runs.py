@@ -64,11 +64,14 @@ class PlanningNowError(CommandError):
         super().__init__("I'm planning already: try again in a moment")
 
 
-# Its job is queued, or a worker that is still there has it (`jess.commands.runs.starting`)
-_LIVE = """EXISTS (
+# Its job is queued, or a worker that is still there has it (`jess.commands.runs.starting`), or the agent run that carries
+# it out holds its lease
+_LIVE = """(EXISTS (
+    SELECT 1 FROM runs r WHERE r.id = plan_runs.asked_by_run_id AND r.status = 'running' AND r.lease_expires_at > clock_timestamp()
+) OR EXISTS (
     SELECT 1 FROM procrastinate_jobs j
     WHERE j.id = plan_runs.job_id AND (j.status = 'todo' OR (j.status = 'doing' AND j.worker_id IS NOT NULL))
-)"""
+))"""
 _INTERRUPTED = text(
     f"UPDATE plan_runs SET status = 'interrupted', finished_at = now() WHERE status = 'running' AND NOT {_LIVE}"  # noqa: S608 - a constant
 )

@@ -203,9 +203,15 @@ def serve(settings: SecretsSettings) -> int:
             log.warning(
                 "Google is a fake one: this is the end-to-end tests' stack", address=str(settings.google.address)
             )
+        if settings.openrouter is not None:
+            log.warning(
+                "OpenRouter is a fake one: this is the end-to-end tests' stack",
+                address=str(settings.openrouter.address),
+            )
         rp = settings.web.relying_party()
+        fakes = {"google": settings.google, "openrouter": settings.openrouter}
         uvicorn.run(
-            create_app(vault, token, settings.vault.backups, rp=rp, google=settings.google),
+            create_app(vault, token, settings.vault.backups, rp=rp, **fakes),
             host=service.host,
             port=service.port,
             loop=UVICORN_LOOP,

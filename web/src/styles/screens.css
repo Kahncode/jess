@@ -21,7 +21,7 @@
 /* The month's model spend, always in sight (shell.css, .d-spend): amber once the limit is reached */
 .spend { display: grid; gap: 3px; min-width: 76px; flex: none; color: var(--ink-muted); text-decoration: none; }
 .header .top > .spend { margin-left: auto; }
-.header .top > .field + .spend { margin-left: 0; }
+.header .top > :is(.field, .jess-bar) + .spend { margin-left: 0; }
 .spend .meter { height: 5px; }
 .spend[data-level="reached"] { color: var(--ink); }
 :is(.spend, .budget)[data-level="reached"] .meter i { background: var(--status-soon); }

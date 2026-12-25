@@ -21,14 +21,14 @@
   const plan = rows => `<section class="d-sec" data-from="jess"><h3>Changed tasks</h3>${facts(rows)}</section>`;
 
   const TALK = {
-    Question: { makes: 'The task',
+    Question: { makes: 'About',
       html: me('Book me a dentist slot next week or so.') + says(`<p>Two times are held for you.</p>${work('read the dentist\'s message<br>checked your week<br>6 seconds · $0.01')}`) + question({ q: 'Which time for the dentist?', why: 'Thursday needs no travel: you work from home.', options: [['Thursday <span class="num">17/12, 16:30</span>', 'Suggested'], 'Tuesday <span class="num">29/12, 09:00</span>'], by: 'Also in your Inbox. Or just type: I read that instead.' }),
       panel: task('Go to the dentist', [['Space', 'Personal'], ['When', 'Not planned yet']]) },
-    Replying: { makes: 'The week',
+    Replying: { makes: 'The changes',
       html: me('A client call landed Thursday at 10. Replan around it.') + says(`<p>Done for the morning: the pricing page moves to Thursday 14:00.</p><p class="muted">Looking at Friday</p>`),
       busy: true, queued: 'And keep Friday afternoon free.',
-      panel: plan([['Pricing page', 'Thu 11:00 to Thu 14:00'], ['Northwind notes', 'Staying']]) },
-    Approval: { makes: 'The email',
+      panel: plan([['Pricing page', 'Thu 11:00 to Thu 14:00']]) },
+    Approval: { makes: 'For your yes',
       html: me('Send Contoso the new quote, and mention the discount we gave last time.') + says(`<p>The quote is ready. Check one thing first: the only discount in your notes was for Northwind, not Contoso.</p>${work('read quote-march-v2.pdf<br>searched your notes for "discount": 1 result, Northwind<br>drafted the email<br>14 seconds · $0.02')}`),
       panel: mailCard(quoteWarning) + task('Send Contoso the quote', [['Project', 'Contoso quote'], ['Due', 'Tue 22/12']]) },
     Working: { makes: 'The comparison',
@@ -37,25 +37,25 @@
     'Reported back': { makes: 'The trains',
       html: me('Which trains work for ski week, there on the 3rd and back on the 10th?') + says(`<p class="small muted">Worked in the background for 4 minutes</p><p>Take the 08:10 going out. It is the only one with no change. For the way back, the 16:30 leaves time for a last morning.</p>${work('checked 2 train sites<br>compared 11 trains with your calendar<br>4 minutes · $0.06')}<p>Want me to prepare the booking?</p>`),
       panel: `<section class="d-sec" data-from="jess"><h3>Going out, Wed 03/02</h3>${table(['Train', 'Changes', 'Price'], [['<b>08:10 to 13:05</b>', '0', '€42'], ['09:40 to 15:50', '1', '€36'], ['12:10 to 18:20', '2', '€31']])}</section><section class="d-sec" data-from="jess"><h3>Coming back, Wed 10/02</h3>${table(['Train', 'Changes', 'Price'], [['<b>16:30 to 21:20</b>', '0', '€38'], ['10:05 to 15:10', '0', '€44']])}</section><div><button class="btn">Prepare the booking</button></div>${task('Book the trains', [['Project', 'Ski week'], ['When', 'Today 16:00, 10 min']])}` },
-    Stopped: { makes: 'The draft',
+    Stopped: { makes: 'About',
       html: me('Ask the ski hotel if we can check in at noon.') + says(`<p>I wrote a short email and asked for your yes.</p><p class="row small muted">${icon('close')}You said no to sending it, 09:48</p><p>Stopped because you declined the email. The draft is saved. I won't ask again unless you bring it up.</p>`),
       panel: quote('Draft to the ski hotel, not sent', 'Hello, could we check in at noon on 03/02? Our train arrives early.') + task('Arrive early at the hotel', [['Project', 'Ski week'], ['When', 'Not planned yet']]) },
-    'Over the cap': { makes: 'The week',
+    'Over the cap': { makes: 'The changes',
       html: me('Keep Friday afternoon free.') + says("<p>Done. Two tasks moved to Monday.</p><button class=\"d-quiet small\">" + icon('undo') + 'Undo</button>') + card("You're over this month's $20", 'I still answer what you type. What I do by myself has stopped until 01/01.', ['Raise to $30', 'Choose another amount']),
       panel: plan([['Slides, first pass', 'Fri 14:00 to Mon 09:00'], ['Order the handouts', 'Fri 16:00 to Mon 10:30']]) },
-    'Key caught': { makes: 'The task',
+    'Key caught': { makes: 'About',
       html: me('Here is the search key: <span class="muted">[key removed]</span>') + card('That looks like a key', 'I removed it before any model saw it.', ['Save the key to the vault', 'Discard the key']) + me('The order number is 8f3kQz71LmXv09aPtR') + card('Is this a key?', 'It looks random. I have not sent it yet.', ['Send anyway', 'Edit the message']),
       panel: task('Set up web search', [['Project', 'Jess'], ['When', 'Today']]) },
   };
   const chatRow = (c, on) => `<button class="d-chat" data-open="${c.state || ''}" aria-current="${Boolean(c.state) && c.state === on}">${c.word ? `<span class="dot ${c.dot}"></span>` : '<span></span>'}<span class="d-text"><b>${c.title}</b>${c.word ? `<span class="small">${c.word}</span>` : ''}<span class="small muted d-clip">${c.gist}</span></span><span class="small muted num">${c.right}</span></button>`;
   const list = on => `<div class="row"><h1 class="grow">Chats</h1><button class="btn sm">${icon('plus')}New chat</button></div><div data-from="jess">${LIST.map(c => chatRow(c, on)).join('')}</div><div><div class="label">Earlier</div>${OLDER.map(([title, gist, right]) => chatRow({ title, gist, right }, on)).join('')}</div>`;
   const title = state => LIST.find(c => c.state === state).title;
-  const start = '<div class="d-empty" style="align-content:center;height:100%"><h2>What do you need?</h2><p class="muted">Pick a chat, or start one. Long work carries on when you close it.</p></div>';
+  const start = '<div class="d-empty" style="align-content:center;height:100%"><h2>What do you need?</h2><p class="muted">Pick a chat, or start one. A reply carries on when you close it.</p></div>';
   const queuedLine = talk => (talk.queued ? `<div class="d-queued row small"><span class="grow">${talk.queued}<br><span class="muted">Jess reads this after the current step</span></span><button class="d-quiet">${icon('close')}Remove</button></div>` : '');
   /* One button: Send, or Stop while Jess replies and nothing is typed. */
   const sendOrStop = talk => (talk && talk.busy ? '<button class="d-send" aria-label="Stop" title="Stop"><i></i></button>' : `<button class="d-send" aria-label="Send" title="Send">${icon('plane')}</button>`);
   /* A message sent while Jess replies waits here. The model is this chat's own. */
-  const composer = talk => `<div class="d-composer">${talk ? queuedLine(talk) : ''}<div class="field"><input aria-label="Reply" placeholder="${talk ? 'Reply' : 'Ask Jess'}">${icon('mic')}${sendOrStop(talk)}</div>${talk ? '<div class="d-under row small muted"><label>Model <select aria-label="Model for this chat" data-from="setup"><option>Cedar Large · $4 read, $20 written, per million words</option><option>Cedar Small · $0.30 read, $1.40 written, per million words</option><option>Another from the list</option></select></label><span class="grow"></span><span class="num">$0.04</span></div>' : ''}</div>`;
+  const composer = talk => `<div class="d-composer">${talk ? queuedLine(talk) : ''}<div class="field"><input aria-label="Reply" placeholder="${talk ? 'Reply' : 'Ask Jess'}">${icon('mic')}${sendOrStop(talk)}</div>${talk ? '<div class="d-under row small muted"><label>Model <select aria-label="Model for this chat" data-from="setup"><option>Cedar Large · about $4 read, $20 written, per million words</option><option>Cedar Small · about $0.30 read, $1.40 written, per million words</option><option>Another from the list</option></select></label><span class="grow"></span><span class="num">$0.04</span></div>' : ''}</div>`;
   const head = state => `<div class="row"><h2 class="grow">${title(state)}</h2><button class="d-quiet small">${icon('trash')}Delete chat</button></div>`;
 
   function desktop(state) {

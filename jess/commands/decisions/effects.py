@@ -72,6 +72,14 @@ async def close(session: AsyncSession, row: Decision, state: DecisionState, answ
     await session.refresh(row)
 
 
+async def leave_for_later(session: AsyncSession, row: Decision) -> None:
+    """Open still, with no time to decide by. One left already stays as it is."""
+    if row.decide_by is not None:
+        later = update(Decision).where(Decision.id == row.id).values(decide_by=None, version=Decision.version + 1)
+        await session.execute(later)
+        await session.refresh(row)
+
+
 async def expire(session: AsyncSession, row: Decision, now: datetime) -> None:
     """Mark a card past its expiry as expired: an approval or confirmation counts as no, and runs what no runs."""
     answer = expiry_answer(Template(row.template))

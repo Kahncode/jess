@@ -1,9 +1,10 @@
-// What every journey starts from: a Jess just installed, a fake Google just started, a browser with a passkey device.
+// What every journey starts from: a Jess just installed, a fake Google and a fake OpenRouter just started, a browser with a passkey device.
 // `page` is that browser before anything is set up; `jess` is one signed in, with the onboarding behind it.
 
 import { test as base, expect, type Page } from "@playwright/test";
 
 import { Google } from "./google";
+import { Models } from "./models";
 import { emptyJess, setupCode } from "./stack";
 
 /** Every step of this release's onboarding (web/src/routes/setup/steps.ts). */
@@ -84,6 +85,8 @@ export async function openWeek(jess: Page): Promise<void> {
 
 interface Journey {
   google: Google;
+  /** The fake OpenRouter: what the models say next. */
+  models: Models;
   /** Signed in, with the spaces Work and Personal, on Today. */
   jess: Page;
   /** The onboarding's steps you met: a step left out is one a newer release added since. */
@@ -101,6 +104,17 @@ export const test = base.extend<Journey>({
       const google = new Google(request);
       await google.reset();
       await provide(google);
+      await request.dispose();
+    },
+    { auto: true },
+  ],
+
+  models: [
+    async ({ playwright }, provide) => {
+      const request = await playwright.request.newContext();
+      const models = new Models(request);
+      await models.reset();
+      await provide(models);
       await request.dispose();
     },
     { auto: true },

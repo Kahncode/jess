@@ -1,0 +1,141 @@
+"""
+Compacting a long chat (tech §4.5, D98): its start is distilled into the items it is about, then left out.
+
+A typed answer says what to note on which item, which tasks to add, and a summary. The notes, the tasks and the summary
+are one transaction, so nothing leaves the context before what it said is kept. When that fails, the chat goes on whole.
+"""
+
+import json
+from collections.abc import Sequence
+from datetime import date
+from typing import Annotated, Any
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic_ai.messages import ModelMessage, ModelRequest, TextPart, ToolCallPart, ToolReturnPart, UserPromptPart
+from pydantic_ai.models import Model
+from sqlalchemy import select, union, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.agents.history import restored
+from jess.agents.prompts import prompt
+from jess.agents.structured import structured
+from jess.chat.store import link_items, touch
+from jess.commands.captures.matching import same_title
+from jess.commands.items.create import CreateItem
+from jess.commands.items.log import EntryKind, write_to_log
+from jess.commands.keys import find_keys, without_keys
+from jess.commands.layer import Actor, execute
+from jess.commands.runs.leases import HeldRun
+from jess.commands.spaces import list_spaces
+from jess.db.chat_models import Chat, ChatItem, Message
+from jess.db.item_models import Item
+from jess.db.run_models import RunSource
+from jess.db.time_models import Run
+
+# A chat is compacted once what was said takes half the model's context, at three bytes a token, or this many bytes
+_MOST_BYTES, _BYTES_A_TOKEN = 300_000, 3
+_RESULT_LENGTH = 2_000
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4_000)]
+
+
+class ItemNote(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_id: UUID
+    note: Text
+
+
+class TaskSaid(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    space_id: UUID
+    due: date | None = None
+
+
+class Distilled(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    notes: Annotated[list[ItemNote], Field(max_length=30)] = []
+    tasks: Annotated[list[TaskSaid], Field(max_length=30)] = []
+    summary: Text
+
+
+def to_leave_out(rows: Sequence[tuple[UUID, list[Any]]], context_tokens: int | None) -> list[tuple[UUID, list[Any]]]:
+    """
+    The turns to compact: none while the chat is short, else all but the last that take a quarter of the room.
+
+    `context_tokens`: None when the model's isn't known, as one no longer listed.
+    """
+    room = _MOST_BYTES if context_tokens is None else min(_MOST_BYTES, context_tokens * _BYTES_A_TOKEN // 2)
+    sizes = [len(json.dumps(steps).encode()) for _, steps in rows]
+    if sum(sizes) <= room:
+        return []
+    kept = 0
+    for number in range(len(rows) - 1, -1, -1):
+        kept += sizes[number]
+        if kept > room // 4:
+            return list(rows[: number + 1])
+    return []
+
+
+async def turns_said(session: AsyncSession, chat_id: UUID) -> list[tuple[UUID, list[Any]]]:
+    query = select(Message.id, Message.steps).where(Message.chat_id == chat_id, Message.steps.is_not(None))
+    return [(row.id, row.steps or []) for row in (await session.execute(query.order_by(Message.id))).all()]
+
+
+async def compact(held: HeldRun, model: Model, chat: Chat, left_out: list[tuple[UUID, list[Any]]], name: str) -> None:
+    """Distill these turns, save what they said, then leave them out. The stable part is made anew."""
+    async with held.work().transaction() as session:
+        items = {row.id: row.title for row in (await session.execute(_touched(chat.id))).all()}
+        spaces = {space.id: space.name for space in await list_spaces(session)}
+
+    def problem(answer: Distilled) -> str | None:
+        unknown = [each.item_id for each in answer.notes if each.item_id not in items]
+        unknown += [each.space_id for each in answer.tasks if each.space_id not in spaces]
+        return f"These ids aren't among those given: {', '.join(map(str, unknown))}" if unknown else None
+
+    before = f"Said before, in short:\n{chat.summary}\n\n" if chat.summary else ""
+    known = "".join(f"- {key}: {value}\n" for key, value in items.items()) or "None\n"
+    where = "".join(f"- {key}: {value}\n" for key, value in spaces.items())
+    said = "\n".join(_transcript(message) for _, steps in left_out for message in restored(steps))
+    text = f"{before}Items:\n{known}\nSpaces:\n{where}\nMessages:\n{said}"
+    distilled = await structured(model, prompt("distill", name), text, Distilled, problem)
+    async with held.work(frozenset({CreateItem.command})).transaction() as session:
+        tainted = (await session.execute(select(Run.tainted).where(Run.id == held.id))).scalar_one()
+        for note in distilled.notes:
+            await write_to_log(session, note.item_id, EntryKind.NOTE, _clean(note.note), actor=Actor.JESS)
+        for task in distilled.tasks:
+            if await same_title(session, _clean(task.title)) is not None:
+                continue
+            new = CreateItem(title=_clean(task.title), space_id=task.space_id, due=task.due, tainted=tainted)
+            await link_items(session, chat.id, {(await execute(session, new, actor=Actor.JESS)).value.id})
+        gone = [message_id for message_id, _ in left_out]
+        await session.execute(update(Message).where(Message.id.in_(gone)).values(steps=None))
+        await touch(session, chat.id, summary=_clean(distilled.summary), stable=None)
+
+
+def _touched(chat_id: UUID) -> Any:  # noqa: ANN401 - a select
+    """The items the chat is linked to, and those its turns read."""
+    linked = select(ChatItem.item_id).where(ChatItem.chat_id == chat_id)
+    read = select(RunSource.item_id).join(Run, Run.id == RunSource.run_id)
+    read = read.where(Run.chat_id == chat_id, RunSource.item_id.is_not(None))
+    return select(Item.id, Item.title).where(Item.id.in_(union(linked, read))).order_by(Item.id)
+
+
+def _clean(text: str) -> str:
+    return without_keys(text, find_keys(text))
+
+
+def _transcript(message: ModelMessage) -> str:
+    who = "User" if isinstance(message, ModelRequest) else "You"
+    lines = []
+    for part in message.parts:
+        if isinstance(part, UserPromptPart):
+            said = part.content if isinstance(part.content, str) else "\n".join(map(str, part.content))
+            lines.append(f"{who}: {said}")
+        elif isinstance(part, TextPart):
+            lines.append(f"{who}: {part.content}")
+        elif isinstance(part, ToolCallPart):
+            lines.append(f"Tool {part.tool_name}: {part.args_as_json_str()}")
+        elif isinstance(part, ToolReturnPart):
+            lines.append(f"Result of {part.tool_name}: {part.model_response_str()[:_RESULT_LENGTH]}")
+    return "\n".join(lines)

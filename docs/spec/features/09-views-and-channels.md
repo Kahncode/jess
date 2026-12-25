@@ -22,7 +22,9 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - **Doors in, not homes:**
   - Email: Jess reads your mailbox directly; an optional "Jess" label turns a thread into a task. An own address for Jess stays optional.
   - Slack, several workspaces, each bound to a space (DMs and threads map to chats, decision cards as Slack messages; Jess only posts where you asked). Slack DM can also be an extra notification channel.
-  - Discord as a stretch goal, not built at first. No unofficial WhatsApp clients.
+  - Discord as a stretch goal, not built at first.
+  - WhatsApp and LinkedIn messages (D131), through the connection you choose: a bridge on your own server for WhatsApp, or Unipile for both. Jess reads them as it reads mail, and a reply it wrote is a card with Send. Connecting says plainly what you risk: the bridge is unofficial and WhatsApp may restrict the account; Unipile is a third party that sees the messages. Without a connection, a message is still prepared for you to send (§13).
+- **Jess speaks** (D132): any reply or briefing can be read aloud, and you can hold a spoken conversation, hands-free. What needs approval still needs a tap.
 
 ## 23. Themes
 

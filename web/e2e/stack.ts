@@ -10,6 +10,7 @@ function told(name: string): string {
 
 export const ADDRESS = told("JESS_E2E_ADDRESS");
 export const GOOGLE = told("JESS_E2E_GOOGLE");
+export const MODELS = told("JESS_E2E_MODELS");
 const [DOCKER = "docker", ...COMPOSE] = JSON.parse(told("JESS_E2E_COMPOSE")) as string[];
 
 /** Run a command in a service's container. Returns what it printed. */

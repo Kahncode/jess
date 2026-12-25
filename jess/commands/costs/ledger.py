@@ -20,6 +20,7 @@ from jess.commands.decisions.views import database_now
 from jess.commands.items.common import get_item
 from jess.commands.items.projects import projects_above
 from jess.commands.models.roles import Role
+from jess.commands.runs.leases import add_cost
 from jess.db.model_models import CostEntry
 from jess.db.user import require_user
 
@@ -106,11 +107,24 @@ async def settle(session: AsyncSession, entry_id: UUID, used: Used) -> None:
     )
     if (entry := (await session.execute(settled)).scalar_one_or_none()) is None or used.cost == 0:
         return
+    if entry.run_id is not None:
+        # Also of a run that was stopped meanwhile: it is billed all the same
+        await add_cost(session, entry.run_id, entry.cost or NOTHING.cost)
     charged = Purpose(Role(entry.role), entry.space_id, entry.project_id, entry.item_id, entry.routine)
     projects = [project_id for project_id, _ in await projects_above(session, entry.project_id)]
     since = await month_start(session)
     for limit in await _limits_on(session, charged, projects):
         await warn(session, limit, since)
+
+
+async def limit_reached(session: AsyncSession, purpose: Purpose) -> tuple[Limit, Decimal] | None:
+    """The first limit the purpose's calls count against that is used up, and what is used of it."""
+    purpose, projects = await _charged_to(session, purpose)
+    since = await month_start(session)
+    for limit in await _limits_on(session, purpose, projects):
+        if (used := await used_since(session, limit.target, since, settled=True)) >= limit.amount:
+            return limit, used
+    return None
 
 
 async def _charged_to(session: AsyncSession, purpose: Purpose) -> tuple[Purpose, list[UUID]]:

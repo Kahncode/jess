@@ -112,6 +112,7 @@ class ClosePlanCards(Command[int]):
     """Close the cards whose matter is no more. Its value: how many."""
 
     command = "plan.close_cards"
+    apart = True
     matters: tuple[str, ...]
 
     async def apply(self, session: AsyncSession) -> Done[int]:

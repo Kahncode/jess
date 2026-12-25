@@ -24,7 +24,7 @@ from jess.commands.costs.limits import (
 from jess.commands.items.common import Preset, get_item, subtree
 from jess.commands.money import Dollars
 from jess.commands.runs.cards import home_zone
-from jess.db.model_models import CostEntry, ModelPrice
+from jess.db.model_models import CostEntry, ModelPrice, SpeechModel
 from jess.db.models import Item, Space
 
 
@@ -135,7 +135,8 @@ async def read_breakdown(session: AsyncSession, month: date | None = None) -> Br
     models = await _lines(session, within, literal("model"), CostEntry.model)
     projects = await _named(session, select(Item.id, Item.title).where(Item.id.in_(_ids(uses, "project"))))
     names = await _named(session, select(Space.id, Space.name).where(Space.id.in_(_ids(spaces, "space"))))
-    listed = dict((await session.execute(select(ModelPrice.model, ModelPrice.name))).all())
+    listed = await _named(session, select(ModelPrice.model, ModelPrice.name))
+    listed |= await _named(session, select(SpeechModel.model, SpeechModel.name))
     routines = {line.key: routine_name(line.key) for line in uses if line.kind == "routine" and line.key}
     return Breakdown(
         month=since.date(),
@@ -177,5 +178,5 @@ def _ids(lines: list[CostLine], kind: str) -> list[UUID]:
     return [UUID(line.key) for line in lines if line.kind == kind and line.key]
 
 
-async def _named(session: AsyncSession, query: Select[UUID, str]) -> dict[str, str]:
+async def _named(session: AsyncSession, query: Select[Any, str]) -> dict[str, str]:
     return {str(key): name for key, name in (await session.execute(query)).all()}

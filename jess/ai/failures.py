@@ -8,6 +8,7 @@ from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError, UnexpectedMode
 
 from jess.commands.costs.limits import Limit, dollars
 from jess.commands.layer import CommandError
+from jess.db.fencing import RunStoppedError
 
 
 class ModelCallError(CommandError):
@@ -24,6 +25,14 @@ class NoModelPickedError(ModelCallError):
 
     def __init__(self) -> None:
         super().__init__("Pick the models I use first, in Settings, Tools and models")
+
+
+class NoSpeechModelError(ModelCallError):
+    status = 409
+    code = "no_speech_model"
+
+    def __init__(self) -> None:
+        super().__init__("OpenRouter lists no model that turns speech into text and keeps nothing of it")
 
 
 class NoModelKeyError(ModelCallError):
@@ -122,6 +131,23 @@ class UnreadableAnswerError(ModelCallError):
         super().__init__("The model's answer makes no sense")
 
 
+class InvalidOutputError(ModelCallError):
+    """What it wrote doesn't hold, and again when asked once more (tech §4.2)."""
+
+    code = "invalid_output"
+    again = True
+
+    def __init__(self) -> None:
+        super().__init__("The model's answer isn't one I can use, twice in a row")
+
+
+class TooManyStepsError(ModelCallError):
+    code = "too_many_steps"
+
+    def __init__(self) -> None:
+        super().__init__("This took more steps than I allow myself")
+
+
 _BY_STATUS: dict[int, type[ModelCallError]] = {
     HTTPStatus.UNAUTHORIZED: ModelKeyRefusedError,
     HTTPStatus.PAYMENT_REQUIRED: NoCreditError,
@@ -146,10 +172,10 @@ def _causes(error: BaseException | None) -> Iterator[BaseException]:
         error = error.__cause__ or error.__context__
 
 
-def failure_of(error: ModelAPIError | UnexpectedModelBehavior) -> ModelCallError:
-    """What went wrong, from what the model library raised: ours when it wrapped one."""
+def failure_of(error: ModelAPIError | UnexpectedModelBehavior) -> ModelCallError | RunStoppedError:
+    """What went wrong, from what the model library raised: ours when it wrapped one, a run's stop included."""
     for cause in _causes(error):
-        if isinstance(cause, ModelCallError):
+        if isinstance(cause, ModelCallError | RunStoppedError):
             return cause
     if isinstance(error, ModelHTTPError):
         return of_status(error.status_code)

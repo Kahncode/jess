@@ -8,9 +8,12 @@ The time engine (tech §3.1, §2.4): the routines turned on, the wakes the worke
 """
 
 from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -18,12 +21,14 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Interval,
+    Numeric,
     Text,
     UniqueConstraint,
     Uuid,
     false,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -31,9 +36,9 @@ from jess.db.base import Base, created_at_column, user_id_column
 ROUTINE_NAME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 ROUTINE_NAME_LENGTH = 100
 WAKE_KINDS = "('routine', 'occurrence', 'reminder', 'condition')"
-RUN_KINDS = "('script')"
-TRIGGERS = "('wake', 'test_fire')"
-STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked', 'missed')"
+RUN_KINDS = "('script', 'model', 'agent')"
+TRIGGERS = "('wake', 'test_fire', 'chat', 'background', 'run', 'answer')"
+STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked', 'missed', 'stopped')"
 RESULTS = "('deliver', 'silent', 'progress', 'failed', 'needs_you')"
 OUTPUT_LENGTH = 100_000
 
@@ -114,11 +119,15 @@ class Wake(Base):
 
 class Run(Base):
     """
-    One run: what started it (a wake, or a test-fire), its job, and once it ends, its result and output.
+    One run, a script's, a model call or an agent's: what started it, its job, and once it ends, its result and output.
 
     A run whose job ended without recording a result is `interrupted`, and has none. One `skipped` because nothing its
-    routine reads changed, or `blocked` because what it needs is missing, has an output and an end but no result. Model
-    and agent runs (M6) add their columns here.
+    routine reads changed, `blocked` because what it needs is missing, or `stopped` by you, has an output and an end but no
+    result.
+
+    A run holds a lease (tech §1.5): a script's lasts as long as its job; a model or agent run's until
+    `lease_expires_at`, renewed while it works, and None until it starts. Stop, or an expired lease, moves `fence_token`
+    on, and every write with an older one is refused (`jess.db.fencing`).
     """
 
     __tablename__ = "runs"
@@ -131,12 +140,13 @@ class Run(Base):
         CheckConstraint(f"length(output) <= {OUTPUT_LENGTH}", name="output"),
         CheckConstraint(
             "(status = 'finished') = (result IS NOT NULL)"
-            " AND (status IN ('finished', 'skipped', 'blocked', 'missed'))"
+            " AND (status IN ('finished', 'skipped', 'blocked', 'missed', 'stopped'))"
             " = (output IS NOT NULL AND finished_at IS NOT NULL)",
             name="finished",
         ),
         CheckConstraint(
-            "(status = 'missed') = (job_id IS NULL) AND (status = 'missed') = (decision_id IS NOT NULL)"
+            "(kind <> 'script' OR (status = 'missed') = (job_id IS NULL))"
+            " AND (status = 'missed') = (decision_id IS NOT NULL)"
             " AND (status <> 'missed' OR late_for IS NOT NULL)",
             name="missed",
         ),
@@ -145,6 +155,28 @@ class Run(Base):
         ),
         CheckConstraint("sources_digest ~ '^[0-9a-f]{64}$'", name="sources_digest"),
         CheckConstraint("(trigger = 'wake') = (wake_id IS NOT NULL)", name="wake"),
+        CheckConstraint(
+            "trigger = 'answer' OR (kind = 'script' OR trigger IN ('wake', 'test_fire')) = (routine IS NOT NULL)",
+            name="of_routine",
+        ),
+        CheckConstraint("(trigger = 'answer') = (resumes_run_id IS NOT NULL)", name="answer"),
+        CheckConstraint("(trigger = 'run') = (parent_run_id IS NOT NULL)", name="parent"),
+        CheckConstraint(
+            "kind <> 'script' OR (trigger IN ('wake', 'test_fire') AND grants = '{}' AND lease_expires_at IS NULL)",
+            name="script",
+        ),
+        CheckConstraint("cost >= 0", name="cost"),
+        CheckConstraint("fence_token >= 1", name="fence_token"),
+        Index("ix_runs_change_set_id", "change_set_id", postgresql_where=text("change_set_id IS NOT NULL")),
+        Index("ix_runs_parent_run_id", "parent_run_id", postgresql_where=text("parent_run_id IS NOT NULL")),
+        Index("ix_runs_chat_id", "chat_id", postgresql_where=text("chat_id IS NOT NULL")),
+        # A run is resumed once
+        Index(
+            "uq_runs_resumes_run_id",
+            "resumes_run_id",
+            unique=True,
+            postgresql_where=text("resumes_run_id IS NOT NULL"),
+        ),
         Index("ix_runs_user_id_routine_started_at", "user_id", "routine", "started_at"),
         Index("ix_runs_status", "status", postgresql_where=text("status = 'running'")),
         Index("ix_runs_decision_id", "decision_id", postgresql_where=text("decision_id IS NOT NULL")),
@@ -154,7 +186,8 @@ class Run(Base):
     user_id: Mapped[UUID] = user_id_column()
     kind: Mapped[str] = mapped_column(Text)
     trigger: Mapped[str] = mapped_column(Text)
-    routine: Mapped[str] = mapped_column(Text)
+    # None for a run of no routine: a chat's, background work, or a run another started
+    routine: Mapped[str | None] = mapped_column(Text)
     # The wake it was claimed from; none for a test-fire. Not a key: the wake moves on, or goes
     wake_id: Mapped[UUID | None] = mapped_column(Uuid)
     # The queue's job that runs it (`procrastinate_jobs`); none for a missed run
@@ -172,3 +205,30 @@ class Run(Base):
     late_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # A missed run's card: "Missed 2 things while I was offline"
     decision_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("decisions.id"))
+    # The run that started it
+    parent_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # The run that asked you something and ended: your answer started this one, from its `state`
+    resumes_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # The chat it is a turn of, until the chat is deleted
+    chat_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"))
+    # Where it was (`jess.commands.runs.parking`): of a run that asked you, or of a chat's turn at work
+    # JSON, as it holds what is sent to a model again, byte for byte
+    state: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    # The item it works on. Not a key: an undo may remove the item
+    item_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The one change set of all it writes, its parent's for a sub-run: a turn is undone together. None for a script
+    change_set_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The tools it was offered, by name: any other is refused (`jess.tools.executor`)
+    grants: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # It read something someone else may have written
+    tainted: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # In US dollars, as providers bill (D95)
+    cost: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fence_token: Mapped[int] = mapped_column(BigInteger, server_default="1")
+
+    @property
+    def of_routine(self) -> str:
+        """The routine of a run that has one, as every script's does."""
+        assert self.routine is not None  # noqa: S101 - `ck_runs_of_routine`
+        return self.routine

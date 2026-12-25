@@ -24,12 +24,24 @@ export const MODELS: Schemas["ModelView"][] = [
   model("cedar/tiny", "Cedar Tiny", 0, 0, false),
 ];
 
+export const SPEECH: Schemas["SpeechModelView"][] = [
+  { model: "cedar/voice", name: "Cedar Voice", per_hour: 0.1 },
+  { model: "cedar/scribe", name: "Cedar Scribe", per_hour: 0.4 },
+];
+
 const ROLES: Choices["roles"] = [
   { role: "chat", follows: "main", own: null },
   { role: "classifier", follows: "cheap", own: null },
+  { role: "speech_to_text", follows: "cheapest_speech", own: null },
 ];
 
-export const NOTHING_PICKED: Choices = { main: null, cheap: null, roles: ROLES, gone: [] };
+export const NOTHING_PICKED: Choices = {
+  main: null,
+  cheap: null,
+  cheapest_speech: "cedar/voice",
+  roles: ROLES,
+  gone: [],
+};
 export const PICKED: Choices = { ...NOTHING_PICKED, main: "cedar/large", cheap: "cedar/small" };
 
 export interface FakeModels {
@@ -123,6 +135,7 @@ export function modelAnswers(fake: FakeModels): Record<string, Answer> {
     ...keyAnswers(fake),
     ...limitAnswers(fake),
     "GET /api/models": () => Response.json(fake.list),
+    "GET /api/models/speech": () => Response.json(SPEECH),
     "GET /api/models/roles": () => Response.json(fake.choices),
     "PATCH /api/models/roles": (_, { body }) => {
       fake.writes.push(["PATCH /api/models/roles", body]);

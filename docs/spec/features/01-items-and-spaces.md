@@ -29,7 +29,7 @@ Everything is an **item**. Items connect by **contains** (parent/child), **block
 Body holds substance (research, drafts, links); comments hold the shared log between you and Jess [user-c §2].
 
 **Named types are presets:**
-- **Task**: leaf, done state, effort, maybe a slot.
+- **Task**: done state, effort, maybe a slot. It can hold smaller tasks and stays a task: having steps inside never makes it a project (D123).
 - **Project**: has children; finite (a trip) or ongoing (Jess itself). Ideas are projects not started. Occasions (birthday, wedding) are projects. Each client is a project.
 - **Goal**: a measure (sometimes qualitative), serves-links, review rhythm. A lens across projects, not a level in the hierarchy.
 - **Objective (OKR)**: a goal with a time box. Key results are child items with measures. Initiatives are projects that serve it.
@@ -54,9 +54,11 @@ Each time it comes is an **occurrence**, which can be moved, skipped or changed 
 
 **Body vs update log.** The body is the current truth about the item and gets rewritten. The update log is append-only history: status changes, progress notes, comments from you and Jess. If the body changed while you were editing it, your save is held and you see both versions.
 
-**Proposals and validation.** New work comes from three sources: Jess's own breakdowns and plans, extraction from outside content (email, documents, meetings), and suggestions from patterns. Creating items follows the trust ladder per source and kind: e.g. Jess's breakdown of a project you gave is added directly with "added 8 tasks · undo"; items extracted from outside content start as **candidates** (no slot or priority) until confirmed [user-c §2]. Jess tracks accept / edit / reject rates per source and kind and proposes raising trust when you always accept. Items that originate from outside content stay marked as such and can never trigger an effect without approval, whatever their trust level.
+**Proposals and validation.** New work comes from three sources: Jess's own breakdowns and plans, extraction from outside content (email, documents, meetings), and suggestions from patterns. Creating items follows the trust ladder per source and kind: e.g. Jess's breakdown of a project you gave is added directly with "added 8 tasks · undo"; items extracted from outside content start as **candidates** (no slot or priority) until confirmed; a line you type is one until it is sorted, with the priority you typed (§5) [user-c §2]. Jess tracks accept / edit / reject rates per source and kind and proposes raising trust when you always accept. Items that originate from outside content stay marked as such: an action they lead to that reaches someone shows a card, unless you allowed everyone it reaches by name (§18).
 
 **Progress.** Finite projects show progress against their known backlog (done vs total estimate), with an indicator when the backlog grows. Ongoing projects show throughput (done this week/month) instead of a percentage. Goals and objectives show their measures.
+
+**Next step.** Anything with open tasks inside (a project, an objective, a task) shows its next step beside its progress: the first of them that isn't blocked or waiting, the earliest planned first, then by priority (D123). Code picks it, never a model. When all that is left is waiting, it says on whom. When nothing is left to do but it isn't done, it has no next step: it says so, and the weekly review asks what comes next (§10).
 
 ## 4. Spaces, labels and projects
 
