@@ -101,6 +101,7 @@ async def sync_accounts(
         unread += await _unread(session, account.connection_id, read)
     if changed:
         await session.execute(text("SELECT jess_calendar_changed()"))
+    await _follow_travel(session, now)
     return unread
 
 
@@ -176,6 +177,12 @@ async def _follow(session: AsyncSession, external_id: str, now: datetime) -> Non
     from jess.commands.planning.following import queue_following  # noqa: PLC0415 - it uses the syncs
 
     await queue_following(session, external_id, now)
+
+
+async def _follow_travel(session: AsyncSession, now: datetime) -> None:
+    from jess.commands.travel.following import queue_travel  # noqa: PLC0415 - it uses the syncs
+
+    await queue_travel(session, now)
 
 
 def _stopped(read: AccountRead) -> ProviderError | None:

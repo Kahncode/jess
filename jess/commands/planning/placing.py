@@ -3,7 +3,6 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from jess.commands.planning.gathering import without
 from jess.commands.planning.result import Refusal, RefusedError, WhyRefused
 from jess.commands.planning.rules import as_spans
 from jess.commands.scheduling import spans
@@ -36,5 +35,5 @@ def _only_from(week: Week, task: Task, starts_at: datetime, ends_at: datetime) -
         spans.Span(week.period.starts_at, max(starts_at, week.period.starts_at + timedelta(microseconds=1))),
         spans.Span(ends_at, max(week.period.ends_at, ends_at + timedelta(microseconds=1))),
     )
-    here = task.model_copy(update={"allowed": as_spans(without(allowed, outside))})
+    here = task.model_copy(update={"allowed": as_spans(spans.without(allowed, outside))})
     return week.model_copy(update={"tasks": tuple(here if each.id == task.id else each for each in week.tasks)})

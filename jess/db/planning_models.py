@@ -1,9 +1,9 @@
 """
-Planning's tables (tech §2.2): the items chosen for a week, planned blocks, measures and their readings.
+Planning's tables (tech §2.2): the items chosen for a week, planned blocks, travel, measures and their readings.
 
 `week_objectives` is written by `jess.commands.objectives`, `blocks` and the two tables of your choices about a plan by
-`jess.commands.planning`; the measures are tables only, until their milestone. `plan_runs` is history: each replan, with
-its result.
+`jess.commands.planning`, `travel_blocks` by `jess.commands.travel`; the measures are tables only, until their
+milestone. `plan_runs` is history: each replan, with its result.
 """
 
 from datetime import date, datetime
@@ -71,7 +71,7 @@ class PlannedBlock(Base):
 
     __tablename__ = "blocks"
     __table_args__ = (
-        CheckConstraint("kind IN ('work', 'travel', 'joint')", name="kind"),
+        CheckConstraint("kind IN ('work', 'joint')", name="kind"),
         CheckConstraint(
             "(on_date IS NULL AND starts_at < ends_at) OR (on_date IS NOT NULL AND starts_at IS NULL AND ends_at IS NULL)",
             name="when",
@@ -93,6 +93,69 @@ class PlannedBlock(Base):
     solver_run_id: Mapped[UUID | None] = mapped_column(Uuid)
     # You moved it, in Jess or in Google: a replan leaves it there (D84)
     pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())
+
+
+TRAVEL_CHECKS = {
+    "way": "way IN ('there', 'back')",
+    "for": "(calendar_id IS NULL) = (event_id IS NULL) AND (event_id IS NULL) <> (block_id IS NULL)",
+    "when": "(starts_at IS NULL) = (ends_at IS NULL) AND starts_at < ends_at AND (starts_at IS NULL OR why IS NULL)",
+    "modes": " AND ".join(
+        f"{name} IN ('bike', 'transit', 'driving', 'walking', 'taxi')" for name in ("mode", "instead_of", "asked_mode")
+    ),
+    "event": (
+        "(google_event_id IS NULL) = (google_calendar_id IS NULL) AND (google_event_id IS NULL) = (account_id IS NULL)"
+        " AND (google_event_id IS NULL OR starts_at IS NOT NULL)"
+    ),
+}
+
+
+class TravelBlock(Base):
+    """
+    The way to something with a place, or back from it (tech §3.7, D92): when, or why there is no time for it.
+
+    For an event of yours, by the provider's ids, or a planned block, by its own, which may be gone since. No time that
+    Google Maps gave is here (D89): only when the block in your calendar is.
+    """
+
+    __tablename__ = "travel_blocks"
+    __table_args__ = (
+        *(CheckConstraint(check, name=name) for name, check in TRAVEL_CHECKS.items()),
+        Index("uq_travel_blocks_event", "user_id", "calendar_id", "event_id", "way", unique=True),
+        Index("uq_travel_blocks_block", "user_id", "block_id", "way", unique=True),
+        Index("ix_travel_blocks_at", "at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    way: Mapped[str] = mapped_column(Text)
+    calendar_id: Mapped[str | None] = mapped_column(Text)
+    event_id: Mapped[str | None] = mapped_column(Text)
+    block_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # When you must be there, or may leave
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The addresses, which may be someone else's words. None: home, or nothing to go from
+    origin: Mapped[str | None] = mapped_column(Text)
+    destination: Mapped[str | None] = mapped_column(Text)
+    # A digest of all it was worked out from: once that is another, it is worked out again
+    made_from: Mapped[str] = mapped_column(Text)
+    mode: Mapped[str | None] = mapped_column(Text)
+    # Why this mode, by your rules (`jess.commands.travel.choosing.Reason`), and the one it stands in for
+    reason: Mapped[str | None] = mapped_column(Text)
+    instead_of: Mapped[str | None] = mapped_column(Text)
+    # The mode you asked for, for this trip alone
+    asked_mode: Mapped[str | None] = mapped_column(Text)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why it has no time (`jess.commands.travel.times.Why`)
+    why: Mapped[str | None] = mapped_column(Text)
+    in_time: Mapped[bool] = mapped_column(Boolean)
+    # The event written for it, and the provider's id of its account
+    account_id: Mapped[str | None] = mapped_column(Text)
+    google_calendar_id: Mapped[str | None] = mapped_column(Text)
+    google_event_id: Mapped[str | None] = mapped_column(Text)
+    # You moved or deleted it in Google: it stays as you left it
+    yours: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class PlanException(Base):

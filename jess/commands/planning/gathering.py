@@ -11,27 +11,22 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.busy import BusyRange, BusyRefused, copied_busy_time
-from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.planning.blocks import BlockNow
 from jess.commands.planning.lengths import lengths, lengths_later
-from jess.commands.planning.result import Refusal, RefusedError, WhyRefused
 from jess.commands.planning.rules import Hours, as_spans, read_hours
+from jess.commands.planning.taken import avoided_times, taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
+from jess.commands.planning.trips import Places, read_places
 from jess.commands.scheduling import spans
 from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
 from jess.commands.settings import read_settings
-from jess.db.calendar_models import CalendarEventRow
-from jess.db.calendar_write_models import CalendarWrite
-from jess.db.connection_models import CalendarRow
 from jess.db.item_models import Item
-from jess.db.planning_models import AvoidedTime, PlannedBlock
-from jess.providers.events import Period
+from jess.db.planning_models import PlannedBlock
 from jess.solver.types import Busy, Exempt, Span, Task, TaskBlock, Week
 
 # How far ahead due dates are looked at: well within the copy of the calendars
@@ -93,6 +88,8 @@ class Gathered:
     movable: tuple[BlockNow, ...]
     # The solver's rules by id: the rule of yours each one comes from
     origins: dict[UUID, UUID]
+    # Where all of it is: the week has no travel yet (`trips.with_travel`)
+    places: Places
 
 
 async def gather(
@@ -115,8 +112,8 @@ async def gather(
     until = _look_until(every, horizon, now)
     ids = {*minutes, *(each.task_id for each in fixed)}
     hours = await read_hours(session, {*ids, *further}, horizon.days, until, now, horizon.zone)
-    busy = await _busy(session, horizon.starts_at, until)
-    avoided = await _avoided(session, now)
+    busy = await taken_time(session, horizon.starts_at, until)
+    avoided = await avoided_times(session, now)
     later = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
 
     def task(each: UUID, length: int | None) -> Task:
@@ -136,9 +133,9 @@ async def gather(
         exceptions=hours.exceptions | _yes(focus, hours),
     )
     titles = await _titles(session, {*ids, *(each.item_id for each in movable)})
-    return Gathered(
-        horizon, week, tuple(task(*each) for each in further.items()), every, titles, movable, hours.origins
-    )
+    left = tuple(task(*each) for each in further.items())
+    places = await read_places(session, week, {each.id: each.item_id for each in movable})
+    return Gathered(horizon, week, left, every, titles, movable, hours.origins, places)
 
 
 def _later(wanted: Wanted, horizon: Horizon) -> bool:
@@ -213,23 +210,8 @@ def _allowed(
     here = spans.meeting(hours, (spans.Span(starts_at, ends_at),)) if starts_at < ends_at else ()
     if wanted.due_at is not None and wanted.due_at > ends_at:
         after = spans.meeting(hours, (spans.Span(max(starts_at, ends_at), wanted.due_at),))
-        here += without(after, busy)
-    return without(here, avoided)
-
-
-def without(ranges: tuple[spans.Span, ...], taken: tuple[spans.Span, ...]) -> tuple[spans.Span, ...]:
-    """What is left of the ranges. Both are in order, with no overlap."""
-    found = []
-    for starts_at, ends_at in ranges:
-        for each in taken:
-            if each.ends_at <= starts_at or each.starts_at >= ends_at:
-                continue
-            if each.starts_at > starts_at:
-                found.append(spans.Span(starts_at, each.starts_at))
-            starts_at = each.ends_at  # noqa: PLW2901 - what is left of it
-        if starts_at < ends_at:
-            found.append(spans.Span(starts_at, ends_at))
-    return tuple(found)
+        here += spans.without(after, busy)
+    return spans.without(here, avoided)
 
 
 def _task(wanted: Wanted, minutes: int | None, allowed: tuple[spans.Span, ...]) -> Task:
@@ -253,7 +235,7 @@ async def _read_blocks(
     row, today = PlannedBlock, now.astimezone(horizon.zone).date()
     query = (
         select(row)
-        .where(row.kind != "travel", or_(row.on_date.is_(None), row.on_date >= today))
+        .where(or_(row.on_date.is_(None), row.on_date >= today))
         .where(or_(row.ends_at > horizon.starts_at, row.on_date >= today, row.item_id.in_(every)))
         .order_by(row.starts_at, row.id)
         .execution_options(populate_existing=True)
@@ -263,35 +245,6 @@ async def _read_blocks(
         BlockNow(**{name: getattr(each, name) for name in names}, event_id=each.google_event_id)
         for each in (await session.execute(query)).scalars()
     ]
-
-
-async def _busy(session: AsyncSession, starts_at: datetime, ends_at: datetime) -> list[BusyRange]:
-    """Your busy time without the events Jess wrote in its own calendar: their blocks say when they are."""
-    busy = await copied_busy_time(session, Period(starts_at=starts_at, ends_at=ends_at))
-    if isinstance(busy, BusyRefused):
-        raise RefusedError(Refusal(why=WhyRefused.CALENDAR_UNREAD, unread=busy.unread))
-    calendar = await jess_calendar(session)
-    if calendar is None:
-        raise RefusedError(Refusal(why=WhyRefused.NO_JESS_CALENDAR))
-    event, write = CalendarEventRow, CalendarWrite
-    written = exists().where(
-        write.calendar_id == calendar.external_id, write.event_id == event.external_id, write.state == "done"
-    )
-    query = (
-        select(event.id)
-        .join(CalendarRow, CalendarRow.id == event.calendar_id)
-        .where(CalendarRow.external_id == calendar.external_id, written)
-    )
-    own = set((await session.execute(query)).scalars())
-    return [each for each in busy.ranges if not own.issuperset(each.event_ids)]
-
-
-async def _avoided(session: AsyncSession, now: datetime) -> dict[UUID, tuple[spans.Span, ...]]:
-    query = select(AvoidedTime).where(AvoidedTime.ends_at > now)
-    found: dict[UUID, tuple[spans.Span, ...]] = {}
-    for row in (await session.execute(query)).scalars():
-        found[row.item_id] = spans.merged([*found.get(row.item_id, ()), spans.Span(row.starts_at, row.ends_at)])
-    return found
 
 
 async def _titles(session: AsyncSession, ids: Collection[UUID]) -> dict[UUID, str]:

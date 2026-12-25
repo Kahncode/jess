@@ -21,7 +21,6 @@ PLAN = """
     INSERT INTO blocks (id, user_id, item_id, kind, starts_at, ends_at, on_date, google_calendar_id, google_event_id)
     VALUES
     (uuidv7(), jess_user_id(), :item, 'work', '2027-01-05T09:00+01', '2027-01-05T10:00+01', NULL, :calendar, 'block1'),
-    (uuidv7(), jess_user_id(), :item, 'travel', '2027-01-05T10:00+01', '2027-01-05T10:30+01', NULL, NULL, NULL),
     (uuidv7(), jess_user_id(), :item, 'work', NULL, NULL, '2027-01-10', NULL, NULL),
     (uuidv7(), jess_user_id(), :item, 'work', '2027-01-11T09:00+01', '2027-01-11T10:00+01', NULL, NULL, NULL),
     (uuidv7(), jess_user_id(), :item, 'work', NULL, NULL, '2027-01-11', NULL, NULL)

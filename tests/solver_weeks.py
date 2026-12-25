@@ -218,8 +218,6 @@ def broken(week: Week, plan: Plan) -> list[str]:
         waited = tasks[block.task_id].waits_for
         if any(each not in tasks or ends.get(each, block.starts_at) > block.starts_at for each in waited):
             found.append("a block before what it waits for")
-    if not _has_time_for_trips(week, planned):
-        found.append("no time for the way there or back")
     return found + _rules_broken(week, planned)
 
 
@@ -261,7 +259,7 @@ def _joined(ranges: Iterable[Span]) -> Moments:
 
 
 def _rules_broken(week: Week, planned: list[Block]) -> list[str]:
-    found = []
+    found = [] if _has_time_for_trips(week, planned) else ["no time for the way there or back"]
     for rule in week.rules:
         if rule.strength is Strength.WHEN_POSSIBLE:
             continue

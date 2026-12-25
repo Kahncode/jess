@@ -145,7 +145,7 @@ async def _planned(
         select(tree.c.root, block.item_id, block.starts_at, block.ends_at, block.on_date)
         .join(tree, tree.c.id == block.item_id)
         .join(Item, Item.id == block.item_id)
-        .where(in_week, block.kind != "travel", Item.status.in_(OPEN_STATUSES))
+        .where(in_week, Item.status.in_(OPEN_STATUSES))
         .order_by(day, block.starts_at.asc().nulls_last(), block.id)
     )
     found: dict[UUID, list[PlannedTime]] = defaultdict(list)

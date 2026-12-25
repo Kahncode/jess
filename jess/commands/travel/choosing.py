@@ -32,7 +32,8 @@ class Reason(StrEnum):
 @dataclass(frozen=True)
 class Choice:
     time: TravelTime
-    reason: Reason
+    # None: you asked for this mode, for this trip alone
+    reason: Reason | None
     # The mode your rules name for this trip, when it is another
     instead_of: TravelMode | None = None
     # No mode is quick enough: `time` is then the usual one's, or the quickest there is
@@ -44,7 +45,7 @@ async def choose_mode(travel: Travel, trip: Trip, available: timedelta | None = 
     asked = await asking(travel, trip)
     if isinstance(asked, Unknown):
         return asked
-    distance = _kilometers(asked.journey.origin, asked.journey.destination)
+    distance = kilometers(asked.journey.origin, asked.journey.destination)
     usual = await _usual(asked, distance)
     if isinstance(usual, Unknown):
         return usual
@@ -83,7 +84,7 @@ async def _usual(asked: Asking, distance: float) -> tuple[TravelMode, Reason] | 
     if home is None:
         return Unknown(Why.HOME_NOT_FOUND)
     ends = (asked.journey.origin, asked.journey.destination)
-    if all(_kilometers(home, end) <= rules.city_radius_km for end in ends):
+    if all(kilometers(home, end) <= rules.city_radius_km for end in ends):
         return rules.city_mode, Reason.IN_YOUR_CITY
     return rules.away_mode, Reason.OUTSIDE_YOUR_CITY
 
@@ -95,7 +96,7 @@ def _others(usual: TravelMode, rules: TravelRules, distance: float) -> list[Trav
     return [mode for mode in dict.fromkeys([*modes, TravelMode.TAXI]) if mode is not usual]
 
 
-def _kilometers(one: Position, other: Position) -> float:
+def kilometers(one: Position, other: Position) -> float:
     """In a straight line."""
     north, east = radians(other.latitude - one.latitude), radians(other.longitude - one.longitude)
     across = cos(radians(one.latitude)) * cos(radians(other.latitude))

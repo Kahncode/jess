@@ -17,6 +17,8 @@ from jess.providers.routes import Journey, Moment, NoTimetableError, RouteMode, 
 
 
 class Why(StrEnum):
+    """Why a trip has no time. Stored with it (`travel_blocks`): never rename one."""
+
     NO_KEY = "no_key"
     # The key no longer works: its setup's test says why
     KEY_REFUSED = "key_refused"
@@ -27,10 +29,27 @@ class Why(StrEnum):
     NO_HOME = "no_home"
     # Google Maps doesn't know home's address, or didn't answer
     HOME_NOT_FOUND = "home_not_found"
+    # Google Maps finds no such place
+    PLACE_NOT_FOUND = "place_not_found"
     # There is no way to go by this mode
     NO_ROUTE = "no_route"
     # Public transport isn't known that far ahead, or that long ago
     NO_TIMETABLE = "no_timetable"
+    # It is during another appointment somewhere else
+    DURING_ANOTHER = "during_another"
+    # You didn't allow travel time in the account's main calendar, or there is no account to write it in
+    NOT_ALLOWED = "not_allowed"
+    # The calendar couldn't be written: tried again
+    NOT_WRITTEN = "not_written"
+    # Known, and there is nothing to write: it is where you are already, or you go straight on to the next place
+    SAME_PLACE = "same_place"
+    ONWARD = "onward"
+
+
+# Nothing is missing then: no trip is needed
+NO_TRIP = frozenset({Why.SAME_PLACE, Why.ONWARD})
+# Another try may do better
+PASSING = frozenset({Why.NO_ANSWER, Why.KEY_REFUSED, Why.HOME_NOT_FOUND, Why.NOT_WRITTEN})
 
 
 @dataclass(frozen=True)

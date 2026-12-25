@@ -184,7 +184,6 @@ async def test_an_objective_is_planned_by_the_blocks_of_what_is_left_of_it(datab
                 (notes.id, "work", None, FIRST),
                 (draft.id, "work", last, None),
                 (polish.id, "work", None, date(2027, 1, 6)),
-                (polish.id, "travel", None, FIRST),
                 (polish.id, "work", after, None),
             ):
                 await session.execute(
