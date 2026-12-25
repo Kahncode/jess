@@ -1,8 +1,8 @@
 """
 The live stream tells what a model call cost, so that the meter of an open app follows
 
-Revision ID: 0049
-Revises: 0048
+Revision ID: 0050
+Revises: 0049
 Create Date: 2026-12-25
 """
 
@@ -10,8 +10,8 @@ from collections.abc import Sequence
 
 from jess.migrations.user_data import run_sql_script
 
-revision: str = "0049"
-down_revision: str | None = "0048"
+revision: str = "0050"
+down_revision: str | None = "0049"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
