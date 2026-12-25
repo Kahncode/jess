@@ -40,6 +40,8 @@ class DecisionKind(ABC):
     by_time: ClassVar[bool] = False
     # The Inbox lists it under This week, though it has no time to decide by
     this_week: ClassVar[bool] = False
+    # Dismissing it is Later: it stays in the Inbox, with no time to decide by, until it is answered
+    stays: ClassVar[bool] = False
 
     @abstractmethod
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

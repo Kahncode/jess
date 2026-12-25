@@ -13,7 +13,7 @@ from uuid import UUID
 import pytest
 from structlog.testing import capture_logs
 
-from jess.commands.captures import files
+from jess.commands.captures import files, transcribing
 from jess.commands.captures.sound import pieces
 from jess.commands.captures.transcribing import transcribe
 from jess.db.database import Database
@@ -30,7 +30,12 @@ async def capturing(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Capturing]:
     async with capture_desk(settings, database, user_id, tmp_path, monkeypatch) as capturing:
+        # What follows, the sorting, has its own tests
+        monkeypatch.setattr(transcribing, "queue_sorting", _nothing)
         yield capturing
+
+
+async def _nothing(*_: object) -> None: ...
 
 
 async def test_a_recording_becomes_text_and_goes_and_the_key_stays_in_secrets(
@@ -105,7 +110,7 @@ async def test_a_failure_says_why_keeps_the_recording_and_try_now_works_once_it_
     tried = await capturing.api.post(f"/api/captures/{capture_id}/try", headers=write_headers())
     assert (tried.json()["value"]["state"], tried.json()["value"]["failure"]) == ("waiting", None)
     await capturing.work()
-    assert (await capturing.read(capture_id))["state"] == "to_sort"
+    assert (await capturing.read(capture_id))["text"] == "Call the plumber."
     assert await capturing.kept() == []
 
 
@@ -121,7 +126,7 @@ async def test_a_failure_goes_again_by_itself_once_its_time_has_come_and_not_bef
     await capturing.run("UPDATE captures SET next_try_at = now()")
     await capturing.run("UPDATE procrastinate_jobs SET scheduled_at = now() WHERE status = 'todo'")
     await capturing.work()
-    assert (await capturing.read(capture_id))["state"] == "to_sort"
+    assert (await capturing.read(capture_id))["text"] == "Call the plumber."
 
 
 async def test_a_job_cut_short_is_taken_over_only_once_its_time_is_over(capturing: Capturing) -> None:
@@ -133,7 +138,7 @@ async def test_a_job_cut_short_is_taken_over_only_once_its_time_is_over(capturin
     await capturing.run("UPDATE captures SET working_until = now()")
     await capturing.run("UPDATE procrastinate_jobs SET scheduled_at = now() WHERE status = 'todo'")
     await capturing.work()
-    assert (await capturing.read(capture_id))["state"] == "to_sort"
+    assert (await capturing.read(capture_id))["text"] == "Call the plumber."
 
 
 async def test_what_no_retry_can_change_waits_for_you_and_a_shared_recording_keeps_to_the_limit(

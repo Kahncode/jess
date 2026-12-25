@@ -98,11 +98,12 @@ async def test_roles_follow_the_two_models_unless_one_has_its_own(jess: AsyncCli
         "chat": ("main", None),
         "planning": ("main", SMALL),
         "drafting": ("main", None),
+        "vision": ("main", None),
         "classifier": ("cheap", None),
         "summaries": ("cheap", None),
         "speech_to_text": ("cheapest_speech", None),
     }
-    unused = await jess.put("/api/models/roles/vision", json={"model": SMALL}, headers=write_headers())
+    unused = await jess.put("/api/models/roles/research", json={"model": SMALL}, headers=write_headers())
     assert (unused.status_code, unused.json()["error"]) == (422, "role_not_offered")
 
     outside.models = outside.models[:1]

@@ -1,0 +1,78 @@
+"""What a capture is read beside: your projects, labels, windows and places, and the open items it may speak of."""
+
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass
+from datetime import timedelta
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.calendars.days import zone_or_utc
+from jess.commands.captures.interpreting import Known, Named
+from jess.commands.captures.matching import OpenItem, open_items, shortlist
+from jess.commands.items.common import Preset
+from jess.commands.items.labels import LabelState
+from jess.commands.objectives.weeks import WEEK, in_formats
+from jess.commands.scheduling.windows import list_windows
+from jess.commands.settings import read_settings
+from jess.db.capture_models import Capture
+from jess.db.models import Label, Place
+
+_MOST_PROJECTS, _MOST_LABELS = 200, 200
+_NEAR = timedelta(days=3)
+
+
+@dataclass(frozen=True)
+class Beside:
+    """What the model is told, and what came close but is kept from it: a run that reads it could only propose."""
+
+    known: Known
+    shown: frozenset[UUID]
+    # Everything open then, shown or not
+    there: frozenset[UUID]
+
+
+async def known_for(session: AsyncSession, capture: Capture, also: Collection[UUID] = ()) -> Beside:
+    """
+    Beside your own words, only what is yours: an item whose words came from outside is matched by code alone.
+
+    Reading one would taint the run (tech §1.3), which could then add nothing. `also`: tasks close to what was found.
+    """
+    without = () if capture.item_id is None else (capture.item_id,)
+    everything = await open_items(session, without=without)
+    readable = [each for each in everything if capture.outside or not each.tainted]
+    projects = [each for each in readable if each.preset == Preset.PROJECT][:_MOST_PROJECTS]
+    tasks = [each for each in readable if each.preset != Preset.PROJECT]
+    # A picture has no words yet: the newest
+    near = list(dict.fromkeys([*(each for each in tasks if each.id in also), *shortlist(capture.text or "", tasks)]))
+    labels = select(Label.id, Label.name).where(Label.state == LabelState.IN_USE).order_by(Label.id)
+    named = [Named(*row) for row in await session.execute(labels.limit(_MOST_LABELS))]
+    zone, settings = await zone_or_utc(session), await read_settings(session)
+    today = capture.created_at.astimezone(zone).date()
+    known = Known(
+        projects=_refs("P", _named(projects)),
+        items=_refs("I", _named(near)),
+        labels=_refs("L", named),
+        windows=_refs("W", [Named(each.id, each.name) for each in await list_windows(session)]),
+        places=await _places(session),
+        today=today,
+        week_ends=await in_formats(session, today - _NEAR) + WEEK - timedelta(days=1),
+        zone=zone.key,
+        language=settings.locale,
+    )
+    shown = frozenset(each.id for each in (*projects, *near))
+    return Beside(known, shown, frozenset(each.id for each in everything))
+
+
+def _named(items: Iterable[OpenItem]) -> list[Named]:
+    return [Named(each.id, " ".join(each.title.split())) for each in items]
+
+
+def _refs(letter: str, named: Iterable[Named]) -> dict[str, Named]:
+    return {f"{letter}{number}": each for number, each in enumerate(named, start=1)}
+
+
+async def _places(session: AsyncSession) -> dict[str, UUID]:
+    rows = (await session.execute(select(Place.name, Place.id).where(Place.name.is_not(None)).order_by(Place.id))).all()
+    return {" ".join(name.casefold().split()): place_id for name, place_id in rows if name}

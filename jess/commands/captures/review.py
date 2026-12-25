@@ -1,0 +1,123 @@
+"""One review for a capture (features §5): what was added, matched, asked and proposed, and Undo all."""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import exists, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from jess.commands.calendars.undoing import undo_change_set
+from jess.commands.captures.asking import QUESTION, things_of
+from jess.commands.captures.reading import Reading
+from jess.commands.captures.views import CaptureState, CaptureView, Outcome, read_capture
+from jess.commands.changes import read_changes
+from jess.commands.decisions.views import DecisionState, DecisionView, card_view, database_now
+from jess.commands.items.lists import ItemSummary, listed, summaries
+from jess.commands.layer import Actor, CommandError
+from jess.commands.secrets.client import SecretsClient
+from jess.db.capture_models import Capture
+from jess.db.models import ChangeSet, Decision, Item, PlannedBlock
+
+# The tables whose new rows something later may follow from
+_OF = ("items", "decisions")
+
+
+class ThingView(BaseModel):
+    id: UUID
+    outcome: Outcome
+    # How Jess read it. Once there is an item, that says what it is now
+    reading: Reading
+    item: ItemSummary | None
+    # What is still asked about it, each answered or left for later as any card
+    questions: list[DecisionView]
+
+
+class ReviewView(BaseModel):
+    capture: CaptureView
+    # What Undo all takes back; none before it was sorted, or once undone
+    change_set_id: UUID | None
+    # In the order they were said
+    things: list[ThingView]
+
+
+class NothingToUndoError(CommandError):
+    code = "not_sorted"
+
+    def __init__(self) -> None:
+        super().__init__("I didn't sort this, or it was undone already")
+
+
+async def read_review(session: AsyncSession, capture_id: UUID) -> ReviewView:
+    capture, things = await read_capture(session, capture_id), await things_of(session, capture_id)
+    ids = [each.item_id for each in things if each.item_id is not None]
+    rows = [(item, wait) for item, wait in await session.execute(listed().where(Item.id.in_(ids)))]
+    items = {each.id: each for each in await summaries(session, rows)}
+    asked = select(Decision).where(
+        Decision.kind == QUESTION, Decision.state == DecisionState.OPEN, Decision.item_id.in_(ids)
+    )
+    cards = [
+        card_view(row, await database_now(session))
+        for row in (await session.execute(asked.order_by(Decision.id))).scalars()
+    ]
+    return ReviewView(
+        capture=capture,
+        change_set_id=await _change_set(session, capture),
+        things=[
+            ThingView(
+                id=each.id,
+                outcome=Outcome(each.outcome),
+                reading=Reading.model_validate(each.reading),
+                item=items.get(each.item_id) if each.item_id else None,
+                questions=[card for card in cards if f":{each.id}:" in card.matter_key],
+            )
+            for each in things
+        ],
+    )
+
+
+async def _change_set(session: AsyncSession, capture: CaptureView) -> UUID | None:
+    if capture.state is not CaptureState.SORTED:
+        return None
+    # One that changed nothing, as a picture with nothing in it, isn't in Activity
+    query = select(Capture.change_set_id).join(ChangeSet, ChangeSet.id == Capture.change_set_id)
+    return (await session.execute(query.where(Capture.id == capture.id))).scalar_one_or_none()
+
+
+async def undo_sorting(session: AsyncSession, client: SecretsClient, capture_id: UUID, now: datetime) -> UUID:
+    """
+    Take back what sorting it did, and that alone, with the times its new tasks were given by themselves since.
+
+    A question left for later goes too: it is still the one asked. Refused as any undo once you changed something of it.
+    """
+    change_set_id = await _change_set(session, await read_capture(session, capture_id))
+    if change_set_id is None:
+        raise NothingToUndoError
+    for each in await _follows(session, change_set_id):
+        await undo_change_set(session, client, each, actor=Actor.YOU, now=now)
+    return await undo_change_set(session, client, change_set_id, actor=Actor.YOU, now=now)
+
+
+async def _follows(session: AsyncSession, change_set_id: UUID) -> list[UUID]:
+    """The change sets that only gave a time to what it added, or left its cards for later, the newest first."""
+    changes = (await read_changes(session, [change_set_id])).get(change_set_id, [])
+    added = {
+        name: {each.row_id for each in changes if each.table_name == name and each.kind == "added"} for name in _OF
+    }
+    there = set(
+        (await session.execute(select(PlannedBlock.id).where(PlannedBlock.item_id.in_(added["items"])))).scalars()
+    )
+    undoing = aliased(ChangeSet)
+    query = select(ChangeSet.id).where(
+        ChangeSet.command.in_(("plan.write", "decisions.dismiss")), ChangeSet.id > change_set_id
+    )
+    query = query.where(ChangeSet.undoes.is_(None), ~exists().where(undoing.undoes == ChangeSet.id))
+    later = list((await session.execute(query.order_by(ChangeSet.id.desc()))).scalars())
+    wrote = await read_changes(session, later)
+
+    def only(key: UUID, table: str, ours: set[UUID]) -> bool:
+        rows = {each.row_id for each in wrote.get(key, []) if each.table_name == table}
+        return bool(rows) and rows <= ours
+
+    return [each for each in later if only(each, "blocks", there) or only(each, "decisions", added["decisions"])]

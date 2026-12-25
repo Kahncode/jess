@@ -1,22 +1,28 @@
 """The tools on your items (features §3): find, read, add and change them, on the commands the app itself uses."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 
+from jess.commands.calendars.days import zone_or_utc
+from jess.commands.captures.matching import maybe_same, open_items
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Owner, Status
 from jess.commands.items.create import CreateItem, NewItem
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
-from jess.commands.items.read import read_item
+from jess.commands.items.read import ItemRef, read_item
 from jess.commands.items.waiting import SetAside, SetWaiting
+from jess.commands.objectives.commands import AddObjective
+from jess.commands.objectives.weeks import in_formats
 from jess.db.time_models import Run
 from jess.tools.registry import Call, Result, command_tool, tool
+
+_MOST_CLOSE = 10
 
 
 class ItemsWanted(BaseModel):
@@ -63,17 +69,44 @@ async def read(call: Call, wanted: ItemWanted) -> Result:
     return Result(f'Read "{item.title}"', item)
 
 
+class NewThing(NewItem):
+    """A new item, once it is sure that it isn't one there already."""
+
+    model_config = ConfigDict(extra="forbid")
+    # The open items close to it that you were shown, and that are other things
+    not_same_as: Annotated[tuple[UUID, ...], Field(max_length=50)] = ()
+    # The user said it is for this week: it may take free time of the week by itself
+    for_this_week: bool = False
+
+
+class MaybeThere(BaseModel):
+    """Nothing was added: one of these may be the same thing."""
+
+    added: bool = False
+    maybe_the_same: list[ItemRef]
+
+
 @tool(
     "items_create",
-    "Add an item: a task, a project, a goal… in a space, or under a parent.",
-    NewItem,
-    commands=(CreateItem,),
+    "Add an item: a task, a project, a goal… in a space, or under a parent. When open items may be the same thing,"
+    " nothing is added and you get them: change the one it is, or call again with the others in not_same_as.",
+    NewThing,
+    commands=(CreateItem, AddObjective),
 )
-async def create(call: Call, new: NewItem) -> Result:
+async def create(call: Call, new: NewThing) -> Result:
     async with call.transaction() as session:
         tainted = (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
-    given = new.model_dump(include=new.model_fields_set)
-    done = await call.execute(CreateItem.model_validate(given | {"tainted": tainted}))
+        close = maybe_same(new.title, await open_items(session, without=new.not_same_as))
+        now = call.clock().astimezone(await zone_or_utc(session)).date()
+        week = await in_formats(session, now - timedelta(days=3))
+    if close:
+        found = [ItemRef(id=each.id, title=each.title) for each in close[:_MOST_CLOSE]]
+        return Result("It may be there already", MaybeThere(maybe_the_same=found))
+    given = new.model_dump(include=new.model_fields_set - {"not_same_as", "for_this_week"}) | {"tainted": tainted}
+    command = (
+        AddObjective.model_validate(given | {"week": week}) if new.for_this_week else CreateItem.model_validate(given)
+    )
+    done = await call.execute(command)
     return Result(done.summary or "", done.value)
 
 

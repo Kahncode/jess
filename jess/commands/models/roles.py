@@ -34,11 +34,20 @@ class Role(StrEnum):
 
 type Slot = Literal["main", "cheap", "cheapest_speech"]
 _CHEAP = frozenset({Role.CLASSIFIER, Role.SUMMARIES})
-OFFERED = (Role.CHAT, Role.PLANNING, Role.DRAFTING, Role.CLASSIFIER, Role.SUMMARIES, Role.SPEECH_TO_TEXT)
+OFFERED = (
+    Role.CHAT,
+    Role.PLANNING,
+    Role.DRAFTING,
+    Role.VISION,
+    Role.CLASSIFIER,
+    Role.SUMMARIES,
+    Role.SPEECH_TO_TEXT,
+)
 _WORDS = {
     Role.CHAT: "conversations",
     Role.PLANNING: "planning",
     Role.DRAFTING: "drafting",
+    Role.VISION: "pictures",
     Role.CLASSIFIER: "sorting",
     Role.SUMMARIES: "summaries",
     Role.SPEECH_TO_TEXT: "speech to text",

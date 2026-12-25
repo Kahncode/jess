@@ -15,6 +15,7 @@ from sqlalchemy import insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.captures.files import CaptureFiles, WrongTypeError, type_of
+from jess.commands.captures.queueing import queue_sorting
 from jess.commands.captures.transcribing import transcribe
 from jess.commands.captures.views import OWN_WORDS, CaptureState, CaptureView, Source, find_capture, get_capture, view
 from jess.commands.items.common import OPEN_STATUSES, Priority
@@ -87,8 +88,11 @@ async def add_text(session: AsyncSession, new: NewText, source: Source) -> Execu
     line = source is Source.TYPED and len(known.text) <= LINE_LENGTH and len(known.text.splitlines()) == 1
     # An item needs a space, and a new Jess may have none: the line then waits like the rest
     if line and known.space_id is not None:
-        return await execute(session, AddLine(**known.model_dump()), actor=Actor.YOU)
-    return Executed(change_set_id=None, value=await _insert(session, known, source, text=known.text))
+        done = await execute(session, AddLine(**known.model_dump()), actor=Actor.YOU)
+    else:
+        done = Executed(change_set_id=None, value=await _insert(session, known, source, text=known.text))
+    await queue_sorting(session, new.id)
+    return done
 
 
 class NewFile(Beside):
@@ -115,6 +119,8 @@ async def add_file(session: AsyncSession, files: CaptureFiles, new: NewFile, con
     await asyncio.to_thread(files.save, new.id, content)
     if recording:
         await defer(session, transcribe, capture_id=str(new.id))
+    else:
+        await queue_sorting(session, new.id)
     return capture
 
 

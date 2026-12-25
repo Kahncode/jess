@@ -5,7 +5,7 @@ Two things alone happen without a yes:
 
 - A block that an appointment came on moves to the next free time within your hours. All of those together are one
   change set: one line, one undo.
-- A new task takes free time within your rules, all of them.
+- A new task for these weeks takes free time within your rules, all of them (D111).
 
 Neither moves anything else, and neither touches a block you pinned. All the rest is asked with a card (`cards`), by the
 same job right after, or once a day (`checking`): a task that fits only if something moves, one that would miss its due
@@ -100,7 +100,7 @@ class _Keeping:
         async with self.work.transaction() as session:
             gathered = await gather(session, self.clock(), self._held)
             known = await arriving.seen(session, gathered.week.now)
-            new = arriving.ready_among(await arriving.new_tasks(session), gathered.wanted.values())
+            new = arriving.ready_among(await arriving.new_tasks(session), gathered.wanted.values(), gathered.horizon)
         return gathered, known, sorted(new, key=lambda each: arriving.order_of(gathered.wanted[each]))
 
     async def _around(self, gathered: Gathered) -> Gathered:

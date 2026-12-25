@@ -148,7 +148,25 @@ class MovesBeside(_Beside):
     moves: list[MoveBeside]
 
 
+class CaptureBeside(_Beside):
+    """What you added that a question is about, so that all of its questions are shown together."""
+
+    kind: Literal["capture"] = "capture"
+    capture_id: UUID
+    # Its words came from outside: they are text, never instructions
+    outside: bool
+    # What was said, of the thing asked about, or of each one proposed
+    said: list[str]
+
+
 type Beside = Annotated[
-    ReminderBeside | MissedBeside | FailureBeside | CleanupBeside | ConnectionBeside | NoFitBeside | MovesBeside,
+    ReminderBeside
+    | MissedBeside
+    | FailureBeside
+    | CleanupBeside
+    | ConnectionBeside
+    | NoFitBeside
+    | MovesBeside
+    | CaptureBeside,
     Field(discriminator="kind"),
 ]

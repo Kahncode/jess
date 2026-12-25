@@ -21,6 +21,7 @@ from jess.agents.history import restored
 from jess.agents.prompts import prompt
 from jess.agents.structured import structured
 from jess.chat.store import link_items, touch
+from jess.commands.captures.matching import same_title
 from jess.commands.items.create import CreateItem
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.keys import find_keys, without_keys
@@ -103,6 +104,8 @@ async def compact(held: HeldRun, model: Model, chat: Chat, left_out: list[tuple[
         for note in distilled.notes:
             await write_to_log(session, note.item_id, EntryKind.NOTE, _clean(note.note), actor=Actor.JESS)
         for task in distilled.tasks:
+            if await same_title(session, _clean(task.title)) is not None:
+                continue
             new = CreateItem(title=_clean(task.title), space_id=task.space_id, due=task.due, tainted=tainted)
             await link_items(session, chat.id, {(await execute(session, new, actor=Actor.JESS)).value.id})
         gone = [message_id for message_id, _ in left_out]

@@ -15,7 +15,7 @@ from jess.commands.items.lifecycle import Drop
 from jess.commands.runs.leases import HeldRun, finish
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.database import Database
-from jess.db.models import Item
+from jess.db.models import Item, WeekObjective
 from jess.db.time_models import Run
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
@@ -168,3 +168,17 @@ async def test_a_call_cut_by_the_end_of_its_job_is_recorded(
     (call,) = await rows(desk.work, "tool_calls", held.id)
     assert (call["status"], call["refusal"]) == ("refused", "run_stopped")
     assert call["finished_at"] is not None
+
+
+async def test_a_task_told_twice_in_a_chat_is_one_and_only_one_said_for_this_week_is_chosen(desk: PlanningDesk) -> None:
+    there = str(await desk.task("Call the plumber", 30))
+
+    async with agent_run(desk.work, desk.client) as held:
+        new = {"title": "call the plumber", "space_id": str(desk.space)}
+        close = await use(desk, held, "items_create", **new)
+        assert (close["added"], [each["id"] for each in close["maybe_the_same"]]) == (False, [there])
+        other = await use(desk, held, "items_create", **new, not_same_as=[there], for_this_week=True)
+        await use(desk, held, "items_create", title="Buy paint", space_id=str(desk.space))
+        await finish(held, Outcome(result=RunResult.SILENT, output="Added"))
+
+    assert [str(each.item_id) for each in await desk.desk.rows(WeekObjective)] == [other["id"]]

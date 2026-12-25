@@ -1,6 +1,9 @@
 """
 What arrives between two replans (features §7): a new task, or an appointment on top of a block. It queues `plan.keep_up`.
 
+Only a new task for the planned weeks takes their free time (D111): one due by their end, or chosen as an objective of
+theirs, which is what saying "this week" does. The others wait for the next replan.
+
 Nothing is planned by itself before your first replan. What was looked at is remembered, so once is all: undoing what
 Jess did, or saying no, isn't followed by the same again.
 """
@@ -115,13 +118,17 @@ async def queue_after_sync(session: AsyncSession, now: datetime) -> None:
 async def _ready(session: AsyncSession, horizon: Horizon) -> bool:
     if not (new := await new_tasks(session)):
         return False
-    return bool(ready_among(new, await read_wanted(session, horizon.first, horizon.weeks, horizon.zone)))
+    return bool(ready_among(new, await read_wanted(session, horizon.first, horizon.weeks, horizon.zone), horizon))
 
 
-def ready_among(new: Collection[UUID], wanted: Iterable[Wanted]) -> list[UUID]:
-    """The new tasks to look at now: each has a length, and nothing holds it. The others stay new."""
-    known = {each.id for each in wanted if each.estimate is not None}
+def ready_among(new: Collection[UUID], wanted: Iterable[Wanted], horizon: Horizon) -> list[UUID]:
+    """The new tasks to look at now: each is for these weeks, has a length, and nothing holds it. The others stay new."""
+    known = {each.id for each in wanted if each.estimate is not None and _for_these_weeks(each, horizon)}
     return [each for each in new if each in known]
+
+
+def _for_these_weeks(wanted: Wanted, horizon: Horizon) -> bool:
+    return wanted.objective is not None or (wanted.due_at is not None and wanted.due_at <= horizon.ends_at)
 
 
 async def _on_something_new(session: AsyncSession, horizon: Horizon, now: datetime) -> bool:
