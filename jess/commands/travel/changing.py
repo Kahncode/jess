@@ -1,5 +1,6 @@
 """One trip by another mode (features §7): worked out again, and kept so through every replan, until you say otherwise."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Self
 from uuid import UUID
@@ -11,11 +12,12 @@ from jess.commands.calendars.writing import hold_syncs
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, NotFoundError
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.series.engine import home_zone
-from jess.commands.travel.between import Between, Key, betweens_of
+from jess.commands.settings import read_settings
+from jess.commands.travel.between import Between, Key, Way, betweens_of
 from jess.commands.travel.rows import TripRow, example_row, read_rows, save_example, save_rows
 from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.situation import AHEAD, Situation, ToWrite, read_around
-from jess.commands.travel.stops import read_stops
+from jess.commands.travel.stops import Stop, read_stops
 from jess.commands.travel.writing import TITLES, Known, changes_for, ways_of, write_changes
 from jess.db.connection_models import Connection
 from jess.db.planning_models import TravelBlock
@@ -52,18 +54,39 @@ class ChangeTripMode(Command[None]):
         return cls(mode=TravelMode.TAXI, rows=(row.model_copy(update=changed),))
 
 
-async def change_mode(  # noqa: PLR0913 - the trip, its mode and what works it out
-    session: AsyncSession,
-    client: SecretsClient,
-    known: Known,
-    trip_id: UUID,
-    mode: TravelMode | None,
-    *,
-    now: datetime,
-) -> Executed[None]:
-    """A trip you had moved or deleted is Jess's again, where this mode puts it."""
-    accounts = select(Connection.account_id).where(Connection.account_id.is_not(None))
-    await hold_syncs(session, [each for each in (await session.execute(accounts)).scalars() if each])
+@dataclass(frozen=True)
+class FoundTrip:
+    """A trip to come, with what it goes between as your calendars are now."""
+
+    key: Key
+    between: Between
+    rows: dict[Key, TripRow]
+    home: str | None
+
+    @property
+    def way(self) -> Way:
+        return self.key[1]
+
+    @property
+    def row(self) -> TripRow:
+        return self.rows[self.key]
+
+    @property
+    def stop(self) -> Stop:
+        """What it is for."""
+        stop = self.between.after if self.way is Way.THERE else self.between.before
+        assert stop is not None  # noqa: S101 - the between has the trip's key
+        return stop
+
+    @property
+    def from_before(self) -> Stop | None:
+        """The place it goes straight on from. None: home."""
+        before = self.between.before if self.way is Way.THERE else None
+        return before if before is not None and before.address == self.row.origin else None
+
+
+async def find_trip(session: AsyncSession, trip_id: UUID, now: datetime) -> FoundTrip:
+    """Its row is locked until the transaction ends."""
     query = select(TravelBlock.at).where(TravelBlock.id == trip_id).with_for_update()
     if (at := (await session.execute(query)).scalar_one_or_none()) is None:
         raise TripNotFoundError
@@ -77,6 +100,23 @@ async def change_mode(  # noqa: PLR0913 - the trip, its mode and what works it o
     between = next((each for each in betweens if key in each.keys and not each.is_over(now)), None)
     if key is None or between is None:
         raise TripOverError
+    return FoundTrip(key, between, rows, (await read_settings(session)).home_place)
+
+
+async def change_mode(  # noqa: PLR0913 - the trip, its mode and what works it out
+    session: AsyncSession,
+    client: SecretsClient,
+    known: Known,
+    trip_id: UUID,
+    mode: TravelMode | None,
+    *,
+    now: datetime,
+) -> Executed[None]:
+    """A trip you had moved or deleted is Jess's again, where this mode puts it."""
+    accounts = select(Connection.account_id).where(Connection.account_id.is_not(None))
+    await hold_syncs(session, [each for each in (await session.execute(accounts)).scalars() if each])
+    found = await find_trip(session, trip_id, now)
+    key, between, rows = found.key, found.between, found.rows
     asked = {each: row.asked_mode for each, row in rows.items() if row.asked_mode and each != key}
     asked |= {key: mode} if mode else {}
     around = await read_around(session)

@@ -155,7 +155,7 @@ async def _there(ways: Ways, before: Stop | None, stop: Stop, asked: Mapping[Key
     found = await _choice(ways, stop, (from_, to), when, mode, stop.starts_at - earliest)
     if isinstance(found, Unknown):
         return replace(leg, why=found.why)
-    lasts, leg = _rounded(found.time.total), _told(leg, found)
+    lasts, leg = rounded(found.time.total), _told(leg, found)
     if not found.in_time:
         return replace(leg, starts_at=earliest, ends_at=earliest + lasts, in_time=False)
     return replace(leg, starts_at=max(earliest, stop.starts_at - lasts), ends_at=stop.starts_at)
@@ -167,7 +167,7 @@ async def _back(ways: Ways, stop: Stop, asked: Mapping[Key, TravelMode]) -> Leg:
     found = await _choice(ways, stop, (from_, None), Moment(stop.ends_at), mode, None)
     if isinstance(found, Unknown):
         return replace(leg, why=found.why)
-    return replace(_told(leg, found), starts_at=stop.ends_at, ends_at=stop.ends_at + _rounded(found.time.total))
+    return replace(_told(leg, found), starts_at=stop.ends_at, ends_at=stop.ends_at + rounded(found.time.total))
 
 
 async def _choice(  # noqa: PLR0913, PLR0917 - a trip, and what limits it
@@ -198,7 +198,7 @@ def _told(leg: Leg, choice: Choice) -> Leg:
     return replace(leg, mode=choice.time.mode, reason=choice.reason, instead_of=choice.instead_of)
 
 
-def _rounded(lasts: timedelta) -> timedelta:
+def rounded(lasts: timedelta) -> timedelta:
     """Whole five minutes, as everything Jess plans."""
     return max(_ROUNDED, -(-lasts // _ROUNDED) * _ROUNDED)
 

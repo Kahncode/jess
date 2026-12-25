@@ -73,7 +73,7 @@ async def busy_time(
 async def copied_busy_time(session: AsyncSession, period: Period) -> BusyTime | BusyRefused:
     """The same from the copy as it is, for who has just had it synced."""
     zone = await home_zone(session)
-    covers = await _covered(session)
+    covers = await covered_period(session)
     if covers and not (covers.starts_at <= period.starts_at and period.ends_at <= covers.ends_at):
         return BusyRefused(covers=covers)
     row = CalendarEventRow
@@ -102,7 +102,7 @@ async def copied_busy_time(session: AsyncSession, period: Period) -> BusyTime | 
     return BusyTime(ranges=tuple(sorted(meetings.values(), key=lambda each: (each.starts_at, each.ends_at))))
 
 
-async def _covered(session: AsyncSession) -> Period | None:
+async def covered_period(session: AsyncSession) -> Period | None:
     """What every calendar's copy covers for sure, None without a calendar."""
     query = select(func.max(CalendarSync.covers_from), func.min(CalendarSync.covers_to))
     starts_at, ends_at = (await session.execute(query)).one()
