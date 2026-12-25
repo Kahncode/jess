@@ -103,25 +103,25 @@ async def get_capture(session: AsyncSession, capture_id: UUID, *, lock: bool = F
     return capture
 
 
-def _undone() -> Any:  # noqa: ANN401 - a condition
+def undone() -> Any:  # noqa: ANN401 - a condition
     return exists().where(ChangeSet.undoes == Capture.change_set_id)
 
 
 async def read_capture(session: AsyncSession, capture_id: UUID) -> CaptureView:
     """The capture as it is now, `undone` once what sorting it did was taken back."""
     found = view(await get_capture(session, capture_id))
-    undone = (await session.execute(select(_undone()).where(Capture.id == capture_id))).scalar_one()
-    return found.model_copy(update={"state": CaptureState.UNDONE}) if undone and _is_sorted(found) else found
+    taken_back = (await session.execute(select(undone()).where(Capture.id == capture_id))).scalar_one()
+    return found.model_copy(update={"state": CaptureState.UNDONE}) if taken_back and _is_sorted(found) else found
 
 
 async def list_captures(session: AsyncSession) -> list[CaptureView]:
     """Those not sorted, or not any more, the newest first."""
-    query = select(Capture, _undone()).where((Capture.state != CaptureState.SORTED) | _undone())
+    query = select(Capture, undone()).where((Capture.state != CaptureState.SORTED) | undone())
     query = query.order_by(Capture.created_at.desc(), Capture.id.desc()).limit(MOST_LISTED)
-    rows = [(view(capture), undone) for capture, undone in await session.execute(query)]
+    rows = [(view(capture), taken_back) for capture, taken_back in await session.execute(query)]
     return [
-        each.model_copy(update={"state": CaptureState.UNDONE}) if undone and _is_sorted(each) else each
-        for each, undone in rows
+        each.model_copy(update={"state": CaptureState.UNDONE}) if taken_back and _is_sorted(each) else each
+        for each, taken_back in rows
     ]
 
 

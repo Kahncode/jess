@@ -164,6 +164,8 @@ class BringBack(Command[ItemView]):
     item_id: UUID
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
+        from jess.commands.captures.asking import ask_again  # noqa: PLC0415 - sorting uses the items' commands
+
         item = await get_item(session, self.item_id)
         if item.status != Status.DROPPED:
             return Done(f"Brought back {quoted(item.title)}", view(item), space_id=item.space_id)
@@ -186,6 +188,7 @@ class BringBack(Command[ItemView]):
             .ext(distinct_on(WaitingOn.item_id))
         )
         await session.execute(update(WaitingOn).where(WaitingOn.id.in_(last_waits)).values(closed_at=None))
+        await ask_again(session, ids)
         others = len(ids) - 1
         summary = f"Brought back {quoted(item.title)}" + (f", with {items_word(others)} under it" if others else "")
         item = await get_item(session, item.id)

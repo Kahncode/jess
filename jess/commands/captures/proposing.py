@@ -27,6 +27,13 @@ class NotProposedError(CommandError):
         super().__init__("This was accepted or left out already")
 
 
+class WaitNeededError(CommandError):
+    code = "wait_needed"
+
+    def __init__(self) -> None:
+        super().__init__("Say who you wait on, and for what")
+
+
 class CantBecomeError(CommandError):
     code = "cant_become"
 
@@ -114,7 +121,9 @@ class ChangeThing(Command[None]):
         capture = await get_capture(session, thing.capture_id)
         before = Reading.model_validate(thing.reading)
         reading, placed = before.changed(self.changes), Placed(Outcome(thing.outcome), thing.item_id)
-        placing = Placing(session, capture, called=before.title)
+        if reading.what is What.WAITING and reading.wait is None:
+            raise WaitNeededError
+        placing = Placing(session, capture, before=before)
         another = "same_as" in self.changes.model_fields_set and self.changes.same_as is None
         match placed.outcome:
             case Outcome.SKIPPED | Outcome.NOTHING:
@@ -124,9 +133,9 @@ class ChangeThing(Command[None]):
                 assert thing.item_id is not None  # noqa: S101 - a constraint
                 await close_questions(session, (thing.item_id,))
                 reading = reading.settled()
-                placed = await placing.place(reading, thing.item_id, apart=another)
+                placed = await placing.place(reading, thing.item_id)
             case Outcome.MATCHED if another:
-                placed = await placing.place(reading, apart=True)
+                placed = await placing.place(reading)
             case Outcome.ADDED | Outcome.MATCHED:
                 assert thing.item_id is not None  # noqa: S101 - a constraint
                 await self._change_item(session, thing.item_id)
@@ -141,7 +150,12 @@ class ChangeThing(Command[None]):
         if item.status in {"done", "dropped"}:
             raise ItemClosedError(item)
         given = self.changes.model_fields_set
-        if self.changes.what in {What.WAITING, What.NOTE} or given & {"new_project", "same_as", "for_this_week"}:
+        if self.changes.what in {What.WAITING, What.NOTE} or given & {
+            "new_project",
+            "same_as",
+            "for_this_week",
+            "wait",
+        }:
             raise CantBecomeError
         fields = ("title", "owner", "due", "estimate_min", "mode")
         values: dict[str, Any] = {name: getattr(self.changes, name) for name in fields if name in given}

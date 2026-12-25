@@ -6,7 +6,7 @@ proposes, which adds nothing. The database refuses it any other, whatever the mo
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -80,9 +80,10 @@ class _BlindError(CommandError):
 
 
 async def _sort(held: HeldRun) -> Outcome:
+    close: set[UUID] = set()
     for attempt in range(_ATTEMPTS):
         async with held.record.transaction() as session:
-            asked = await _ask(session, held)
+            asked = await _ask(session, held, close)
         if asked is None:
             break
         readings, unsorted = await _read(held, asked)
@@ -91,8 +92,11 @@ async def _sort(held: HeldRun) -> Outcome:
             await lock_sorting(session)
             if await _mine(session, held) is None:
                 break
-            if attempt + 1 < _ATTEMPTS and await _is_stale(session, asked, readings):
-                continue
+            if attempt + 1 < _ATTEMPTS:
+                stale, unseen = await _is_stale(session, asked, readings)
+                if stale:
+                    close |= unseen
+                    continue
             done = await execute(session, command, actor=Actor.JESS)
         return Outcome(result=RunResult.DELIVER, output=done.summary or "Nothing in it")
     return Outcome(result=RunResult.SILENT, output="It isn't to sort any more")
@@ -104,12 +108,12 @@ async def _mine(session: AsyncSession, held: HeldRun) -> Capture | None:
     return (await session.execute(query)).scalar_one_or_none()
 
 
-async def _ask(session: AsyncSession, held: HeldRun) -> _Asked | None:
+async def _ask(session: AsyncSession, held: HeldRun, close: Collection[UUID]) -> _Asked | None:
     from jess.tools.loaded import Loaded, record_sources  # noqa: PLC0415 - tools use the commands
 
     if (capture := await _mine(session, held)) is None:
         return None
-    beside = await known_for(session, capture)
+    beside = await known_for(session, capture, close)
     await record_sources(session, held.id, Loaded(items=set(beside.shown), untrusted=capture.outside))
     model = await model_for(session, Role.VISION)
     sees = (await session.execute(select(ModelPrice.sees).where(ModelPrice.model == model))).scalar_one_or_none()
@@ -162,18 +166,21 @@ async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
 def _command(capture: Capture, readings: list[Reading], *, unsorted: bool) -> SortCapture | ProposeThings:
     if not capture.outside:
         return SortCapture(capture_id=capture.id, readings=tuple(readings), unsorted=unsorted)
-    # Jess's own work is never said by someone else
-    yours = tuple(each.model_copy(update={"owner": "you"}) for each in readings)
+    yours = tuple(each.never_jess() for each in readings)
     return ProposeThings(capture_id=capture.id, readings=yours)
 
 
-async def _is_stale(session: AsyncSession, asked: _Asked, readings: list[Reading]) -> bool:
-    """Whether something it may be was added, or what it is was finished, while the model read."""
-    items = await open_items(session, without=() if asked.capture.item_id is None else (asked.capture.item_id,))
-    there, shown = {each.id for each in items}, asked.beside.shown
-    new = [each for each in items if each.id not in shown and (asked.capture.outside or not each.tainted)]
-    return any(
-        each.same_as not in there if each.same_as else bool(maybe_same(each.title, new))
-        for each in readings
-        if each.what is not What.NOTHING
-    )
+async def _is_stale(session: AsyncSession, asked: _Asked, readings: list[Reading]) -> tuple[bool, set[UUID]]:
+    """
+    Whether something it may be was added, or what it is was finished, while the model read.
+
+    With all that comes close and it wasn't shown, for when it reads again. An old one alone is no reason to.
+    """
+    capture, beside = asked.capture, asked.beside
+    items = await open_items(session, without=() if capture.item_id is None else (capture.item_id,))
+    there = {each.id for each in items}
+    hidden = [each for each in items if each.id not in beside.shown and (capture.outside or not each.tainted)]
+    found = [each for each in readings if each.what is not What.NOTHING]
+    unseen = {close.id for each in found if each.same_as is None for close in maybe_same(each.title, hidden)}
+    finished = any(each.same_as is not None and each.same_as not in there for each in found)
+    return finished or not unseen <= beside.there, unseen

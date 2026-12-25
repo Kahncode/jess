@@ -3975,6 +3975,7 @@ export interface components {
             same_as?: string | null;
             /** Title */
             title?: string | null;
+            wait?: components["schemas"]["ReadingWait"] | null;
             what?: components["schemas"]["What"] | null;
         };
         /** ChatListed */
@@ -6777,6 +6778,11 @@ export interface components {
              * @default []
              */
             window_ids: string[];
+            /**
+             * Yours
+             * @default []
+             */
+            yours: string[];
         };
         /** ReadingChoice */
         ReadingChoice: {

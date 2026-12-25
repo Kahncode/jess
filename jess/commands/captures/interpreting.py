@@ -50,6 +50,12 @@ class Sureness(_Said):
     same_as: Sure
 
 
+class WaitSaid(_Said):
+    who: Who
+    what: WaitedFor
+    chase_on: Day | None = None
+
+
 class OptionSaid(_Said):
     """A full answer, with what it changes: null leaves the rest as it was read."""
 
@@ -63,18 +69,13 @@ class OptionSaid(_Said):
     for_this_week: bool | None = None
     minutes: Estimate | None = None
     mode: Mode | None = None
+    waiting: WaitSaid | None = None
     same_as: Ref | None = None
 
 
 class QuestionSaid(_Said):
     title: Question
     options: Annotated[list[OptionSaid], Field(min_length=2, max_length=4)]
-
-
-class WaitSaid(_Said):
-    who: Who
-    what: WaitedFor
-    chase_on: Day | None = None
 
 
 class PlaceSaid(_Said):
@@ -162,12 +163,12 @@ def _wrong(thing: ThingSaid, known: Known) -> Iterator[str]:
             yield f"no project {said.project} was given"
         if said.same_as is not None and said.same_as not in known.items | known.projects:
             yield f"no task {said.same_as} was given"
+        if said.what is What.WAITING and said.waiting is None and thing.waiting is None:
+            yield "say in `waiting` who the user waits on, and for what"
     if unknown := [each for each in thing.labels if each not in known.labels]:
         yield f"no label {', '.join(unknown)} was given"
     if unknown := [each for each in thing.windows if each not in known.windows]:
         yield f"no time of the week {', '.join(unknown)} was given"
-    if thing.what is What.WAITING and thing.waiting is None:
-        yield "say in `waiting` who the user waits on, and for what"
     if not thing.questions and (unsure := list(_unsure(thing))):
         yield f"you aren't sure of {', '.join(unsure)}: ask a question about it"
 
@@ -215,17 +216,22 @@ def resolved(thing: ThingSaid, known: Known) -> Reading:
 
 
 def _unclear(asked: QuestionSaid, known: Known) -> Unclear:
-    return Unclear(title=asked.title, options=tuple(_choice(each, known) for each in asked.options))
+    # Asked whether it is one there already: an option that names none says it is another
+    whether_same = any(each.same_as is not None for each in asked.options)
+    options = tuple(_choice(each, known, whether_same=whether_same) for each in asked.options)
+    return Unclear(title=asked.title, options=options)
 
 
-def _choice(option: OptionSaid, known: Known) -> ReadingChoice:
-    given = option.model_dump(exclude_none=True, exclude={"label", "project", "minutes", "same_as"})
+def _choice(option: OptionSaid, known: Known, *, whether_same: bool) -> ReadingChoice:
+    given = option.model_dump(exclude_none=True, exclude={"label", "project", "minutes", "waiting", "same_as"})
     if option.project is not None:
         given["project_id"] = known.projects[option.project].id
     if option.minutes is not None:
         given["estimate_min"] = option.minutes
-    if option.same_as is not None:
-        given["same_as"] = (known.items | known.projects)[option.same_as].id
+    if option.waiting is not None:
+        given["wait"] = ReadingWait(**option.waiting.model_dump())
+    if whether_same:
+        given["same_as"] = (known.items | known.projects)[option.same_as].id if option.same_as else None
     return ReadingChoice(label=option.label, changes=Changes(**given))
 
 

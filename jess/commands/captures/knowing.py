@@ -1,6 +1,6 @@
 """What a capture is read beside: your projects, labels, windows and places, and the open items it may speak of."""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
@@ -29,20 +29,23 @@ class Beside:
 
     known: Known
     shown: frozenset[UUID]
+    # Everything open then, shown or not
+    there: frozenset[UUID]
 
 
-async def known_for(session: AsyncSession, capture: Capture) -> Beside:
+async def known_for(session: AsyncSession, capture: Capture, also: Collection[UUID] = ()) -> Beside:
     """
     Beside your own words, only what is yours: an item whose words came from outside is matched by code alone.
 
-    Reading one would taint the run (tech §1.3), which could then add nothing.
+    Reading one would taint the run (tech §1.3), which could then add nothing. `also`: tasks close to what was found.
     """
     without = () if capture.item_id is None else (capture.item_id,)
-    readable = [each for each in await open_items(session, without=without) if capture.outside or not each.tainted]
+    everything = await open_items(session, without=without)
+    readable = [each for each in everything if capture.outside or not each.tainted]
     projects = [each for each in readable if each.preset == Preset.PROJECT][:_MOST_PROJECTS]
     tasks = [each for each in readable if each.preset != Preset.PROJECT]
     # A picture has no words yet: the newest
-    near = shortlist(capture.text or "", tasks)
+    near = list(dict.fromkeys([*(each for each in tasks if each.id in also), *shortlist(capture.text or "", tasks)]))
     labels = select(Label.id, Label.name).where(Label.state == LabelState.IN_USE).order_by(Label.id)
     named = [Named(*row) for row in await session.execute(labels.limit(_MOST_LABELS))]
     zone, settings = await zone_or_utc(session), await read_settings(session)
@@ -58,7 +61,8 @@ async def known_for(session: AsyncSession, capture: Capture) -> Beside:
         zone=zone.key,
         language=settings.locale,
     )
-    return Beside(known, frozenset(each.id for each in (*projects, *near)))
+    shown = frozenset(each.id for each in (*projects, *near))
+    return Beside(known, shown, frozenset(each.id for each in everything))
 
 
 def _named(items: Iterable[OpenItem]) -> list[Named]:

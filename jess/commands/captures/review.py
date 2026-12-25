@@ -20,6 +20,9 @@ from jess.commands.secrets.client import SecretsClient
 from jess.db.capture_models import Capture
 from jess.db.models import ChangeSet, Decision, Item, PlannedBlock
 
+# The tables whose new rows something later may follow from
+_OF = ("items", "decisions")
+
 
 class ThingView(BaseModel):
     id: UUID
@@ -86,29 +89,35 @@ async def undo_sorting(session: AsyncSession, client: SecretsClient, capture_id:
     """
     Take back what sorting it did, and that alone, with the times its new tasks were given by themselves since.
 
-    Refused as any undo once you changed something of it.
+    A question left for later goes too: it is still the one asked. Refused as any undo once you changed something of it.
     """
     change_set_id = await _change_set(session, await read_capture(session, capture_id))
     if change_set_id is None:
         raise NothingToUndoError
-    for each in await _placed_since(session, change_set_id):
+    for each in await _follows(session, change_set_id):
         await undo_change_set(session, client, each, actor=Actor.YOU, now=now)
     return await undo_change_set(session, client, change_set_id, actor=Actor.YOU, now=now)
 
 
-async def _placed_since(session: AsyncSession, change_set_id: UUID) -> list[UUID]:
-    """The change sets that only gave a time to what it added, the newest first: a replan did more than that."""
+async def _follows(session: AsyncSession, change_set_id: UUID) -> list[UUID]:
+    """The change sets that only gave a time to what it added, or left its cards for later, the newest first."""
     changes = (await read_changes(session, [change_set_id])).get(change_set_id, [])
-    added = {each.row_id for each in changes if each.table_name == "items" and each.kind == "added"}
-    if not added:
-        return []
-    there = set((await session.execute(select(PlannedBlock.id).where(PlannedBlock.item_id.in_(added)))).scalars())
+    added = {
+        name: {each.row_id for each in changes if each.table_name == name and each.kind == "added"} for name in _OF
+    }
+    there = set(
+        (await session.execute(select(PlannedBlock.id).where(PlannedBlock.item_id.in_(added["items"])))).scalars()
+    )
     undoing = aliased(ChangeSet)
-    query = select(ChangeSet.id).where(ChangeSet.command == "plan.write", ChangeSet.id > change_set_id)
+    query = select(ChangeSet.id).where(
+        ChangeSet.command.in_(("plan.write", "decisions.dismiss")), ChangeSet.id > change_set_id
+    )
     query = query.where(ChangeSet.undoes.is_(None), ~exists().where(undoing.undoes == ChangeSet.id))
     later = list((await session.execute(query.order_by(ChangeSet.id.desc()))).scalars())
-    blocks = {
-        key: {each.row_id for each in rows if each.table_name == "blocks"}
-        for key, rows in (await read_changes(session, later)).items()
-    }
-    return [each for each in later if blocks.get(each) and blocks[each] <= there]
+    wrote = await read_changes(session, later)
+
+    def only(key: UUID, table: str, ours: set[UUID]) -> bool:
+        rows = {each.row_id for each in wrote.get(key, []) if each.table_name == table}
+        return bool(rows) and rows <= ours
+
+    return [each for each in later if only(each, "blocks", there) or only(each, "decisions", added["decisions"])]

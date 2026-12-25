@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.placing import Placed, Placing
 from jess.commands.captures.reading import Reading
-from jess.commands.captures.views import Outcome, get_capture
+from jess.commands.captures.views import CaptureState, Outcome, get_capture, undone
 from jess.commands.decisions.beside import CaptureBeside
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
@@ -30,8 +30,9 @@ from jess.commands.decisions.templates import (
 )
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
+from jess.commands.planning.arriving import look_again
 from jess.db.capture_models import Capture, CaptureThing
-from jess.db.models import Decision
+from jess.db.models import Decision, Item
 
 QUESTION, PROPOSALS = "captures.question", "captures.proposals"
 _THING, _CAPTURE = "capture_thing:", "capture:"
@@ -71,25 +72,26 @@ async def keep_thing(session: AsyncSession, capture: Capture, position: int, rea
     """Note what was found, and ask what isn't clear of it."""
     thing_id = uuid7()
     values = {"id": thing_id, "user_id": capture.user_id, "capture_id": capture.id, "position": position}
-    kept = reading.model_dump(mode="json")
-    row = insert(CaptureThing).values(**values, outcome=placed.outcome, item_id=placed.item_id, reading=kept)
+    values |= {"outcome": placed.outcome, "item_id": placed.item_id, "reading": reading.kept()}
+    row = insert(CaptureThing).values(**values)
     await session.execute(row)
     await ask(session, thing_id, reading, placed)
     return thing_id
 
 
 async def save_thing(session: AsyncSession, thing_id: UUID, reading: Reading, placed: Placed) -> None:
-    kept = reading.model_dump(mode="json")
     changed = update(CaptureThing).where(CaptureThing.id == thing_id)
-    await session.execute(changed.values(outcome=placed.outcome, item_id=placed.item_id, reading=kept))
+    await session.execute(changed.values(outcome=placed.outcome, item_id=placed.item_id, reading=reading.kept()))
 
 
-async def ask(session: AsyncSession, thing_id: UUID, reading: Reading, placed: Placed) -> None:
-    """A card for each question of a thing that waits for you: raised once, whatever is answered meanwhile."""
+async def ask(session: AsyncSession, thing_id: UUID, reading: Reading, placed: Placed, *, again: bool = False) -> None:
+    """A card for each open question of a thing that waits for you: once, or `again` when its card was closed."""
     if placed.outcome not in {Outcome.ASKED, Outcome.UNSORTED}:
         return
     decide_by = await _decide_by(session, reading)
     for number, asked in enumerate(reading.questions):
+        if asked.answered:
+            continue
         options = [Option(key=str(key), label=each.label) for key, each in enumerate(asked.options)]
         card = RaiseDecision(
             kind=QUESTION,
@@ -97,8 +99,26 @@ async def ask(session: AsyncSession, thing_id: UUID, reading: Reading, placed: P
             payload=ChoosePayload(title=asked.title, options=options),
             item_id=placed.item_id,
             decide_by=decide_by,
+            again=again,
         )
         await card.apply(session)
+
+
+async def ask_again(session: AsyncSession, item_ids: Collection[UUID]) -> None:
+    """In a command that opens these items again: a candidate is asked about again, or is a task when nothing is."""
+    query = select(CaptureThing).where(
+        CaptureThing.item_id.in_(item_ids), CaptureThing.outcome.in_((Outcome.ASKED, Outcome.UNSORTED))
+    )
+    things = list((await session.execute(query.order_by(CaptureThing.id))).scalars())
+    for each in things:
+        placed = Placed(Outcome(each.outcome), each.item_id)
+        await ask(session, each.id, Reading.model_validate(each.reading), placed, again=True)
+    # The item of a line sorted without it, as when you dropped it: nobody would sort it again
+    ids = set(item_ids) - {each.item_id for each in things}
+    left = select(Capture.item_id).where(Capture.item_id.in_(ids), Capture.state == CaptureState.SORTED, ~undone())
+    settled = update(Item).where(Item.id.in_(left), Item.state == "candidate").values(state="active")
+    for item_id in (await session.execute(settled.returning(Item.id))).scalars().all():
+        await look_again(session, item_id)
 
 
 async def _decide_by(session: AsyncSession, reading: Reading) -> datetime:
@@ -155,8 +175,9 @@ class AnswerThing(Command[None]):
         before = Reading.model_validate(thing.reading)
         if thing.outcome not in {Outcome.ASKED, Outcome.UNSORTED} or before.questions[self.number].answered:
             raise AnsweredAlreadyError
-        reading = before.answered(self.number, self.option)
-        placing = Placing(session, await get_capture(session, thing.capture_id), called=before.title)
+        capture = await get_capture(session, thing.capture_id)
+        reading = before.answered(self.number, self.option, in_your_project=capture.project_id is not None)
+        placing = Placing(session, capture, before=before)
         placed = await placing.place(reading, thing.item_id)
         await save_thing(session, thing.id, reading, placed)
         label = before.questions[self.number].options[self.option].label
