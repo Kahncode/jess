@@ -13,6 +13,7 @@ from jess.solver.types import (
     Limit,
     LongestTask,
     LongestWithoutBreak,
+    Near,
     Objective,
     Outside,
     Priority,
@@ -227,3 +228,35 @@ def test_hours_stay_local_when_the_clocks_change(sunday: date) -> None:
     assert len(placed(plan, *(f"night {index}" for index in range(4)))) == hours
     starts = sorted(each.starts_at for each in plan.blocks if each.starts_at in {m.starts_at for m in mornings})
     assert [minutes(*pair) / 60 for pair in pairwise(starts)] == ([23, 24] if hours == 2 else [25, 24])
+
+
+# The way there and back
+
+
+def _errands(near: tuple[Near, ...] = (), **more: Any) -> Week:  # noqa: ANN401
+    """Two half hours away from home, 30 minutes each way, on a morning that ends at 12:00."""
+    away = {"travel_there": 30, "travel_back": 30, "allowed": daily([0], 9, 12)}
+    return week(task("bank", 30, **away), task("post", 30, **away), near=near, **more)
+
+
+def test_tasks_near_each_other_share_a_trip() -> None:
+    near = (Near(one=named("post"), other=named("bank"), minutes=5),)
+    morning = (busy(0, 0, 9), busy(0, 11.25, 24))
+
+    together = solve(_errands(near, busy=morning))
+    apart = solve(_errands(busy=morning))
+
+    assert placed(together, "bank", "post") == {"bank", "post"}
+    (one,), (other,) = times(together, "bank"), times(together, "post")
+    first, second = sorted([one, other])
+    # The way there is after the first meeting, and the way home before the next
+    assert first[0] >= at(0, 9, 30)
+    assert second[0] >= first[1] + timedelta(minutes=5)
+    assert second[1] <= at(0, 10, 45)
+    assert len(placed(apart, "bank", "post")) == 1
+
+
+def test_a_task_with_no_time_to_get_there_is_told_so() -> None:
+    plan = solve(_errands(busy=(busy(0, 0, 9), busy(0, 10, 24))))
+
+    assert left_out(plan, "bank").why is WhyNot.BUSY

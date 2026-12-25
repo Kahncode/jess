@@ -65,7 +65,7 @@ class Neighbourhood:
         self.indexes = [index for unit in week.units for index in chosen.get(unit.index, ())]
         moving = set(self.indexes)
         stays = blocks_of(week, tuple(None if i in moving else start for i, start in enumerate(plan)))
-        taken = merged([*week.taken, *((block.start, block.end) for block in stays)])
+        taken = merged([*week.taken, *week.travel.around(stays)])
         own = {(block.unit, block.end): block[:2] for block in joined(stays)}
         units = tuple(self._unit(unit, chosen, own) for unit in week.units)
         closed = {

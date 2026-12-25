@@ -74,6 +74,9 @@ class Task(_Data):
     objective: Objective | None = None
     # The task it is under, which only gets blocks of its own for the time its tasks leave, and whose objective it shares
     part_of: UUID | None = None
+    # On the way to where it happens and back: free of anything else, unless a task near it shares the trip (`Week.near`)
+    travel_there: Annotated[int, Field(ge=0)] = 0
+    travel_back: Annotated[int, Field(ge=0)] = 0
 
 
 class Busy(Span):
@@ -86,6 +89,14 @@ class TaskBlock(Span):
     """A block there is already: one you pinned, or one of the current plan."""
 
     task_id: UUID
+
+
+class Near(_Data):
+    """Two tasks near each other: when one follows the other, one trip of so long is between them, either way."""
+
+    one: UUID
+    other: UUID
+    minutes: Annotated[int, Field(ge=0)]
 
 
 class _Rule(_Data):
@@ -191,6 +202,7 @@ class Week(_Data):
     current: tuple[TaskBlock, ...] = ()
     rules: tuple[Rule, ...] = ()
     exceptions: frozenset[Exempt] = frozenset()
+    near: tuple[Near, ...] = ()
 
     @model_validator(mode="after")
     def _ids_once(self) -> Self:

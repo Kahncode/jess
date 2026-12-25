@@ -11,9 +11,9 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from jess.commands.planning.gathering import Gathered, without
+from jess.commands.planning.gathering import Gathered
 from jess.commands.scheduling.spans import Span as Moments
-from jess.commands.scheduling.spans import days_of, meeting, merged
+from jess.commands.scheduling.spans import days_of, meeting, merged, without
 from jess.commands.series.rules import comes_at
 from jess.solver import Plan
 from jess.solver.types import Limit, Span, Task

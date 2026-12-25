@@ -151,6 +151,17 @@ class Builder:
                 cost += _more(costs, [pause.cost_of(each.units) for each in too_long(pause, around)])
         return cost
 
+    def _keep_trips(self, block: Work) -> None:
+        travel = self.problem.travel
+        if not travel:
+            return
+        place = _index(self._blocks, block)
+        before = self._blocks[place - 1] if place else None
+        after = self._blocks[place] if place < len(self._blocks) else None
+        for one, other in ((before, block), (block, after)):
+            if not travel.fits(one, other, self.problem.taken, self.problem.lo):
+                raise _RuledOut
+
     def _look(self, part: Part, start: int, *, keeping: bool) -> Place:
         """The place by the rules on the block alone: it may cost more, never less."""
         cost = sum(each.cost or 0 for each in broken_alone(part, start))
@@ -161,6 +172,7 @@ class Builder:
         """With the rules on several blocks; None when one that must hold rules it out."""
         block = Work(look.start, look.start + part.size, part.unit)
         try:
+            self._keep_trips(block)
             cost = self._limits_cost(block) + self._gaps_cost(block) + self._lengths_cost(block)
             cost += self._pauses_cost(block)
         except _RuledOut:

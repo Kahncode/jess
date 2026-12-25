@@ -77,6 +77,7 @@ If the server was down when something should have fired (during an update, a cra
 - The travel block shows the mode; change it per trip and Jess recomputes.
 - Start and end points come from the previous and next events with a place, on any calendar; otherwise from where you are by default in that window (home, office, or the trip's base, §3.10).
 - Travel blocks go to your main calendar as busy and move or disappear with the event [features §7]. With several accounts, that is the main calendar of the account that holds the event; for a task, of its space's account. Only busy events you accepted, with a physical place, get travel; it is written without asking.
+- With less than three hours between two places, one trip goes straight from one to the other; with more, by where you are by default when there is time for it. A trip that can't be made in time is flagged. A travel block you moved or deleted stays as you left it (D92).
 
 ### 3.8 Estimates and capture
 - **At capture, Jess interprets each item:** what it is, mode, estimate, place, windows, with a confidence level.

@@ -2225,6 +2225,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/travel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Travel
+         * @description The trips of a period, and why an event or a block has no time for its own.
+         */
+        get: operations["get_travel_api_travel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/travel-rules": {
         parameters: {
             query?: never;
@@ -2241,6 +2261,26 @@ export interface paths {
         head?: never;
         /** Change Travel Rules */
         patch: operations["change_travel_rules_api_travel_rules_patch"];
+        trace?: never;
+    };
+    "/api/travel/{trip_id}/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Trip Mode
+         * @description One trip by another mode, worked out again. 409 `trip_over` once it is past, or its event has changed.
+         */
+        post: operations["change_trip_mode_api_travel__trip_id__mode_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/updates": {
@@ -2606,6 +2646,10 @@ export interface components {
             warning?: string | null;
             /** Yes Label */
             yes_label: string;
+        };
+        /** AskedMode */
+        AskedMode: {
+            mode: components["schemas"]["TravelMode"] | null;
         };
         /**
          * At
@@ -4689,6 +4733,11 @@ export interface components {
          * @enum {string}
          */
         Mode: "deep" | "quick" | "call" | "email" | "errand" | "admin" | "social";
+        /**
+         * ModeReason
+         * @enum {string}
+         */
+        ModeReason: "in_your_city" | "too_far" | "outside_your_city" | "usual_too_slow" | "usual_has_no_route";
         /** Move */
         Move: {
             /**
@@ -6072,6 +6121,41 @@ export interface components {
             contacts: components["schemas"]["ProblemView"] | null;
             problem: components["schemas"]["ProblemView"] | null;
         };
+        /** TripView */
+        TripView: {
+            asked_mode: components["schemas"]["TravelMode"] | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Block Id */
+            block_id: string | null;
+            /** Destination */
+            destination: string | null;
+            /** Ends At */
+            ends_at: string | null;
+            /** Event Id */
+            event_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** In Time */
+            in_time: boolean;
+            instead_of: components["schemas"]["TravelMode"] | null;
+            mode: components["schemas"]["TravelMode"] | null;
+            /** Origin */
+            origin: string | null;
+            reason: components["schemas"]["ModeReason"] | null;
+            /** Starts At */
+            starts_at: string | null;
+            way: components["schemas"]["Way"];
+            why: components["schemas"]["WhyUnknown"] | null;
+            /** Yours */
+            yours: boolean;
+        };
         /** TypedPlace */
         TypedPlace: {
             /** Address */
@@ -6258,6 +6342,12 @@ export interface components {
             untrusted: boolean;
         };
         /**
+         * Way
+         * @description Stored with each trip: never rename one.
+         * @enum {string}
+         */
+        Way: "there" | "back";
+        /**
          * WayOutKind
          * @enum {string}
          */
@@ -6323,6 +6413,12 @@ export interface components {
          * @enum {string}
          */
         WhyRefused: "calendar_unread" | "no_time_zone" | "no_jess_calendar" | "write_failed" | "kept_changing" | "no_longer_free" | "failed";
+        /**
+         * WhyUnknown
+         * @description Why a trip has no time. Stored with it (`travel_blocks`): never rename one.
+         * @enum {string}
+         */
+        WhyUnknown: "no_key" | "key_refused" | "no_answer" | "no_position" | "no_home" | "home_not_found" | "place_not_found" | "no_route" | "no_timetable" | "during_another" | "not_allowed" | "not_written" | "same_place" | "onward";
         /**
          * Window
          * @description An occurrence's flexible window: earliest, ideal and latest, each optional, in that order.
@@ -12095,6 +12191,40 @@ export interface operations {
             };
         };
     };
+    get_travel_api_travel_get: {
+        parameters: {
+            query: {
+                /** @description The first moment, with its offset */
+                starts_at: string;
+                /** @description The moment after the last, at most 100 days later */
+                ends_at: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_travel_rules_api_travel_rules_get: {
         parameters: {
             query?: never;
@@ -12136,6 +12266,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Written_TravelRules_"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_trip_mode_api_travel__trip_id__mode_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskedMode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

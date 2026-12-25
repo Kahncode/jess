@@ -14,7 +14,7 @@ from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.item_models import Item
-from jess.db.planning_models import PlannedBlock
+from jess.db.planning_models import PlannedBlock, TravelBlock
 from jess.providers.events import EventKind, EventStatus, Period, Reply
 from jess.providers.problems import Problem
 from jess.providers.registry import event_page
@@ -76,7 +76,7 @@ class CalendarHealth(BaseModel):
 
 
 class CalendarPeriod(BaseModel):
-    # The earliest first, declined and free ones included
+    # The earliest first, declined and free ones included. Travel is apart: `jess.commands.travel.views`
     events: list[CalendarEventView]
     # The earliest first. The event of a block in your calendar is left out above: the block is the one shown
     blocks: list[BlockView]
@@ -89,11 +89,14 @@ async def read_period(session: AsyncSession, period: Period) -> CalendarPeriod:
     of_block = exists().where(
         CalendarEventRow.made_by_jess, PlannedBlock.google_event_id == CalendarEventRow.external_id
     )
+    of_travel = exists().where(
+        CalendarEventRow.made_by_jess, TravelBlock.google_event_id == CalendarEventRow.external_id
+    )
     query = (
         select(CalendarEventRow, Connection.provider, Connection.name)
         .join(CalendarRow, CalendarRow.id == CalendarEventRow.calendar_id)
         .join(Connection, Connection.id == CalendarRow.connection_id)
-        .where(touches(period, zone), ~of_block)
+        .where(touches(period, zone), ~of_block, ~of_travel)
         .execution_options(populate_existing=True)
     )
     events = []
@@ -112,7 +115,7 @@ async def read_period(session: AsyncSession, period: Period) -> CalendarPeriod:
 
 
 async def _read_blocks(session: AsyncSession, period: Period, zone: ZoneInfo) -> list[BlockView]:
-    """The blocks of work that touch the period. Travel isn't an item's own time."""
+    """The blocks that touch the period."""
     row = PlannedBlock
     first, last = (at.astimezone(zone).date() for at in (period.starts_at, period.ends_at - timedelta(microseconds=1)))
     in_period = or_(
@@ -130,7 +133,7 @@ async def _read_blocks(session: AsyncSession, period: Period, zone: ZoneInfo) ->
             row.pinned,
         )
         .join(Item, Item.id == row.item_id)
-        .where(in_period, row.kind != "travel")
+        .where(in_period)
         .order_by(row.starts_at, row.on_date, row.id)
     )
     return [BlockView.model_validate(each, from_attributes=True) for each in (await session.execute(query)).all()]

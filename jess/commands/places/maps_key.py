@@ -34,11 +34,15 @@ async def routes_with_key(session: AsyncSession, client: SecretsClient) -> Route
     return routes_of(link) if link else None
 
 
-async def _link(session: AsyncSession, client: SecretsClient) -> BrokerLink | None:
+async def maps_key_id(session: AsyncSession) -> UUID | None:
+    """The key in use, None without one."""
     held = SecretRow.missing_since.is_(None) | SecretRow.back_at.is_not(None)
     query = select(SecretRow.id).where(SecretRow.kind == Kind.MAPS_KEY, held).order_by(SecretRow.id.desc()).limit(1)
-    secret_id = (await session.execute(query)).scalar_one_or_none()
-    if secret_id is None:
+    return (await session.execute(query)).scalar_one_or_none()
+
+
+async def _link(session: AsyncSession, client: SecretsClient) -> BrokerLink | None:
+    if (secret_id := await maps_key_id(session)) is None:
         return None
     return BrokerLink(client, await require_user(session), MAPS_CONNECTION, secret_id, KEY_HEADER)
 

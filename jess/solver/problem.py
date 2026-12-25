@@ -11,6 +11,7 @@ from jess.solver.limits import LimitSpan, TaskGap, TaskLength, limit_spans, task
 from jess.solver.pauses import Pause, Work, pauses_of
 from jess.solver.placing import SoftRule, legal_starts
 from jess.solver.splitting import current_starts, parts_of
+from jess.solver.travel import Travel, travel_of
 from jess.solver.types import Week
 from jess.solver.work import Load, loads_of
 
@@ -61,6 +62,7 @@ class Problem:
     lengths: tuple[TaskLength, ...]
     limits: tuple[LimitSpan, ...]
     pauses: tuple[Pause, ...]
+    travel: Travel
     # Tasks that can't be placed whatever the time, with what they wait for (nothing: no length)
     blocked: dict[UUID, frozenset[UUID]] = field(default_factory=dict)
 
@@ -131,6 +133,7 @@ def make_problem(week: Week, made: dict[UUID, Sequence[Part]] | None = None) -> 
         lengths=task_lengths(week, loads),
         limits=limit_spans(week, loads, _break_share(pauses)),
         pauses=pauses,
+        travel=travel_of(week, loads),
         blocked=blocked,
     )
 
