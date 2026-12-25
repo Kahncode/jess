@@ -1,4 +1,4 @@
-// The onboarding (features §4b), from a Jess just installed to the Inbox, then back in with the passkey it made.
+// The onboarding (features §4b), from a Jess just installed to Today, then back in with the passkey it made.
 
 import { createPasskey, expect, test } from "./journey";
 
@@ -25,8 +25,8 @@ test("you set Jess up, then sign in again with your passkey", async ({ page }) =
   await page.getByRole("button", { name: "Use this week" }).click();
 
   await expect(page.getByRole("heading", { name: "Keep a copy somewhere safe" })).toBeVisible();
-  await page.getByRole("button", { name: "Open Inbox" }).click();
-  await expect(page).toHaveURL("/inbox");
+  await page.getByRole("button", { name: "Open Today" }).click();
+  await expect(page).toHaveURL("/today");
 
   await page.context().clearCookies();
   await page.goto("/settings/you");

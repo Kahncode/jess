@@ -28,7 +28,7 @@ const press = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
-it("leads a fresh Jess from the setup code through each step to the Inbox", async () => {
+it("leads a fresh Jess from the setup code through each step to Today", async () => {
   const jess = fakeOnboarding({ signedIn: false });
   const { router } = renderAt("/");
 
@@ -71,10 +71,10 @@ it("leads a fresh Jess from the setup code through each step to the Inbox", asyn
   // The last step goes on without a bucket: Settings lists it until there is one
   expect(await screen.findByText("7 of 7")).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Set up" })).toBeInTheDocument();
-  press("Open Inbox");
+  press("Open Today");
 
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/inbox");
+    expect(router.state.location.pathname).toBe("/today");
   });
   expect(jess.writes.map(([key, body]) => [key, body])).toEqual([
     ["PATCH /api/settings", expect.objectContaining({ name: "Alex", home_place: null })],
@@ -198,7 +198,7 @@ it("takes a step a milestone adds, in its place, and asks about it once you fini
   });
   const { router } = renderAt("/");
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/inbox");
+    expect(router.state.location.pathname).toBe("/today");
   });
   await waitFor(() => {
     expect(jess.writes).toEqual([

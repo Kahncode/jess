@@ -6,7 +6,7 @@ import { CaptureReview } from "@/components/capture";
 import { Message, ShowWork } from "@/components/chat";
 import { ConfirmDialog } from "@/components/confirm";
 import { ConnectionRow } from "@/components/connections";
-import { type Item, ItemList, Travel } from "@/components/item";
+import { type Item, ItemList, ItemRow, Travel } from "@/components/item";
 import { Empty, Header, Logo, PhoneNav } from "@/components/nav";
 import { Notification } from "@/components/notification";
 import { PencilImage } from "@/components/pencil-image";
@@ -81,6 +81,15 @@ export function Lists() {
             }}
           />
           <Travel time="12:10" text="Bike to lunch, 15 min" />
+        </div>
+      </Part>
+      <Part name="Item rows, to read only: a copy seen offline">
+        <div className="card">
+          <div className="items" role="list" aria-label="To read only">
+            {DAY.slice(0, 2).map((item) => (
+              <ItemRow key={item.id} item={item} />
+            ))}
+          </div>
         </div>
       </Part>
       <Part name="Capture review: one card per dump">

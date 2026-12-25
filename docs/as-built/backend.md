@@ -157,6 +157,16 @@ What is in the calendars, and your busy time (tech §2.3, D68, D77; migration 00
 - **`GET /api/calendar/ahead`:** how many events each account holds in the next 12 months, the Jess calendar's left out, or null until all its calendars were read. Like the events, it asks Google nothing.
 - **Tests:** `tests/test_calendar_copy.py`, `tests/test_busy_time.py`, `tests/test_week.py` (the period with its blocks and links), with the events `tests/fake_calendar.py` puts in the fake Google; the contract in `tests/calendar_contract.py`.
 
+## A day
+
+What Today shows ([features §19b](../spec/features/09-views-and-channels.md)): `jess/commands/day/`, `jess/api/day.py`.
+
+- **`GET /api/days/{day}?zone=Europe/Brussels`:** the day from its midnight to the next in the zone you are in, so 23 or 25 hours when the clocks change: the events and calendars as in `/api/calendar/events`, the trips that touch it, the tasks planned in it, and what is free in your windows. It asks Google nothing.
+- **Tasks:** one entry per planned block, at times or on the day alone. Finishing a task early deletes its blocks to come, so the change sets that finished one that day say which were there (`finished.py`): it stays in the day, done, with `finished_by`, the change set to undo. A repeating task is done for the times up to then.
+- **`free`** is null when it isn't known: no windows, no home time zone, or a calendar that can't be read.
+- **`POST /api/days/{day}/tasks`** (`day.add`): a new item and a block on that day with no time, in one change set. A replan never moves such a block.
+- **Tests:** `tests/test_day.py` (finished early and undone, a repeating task, both clock changes, an event over midnight, a calendar that can't be read).
+
 ## Conditions on a calendar event
 
 Jess waits for an event to end or to change, and routines skip their run when no calendar did (tech §3.1, §3.3; migration 0032; `jess/commands/calendars/event_checks.py`, `markers.py`, `jess/commands/conditions/event_*.py`, `jess/db/calendar_reads.py`).

@@ -115,6 +115,10 @@ a.today-row:hover .text > :first-child {
     padding: 0;
     overflow: visible;
   }
+  /* The day finished: room for the burst over its heading */
+  .today-body:has(> .sr-only) {
+    padding-top: 24px;
+  }
   .today-row {
     min-height: 44px;
   }
