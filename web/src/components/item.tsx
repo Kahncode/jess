@@ -21,7 +21,8 @@ export interface ItemRowProps {
   item: Item;
   /** True for an item added while the list was showing: it is written in. */
   added?: boolean | undefined;
-  onToggle: (id: string) => void;
+  /** Left out: it can only be read, as a copy seen offline. */
+  onToggle?: ((id: string) => void) | undefined;
   /** Once a dropped item has been scribbled out and its gap closed. */
   onGone?: ((id: string) => void) | undefined;
 }
@@ -43,9 +44,9 @@ export function ItemRow({ item, added, onToggle, onGone }: ItemRowProps) {
         className="check"
         aria-pressed={item.state === "done"}
         aria-label={`Done: ${item.name}`}
-        disabled={item.state === "dropped"}
+        disabled={!onToggle || item.state === "dropped"}
         onClick={() => {
-          onToggle(item.id);
+          onToggle?.(item.id);
         }}
       />
       <span className="num muted">

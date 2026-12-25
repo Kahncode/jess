@@ -1,6 +1,6 @@
 # Windows, scheduling rules, travel, the solver and planning
 
-When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85, D88 and D90](../spec/decisions.md); migrations 0034 and 0038): `jess/commands/scheduling/`, `jess/api/scheduling.py`. The routes and commands are listed with the [backend's](backend.md). The [solver](#the-solver) places tasks in time, for a [replan](#replanning) and [between two of them](#between-replans). The windows, rules and travel rules are changed in [Settings, Schedule rules](frontend.md); what one task or project says, on [its page](frontend.md).
+When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85, D88 and D90](../spec/decisions.md); migrations 0034 and 0038): `jess/commands/scheduling/`, `jess/api/scheduling.py`. The routes and commands are listed with the [backend's](backend.md). The [solver](#the-solver) places tasks in time, for a [replan](#replanning) and [between two of them](#between-replans). [A day](#a-day) puts together what is planned in it. The windows, rules and travel rules are changed in [Settings, Schedule rules](frontend.md); what one task or project says, on [its page](frontend.md).
 
 - **Windows:** `windows`, a name and a time-zone mode (follows you, or fixed in a zone), with their hours in `time_ranges`: ranges of a weekday, and the hours of one date, which replace its weekday's (none: nothing that day). An end at `00:00` is the day's end; hours past midnight are two ranges. A window a rule uses isn't removed (409 `window_in_use`), and two never have the same name, whatever the case (409 `window_name_taken`).
 - **Opening hours:** `opening_hours`, of a place (so of every item there), of one item, or of a mode, always in their own time zone, with the same ranges and dates.
@@ -29,7 +29,7 @@ How long it takes to go from one place to another, and which way you would go ([
 
 ## Travel blocks
 
-The way to and from anything with a place, in your main calendar as busy ([features §7](../spec/features/03-planning-and-time.md), [tech §3.7](../spec/technical/03-time.md), [D80, D92](../spec/decisions.md); migration 0040): `jess/commands/travel/`, `jess/api/travel.py`. The [Week](frontend.md) shows them.
+The way to and from anything with a place, in your main calendar as busy ([features §7](../spec/features/03-planning-and-time.md), [tech §3.7](../spec/technical/03-time.md), [D80, D92](../spec/decisions.md); migration 0040): `jess/commands/travel/`, `jess/api/travel.py`. The [Week](frontend.md) shows them, and [Today](frontend.md) those that have a time.
 
 - **What gets travel** (`stops.py`): a busy event at times, in a calendar of your own, that you made or accepted, and a planned block whose task has a place. Not an event Jess wrote, one on whole days, one Google made from a mail, nor the same meeting twice when two of your calendars have it. `physical.py` cuts an event's place down to an address, and drops links, phone numbers, the names of calling services and rooms. It works from a list of words, so a rare place may be missed.
 - **From where to where** (`between.py`, `working_out.py`): each day, the place before and the place after, on any calendar, else home, the one default place Settings has. With less than 3 hours between two places there is one trip, straight from one to the other; with more, home and back out when both trips fit. When a passing failure leaves that unknown, neither is written, and both are tried again. What began on an earlier day and still goes on keeps its way back. Within 150 m is the same place, with no trip. A place inside another appointment somewhere else has no trip and is flagged.
@@ -107,3 +107,13 @@ From Jess's copy of your calendars alone: nothing here is asked of Google, nor w
 - **What was displaced** (`displaced.py`): `displaced` in `GET /api/plan` has the blocks Jess moved since the last replan because an appointment came on them, with that appointment's title and the change set to undo. It leaves once undone, once one of the blocks changed again, or once they began.
 - **Also in `GET /api/plan`** (`view.py`): `to_plan`, how many tasks with a length have no time yet; `titles`, those of what `did_not_fit` waits for. A run says whether it was `undone`.
 - **Tests:** `tests/test_week_plan.py`.
+
+## A day
+
+What [Today](frontend.md) shows ([features §19b](../spec/features/09-views-and-channels.md)): `jess/commands/day/`, `jess/api/day.py`.
+
+- **`GET /api/days/{day}?zone=Europe/Brussels`:** the day from its midnight to the next in the zone you are in, so 23 or 25 hours when the clocks change: the events and calendars as in [`/api/calendar/events`](backend.md#the-calendar-copy), the trips that touch it, the tasks planned in it, and what is free in your windows. It asks Google nothing.
+- **Tasks:** one entry per planned block, at times or on the day alone. Finishing a task early deletes its blocks to come, so the change sets that finished one that day say which were there (`finished.py`): it stays in the day, done, with `finished_by`, the change set to undo. A repeating task is done for the times up to then.
+- **`free`** is null when it isn't known: no windows, no home time zone, or a calendar that can't be read.
+- **`POST /api/days/{day}/tasks`** (`day.add`): a new item and a block on that day with no time, in one change set. A replan never moves such a block.
+- **Tests:** `tests/test_day.py` (finished early and undone, a repeating task, both clock changes, an event over midnight, a calendar that can't be read).

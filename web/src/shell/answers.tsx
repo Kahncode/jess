@@ -8,7 +8,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { type QueuedAnswer, queueAnswer, queuedAnswers, unqueueAnswer } from "@/lib/offline";
 import { useUpdating } from "@/lib/updating";
-import { type Answers, AnswersContext, type Refusal } from "@/shell/answers-context";
+import { type Answers, AnswersContext, lastRead, type Refusal } from "@/shell/answers-context";
 import { deliver, type Delivered } from "@/shell/answers-send";
 import { useSay, useUndo } from "@/shell/undo-context";
 
@@ -46,8 +46,8 @@ function useSettle() {
   const settle = useCallback(
     (entry: QueuedAnswer, done: Delivered) => {
       if (done.kind === "sent") {
-        // The Inbox read until now still has the card: it shows again from the next read on
-        const read = queryClient.getQueryData<{ read?: number }>(["inbox"])?.read ?? 0;
+        // An Inbox read begun until now may still have the card: it shows again from the next read on
+        const read = lastRead();
         if (done.open) void queryClient.invalidateQueries({ queryKey: ["inbox"] });
         else setSentAt((all) => ({ ...all, [entry.decisionId]: read }));
         const changeSetId = done.changeSetId;

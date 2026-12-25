@@ -15,10 +15,22 @@ export interface Refusal {
   card: Card | null;
 }
 
+let reads = 0;
+
+/** A read of the Inbox begins: its number, counting up. */
+export function beginRead(): number {
+  return ++reads;
+}
+
+/** The number of the last read begun, which may still be on its way. */
+export function lastRead(): number {
+  return reads;
+}
+
 export interface Answers {
   /** Answers not sent yet, oldest first. */
   queued: readonly QueuedAnswer[];
-  /** The Inbox's last read when Jess applied an answer, by card id: until the next, it still has the card. */
+  /** The last read of the Inbox begun when Jess applied an answer, by card id: up to it, a read may have the card. */
   sentAt: Readonly<Record<string, number>>;
   /** Answers refused, by card id: the card is back. */
   refused: Readonly<Record<string, Refusal>>;

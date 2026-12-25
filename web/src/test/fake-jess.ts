@@ -28,11 +28,15 @@ export function card(id: string, payload: Card["payload"], more: Partial<Card> =
 
 interface State {
   open: Card[];
+  /** The ids of those needed today; the others are for this week. */
+  today: string[];
   posted: Posted[];
   undone: string[];
   offline: boolean;
   signedOut: boolean;
   updating: boolean;
+  /** While set, a read of the cards is answered once it resolves, with the cards as they were when it was asked. */
+  slowRead: Promise<void> | null;
   refuse: Record<string, { reason: string; current: Card }>;
   /** Cards whose answers come too late: they stay open, as they are given here, and Jess says this. */
   late: Record<string, { current: Card; summary: string }>;
@@ -81,17 +85,19 @@ function answering(state: State, reach: () => void) {
 }
 
 /**
- * Jess with these open cards, all for this week. Its `state` says what it got and sets how it answers: out of reach,
+ * Jess with these open cards, for this week unless its state says today. Its `state` says what it got and sets how it answers: out of reach,
  * signed out, updating, or refusing an answer to a card as it would. `more`: the API's other answers it needs.
  */
 export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
   const state: State = {
     open: [...cards],
+    today: [],
     posted: [] as Posted[],
     undone: [] as string[],
     offline: false,
     signedOut: false,
     updating: false,
+    slowRead: null,
     refuse: {},
     late: {},
   };
@@ -105,9 +111,16 @@ export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
       if (state.signedOut) return Response.json({ error: "signed_out" }, { status: 401 });
       return Response.json({ id: "s1" });
     },
-    "GET /api/decisions": () => {
+    "GET /api/decisions": async () => {
       reach();
-      return Response.json({ today: [], this_week: state.open, no_rush: [] });
+      const isToday = (c: Card) => state.today.includes(c.id);
+      const inbox = {
+        today: state.open.filter(isToday),
+        this_week: state.open.filter((c) => !isToday(c)),
+        no_rush: [],
+      };
+      await state.slowRead;
+      return Response.json(inbox);
     },
     "POST /api/decisions/*/answer": answering(state, reach),
     "POST /api/activity/*/undo": (url) => {

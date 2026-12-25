@@ -1,6 +1,6 @@
-// What the device keeps for when Jess can't be reached (tech §1.16), in IndexedDB: the last Inbox seen, read only, and
-// the answers given since that haven't gone yet, in the order they were given. Both go when the session ends
-// (`clearOffline`), so nothing of the user's is left on a device that signed out.
+// What the device keeps for when Jess can't be reached (tech §1.16), in IndexedDB: the last Inbox and the last day seen,
+// read only, and the answers given since that haven't gone yet, in the order they were given. All go when the session
+// ends (`clearOffline`), so nothing of the user's is left on a device that signed out.
 
 import type { Schemas } from "@/api/client";
 
@@ -8,9 +8,17 @@ const NAME = "jess";
 const SAVED = "saved";
 const ANSWERS = "answers";
 const INBOX = "inbox";
+const DAY = "day";
 
 export interface SavedInbox {
   inbox: Schemas["Inbox"];
+  /** When it was read from Jess, as ISO. */
+  at: string;
+}
+
+/** The last day Today showed, whichever it was: `view.day` says. */
+export interface SavedDay {
+  view: Schemas["DayView"];
   /** When it was read from Jess, as ISO. */
   at: string;
 }
@@ -75,6 +83,15 @@ export async function saveInbox(saved: SavedInbox): Promise<void> {
 export async function loadInbox(): Promise<SavedInbox | undefined> {
   return (await run([SAVED], "readonly", (t) => t.objectStore(SAVED).get(INBOX))) as
     SavedInbox | undefined;
+}
+
+export async function saveDay(saved: SavedDay): Promise<void> {
+  await run([SAVED], "readwrite", (t) => t.objectStore(SAVED).put(saved, DAY));
+}
+
+export async function loadDay(): Promise<SavedDay | undefined> {
+  return (await run([SAVED], "readonly", (t) => t.objectStore(SAVED).get(DAY))) as
+    SavedDay | undefined;
 }
 
 export async function queueAnswer(answer: QueuedAnswer): Promise<void> {
