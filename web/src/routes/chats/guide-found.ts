@@ -5,7 +5,7 @@ import type { Guide } from "@/guides/guide";
 /** What a guide's last test found, by check: a problem, or null once it passed. */
 export type TestResults = Readonly<Record<string, string | null>>;
 
-interface Found {
+export interface Found {
   /** In the app's words, for Jess. */
   words: string | null;
   /** The step that fixes the first problem. */

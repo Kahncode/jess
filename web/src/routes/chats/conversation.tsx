@@ -172,7 +172,7 @@ export function NewChat({
   onStarted: (id: string) => void;
 }) {
   const { name } = useAssistant();
-  const talk = useTalk({ chatId: null }, onStarted);
+  const talk = useTalk({ chatId: null }, { onStarted });
   const said = talk.held ?? talk.sending;
   return (
     <div className="chat" data-side="chat">

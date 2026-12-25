@@ -213,6 +213,26 @@ describe("cards", () => {
     });
   });
 
+  it("shows the no you said to an approval where you said it, and no longer asks", async () => {
+    const answer = { template: "approve" as const, approved: false };
+    const no = {
+      ...QUOTE,
+      state: "answered" as const,
+      answer,
+      answered_at: "2026-12-17T09:48:00Z",
+    };
+    const messages = [
+      you("m1", "Ask the hotel"),
+      said("m2", "The draft is saved.", { created_at: "2026-12-17T09:49:00Z" }),
+    ];
+    open(chat("a", { messages, approvals: [no] }));
+    const line = await screen.findByText(/^You said no: Send this email, .*9:48/);
+    const after = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(screen.getByText("Ask the hotel").compareDocumentPosition(line)).toBe(after);
+    expect(line.compareDocumentPosition(screen.getByText("The draft is saved."))).toBe(after);
+    expect(screen.queryByRole("button", { name: /Send it/ })).toBeNull();
+  });
+
   it("raises a limit it went over", async () => {
     const target = { space_id: null, project_id: null, routine: null };
     const over_limit = { target, amount: "20", used: "20.40" };

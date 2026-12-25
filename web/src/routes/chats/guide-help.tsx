@@ -2,7 +2,7 @@
 // the step you are at and what its last test found. Only once a model is set: the written steps stand on their own.
 
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { api, send } from "@/api/client";
 import { LinkButton } from "@/components/button";
@@ -11,7 +11,7 @@ import type { Guide } from "@/guides/guide";
 import type { GuideContext } from "@/shell/chats-context";
 import { Composer } from "./composer";
 import { type Chat, chatQuery, choicesQuery, usualModel } from "./data";
-import { foundBy, type TestResults } from "./guide-found";
+import { type Found, foundBy, type TestResults } from "./guide-found";
 import { Held } from "./conversation";
 import { Thread, Yours } from "./thread";
 import { useReply } from "./use-reply";
@@ -42,8 +42,8 @@ function useKeepTold(chatId: string | null, context: GuideContext) {
 function HelpChat({ context, onClose }: { context: GuideContext; onClose: () => void }) {
   const [chatId, setChatId] = useState<string | null>(null);
   const { data: chat } = useQuery({ ...chatQuery(chatId ?? ""), enabled: chatId !== null });
-  const talk = useTalk({ chatId, guide: context }, setChatId);
-  const keepTold = useKeepTold(chatId, context);
+  const before = useKeepTold(chatId, context);
+  const talk = useTalk({ chatId, guide: context }, { onStarted: setChatId, before });
   return (
     <section className="guide-chat" aria-label="Help with this">
       <div className="flex items-center gap-2">
@@ -59,49 +59,40 @@ function HelpChat({ context, onClose }: { context: GuideContext; onClose: () => 
         label="What do you see?"
         draft={talk.draft}
         onDraft={talk.setDraft}
-        onSend={(text) => {
-          // It answers all the same when it couldn't be told
-          void keepTold()
-            .catch(() => undefined)
-            .then(() => {
-              talk.send(text);
-            });
-        }}
+        onSend={talk.send}
       />
       <p className="small muted">Keys go in the guide&apos;s own fields, never here.</p>
     </section>
   );
 }
 
-/** A setup guide with its help. `results`: what its last test found. */
-export function HelpedGuide<F extends string>({
-  results,
-  ...props
-}: SetupGuideProps<F> & { results?: TestResults | null | undefined }) {
-  const guide = props.guide as unknown as Guide;
+interface HelpBesideProps {
+  guide: Guide;
+  /** The step you are at, from 1. */
+  step: number;
+  /** What its last test found, or what stopped it, in words. */
+  lastTest: string | null;
+  /** Nothing is wrong: help already open stays, and none is offered. */
+  works?: boolean;
+  children: ReactNode;
+}
+
+/** A guide, or what its test found, with its help beside it. Never inside a form: the help has its own. */
+export function HelpBeside({ guide, step, lastTest, works, children }: HelpBesideProps) {
   const { data: choices } = useQuery(choicesQuery);
   const [open, setOpen] = useState(false);
-  const [at, setAt] = useState<{ step: number; results: unknown }>({ step: 1, results: null });
-  const found = foundBy(guide, results);
-  // A test moves you to the step that fixes it, until you go to another
-  const step = found.step !== null && at.results !== results ? found.step : at.step;
   const context: GuideContext = {
     id: guide.id,
     name: guide.name,
     steps: guide.steps.map(({ title }) => title),
     step: Math.min(step, guide.steps.length),
-    last_test: found.words,
+    last_test: lastTest,
   };
   return (
     <div className="guide-help" data-open={open ? "" : undefined}>
       <div className="guide-steps">
-        <SetupGuide
-          {...props}
-          onStep={(n) => {
-            setAt({ step: n, results: results ?? null });
-          }}
-        />
-        {usualModel(choices) !== null && !open && (
+        {children}
+        {usualModel(choices) !== null && !open && !works && (
           <p className="small">
             Stuck, or does the page look different?{" "}
             <LinkButton
@@ -123,5 +114,32 @@ export function HelpedGuide<F extends string>({
         />
       )}
     </div>
+  );
+}
+
+type HelpedGuideProps<F extends string> = SetupGuideProps<F> & {
+  /** What its last test found. */
+  results?: TestResults | null | undefined;
+  /** What stopped it before its test, when it ends elsewhere, such as in a sign-in. */
+  stopped?: Found | null;
+};
+
+/** A setup guide with its help. */
+export function HelpedGuide<F extends string>({ results, stopped, ...props }: HelpedGuideProps<F>) {
+  const guide = props.guide as unknown as Guide;
+  const found = stopped ?? foundBy(guide, results);
+  const latest = stopped?.words ?? results ?? null;
+  const [at, setAt] = useState<{ step: number; latest: unknown }>({ step: 1, latest: null });
+  // A test moves you to the step that fixes it, until you go to another
+  const step = found.step !== null && at.latest !== latest ? found.step : at.step;
+  return (
+    <HelpBeside guide={guide} step={step} lastTest={found.words}>
+      <SetupGuide
+        {...props}
+        onStep={(n) => {
+          setAt({ step: n, latest });
+        }}
+      />
+    </HelpBeside>
   );
 }

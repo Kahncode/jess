@@ -170,7 +170,7 @@ function TestPart({
   const { next } = useStep();
   const read = isConnected(connection) && connection.problem === null;
   return (
-    <form className="contents" onSubmit={submits(next)}>
+    <>
       {read ? (
         <Say title="Your calendars are in">From now on I plan around them.</Say>
       ) : (
@@ -184,16 +184,19 @@ function TestPart({
           </>
         )}
       </AccountTest>
-      <PartEnd
-        go="Continue"
-        onAnother={() => {
-          onShow({ open: NEW_GOOGLE });
-        }}
-        onBack={() => {
-          onShow();
-        }}
-      />
-    </form>
+      {/* Its own form: the help beside what was found has one too */}
+      <form className="contents" onSubmit={submits(next)}>
+        <PartEnd
+          go="Continue"
+          onAnother={() => {
+            onShow({ open: NEW_GOOGLE });
+          }}
+          onBack={() => {
+            onShow();
+          }}
+        />
+      </form>
+    </>
   );
 }
 
