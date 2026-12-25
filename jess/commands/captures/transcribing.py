@@ -15,6 +15,7 @@ from sqlalchemy import ARRAY, Text, cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.captures.files import CaptureFiles, NoFolderError, reader_of
+from jess.commands.captures.queueing import queue_sorting
 from jess.commands.captures.sound import UnreadableRecordingError, pieces
 from jess.commands.captures.views import CaptureState, Source, find_capture
 from jess.commands.costs.ledger import Purpose
@@ -149,9 +150,11 @@ async def _finish(session: AsyncSession, capture_id: UUID, count: int) -> _Failu
         return _SILENT
     state = CaptureState.TO_READ if capture.read_first else CaptureState.TO_SORT
     done = {"state": state, "text": text, "media_type": None, "heard": [], "working_until": None}
-    forgotten = {"failure": None, "why": None, "next_try_at": None}
+    forgotten = {"failure": None, "why": None, "next_try_at": None, "tries": 0}
     await session.execute(update(Capture).where(Capture.id == capture_id).values(**done, **forgotten))
     await defer(session, tidy, capture_id=str(capture_id))
+    if state is CaptureState.TO_SORT:
+        await queue_sorting(session, capture_id)
     await record_entry(session, actor=Actor.JESS, summary="Wrote down your recording", space_id=capture.space_id)
     return None
 

@@ -69,9 +69,11 @@ async def drop(session: AsyncSession, item_ids: list[UUID]) -> None:
 
 
 async def _free(session: AsyncSession, item_ids: list[UUID]) -> None:
-    from jess.commands.planning.freeing import free_blocks  # noqa: PLC0415 - planning uses the items' commands
+    from jess.commands.captures.asking import close_questions  # noqa: PLC0415 - sorting uses the items' commands
+    from jess.commands.planning.freeing import free_blocks  # noqa: PLC0415 - so does planning
 
     await free_blocks(session, item_ids)
+    await close_questions(session, item_ids)
 
 
 async def _example_project(session: AsyncSession) -> ItemView:

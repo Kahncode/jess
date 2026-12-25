@@ -1,0 +1,233 @@
+"""
+What a model is asked about a capture, and its typed answer (features §5, tech §3.8, §4.2): one call, no tools.
+
+Code gives it what there is, your projects, labels, windows and the open items it may speak of, each under a short name
+such as `I3`, and takes back those names alone. Whatever the model isn't sure of comes with a question, or it is asked
+again: code never fills in a guess.
+"""
+
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import date
+from enum import StrEnum
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from jess.commands.captures.reading import Changes, Day, Name, Reading, ReadingChoice, ReadingWait, Unclear, What
+from jess.commands.decisions.templates import PlainText
+from jess.commands.decisions.templates import Title as Question
+from jess.commands.items.common import Estimate, Mode, Owner
+from jess.commands.items.waiting import What as WaitedFor
+from jess.commands.items.waiting import Who
+from jess.commands.places.commands import Address
+
+Ref = Annotated[str, StringConstraints(max_length=10)]
+
+
+class _Said(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Sure(StrEnum):
+    CLEAR = "clear"
+    LIKELY = "likely"
+    UNCLEAR = "unclear"
+
+
+class Sureness(_Said):
+    """How sure it is of each: `clear` when it was said, `likely` when anyone would read it so, else `unclear`."""
+
+    what: Sure
+    owner: Sure
+    project: Sure
+    labels: Sure
+    due: Sure
+    minutes: Sure
+    place: Sure
+    windows: Sure
+    same_as: Sure
+
+
+class OptionSaid(_Said):
+    """A full answer, with what it changes: null leaves the rest as it was read."""
+
+    label: PlainText
+    what: What | None = None
+    title: Name | None = None
+    owner: Owner | None = None
+    project: Ref | None = None
+    new_project: Name | None = None
+    due: Day | None = None
+    for_this_week: bool | None = None
+    minutes: Estimate | None = None
+    mode: Mode | None = None
+    same_as: Ref | None = None
+
+
+class QuestionSaid(_Said):
+    title: Question
+    options: Annotated[list[OptionSaid], Field(min_length=2, max_length=4)]
+
+
+class WaitSaid(_Said):
+    who: Who
+    what: WaitedFor
+    chase_on: Day | None = None
+
+
+class PlaceSaid(_Said):
+    """Home, an address in full, or the name of a place."""
+
+    home: bool = False
+    address: Address | None = None
+    name: Name | None = None
+
+
+class ThingSaid(_Said):
+    said: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2_000)]
+    what: What
+    title: Name
+    notes: Annotated[str, StringConstraints(max_length=20_000)] = ""
+    owner: Owner = Owner.YOU
+    project: Ref | None = None
+    new_project: Name | None = None
+    labels: Annotated[list[Ref], Field(max_length=10)] = []
+    due: Day | None = None
+    for_this_week: bool = False
+    minutes: Estimate | None = None
+    mode: Mode | None = None
+    place: PlaceSaid | None = None
+    windows: Annotated[list[Ref], Field(max_length=10)] = []
+    waiting: WaitSaid | None = None
+    same_as: Ref | None = None
+    sure: Sureness
+    questions: Annotated[list[QuestionSaid], Field(max_length=3)] = []
+
+
+class Found(_Said):
+    things: Annotated[list[ThingSaid], Field(max_length=100)]
+
+
+@dataclass(frozen=True)
+class Named:
+    id: UUID
+    name: str
+
+
+@dataclass
+class Known:
+    """What there is, as the model is told of it, by its short names."""
+
+    projects: dict[str, Named] = field(default_factory=dict)
+    items: dict[str, Named] = field(default_factory=dict)
+    labels: dict[str, Named] = field(default_factory=dict)
+    windows: dict[str, Named] = field(default_factory=dict)
+    # Never told to the model: their names may be someone else's words
+    places: dict[str, UUID] = field(default_factory=dict)
+    # When it was said, where you are
+    today: date = date.min
+    week_ends: date = date.min
+    zone: str = "UTC"
+    language: str | None = None
+
+    def told(self) -> str:
+        parts = [
+            f"Said on {self.today:%A} {self.today.isoformat()}, {self.zone}. This week ends on {self.week_ends}.",
+            f"The user's language: {self.language}." if self.language else "",
+            _listed("Projects", self.projects),
+            _listed("Labels", self.labels),
+            _listed("Times of the week", self.windows),
+            _listed("Tasks there are", self.items),
+        ]
+        return "\n\n".join(each for each in parts if each)
+
+
+def _listed(name: str, known: dict[str, Named]) -> str:
+    return f"{name}:\n" + ("\n".join(f"- {ref}: {each.name}" for ref, each in known.items()) or "None")
+
+
+def problem(found: Found, known: Known, *, whole: bool) -> str | None:
+    """What is wrong with the answer, in words for the model. `whole`: your words, which can't come to nothing."""
+    if whole and not found.things:
+        return "Nothing was found: give at least one thing"
+    wrong = [f'"{each.title}": {why}' for each in found.things for why in _wrong(each, known)]
+    return "; ".join(wrong[:10]) or None
+
+
+def _wrong(thing: ThingSaid, known: Known) -> Iterator[str]:
+    for said in (thing, *(option for asked in thing.questions for option in asked.options)):
+        if said.project is not None and said.project not in known.projects:
+            yield f"no project {said.project} was given"
+        if said.same_as is not None and said.same_as not in known.items | known.projects:
+            yield f"no task {said.same_as} was given"
+    if unknown := [each for each in thing.labels if each not in known.labels]:
+        yield f"no label {', '.join(unknown)} was given"
+    if unknown := [each for each in thing.windows if each not in known.windows]:
+        yield f"no time of the week {', '.join(unknown)} was given"
+    if thing.what is What.WAITING and thing.waiting is None:
+        yield "say in `waiting` who the user waits on, and for what"
+    if not thing.questions and (unsure := list(_unsure(thing))):
+        yield f"you aren't sure of {', '.join(unsure)}: ask a question about it"
+
+
+def _unsure(thing: ThingSaid) -> Iterator[str]:
+    """What must be asked: a wrong owner, label, place or time of the week is left out instead."""
+    sure = thing.sure
+    if thing.what is What.NOTHING:
+        return
+    for name in ("what", "project", "due", "minutes", "same_as"):
+        if getattr(sure, name) is Sure.UNCLEAR:
+            yield name
+    # A new project only when it is clearly named
+    if thing.new_project is not None and sure.project is Sure.LIKELY:
+        yield "the new project"
+
+
+def resolved(thing: ThingSaid, known: Known) -> Reading:
+    """The reading, with the ids its names stand for. What is unclear is left out: its question settles it."""
+    sure, place = thing.sure, thing.place if thing.sure.place is not Sure.UNCLEAR else None
+    project_clear = sure.project is not Sure.UNCLEAR
+    items = known.items | known.projects
+    return Reading(
+        said=thing.said,
+        what=thing.what,
+        title=thing.title,
+        notes=thing.notes.replace("\0", ""),
+        # Jess's, or together, only when you said so
+        owner=thing.owner if sure.owner is Sure.CLEAR else Owner.YOU,
+        project_id=known.projects[thing.project].id if thing.project and project_clear else None,
+        new_project=thing.new_project if not thing.project and sure.project is Sure.CLEAR else None,
+        label_ids=tuple(known.labels[each].id for each in thing.labels) if sure.labels is not Sure.UNCLEAR else (),
+        due=thing.due if sure.due is not Sure.UNCLEAR else None,
+        for_this_week=thing.for_this_week,
+        estimate_min=thing.minutes if sure.minutes is not Sure.UNCLEAR else None,
+        mode=thing.mode,
+        at_home=place is not None and place.home,
+        address=place.address if place else None,
+        place_id=known.places.get(_name(place.name)) if place and place.name else None,
+        window_ids=tuple(known.windows[each].id for each in thing.windows) if sure.windows is not Sure.UNCLEAR else (),
+        wait=ReadingWait(**thing.waiting.model_dump()) if thing.waiting else None,
+        same_as=items[thing.same_as].id if thing.same_as and sure.same_as is not Sure.UNCLEAR else None,
+        questions=tuple(_unclear(each, known) for each in thing.questions),
+    )
+
+
+def _unclear(asked: QuestionSaid, known: Known) -> Unclear:
+    return Unclear(title=asked.title, options=tuple(_choice(each, known) for each in asked.options))
+
+
+def _choice(option: OptionSaid, known: Known) -> ReadingChoice:
+    given = option.model_dump(exclude_none=True, exclude={"label", "project", "minutes", "same_as"})
+    if option.project is not None:
+        given["project_id"] = known.projects[option.project].id
+    if option.minutes is not None:
+        given["estimate_min"] = option.minutes
+    if option.same_as is not None:
+        given["same_as"] = (known.items | known.projects)[option.same_as].id
+    return ReadingChoice(label=option.label, changes=Changes(**given))
+
+
+def _name(name: str) -> str:
+    return " ".join(name.casefold().split())

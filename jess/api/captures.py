@@ -1,4 +1,4 @@
-"""`/api/captures`: what you add, typed, spoken or shared, until it is sorted (features §5, tech §1.16)."""
+"""`/api/captures`: what you add, typed, spoken or shared, and the review of each once sorted (features §5, tech §1.16)."""
 
 from http import HTTPStatus
 from typing import Annotated, Any, Literal
@@ -14,7 +14,7 @@ from jess.api.written import Written
 from jess.commands.captures.adding import MAX_LABELS, NewFile, NewText, Said, add_file, add_text
 from jess.commands.captures.changing import delete_capture, send_text, try_now
 from jess.commands.captures.files import TYPES, CaptureFiles
-from jess.commands.captures.views import CaptureView, Source, get_capture, list_captures, view
+from jess.commands.captures.views import CaptureView, Source, list_captures, read_capture
 from jess.commands.items.common import Priority
 
 router = APIRouter(prefix="/captures", tags=["captures"])
@@ -86,14 +86,14 @@ async def add_a_file(  # noqa: PLR0913 - what is said beside it
 @router.get("")
 @unlogged
 async def get_captures(session: Session) -> list[CaptureView]:
-    """What isn't sorted yet, the newest first."""
+    """What isn't sorted, or not any more since you undid it, the newest first."""
     return await list_captures(session)
 
 
 @router.get("/{capture_id}", responses=REFUSED)
 @unlogged
 async def get_one(session: Session, capture_id: UUID) -> CaptureView:
-    return view(await get_capture(session, capture_id))
+    return await read_capture(session, capture_id)
 
 
 @router.put("/{capture_id}/text", responses=REFUSED)
@@ -106,12 +106,12 @@ async def send_corrected(session: Session, capture_id: UUID, body: Corrected) ->
 @router.post("/{capture_id}/try", responses=REFUSED)
 @unlogged
 async def try_again(session: Session, capture_id: UUID) -> Written[CaptureView]:
-    """Transcribe it now. Refused with 409 `nothing_to_try` unless it is a recording without its text."""
+    """Transcribe or sort it now. Refused with 409 `nothing_to_try` unless that failed, or you undid it."""
     return Written(change_set_id=None, value=await try_now(session, capture_id))
 
 
 @router.delete("/{capture_id}", responses=REFUSED)
 async def delete(session: Session, capture_id: UUID) -> Written[None]:
-    """For good, with its file. Refused with 409 `became_item` once it is an item."""
+    """For good, with its file. Refused with 409 `became_item` once it is an item, or sorted."""
     await delete_capture(session, capture_id)
     return Written(change_set_id=None, value=None)

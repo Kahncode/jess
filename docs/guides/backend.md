@@ -137,6 +137,7 @@ await execute(
 - **What it is about:** `about`, given to `RaiseDecision`, keeps typed data of the kind's own with the card, for its `beside` and its answer. An answer that writes in a calendar does it in the kind's `carry_out`, in the request, as one change set with the answer (`jess/commands/planning/answering.py`). It may also leave the card open, with `again=True` and new words, when what it offered is gone.
 - **Approvals:** an `ApprovalKind` writes the whole card from the action in `describe`; raise it with `approval(kind, action, matter_key=..., expires_at=...)`. A yes runs exactly that action; no text from a model reaches the card.
 - **Standing:** a kind with `standing = True` stays until what it asks for is done, which its own code sees: no answer or dismissal closes it, and it is always under This week. The recovery kit's is one (`jess/commands/secrets/recovery_kit.py`). With `by_time = True` too, it is listed by its time to decide by, as any other card: an account that stopped working is wanted now (`jess/commands/connections/incidents.py`). A kind that can be answered, but has no time to decide by and belongs under This week, sets `this_week = True` alone (`jess/commands/backups/cleanup.py`).
+- **Later:** a kind with `stays = True` isn't closed by a dismissal: it loses its time to decide by and waits under No rush. The questions about [what you add](../as-built/captures.md#questions) are of this sort.
 - **Text:** a payload holds plain text and Markdown without HTML; never markup, styles or component names (D48).
 
 ## The API's guard

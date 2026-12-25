@@ -25,6 +25,8 @@ from jess.jobs import Work
 RUN_COMMANDS = frozenset(
     {
         "items.create",
+        # A new task the user said is for this week
+        "objectives.add",
         "items.change",
         "items.save_body",
         "items.complete",

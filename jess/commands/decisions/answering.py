@@ -13,7 +13,7 @@ from uuid import UUID
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.effects import close, run_answer
+from jess.commands.decisions.effects import close, leave_for_later, run_answer
 from jess.commands.decisions.kinds import KINDS, get_kind
 from jess.commands.decisions.templates import Answer, answer_error
 from jess.commands.decisions.views import (
@@ -78,7 +78,11 @@ class AnswerDecision(Command[Answered]):
 
 
 class DismissDecision(Command[DecisionView]):
-    """Dismiss a card: nothing runs, and its matter isn't raised again until something material changed."""
+    """
+    Dismiss a card: nothing runs, and its matter isn't raised again until something material changed.
+
+    One whose kind `stays` is left for later instead: it keeps its place in the Inbox, under No rush.
+    """
 
     command = "decisions.dismiss"
     decision_id: UUID
@@ -86,6 +90,10 @@ class DismissDecision(Command[DecisionView]):
 
     async def apply(self, session: AsyncSession) -> Done[DecisionView]:
         row, card = await open_card(session, self.decision_id, self.version)
+        if get_kind(row.kind).stays:
+            await leave_for_later(session, row)
+            view = card_view(row, await database_now(session))
+            return Done(f"Later: {card.payload.title}", view, space_id=await item_space(session, row.item_id))
         await close(session, row, DecisionState.DISMISSED, None)
         view = card_view(row, await database_now(session))
         return Done(f"Dismissed: {card.payload.title}", view, space_id=await item_space(session, row.item_id))

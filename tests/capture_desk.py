@@ -20,8 +20,9 @@ from sqlalchemy import Result, text
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE
 from jess.commands import Actor, execute
-from jess.commands.captures import files, transcribing
+from jess.commands.captures import files, sorting_run, transcribing
 from jess.commands.captures.sound import RATE
+from jess.commands.runs import agents
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
 from jess.settings import CapturesSettings, JessSettings
@@ -122,6 +123,8 @@ async def capture_desk(
     async with model_desk(database, user_id, tmp_path) as desk, _client(settings, database, desk, folder) as capturing:
         monkeypatch.setattr(files, "get_settings", lambda: capturing.settings)
         monkeypatch.setattr(transcribing, "SecretsClient", lambda _: desk.secrets)
+        monkeypatch.setattr(agents, "SecretsClient", lambda _: desk.secrets)
+        monkeypatch.setattr(sorting_run, "get_settings", lambda: capturing.settings)
         monkeypatch.setattr(desk.secrets, "close", _nothing)
         yield capturing
         monkeypatch.undo()

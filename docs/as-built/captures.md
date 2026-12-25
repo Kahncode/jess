@@ -1,13 +1,13 @@
 # Captures
 
-What you add, kept until it is sorted ([features §5](../spec/features/02-onboarding-and-capture.md), [tech §1.16](../spec/technical/01-backbone.md), [§6.3](../spec/technical/06-providers.md); D108 to D110, D114, D115; migration 0045). `jess/commands/captures/`, `/api/captures`, table `captures`. Part of the [backend](backend.md). Nothing sorts them yet: they wait, `to_sort`. `tests/test_captures.py`, `tests/test_transcribing.py`.
+What you add, kept until it is sorted ([features §5](../spec/features/02-onboarding-and-capture.md), [tech §1.16](../spec/technical/01-backbone.md), [§6.3](../spec/technical/06-providers.md); D105, D108 to D111, D114, D115; migrations 0045 and 0047). `jess/commands/captures/`, `/api/captures`, table `captures`. Part of the [backend](backend.md). `tests/test_captures.py`, `tests/test_transcribing.py`, `tests/test_sorting.py`.
 
 - **Once:** the device gives the id, which is also its idempotency key. The same id again answers what is there, whatever its key, and two at once take turns.
 - **A typed line** (`POST /api/captures`) makes a candidate item in the same command (`captures.add_line`), with its project, labels and priority. The capture keeps them too, as said by you. Undoing it removes both. A text of several lines or over 500 characters, and any text pasted or shared, waits as one capture, with no item.
 - **What no longer exists** of what was said beside it, such as a project removed since, is left out. Without a space, it goes in your first one. While you have no space at all, as when the setup was skipped, a typed line waits as a capture with no item.
 - **Outside material:** all but `typed` and `voice`. The code decides, not the device, and a constraint holds it.
 - **A file** (`POST /api/captures/{id}/file`) is the body itself. Its first bytes must agree with its type (`files.py`): webm, ogg, mp4, wav, flac, mp3 or aac up to 64 MB, or jpeg, png, webp, gif or heic up to 20 MB. It is in the folder `captures.root` names (`/srv/jess/captures`), under the capture's id.
-- **States:** `waiting` for its text, `failed` with a code, a reason and the next try, `to_read` by you (read first), `to_sort`. `PUT …/text` sends the text you read, `POST …/try` tries now, `DELETE` removes it and its file for good, but is refused (409 `became_item`) once it is an item.
+- **States:** `waiting` for its text, `failed` with a code, a reason and the next try, `to_read` by you (read first), `to_sort`, with a failure's reason when it couldn't be, `sorted`, and `undone` after Undo all. `PUT …/text` sends the text you read, `POST …/try` tries now, or sorts again what was undone, `DELETE` removes it and its file for good, but is refused (409 `became_item`) once it is an item.
 - **Live:** the table isn't recorded by the command layer, as undoing a transcription couldn't bring the recording back. A trigger of its own writes the event `captures` when one is added, removed or changes state.
 
 ## From recording to text
@@ -19,3 +19,31 @@ The job `captures.transcribe` (`transcribing.py`):
 - **Failure:** the file stays, and it goes again after 30 s, 1, 5, 15 and 60 minutes, then every hour. `unreadable_recording`, `nothing_heard` and `recording_lost` wait for you.
 - **One job at a time:** a job holds a capture for five minutes, renewed at each piece. One cut short is taken over after that.
 - **Success:** the job `captures.tidy`, queued with the text, deletes the file. It also sweeps what a failed upload left over an hour ago.
+
+## Sorting
+
+Once a capture has its text, or is a picture, the job `captures.sort` (`queueing.py`) starts a [run](runs.md) of the kind `model`, `captures.sort_run` (`sorting_run.py`): one typed answer of a model, with no tools, that code carries out.
+
+- **What the model is told** (`knowing.py`, `interpreting.py`): the day it was said where you are, your language, and your projects, labels, windows and the open tasks closest to its words, each under a short name such as `P1`. It names no id, and one it wasn't given is an answer that doesn't hold.
+- **What it answers:** for each thing, what it is, its title, owner, project, labels, due day, length, place and windows, whether it is one already there, and how sure it is of each. Unsure of what it is, its project, day, length or match, it must ask, with full answers to choose from. An unclear label, place or window is left out.
+- **What code does** (`placing.py`, `sorting.py`): the command `captures.sort` writes everything in one change set, its cards included. Clear things are added; a project only when it was clearly named; Jess's own or shared work only when you said so. What you typed as `#`, `@` or `p1` always wins. The first thing of a typed line becomes the item it already had.
+- **The same thing** is found by the model among those shown, and by code when the titles are the same in one project. It fills in what the task lacks and overwrites nothing you set. Titles that came from outside are never shown to the model that reads your own words: code alone compares them. Something close added while the model read makes it read again, and one capture is sorted at a time.
+- **Where each ends:** planned or ready for the next replan, set aside (someday, and notes about nothing there is), waiting, or a candidate with its card in the Inbox. A note about a task or a project goes into its notes.
+- **This week:** something said to be for it becomes an [objective](weekly-objectives.md) of the week, which is what lets it be [placed before the next replan](scheduling.md#between-replans).
+- **Failure:** an answer that doesn't hold twice keeps your words whole as a candidate, with a card (`unsorted`). Any other leaves the capture `to_sort` with its reason, tried again after 30 s, 1, 5, 15 and 60 minutes, then every hour. `no_vision`, `picture_lost` and `stopped` wait for you or for another model. It is background work, so a limit can hold it.
+
+### Questions
+
+One card for each question, of the kind `captures.question`, all raised together (`asking.py`), to answer within two days, or sooner when it is due sooner. Its thing stays a candidate, which no plan takes, also after that time. Later leaves the card under No rush. The answer, or your own change of the thing, adds it.
+
+### From outside
+
+A picture, and anything shared or pasted, is read by a tainted run that may use the command `captures.propose` alone: it writes no item, whatever the material says. A picture goes to the model for `vision`. The things wait in `capture_things`, with one card for them all (`captures.proposals`). Your yes adds them, together or one by one, as items marked as from outside.
+
+### Reviewing one
+
+`GET /api/captures/{id}/review` gives each thing in the order it was said, with its outcome (`added`, `matched`, `asked`, `proposed`, `skipped`, `unsorted`, `nothing`), its reading, its item and its questions. `POST …/accept` and `…/skip` take some of what is proposed, or all. `PATCH …/things/{thing_id}` changes how one was read; `same_as: null` adds it as another. `POST …/undo` is Undo all: only what the sorting changed, with the times Jess gave the new tasks by itself, and 409 `changed_since` when you changed one of them after.
+
+### In a chat
+
+The tool `items_create` follows the same rules: it adds nothing when something close is there, and answers with what may be the same. The model then uses that one, or creates it with `not_same_as`. `for_this_week` makes it an objective. Compaction leaves out a task whose title is open already.

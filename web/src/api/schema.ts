@@ -467,7 +467,7 @@ export interface paths {
         };
         /**
          * Get Captures
-         * @description What isn't sorted yet, the newest first.
+         * @description What isn't sorted, or not any more since you undid it, the newest first.
          */
         get: operations["get_captures_api_captures_get"];
         put?: never;
@@ -498,9 +498,29 @@ export interface paths {
         post?: never;
         /**
          * Delete
-         * @description For good, with its file. Refused with 409 `became_item` once it is an item.
+         * @description For good, with its file. Refused with 409 `became_item` once it is an item, or sorted.
          */
         delete: operations["delete_api_captures__capture_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/captures/{capture_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Add what is proposed. Refused with 409 `not_proposed` when one of them isn't any more.
+         */
+        post: operations["accept_api_captures__capture_id__accept_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -520,6 +540,46 @@ export interface paths {
          * @description Add a recording or a picture, its content as the body, with its type. Sent again, it adds nothing.
          */
         post: operations["add_a_file_api_captures__capture_id__file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/captures/{capture_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Review
+         * @description What was added, matched, asked and proposed, in the order it was said. Empty until it is sorted.
+         */
+        get: operations["get_review_api_captures__capture_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/captures/{capture_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip
+         * @description Leave out what is proposed. Refused with 409 `not_proposed` when one of them isn't any more.
+         */
+        post: operations["skip_api_captures__capture_id__skip_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -546,6 +606,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/captures/{capture_id}/things/{thing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change
+         * @description Change how one thing was read, the fields given alone: a question about it is settled by it.
+         *
+         *     `same_as` given as null, of one that was there already, adds it as another.
+         */
+        patch: operations["change_api_captures__capture_id__things__thing_id__patch"];
+        trace?: never;
+    };
     "/api/captures/{capture_id}/try": {
         parameters: {
             query?: never;
@@ -557,9 +639,31 @@ export interface paths {
         put?: never;
         /**
          * Try Again
-         * @description Transcribe it now. Refused with 409 `nothing_to_try` unless it is a recording without its text.
+         * @description Transcribe or sort it now. Refused with 409 `nothing_to_try` unless that failed, or you undid it.
          */
         post: operations["try_again_api_captures__capture_id__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/captures/{capture_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo All
+         * @description Take back all that sorting it did, and nothing else. It is `undone`: `try` sorts it again.
+         *
+         *     Refused as an undo in Activity: 409 `changed_since`, naming what you changed of it, or `not_sorted`.
+         */
+        post: operations["undo_all_api_captures__capture_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3317,7 +3421,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -3585,10 +3689,30 @@ export interface components {
             why: components["schemas"]["WhyAsk"];
         };
         /**
+         * CaptureBeside
+         * @description What you added that a question is about, so that all of its questions are shown together.
+         */
+        CaptureBeside: {
+            /**
+             * Capture Id
+             * Format: uuid
+             */
+            capture_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "capture";
+            /** Outside */
+            outside: boolean;
+            /** Said */
+            said: string[];
+        };
+        /**
          * CaptureState
          * @enum {string}
          */
-        CaptureState: "waiting" | "failed" | "to_read" | "to_sort";
+        CaptureState: "waiting" | "failed" | "to_read" | "to_sort" | "sorted" | "undone";
         /** CaptureView */
         CaptureView: {
             /**
@@ -3827,6 +3951,31 @@ export interface components {
             state: "changed" | "removed" | "added";
             /** Table */
             table: string;
+        };
+        /**
+         * Changes
+         * @description What an answer, or you, change of a reading: the fields given alone.
+         */
+        Changes: {
+            /** Due */
+            due?: string | null;
+            /** Estimate Min */
+            estimate_min?: number | null;
+            /** For This Week */
+            for_this_week?: boolean | null;
+            /** Label Ids */
+            label_ids?: string[] | null;
+            mode?: components["schemas"]["Mode"] | null;
+            /** New Project */
+            new_project?: string | null;
+            owner?: components["schemas"]["Owner"] | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Same As */
+            same_as?: string | null;
+            /** Title */
+            title?: string | null;
+            what?: components["schemas"]["What"] | null;
         };
         /** ChatListed */
         ChatListed: {
@@ -4895,7 +5044,7 @@ export interface components {
             /** Notes */
             notes: string;
             /** Outcome */
-            outcome: components["schemas"]["Outcome"] | "skipped";
+            outcome: components["schemas"]["jess__commands__updates__results__Outcome"] | "skipped";
             /** Version */
             version: string;
         };
@@ -6176,8 +6325,6 @@ export interface components {
          * @enum {string}
          */
         OriginKind: "you" | "jess_breakdown" | "extracted" | "import";
-        /** @enum {string} */
-        Outcome: "updated" | "rolled_back" | "rollback_failed" | "stopped" | "failed";
         /**
          * OverLimit
          * @description You are over this limit: the turn was answered all the same (D99).
@@ -6575,6 +6722,77 @@ export interface components {
              */
             worker: "ok" | "stale" | "unknown";
         };
+        /** Reading */
+        Reading: {
+            /** Address */
+            address?: string | null;
+            /**
+             * At Home
+             * @default false
+             */
+            at_home: boolean;
+            /** Due */
+            due?: string | null;
+            /** Estimate Min */
+            estimate_min?: number | null;
+            /**
+             * For This Week
+             * @default false
+             */
+            for_this_week: boolean;
+            /**
+             * Label Ids
+             * @default []
+             */
+            label_ids: string[];
+            mode?: components["schemas"]["Mode"] | null;
+            /** New Project */
+            new_project?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** @default you */
+            owner: components["schemas"]["Owner"];
+            /** Place Id */
+            place_id?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["Unclear"][];
+            /** Said */
+            said: string;
+            /** Same As */
+            same_as?: string | null;
+            /** Title */
+            title: string;
+            wait?: components["schemas"]["ReadingWait"] | null;
+            what: components["schemas"]["What"];
+            /**
+             * Window Ids
+             * @default []
+             */
+            window_ids: string[];
+        };
+        /** ReadingChoice */
+        ReadingChoice: {
+            changes: components["schemas"]["Changes"];
+            /** Label */
+            label: string;
+        };
+        /** ReadingWait */
+        ReadingWait: {
+            /** Chase On */
+            chase_on?: string | null;
+            /** What */
+            what: string;
+            /** Who */
+            who: string;
+        };
         /**
          * Reason
          * @enum {string}
@@ -6801,6 +7019,14 @@ export interface components {
          * @enum {string}
          */
         ReviewRhythm: "weekly" | "monthly" | "quarterly" | "yearly";
+        /** ReviewView */
+        ReviewView: {
+            capture: components["schemas"]["CaptureView"];
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Things */
+            things: components["schemas"]["ThingView"][];
+        };
         /**
          * Role
          * @enum {string}
@@ -7151,6 +7377,11 @@ export interface components {
         };
         /** @enum {string} */
         Slot: "main" | "cheap" | "cheapest_speech";
+        /** SomeThings */
+        SomeThings: {
+            /** Thing Ids */
+            thing_ids?: string[] | null;
+        };
         /**
          * Sort
          * @enum {string}
@@ -7377,6 +7608,19 @@ export interface components {
              */
             total_limit: number;
         };
+        /** ThingView */
+        ThingView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            item: components["schemas"]["ItemSummary"] | null;
+            outcome: components["schemas"]["jess__commands__captures__views__Outcome"];
+            /** Questions */
+            questions: components["schemas"]["DecisionView"][];
+            reading: components["schemas"]["Reading"];
+        };
         /**
          * TimePasses
          * @description When a moment has come.
@@ -7504,6 +7748,21 @@ export interface components {
              * @enum {string}
              */
             source: "typed";
+        };
+        /**
+         * Unclear
+         * @description A question about it, each option a full answer.
+         */
+        Unclear: {
+            /**
+             * Answered
+             * @default false
+             */
+            answered: boolean;
+            /** Options */
+            options: components["schemas"]["ReadingChoice"][];
+            /** Title */
+            title: string;
         };
         /** @enum {string} */
         UndoState: "available" | "changed_since" | "undone" | "not_undoable";
@@ -7718,6 +7977,11 @@ export interface components {
              */
             starts: string;
         };
+        /**
+         * What
+         * @enum {string}
+         */
+        What: "task" | "project" | "waiting" | "someday" | "note" | "nothing";
         /** When */
         When: {
             /**
@@ -7976,6 +8240,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["Repeating"];
         };
+        /** Written[ReviewView] */
+        Written_ReviewView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ReviewView"];
+        };
         /** Written[RuleView] */
         Written_RuleView_: {
             /** Change Set Id */
@@ -8155,6 +8427,12 @@ export interface components {
          */
         jess__commands__automations__Kind: "routine" | "condition" | "follow_up" | "reminder";
         /**
+         * Outcome
+         * @description What became of one thing found in a capture. Stored: never rename one.
+         * @enum {string}
+         */
+        jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted";
+        /**
          * Role
          * @enum {string}
          */
@@ -8169,6 +8447,8 @@ export interface components {
          * @enum {string}
          */
         jess__commands__series__engine__Kind: "schedule" | "after_done";
+        /** @enum {string} */
+        jess__commands__updates__results__Outcome: "updated" | "rolled_back" | "rollback_failed" | "stopped" | "failed";
         /**
          * Role
          * @description What the account may do with a calendar. Stored: never rename one.
@@ -9291,6 +9571,55 @@ export interface operations {
             };
         };
     };
+    accept_api_captures__capture_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SomeThings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ReviewView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_a_file_api_captures__capture_id__file_post: {
         parameters: {
             query: {
@@ -9366,6 +9695,100 @@ export interface operations {
             };
         };
     };
+    get_review_api_captures__capture_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_api_captures__capture_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SomeThings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ReviewView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     send_corrected_api_captures__capture_id__text_put: {
         parameters: {
             query?: never;
@@ -9415,6 +9838,56 @@ export interface operations {
             };
         };
     };
+    change_api_captures__capture_id__things__thing_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+                thing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Changes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ReviewView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     try_again_api_captures__capture_id__try_post: {
         parameters: {
             query?: never;
@@ -9433,6 +9906,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_CaptureView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_all_api_captures__capture_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ReviewView_"];
                 };
             };
             /** @description No such item */
