@@ -16,4 +16,4 @@ Calling a model through `secrets`, which holds the key, paid from a budget code 
 
 ## The soul file
 
-`GET`/`PUT /api/agreement/soul` (`jess/commands/agreement/soul.py`, tables `agreement_docs` and `agreement_revisions`): up to 2,000 characters; a longer save answers `422 too_long`, with its `length` and the `cap`. A save names the revision it started from, and is refused with both versions when it isn't the current one, as an item's notes are. Nothing reads it yet: the chat will. `tests/test_soul.py`.
+`GET`/`PUT /api/agreement/soul` (`jess/commands/agreement/soul.py`, tables `agreement_docs` and `agreement_revisions`): up to 2,000 characters; a longer save answers `422 too_long`, with its `length` and the `cap`. A save names the revision it started from, and is refused with both versions when it isn't the current one, as an item's notes are. The [chat](chat.md#chats-and-turns) gives it to the model. `tests/test_soul.py`.

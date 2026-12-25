@@ -31,7 +31,7 @@ class ToolUsed(BaseModel):
     said: str | None
 
 
-class Work(BaseModel):
+class ReplyWork(BaseModel):
     """What a reply took, behind "Show work"."""
 
     run_id: UUID
@@ -43,7 +43,7 @@ class Work(BaseModel):
     change_set_id: UUID | None
 
 
-class Reason(BaseModel):
+class EndReason(BaseModel):
     code: str
     words: str
 
@@ -66,9 +66,9 @@ class MessageView(BaseModel):
     waits: bool
     # Of a reply: how its turn ended, and why when it isn't an answer
     ended: Literal["answer", "stopped", "failed", "interrupted"] | None
-    reason: Reason | None
+    reason: EndReason | None
     over_limit: OverLimit | None
-    work: Work | None
+    work: ReplyWork | None
 
 
 class ChatView(BaseModel):
@@ -157,7 +157,7 @@ def _message(row: Row[Message, Run, bool], tools: dict[UUID, list[ToolUsed]]) ->
     }
     work = None
     if message.author == "jess":
-        work = Work(
+        work = ReplyWork(
             run_id=run.id,
             tools=tools.get(run.id, []),
             cost=run.cost,

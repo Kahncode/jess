@@ -1,0 +1,37 @@
+# Chat
+
+Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migration 0045). It works on [runs](runs.md) and [models](models.md); no screen shows it yet.
+
+## The agent loop
+
+- **The loop** (`jess/agents/loop.py`): Pydantic AI over Jess's own model and tools. It asks the model, runs the tools it calls, and asks again, for 50 requests at most (`too_many_steps`). An output that doesn't hold is asked again once, then the run ends with `invalid_output`. Every run ends as an answer, a question, or the reason it stopped.
+- **Dates, times and amounts** in a text for the screen are markers with a plain value, such as `{{date:2026-12-28}}`, `{{time:2026-12-28T16:30}}` and `{{amount:11.40 EUR}}` (`markers.py`). One that can't be read is an output that doesn't hold.
+- **Prompts** are files with a version in git, `jess/agents/prompts/`.
+- **Outside a chat** (`background.py`): a job's agent whose question ends its run (below), and which a limit stops.
+- **Traces** (`tracing.py`): sent to the OpenTelemetry collector at `tracing.endpoint`, off unless it is set. What was said is left out unless `tracing.include_content` is on.
+
+## Chats and turns
+
+- **The tables** (`jess/db/chat_models.py`): `chats` (its title, from the first line you wrote, its own model, the setup guide it is on), `messages`, and `chat_items`, the items it was opened on and those its turns wrote. They aren't written by commands: a chat isn't undone, and the words of a deleted one are kept nowhere. What it changed and cost stays.
+- **A turn** (`turn.py`, `turns.py`) is a run of kind `agent` and an async task of the API, never a job. A chat has one at a time. It goes on when its client leaves. When its process ends, the next start keeps what it had said, marked `interrupted`, and answers what was never read.
+- **Its stream**, `GET /api/runs/{id}/events`: the run's events from the first, or after `Last-Event-ID`, then each new one. `tokens` adds to the reply, `restart` gives the text that stands in place of all before it, `read` says which of your messages were read, `question` which card waits, and `end` closes the stream.
+- **While it replies** (D102), what you write waits. The turn reads it before its next request to the model, or the next turn starts with it. Until then it can be removed; after, 409 `already_read`. Stop ends the turn, and what still waits starts the next one.
+- **What the model reads** (`context.py`): the stable part (the prompt and your soul file, kept with the chat, then the tools), the boundary of the cache, what was said, and what is true now: the time, the chat's items, your scheduling rules, the guide. Each of these is given again only when it changed. What was exchanged is kept as `json`, not `jsonb`, which would reorder it and lose the cache.
+- **Compaction** (`compaction.py`): once what was said fills half the model's context, or 300 KB, its start is distilled by the model for summaries into notes on its items, tasks and a summary. All are written in one transaction with its removal from the context. When that fails, the chat goes on whole. The messages you see stay.
+- **Over a limit** (D99) the turn answers, and its reply says which limit (`over_limit`).
+- **A chat that read others' words** stays tainted: its later turns start tainted, with the sources of those before.
+
+## Questions
+
+The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs.fill_in` (`jess/commands/runs/questions.py`).
+
+- **In a chat** the card is in the chat and in the Inbox, and the turn waits for it, holding no transaction. Writing something else dismisses the card. If the turn was cut meanwhile, the answer starts a new one.
+- **In any other run** (`parking.py`) the run keeps its state and ends with `needs_you`, so it holds no worker. Ten seconds after your answer, while it can be undone, a new run goes on from that state, once (`runs.resumes_run_id` is unique), with the same tools and sources. From then on the answer can't be undone.
+
+## Pasted keys
+
+`jess/commands/keys.py` (D96): a key of a known format is taken out of what you write before it is stored, logged or read by a model, and the answer says where it was in the text, so that the app can offer to save it. A string that only looks random is refused with 409 `might_be_a_key` and nothing is kept; the same text goes with `send_anyway`. An answer to a card that holds a key is refused (422 `key_in_answer`).
+
+## Tests
+
+`tests/test_chats.py` (turns, replay, a cut process, compaction, deletion), `tests/test_chat_steering.py` (writing during a reply, Stop, questions, keys, outputs that don't hold) and `tests/test_background_agents.py` (a question that ends its run, the limit no run can raise, traces), on `tests/chat_desk.py`.

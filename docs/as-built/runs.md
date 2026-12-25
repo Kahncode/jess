@@ -1,6 +1,6 @@
 # Runs of models and agents
 
-What an agent's run is, before there is one: none calls a [model](models.md) yet. How to write one, or a tool: [the guide](../guides/agent-runs.md) (tech §1.4, §1.5, §1.8; `jess/commands/runs/`, `jess/tools/`; migration 0044).
+What an agent's run is, whatever it does: the [chat](chat.md) has the loop that calls a [model](models.md), and the questions of a run. How to write one, or a tool: [the guide](../guides/agent-runs.md) (tech §1.4, §1.5, §1.8; `jess/commands/runs/`, `jess/tools/`; migration 0044).
 
 - **The record:** a run of kind `model` or `agent` is a row of `runs`, with what started it (`chat`, `background`, `run` for one another run started, or a routine's wake or test-fire), its parent, the item it is about, the tools granted, whether it read untrusted content (`tainted`) and its cost in dollars. `run_events` has its changes of status and its tool calls, numbered from 1.
 - **The lease** (`leases.py`): taken once, when the run starts, for 2 minutes, and renewed every 30 seconds. Taking it moves the fence token on. A lease that expired never comes back: the worker's next pass marks the run `interrupted`. A script's run has none: it lasts as long as its job.

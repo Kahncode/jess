@@ -458,6 +458,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Chats */
+        get: operations["get_chats_api_chats_get"];
+        put?: never;
+        /**
+         * New Chat
+         * @description Open a chat, on items or on a setup guide, and say the first thing in it, if there is one.
+         */
+        post: operations["new_chat_api_chats_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chats/{chat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Chat */
+        get: operations["get_chat_api_chats__chat_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Chat
+         * @description Its messages go, and its turn stops. What it changed and cost stays.
+         */
+        delete: operations["remove_chat_api_chats__chat_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Chat
+         * @description Another model, or the step of the guide you are at, from the next turn on.
+         */
+        patch: operations["patch_chat_api_chats__chat_id__patch"];
+        trace?: never;
+    };
+    "/api/chats/{chat_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Message
+         * @description While a turn is at work, it reads this at its next step (`waits`), or the next turn does (D102).
+         */
+        post: operations["send_message_api_chats__chat_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chats/{chat_id}/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take Back */
+        delete: operations["take_back_api_chats__chat_id__messages__message_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections": {
         parameters: {
             query?: never;
@@ -2080,6 +2163,26 @@ export interface paths {
         patch: operations["change_rule_api_rules__rule_id__patch"];
         trace?: never;
     };
+    "/api/runs/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run Events
+         * @description `status`, `tokens`, `restart` (the reply so far, in place of all before), `tool_call`, `question`, `read`, `end`.
+         */
+        get: operations["get_run_events_api_runs__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/stop": {
         parameters: {
             query?: never;
@@ -3400,6 +3503,15 @@ export interface components {
             /** Undoes */
             undoes?: string | null;
         };
+        /**
+         * ChangeChat
+         * @description What is given alone changes.
+         */
+        ChangeChat: {
+            guide?: components["schemas"]["GuideContext"] | null;
+            /** Model */
+            model?: string | null;
+        };
         /** ChangeOut */
         ChangeOut: {
             /** After */
@@ -3544,6 +3656,52 @@ export interface components {
             state: "changed" | "removed" | "added";
             /** Table */
             table: string;
+        };
+        /** ChatListed */
+        ChatListed: {
+            /** Gist */
+            gist: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** State */
+            state: ("question" | "replying" | "stopped" | "failed" | "interrupted") | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ChatPage */
+        ChatPage: {
+            /** Chats */
+            chats: components["schemas"]["ChatListed"][];
+            /** Next Offset */
+            next_offset: number | null;
+        };
+        /** ChatView */
+        ChatView: {
+            guide: components["schemas"]["GuideContext"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ItemRef"][];
+            /** Messages */
+            messages: components["schemas"]["MessageView"][];
+            /** Model */
+            model: string | null;
+            question: components["schemas"]["DecisionView"] | null;
+            /** Replying */
+            replying: string | null;
+            /** Title */
+            title: string;
         };
         /** CheckCode */
         CheckCode: {
@@ -4117,6 +4275,13 @@ export interface components {
          * @enum {string}
          */
         DoneKind: "finite" | "ongoing";
+        /** EndReason */
+        EndReason: {
+            /** Code */
+            code: string;
+            /** Words */
+            words: string;
+        };
         /**
          * EntryKind
          * @enum {string}
@@ -4361,6 +4526,18 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * FoundKey
+         * @description Where in the text as it was sent, so the app, which still has it, can offer to save it in the vault.
+         */
+        FoundKey: {
+            /** End */
+            end: number;
+            /** Name */
+            name: string;
+            /** Start */
+            start: number;
+        };
         /** FreeRange */
         FreeRange: {
             /**
@@ -4456,6 +4633,22 @@ export interface components {
          * @enum {string}
          */
         Group: "running_now" | "failed" | "today" | "later" | "when_something_happens" | "not_on_yet" | "paused";
+        /**
+         * GuideContext
+         * @description The setup guide a chat was opened on (features §18c), in the words the app shows.
+         */
+        GuideContext: {
+            /** Id */
+            id: string;
+            /** Last Test */
+            last_test?: string | null;
+            /** Name */
+            name: string;
+            /** Step */
+            step: number;
+            /** Steps */
+            steps: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -5275,6 +5468,33 @@ export interface components {
              */
             into_label_id: string;
         };
+        /** MessageView */
+        MessageView: {
+            /**
+             * Author
+             * @enum {string}
+             */
+            author: "you" | "jess";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended */
+            ended: ("answer" | "stopped" | "failed" | "interrupted") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            over_limit: components["schemas"]["OverLimit"] | null;
+            reason: components["schemas"]["EndReason"] | null;
+            /** Text */
+            text: string;
+            /** Waits */
+            waits: boolean;
+            work: components["schemas"]["ReplyWork"] | null;
+        };
         /**
          * Meter
          * @description The month against the limit for everything.
@@ -5412,6 +5632,24 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NewChat */
+        NewChat: {
+            guide?: components["schemas"]["GuideContext"] | null;
+            /**
+             * Item Ids
+             * @default []
+             */
+            item_ids: string[];
+            /** Model */
+            model?: string | null;
+            /**
+             * Send Anyway
+             * @default false
+             */
+            send_anyway: boolean;
+            /** Text */
+            text?: string | null;
+        };
         /**
          * NewItem
          * @description A new item in a space, or under a parent, in the parent's space.
@@ -5452,6 +5690,16 @@ export interface components {
             /** Title */
             title: string;
             wake?: components["schemas"]["OnCondition"] | null;
+        };
+        /** NewMessage */
+        NewMessage: {
+            /**
+             * Send Anyway
+             * @default false
+             */
+            send_anyway: boolean;
+            /** Text */
+            text: string;
         };
         /** NewOpening */
         NewOpening: {
@@ -5752,6 +6000,17 @@ export interface components {
         OriginKind: "you" | "jess_breakdown" | "extracted" | "import";
         /** @enum {string} */
         Outcome: "updated" | "rolled_back" | "rollback_failed" | "stopped" | "failed";
+        /**
+         * OverLimit
+         * @description You are over this limit: the turn was answered all the same (D99).
+         */
+        OverLimit: {
+            /** Amount */
+            amount: string;
+            target: components["schemas"]["Target"];
+            /** Used */
+            used: string;
+        };
         /**
          * Owner
          * @enum {string}
@@ -6316,6 +6575,25 @@ export interface components {
          */
         Reply: "accepted" | "tentative" | "declined" | "waiting";
         /**
+         * ReplyWork
+         * @description What a reply took, behind "Show work".
+         */
+        ReplyWork: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Cost */
+            cost: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Seconds */
+            seconds: number | null;
+            /** Tools */
+            tools: components["schemas"]["ToolUsed"][];
+        };
+        /**
          * ReportDevice
          * @description The language and time zone of the device the app runs on, as it reports them (tech §1.16, §3.10).
          *
@@ -6536,6 +6814,28 @@ export interface components {
             path: string;
             /** Seconds */
             seconds: number;
+        };
+        /** Sent */
+        Sent: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /**
+             * Keys
+             * @default []
+             */
+            keys: components["schemas"]["FoundKey"][];
+            /** Message Id */
+            message_id: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * Waits
+             * @default false
+             */
+            waits: boolean;
         };
         /** SeriesView */
         SeriesView: {
@@ -6872,6 +7172,18 @@ export interface components {
              * @enum {string}
              */
             kind: "time.passed";
+        };
+        /** ToolUsed */
+        ToolUsed: {
+            /** Said */
+            said: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "refused" | "failed";
+            /** Tool */
+            tool: string;
         };
         /**
          * TravelMode
@@ -8596,6 +8908,298 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CalendarPeriod"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chats_api_chats_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_chat_api_chats_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewChat"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sent"];
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chat_api_chats__chat_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatView"];
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_chat_api_chats__chat_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_chat_api_chats__chat_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeChat"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatView"];
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_message_api_chats__chat_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMessage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sent"];
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_api_chats__chat_id__messages__message_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `already_read`: a turn read it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -12514,6 +13118,46 @@ export interface operations {
             };
             /** @description Refused: `error` says why */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_events_api_runs__run_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "last-event-id"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description No such run */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
