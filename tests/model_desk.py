@@ -10,6 +10,7 @@ from pathlib import Path
 from uuid import UUID
 
 import uvicorn
+from fastapi import FastAPI
 from pydantic import HttpUrl
 from sqlalchemy import select
 
@@ -31,11 +32,17 @@ from tests.secrets_service import TOKEN, details, service
 
 @asynccontextmanager
 async def served(vault: Vault, outside: FakeOpenRouter, folder: Path) -> AsyncIterator[SecretsClient]:
+    async with served_app(service(vault, outside), folder) as client:
+        yield client
+
+
+@asynccontextmanager
+async def served_app(app: FastAPI, folder: Path) -> AsyncIterator[SecretsClient]:
     """Jess's client of a `secrets` on a port of its own: over HTTP, so an answer really arrives in parts."""
     token_file = folder / "secrets_token"
     token_file.write_text(TOKEN, encoding="utf-8")
     listening = socket.create_server(("127.0.0.1", 0))
-    server = uvicorn.Server(uvicorn.Config(service(vault, outside), log_config=None, timeout_graceful_shutdown=5))
+    server = uvicorn.Server(uvicorn.Config(app, log_config=None, timeout_graceful_shutdown=5))
     serving = asyncio.create_task(server.serve([listening]))
     address = HttpUrl(f"http://127.0.0.1:{listening.getsockname()[1]}")
     client = SecretsClient(SecretsSettings(url=address, token_file=token_file))

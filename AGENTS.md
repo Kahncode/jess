@@ -32,7 +32,7 @@ jess/
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
-├── tests/                 the app's tests, with the fake Google (`fake_google/`) and the end-to-end stack's Compose override (`e2e/`)
+├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter and the end-to-end stack's Compose override (`e2e/`)
 ├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests
 ├── brand/pencil/          the generated pencil images, sources of their masks (scripts/pencil_masks.py); never shipped
@@ -139,7 +139,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **End to end** (Linux or macOS, Docker; CI runs it each night, not in `ci-ok`)
 
-- `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the image, start a new production stack of its own against a fake Google, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/frontend.md](docs/guides/frontend.md#end-to-end-journeys).
+- `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the image, start a new production stack of its own against a fake Google and a fake OpenRouter, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/frontend.md](docs/guides/frontend.md#end-to-end-journeys).
 
 **Release** (the owner only, from GitHub: [docs/guides/releasing.md](docs/guides/releasing.md))
 
