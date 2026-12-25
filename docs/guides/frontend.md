@@ -71,6 +71,7 @@ The navigation is built from `web/src/screens.ts`, so a screen is listed only on
 1. Write it in `web/src/routes/<screen>/`, from its approved mockup. Its route is a child of `frameRoute` (`web/src/shell/frame-route.ts`), so it is in the frame and needs a session.
 2. Export it as a `Screen` (`web/src/shell/registry.ts`): the route, its other addresses if any (`more`, such as the whole page of a project, `/projects/<id>`), and its entry: the label, the address, the icon, a tab or Jess's menu, and its `order` among them (the comment of `ScreenEntry` gives each screen's).
 3. Add it to `SCREENS` in `web/src/screens.ts`. The router adds its route, the header and the phone show its tab or menu entry, and `/` opens the first tab.
+4. When it shows one task or project, call `useItemOnScreen(id)` (`web/src/shell/chats-context.ts`), `null` while none is open: a chat started from the Jess bar is then about it.
 
 `web/src/routes/activity/screen.tsx` is the example; `web/src/routes/projects/screen.tsx` has a second address. Test the screen through the router (`renderAt` of `web/src/test/app.tsx`, with `serve` and `fakeEventSource` of `web/src/test/fakes.ts`).
 
@@ -143,6 +144,8 @@ Every change writes `change_sets` too, so a query on Activity says `["change_set
 The formatter, `web/src/lib/format.ts`, is the only code that writes a date, time or amount (D49): ESLint refuses `Intl` and `toLocale…String` anywhere else. In a screen, `useFormat()` (`web/src/shell/format.tsx`) gives it in the browser's language, or `en-<region>` with the region override: `format.time(at)`, `format.day(at)` (Today, Yesterday, the weekday, `Tue 22/12`, `14/01/27`), `format.when(at)`, `format.ago(at)`, `format.amount(value, "EUR")`, `format.size(bytes)` (`1.2 GB`, 1000 at a time), `format.distance(meters)` (`400 m`, `1.4 km`), `format.firstDayOfWeek()`. For a calendar: `format.longDay(at)` (`Tuesday 22/12`), `format.columnDay(day)` (a column's head), `format.hour(9)` (`09:00`, or `9 AM`), `format.timeOfDay(570)` (`09:30`, from minutes since midnight), `format.weekdayName(0, "short")` (`Mon`), and `format.clock(at)`, the hours a clock shows then (9.5 at 09:30), which places an event and is never shown. `format.moment(day, minutes)` is its reverse, the moment of a place on a day: use it for a time picked or dragged, as it holds on the days the clocks change (a skipped hour gives the one after it). The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
 
 For a screen that follows the clock, `useNow()` (`web/src/shell/now.ts`) gives the time, moving on as each minute begins and when the app is looked at again, so the day changes at midnight without a reload. The Week and Today use it.
+
+Text a model wrote goes through `written(format, text)` (`web/src/lib/markers.ts`), which writes its [marked dates, times and amounts](../as-built/chat.md#the-agent-loop) with the same formatter.
 
 ## The undo line and the space switcher
 

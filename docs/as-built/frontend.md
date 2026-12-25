@@ -1,6 +1,6 @@
 # Front end, as built
 
-The installable web app in `web/`: the design system's foundations, the app's frame, the Inbox as its first screen, Projects, Automations, Activity, and the first pages of Settings, Updates among them. How to work on it: [the front-end guide](../guides/frontend.md).
+The installable web app in `web/`: the design system's foundations, the app's frame, the Inbox as its first screen, Projects, Chats, Automations, Activity, and the first pages of Settings, Updates among them. How to work on it: [the front-end guide](../guides/frontend.md).
 
 - **Tools:** React 19, TypeScript, Vite 8, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library, `vite-plugin-pwa`; pnpm 12.
 - **Components:** every component of DESIGN.md's Components table in `web/src/components/`, and for the setup screens `Warning`, `Command` (with Copy in its corner), `Lines` and `Line`, `Switch`, a square icon button, and `LinkButton`, with the pencil and its moments in `web/src/pencil/`, and their look in `web/src/styles/components.css`, from which `mockups.html` is also built. Not yet: the pencil's sound (off by default, and the setting to turn it on is M1).
