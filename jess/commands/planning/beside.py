@@ -19,7 +19,7 @@ from jess.commands.planning.rules import as_spans
 from jess.commands.planning.writing import Changes, changes_of
 from jess.commands.scheduling import spans
 from jess.solver import Plan, Week, solve
-from jess.solver.types import Exempt, Outside, Rule, Strength, Task, TaskBlock, Why, Within
+from jess.solver.types import Busy, Exempt, Outside, Rule, Strength, Task, TaskBlock, Why, Within
 
 
 class Hold(Enum):
@@ -54,7 +54,8 @@ class Conflict:
 
 
 def conflicts_of(gathered: Gathered) -> list[Conflict]:
-    return conflicts_among((*gathered.movable, *gathered.staying), gathered.week.busy, gathered.week.now)
+    """With what your calendars have. A trip alone pushes nothing aside: the next replan counts it."""
+    return conflicts_among((*gathered.movable, *gathered.staying), gathered.events, gathered.week.now)
 
 
 def conflicts_among(blocks: Iterable[BlockNow], busy: Iterable[Taken], now: datetime) -> list[Conflict]:
@@ -89,7 +90,7 @@ def place_block(gathered: Gathered, block: BlockNow, others: Sequence[TaskBlock]
         return None
     here = task_block(block)
     minutes = -(-int((here.ends_at - here.starts_at).total_seconds()) // 60)
-    alone = Task(id=block.id, minutes=max(1, minutes), allowed=task.allowed, priority=task.priority)
+    alone = task.model_copy(update={"id": block.id, "minutes": max(1, minutes), "due": None, "splittable": False})
     for hold in (Hold.ALL, Hold.HOURS):
         if found := _placed(gathered, alone, block.item_id, others, hold)[0]:
             return found
@@ -137,6 +138,7 @@ def _placed(
             "tasks": (task.model_copy(update=changes),),
             "pinned": tuple(others),
             "current": (),
+            "busy": (*gathered.week.busy, *trips_beside(gathered, others)),
             "rules": tuple(_held(each, hold, item_id, task.id) for each in gathered.week.rules),
             "exceptions": _exceptions(gathered.week, item_id, task.id),
         }
@@ -144,6 +146,22 @@ def _placed(
     plan = solve(week)
     found = [spans.Span(each.starts_at, each.ends_at) for each in plan.blocks if each.why is not Why.PINNED]
     return (tuple(found) if found and not plan.not_placed else None), plan
+
+
+def trips_beside(gathered: Gathered, blocks: Sequence[TaskBlock]) -> list[Busy]:
+    """The way to the blocks a replan may move, and back: taken while they stay. The week has those of all the others."""
+    ways = {each.id: (each.travel_there, each.travel_back) for each in gathered.week.tasks}
+    counted = {(each.item_id, *_times(each)) for each in gathered.staying}
+    taken = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in blocks)
+    found = []
+    for each in blocks:
+        there, back = ways.get(each.task_id, (0, 0))
+        if not (there or back) or (each.task_id, each.starts_at, each.ends_at) in counted:
+            continue
+        around = spans.Span(each.starts_at - timedelta(minutes=there), each.ends_at + timedelta(minutes=back))
+        free = spans.without((around,), taken)
+        found += [Busy(starts_at=span.starts_at, ends_at=span.ends_at, is_meeting=False) for span in free]
+    return found
 
 
 def _in_order(

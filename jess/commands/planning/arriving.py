@@ -18,7 +18,8 @@ from jess.commands.calendars.markers import changes_marker
 from jess.commands.planning.beside import Conflict, conflicts_among
 from jess.commands.planning.gathering import Horizon, in_weeks, task_block
 from jess.commands.planning.result import RefusedError
-from jess.commands.planning.sources import read_blocks, read_busy
+from jess.commands.planning.sources import read_blocks
+from jess.commands.planning.taken import taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.series import clock
 from jess.commands.series.engine import NoTimeZoneError
@@ -128,7 +129,7 @@ async def _on_something_new(session: AsyncSession, horizon: Horizon, now: dateti
     here = [each for each in blocks if in_weeks(each, horizon)]
     if not here:
         return False
-    found = conflicts_among(here, await read_busy(session, horizon.starts_at, horizon.ends_at), now)
+    found = conflicts_among(here, await taken_time(session, horizon.starts_at, horizon.ends_at), now)
     return not {each.key for each in found} <= await seen(session, now)
 
 

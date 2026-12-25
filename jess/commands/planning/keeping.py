@@ -31,7 +31,7 @@ from jess.commands.planning import arriving
 from jess.commands.planning.beside import Conflict, conflicts_of
 from jess.commands.planning.cards import CONFLICTS, close_matters, matter_of, open_matters, raise_about
 from jess.commands.planning.checking import Asked, look_over
-from jess.commands.planning.fresh import refresh
+from jess.commands.planning.fresh import get_around, refresh
 from jess.commands.planning.gathering import Gathered, gather
 from jess.commands.planning.offer_words import moved_words, planned_words
 from jess.commands.planning.offers import Offer, OfferedMove, for_conflicts, for_task, still_good
@@ -103,6 +103,11 @@ class _Keeping:
             new = arriving.ready_among(await arriving.new_tasks(session), gathered.wanted.values())
         return gathered, known, sorted(new, key=lambda each: arriving.order_of(gathered.wanted[each]))
 
+    async def _around(self, gathered: Gathered) -> Gathered:
+        """To look for free time in: what is written is checked against what was gathered."""
+        async with self.work.transaction() as session:
+            return await get_around(session, self.client, gathered)
+
     async def arrived(self) -> bool:
         """Deal with what arrived, one thing after the other. False when something changed meanwhile."""
         while True:
@@ -116,7 +121,7 @@ class _Keeping:
 
     async def _make_way(self, gathered: Gathered, conflicts: list[Conflict]) -> bool:
         free = [each for each in conflicts if each.block in gathered.movable]
-        found = await asyncio.to_thread(for_conflicts, gathered, free)
+        found = await asyncio.to_thread(for_conflicts, await self._around(gathered), free)
         moves = found.moves if found else ()
         moved = {each.block_id for each in moves}
         left = {each.key for each in conflicts if each.block.id not in moved}
@@ -132,7 +137,7 @@ class _Keeping:
         return True
 
     async def _place(self, gathered: Gathered, item_id: UUID) -> bool:
-        found = await asyncio.to_thread(for_task, gathered, item_id)
+        found = await asyncio.to_thread(for_task, await self._around(gathered), item_id)
         moves = found.moves if isinstance(found, Offer) and found.within_rules else ()
 
         async def then(session: AsyncSession) -> None:
@@ -173,6 +178,7 @@ class _Keeping:
     async def look_over(self, conflicts: Collection[str] | None = None) -> None:
         """Ask about what doesn't fit any more: over the whole plan, or about these conflicts alone. Nothing moves."""
         gathered, known, _ = await self._gather()
+        gathered = await self._around(gathered)
         async with self.work.transaction() as session:
             cards = await open_matters(session)
         card = cards.get(CONFLICTS)

@@ -16,10 +16,10 @@ from uuid import UUID
 import pytest
 
 from jess.commands.places.lookup import Home
-from jess.commands.travel.choosing import Choice, Reason, choose_mode
+from jess.commands.travel.choosing import Choice, ModeReason, choose_mode
 from jess.commands.travel.memory import KEPT, RouteMemory
 from jess.commands.travel.rules import TravelMode
-from jess.commands.travel.times import Travel, TravelTime, Trip, Unknown, Why, travel_time
+from jess.commands.travel.times import Travel, TravelTime, Trip, Unknown, WhyUnknown, travel_time
 from jess.db.database import Database
 from jess.providers.places import Position
 from jess.providers.routes import Moment
@@ -136,7 +136,7 @@ async def test_the_same_trip_asked_twice_calls_google_once_for_a_few_minutes(you
 
 async def test_a_failure_is_not_kept(you: Traveller) -> None:
     you.jess.google.maps.unreachable = True
-    assert await you.time(_to(NEAR), TravelMode.BIKE) == Unknown(Why.NO_ANSWER)
+    assert await you.time(_to(NEAR), TravelMode.BIKE) == Unknown(WhyUnknown.NO_ANSWER)
     you.jess.google.maps.unreachable = False
     assert isinstance(await you.time(_to(NEAR), TravelMode.BIKE), TravelTime)
 
@@ -173,20 +173,20 @@ async def test_the_rules_choose_the_way_and_say_why(
 
 
 async def test_your_rules_are_yours_to_change_and_undo(you: Traveller) -> None:
-    async def _chosen(to: Position) -> tuple[TravelMode, Reason]:
+    async def _chosen(to: Position) -> tuple[TravelMode, ModeReason | None]:
         choice = await you.choose(_to(to))
         assert isinstance(choice, Choice)
         return choice.time.mode, choice.reason
 
     await you.change(city_mode="walking", away_mode="driving", city_mode_up_to_km=2)
-    assert await _chosen(NEAR) == (TravelMode.WALKING, Reason.IN_YOUR_CITY)
-    assert await _chosen(ACROSS_TOWN) == (TravelMode.DRIVING, Reason.TOO_FAR)
+    assert await _chosen(NEAR) == (TravelMode.WALKING, ModeReason.IN_YOUR_CITY)
+    assert await _chosen(ACROSS_TOWN) == (TravelMode.DRIVING, ModeReason.TOO_FAR)
     done = await you.change(city_radius_km=1)
-    assert await _chosen(NEAR) == (TravelMode.DRIVING, Reason.OUTSIDE_YOUR_CITY)
+    assert await _chosen(NEAR) == (TravelMode.DRIVING, ModeReason.OUTSIDE_YOUR_CITY)
 
     undone = await you.jess.write(f"/api/activity/{done['change_set_id']}/undo")
     assert undone.status_code == 200
-    assert await _chosen(NEAR) == (TravelMode.WALKING, Reason.IN_YOUR_CITY)
+    assert await _chosen(NEAR) == (TravelMode.WALKING, ModeReason.IN_YOUR_CITY)
 
 
 def _no_way(you: Traveller) -> None:
@@ -207,17 +207,17 @@ def _as_it_is(_: Traveller) -> None: ...
 @pytest.mark.parametrize(
     ("happens", "trip", "why"),
     [
-        (_as_it_is, _to(None), Why.NO_POSITION),
-        (_as_it_is, _to(NEAR, None), Why.NO_POSITION),
-        (_as_it_is, _to(FAR, when=Moment(NOW + timedelta(days=101))), Why.NO_TIMETABLE),
-        (_refused, _to(FAR), Why.KEY_REFUSED),
-        (_silent, _to(FAR), Why.NO_ANSWER),
-        (_silent, _to(NEAR), Why.HOME_NOT_FOUND),
-        (_no_way, _to(FAR), Why.NO_ROUTE),
+        (_as_it_is, _to(None), WhyUnknown.NO_POSITION),
+        (_as_it_is, _to(NEAR, None), WhyUnknown.NO_POSITION),
+        (_as_it_is, _to(FAR, when=Moment(NOW + timedelta(days=101))), WhyUnknown.NO_TIMETABLE),
+        (_refused, _to(FAR), WhyUnknown.KEY_REFUSED),
+        (_silent, _to(FAR), WhyUnknown.NO_ANSWER),
+        (_silent, _to(NEAR), WhyUnknown.HOME_NOT_FOUND),
+        (_no_way, _to(FAR), WhyUnknown.NO_ROUTE),
     ],
 )
 async def test_what_is_not_known_is_said_and_never_guessed(
-    you: Traveller, happens: Callable[[Traveller], None], trip: Trip, why: Why
+    you: Traveller, happens: Callable[[Traveller], None], trip: Trip, why: WhyUnknown
 ) -> None:
     happens(you)
     assert await you.choose(trip, 1) == Unknown(why)
@@ -226,12 +226,12 @@ async def test_what_is_not_known_is_said_and_never_guessed(
 async def test_a_mode_without_an_answer_is_not_passed_over(you: Traveller) -> None:
     """Public transport might have been in time: a taxi would be a guess."""
     far_ahead = Moment(NOW + timedelta(days=101))
-    assert await you.choose(_to(ACROSS_TOWN, when=far_ahead), 19) == Unknown(Why.NO_TIMETABLE)
+    assert await you.choose(_to(ACROSS_TOWN, when=far_ahead), 19) == Unknown(WhyUnknown.NO_TIMETABLE)
 
 
 async def test_without_a_key_or_a_home_it_is_not_known(without_key: Traveller) -> None:
     you = without_key
-    assert await you.time(_to(NEAR), TravelMode.BIKE) == Unknown(Why.NO_KEY)
-    assert await you.choose(_to(NEAR)) == Unknown(Why.NO_KEY)
+    assert await you.time(_to(NEAR), TravelMode.BIKE) == Unknown(WhyUnknown.NO_KEY)
+    assert await you.choose(_to(NEAR)) == Unknown(WhyUnknown.NO_KEY)
     await _give_key(you.jess)
-    assert await you.choose(_to(NEAR)) == Unknown(Why.NO_HOME)
+    assert await you.choose(_to(NEAR)) == Unknown(WhyUnknown.NO_HOME)

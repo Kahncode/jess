@@ -221,6 +221,33 @@ def broken(week: Week, plan: Plan) -> list[str]:
     return found + _rules_broken(week, planned)
 
 
+def _has_time_for_trips(week: Week, planned: list[Block]) -> bool:
+    """Each way there and back is free of all else, or shared with the planned block just before or after."""
+    tasks = {task.id: task for task in week.tasks}
+    ways = {pair: n.minutes for n in week.near for pair in ((n.one, n.other), (n.other, n.one))}
+    ways |= {(each, each): 0 for each in tasks}
+    everything = [*week.busy, *week.pinned, *planned]
+
+    def clear(starts_at: datetime, ends_at: datetime) -> bool:
+        return not any(each.starts_at < ends_at and starts_at < each.ends_at for each in everything)
+
+    def shared(one: Block, other: Block) -> bool:
+        way = ways.get((one.task_id, other.task_id))
+        between = minutes(one.ends_at, other.starts_at)
+        return way is not None and between >= way and clear(one.ends_at, other.starts_at)
+
+    trips: Moments = []
+    for before, block, after in zip([None, *planned], planned, [*planned[1:], None], strict=False):
+        there = timedelta(minutes=5 * -(-tasks[block.task_id].travel_there // 5))
+        back = timedelta(minutes=5 * -(-tasks[block.task_id].travel_back // 5))
+        if there and not (before and shared(before, block)):
+            trips.append((block.starts_at - there, block.starts_at))
+        if back and not (after and shared(block, after)):
+            trips.append((block.ends_at, block.ends_at + back))
+    alone = all(one[1] <= other[0] for one, other in pairwise(sorted(trips)))
+    return alone and all(clear(*each) and each[0] >= week.now for each in trips)
+
+
 def _joined(ranges: Iterable[Span]) -> Moments:
     found: Moments = []
     for each in sorted(ranges, key=lambda each: each.starts_at):
@@ -232,7 +259,7 @@ def _joined(ranges: Iterable[Span]) -> Moments:
 
 
 def _rules_broken(week: Week, planned: list[Block]) -> list[str]:
-    found = []
+    found = [] if _has_time_for_trips(week, planned) else ["no time for the way there or back"]
     for rule in week.rules:
         if rule.strength is Strength.WHEN_POSSIBLE:
             continue

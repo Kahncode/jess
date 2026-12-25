@@ -23,6 +23,7 @@ from jess.commands.planning.writing import (
     events_of,
 )
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.travel.following import queue_travel
 from jess.solver.types import Block, Why
 
 
@@ -69,4 +70,7 @@ async def write_changes(  # noqa: PLR0913 - the changes, and who asked
         raise NoJessCalendarError
     sent, events = await events_of(session, calendar, changes)
     command = command_for(None, changes, events, {}, exception, said=said)
-    return await write_events(session, client, sent, within(command), actor=actor, now=now)
+    done = await write_events(session, client, sent, within(command), actor=actor, now=now)
+    # The trips of the blocks as they are now
+    await queue_travel(session, now)
+    return done

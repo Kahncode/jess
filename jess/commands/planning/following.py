@@ -21,7 +21,6 @@ from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.writes import Noted, WritableCalendar
 from jess.commands.calendars.writing import hold_syncs
 from jess.commands.layer import Actor, Command, Done, execute
-from jess.commands.planning.cards import follow_blocks
 from jess.commands.secrets.client import SecretsClient
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import CalendarWrite
@@ -63,6 +62,8 @@ class FollowGoogle(Command[None]):
     blocks: tuple[Followed, ...]
 
     async def apply(self, session: AsyncSession) -> Done[None]:
+        from jess.commands.planning.cards import follow_blocks  # noqa: PLC0415 - travel uses this, and a plan travel
+
         for each in self.blocks:
             this = PlannedBlock.id == each.block_id
             if not each.deleted:
@@ -113,7 +114,7 @@ async def follow_google(session: AsyncSession, client: SecretsClient, now: datet
             continue
         followed.append(to)
         after = None if to.deleted or kept is None else kept.content
-        if (write := await _as_noted(session, calendar, block.google_event_id, after)) is not None:
+        if (write := await as_noted(session, calendar, block.google_event_id, after)) is not None:
             writes.append((write, None if after is None or kept is None else kept.etag))
     if not followed:
         return
@@ -168,10 +169,10 @@ def _now_at(block: PlannedBlock, kept: KeptEvent | None) -> Followed | None:
     return Followed(block_id=block.id, starts_at=event.starts_at, ends_at=event.ends_at)
 
 
-async def _as_noted(
+async def as_noted(
     session: AsyncSession, calendar: WritableCalendar, event_id: str, after: EventContent | None
 ) -> Noted | None:
-    """Your change as a write from what Jess left. None when Jess never wrote the event."""
+    """Your change as a write from what Jess left, `after` None once deleted. None when Jess never wrote the event."""
     writes = await journal.writes_of(session, calendar.external_id, event_id, None)
     last = next((journal.noted(row) for row in reversed(writes) if row.state == "done"), None)
     if last is None or last.after is None:

@@ -23,9 +23,10 @@ from jess.commands.planning.beside import (
     make_room,
     place_block,
     place_task,
+    trips_beside,
 )
 from jess.commands.planning.blocks import BlockNow
-from jess.commands.planning.gathering import Gathered, task_block, without
+from jess.commands.planning.gathering import Gathered, task_block
 from jess.commands.planning.result import DidNotFit, WayOutKind, When
 from jess.commands.planning.writing import Changes
 from jess.commands.scheduling import spans
@@ -287,8 +288,9 @@ def _free_days(gathered: Gathered, item_id: UUID, blocks: Sequence[TaskBlock], d
     for rule in week.rules:
         if isinstance(rule, Within) and (rule.tasks is None or item_id in rule.tasks):
             free = spans.meeting(free, spans.merged(spans.Span(each.starts_at, each.ends_at) for each in rule.spans))
-    free = without(free, spans.merged(spans.Span(each.starts_at, each.ends_at) for each in (*week.busy, *blocks)))
-    away = [spans.Span(each.starts_at, each.ends_at) for each in week.busy if not each.is_meeting]
+    taken = (*week.busy, *blocks, *trips_beside(gathered, blocks))
+    free = spans.without(free, spans.merged(spans.Span(each.starts_at, each.ends_at) for each in taken))
+    away = [spans.Span(each.starts_at, each.ends_at) for each in gathered.events if not each.is_meeting]
     found = []
     for day in list(spans.days_of(spans.Span(week.now, due_at - timedelta(microseconds=1)), zone))[:_MOST_DAYS]:
         whole = (spans.Span(comes_at(day, None, zone), comes_at(day + _DAY, None, zone)),)

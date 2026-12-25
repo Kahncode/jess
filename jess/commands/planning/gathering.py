@@ -17,8 +17,10 @@ from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.planning.blocks import BlockNow
 from jess.commands.planning.lengths import lengths, lengths_later
 from jess.commands.planning.rules import Hours, as_spans, read_hours
-from jess.commands.planning.sources import read_avoided, read_blocks, read_busy, read_titles
+from jess.commands.planning.sources import read_blocks, read_titles
+from jess.commands.planning.taken import avoided_times, taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
+from jess.commands.planning.trips import Places, read_places
 from jess.commands.scheduling import spans
 from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
@@ -86,6 +88,10 @@ class Gathered:
     staying: tuple[BlockNow, ...]
     # The solver's rules by id: the rule of yours each one comes from
     origins: dict[UUID, UUID]
+    # Where all of it is: the week has no travel yet (`trips.with_travel`)
+    places: Places
+    # What your calendars have, never a trip Jess worked out: the week's taken time has those too, once it has travel
+    events: tuple[Busy, ...]
 
 
 async def gather(
@@ -109,8 +115,8 @@ async def gather(
     until = _look_until(every, horizon, now)
     ids = {*minutes, *(each.task_id for each in fixed)}
     hours = await read_hours(session, {*ids, *further}, horizon.days, until, now, horizon.zone)
-    busy = await read_busy(session, horizon.starts_at, until)
-    avoided = await read_avoided(session, now)
+    busy = await taken_time(session, horizon.starts_at, until)
+    avoided = await avoided_times(session, now)
     later = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
 
     def task(each: UUID, length: int | None) -> Task:
@@ -130,8 +136,9 @@ async def gather(
         exceptions=hours.exceptions | _yes(focus, hours),
     )
     titles = await read_titles(session, {*ids, *(each.item_id for each in movable)})
-    later_tasks = tuple(task(*each) for each in further.items())
-    return Gathered(horizon, week, later_tasks, every, titles, movable, staying_blocks, hours.origins)
+    left = tuple(task(*each) for each in further.items())
+    places = await read_places(session, week, {each.id: each.item_id for each in movable})
+    return Gathered(horizon, week, left, every, titles, movable, staying_blocks, hours.origins, places, week.busy)
 
 
 def _later(wanted: Wanted, horizon: Horizon) -> bool:
@@ -207,23 +214,8 @@ def _allowed(
     here = spans.meeting(hours, (spans.Span(starts_at, ends_at),)) if starts_at < ends_at else ()
     if wanted.due_at is not None and wanted.due_at > ends_at:
         after = spans.meeting(hours, (spans.Span(max(starts_at, ends_at), wanted.due_at),))
-        here += without(after, busy)
-    return without(here, avoided)
-
-
-def without(ranges: tuple[spans.Span, ...], taken: tuple[spans.Span, ...]) -> tuple[spans.Span, ...]:
-    """What is left of the ranges. Both are in order, with no overlap."""
-    found = []
-    for starts_at, ends_at in ranges:
-        for each in taken:
-            if each.ends_at <= starts_at or each.starts_at >= ends_at:
-                continue
-            if each.starts_at > starts_at:
-                found.append(spans.Span(starts_at, each.starts_at))
-            starts_at = each.ends_at  # noqa: PLW2901 - what is left of it
-        if starts_at < ends_at:
-            found.append(spans.Span(starts_at, ends_at))
-    return tuple(found)
+        here += spans.without(after, busy)
+    return spans.without(here, avoided)
 
 
 def _task(wanted: Wanted, minutes: int | None, allowed: tuple[spans.Span, ...]) -> Task:

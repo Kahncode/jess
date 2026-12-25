@@ -85,3 +85,18 @@ def local_ranges(span: Span, zone: ZoneInfo) -> Iterator[tuple[date, LocalRange]
         for starts_at, ends_at in meeting((span,), (whole,)):
             ends = MIDNIGHT if ends_at == whole.ends_at else ends_at.astimezone(zone).time()
             yield day, LocalRange(starts_at.astimezone(zone).time(), ends)
+
+
+def without(ranges: tuple[Span, ...], taken: tuple[Span, ...]) -> tuple[Span, ...]:
+    """What is left of the ranges. Both are in order, with no overlap."""
+    found = []
+    for starts_at, ends_at in ranges:
+        for each in taken:
+            if each.ends_at <= starts_at or each.starts_at >= ends_at:
+                continue
+            if each.starts_at > starts_at:
+                found.append(Span(starts_at, each.starts_at))
+            starts_at = each.ends_at  # noqa: PLW2901 - what is left of it
+        if starts_at < ends_at:
+            found.append(Span(starts_at, ends_at))
+    return tuple(found)

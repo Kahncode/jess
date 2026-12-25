@@ -34,7 +34,7 @@ from jess.commands.planning.cards import (
     raise_about,
 )
 from jess.commands.planning.freeing import free_blocks
-from jess.commands.planning.fresh import refresh
+from jess.commands.planning.fresh import get_around, refresh
 from jess.commands.planning.gathering import Focus, Gathered, gather
 from jess.commands.planning.late import for_late
 from jess.commands.planning.offer_words import MOVE, moment_words, moved_words, planned_words
@@ -158,7 +158,7 @@ async def _take(
     now = clock.now()
     try:
         await refresh(session, client, now)
-        gathered = await gather(session, now)
+        gathered = await get_around(session, client, await gather(session, now))
     except RefusedError as error:
         raise CalendarUnreadError from error
 
@@ -180,7 +180,7 @@ async def _take(
         assert about.at is not None  # noqa: S101
         said = f"Planned {moment_words(about.at.starts_at, zone, now)}"
         focus = Focus(about.item_id, about.rule_id)
-        alone = await gather(session, now, focus=focus)
+        alone = await get_around(session, client, await gather(session, now, focus=focus))
         try:
             plan = await asyncio.to_thread(place_there, alone.week, about.item_id, about.at.starts_at)
             changes = changes_of(alone, plan)

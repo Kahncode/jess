@@ -17,6 +17,7 @@ from jess.solver.model import Expression, WeekModel
 from jess.solver.neighbourhoods import Neighbourhood, days_of, windows
 from jess.solver.problem import Problem
 from jess.solver.score import Starts, score
+from jess.solver.travel_model import TravelModel
 from jess.solver.types import Week
 
 _SECONDS = 4.5
@@ -61,6 +62,7 @@ class _Search:
             return False
         model = WeekModel(around.problem)
         BreaksModel(model, window)
+        TravelModel(model)
         self._work -= _BUILDING
         starts = around.current()
         for objective in _together(model.measures):

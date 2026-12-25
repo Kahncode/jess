@@ -15,6 +15,7 @@ from jess.solver.types import (
     Limit,
     LongestTask,
     LongestWithoutBreak,
+    Near,
     Objective,
     Outside,
     Priority,
@@ -32,6 +33,7 @@ _quarters = st.integers(0, 3 * 24 * 4 - 1)
 _strengths = st.sampled_from(Strength)
 _KINDS = (Within, Outside, Gap, Limit, LongestTask, LongestWithoutBreak, BreakPerHour)
 _NAMES = [f"task {index}" for index in range(6)]
+_ways = st.sampled_from([0, 0, 10, 35])
 _scopes = st.none() | st.frozensets(st.sampled_from([named(name) for name in _NAMES]), min_size=1)
 
 
@@ -73,6 +75,8 @@ def _tasks(draw: st.DrawFn, index: int) -> Task:
         waits_for=draw(st.frozensets(st.sampled_from([named(name) for name in _NAMES]), max_size=1)),
         objective=draw(st.none() | st.sampled_from(Objective)),
         part_of=draw(st.none() | st.sampled_from([named(name) for name in _NAMES])),
+        travel_there=draw(_ways),
+        travel_back=draw(_ways),
     )
 
 
@@ -81,6 +85,18 @@ _exempt = st.builds(
     rule_id=st.sampled_from([named(f"rule {index}") for index in range(4)]),
     task_id=st.sampled_from([named(name) for name in _NAMES]),
 )
+
+
+_near = st.lists(
+    st.builds(
+        Near,
+        one=st.sampled_from([named(name) for name in _NAMES[:3]]),
+        other=st.sampled_from([named(name) for name in _NAMES[3:]]),
+        minutes=st.sampled_from([0, 5]),
+    ),
+    max_size=3,
+    unique_by=lambda each: (each.one, each.other),
+).map(tuple)
 
 
 @st.composite
@@ -101,6 +117,7 @@ def _weeks(draw: st.DrawFn) -> Week:
         current=tuple(draw(st.lists(blocks, max_size=3))),
         rules=rules,
         exceptions=draw(st.frozensets(_exempt, max_size=2)),
+        near=draw(_near),
     )
 
 
@@ -110,7 +127,14 @@ def _crowded_mornings(draw: st.DrawFn) -> Week:
     between = (Gap, LongestTask, LongestWithoutBreak, BreakPerHour)
     lengths = st.integers(4, 18).map(lambda each: each * 5)
     tasks = [
-        Task(id=named(name), minutes=draw(lengths), allowed=daily([0], 9, 13), splittable=draw(st.booleans()))
+        Task(
+            id=named(name),
+            minutes=draw(lengths),
+            allowed=daily([0], 9, 13),
+            splittable=draw(st.booleans()),
+            travel_there=draw(_ways),
+            travel_back=draw(_ways),
+        )
         for name in _NAMES
     ]
     return Week(
@@ -120,6 +144,7 @@ def _crowded_mornings(draw: st.DrawFn) -> Week:
         pinned=(block(draw(st.sampled_from(_NAMES)), 0, 10, 10.5),),
         rules=tuple(draw(_rules(index, between)) for index in range(draw(st.integers(1, 2)))),
         exceptions=draw(st.frozensets(_exempt, max_size=2)),
+        near=draw(_near),
     )
 
 

@@ -16,7 +16,9 @@ from jess.providers.problems import ClientRefusedError, NotSignedInError, Provid
 from jess.providers.routes import Journey, Moment, NoTimetableError, RouteMode, RoutesProvider
 
 
-class Why(StrEnum):
+class WhyUnknown(StrEnum):
+    """Why a trip has no time. Stored with it (`travel_blocks`): never rename one."""
+
     NO_KEY = "no_key"
     # The key no longer works: its setup's test says why
     KEY_REFUSED = "key_refused"
@@ -27,15 +29,32 @@ class Why(StrEnum):
     NO_HOME = "no_home"
     # Google Maps doesn't know home's address, or didn't answer
     HOME_NOT_FOUND = "home_not_found"
+    # Google Maps finds no such place
+    PLACE_NOT_FOUND = "place_not_found"
     # There is no way to go by this mode
     NO_ROUTE = "no_route"
     # Public transport isn't known that far ahead, or that long ago
     NO_TIMETABLE = "no_timetable"
+    # It is during another appointment somewhere else
+    DURING_ANOTHER = "during_another"
+    # You didn't allow travel time in the account's main calendar, or there is no account to write it in
+    NOT_ALLOWED = "not_allowed"
+    # The calendar couldn't be written: tried again
+    NOT_WRITTEN = "not_written"
+    # Known, and there is nothing to write: it is where you are already, or you go straight on to the next place
+    SAME_PLACE = "same_place"
+    ONWARD = "onward"
+
+
+# Nothing is missing then: no trip is needed
+NO_TRIP = frozenset({WhyUnknown.SAME_PLACE, WhyUnknown.ONWARD})
+# Another try may do better
+PASSING = frozenset({WhyUnknown.NO_ANSWER, WhyUnknown.KEY_REFUSED, WhyUnknown.HOME_NOT_FOUND, WhyUnknown.NOT_WRITTEN})
 
 
 @dataclass(frozen=True)
 class Unknown:
-    why: Why
+    why: WhyUnknown
 
 
 @dataclass(frozen=True)
@@ -85,15 +104,15 @@ class Asking:
         try:
             route = await self.travel.memory.duration(self.provider, self.journey, by, self.travel.now)
         except NoTimetableError:
-            return Unknown(Why.NO_TIMETABLE)
+            return Unknown(WhyUnknown.NO_TIMETABLE)
         except NotSignedInError:
-            return Unknown(Why.NO_KEY)
+            return Unknown(WhyUnknown.NO_KEY)
         except ClientRefusedError:
-            return Unknown(Why.KEY_REFUSED)
+            return Unknown(WhyUnknown.KEY_REFUSED)
         except ProviderError:
-            return Unknown(Why.NO_ANSWER)
+            return Unknown(WhyUnknown.NO_ANSWER)
         if route is None:
-            return Unknown(Why.NO_ROUTE)
+            return Unknown(WhyUnknown.NO_ROUTE)
         buffers = {
             TravelMode.TAXI: self.rules.taxi_pickup_minutes,
             TravelMode.BIKE: self.rules.bike_parking_minutes,
@@ -103,10 +122,10 @@ class Asking:
 
 async def asking(travel: Travel, trip: Trip) -> Asking | Unknown:
     if trip.origin is None or trip.destination is None:
-        return Unknown(Why.NO_POSITION)
+        return Unknown(WhyUnknown.NO_POSITION)
     provider = await routes_with_key(travel.session, travel.client)
     if provider is None:
-        return Unknown(Why.NO_KEY)
+        return Unknown(WhyUnknown.NO_KEY)
     journey = Journey(trip.origin, trip.destination, trip.when)
     return Asking(travel, provider, await read_travel_rules(travel.session), journey)
 

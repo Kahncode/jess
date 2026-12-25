@@ -434,6 +434,11 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* waiting for such a release, with no known date; dropping `linux/arm64` and using the 10.0 pre-release, which would leave ARM servers without updates; building the wheel ourselves, a long C++ build to maintain.
 *Became:* [tech §1.11], [tech §3.6].
 
+**D92. Travel has a table of its own, by what it is for.** `travel_blocks` holds one row for the way to an event or a planned block, and one for the way back, also when there is no block to write: then it says why. Each keeps a digest of what it was worked out from, so that Jess knows from the database alone which trips no longer hold.
+*Why:* a planned block belongs to an item, and most travel is for an event, which is Google's and has no item. The reason a time is missing, the mode you asked for and that you moved or deleted the block have to outlast the event in the calendar. Google's terms (D89) are why no answer is kept to compare with.
+*Rejected:* the kind "travel" in `blocks`, which would need an item for each event; the reasons and modes in a private property of the calendar's events, which are lost when there is no event; working every trip out again after each sync, which asks Google Maps, and costs, every minute or two.
+*Became:* [tech §2.2, §3.7].
+
 ---
 
 ## Visual direction (06–13/12/26)

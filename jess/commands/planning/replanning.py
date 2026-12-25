@@ -14,7 +14,7 @@ An exception you allow is the same run, for one task beside the plan as it is.
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -29,7 +29,7 @@ from jess.commands.planning.answering import offer_again
 from jess.commands.planning.arriving import looked_at
 from jess.commands.planning.cards import follow_replan
 from jess.commands.planning.feasibility import changed_flags, due_at_risk
-from jess.commands.planning.fresh import refresh
+from jess.commands.planning.fresh import get_around, refresh
 from jess.commands.planning.gathering import LOOK_AHEAD, Focus, Gathered, gather
 from jess.commands.planning.keeping import keep_up
 from jess.commands.planning.offers import due_soon, from_result
@@ -37,6 +37,7 @@ from jess.commands.planning.placing import place_there
 from jess.commands.planning.reporting import changed_in_google, result_of
 from jess.commands.planning.result import PlanResult, Refusal, RefusedError, WhyRefused
 from jess.commands.planning.runs import PlanRunKind, PlanRunView, end_run, is_running, read_run
+from jess.commands.planning.trips import with_travel
 from jess.commands.planning.writing import (
     AllowedException,
     Changes,
@@ -47,11 +48,12 @@ from jess.commands.planning.writing import (
 )
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.series.engine import NoTimeZoneError
+from jess.commands.travel.following import queue_travel
 from jess.db.item_models import Item
 from jess.db.pause import JessIsUpdatingError
 from jess.jobs import Work, defer, long_job
 from jess.settings import get_settings
-from jess.solver import Plan, solve
+from jess.solver import Plan, Week, solve
 from shared.core.logging import get_logger
 
 # How often it starts over when something changes meanwhile, before it says so
@@ -104,7 +106,8 @@ async def plan(work: Work, client: SecretsClient, run_id: UUID, clock: Callable[
     await _refuse(work, run, refusal)
     if refusal.why is WhyRefused.NO_LONGER_FREE and run.item_id is not None:
         async with work.transaction() as session:
-            await offer_again(session, run.item_id, await gather(session, clock()))
+            gathered = await get_around(session, client, await gather(session, clock()))
+            await offer_again(session, run.item_id, gathered)
 
 
 async def _refuse(work: Work, run: PlanRunView, refusal: Refusal) -> None:
@@ -140,21 +143,27 @@ class _Planning:
             now = self.clock()
             await refresh(self.work, self.client, now)
             gathered = await self._gather(now)
-            plan = await asyncio.to_thread(self._solve, gathered)
-            if await self._write(gathered, plan, now):
+            week = await self._with_travel(gathered)
+            plan = await asyncio.to_thread(self._solve, week)
+            if await self._write(gathered, week, plan, now):
                 return
         raise RefusedError(Refusal(why=WhyRefused.KEPT_CHANGING))
 
-    def _solve(self, gathered: Gathered) -> Plan:
+    def _solve(self, week: Week) -> Plan:
         if self._focus is None or self.of.place_at is None:
-            return solve(gathered.week)
-        return place_there(gathered.week, self._focus.item_id, self.of.place_at)
+            return solve(week)
+        return place_there(week, self._focus.item_id, self.of.place_at)
 
     async def _gather(self, now: datetime) -> Gathered:
         async with self.work.transaction() as session:
             return await gather(session, now, self._held, self._focus)
 
-    async def _write(self, gathered: Gathered, plan: Plan, now: datetime) -> bool:
+    async def _with_travel(self, gathered: Gathered) -> Week:
+        """The week with the time to get around. What Google Maps doesn't tell counts for nothing: never a guess."""
+        async with self.work.transaction() as session:
+            return await with_travel(session, self.client, gathered.week, gathered.places)
+
+    async def _write(self, gathered: Gathered, week: Week, plan: Plan, now: datetime) -> bool:
         """Whether it was written: not when something the plan was made from changed."""
         try:
             async with self.work.transaction() as session:
@@ -163,7 +172,9 @@ class _Planning:
                 await hold_syncs(session, {calendar.account_id})
                 if await gather(session, now, self._held, self._focus) != gathered:
                     return False
-                await self._record(session, calendar, gathered, plan)
+                await self._record(session, calendar, replace(gathered, week=week), plan)
+                # The trips of the blocks as they are now
+                await queue_travel(session, now)
         except PlanOutdatedError:
             return False
         except CalendarWriteFailedError as error:

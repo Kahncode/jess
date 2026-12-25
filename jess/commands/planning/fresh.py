@@ -5,6 +5,7 @@ It fails closed: `RefusedError` when one can't be read, so nothing is planned, p
 """
 
 from contextlib import AbstractAsyncContextManager, nullcontext
+from dataclasses import replace
 from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,8 +14,9 @@ from jess.commands.calendars.busy import BusyRefused, busy_time
 from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.syncing import UnreadCalendar
 from jess.commands.planning.following import follow_google
-from jess.commands.planning.gathering import LOOK_AHEAD, Horizon
+from jess.commands.planning.gathering import LOOK_AHEAD, Gathered, Horizon
 from jess.commands.planning.result import Refusal, RefusedError, WhyRefused
+from jess.commands.planning.trips import with_travel
 from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
 from jess.providers.events import Period
@@ -39,3 +41,8 @@ async def refresh(work: Work | AsyncSession, client: SecretsClient, now: datetim
         except ProviderError as error:
             unread = UnreadCalendar(account=calendar.external_id if calendar else "", problem=error.problem)
             raise RefusedError(Refusal(why=WhyRefused.CALENDAR_UNREAD, unread=(unread,))) from error
+
+
+async def get_around(session: AsyncSession, client: SecretsClient, gathered: Gathered) -> Gathered:
+    """With the time to get around, as a replan counts it. Never compare it with what is gathered again."""
+    return replace(gathered, week=await with_travel(session, client, gathered.week, gathered.places))
