@@ -1,4 +1,4 @@
-# Windows, scheduling rules and travel times
+# Windows, scheduling rules, travel times and the solver
 
 When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85 and D88](../spec/decisions.md); migration 0034): `jess/commands/scheduling/`, `jess/api/scheduling.py`. The routes and commands are listed with the [backend's](backend.md). The [solver](#the-solver) places tasks in time, but nothing calls it yet, and the screens aren't built.
 
@@ -33,6 +33,7 @@ Places tasks in time ([features §7](../spec/features/03-planning-and-time.md), 
 
 - **To plan:** `solve(week) -> Plan` of `jess.solver`, a pure function. import-linter keeps the database, the API, the commands and the providers out of the package. It takes a few seconds of processor time, so async code calls it in a thread.
 - **What goes in** (`types.py`): the period and now; the tasks, each with what is left to do, its due date, priority, objective, what it waits for and the spans it is allowed; taken time, which counts as work when it is a meeting; the pinned blocks; the current plan; the rules; and the exceptions you allowed, each one rule for one task.
+- **A task's `minutes`** include its pinned blocks still to come and the tasks under it (`part_of`): the solver takes both off and places the rest (`work.py`). A pinned task that can't be split and has none under it has nothing left to place: its block's length is the one you want.
 - **Times are moments.** Whoever calls turns local hours into spans with `jess.commands.scheduling.spans`, over clock changes; the solver knows no time zone. `spans_of` joins days that touch: a daily limit needs one span for each day, or it is one limit for all of them.
 - **`allowed` holds whatever the rules say.** Soft rules give way before a task is left out ([tech §3.6](../spec/technical/03-time.md)), your windows too, so with nothing narrower in `allowed` a full week goes into the night. `allowed` may go on after the period, up to the due date: the time there decides whether the task can wait for the next week. When it stops at the period's end, all the time up to the due date counts.
 - **The rules** are those of the vocabulary: `Within` (hours, preferred times), `Outside` (no-go times), `Gap`, `Limit` (a day, an evening, a week), `LongestTask`, `LongestWithoutBreak`, `BreakPerHour`. No number of theirs is in the solver.
