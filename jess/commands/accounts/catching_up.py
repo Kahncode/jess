@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.jess_calendar import JessCalendarSetup, holds_jess_calendar, set_up_jess_calendar
-from jess.commands.calendars.syncing import sync_accounts
+from jess.commands.calendars.syncing import sync_accounts, wait_for_syncs
 from jess.commands.connections.reading import ProblemView, try_connection
 from jess.commands.connections.views import ConnectionView, read_connection
 from jess.commands.secrets.accounts import account_label
@@ -37,6 +37,8 @@ class CaughtUp(BaseModel):
 
 
 async def catch_up(session: AsyncSession, client: SecretsClient, connection_id: UUID, now: datetime) -> CaughtUp:
+    # Before the account's row is written: a sync holds this lock, then writes the row
+    await wait_for_syncs(session, [connection_id])
     problem = await try_connection(session, client, connection_id)
     if problem is not None:
         return CaughtUp(connection=await read_connection(session, connection_id), problem=problem)
