@@ -14,8 +14,8 @@ const DAILY = (() => {
   /** A question: the text is Jess's, the template is fixed. Tapping an option answers it. */
   const question = ({ q, why, options, by, soon, across }) => `<div class="card decision"><div data-from="jess"><h3>${q}</h3><p class="muted">${why}</p></div><div class="opts ${across ? 'across' : ''}">${options.map(o => option(...[].concat(o))).join('')}</div>${decideBy(by, soon)}</div>`;
 
-  /** The reserved frame. Rows are [name, value]; every value comes from the real action. Plain buttons, no pencil. */
-  const approvalCard = ({ title, rows, warn, options, foot }) => from('fixed', `<div class="approval"><div class="title">${icon('lock')}${title}</div><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>${warn ? `<div class="warn">${icon('warn')}<span>${warn}</span></div>` : ''}<div class="col"><div class="row">${options.map(o => `<button class="btn" data-answer="${o}">${o}</button>`).join('')}</div><p class="small muted">${foot}</p></div></div>`);
+  /** The reserved frame. Rows are [name, value]; every value comes from the real action. Plain buttons, no pencil. `allow`: what the tick allows for good, never beside a warning. */
+  const approvalCard = ({ title, rows, warn, allow, options, foot }) => from('fixed', `<div class="approval"><div class="title">${icon('lock')}${title}</div><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>${warn ? `<div class="warn">${icon('warn')}<span>${warn}</span></div>` : ''}<div class="col">${allow ? `<label class="d-allow"><input type="checkbox">${allow}</label>` : ''}<div class="row">${options.map(o => `<button class="btn" data-answer="${o}">${o}</button>`).join('')}</div><p class="small muted">${foot}</p></div></div>`);
   const MAIL = 'Hi Marta,\n\nHere is the revised quote for March. It includes the two extra days we discussed.';
   const mailCard = ({ text = MAIL, warn } = {}) => approvalCard({
     title: 'Send this email', warn, foot: 'Expires Thursday 17/12 at 09:00. No answer means no.', options: ['Send it', 'Change it', "Don't send"],
@@ -91,7 +91,7 @@ const DAILY = (() => {
   const frames = root => root.querySelectorAll('.app, .phone');
   /** A follow-up that waited too long: the email is written, and waiting longer is one of the answers. */
   const followUp = (text = 'Hello,\n\nCould you send me the tax form for 2026? I need it before 31/01 to finish on time.') => approvalCard({
-    title: 'Send this email', foot: 'No answer means I wait another week.', options: ['Send it', 'Change it', 'Wait a week'],
+    title: 'Send this email', foot: 'No answer means I wait another week.', allow: "Don't ask again to email office@accountant.example", options: ['Send it', 'Change it', 'Wait a week'],
     rows: [['To', 'office@accountant.example'], ['From', 'Personal account'], ['Subject', 'The tax form for 2026'], ['Text', `<div class="d-mail">${text}</div>`]],
   });
   return { followUp, row, section, work, from, quote, facts, question, approvalCard, mailCard, quoteWarning, dentist, empty, count, said, answers, answerText, ANSWER, skip, frames };

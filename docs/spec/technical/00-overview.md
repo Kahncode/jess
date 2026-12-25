@@ -38,7 +38,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | **Time off** | A period out of office, with its own rules that you describe in your own words |
 | **Run** | One model call or agent job, with its own tool grants and network policy |
 | **Reader / researcher / doer** | Kinds of run: reads untrusted content without effects or network / browses the web without private data / performs one approved action |
-| **Taint** | A mark on a run or item that touched outside content; tainted runs can only propose |
+| **Taint** | A mark on a run or item that touched outside content; a tainted run reaches someone unseen only if you allowed them by name (§1.3) |
 | **Provenance** | The record of which items, notes, threads and files went into a piece of content; used by the confidentiality check |
 | **Source** | One piece of outside material Jess ingested (a meeting transcript, an email thread, a document), recorded with where it came from; linked or copied, never part of the brain |
 | **Segment** | One topic within a source, with its span; items and brain pages link to segments |

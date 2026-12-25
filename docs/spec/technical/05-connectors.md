@@ -12,7 +12,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 | Service | Access |
 |---|---|
 | Gmail | Read all mail; labels; drafts. Sending only through the broker's grant check |
-| Calendar | Read every calendar; write only the Jess calendar and travel blocks on your main calendar |
+| Calendar | Read every calendar; write the Jess calendar and travel blocks on your main calendar by itself, and other events on calendars you own as an effect (§1.5) |
 | Drive | Only files Jess creates, plus folders you share with it |
 | Contacts | Read only |
 | Maps | Routes and places (§3.7) |
@@ -48,7 +48,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 **Calendar writes:**
 - **Never over your own edit:** a change or deletion carries the event's etag, and Google refuses it if the event has changed since Jess read it. Jess then re-reads and replans.
 - **Marked as Jess's:** each event Jess creates carries its item's id in a private property, so an event whose write was cut short is found at the next sync.
-- **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Google has no permission that narrow (D39 covers guests). `secrets` finds out for itself which calendar and whose event it is (D80).
+- **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Any other event on a calendar you own is an effect: `secrets` sends it only with a grant or a trust rule for that exact change (D119). Google has no permission that narrow. An event others organise can't be changed. When an event has guests, the write says they are emailed, and so does the card. `secrets` finds out for itself which calendar and whose event it is (D80).
 
 ### 5.2 MCP connectors
 - Pydantic AI's MCP client over streamable HTTP. OAuth handled by the Connections screen; tokens in the vault; the broker injects them.
@@ -98,5 +98,5 @@ Everything you set up outside Jess uses one guide (D70) [features §18c].
 - **The test returns typed results, never text from the provider.** Each failure names the step that fixes it. A guide with no test says so in code.
 - **One component draws every guide**, in onboarding and in Settings. A test fails when a guide holds an image, or when a screen links to instructions in a code host.
 - **Help me with this** opens an ordinary chat. Code gives it the guide's definition, the current step, the last test's typed results and the values that aren't secret. It has one extra tool: run this guide's test again. The secret fields stay in the guide, so a key never passes through the chat; a pasted one is caught [features §18b].
-- A screenshot you send there is outside content: it taints the chat (§1.3), which can still explain and test, both without effects.
+- A screenshot you send there is outside content: it taints the chat (§1.3), which can still explain and test.
 - The button is shown only when the `chat` role has a working model.

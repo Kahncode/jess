@@ -432,7 +432,7 @@ services:
 # Each network joins only the containers that table §1.2 lets talk. Docker networks go both ways, so each pair that
 # talks gets its own network, and a container on several never forwards between them. `internal` networks have no
 # way out of the host. The containers after `jess`, `postgres` and `secrets` come in later milestones (`sandbox` and
-# `egress` M8, `brain` M9) and join these networks unchanged; Compose creates a network once a container uses it.
+# `egress` M11b, `brain` M9) and join these networks unchanged; Compose creates a network once a container uses it.
 networks:
   # jess ↔ postgres. Postgres is on no other network, so nothing else reaches it
   database:
