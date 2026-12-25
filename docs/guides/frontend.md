@@ -27,7 +27,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
-| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; connecting an account, which both show, in `connect/` |
+| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; what both show in a folder of its own: connecting an account in `connect/`, the windows editor in `windows/`. The scheduling rules are in `rules/`, whose words a project's page uses too |
 | `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
@@ -86,7 +86,7 @@ A key or a login is typed in a `SecretInput` (`web/src/components/field.tsx`) an
 
 The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/routes/setup/steps.ts`, fixed in each release. A milestone that sets something up adds its step there, in the same change, and nothing else in the app: the wizard, its count, Back and Skip, where it continues, Settings, You and the Inbox's card read the list, and none of them names a step.
 
-1. Write its screen in `web/src/routes/setup/<step>-step.tsx`, from its approved mockup: what Jess says (`<Say>`), the card, then `<StepEnd go="…" />`, inside a `<form>`. The wizard gives the count, Skip and Back around it. Its form sends with `useStepSubmit(send, refusal)` (`web/src/routes/setup/step.ts`): `send` writes through the API, as every write does, then the wizard goes on; throwing a `StepRefused` stays, saying why. The screen shows what is there already, so going through it again changes it and never creates it twice.
+1. Write its screen in `web/src/routes/setup/<step>-step.tsx`, from its approved mockup: what Jess says (`<Say>`), the card, then `<StepEnd go="…" />`, inside a `<form>`. What has forms of its own, such as the windows editor, goes beside that form, never in it. The wizard gives the count, Skip and Back around it. Its form sends with `useStepSubmit(send, refusal)` (`web/src/routes/setup/step.ts`): `send` writes through the API, as every write does, then the wizard goes on; throwing a `StepRefused` stays, saying why. The screen shows what is there already, so going through it again changes it and never creates it twice.
 2. Add a `SetupStep` to `SETUP_STEPS`:
 
 | Field | What it is |
