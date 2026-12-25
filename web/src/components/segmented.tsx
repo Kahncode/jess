@@ -1,6 +1,8 @@
 export interface Segment {
   id: string;
   label: string;
+  /** Beside its label, quieter: "3 of 12". */
+  note?: string | undefined;
 }
 
 /** A switcher between a few views, such as spaces: one is pressed, or none with null. */
@@ -27,6 +29,12 @@ export function Segmented({
           }}
         >
           {segment.label}
+          {segment.note && (
+            <>
+              {" "}
+              <span className="muted num">{segment.note}</span>
+            </>
+          )}
         </button>
       ))}
     </span>

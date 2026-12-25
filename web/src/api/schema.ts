@@ -2224,6 +2224,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/weeks/{week}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle
+         * @description The suggestions kept, chosen for the week, and the others, not suggested any more: one change set.
+         */
+        post: operations["settle_api_weeks__week__suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weeks/{week}/suggestions/{item_id}/dismiss": {
         parameters: {
             query?: never;
@@ -5347,6 +5367,13 @@ export interface components {
             time_zone?: string | null;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+        };
+        /** Settled */
+        Settled: {
+            /** Kept */
+            kept: string[];
+            /** Left */
+            left: string[];
         };
         /** SetupAnswer */
         SetupAnswer: {
@@ -11552,6 +11579,55 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settle_api_weeks__week__suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Settled"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

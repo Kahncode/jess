@@ -32,7 +32,15 @@ export function ProgressPart({ item }: { item: Detail }) {
   );
 }
 
-function AddUnder({ item, label, onClose }: { item: Detail; label: string; onClose: () => void }) {
+export function AddUnder({
+  item,
+  label,
+  onClose,
+}: {
+  item: Detail;
+  label: string;
+  onClose: () => void;
+}) {
   const writes = useItemWrites();
   const [name, setName] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
@@ -71,22 +79,30 @@ function AddUnder({ item, label, onClose }: { item: Detail; label: string; onClo
   );
 }
 
-function Child({
+export function Child({
   child,
   finish,
   onOpen,
+  onAsk,
+  when,
 }: {
   child: Item;
+  /** At its end, in place of its due day or its state. */
+  when?: string | undefined;
   finish: Finish;
   onOpen: (id: string) => void;
+  /** Once finishing it asks first: goes to the page with the question. Left out when it shows beside the list. */
+  onAsk?: (id: string) => void;
 }) {
   const format = useFormat();
   const done = child.status === "done";
-  const right = child.due
-    ? dueDay(format, child.due)
-    : OPEN.includes(child.status)
-      ? ""
-      : statusWord(child.status);
+  const right =
+    when ??
+    (child.due
+      ? dueDay(format, child.due)
+      : OPEN.includes(child.status)
+        ? ""
+        : statusWord(child.status));
   return (
     <div className="item p-small" data-state={done ? "done" : "open"}>
       <button
@@ -97,7 +113,7 @@ function Child({
         disabled={child.status === "dropped"}
         onClick={() =>
           void finish.toggle(child, () => {
-            onOpen(child.id);
+            onAsk?.(child.id);
           })
         }
       />
@@ -138,7 +154,7 @@ export function TasksPart({
       {adding && <AddUnder item={item} label={label} onClose={onAdded} />}
       <div>
         {[...open, ...closed].map((child) => (
-          <Child key={child.id} child={child} finish={finish} onOpen={onOpen} />
+          <Child key={child.id} child={child} finish={finish} onOpen={onOpen} onAsk={onOpen} />
         ))}
       </div>
     </section>

@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Dot, type Status, Warning } from "@/components/surfaces";
+import { useThisWeek } from "@/routes/week/objectives/this-week";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { type Detail, itemQuery } from "../data";
@@ -100,6 +101,7 @@ function Head({ item, mode, onOpen, onBack }: { item: Detail } & Omit<PageProps,
 
 function Actions({ item, more, finish }: { item: Detail; more: More; finish: Finish }) {
   const open = OPEN.includes(item.status);
+  const week = useThisWeek(item);
   let main = null;
   if (item.preset === "task" && open)
     main = (
@@ -126,7 +128,7 @@ function Actions({ item, more, finish }: { item: Detail; more: More; finish: Fin
         ariaLabel="More"
         className="btn p-square"
         content={<Icon name="more" />}
-        entries={moreEntries(item, more, finish)}
+        entries={moreEntries(item, more, finish, week)}
       />
     </div>
   );

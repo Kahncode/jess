@@ -131,6 +131,31 @@
 .p-notice > .row { grid-column: 2; }
 .p-words { white-space: pre-line; overflow-wrap: anywhere; }
 
+/* Its objectives: the list beside the one open, adding with what matches, and what wasn't done last week */
+.p-split.timeline { grid-template-columns: minmax(0, 1fr) 440px; }
+.p-split.timeline > :first-child { padding-block: 16px; gap: 10px; }
+.p-split.timeline .p-titlebar { align-items: center; gap: 12px; }
+.p-split.timeline .p-columns { top: -16px; }
+.p-objectives { display: grid; gap: 16px; }
+.p-objectives:focus { outline: 0; }
+.p-objectives h2.label { margin: 0 0 4px; font: 500 var(--text-small) var(--font-body); }
+.p-goalrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) 116px 88px 84px; gap: 12px; align-items: center; font-size: 14px; line-height: 20px; }
+.p-goalrow > span:last-child { text-align: right; }
+.p-goalrow.p-columns { padding: 6px 8px; margin-left: -8px; }
+.p-objective { cursor: pointer; }
+.item.p-objective .p-name { white-space: normal; overflow-wrap: anywhere; }
+.item.p-goalrow { margin-left: -8px; padding: 6px 8px; border-radius: var(--radius); }
+.item.p-goalrow:hover { background: color-mix(in oklab, var(--paper-sunken) 60%, transparent); }
+.item.p-goalrow[aria-current] { background: var(--accent-soft); border-color: transparent; }
+.p-addgoal { position: relative; flex-wrap: wrap; }
+.p-addgoal .warning { flex: 1 0 100%; }
+.p-matches { position: absolute; z-index: var(--layer-dropdown); top: 48px; left: 0; min-width: min(320px, 100%); max-width: 100%; max-height: 360px; overflow: auto; display: grid; padding: 6px; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); }
+.p-matches > * { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; padding: 8px 10px; border-radius: var(--radius-mark); cursor: pointer; overflow-wrap: anywhere; }
+.p-matches > * > .icon { flex: none; margin-top: 2px; }
+.p-matches > :hover, .p-matches > [aria-selected="true"] { background: var(--paper-sunken); }
+.p-matches > * + :last-child { position: relative; margin-top: 13px; }
+.p-matches > * + :last-child::before { content: ""; position: absolute; inset: -7px 0 auto; border-top: 1px solid var(--line); }
+
 /* Its grid. The days' heads and what is across the top stay in sight */
 .p-calendar { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
 .p-top { position: sticky; top: -16px; z-index: 4; background: var(--paper); border-bottom: 1px solid var(--line); border-radius: var(--radius); }
@@ -175,7 +200,7 @@
 .p-sheet { position: sticky; bottom: -16px; margin: 0 -16px -16px; z-index: var(--layer-dropdown); background: var(--paper-raised); border-top: 1px solid var(--line); box-shadow: var(--shadow-modal); padding: 16px; max-height: 70dvh; overflow: auto; }
 .p-sheet > .btn { position: absolute; top: 16px; right: 16px; }
 .p-sheet .p-main > :first-child { padding-right: 56px; }
-.p-sheet .p-panetitle:focus { outline: 0; }
+.p-panetitle:focus { outline: 0; }
 
 /* On a phone: the list, or the page, one at a time */
 @media (max-width: 760px) {
@@ -186,6 +211,10 @@
   .p-full > * + * { margin-top: 24px; }
   .p-split.three > .p-views { display: none; }
   .p-phone-day .p-titlebar .btn.sm { min-height: 44px; min-width: 44px; }
+  .p-small > .btn.p-square { min-height: 44px; min-width: 44px; }
+  .p-objective { min-height: 44px; }
+  .p-phone-day > .seg { justify-self: start; }
+  .p-phone-day > .seg button { height: 36px; }
   .p-sheet > .btn { min-height: 44px; min-width: 44px; }
   .p-split[data-open="item"] > .p-listpane, .p-split[data-open="list"] > .p-pane { display: none; }
   .p-phone { display: flex; flex-wrap: wrap; gap: 8px; }

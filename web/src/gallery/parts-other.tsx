@@ -33,7 +33,11 @@ export function Frames() {
         </div>
         <Segmented
           label="Current tab"
-          segments={TABS.map((t) => ({ id: t.label, label: t.label }))}
+          segments={TABS.map((t) => ({
+            id: t.label,
+            label: t.label,
+            note: t.label === "Week" ? "3 of 12" : undefined,
+          }))}
           value={tab}
           onChange={setTab}
         />

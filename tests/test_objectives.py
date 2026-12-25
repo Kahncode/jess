@@ -13,7 +13,7 @@ from jess.commands import Actor, execute, undo
 from jess.commands.items.common import ItemClosedError, Preset
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.layer import ChangeSetRow, recording
-from jess.commands.objectives.commands import ChooseForWeek, DismissSuggestion, NotSuggestedError
+from jess.commands.objectives.commands import ChooseForWeek, DismissSuggestion, KeepSuggestions, NotSuggestedError
 from jess.commands.objectives.views import ObjectiveState, WeekView, find_open_items, read_week
 from jess.commands.objectives.weeks import first_weekday
 from jess.commands.series import clock
@@ -90,6 +90,26 @@ async def test_a_dismissed_suggestion_stays_away_until_chosen_again(database: Da
         # A late tap on the old suggestion never dismisses the new choice
         with pytest.raises(NotSuggestedError):
             await run(session, DismissSuggestion(item_id=boiler.id, week=SECOND))
+
+
+async def test_some_suggestions_are_kept_and_the_others_left_with_one_undo(database: Database, user_id: UUID) -> None:
+    async with database.transaction(user_id=user_id) as session:
+        home = await space(session, "Home")
+        kept, left, elsewhere = [(await item(session, t, space_id=home)).id for t in ("Kept", "Left", "Elsewhere")]
+        await choose(session, FIRST, kept, left, elsewhere)
+        # Chosen meanwhile on another device: leaving it here takes nothing back
+        await choose(session, SECOND, elsewhere)
+
+        settle = KeepSuggestions(kept=(kept,), left=(left, elsewhere), week=SECOND)
+        settled = await execute(session, settle, actor=Actor.YOU)
+        week = await read_week(session, SECOND)
+        assert (set(listed(week)), suggested(week)) == ({"Kept", "Elsewhere"}, {})
+        assert suggested(await read_week(session, THIRD)) == {"Kept": 2, "Elsewhere": 2}
+
+        assert settled.change_set_id is not None
+        await undo(session, settled.change_set_id, actor=Actor.YOU)
+        week = await read_week(session, SECOND)
+        assert (listed(week), suggested(week)) == (["Elsewhere"], {"Kept": 1, "Left": 1})
 
 
 async def test_finishing_and_dropping_keep_the_lists_right(database: Database, user_id: UUID) -> None:
