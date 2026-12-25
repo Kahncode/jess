@@ -16,6 +16,7 @@ from jess.commands.items.common import OPEN_STATUSES, ItemDroppedError, ItemView
 from jess.commands.items.create import example_item
 from jess.commands.layer import Command, CommandError, Done
 from jess.commands.planning.gathering import Horizon
+from jess.commands.planning.settled import settle
 from jess.db.item_models import Item
 
 
@@ -41,6 +42,7 @@ class MoveToNextWeek(Command[ItemView]):
         if item.status not in OPEN_STATUSES:
             raise FinishedError(item.title)
         await session.execute(update(Item).where(Item.id == item.id).values(plan_from=self.week))
+        await settle(session, [item.id])
         item = await get_item(session, item.id)
         return Done(f"Moved {quoted(item.title)} to the week of {self.week:%d/%m}", view(item), space_id=item.space_id)
 

@@ -21,8 +21,9 @@ from jess.commands.decisions.beside import Beside, ReminderBeside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionView
-from jess.commands.items.common import ItemView, Preset, Status, get_item, view
+from jess.commands.items.common import ItemView, Status, get_item, view
 from jess.commands.items.lifecycle import Complete
+from jess.commands.items.projects import project_of
 from jess.commands.layer import Command, Done
 from jess.commands.reminders.commands import KIND
 from jess.commands.reminders.examples import example_at
@@ -103,22 +104,6 @@ class SnoozeReminder(Command[ReminderView]):
         return cls(reminder_id=(await example_at(session)).id, until=TOMORROW)
 
 
-async def _project(session: AsyncSession, parent_id: UUID | None) -> str | None:
-    """The title of the project the item is in, the nearest one up its parents; None: on its own."""
-    seen: set[UUID] = set()
-    while parent_id is not None and parent_id not in seen:
-        seen.add(parent_id)
-        row = (
-            await session.execute(select(Item.title, Item.preset, Item.parent_id).where(Item.id == parent_id))
-        ).first()
-        if row is None:
-            return None
-        if row.preset == Preset.PROJECT:
-            return row.title
-        parent_id = row.parent_id
-    return None
-
-
 def _reminder_id(card: DecisionView) -> UUID:
     return UUID(card.matter_key.removeprefix(f"{KIND}:"))
 
@@ -143,7 +128,7 @@ class ReminderCard(DecisionKind):
             return None
         return ReminderBeside(
             item_id=item.id,
-            project=await _project(session, item.parent_id),
+            project=await project_of(session, item.parent_id),
             estimate_min=item.estimate_min,
             set_at=reminder.created_at,
             due_at=card.decide_by,

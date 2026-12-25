@@ -31,6 +31,8 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `blocks` | planned slots: `item_id`, start/end or date only, kind (work / joint), Google calendar and event ids, solver run that placed it, whether you pinned it (§3.6) |
 | `travel_blocks` | the way to an event or a planned block, or back: when and by which mode, or why there is no time for it, its event in the main calendar, whether you moved or deleted that (§3.7, D92) |
 | `plan_runs` | each replan and each exception placed: its state, its result or why it was refused, and its change set (§3.6) |
+| `new_tasks` | the tasks planning hasn't looked at since they were added (§3.6) |
+| `seen_conflicts` | the blocks something else is on that were dealt with or asked about, so each is once (§3.6) |
 | `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
@@ -55,7 +57,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | `run_sources` | Provenance: which items, brain pages, threads and files each run loaded (confidentiality check, §1.5) |
 | `tool_calls` | Each tool call: arguments and result summary |
 | `effects` | Side-effect journal: idempotency key, action, recipients, grant used, fence token, outcome (`done`, `failed`, `uncertain`) |
-| `decisions` | Decision cards: template, payload, decide-by, expiry, answer, the run to resume |
+| `decisions` | Decision cards: template, payload, what the kind keeps with it (`about`), decide-by, expiry, answer, the run to resume |
 | `approval_grants` | Single-use grants bound to an exact action and, for existing targets, the target's version at approval time (mirrored in `secrets`) |
 | `declines` | A plain "no": action kind, target, time; cleared by your next message (§1.5) |
 | `issues` | Matters Jess has raised: fingerprint (matter key), the material state it was raised with, status (open / dismissed / resolved); a dismissed issue reopens only on a material change [features §9] |

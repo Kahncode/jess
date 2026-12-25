@@ -10,13 +10,14 @@ runs are one change set: undoing it undoes both and reopens the card, while noth
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.effects import close, run_answer
 from jess.commands.decisions.kinds import KINDS, get_kind
 from jess.commands.decisions.templates import Answer, answer_error
 from jess.commands.decisions.views import (
+    Answered,
     DecisionState,
     DecisionView,
     InvalidAnswerError,
@@ -28,17 +29,11 @@ from jess.commands.decisions.views import (
     get_decision,
     item_space,
 )
-from jess.commands.layer import Command, Done
+from jess.commands.layer import Actor, Command, Done, Executed, execute
+from jess.commands.secrets.client import SecretsClient
 from jess.db.models import Decision
 
 Version = Annotated[int, Field(ge=1)]
-
-
-class Answered(BaseModel):
-    """The card as the answer left it, and the line that says what happened, which Undo goes with."""
-
-    card: DecisionView
-    summary: str
 
 
 async def open_card(session: AsyncSession, decision_id: UUID, version: int) -> tuple[Decision, DecisionView]:
@@ -101,3 +96,16 @@ class DismissDecision(Command[DecisionView]):
 
         card = await raised(session, await example_question(session))
         return cls(decision_id=card.id, version=card.version)
+
+
+async def answer_card(
+    session: AsyncSession, client: SecretsClient, decision_id: UUID, version: Version, answer: Answer
+) -> Executed[Answered]:
+    """Your answer, from the app: by its kind when it reaches outside Jess first (`carry_out`), else at once."""
+    row, card = await open_card(session, decision_id, version)
+    if error := answer_error(card.payload, answer):
+        raise InvalidAnswerError(error)
+    if (done := await get_kind(row.kind).carry_out(session, client, card, answer)) is not None:
+        return done
+    command = AnswerDecision(decision_id=decision_id, version=version, answer=answer)
+    return await execute(session, command, actor=Actor.YOU)

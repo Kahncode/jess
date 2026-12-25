@@ -48,7 +48,8 @@ function useSettle() {
       if (done.kind === "sent") {
         // The Inbox read until now still has the card: it shows again from the next read on
         const read = queryClient.getQueryData<{ read?: number }>(["inbox"])?.read ?? 0;
-        setSentAt((all) => ({ ...all, [entry.decisionId]: read }));
+        if (done.open) void queryClient.invalidateQueries({ queryKey: ["inbox"] });
+        else setSentAt((all) => ({ ...all, [entry.decisionId]: read }));
         const changeSetId = done.changeSetId;
         say(done.summary, changeSetId ? () => void undo(changeSetId) : undefined);
         return;

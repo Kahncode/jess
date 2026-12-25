@@ -41,6 +41,9 @@ async def poll_account(session: AsyncSession, client: SecretsClient, connection_
     known = (await session.execute(select(Connection.id).where(Connection.id == connection_id))).first()
     if known and await try_lock(session, connection_id):
         await sync_accounts(session, client, [connection_id], now)
+        from jess.commands.planning.arriving import queue_after_sync  # noqa: PLC0415 - it uses the syncs
+
+        await queue_after_sync(session, now)
 
 
 async def queue_due(session: AsyncSession, now: datetime) -> list[UUID]:

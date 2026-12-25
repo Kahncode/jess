@@ -62,6 +62,8 @@ class FollowGoogle(Command[None]):
     blocks: tuple[Followed, ...]
 
     async def apply(self, session: AsyncSession) -> Done[None]:
+        from jess.commands.planning.cards import follow_blocks  # noqa: PLC0415 - travel uses this, and a plan travel
+
         for each in self.blocks:
             this = PlannedBlock.id == each.block_id
             if not each.deleted:
@@ -75,6 +77,7 @@ class FollowGoogle(Command[None]):
                 ids = {"id": uuid.uuid7(), "user_id": await require_user(session), "item_id": was.item_id}
                 avoided = insert(AvoidedTime).values(**ids, starts_at=was.starts_at, ends_at=was.ends_at)
                 await session.execute(avoided)
+        await follow_blocks(session)
         deleted = sum(each.deleted for each in self.blocks)
         moved = len(self.blocks) - deleted
         said = [f"{verb} {_blocks(count)}" for verb, count in (("moved", moved), ("deleted", deleted)) if count]

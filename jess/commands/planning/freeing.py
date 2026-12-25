@@ -18,6 +18,8 @@ from jess.commands.calendars.writes import CalendarWriteFailedError, Reason
 from jess.commands.calendars.writing import carry_out, hold_syncs
 from jess.commands.layer import CHANGE_SET_SETTING, Actor, record_failure
 from jess.commands.planning.blocks import delete_events
+from jess.commands.planning.cards import follow_blocks
+from jess.commands.planning.settled import settle
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.series import clock
 from jess.commands.undo import lock_undo
@@ -33,10 +35,12 @@ _MOST_TRIES = 12
 
 async def free_blocks(session: AsyncSession, item_ids: Collection[UUID]) -> None:
     """In the command that ends these items. A block under way stays, as it is where the time went."""
+    await settle(session, item_ids)
     row = PlannedBlock
     to_come = or_(row.starts_at > clock.now(), row.on_date > clock.now().date())
     gone = delete(row).where(row.item_id.in_(item_ids), to_come).returning(row.google_event_id)
     events = sorted(each for each in (await session.execute(gone)).scalars() if each is not None)
+    await follow_blocks(session)
     if not events:
         return
     named = text("SELECT current_setting(:name)")

@@ -9,11 +9,15 @@ import { noteAnswer } from "@/lib/updating";
 
 type Card = Schemas["DecisionView"];
 
-/** Why an answer was refused: the card changed, expired or was closed, or the answer no longer fits it. */
-export type RefusedBecause = "changed" | "expired" | "answered" | "dismissed" | "unfit";
+/**
+ * Why an answer was refused: the card changed, expired or was closed, the answer no longer fits it, or a
+ * calendar it needs can't be read.
+ */
+export type RefusedBecause = "changed" | "expired" | "answered" | "dismissed" | "unfit" | "unread";
 
 export type Delivered =
-  | { kind: "sent"; changeSetId: string | null; summary: string }
+  /** `open`: it came too late to be done, and the card asks again with what is there now. */
+  | { kind: "sent"; changeSetId: string | null; summary: string; open: boolean }
   | { kind: "refused"; because: RefusedBecause; card: Card | null }
   /** The card no longer exists. */
   | { kind: "gone" }
@@ -34,6 +38,8 @@ function refused(status: number, body: Stale | undefined): Delivered {
   if (status === 404) return { kind: "gone" };
   if (status === 409 && body?.error === "stale_decision" && STALE.includes(String(body.reason)))
     return { kind: "refused", because: body.reason as RefusedBecause, card: body.current ?? null };
+  if (status === 409 && body?.error === "calendar_unread")
+    return { kind: "refused", because: "unread", card: null };
   if (status === 409 || status === 422) return { kind: "refused", because: "unfit", card: null };
   // 503 while updating, or anything else on the server's side: it may go through later
   return { kind: "wait" };
@@ -52,6 +58,7 @@ export async function deliver(entry: QueuedAnswer): Promise<Delivered> {
       return {
         kind: "sent",
         changeSetId: data.change_set_id,
+        open: data.value.card.state === "open",
         summary: data.summary ?? data.value.summary,
       };
     return refused(response.status, error);

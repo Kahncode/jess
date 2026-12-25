@@ -61,6 +61,10 @@ PLANNING_ROWS: list[LiteralString] = [
         "INSERT INTO measure_readings (id, user_id, measure_id, value, read_at)"
         " SELECT uuidv7(), jess_user_id(), id, 6.5, now() FROM measures"
     ),
+    (
+        "INSERT INTO seen_conflicts (id, user_id, key, until)"
+        " SELECT uuidv7(), jess_user_id(), 'a', now() FROM items WHERE id = :item"
+    ),
     "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
 ]
 KEYS: LiteralString = """

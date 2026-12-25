@@ -17,11 +17,13 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.calendars.writes import EventWrite, WritableCalendar
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.layer import Command, CommandError, Done
-from jess.commands.planning.blocks import BlockNow, Placing
+from jess.commands.planning.blocks import BlockNow, Placing, delete_events, place_events
 from jess.commands.planning.examples import DAY, HOUR, example_blocks
 from jess.commands.planning.gathering import Gathered
+from jess.commands.planning.settled import settle
 from jess.db.item_models import Item
 from jess.db.planning_models import PlanException, PlannedBlock
 from jess.db.user import require_user
@@ -56,6 +58,8 @@ class MovedBlock(_Times):
     was: _Times
     calendar_id: str
     event_id: str
+    # You had pinned it: it moves on your yes alone, and stays pinned
+    pinned: bool = False
 
 
 class RemovedBlock(BaseModel):
@@ -78,11 +82,13 @@ class WritePlan(Command[None]):
     A plan: its blocks added, moved and removed, and which due dates are at risk, in one change set.
 
     It goes with the write of their events (`jess.commands.calendars.writing`). Refused when a block isn't where the
-    plan found it, or a task was finished or dropped meanwhile. It never touches a block you pinned.
+    plan found it, or a task was finished or dropped meanwhile. It never touches a block you pinned, but on your yes to that
+    move. `said` is its line in Activity, for what is planned between two replans.
     """
 
     command = "plan.write"
-    run_id: UUID
+    run_id: UUID | None = None
+    said: str | None = None
     added: tuple[AddedBlock, ...] = ()
     moved: tuple[MovedBlock, ...] = ()
     removed: tuple[RemovedBlock, ...] = ()
@@ -90,18 +96,29 @@ class WritePlan(Command[None]):
     exception: AllowedException | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
+        from jess.commands.planning.cards import follow_blocks  # noqa: PLC0415 - what a card offers is written here
+
         await self._check_items(session)
         user_id = await require_user(session)
         for each in self.removed:
             gone = delete(PlannedBlock).where(*_as_found(each.block_id, each.was))
             _found((await session.execute(gone.returning(PlannedBlock.id))).first())
         for each in self.moved:
-            moved = update(PlannedBlock).where(*_as_found(each.block_id, each.was)).values(**self._values(each))
+            moved = (
+                update(PlannedBlock)
+                .where(*_as_found(each.block_id, each.was, pinned=each.pinned))
+                .values(**self._values(each))
+            )
             _found((await session.execute(moved.returning(PlannedBlock.id))).first())
         if self.added:
             shared = {"user_id": user_id, "kind": "work"}
             rows = [{"id": e.block_id, "item_id": e.item_id} | shared | self._values(e) for e in self.added]
             await session.execute(insert(PlannedBlock), rows)
+        beside = self.run_id is None or self.exception is not None
+        await follow_blocks(session, late=beside)
+        if beside:
+            # A replan says itself what still doesn't fit (`cards.follow_replan`)
+            await settle(session, {each.item_id for each in self.added})
         for item_id, flag in self.at_risk.items():
             await session.execute(update(Item).where(Item.id == item_id).values(due_at_risk=flag))
         if self.exception is not None:
@@ -123,6 +140,8 @@ class WritePlan(Command[None]):
 
     def _summary(self) -> str:
         said = [(self.added, "added"), (self.moved, "moved"), (self.removed, "removed")]
+        if self.said is not None:
+            return self.said
         parts = [f"{verb} {len(each)}" for each, verb in said if each]
         if self.exception is not None:
             return "Planned a task with the exception you allowed"
@@ -146,9 +165,9 @@ class WritePlan(Command[None]):
         )
 
 
-def _as_found(block_id: UUID, was: _Times) -> tuple:
+def _as_found(block_id: UUID, was: _Times, *, pinned: bool = False) -> tuple:
     row = PlannedBlock
-    return row.id == block_id, row.starts_at == was.starts_at, row.ends_at == was.ends_at, ~row.pinned
+    return row.id == block_id, row.starts_at == was.starts_at, row.ends_at == was.ends_at, row.pinned == pinned
 
 
 def _found(row: object) -> None:
@@ -203,12 +222,14 @@ def times(starts_at: datetime | None, ends_at: datetime | None) -> _Times:
     return _Times(starts_at=starts_at, ends_at=ends_at)
 
 
-def command_for(
-    run_id: UUID,
+def command_for(  # noqa: PLR0913 - what a plan is, and its line
+    run_id: UUID | None,
     changes: Changes,
     events: dict[UUID, tuple[str, str]],
     at_risk: dict[UUID, bool],
     exception: AllowedException | None,
+    *,
+    said: str | None = None,
 ) -> WritePlan:
     """`events`: each block's calendar and event, once they are chosen."""
 
@@ -219,12 +240,24 @@ def command_for(
 
     return WritePlan(
         run_id=run_id,
+        said=said,
         added=tuple(AddedBlock.model_validate(at(to) | {"item_id": to.item_id}) for to, _ in changes.added),
         moved=tuple(
-            MovedBlock.model_validate(at(to) | {"was": times(old.starts_at, old.ends_at)})
+            MovedBlock.model_validate(at(to) | {"was": times(old.starts_at, old.ends_at), "pinned": old.pinned})
             for old, to, _ in changes.moved
         ),
         removed=tuple(RemovedBlock(block_id=old.id, was=times(old.starts_at, old.ends_at)) for old in changes.removed),
         at_risk=at_risk,
         exception=exception,
     )
+
+
+async def events_of(
+    session: AsyncSession, calendar: WritableCalendar, changes: Changes
+) -> tuple[list[EventWrite], dict[UUID, tuple[str, str]]]:
+    """The writes of the changes' events, and each block's calendar and event."""
+    places = [to for _, to, _ in changes.moved] + [to for to, _ in changes.added]
+    writes = await place_events(session, calendar, places)
+    removed = await delete_events(session, calendar, [each.event_id for each in changes.removed if each.event_id])
+    events = {block_id: (calendar.external_id, write.event_id) for block_id, write in writes.items()}
+    return [*removed, *writes.values()], events

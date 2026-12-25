@@ -66,6 +66,16 @@ class ItemChanges(Facets):
         return self
 
 
+async def _tell_the_plan(session: AsyncSession, item_id: UUID, changed: list[str]) -> None:
+    from jess.commands.planning.arriving import look_again  # noqa: PLC0415 - planning uses the items' commands
+    from jess.commands.planning.settled import settle  # noqa: PLC0415
+
+    await look_again(session, item_id)
+    if {"due", "estimate_min"} & set(changed):
+        # What the card asked isn't so any more: the next check says whether it still doesn't fit
+        await settle(session, [item_id], over=True)
+
+
 class ChangeItem(Command[ItemView], ItemChanges):
     command = "items.change"
     item_id: UUID
@@ -87,6 +97,7 @@ class ChangeItem(Command[ItemView], ItemChanges):
             values["due_at_risk"] = False
         if values:
             await session.execute(update(Item).where(Item.id == item.id).values(**values))
+            await _tell_the_plan(session, item.id, changed)
         item = await get_item(session, item.id)
         words = ", ".join(dict.fromkeys(_WORDS.get(name, "time box") for name in changed))
         summary = f"Changed {quoted(item.title)}: {words}" if words else f"Changed {quoted(item.title)}"

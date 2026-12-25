@@ -49,6 +49,8 @@ class Decision(Base):
     template: Mapped[str] = mapped_column(Text)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     action: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # What its kind keeps with it, by a schema of its own: the times a plan's card offers
+    about: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     matter_key: Mapped[str] = mapped_column(Text)
     material: Mapped[str] = mapped_column(Text)
     item_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id"), index=True)

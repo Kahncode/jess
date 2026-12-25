@@ -14,6 +14,7 @@ from jess.commands.calendars.writing import hold_syncs, write_events
 from jess.commands.items.common import quoted
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, execute
 from jess.commands.planning.blocks import Placing, place_events
+from jess.commands.planning.cards import follow_blocks
 from jess.commands.planning.examples import DAY, HOUR, example_blocks
 from jess.commands.secrets.client import SecretsClient
 from jess.db.item_models import Item
@@ -50,6 +51,7 @@ class MoveBlock(Command[None]):
         values = {"starts_at": self.starts_at, "ends_at": self.ends_at, "on_date": None, "pinned": True}
         values |= {"google_calendar_id": self.calendar_id, "google_event_id": self.event_id}
         await session.execute(update(PlannedBlock).where(PlannedBlock.id == self.block_id).values(**values))
+        await follow_blocks(session)
         return Done(f"Moved a block of {quoted(item.title)}", None, space_id=item.space_id)
 
     @classmethod

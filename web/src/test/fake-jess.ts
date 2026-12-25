@@ -34,6 +34,8 @@ interface State {
   signedOut: boolean;
   updating: boolean;
   refuse: Record<string, { reason: string; current: Card }>;
+  /** Cards whose answers come too late: they stay open, as they are given here, and Jess says this. */
+  late: Record<string, { current: Card; summary: string }>;
 }
 
 export interface Posted {
@@ -60,7 +62,14 @@ function answering(state: State, reach: () => void) {
         { error: "stale_decision", detail: "Refused", ...refused },
         { status: 409 },
       );
-    const answered = state.open.find((c) => c.id === id);
+    const late = state.late[id];
+    if (late) {
+      const { current, summary } = late;
+      state.open = state.open.map((c) => (c.id === id ? current : c));
+      return Response.json({ change_set_id: null, summary, value: { card: current, summary } });
+    }
+    const open = state.open.find((c) => c.id === id);
+    const answered = open && { ...open, state: "answered" };
     state.open = state.open.filter((c) => c.id !== id);
     const summary = `Answered ${id}`;
     return Response.json({
@@ -84,6 +93,7 @@ export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
     signedOut: false,
     updating: false,
     refuse: {},
+    late: {},
   };
   const reach = () => {
     if (state.offline) throw new TypeError("Failed to fetch");

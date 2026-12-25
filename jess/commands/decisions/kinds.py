@@ -21,8 +21,9 @@ from jess.commands.decisions.templates import (
     FillInAnswer,
     Template,
 )
-from jess.commands.decisions.views import DecisionView
-from jess.commands.layer import Command, CommandError
+from jess.commands.decisions.views import Answered, DecisionView
+from jess.commands.layer import Command, CommandError, Executed
+from jess.commands.secrets.client import SecretsClient
 
 type AnyAnswer = ChooseAnswer | ApproveAnswer | ConfirmAnswer | FillInAnswer
 
@@ -46,6 +47,16 @@ class DecisionKind(ABC):
 
     async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:  # noqa: ARG002
         """The line the answer shows, with Undo, in place of its command's summary; None: that summary."""
+        return None
+
+    async def carry_out(
+        self,
+        session: AsyncSession,  # noqa: ARG002
+        client: SecretsClient,  # noqa: ARG002
+        card: DecisionView,  # noqa: ARG002
+        answer: AnyAnswer,  # noqa: ARG002
+    ) -> Executed[Answered] | None:
+        """For an answer that writes in your calendars: all of it, card included. None: `command` is enough."""
         return None
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:  # noqa: ARG002
