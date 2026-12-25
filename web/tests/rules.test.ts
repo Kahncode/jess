@@ -32,7 +32,8 @@ describe("the approval frame", () => {
 
   it("is used by the approval card alone", () => {
     const users = files(src)
-      .filter((path) => !path.endsWith(".css"))
+      // Nor the API's generated types: their "approval" is a value of the API, never a class
+      .filter((path) => !path.endsWith(".css") && name(path) !== "api/schema.ts")
       .filter((path) => (code(read(path)).match(strings) ?? []).some((text) => uses.test(text)));
     expect(users.map(name)).toEqual(["components/approval.tsx"]);
   });

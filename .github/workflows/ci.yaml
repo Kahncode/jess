@@ -125,6 +125,11 @@ jobs:
     needs: paths
     if: needs.paths.outputs.python == 'true'
     runs-on: ubuntu-latest
+    # The test files are dealt out to parallel jobs, each with its own PostgreSQL: in one, they take about 10 minutes
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
     services:
       # The tests create their accounts and one database per test on it, and migrate each up and down
       postgres:
@@ -145,9 +150,12 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
       # In one process: a test reads what is still running on the whole server, so processes can't share this one
-      - run: uv run pytest -n 0
+      - run: |
+          git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk -v part="$PART" 'NR % 3 == part' > "$RUNNER_TEMP/files"
+          xargs --arg-file "$RUNNER_TEMP/files" uv run pytest -n 0
         timeout-minutes: 10
         env:
+          PART: ${{ matrix.part }}
           JESS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
   web:

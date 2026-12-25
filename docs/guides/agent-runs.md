@@ -21,4 +21,42 @@ await queue_run(session, compare, new)
 - **A new tool** is a function under `jess/tools/` with `@tool(name, description, arguments, given_to=..., commands=...)`, or `command_tool(...)` when it is one command whose every field a model may set. Name every command it runs: the command layer refuses the others. `given_to` is every kind of run unless you narrow it. `waits=True` is for one that raises a card and answers with its `decision_id`: the loop ends there, and the model gets your answer as its result.
 - **A tool that raises a card** gives the card's id as its `Result`'s `decision_id` too. It is kept with the call (`tool_calls.decision_id`), and is how a chat finds the approvals it asked for.
 - **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules, the spending cap or your own events never goes there (D93): propose it as an approval (`jess/commands/proposals/`).
+- **What a run does outside Jess** is an [effect](#effects), never a call of a provider from a tool.
 - **What a tool answers** is a Pydantic model. The items and events in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, and one that holds words someone else may have written has a field `untrusted`. A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
+
+## Effects
+
+An effect is anything a run does outside Jess's own database: an event of yours moved, a mail sent. `jess/commands/effects/` decides whether Jess makes it, asks you or refuses, and makes it once ([as built](../as-built/effects.md); tech §1.5, D119, D120). Adding one takes its class and a tool; the card, the rules, the tick, the journal and Settings' list come with it.
+
+```python
+@register_effect  # at import, in a module `jess.commands` imports: Settings then lists it
+class MoveEvent(Effect):
+    action = "calendar.move"  # stored: never rename it
+    provider = Provider.GOOGLE  # whose connections have it; None: none is needed
+    limit = Limit.NONE  # MONEY always asks, DELETES is told at least
+    does = "move events"  # "Don't ask again to move events in Work"
+    does_for = None  # "email": the tick is then for the recipients, "Don't ask again to email Marta (marta@…)"
+    happened, did_not = "It moved", "It didn't"  # what you answer when Jess can't tell
+    yes_label, no_label = "Move it", "Leave it"
+    ...  # its arguments, as fields
+
+    async def read_target(self, doing): ...  # its version now, and what a card says of it; None: it makes something new
+    def declare(self, target): ...  # Declared: connection, space, target, recipients, text, reaches others, undoable
+    def title(self): ...
+    def facts(self, target): ...  # the card's lines: the real values, every recipient included
+    async def perform(self, doing): ...
+
+
+@tool("event_move", "…", Move, given_to=NOT_SUB_RUNS, commands=(RequestEffect,))
+async def move(call: Call, given: Move) -> Result:
+    return await run_effect(call, MoveEvent(...))  # built by code, from ids and typed values
+```
+
+- **`declare` reads the real action**, never a model's word for it: every guest is a recipient, and `reaches_others` is true also when nobody can be named, as for a public link. When in doubt, say it reaches others and can't be undone: it then asks.
+- **`target` names the thing, not the wording:** a no is kept for this action on this target, so a reworded one must have the same. For something new, name what it is about, such as the thread or the recipient.
+- **Everything outside goes through `doing.client`:** it names the effect on each write, and `secrets` refuses one that neither your yes nor a rule allows. A yes lets one write out, so an effect is one write.
+- **`perform` runs once and is never tried again.** Raise `EffectFailedError` when the service said no; any other error, once a write may have arrived, makes it `uncertain` and asks you. Name `doing.version` in the write when the service can refuse another version, and `doing.key` when it takes an idempotency key.
+- **Undo of what was made** is the effect's own: what it writes in Jess goes through a command of its own. The journal's commands are `final`: they have no undo.
+- **A check** on what goes out (confidentiality, recipients, the checker) is a function given to `register_check` (`deciding.py`). It returns the warning its card shows, or None. It can't allow anything.
+- **No effect that spends** before the passkey for it is built (M19): a tap is all a card takes now.
+- **Tests:** `tests/effect_desk.py` has an effect with the real `secrets` service, and shows how to stand in for the service it changes.

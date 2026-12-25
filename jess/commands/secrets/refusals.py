@@ -7,6 +7,7 @@ import httpx2
 
 from jess.commands.layer import CommandError, NotFoundError
 from jess.db.fencing import RunStoppedError
+from shared.effect_contract import EFFECT_NOT_ALLOWED
 from shared.forward_contract import RUN_REVOKED
 from shared.heartbeat_contract import HeartbeatTest
 from shared.maps_contract import MapsKeyTest
@@ -138,6 +139,16 @@ class AddressNotAllowedError(CommandError):
         super().__init__("The vault doesn't let Jess send this, so nothing was sent")
 
 
+class EffectNotAllowedError(CommandError):
+    """The vault has neither a yes of yours for this very action nor a rule that covers it (tech §1.5): nothing was sent."""
+
+    status = 403
+    code = EFFECT_NOT_ALLOWED
+
+    def __init__(self) -> None:
+        super().__init__("The vault has no yes of yours for this, so nothing was sent")
+
+
 class NoAnswerError(CommandError):
     status = 502
     code = "no_answer"
@@ -171,6 +182,7 @@ _ERRORS: dict[str, type[CommandError]] = {
     "field_closed": FieldClosedError,
     "invalid_value": InvalidValueError,
     "wrong_code": WrongCodeError,
+    EFFECT_NOT_ALLOWED: EffectNotAllowedError,
     "no_answer": NoAnswerError,
     "not_sent": NotSentError,
     "address_not_allowed": AddressNotAllowedError,

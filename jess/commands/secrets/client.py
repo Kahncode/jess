@@ -4,7 +4,6 @@ Jess's calls to the `secrets` container (tech §1.2), with its service credentia
 A value only passes through `save`, from the page to `secrets`: it is never parsed, logged, hashed or stored here.
 """
 
-import asyncio
 import copy
 from collections.abc import Callable
 from typing import Any, Self
@@ -13,16 +12,17 @@ from uuid import UUID
 import httpx2
 from pydantic import AwareDatetime, TypeAdapter
 
+from jess.commands.layer import NotForRunsError
+from jess.commands.secrets.calling import SecretsCalls, Sent
 from jess.commands.secrets.refusals import (
     SecretsLostError,
     SecretsUnavailableError,
-    refusal,
 )
 from jess.commands.secrets.streaming import OpenedStream, opened
 from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.calendar_contract import UseCalendar
-from shared.core.logging import forward_request_id
+from shared.effect_contract import Claim, Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun, RunLease
 from shared.heartbeat_contract import Heartbeat, HeartbeatView
 from shared.secrets_contract import (
@@ -51,7 +51,6 @@ from shared.sign_in_contract import (
 )
 from shared.stream_contract import STREAM_PATH
 
-_TIMEOUT_SECONDS = 10
 # `secrets` answers these once the bucket did, or after a minute without an answer from it
 _BUCKET_TIMEOUT_SECONDS = 75
 # Longer than a sign waits for the heartbeat service
@@ -60,22 +59,21 @@ _SIGN_SECONDS = 20
 _SIGN_IN_SECONDS = 30
 # Longer than the broker waits for the service, after refreshing a sign-in
 _FORWARD_SECONDS = 90
+# What a run asked for, as its refusal says it
+_YOURS = "what you allowed"
+_READS = frozenset({"GET", "HEAD"})
 _HELD: TypeAdapter[list[Held]] = TypeAdapter(list[Held])
 _HEARTBEAT: TypeAdapter[HeartbeatView | None] = TypeAdapter(HeartbeatView | None)
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
-class SecretsClient:
+class SecretsClient(SecretsCalls):
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
-        self._token_file = settings.token_file
+        super().__init__(settings, transport)
         self._lease: Callable[[], RunLease] | None = None
-        self._client = httpx2.AsyncClient(
-            base_url=str(settings.url or ""),
-            trust_env=False,
-            transport=transport,
-            event_hooks={"request": [forward_request_id]},
-        )
+        self._effect: Claim | None = None
+        self._sent = Sent()
 
     def for_run(self, lease: Callable[[], RunLease]) -> Self:
         """The same client for a run: each request it has sent names the run's lease as it is then, which `secrets` checks."""
@@ -88,6 +86,26 @@ class SecretsClient:
         mine._lease = None  # noqa: SLF001
         return mine
 
+    def for_effect(self, effect: Claim, sent: Sent) -> Self:
+        """The same client for one effect: each write names it, `secrets` checks what allows it, and `sent` knows of it."""
+        mine = copy.copy(self)
+        mine._effect, mine._sent = effect, sent  # noqa: SLF001
+        return mine
+
+    async def keep_grant(self, grant: Grant) -> None:
+        """Pass your yes on. Never for a run, which can't make one."""
+        self._not_for_runs()
+        await self._call("POST", "/grants", body=grant.model_dump_json())
+
+    async def keep_rules(self, rules: TrustRules) -> None:
+        """Pass your trust rules on, all of them. Never for a run."""
+        self._not_for_runs()
+        await self._call("PUT", "/trust-rules", body=rules.model_dump_json())
+
+    def _not_for_runs(self) -> None:
+        if self.in_run:
+            raise NotForRunsError(_YOURS)
+
     @property
     def in_run(self) -> bool:
         return self._lease is not None
@@ -95,9 +113,6 @@ class SecretsClient:
     async def revoke_run(self, run: RevokeRun) -> None:
         """Have `secrets` refuse whatever this run still asks for with this token, or an older one."""
         await self._call("POST", "/runs/revoke", body=run.model_dump_json())
-
-    async def close(self) -> None:
-        await self._client.aclose()
 
     async def open_field(self, user: UUID, secret: SecretDetails, secret_id: UUID | None = None) -> OpenedField:
         """`secret_id`: of a secret the vault lost, which comes back under it."""
@@ -128,10 +143,11 @@ class SecretsClient:
 
         Raises `RunStoppedError` when it is for a run that was stopped or whose lease expired.
         """
-        body = self._leased(request).model_dump_json()
-        return ForwardResponse.model_validate_json(
-            await self._call("POST", "/forward", body=body, wait=_FORWARD_SECONDS)
-        )
+        leased = self._leased(request)
+        sent = self._sent if leased.effect else Sent()
+        with sent.trying():
+            answer = await self._call("POST", "/forward", body=leased.model_dump_json(), wait=_FORWARD_SECONDS)
+        return ForwardResponse.model_validate_json(answer)
 
     async def stream(self, request: ForwardRequest) -> OpenedStream:
         """
@@ -149,7 +165,10 @@ class SecretsClient:
             raise SecretsLostError from None
 
     def _leased(self, request: ForwardRequest) -> ForwardRequest:
-        return request if self._lease is None else request.model_copy(update={"run": self._lease()})
+        says: dict[str, Any] = {} if self._lease is None else {"run": self._lease()}
+        if self._effect is not None and request.method not in _READS:
+            says["effect"] = self._effect
+        return request.model_copy(update=says)
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""
@@ -252,33 +271,3 @@ class SecretsClient:
         """Pass the browser's answer on. Once `secrets` takes it, the host updater carries the change out."""
         body = PasskeyAnswer(credential=credential).model_dump_json()
         await self._call("POST", f"/approvals/{question_id}", body=body)
-
-    async def _call(
-        self,
-        method: str,
-        path: str,
-        *,
-        body: str | bytes | None = None,
-        media_type: str = "application/json",
-        wait: float = _TIMEOUT_SECONDS,
-    ) -> bytes:
-        headers = await self._headers(media_type)
-        try:
-            response = await self._client.request(method, path, content=body, headers=headers, timeout=wait)
-        except httpx2.RequestError:
-            raise SecretsUnavailableError from None
-        if response.is_success:
-            return response.content
-        raise refusal(response)
-
-    async def _headers(self, media_type: str) -> dict[str, str]:
-        return {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}
-
-    def _token(self) -> str:
-        """The service credential; without it, or the service's address, there is no vault to call."""
-        if self._token_file is None or not self._client.base_url.host:
-            raise SecretsUnavailableError
-        try:
-            return self._token_file.read_text(encoding="utf-8").strip()
-        except OSError:
-            raise SecretsUnavailableError from None

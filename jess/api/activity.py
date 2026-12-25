@@ -12,7 +12,7 @@ from sqlalchemy import select
 from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor
-from jess.commands.activity import ActivityFilter, Entry, UndoState, read_activity
+from jess.commands.activity import ActivityFilter, EffectEntry, Entry, UndoState, read_activity
 from jess.commands.calendars.undoing import undo_change_set
 from jess.commands.secrets.client import SecretsClient
 from jess.db.models import ChangeSet
@@ -51,6 +51,8 @@ class EntryOut(BaseModel):
     # available, or why not: changed_since (with what changed), undone already, or not_undoable (an undo, a failure)
     undo: UndoState
     changed_since: list[ChangedSinceOut]
+    # What Jess did outside its own database, and why it was allowed
+    effect: EffectEntry | None = None
 
 
 class ActivityPage(BaseModel):
@@ -80,6 +82,7 @@ def _entry(entry: Entry) -> EntryOut:
             for c in entry.changes
         ],
         undo=entry.undo,
+        effect=entry.effect,
         changed_since=[
             ChangedSinceOut(table=c.table_name, row_id=c.row_id, state=c.state, columns=list(c.columns))
             for c in entry.changed_since

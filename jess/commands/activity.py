@@ -11,12 +11,14 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes
 from jess.commands.layer import Actor
-from jess.db.models import Base, ChangeSet
+from jess.commands.undo import is_final
+from jess.db.models import Base, ChangeSet, EffectRow
 
 # The column that names a row, in the tables that have one
 _NAME_COLUMNS = {"items": "title", "spaces": "name", "labels": "name", "measures": "name"}
@@ -34,6 +36,22 @@ class ActivityFilter:
     search: str | None = None
 
 
+class EffectEntry(BaseModel):
+    """What Jess did outside, and why it was allowed (features §9)."""
+
+    id: UUID
+    title: str
+    state: Literal["waiting", "running", "done", "failed", "uncertain", "asked_again"]
+    problem: str | None
+    # Your message in a chat, a rule of yours, or your yes to a card
+    allowed_by: Literal["message", "rule", "approval"]
+    message_id: UUID | None
+    rule_id: UUID | None
+    decision_id: UUID | None
+    # Whether you are told of it: `silent` is only here
+    level: Literal["ask", "tell", "silent"]
+
+
 @dataclass(frozen=True)
 class Entry:
     id: UUID
@@ -46,6 +64,8 @@ class Entry:
     changes: list[RecordedChange]
     undo: UndoState
     changed_since: list[ChangedSince]
+    # The effect outside Jess it is about, with why it was allowed
+    effect: EffectEntry | None
     # The name of each row it touched that has one (a task's title, a space's name), as it is now or as it last was
     names: dict[UUID, str]
 
@@ -104,10 +124,17 @@ async def _names(session: AsyncSession, changes: Sequence[RecordedChange]) -> di
     return names
 
 
+async def _effect(session: AsyncSession, changes: Sequence[RecordedChange]) -> EffectEntry | None:
+    """The effect as it is now: later entries say how it went on."""
+    effect_id = next((change.row_id for change in changes if change.table_name == EffectRow.__tablename__), None)
+    row = None if effect_id is None else await session.get(EffectRow, effect_id)
+    return None if row is None else EffectEntry.model_validate(row, from_attributes=True)
+
+
 async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[RecordedChange], *, undone: bool) -> Entry:
     since: list[ChangedSince] = []
     state: UndoState
-    if change_set.undoes is not None or change_set.failure is not None or not changes:
+    if change_set.undoes is not None or change_set.failure is not None or not changes or is_final(change_set.command):
         state = "not_undoable"
     elif undone:
         state = "undone"
@@ -125,6 +152,7 @@ async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[Rec
         changes=changes,
         undo=state,
         changed_since=since,
+        effect=await _effect(session, changes),
         names=await _names(session, changes),
     )
 

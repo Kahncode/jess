@@ -9,7 +9,8 @@ repeats it.
 A Google connection's secret is its sign-in, which never leaves for a request: an access token made from it does
 (`jess_secrets.google.access`), and only on a read its allowlist holds (`jess_secrets.google.allowlist`) or a write its
 rules let through (`jess_secrets.google.writes`). The Maps key goes as it is, on the requests listed for it alone
-(`jess_secrets.google.maps`). A request for a run that was stopped, or whose lease expired, isn't sent (`jess_secrets.runs`). What the other connections' requests do (their tool, their effect) is checked from M8 on.
+(`jess_secrets.google.maps`). A request for a run that was stopped, or whose lease expired, isn't sent (`jess_secrets.runs`),
+nor an effect that neither your yes nor a rule of yours allows (`jess_secrets.effects`).
 """
 
 from collections.abc import Awaitable, Iterator, Mapping
@@ -19,6 +20,7 @@ from http import HTTPStatus
 import httpx2
 from starlette.concurrency import run_in_threadpool
 
+from jess_secrets.effects import AllowedEffects
 from jess_secrets.errors import NoAnswerError, NotSentError, RefusedAddressError, RefusedHeaderError
 from jess_secrets.google import allowlist, maps
 from jess_secrets.google.access import AccessTokens
@@ -29,6 +31,7 @@ from jess_secrets.streaming import MASK, StreamedAnswer
 from jess_secrets.vault import Vault
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
+from shared.effect_contract import Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
 from shared.stream_contract import StreamHead
 
@@ -57,6 +60,7 @@ class Broker:
         self._client = client
         self._tokens = tokens
         self._runs = RevokedRuns(vault.path)
+        self._effects = AllowedEffects(vault.path)
         self._writes = WriteRules(JessCalendars(vault.path))
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
@@ -100,10 +104,20 @@ class Broker:
         url, host = address_of(request.url)
         if host not in secret.allowed_hosts:
             raise _refused(request, host)
+        if request.effect is not None:
+            # Here, once for each request `jess` asks for: a grant is used up even if the service then never answers
+            await run_in_threadpool(self._runs.check, request.run)
+            await run_in_threadpool(self._effects.take, request, request.effect)
         return secret.value, url, host
 
     async def revoke(self, run: RevokeRun) -> None:
         await run_in_threadpool(self._runs.revoke, run)
+
+    async def keep_grant(self, grant: Grant) -> None:
+        await run_in_threadpool(self._effects.keep_grant, grant)
+
+    async def keep_rules(self, rules: TrustRules) -> None:
+        await run_in_threadpool(self._effects.keep_rules, rules)
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """You said that this is the Jess calendar: let Jess write there, if it could be."""
@@ -126,7 +140,7 @@ class Broker:
         """Reads for the same connection, each checked like any other request."""
 
         def ask(address: str) -> Awaitable[ForwardResponse]:
-            read = {"method": "GET", "url": address, "headers": {}, "body": b""}
+            read = {"method": "GET", "url": address, "headers": {}, "body": b"", "effect": None}
             return self.forward(request.model_copy(update=read))
 
         return ask

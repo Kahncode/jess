@@ -1,7 +1,8 @@
 """
 A request `jess` has the broker of the `secrets` container send with a secret (tech §1.5), and the lease of its run.
 
-`secrets` refuses it once the run's lease expired, or `jess` said the run was stopped.
+`secrets` refuses it once the run's lease expired, or `jess` said the run was stopped, and refuses an effect nothing allows
+(`shared.effect_contract`).
 """
 
 from typing import Annotated, Literal
@@ -9,6 +10,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Base64Bytes, Field, StringConstraints
 
+from shared.effect_contract import Claim
 from shared.secrets_contract import Connection, Data
 
 # The `error` code of a request for a run whose token isn't current
@@ -39,6 +41,8 @@ class ForwardRequest(Data):
     secret_id: UUID
     # The run it is for, None outside one. Refused once its lease expired or was revoked
     run: RunLease | None = None
+    # The effect it makes, None for a read. Refused when neither a grant nor a rule allows it
+    effect: Claim | None = None
     method: Literal["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]
     url: Annotated[str, StringConstraints(max_length=8192)]
     headers: dict[str, str] = Field(default_factory=dict)

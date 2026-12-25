@@ -110,8 +110,17 @@ class ApprovePayload(_Data):
     title: PlainText
     facts: Annotated[list[Fact], Field(max_length=12)] = []
     warning: Markdown | None = None
+    # What ticking "Don't ask again" allows, in its exact words; None: it isn't offered
+    tick: PlainText | None = None
     yes_label: PlainText
     no_label: PlainText
+
+    @model_validator(mode="after")
+    def _no_tick_beside_a_warning(self) -> Self:
+        if self.tick is not None and self.warning is not None:
+            msg = "A card with a warning offers no tick"
+            raise ValueError(msg)
+        return self
 
 
 # What a question card may carry: an approval's payload is never given, it is built from the action
@@ -129,6 +138,10 @@ class ChooseAnswer(_Data):
 class ApproveAnswer(_Data):
     template: Literal[Template.APPROVE] = Template.APPROVE
     approved: bool
+    # With a yes, on a card that offers it (`tick`)
+    dont_ask_again: bool | None = None
+    # With a no: what to do instead. It is then a new instruction, not a final no (D16)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)] | None = None
 
 
 class ConfirmAnswer(_Data):
@@ -162,9 +175,17 @@ def answer_error(
         return f"This card takes a {payload.template.value} answer"
     if isinstance(payload, ChoosePayload) and isinstance(answer, ChooseAnswer):
         return None if answer.option in {o.key for o in payload.options} else "No such option on this card"
+    if isinstance(payload, ApprovePayload) and isinstance(answer, ApproveAnswer):
+        return _approval_error(payload, answer)
     if isinstance(payload, FillInPayload) and isinstance(answer, FillInAnswer):
         return _value_error(payload.field, answer)
     return None
+
+
+def _approval_error(payload: ApprovePayload, answer: ApproveAnswer) -> str | None:
+    if answer.dont_ask_again and (payload.tick is None or not answer.approved):
+        return "This card has nothing to stop asking about"
+    return "A reason goes with a no" if answer.reason is not None and answer.approved else None
 
 
 def _value_error(field: FillInField, answer: FillInAnswer) -> str | None:

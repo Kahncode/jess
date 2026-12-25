@@ -123,6 +123,8 @@ class Command[T](BaseModel):
     command: ClassVar[str]
     # In a run, a change set of its own, apart from its turn's: a question to you, which undoing the turn leaves there
     apart: ClassVar[bool] = False
+    # It records what happened outside Jess, which putting the rows back wouldn't take back: no undo
+    final: ClassVar[bool] = False
 
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401

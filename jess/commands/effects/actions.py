@@ -1,0 +1,198 @@
+"""
+What an effect is: an action with typed arguments, which declares whom it touches, and how it is made.
+
+Everything the decision reads is in `Declared`, which the effect's own code derives from its arguments and from what its
+target says now. No field of it is a model's to fill in.
+"""
+
+import hashlib
+import json
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any, ClassVar, Self
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from jess.commands.decisions.templates import Fact, PlainText
+from jess.commands.layer import CommandError
+from jess.commands.secrets.client import SecretsClient
+from jess.jobs import Work
+from shared.effect_contract import ActionName, Address, Claim, Level, Target
+from shared.secrets_contract import Connection
+from shared.sign_in_contract import Provider
+
+# The connection of the actions that go through no account
+OWN = "jess"
+
+
+class Limit(StrEnum):
+    """What no trust rule goes beyond (D117)."""
+
+    NONE = "none"
+    # Always asks
+    MONEY = "money"
+    # Told at least
+    DELETES = "deletes"
+
+    @property
+    def ceiling(self) -> Level:
+        return {Limit.NONE: Level.SILENT, Limit.MONEY: Level.ASK, Limit.DELETES: Level.TELL}[self]
+
+
+class EffectFailedError(CommandError):
+    """The service refused it, so it wasn't made. Its words go in Activity: never the service's own."""
+
+    code = "effect_failed"
+
+
+class _Data(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class Recipient(_Data):
+    address: Address
+    name: PlainText | None = None
+
+    def __str__(self) -> str:
+        # A name alone may be anyone's
+        return f"{self.name} ({self.address})" if self.name else self.address
+
+
+class TargetState(_Data):
+    """What an effect is about, as it is now: a new version each time it changes, and what a card says of it."""
+
+    version: PlainText
+    # By label: "When", "Thu 24 Dec, 10:00"
+    facts: dict[PlainText, PlainText] = {}
+
+
+class Declared(_Data):
+    connection: Connection
+    space_id: UUID
+    # What it acts on, or what it makes, by a name that stays when the same is worded again: a no is about it
+    target: Target
+    recipients: tuple[Recipient, ...] = ()
+    # Free text a run wrote that goes with it: what the confidentiality check reads (#229)
+    text: str | None = None
+    # Also when code can't name whom, as for a public link
+    reaches_others: bool
+    undoable: bool
+
+    @model_validator(mode="after")
+    def _recipients_are_others(self) -> Self:
+        if self.recipients and not self.reaches_others:
+            msg = "An effect with a recipient reaches someone else"
+            raise ValueError(msg)
+        return self
+
+
+@dataclass(frozen=True)
+class Doing:
+    """What an effect is made with. Everything outside goes through `client`, whose writes `secrets` checks."""
+
+    # Its run's own, when a run makes it
+    work: Work
+    client: SecretsClient
+    user_id: UUID
+    # The idempotency key, for a service that takes one
+    key: str
+    # The version of the target it was allowed for: a write names it when the service can refuse another
+    version: str | None = None
+
+
+class Effect(BaseModel, ABC):
+    """An action outside Jess. Its fields are its arguments, as stored: a card's yes makes exactly this."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    # Stored: never rename it
+    action: ClassVar[ActionName]
+    # Whose connections have it; None: it goes through no account
+    provider: ClassVar[Provider | None]
+    limit: ClassVar[Limit] = Limit.NONE
+    # After "Don't ask again to": "move events". Settings lists it so
+    does: ClassVar[str]
+    # The same before a recipient's name, "email", when the tick is for that person; None: it is for the space
+    does_for: ClassVar[str | None] = None
+    # What you answer when Jess can't tell: "It moved", "It didn't"
+    happened: ClassVar[str]
+    did_not: ClassVar[str]
+
+    async def read_target(self, doing: Doing) -> TargetState | None:  # noqa: ARG002
+        """Read what it acts on. None: it makes something new. `EffectFailedError`: it is gone."""
+        return None
+
+    @abstractmethod
+    def declare(self, target: TargetState | None) -> Declared:
+        """Whom it touches, from its arguments and its target."""
+
+    @abstractmethod
+    def title(self) -> str:
+        """What it does, in a few words: "Move Dentist to Thursday 10:00". Under 200 characters."""
+
+    @abstractmethod
+    def facts(self, target: TargetState | None) -> list[Fact]:
+        """What its card says, from the action itself: the real values, every recipient included."""
+
+    yes_label: ClassVar[str]
+    no_label: ClassVar[str]
+
+    @abstractmethod
+    async def perform(self, doing: Doing) -> None:
+        """Make it, once. `EffectFailedError` when the service refused it; any other error leaves it uncertain."""
+
+
+EFFECTS: dict[str, type[Effect]] = {}
+
+
+class UnknownEffectError(CommandError):
+    code = "unknown_effect"
+
+    def __init__(self, action: str) -> None:
+        super().__init__(f"Jess has no action named {action}")
+
+
+def register_effect[E: Effect](effect: type[E]) -> type[E]:
+    """Register an effect, at import: it can then be asked for, and Settings lists it."""
+    if EFFECTS.setdefault(effect.action, effect) is not effect:
+        msg = f"Two effects are named {effect.action}"
+        raise TypeError(msg)
+    return effect
+
+
+class EffectRef(_Data):
+    """The exact effect, as a card and the journal keep it."""
+
+    action: ActionName
+    arguments: dict[str, Any]
+
+    @classmethod
+    def of(cls, effect: Effect) -> Self:
+        return cls(action=effect.action, arguments=effect.model_dump(mode="json"))
+
+    def build(self) -> Effect:
+        if (effect := EFFECTS.get(self.action)) is None:
+            raise UnknownEffectError(self.action)
+        return effect.model_validate(self.arguments)
+
+    def digest(self, target: str, version: str | None) -> str:
+        whole = [self.action, self.arguments, target, version]
+        return hashlib.sha256(json.dumps(whole, sort_keys=True).encode()).hexdigest()
+
+
+def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answers_you: bool) -> Claim:
+    """The effect as `secrets` is told of it, and as the decision reads it."""
+    declared, version = effect.declare(target), target.version if target else None
+    return Claim(
+        action=effect.action,
+        space=declared.space_id,
+        target=declared.target,
+        version=version,
+        digest=EffectRef.of(effect).digest(declared.target, version),
+        recipients=tuple(sorted({each.address for each in declared.recipients})),
+        reaches_others=declared.reaches_others,
+        undoable=declared.undoable,
+        tainted=tainted,
+        answers_you=answers_you,
+    )

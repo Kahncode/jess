@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.chat.instead import instruction_in
 from jess.chat.store import add_message, close_lost, lock_chat, open_turn, touch, turn_at_work
 from jess.chat.turn import Turn
 from jess.commands.decisions.templates import PAYLOAD
@@ -66,9 +67,13 @@ class Turns:
         """
         A card was answered or dismissed: the turn that waits for it goes on.
 
-        When that turn was cut with its process, your answer starts another, as if you had written it.
+        When that turn was cut with its process, your answer starts another, as if you had written it. So does a no to an
+        approval that says what to do instead.
         """
         card = await get_decision(session, decision_id)
+        if (instead := await instruction_in(session, card)) is not None:
+            await self.start_after(session, instead)
+            return
         if card.about is None or not card.kind.startswith("runs."):
             return
         about = Asked.model_validate(card.about)

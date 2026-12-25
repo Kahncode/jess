@@ -51,8 +51,15 @@ class WrongTemplateError(CommandError):
         super().__init__(f"The kind {kind} asks with the {template.value} template")
 
 
+class GuardedKindError(CommandError):
+    code = "guarded_kind"
+
+    def __init__(self, kind: str) -> None:
+        super().__init__(f"Only its own code raises a card of the kind {kind}")
+
+
 @dataclass(frozen=True)
-class _Card:
+class Card:
     kind: str
     template: Template
     payload: dict[str, Any]
@@ -81,22 +88,34 @@ async def _latest(session: AsyncSession, matter_key: str) -> Decision | None:
     return (await session.execute(statement)).scalar_one_or_none()
 
 
+async def expire_due(session: AsyncSession, matter_key: str) -> Decision | None:
+    """The matter's latest card, marked expired first when it is due and its job hasn't run yet."""
+    latest, now = await _latest(session, matter_key), await database_now(session)
+    if latest is not None and is_due(latest, now):
+        await expire(session, latest, now)
+    return latest
+
+
 def _approved(card: Decision) -> bool:
     return card.state == DecisionState.ANSWERED and (card.answer or {}).get("approved") is True
 
 
-def _values(card: _Card) -> dict[str, Any]:
+def _values(card: Card) -> dict[str, Any]:
     names = ("kind", "template", "payload", "action", "material", "item_id", "decide_by", "expires_at", "about")
     return {name: getattr(card, name) for name in names}
 
 
 async def raise_card(
-    session: AsyncSession, card: _Card, *, again: bool = False, again_after_yes: bool = False
+    session: AsyncSession,
+    card: Card,
+    *,
+    again: bool = False,
+    again_after_yes: bool = False,
+    again_once_closed: bool = False,
 ) -> Done[DecisionView | None]:
     now = await database_now(session)
-    latest = await _latest(session, card.matter_key)
-    if latest is not None and is_due(latest, now):
-        await expire(session, latest, now)
+    latest = await expire_due(session, card.matter_key)
+    again = again or (again_once_closed and latest is not None and latest.state != DecisionState.OPEN)
     again = again or (again_after_yes and latest is not None and _approved(latest))
     if latest is not None and latest.material == card.material and not again:
         # Raised already with this material state: open, it stays as it is; closed, it stays closed
@@ -152,7 +171,7 @@ class RaiseDecision(Command[DecisionView | None]):
         kind = get_kind(self.kind)
         if kind.template != self.payload.template:
             raise WrongTemplateError(self.kind, kind.template)
-        card = _Card(
+        card = Card(
             self.kind,
             kind.template,
             self.payload.model_dump(mode="json"),
@@ -196,9 +215,11 @@ class RaiseApproval(Command[DecisionView | None]):
         kind = get_kind(self.kind)
         if not isinstance(kind, ApprovalKind):
             raise WrongTemplateError(self.kind, kind.template)
+        if kind.guarded:
+            raise GuardedKindError(self.kind)
         action = self.action.build()
         material = hashlib.sha256(json.dumps(self.action.model_dump(mode="json"), sort_keys=True).encode()).hexdigest()
-        card = _Card(
+        card = Card(
             self.kind,
             Template.APPROVE,
             kind.describe(action).model_dump(mode="json"),

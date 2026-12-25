@@ -47,6 +47,8 @@ RUN_COMMANDS = frozenset(
         "plan.close_cards",
         "decisions.raise",
         "decisions.raise_approval",
+        # An effect outside Jess: the command itself decides whether it begins, or a card asks (`jess.commands.effects`)
+        "effects.request",
     }
 )
 
