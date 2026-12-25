@@ -3,10 +3,11 @@
   const { say, choice } = window.J_SETUP;
   const dump = {
     html: say("Tell me what's on your mind", 'Anything, in any order. I sort it and show you what I understood.')
-      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Talk for as long as you like${J.note('Or type below')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`
+      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`
       + J.section('Or bring it with you', J.lines([J.line('From another assistant', 'I give you a text to paste there. It answers with a file, you drop it here.', '<button class="btn sm">Start</button>'), J.line('From Notion, Todoist or Obsidian', '', '<button class="btn sm">Choose</button>')]), 'Nothing you bring is used before you review it on one screen.'),
-    go: 'Sort it',
+    go: 'Sort it', to: 'What I understood',
   };
+  window.J_PARTS['What I understood'] = ['Brain dump', { html: DAILY.firstReview, go: 'Continue', to: 'First plan', back: 'Brain dump', skip: '' }];
   const line = (time, name, sub, right) => `<div class="j-line time"><span class="num muted">${time}</span><span>${name}${J.note(sub)}</span><span class="small muted num">${right}</span></div>`;
   const plan = {
     html: say('Your first plan', "I left room on purpose: I don't know yet how long things take you.")

@@ -73,7 +73,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 ### 2.6 Working agreement and spaces
 - `users`, `spaces` (name, accounts attached; its windows are a rule, §3.6).
 - `trust_rules`: connection × action × space → ask / tell / silent, with its ceiling. The list of actions comes from Jess's own tools and each connection's tool list, so it grows by itself; **an action with no rule asks**, including one a connection adds later.
-- `agreement_docs` with revisions ("how to work with me", method, optional soul file), each with a size cap, and `agreement_fields` (structured fields extracted from them, which code acts on).
+- `agreement_docs` with revisions: "how to work with me", with its two headings (D112), one for you and optionally one per space, and the optional soul file. Each has a size cap. Nothing is extracted from them for code to act on: a strict rule in them becomes a schedule rule through a card (D106).
 - `settings`: instance settings including update mode, notification cap, your name, home place, home time zone, locale last reported by the app, an optional region override for formats, keyboard shortcuts, whether keys show on buttons, and whether the theme is on (§1.19).
 - `windows` and `opening_hours` (of a place, an item or a mode), with their `time_ranges`; `rules` and `rule_windows`, an item's own windows, days and weekly maximum included (§3.6, D88). `travel_rules`, how you get around and the buffers (§3.7). Rule strengths, trips, time off and time-engine tables: §3.
 

@@ -47,7 +47,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Spike:** import the Hermes Obsidian vault and compare GBrain's answers with expectations **and with a plain Postgres baseline** (full-text plus pgvector, as OpenClaw's ~300-line hybrid search: vector 0.7 / keyword 0.3, diversity re-ranking, recency decay). Keep GBrain unless the baseline is close; dropping it would remove a container and a runtime.
 
 ### 6.3 Speech to text: cloud model role, self-hosted Whisper as an option
-- **Default: a cloud model behind the `speech_to_text` role**, chosen at onboarding like the other roles (e.g. via OpenRouter). Best quality, costs cents per hour of audio. Multilingual dictation (EN/FR/ES) is part of the role's evals.
+- **Default: a cloud model behind the `speech_to_text` role**, through OpenRouter's transcription endpoint. When you pick your models at onboarding, Jess takes the cheapest one on the live list that transcribes, without a question; Settings changes it (D107). Best quality, costs cents per hour of audio. Multilingual dictation (EN/FR/ES) is part of the role's evals.
 - **Option: self-hosted Whisper on the VPS** (faster-whisper): audio never leaves your server, free; slower on long dumps without a GPU.
 - **On the phone itself: not planned.** In a web app it means a large model download, battery drain and smaller, less accurate models; native apps do this much better.
 - Audio is deleted after transcription unless you keep it; costs appear in Activity [features §9].

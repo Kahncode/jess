@@ -468,6 +468,45 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* keeping all of it, which breaks the terms on the user's own key; keeping positions for 30 days, which is allowed but needs a clean-up job and saves few requests; asking you to name each place, one question more.
 *Became:* [tech §2.2, §3.7, §5.1].
 
+## Adding things (25/12/26)
+
+**D105. What Jess clearly understands is added at once.** (25/12/26) Undo and Change replace a confirmation. Only what is unclear is asked, and only what came from outside, a screenshot included, waits for a yes.
+*Rejected:* a review to approve for each note, which is work on every capture to catch the few that are wrong.
+*Became:* [features §5].
+
+**D106. No hidden fields are drawn from "How to work with me".** (25/12/26) A strict rule written there is offered as a schedule rule on a card. The table `agreement_fields` is dropped from the spec.
+*Why:* a rule code follows must be one you can see and change in one place.
+*Rejected:* extracting fields at each save, a second set of rules nobody sees.
+*Became:* [features §6], [tech §2.6].
+
+**D107. The speech model is picked without a question.** (25/12/26) The cheapest on the live list that transcribes, shown in Settings. Adds to D100, whose two questions stay two.
+*Rejected:* a third question at setup.
+*Became:* [tech §6.3].
+
+**D108. Two ways in: the Jess bar to talk, a + to add.** (25/12/26) What you type after + is saved on the device at Enter and the field empties for the next one; Jess sorts it afterwards. Things to do said in a chat are sorted the same way.
+*Why:* adding many things has to be as fast as typing them, and a chat waits for an answer.
+*Rejected:* one field for both, which must first find out what you meant.
+*Became:* [features §5], [tech §1.16].
+
+**D109. Dates aren't detected as you type.** (25/12/26) Only `#project`, `@label` and `p1` to `p4` are read by code, each picked from a list. Jess reads the dates when it sorts, in any language.
+*Why:* code that looks for dates finds them in names and titles where there are none.
+*Became:* [features §5].
+
+**D110. Voice is tap first, hold second.** (25/12/26) A tap starts, and Send or Read first ends it. Holding also works, as in WhatsApp: letting go sends, sliding left cancels, sliding up locks. A recording that can't be sent or transcribed waits on the device and goes by itself later. Speech to text on the server stays a stretch goal.
+*Rejected:* hold only, tiring for a long note; a speech model on the phone (§6.3).
+*Became:* [features §5, §9], [tech §1.16].
+
+**D111. Only what is for this week takes this week's free time.** (25/12/26) A new task due this week, or said to be for this week, is placed at once. Any other waits for the weekly review or the next replan. Replaces placing every new task that fits.
+*Why:* a brain dump of thirty things would fill the week with whatever came first.
+*Became:* [features §7], [tech §3.6].
+
+**D112. "How to work with me" is one page with two headings.** (25/12/26) How to work with me, and how to judge tasks (the method), beside "Voice and character".
+*Rejected:* two documents, when nobody can say in which one a sentence belongs.
+*Became:* [features §6], [tech §2.6].
+
+**D113. Sharing to Jess and shortcuts on its icon are made for Android.** (25/12/26) iPhone gives web apps neither; there, you open Jess and add.
+*Became:* [features §5], [tech §1.16].
+
 ## Breaking things before 1.0 (25/12/26)
 
 **D104. Until 1.0, anything may break when it makes Jess better, stored data included.** (25/12/26) Extends D52, which stopped at first use. Migrations may be rewritten, data isn't converted, and no compatibility code is written. A change that loses data says so and is marked breaking. Security rules, backups and tests apply in full.
