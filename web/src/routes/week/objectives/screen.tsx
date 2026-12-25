@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
-import { Dot } from "@/components/surfaces";
+import { Dot, Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
 import { Moves, Swiped, Tabs, TitleBar } from "../parts";
 import type { WeekSearch } from "../search";
@@ -141,6 +141,7 @@ function Phone({ week }: { week: Objectives }) {
       </div>
       <Tabs shown={week} tab="objectives" />
       <Unread week={week} />
+      {week.finish.failed && <Warning>{week.finish.failed}</Warning>}
       <Body key={week.first} week={week} />
     </Swiped>
   );

@@ -83,6 +83,7 @@ export function Child({
   child,
   finish,
   onOpen,
+  onAsk,
   when,
 }: {
   child: Item;
@@ -90,6 +91,8 @@ export function Child({
   when?: string | undefined;
   finish: Finish;
   onOpen: (id: string) => void;
+  /** Once finishing it asks first: goes to the page with the question. Left out when it shows beside the list. */
+  onAsk?: (id: string) => void;
 }) {
   const format = useFormat();
   const done = child.status === "done";
@@ -110,7 +113,7 @@ export function Child({
         disabled={child.status === "dropped"}
         onClick={() =>
           void finish.toggle(child, () => {
-            onOpen(child.id);
+            onAsk?.(child.id);
           })
         }
       />
@@ -151,7 +154,7 @@ export function TasksPart({
       {adding && <AddUnder item={item} label={label} onClose={onAdded} />}
       <div>
         {[...open, ...closed].map((child) => (
-          <Child key={child.id} child={child} finish={finish} onOpen={onOpen} />
+          <Child key={child.id} child={child} finish={finish} onOpen={onOpen} onAsk={onOpen} />
         ))}
       </div>
     </section>

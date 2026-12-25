@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
 import { FakeObjectives } from "@/test/fake-objectives";
-import { fakeEventSource, serve } from "@/test/fakes";
+import { type Answer, fakeEventSource, serve } from "@/test/fakes";
 import { FakeItems, item } from "@/test/items";
 
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
@@ -13,7 +13,7 @@ const NOW = new Date(2026, 11, 15, 12);
 const THIS = "2026-12-14";
 const NEXT = "2026-12-21";
 
-function jess() {
+function jess(more: Record<string, Answer> = {}) {
   const items = new FakeItems([
     item("quote", { title: "Contoso quote", preset: "project" }),
     item("numbers", { title: "Check the numbers", parent_id: "quote", due: "2026-12-21" }),
@@ -28,8 +28,18 @@ function jess() {
     { item_id: "bank", starts_at: at(15, 14), ends_at: at(15, 15), on_date: null },
   ]);
   const calendar = () => Response.json({ events: [], blocks: [], calendars: [] });
-  const fetch = serve(items.routes({ ...weeks.routes(), "GET /api/calendar/events": calendar }));
+  const fetch = serve(
+    items.routes({ ...weeks.routes(), "GET /api/calendar/events": calendar, ...more }),
+  );
   return { items, weeks, fetch };
+}
+
+function onPhone() {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
 }
 
 beforeEach(() => {
@@ -140,11 +150,7 @@ it("fills in next week's list: an open task that matches first, then a new one",
 });
 
 it("opens an objective in place of the list on a phone, takes a task under it, and leaves the week", async () => {
-  vi.stubGlobal("matchMedia", () => ({
-    matches: true,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }));
+  onPhone();
   const { items, weeks } = jess();
   renderAt("/week?tab=objectives");
   fireEvent.click(await screen.findByRole("button", { name: "Renew the passport" }));
@@ -168,6 +174,33 @@ it("opens an objective in place of the list on a phone, takes a task under it, a
   expect(names(await group("Not planned yet"))).toEqual(["Check the numbers"]);
   expect(weeks.chosen.get(THIS)).not.toContain("passport");
   expect(items.items.get("passport")?.status).toBe("not_started");
+});
+
+it("says in a phone's list that ticking one didn't go through", async () => {
+  onPhone();
+  jess({ "POST /api/items/passport/complete": () => new Response(null, { status: 500 }) });
+  renderAt("/week?tab=objectives");
+  const box = await screen.findByRole("button", { name: "Done: Renew the passport" });
+  fireEvent.click(box);
+  expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through");
+  await waitFor(() => {
+    expect(box).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+it("asks in the pane before finishing a task with open ones under it", async () => {
+  const { items, weeks } = jess();
+  items.make({ title: "Ask for the rates", parent_id: "numbers" });
+  weeks.chosen.set(THIS, ["quote"]);
+  const { router } = renderAt("/week?tab=objectives");
+  fireEvent.click(await screen.findByRole("button", { name: "Done: Check the numbers" }));
+  const question = await within(details()).findByRole("group", { name: "Finishing" });
+  expect(question).toHaveTextContent("1 task is still open");
+  expect(router.state.location.pathname).toBe("/week");
+  fireEvent.click(within(question).getByRole("button", { name: "Drop them" }));
+  await waitFor(() => {
+    expect(items.items.get("numbers")?.status).toBe("done");
+  });
 });
 
 it("says offline that the objectives can't be read", async () => {
