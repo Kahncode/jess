@@ -4,11 +4,13 @@ version = "0.0.0"
 description = "Jess: a security-first, tasks-first personal assistant. The API, the worker and secrets."
 readme = "README.md"
 license = "Apache-2.0"
-requires-python = ">=3.15"
+# Below 3.15: OR-Tools has no 3.15 wheels for both image platforms (amd64 and arm64) yet (D91)
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.168.3",
     "httpx2>=2.18.1",
+    "ortools>=9.15.6755,<9.16",
     "procrastinate>=3.12.0",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings[yaml]>=2.16.3",
@@ -83,6 +85,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.importlinter]
 root_packages = ["jess", "jess_backups", "jess_secrets", "shared", "jess_host"]
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "shared is a library of the app: it never imports it"
@@ -109,6 +112,17 @@ protected_modules = ["jess.providers.google"]
 allowed_importers = ["jess.providers.registry"]
 
 [[tool.importlinter.contracts]]
+name = "the solver is a pure function: it takes and returns its own types, and reads nothing (tech §3.6)"
+type = "forbidden"
+source_modules = ["jess.solver"]
+forbidden_modules = [
+    "jess.__main__", "jess.access", "jess.api", "jess.assistant", "jess.commands", "jess.data_command", "jess.data_repo",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.providers", "jess.settings",
+    "jess.theme", "jess.theme_json", "jess.worker",
+    "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
+]
+
+[[tool.importlinter.contracts]]
 name = "the host tools are independent of the app"
 type = "forbidden"
 source_modules = ["jess_host"]
@@ -116,7 +130,7 @@ forbidden_modules = ["jess", "shared"]
 
 [tool.pyright]
 include = ["jess", "jess_backups", "jess_secrets", "shared", "host", "tests"]
-pythonVersion = "3.15"
+pythonVersion = "3.14"
 typeCheckingMode = "standard"
 # The host tools' tests import their fakes as pytest does, from their own folder
 extraPaths = ["host/tests"]

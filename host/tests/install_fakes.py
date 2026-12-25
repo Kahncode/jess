@@ -22,7 +22,7 @@ IMAGE_FILES = {
     "host/pyproject.toml": b'[project]\nname = "jess-host"\n',
     "pyproject.toml": b"[tool.uv.workspace]\n",
     "uv.lock": b"version = 1\n",
-    ".python-version": b"3.15\n",
+    ".python-version": b"3.14\n",
 }
 # Commands that only read: anything else changes the server
 READ_ONLY = (

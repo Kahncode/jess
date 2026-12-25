@@ -24,7 +24,7 @@ RUN pnpm build
 # The release notes. The Release workflow gives them as the build context `release-notes`, a folder with notes.md,
 # which takes this stage's place; a build from the sources alone gets this one. The updater reads them from the
 # verified image, for the update card and the history (tech §1.10)
-FROM python:3.15-slim AS release-notes
+FROM python:3.14-slim AS release-notes
 RUN echo "Built from the sources, not released." > /notes.md
 
 # wal-g, for the database's backups (jess_backups, tech §2.8): its release for the image's platform, checked by digest
@@ -36,7 +36,7 @@ ADD --chmod=755 --checksum=sha256:b137200f2adef0787ac5b460d0c2be56be0284811bbb42
     https://github.com/wal-g/wal-g/releases/download/v3.0.10/wal-g-pg-22.04-aarch64 /wal-g
 FROM wal-g-$TARGETARCH AS wal-g
 
-FROM python:3.15-slim
+FROM python:3.14-slim
 # The data folder is a git repository (jess/data_repo.py)
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
