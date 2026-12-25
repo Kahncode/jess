@@ -24,7 +24,12 @@ class ChangedSinceAskedError(CommandError):
 
 
 async def propose(session: AsyncSession, kind: ApprovalKind, action: Command[Any], about: str) -> DecisionView | None:
-    """The card, still open. None when you answered this very proposal already: it isn't asked again."""
+    """
+    The card, still open. None when you said no to this very proposal, or let it expire: it isn't asked again.
+
+    One you said yes to is, so call this only for a change that isn't so now: you changed it back since.
+    """
     expires_at = await database_now(session) + _OPEN_FOR
-    raised = approval(kind, action, matter_key=f"{kind.name}:{about}", expires_at=expires_at)
+    matter_key = f"{kind.name}:{about}"
+    raised = approval(kind, action, matter_key=matter_key, expires_at=expires_at, again_after_yes=True)
     return (await execute(session, raised, actor=Actor.JESS)).value

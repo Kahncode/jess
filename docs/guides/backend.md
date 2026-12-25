@@ -132,7 +132,7 @@ await execute(
 )
 ```
 
-- **One card per matter:** `matter_key` names the matter, `material` the state it is raised with. Raising it again with the same `material` changes nothing, even once the card was answered or dismissed.
+- **One card per matter:** `matter_key` names the matter, `material` the state it is raised with. Raising it again with the same `material` changes nothing, even once the card was answered or dismissed. An approval raised with `again_after_yes` is asked again after a yes: only for a change that you made and then took back.
 - **What it is about:** `about`, given to `RaiseDecision`, keeps typed data of the kind's own with the card, for its `beside` and its answer. An answer that writes in a calendar does it in the kind's `carry_out`, in the request, as one change set with the answer (`jess/commands/planning/answering.py`). It may also leave the card open, with `again=True` and new words, when what it offered is gone.
 - **Approvals:** an `ApprovalKind` writes the whole card from the action in `describe`; raise it with `approval(kind, action, matter_key=..., expires_at=...)`. A yes runs exactly that action; no text from a model reaches the card.
 - **Standing:** a kind with `standing = True` stays until what it asks for is done, which its own code sees: no answer or dismissal closes it, and it is always under This week. The recovery kit's is one (`jess/commands/secrets/recovery_kit.py`). With `by_time = True` too, it is listed by its time to decide by, as any other card: an account that stopped working is wanted now (`jess/commands/connections/incidents.py`). A kind that can be answered, but has no time to decide by and belongs under This week, sets `this_week = True` alone (`jess/commands/backups/cleanup.py`).
@@ -222,7 +222,7 @@ await queue_run(session, turn, new)
 - **One change set for a turn:** each command a run executes adds to it, and its sub-runs' too. A command whose `apart` is true, which asks you something, has its own.
 - **A new tool** is a function under `jess/tools/` with `@tool(name, description, arguments, given_to=..., commands=...)`, or `command_tool(...)` when it is one command whose every field a model may set. Name every command it runs: the command layer refuses the others. `given_to` is every kind of run unless you narrow it.
 - **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules, the spending cap or your own events never goes there (D93): propose it as an approval (`jess/commands/proposals/`).
-- **What a tool answers** is a Pydantic model. The items and events in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, and one that holds words someone else may have written has a field `untrusted`.
+- **What a tool answers** is a Pydantic model. The items and events in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, and one that holds words someone else may have written has a field `untrusted`. A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
 
 ## Routines and wakes
 

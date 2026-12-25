@@ -17,6 +17,7 @@ from jess.commands.calendars.writes import EventWrite
 from jess.commands.calendars.writing import YourCalendarError, write_events
 from jess.commands.layer import NotForRunsError
 from jess.commands.runs.leases import RunKind
+from jess.commands.scheduling.rules import RemoveRule, list_rules
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.settings import ChangeSettings
 from jess.db.database import Database
@@ -157,6 +158,39 @@ async def test_a_card_about_a_setting_that_changed_since_changes_nothing(desk: P
 
     assert (answered.status_code, answered.json()["error"]) == (409, "changed_since_asked")
     assert (await desk.api.api.get("/api/settings")).json()["planning_weeks"] == 2
+
+
+async def answer(desk: PlanningDesk, decision_id: str, *, approved: bool) -> None:
+    card = next(each for each in await inbox(desk) if each["id"] == decision_id)
+    body = {"version": card["version"], "answer": {"template": "approve", "approved": approved}}
+    answered = await desk.api.write(f"/api/decisions/{decision_id}/answer", body)
+    assert answered.status_code == 200, answered.text
+
+
+async def test_a_change_you_took_back_can_be_asked_again_until_you_say_no(desk: PlanningDesk) -> None:
+    rule = {"parameters": {"kind": "gap", "minutes": 15}, "strength": "always"}
+    asks = {"settings_propose": {"planning_weeks": 3}, "rules_propose_add": rule}
+
+    async with agent_run(desk.work, desk.client) as held:
+
+        async def ask() -> list[Any]:
+            return [(await call_tool(held, name, given)).content["decision_id"] for name, given in asks.items()]
+
+        first = await ask()
+        for each in first:
+            await answer(desk, each, approved=True)
+        assert await ask() == [None, None]  # it is so already
+
+        await desk.run(ChangeSettings(planning_weeks=1))
+        async with desk.work.transaction() as session:
+            (added,) = [each.id for each in await list_rules(session) if each.parameters.kind == "gap"]
+        await desk.run(RemoveRule(rule_id=added))
+        second = await ask()
+        assert None not in second
+        assert not set(first) & set(second)
+        for each in second:
+            await answer(desk, each, approved=False)
+        assert await ask() == [None, None]
 
 
 async def inbox(desk: PlanningDesk) -> list[dict[str, Any]]:

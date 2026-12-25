@@ -32,7 +32,7 @@ class Rules(BaseModel):
 
 
 class Asked(BaseModel):
-    """The card that waits for a tap. Null: it is so already, or this very change was answered before."""
+    """The card that waits for a tap. Null: it is so already, or the user said no to this very change."""
 
     decision_id: UUID | None
 

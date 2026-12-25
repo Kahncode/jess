@@ -103,7 +103,7 @@ SETTINGS = register_kind(SettingsKind())
 
 
 async def propose_settings(session: AsyncSession, wanted: SettingsWanted) -> DecisionView | None:
-    """Ask for this change. None when there is nothing to ask: it is so already, or you answered it."""
+    """Ask for this change. None when there is nothing to ask: it is so already, or you said no."""
     now = (await read_settings(session)).model_dump(mode="json")
     to = wanted.model_dump(mode="json", include=wanted.model_fields_set)
     to = {name: value for name, value in sorted(to.items()) if now[name] != value}

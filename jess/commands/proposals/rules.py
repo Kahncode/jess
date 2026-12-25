@@ -13,7 +13,16 @@ from jess.commands.decisions.views import DecisionView
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.proposals.asking import ChangedSinceAskedError, propose
 from jess.commands.scheduling.kinds import Parameters, Strength, words
-from jess.commands.scheduling.rules import AddRule, ChangeRule, NewRule, OtherKindError, RemoveRule, RuleView, get_rule
+from jess.commands.scheduling.rules import (
+    AddRule,
+    ChangeRule,
+    NewRule,
+    OtherKindError,
+    RemoveRule,
+    RuleView,
+    get_rule,
+    list_rules,
+)
 from jess.commands.scheduling.scope import Scope, ScopeView, named
 
 _STRENGTHS = {
@@ -115,11 +124,19 @@ RULE = register_kind(RuleKind())
 
 
 async def propose_new_rule(session: AsyncSession, new: NewRule) -> DecisionView | None:
+    """Ask for this rule. None when there is nothing to ask: there is one just like it, or you said no."""
     scope, _ = await named(session, new.applies_to)
+    if any(_same(rule, new) for rule in await list_rules(session)):
+        return None
     # Its id is its content's: the same rule asked for twice is one matter
     digest = hashlib.sha256(new.model_dump_json().encode()).digest()
     to = RuleView(id=UUID(bytes=digest[:16]), parameters=new.parameters, strength=new.strength, applies_to=scope)
     return await propose(session, RULE, ApprovedRule(was=None, to=to), str(to.id))
+
+
+def _same(rule: RuleView, new: NewRule) -> bool:
+    applies_to = Scope(**rule.applies_to.model_dump(exclude={"name"}))
+    return (rule.parameters, rule.strength, applies_to) == (new.parameters, new.strength, new.applies_to)
 
 
 async def propose_rule_change(session: AsyncSession, change: RuleChange) -> DecisionView | None:

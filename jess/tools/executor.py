@@ -3,12 +3,13 @@ Running one tool call (tech §1.4): the second check, which refuses anything out
 
 Every call is recorded in `tool_calls`, before it runs and once it ended, and in the run's events. What its answer holds
 of yours is in `run_sources` before the model gets it. A call that is refused or fails is an answer too: the model reads
-why, and goes on. Only a stopped run ends: `RunStoppedError`.
+why, and goes on. Only a stopped run ends: `RunStoppedError`, or its job cancelled under it.
 """
 
+import asyncio
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -23,7 +24,7 @@ from jess.db.fencing import RunStoppedError
 from jess.db.pause import JessIsUpdatingError
 from jess.db.run_models import ToolCall
 from jess.db.user import require_user
-from jess.tools.loaded import Loaded, loaded_in, record_sources
+from jess.tools.loaded import Loaded, loaded_in, loaded_in_refusal, record_sources
 from jess.tools.registry import TOOLS, Call, Result
 
 _NAME_LENGTH, _SAID_LENGTH = 100, 500
@@ -56,7 +57,8 @@ async def call_tool(
     call_id = await _started(held, name, arguments)
     try:
         ended = await _run(held, name, arguments, clock)
-    except RunStoppedError:
+    except RunStoppedError, asyncio.CancelledError:
+        # Stop cancels the run's job too
         await _record_end(held, call_id, name, _Ended("refused", "run_stopped", {}))
         raise
     except Exception as error:
@@ -87,7 +89,8 @@ async def _run(held: HeldRun, name: str, arguments: dict[str, Any], clock: Calla
     try:
         return _done(await tool.function(Call(held, tool.commands, clock), given))
     except CommandError as error:
-        return _stopped("refused", error.code, str(error), **error.details())
+        refused = _stopped("refused", error.code, str(error), **error.details())
+        return replace(refused, loaded=loaded_in_refusal(error))
     except JessIsUpdatingError as error:
         return _stopped("refused", "updating", str(error))
 
@@ -110,6 +113,11 @@ async def _started(held: HeldRun, name: str, arguments: dict[str, Any]) -> UUID:
 
 
 async def _record_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) -> None:
+    """In a task of its own, so that a cancel of the run's job doesn't cut the record short."""
+    await asyncio.shield(asyncio.create_task(_write_end(held, call_id, name, ended)))
+
+
+async def _write_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) -> None:
     column = "result" if ended.status == "done" else "refusal"
     values = {"status": ended.status, column: ended.said, "finished_at": func.clock_timestamp()}
     async with held.record.transaction() as session:

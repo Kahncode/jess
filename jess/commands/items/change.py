@@ -83,7 +83,7 @@ class ChangeItem(Command[ItemView], ItemChanges):
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         item = await get_item(session, self.item_id)
         if item.status == Status.DROPPED:
-            raise ItemDroppedError(item.title)
+            raise ItemDroppedError(item)
         fields = ("title", "preset", "status", *FACETS)
         values = {name: getattr(self, name) for name in fields if name in self.model_fields_set}
         changed = [name for name, value in values.items() if value != getattr(item, name)]

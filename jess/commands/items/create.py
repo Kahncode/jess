@@ -122,7 +122,7 @@ class CreateItem(Command[ItemView], NewItem):
         if self.parent_id is not None:
             parent = await get_item(session, self.parent_id)
             if parent.status == Status.DROPPED:
-                raise ItemDroppedError(parent.title)
+                raise ItemDroppedError(parent)
             if self.space_id not in {None, parent.space_id}:
                 raise NotParentsSpaceError
             return parent.space_id

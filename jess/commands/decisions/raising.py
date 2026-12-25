@@ -6,7 +6,8 @@ Raising a card, at most once per matter (features §9).
 - No card for the matter: a new one.
 - An open card: kept as it is while nothing material changed; otherwise it takes the new payload, as a new version,
   so an answer to the old one is refused.
-- A closed card (answered, dismissed or expired): not raised again until something material changed.
+- A closed card (answered, dismissed or expired): not raised again until something material changed. Only a change you
+  said yes to may be asked again (`again_after_yes`), when it is no longer so.
 """
 
 import hashlib
@@ -80,16 +81,23 @@ async def _latest(session: AsyncSession, matter_key: str) -> Decision | None:
     return (await session.execute(statement)).scalar_one_or_none()
 
 
+def _approved(card: Decision) -> bool:
+    return card.state == DecisionState.ANSWERED and (card.answer or {}).get("approved") is True
+
+
 def _values(card: _Card) -> dict[str, Any]:
     names = ("kind", "template", "payload", "action", "material", "item_id", "decide_by", "expires_at", "about")
     return {name: getattr(card, name) for name in names}
 
 
-async def raise_card(session: AsyncSession, card: _Card, *, again: bool = False) -> Done[DecisionView | None]:
+async def raise_card(
+    session: AsyncSession, card: _Card, *, again: bool = False, again_after_yes: bool = False
+) -> Done[DecisionView | None]:
     now = await database_now(session)
     latest = await _latest(session, card.matter_key)
     if latest is not None and is_due(latest, now):
         await expire(session, latest, now)
+    again = again or (again_after_yes and latest is not None and _approved(latest))
     if latest is not None and latest.material == card.material and not again:
         # Raised already with this material state: open, it stays as it is; closed, it stays closed
         view = card_view(latest, now) if latest.state == DecisionState.OPEN else None
@@ -181,6 +189,8 @@ class RaiseApproval(Command[DecisionView | None]):
     item_id: UUID | None = None
     decide_by: AwareDatetime | None = None
     expires_at: AwareDatetime
+    # Also when you said yes to this very action before. Only for one that is known not to be so any more
+    again_after_yes: bool = False
 
     async def apply(self, session: AsyncSession) -> Done[DecisionView | None]:
         kind = get_kind(self.kind)
@@ -199,7 +209,7 @@ class RaiseApproval(Command[DecisionView | None]):
             self.decide_by,
             self.expires_at,
         )
-        return await raise_card(session, card)
+        return await raise_card(session, card, again_after_yes=self.again_after_yes)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -216,6 +226,7 @@ def approval(  # noqa: PLR0913 - the card's fields
     expires_at: datetime,
     item_id: UUID | None = None,
     decide_by: datetime | None = None,
+    again_after_yes: bool = False,
 ) -> RaiseApproval:
     """The command that raises an approval for this exact action."""
     return RaiseApproval(
@@ -225,4 +236,5 @@ def approval(  # noqa: PLR0913 - the card's fields
         item_id=item_id,
         decide_by=decide_by,
         expires_at=expires_at,
+        again_after_yes=again_after_yes,
     )

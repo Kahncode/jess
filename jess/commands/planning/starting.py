@@ -117,7 +117,7 @@ async def allow_exception(session: AsyncSession, item_id: UUID, rule_id: UUID, s
     """Place the task at the time shown, against this one rule. The run says so when it is no longer free."""
     item = await get_item(session, item_id)
     if item.status == Status.DROPPED:
-        raise ItemDroppedError(item.title)
+        raise ItemDroppedError(item)
     query = select(SchedulingRule.strength).where(SchedulingRule.id == rule_id)
     if (strength := (await session.execute(query)).scalar_one_or_none()) is None:
         raise NoSuchRuleError

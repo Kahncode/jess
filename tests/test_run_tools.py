@@ -1,13 +1,17 @@
 """A turn of an agent's run: its writes undone as one, its calls and what it loaded recorded (tech §1.4, §1.5, §2.1)."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from jess.commands.items.body import SaveBody
 from jess.commands.items.create import CreateItem
+from jess.commands.items.lifecycle import Drop
 from jess.commands.runs.leases import HeldRun, finish
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.database import Database
@@ -15,6 +19,7 @@ from jess.db.models import Item
 from jess.db.time_models import Run
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
+from jess.tools.registry import TOOLS, Call, Result
 from tests.agent_run import agent_run, rows
 from tests.planning_desk import PlanningDesk, at, planning_desk
 
@@ -113,3 +118,53 @@ async def test_what_someone_else_wrote_taints_the_run_and_what_it_makes(desk: Pl
     tainted = {each.id: each.tainted for each in await desk.desk.rows(Item)}
     assert (tainted[uuid.UUID(first["id"])], tainted[uuid.UUID(second["id"])]) == (False, True)
     assert [run.tainted for run in await desk.desk.rows(Run) if run.id == held.id] == [True]
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "code"),
+    [
+        ("items_write_notes", {"body": "Mine", "base_revision_id": None}, "body_changed"),
+        ("items_change", {"title": "Mine"}, "dropped"),
+    ],
+)
+async def test_a_refusal_that_quotes_an_item_is_a_source_too(
+    desk: PlanningDesk, tool: str, arguments: dict[str, Any], code: str
+) -> None:
+    await desk.task("Outline")
+    made = await desk.run(CreateItem(title="From an email", space_id=desk.space, tainted=True))
+    if code == "body_changed":
+        await desk.run(SaveBody(item_id=made.id, body="Their words", base_revision_id=None))
+    else:
+        await desk.run(Drop(item_id=made.id))
+
+    async with agent_run(desk.work, desk.client) as held:
+        refused = await call_tool(held, tool, {"item_id": str(made.id), **arguments})
+        after = await use(desk, held, "items_create", title="After", space_id=str(desk.space))
+
+    assert (refused.status, refused.content["error"]) == ("refused", code)
+    sources = await rows(desk.work, "run_sources", held.id)
+    assert (made.id, True) in {(each["item_id"], each["untrusted"]) for each in sources}
+    assert after["tainted"]
+
+
+async def test_a_call_cut_by_the_end_of_its_job_is_recorded(
+    desk: PlanningDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = asyncio.Event()
+
+    async def endless(call: Call, wanted: Any) -> Result:  # noqa: ANN401, ARG001
+        started.set()
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    monkeypatch.setitem(TOOLS, "items_search", replace(TOOLS["items_search"], function=endless))
+    async with agent_run(desk.work, desk.client) as held:
+        calling = asyncio.create_task(call_tool(held, "items_search", {}))
+        await asyncio.wait_for(started.wait(), 10)
+        calling.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(calling, 10)
+
+    (call,) = await rows(desk.work, "tool_calls", held.id)
+    assert (call["status"], call["refusal"]) == ("refused", "run_stopped")
+    assert call["finished_at"] is not None

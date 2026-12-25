@@ -15,8 +15,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.views import CalendarEventView
-from jess.commands.items.common import ItemFields
+from jess.commands.items.common import ItemFields, QuotesItemError
 from jess.commands.items.read import ItemRef
+from jess.commands.layer import CommandError
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
 from jess.db.item_models import Item
@@ -47,6 +48,11 @@ def loaded_in(content: BaseModel) -> Loaded:
             found.items.update(_ids(getattr(model, name)))
         found.untrusted |= getattr(model, "untrusted", False) is True
     return found
+
+
+def loaded_in_refusal(error: CommandError) -> Loaded | None:
+    """A refusal is an answer too: one that quotes an item gives the run its words."""
+    return Loaded(items={error.item_id}) if isinstance(error, QuotesItemError) else None
 
 
 def _models(value: object) -> Iterator[BaseModel]:

@@ -149,18 +149,26 @@ class ItemNotFoundError(NotFoundError):
         super().__init__("No such item")
 
 
-class ItemDroppedError(CommandError):
+class QuotesItemError(CommandError):
+    """A refusal that holds words of an item, its title or its notes: a run that gets it has read that item."""
+
+    def __init__(self, item: Item, message: str) -> None:
+        super().__init__(message)
+        self.item_id = item.id
+
+
+class ItemDroppedError(QuotesItemError):
     code = "dropped"
 
-    def __init__(self, title: str) -> None:
-        super().__init__(f'"{title}" is dropped: bring it back first')
+    def __init__(self, item: Item) -> None:
+        super().__init__(item, f"{quoted(item.title)} is dropped: bring it back first")
 
 
-class ItemClosedError(CommandError):
+class ItemClosedError(QuotesItemError):
     code = "closed"
 
-    def __init__(self, title: str) -> None:
-        super().__init__(f'"{title}" is done or dropped')
+    def __init__(self, item: Item) -> None:
+        super().__init__(item, f"{quoted(item.title)} is done or dropped")
 
 
 def view(item: Item) -> ItemView:
