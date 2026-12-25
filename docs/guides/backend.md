@@ -153,7 +153,7 @@ Every route under `/api` is behind `jess.api.guard.ApiGuard`, with nothing to ad
 
 ## Live updates
 
-The app keeps one stream open, `GET /api/events` (tech §1.16): every change set writes an event in its own transaction, through a database trigger, so a change from a route, a job or an undo reaches every open app with nothing to add to the command or the job. `captures`, which commands don't write, has a trigger of its own. The event names the tables the change set wrote; the app refetches what reads them. A stream replays what a client missed from its `Last-Event-ID`, and says `reset` when it can't. The [as-built backend](../as-built/backend.md#live-updates) has the details.
+The app keeps one stream open, `GET /api/events` (tech §1.16): every change set writes an event in its own transaction, through a database trigger, so a change from a route, a job or an undo reaches every open app with nothing to add to the command or the job. `captures`, which change sets don't record, has a trigger of its own. The event names the tables the change set wrote; the app refetches what reads them. A stream replays what a client missed from its `Last-Event-ID`, and says `reset` when it can't. The [as-built backend](../as-built/backend.md#live-updates) has the details.
 
 ## Migrations
 
