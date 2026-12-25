@@ -126,7 +126,7 @@ async def test_an_expired_approval_counts_as_no_before_and_after_the_job_marks_i
 
     refused = await api.post(f"/api/decisions/{card.id}/answer", json=yes, headers=write_headers())
 
-    no = {"template": "approve", "approved": False}
+    no = {"template": "approve", "approved": False, "dont_ask_again": None, "reason": None}
     assert (refused.status_code, refused.json()["reason"], refused.json()["current"]["answer"]) == (409, "expired", no)
     await run_worker(settings, wait=False, install_signal_handlers=False)
     marked = (await api.get(f"/api/decisions/{card.id}")).json()

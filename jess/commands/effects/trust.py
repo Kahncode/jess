@@ -179,7 +179,8 @@ class SetTrustRule(Command[TrustRuleView]):
         from jess.commands.effects.examples import example_effect  # noqa: PLC0415 - examples use the commands
 
         effect = await example_effect(session)
-        return cls(connection=OWN, action=effect.action, space_id=effect.space_id, level=Level.TELL)
+        rule = {"connection": OWN, "action": effect.action, "space_id": effect.space_id}
+        return cls.model_validate(rule | {"recipient": "marta@example.com", "level": Level.TELL})
 
 
 class RemoveTrustRule(Command[None]):
@@ -198,5 +199,6 @@ class RemoveTrustRule(Command[None]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
-        rule = await execute(session, await SetTrustRule.example(session), actor=Actor.YOU)
+        for_one = (await SetTrustRule.example(session)).model_copy(update={"recipient": "anna@example.com"})
+        rule = await execute(session, for_one, actor=Actor.YOU)
         return cls(rule_id=rule.value.id)

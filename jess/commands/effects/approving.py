@@ -178,7 +178,7 @@ class EffectKind(ApprovalKind):
         )
 
     def approved(self, action: Command[Any], card: DecisionView, answer: ApproveAnswer) -> Command[Any]:
-        return action.model_copy(update={"decision_id": card.id, "dont_ask_again": answer.dont_ask_again})
+        return action.model_copy(update={"decision_id": card.id, "dont_ask_again": bool(answer.dont_ask_again)})
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         declined = isinstance(answer, ApproveAnswer) and not answer.approved and answer.reason is None

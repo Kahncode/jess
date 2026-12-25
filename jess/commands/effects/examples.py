@@ -4,6 +4,7 @@ import uuid
 from typing import Any, ClassVar
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.templates import Fact
@@ -11,6 +12,7 @@ from jess.commands.decisions.views import DecisionView
 from jess.commands.effects.actions import OWN, Declared, Doing, Effect, TargetState, register_effect
 from jess.commands.layer import Actor, execute
 from jess.commands.spaces import CreateSpace
+from jess.db.models import Space
 from shared.sign_in_contract import Provider
 
 
@@ -39,10 +41,11 @@ class ExampleEffect(Effect):
 
 async def example_effect(session: AsyncSession) -> ExampleEffect:
     register_effect(ExampleEffect)
-    # A space and a target of its own, so that each example is a matter of its own
-    number = uuid.uuid7()
-    space = await execute(session, CreateSpace(name=f"Street {number}"), actor=Actor.YOU)
-    return ExampleEffect(space_id=space.value.id, at=f"neighbour {number}")
+    space_id = (await session.execute(select(Space.id).order_by(Space.id).limit(1))).scalar_one_or_none()
+    if space_id is None:
+        space_id = (await execute(session, CreateSpace(name="Street"), actor=Actor.YOU)).value.id
+    # A target of its own, so that each example is a matter of its own
+    return ExampleEffect(space_id=space_id, at=f"neighbour {uuid.uuid7()}")
 
 
 async def example_card(session: AsyncSession) -> DecisionView:

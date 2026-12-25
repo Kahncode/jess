@@ -79,3 +79,22 @@ async def test_what_you_allowed_in_a_space_goes_with_it(api: AsyncClient, desk: 
         await execute(session, CreateSpace(name="Home"), actor=Actor.YOU)
         await execute(session, RemoveSpace(space_id=desk.space_id), actor=Actor.YOU)
         assert (await session.execute(text("SELECT count(*) FROM trust_rules"))).scalar_one() == 0
+
+
+async def test_activity_says_why_each_was_allowed(api: AsyncClient, desk: EffectDesk) -> None:
+    body = {"connection": "jess", "action": "tests.move", "space_id": str(desk.space_id), "level": "silent"}
+    rule = (await api.put("/api/trust/rules", json=body, headers=write_headers())).json()["value"]
+    async with desk.run() as held:
+        await desk.want(held, desk.move())
+
+    entry = (await api.get("/api/activity")).json()["entries"][0]
+
+    said = {key: entry["effect"][key] for key in ("title", "state", "allowed_by", "rule_id", "level")}
+    assert said == {
+        "title": "Move dentist to Thursday",
+        "state": "done",
+        "allowed_by": "rule",
+        "rule_id": rule["id"],
+        "level": "silent",
+    }
+    assert entry["undo"] == "not_undoable"

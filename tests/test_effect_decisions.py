@@ -16,16 +16,9 @@ RULES: tuple[Rule, ...] = ("none", "ask", "tell", "silent", "tell marta")
 
 
 def claim(*recipients: str, **more: bool) -> Claim:
-    values = {"undoable": True, "tainted": False, "answers_you": False, "reaches_others": bool(recipients)} | more
-    return Claim(
-        action="tests.move",
-        space=SPACE,
-        target="dentist",
-        version="1",
-        digest="0" * 64,
-        recipients=recipients,
-        **values,
-    )
+    said = {"undoable": True, "tainted": False, "answers_you": False, "reaches_others": bool(recipients)} | more
+    what = {"action": "tests.move", "space": SPACE, "target": "dentist", "version": "1", "digest": "0" * 64}
+    return Claim.model_validate(what | {"recipients": recipients} | said)
 
 
 def rule(level: Level, recipient: str | None = None, space: UUID = SPACE, action: str = "tests.move") -> TrustRule:

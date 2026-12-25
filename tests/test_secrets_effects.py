@@ -33,11 +33,12 @@ class Bench:
         self.client, self.secret_id, self.reached = client, secret_id, reached
         self.grant_id = str(uuid7())
 
-    async def send(self, *, in_run: bool = True, connection: str = "openrouter", **claim: Any) -> int:  # noqa: ANN401
+    async def send(self, **claim: Any) -> int:  # noqa: ANN401
+        in_run = claim.pop("in_run", True)
         run = {"run": str(UUID(int=3)), "token": 1, "expires_at": "2999-01-01T00:00:00Z"}
         request = {
             "user": str(USER),
-            "connection": connection,
+            "connection": "openrouter",
             "secret_id": str(self.secret_id),
             "run": run if in_run else None,
             "effect": CLAIM | claim,

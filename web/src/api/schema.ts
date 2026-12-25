@@ -2972,6 +2972,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Actions */
+        get: operations["get_actions_api_trust_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trust/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Rule
+         * @description Add the rule, or change the level of the one there is for this action, space and recipient.
+         */
+        put: operations["set_rule_api_trust_rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trust/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Rule
+         * @description Jess asks again for what it allowed.
+         */
+        delete: operations["remove_rule_api_trust_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/updates": {
         parameters: {
             query?: never;
@@ -3233,6 +3290,16 @@ export interface components {
          * @enum {string}
          */
         Action: "go_back" | "undo";
+        /** ActionView */
+        ActionView: {
+            /** Action */
+            action: string;
+            ceiling: components["schemas"]["shared__effect_contract__Level"];
+            /** Does */
+            does: string;
+            /** Rules */
+            rules: components["schemas"]["TrustRuleView"][];
+        };
         /** ActivityPage */
         ActivityPage: {
             /** Entries */
@@ -3308,6 +3375,10 @@ export interface components {
         ApproveAnswer: {
             /** Approved */
             approved: boolean;
+            /** Dont Ask Again */
+            dont_ask_again?: boolean | null;
+            /** Reason */
+            reason?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -3331,6 +3402,8 @@ export interface components {
              * @enum {string}
              */
             template: "approve";
+            /** Tick */
+            tick?: string | null;
             /** Title */
             title: string;
             /** Warning */
@@ -4201,6 +4274,18 @@ export interface components {
             yes_label: string;
         };
         /**
+         * ConnectionActions
+         * @description What Jess can do through one connection; `jess`: what goes through none.
+         */
+        ConnectionActions: {
+            /** Actions */
+            actions: components["schemas"]["ActionView"][];
+            /** Connection */
+            connection: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * ConnectionBeside
          * @description The account a card is about: one that can't be read any more, or whose sign-in ends soon.
          */
@@ -4624,6 +4709,42 @@ export interface components {
          * @enum {string}
          */
         DoneKind: "finite" | "ongoing";
+        /**
+         * EffectEntry
+         * @description What Jess did outside, and why it was allowed (features §9).
+         */
+        EffectEntry: {
+            /**
+             * Allowed By
+             * @enum {string}
+             */
+            allowed_by: "message" | "rule" | "approval";
+            /** Decision Id */
+            decision_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "ask" | "tell" | "silent";
+            /** Message Id */
+            message_id: string | null;
+            /** Problem */
+            problem: string | null;
+            /** Rule Id */
+            rule_id: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "running" | "done" | "failed" | "uncertain" | "asked_again";
+            /** Title */
+            title: string;
+        };
         /** EndReason */
         EndReason: {
             /** Code */
@@ -4648,6 +4769,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            effect?: components["schemas"]["EffectEntry"] | null;
             /** Failure */
             failure: string | null;
             /**
@@ -5608,9 +5730,10 @@ export interface components {
         };
         /**
          * Level
+         * @description The trust ladder (features §9). Stored: never rename one.
          * @enum {string}
          */
-        Level: "ok" | "near" | "reached";
+        "Level-Input": "ask" | "tell" | "silent";
         /**
          * LimitDayRule
          * @description At most so long a day, or so many tasks, in the whole day or between two times, such as the evening.
@@ -5637,7 +5760,7 @@ export interface components {
         LimitView: {
             /** Amount */
             amount: number;
-            level: components["schemas"]["Level"];
+            level: components["schemas"]["jess__commands__costs__limits__Level"];
             /** Name */
             name: string;
             target: components["schemas"]["Target"];
@@ -5849,7 +5972,7 @@ export interface components {
          * @description The month against the limit for everything.
          */
         Meter: {
-            level: components["schemas"]["Level"];
+            level: components["schemas"]["jess__commands__costs__limits__Level"];
             /** Limit */
             limit: number;
             /**
@@ -7310,6 +7433,24 @@ export interface components {
             target: components["schemas"]["Target"];
         };
         /**
+         * SetTrustRule
+         * @description Allow an action of a connection in a space, for everyone or one recipient, or have it always ask.
+         */
+        SetTrustRule: {
+            /** Action */
+            action: string;
+            /** Connection */
+            connection: string;
+            level: components["schemas"]["Level-Input"];
+            /** Recipient */
+            recipient?: string | null;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+        };
+        /**
          * SettingsView
          * @description Every setting, with its default while the user never changed it. Off and asking are the safe positions.
          */
@@ -7766,6 +7907,22 @@ export interface components {
             minutes: number | null;
             mode: components["schemas"]["TravelMode"];
             why: components["schemas"]["WhyUnknown"] | null;
+        };
+        /** TrustRuleView */
+        TrustRuleView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            level: components["schemas"]["shared__effect_contract__Level"];
+            /** Recipient */
+            recipient: string | null;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
         };
         /** TypedPlace */
         TypedPlace: {
@@ -8340,6 +8497,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["TriedConnection"];
         };
+        /** Written[TrustRuleView] */
+        Written_TrustRuleView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["TrustRuleView"];
+        };
         /** Written[UUID] */
         Written_UUID_: {
             /** Change Set Id */
@@ -8461,6 +8626,11 @@ export interface components {
          */
         jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted";
         /**
+         * Level
+         * @enum {string}
+         */
+        jess__commands__costs__limits__Level: "ok" | "near" | "reached";
+        /**
          * Role
          * @enum {string}
          */
@@ -8490,6 +8660,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * Level
+         * @description The trust ladder (features §9). Stored: never rename one.
+         * @enum {string}
+         */
+        shared__effect_contract__Level: "ask" | "tell" | "silent";
         /**
          * Kind
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
@@ -15609,6 +15785,118 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_actions_api_trust_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionActions"][];
+                };
+            };
+        };
+    };
+    set_rule_api_trust_rules_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTrustRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_TrustRuleView_"];
+                };
+            };
+            /** @description No such action, space or rule */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `above_ceiling`, beyond what this action may ever be allowed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_rule_api_trust_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such action, space or rule */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `above_ceiling`, beyond what this action may ever be allowed */
             409: {
                 headers: {
                     [name: string]: unknown;

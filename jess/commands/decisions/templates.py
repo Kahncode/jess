@@ -139,7 +139,7 @@ class ApproveAnswer(_Data):
     template: Literal[Template.APPROVE] = Template.APPROVE
     approved: bool
     # With a yes, on a card that offers it (`tick`)
-    dont_ask_again: bool = False
+    dont_ask_again: bool | None = None
     # With a no: what to do instead. It is then a new instruction, not a final no (D16)
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)] | None = None
 
