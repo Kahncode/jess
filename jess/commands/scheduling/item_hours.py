@@ -1,7 +1,8 @@
 """
-When an item can happen, set from its page in one go: its windows, its days and its weekly maximum (features §7).
+When an item can happen, set from its page in one go (features §7).
 
-They are written as rules on the item, `hours` and `limit_week`, so they are in the list of your rules like any other.
+Its windows, days and weekly maximum are written as rules on the item, `hours` and `limit_week`, so they are in the list of your rules like
+any other. The opening hours are those of its place when it has one, so of every item there, and else its own.
 """
 
 from typing import Self
@@ -11,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.items.common import Preset
+from jess.commands.items.common import Preset, get_item
 from jess.commands.items.create import example_item
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.scheduling.kinds import (
@@ -24,10 +25,19 @@ from jess.commands.scheduling.kinds import (
     WeekMinutes,
     WindowIds,
 )
+from jess.commands.scheduling.opening import NewOpening, Reached
 from jess.commands.scheduling.rules import NewRule, RuleView, delete_rule, insert_rule, list_rules, update_rule
 from jess.commands.scheduling.scope import Scope, named
 from jess.commands.scheduling.windows import AddWindow
+from jess.db.models import Item
 from jess.db.scheduling_models import SchedulingRule
+
+
+class TheirOpening(BaseModel):
+    """The opening hours to set. None: they can be reached at any time."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    opening: NewOpening | None = None
 
 
 class ItemHours(BaseModel):
@@ -38,7 +48,21 @@ class ItemHours(BaseModel):
     days: Days | None = None
     # At most so long a week, with everything under it
     week_minutes: WeekMinutes | None = None
-    strength: Strength = Strength.WHEN_POSSIBLE
+    # Of its hours and its weekly maximum. None: each rule there is keeps its own, and a new one is when possible
+    strength: Strength | None = None
+    # Of its place, or its own without one. None: as they are
+    theirs: TheirOpening | None = None
+
+
+async def _save_theirs(session: AsyncSession, item: Item, opening: NewOpening | None) -> None:
+    own = Reached(item_id=item.id)
+    place = Reached(place_id=item.place_id) if item.place_id else None
+    if opening is not None:
+        await (place or own).save_opening(session, opening)
+    elif place:
+        await place.delete_opening(session)
+    if place or opening is None:
+        await own.delete_opening(session)
 
 
 class SetItemHours(Command[list[RuleView]]):
@@ -57,17 +81,22 @@ class SetItemHours(Command[list[RuleView]]):
             Kind.HOURS: HoursRule(windows=given.windows, days=given.days) if given.windows or given.days else None,
             Kind.LIMIT_WEEK: LimitWeekRule(minutes=given.week_minutes) if given.week_minutes else None,
         }
-        query = select(SchedulingRule.kind, SchedulingRule.id).where(on.matches(), SchedulingRule.kind.in_(wanted))
-        there = dict((await session.execute(query)).all())
+        query = select(SchedulingRule.kind, SchedulingRule.id, SchedulingRule.strength).where(
+            on.matches(), SchedulingRule.kind.in_(wanted)
+        )
+        there = {kind: (rule_id, Strength(own)) for kind, rule_id, own in await session.execute(query)}
         for kind, parameters in wanted.items():
-            rule_id = there.get(kind)
+            rule_id, own = there.get(kind, (None, Strength.WHEN_POSSIBLE))
+            strength = given.strength or own
             if parameters is None:
                 if rule_id is not None:
                     await delete_rule(session, rule_id)
             elif rule_id is None:
-                await insert_rule(session, NewRule(parameters=parameters, strength=given.strength, applies_to=on))
+                await insert_rule(session, NewRule(parameters=parameters, strength=strength, applies_to=on))
             else:
-                await update_rule(session, rule_id, parameters, given.strength)
+                await update_rule(session, rule_id, parameters, strength)
+        if given.theirs is not None:
+            await _save_theirs(session, await get_item(session, self.item_id), given.theirs.opening)
         rules = [
             rule
             for rule in await list_rules(session)
@@ -85,5 +114,12 @@ class SetItemHours(Command[list[RuleView]]):
         ]
         before = cls(item_id=project.id, hours=ItemHours(windows=(windows[0],)))
         await execute(session, before, actor=Actor.YOU)
-        hours = ItemHours(windows=(windows[1],), days=(1, 2, 3), week_minutes=16 * 60, strength=Strength.ASK_FIRST)
+        opening = NewOpening.model_validate({"time_zone": "Europe/London", "hours": week})
+        hours = ItemHours(
+            windows=(windows[1],),
+            days=(1, 2, 3),
+            week_minutes=16 * 60,
+            strength=Strength.ASK_FIRST,
+            theirs=TheirOpening(opening=opening),
+        )
         return cls(item_id=project.id, hours=hours)

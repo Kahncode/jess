@@ -85,6 +85,7 @@
 .p-facts dd { margin: 0; overflow-wrap: anywhere; }
 .p-pane .p-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
 .p-field { display: grid; gap: 4px; }
+.btn.p-value { white-space: normal; height: auto; min-height: var(--control-small); padding-block: 5px; line-height: 20px; text-align: left; }
 .p-field.short { max-width: 160px; }
 .p-field select, .p-field textarea { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); min-height: var(--control); padding: 0 8px; }
 .p-field textarea, .p-notes-edit { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; min-height: 200px; resize: vertical; width: 100%; }
@@ -179,6 +180,7 @@
 /* On a phone: the list, or the page, one at a time */
 @media (max-width: 760px) {
   .p-split, .p-full { display: block; height: auto; }
+  .btn.p-value { min-height: 44px; }
   .p-split > *, .p-full > * { border: 0; }
   .p-scroller { padding: 0; overflow: visible; }
   .p-full > * + * { margin-top: 24px; }

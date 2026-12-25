@@ -177,7 +177,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Goal:** "plan my week" produces a collision-free plan on the Jess calendar that respects the user's real rules, with undo.
 **Depends on:** M4.
 **Scope:**
-- Windows: named weekly ranges with exceptions; inheritance space → project → mode → item; per-project caps; reachability windows on places and modes (people in M9); the "when it can happen" line on each item [features §7; tech §3.6].
+- Windows: named weekly ranges with exceptions; inheritance space → project → mode → item; per-project caps; reachability windows on places, modes and items with no place (people in M9); the "when it can happen" line on each item [features §7; tech §3.6].
 - Rule vocabulary (built-in types with parameters) and rule strength (hard, firm, soft; yours soft by default) [tech §3.6]. Custom rules come in M12.
 - **Solver** (OR-Tools CP-SAT): objective order (hard → due dates at risk, then weekly objectives, then priority and urgency from slack → firm/soft → stability), rebalance before drop, drops only with your yes, firm-rule breaks as decision cards, 5-minute snap, ~5 s limit, reasons per block, unplaced items with reasons [tech §3.6; features §7].
 - Solver tests: Hypothesis properties, regression weeks taken from the Hermes analysis, summer-time cases [tech §1.17].

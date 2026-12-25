@@ -7,15 +7,9 @@ import { useState } from "react";
 import { Segmented } from "@/components/segmented";
 import { windowsQuery } from "@/routes/windows/data";
 import { useFormat } from "@/shell/format";
-import type { Rule, Rules, Strength } from "./data";
+import type { Rule, Rules } from "./data";
 import { RuleForm } from "./form";
-import { capital, subjectOf, wordsOf } from "./words";
-
-const STRENGTHS: { id: Strength; label: string }[] = [
-  { id: "always", label: "Always" },
-  { id: "ask_first", label: "Ask me first" },
-  { id: "when_possible", label: "When possible" },
-];
+import { capital, STRENGTHS, subjectOf, wordsOf } from "./words";
 
 /** What it applies to, then what it says: a project's opens its page. */
 function Name({ rule, says }: { rule: Rule; says: string }) {

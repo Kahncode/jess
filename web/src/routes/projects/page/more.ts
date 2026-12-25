@@ -1,5 +1,5 @@
 // The More menu of a page (plan-item-1-more.js) and what it opens under the page's buttons: waiting on someone,
-// repeating and reminding, the place, the labels, moving, moving one time, and the question before finishing a project with open
+// repeating and reminding, the place, when it can happen, the labels, moving, moving one time, and the question before finishing a project with open
 // tasks.
 
 import { useState } from "react";
@@ -12,7 +12,8 @@ import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { type ItemWrites, useItemWrites } from "../writes";
 
-export type Panel = "wait" | "repeat" | "remind" | "labels" | "move" | "move-one" | "place" | null;
+export type Panel =
+  "wait" | "repeat" | "remind" | "labels" | "move" | "move-one" | "place" | "can-happen" | null;
 
 const FAILED = "That didn't go through. Try again.";
 
@@ -103,12 +104,16 @@ function lifeEntries(
   return { head, tail };
 }
 
+/** What Jess says when it can happen for: a task or a project. */
+export const hasHours = ({ preset }: Pick<Detail, "preset">) =>
+  preset === "task" || preset === "project";
+
 /** Repeating, on a task or a project; reminding and where it happens, on a task. */
 function timeEntries(item: Detail, more: More): (Choice | false)[] {
   const open = OPEN.includes(item.status);
   return [
     open &&
-      (item.preset === "task" || item.preset === "project") &&
+      hasHours(item) &&
       choice("repeat", "Repeat", "repeat", () => {
         more.setPanel("repeat");
       }),
@@ -121,6 +126,11 @@ function timeEntries(item: Detail, more: More): (Choice | false)[] {
       item.preset === "task" &&
       choice("place", item.place ? "Change the place" : "Choose a place", "pin", () => {
         more.setPanel("place");
+      }),
+    open &&
+      hasHours(item) &&
+      choice("can-happen", "When it can happen", "sliders", () => {
+        more.setPanel("can-happen");
       }),
   ];
 }

@@ -41,10 +41,10 @@ class HoursRules:
     items: dict[UUID, RuleView] = field(default_factory=dict)
     modes: dict[Mode, RuleView] = field(default_factory=dict)
 
-    def levels(self, item: Placed) -> list[RuleView]:
-        """Those that speak for the item, the nearest first."""
+    def levels(self, item: Placed, *, above: bool = False) -> list[RuleView]:
+        """Those that speak for the item, the nearest first; without its own with `above`."""
         found = [
-            self.items.get(item.id),
+            None if above else self.items.get(item.id),
             self.modes.get(item.mode) if item.mode else None,
             *(self.items.get(above) for above in item.above),
             self.spaces.get(item.space_id),
@@ -52,14 +52,14 @@ class HoursRules:
         ]
         return [rule for rule in found if rule is not None]
 
-    def windows_of(self, item: Placed) -> tuple[RuleView, tuple[UUID, ...]] | None:
-        for rule in self.levels(item):
+    def windows_of(self, item: Placed, *, above: bool = False) -> tuple[RuleView, tuple[UUID, ...]] | None:
+        for rule in self.levels(item, above=above):
             if isinstance(rule.parameters, HoursRule) and rule.parameters.windows:
                 return rule, rule.parameters.windows
         return None
 
-    def days_of(self, item: Placed) -> tuple[RuleView, tuple[int, ...]] | None:
-        for rule in self.levels(item):
+    def days_of(self, item: Placed, *, above: bool = False) -> tuple[RuleView, tuple[int, ...]] | None:
+        for rule in self.levels(item, above=above):
             if isinstance(rule.parameters, HoursRule) and rule.parameters.days is not None:
                 return rule, rule.parameters.days
         return None
