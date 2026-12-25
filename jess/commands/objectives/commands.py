@@ -6,12 +6,14 @@ keeping it is choosing it again, and dismissing it is remembered on its last cho
 """
 
 import uuid
+from collections.abc import Collection
 from datetime import date
 from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import Field
 from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +25,7 @@ from jess.db.models import Item, WeekObjective
 from jess.db.user import require_user
 
 ItemIds = Annotated[tuple[UUID, ...], Field(min_length=1, max_length=200)]
+SuggestedIds = Annotated[tuple[UUID, ...], Field(max_length=200)]
 _EXAMPLE_WEEK = date(2027, 1, 4)
 
 
@@ -45,6 +48,20 @@ async def _choose(session: AsyncSession, item_ids: list[UUID], week: date) -> No
         WeekObjective.item_id.in_(item_ids), same_week(week), WeekObjective.dismissed
     )
     await session.execute(dismissed.values(dismissed=False))
+
+
+async def _dismiss(session: AsyncSession, item_ids: Collection[UUID], week: date) -> int:
+    """Stop suggesting these for the week, on each one's last choice; how many were suggested."""
+    last = (
+        select(WeekObjective.id)
+        .where(WeekObjective.item_id.in_(item_ids))
+        .order_by(WeekObjective.item_id, WeekObjective.week.desc())
+        .ext(distinct_on(WeekObjective.item_id))
+    )
+    # Not when it was chosen for this week or a later one meanwhile, on another device
+    dismissed = update(WeekObjective).where(WeekObjective.id.in_(last), earlier_week(week))
+    found = await session.execute(dismissed.values(dismissed=True).returning(WeekObjective.id))
+    return len(found.all())
 
 
 class ChooseForWeek(Command[None]):
@@ -75,6 +92,34 @@ class ChooseForWeek(Command[None]):
         await execute(session, dismiss, actor=Actor.YOU)
         # One chosen again for the week it was dismissed from, one new
         return cls(item_ids=(kept.id, new.id), week=_EXAMPLE_WEEK)
+
+
+class KeepSuggestions(Command[None]):
+    """
+    Settle a week's suggestions at once: those kept are chosen for it, the others stop being suggested. One undo.
+
+    One to leave that isn't suggested any more, finished or chosen meanwhile on another device, needs nothing.
+    """
+
+    command = "objectives.keep"
+    kept: SuggestedIds
+    left: SuggestedIds
+    # The week they are suggested for
+    week: Week
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        week, left = await in_formats(session, self.week), set(self.left) - set(self.kept)
+        if self.kept:
+            await ChooseForWeek(item_ids=self.kept, week=self.week).apply(session)
+        if left:
+            await _dismiss(session, left, week)
+        return Done(f"Kept {len(set(self.kept))} and left {len(left)} for the week of {week.isoformat()}", None)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        kept, left = await example_item(session, "Write the quote"), await example_item(session, "Call the bank")
+        await execute(session, ChooseForWeek(item_ids=(kept.id, left.id), week=_EXAMPLE_WEEK), actor=Actor.YOU)
+        return cls(kept=(kept.id,), left=(left.id,), week=_EXAMPLE_WEEK + WEEK)
 
 
 class AddObjective(Command[ItemView], NewItem):
@@ -128,12 +173,7 @@ class DismissSuggestion(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         item, week = await get_item(session, self.item_id), await in_formats(session, self.week)
-        choices = select(WeekObjective.id).where(WeekObjective.item_id == item.id)
-        last = (await session.execute(choices.order_by(WeekObjective.week.desc()).limit(1))).scalar_one_or_none()
-        # Not when it was chosen for this week or a later one meanwhile, on another device
-        dismissed = update(WeekObjective).where(WeekObjective.id == last, earlier_week(week))
-        found = await session.execute(dismissed.values(dismissed=True).returning(WeekObjective.id))
-        if found.first() is None:
+        if not await _dismiss(session, [item.id], week):
             raise NotSuggestedError(item.title)
         return Done(f"Stopped suggesting {quoted(item.title)}", None, space_id=item.space_id)
 

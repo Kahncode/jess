@@ -30,6 +30,25 @@ function useNow(): Date {
   return now;
 }
 
+/** The day the address says, today without one, and the week around it. */
+export function useShownWeek(search: WeekSearch) {
+  const format = useFormat();
+  const now = useNow();
+  const today = format.dayKey(now);
+  const day = search.day ?? today;
+  const week = weekOf(day, format.firstDayOfWeek());
+  return {
+    now,
+    today,
+    day,
+    week,
+    first: week[0] ?? day,
+    weekOfToday: weekOf(today, format.firstDayOfWeek())[0] ?? today,
+  };
+}
+
+export type ShownWeek = ReturnType<typeof useShownWeek>;
+
 /** Going to a day, or opening one of its entries: each is a new address. */
 function useMoves(search: WeekSearch, day: string, today: string, phone: boolean) {
   const navigate = useNavigate();
@@ -66,12 +85,9 @@ function useMoves(search: WeekSearch, day: string, today: string, phone: boolean
 export function useWeek(search: WeekSearch) {
   const format = useFormat();
   const phone = usePhone();
-  const now = useNow();
-  const today = format.dayKey(now);
-  const day = search.day ?? today;
-  const week = weekOf(day, format.firstDayOfWeek());
-  const first = week[0] ?? day;
-  const query = useQuery(weekQuery(first));
+  const shown = useShownWeek(search);
+  const { now, today, day, week } = shown;
+  const query = useQuery(weekQuery(shown.first));
   const moves = useMoves(search, day, today, phone);
 
   const days = phone ? [day] : week;
@@ -81,14 +97,10 @@ export function useWeek(search: WeekSearch) {
   // On a computer something is always open; on a phone, only what you open
   const opened = chosen ?? (phone ? undefined : firstToOpen(entries, days, format, now));
   return {
+    ...shown,
     query,
     phone,
-    now,
-    today,
-    day,
     days,
-    week,
-    weekOfToday: weekOf(today, format.firstDayOfWeek())[0] ?? today,
     entries,
     unread,
     opened,
