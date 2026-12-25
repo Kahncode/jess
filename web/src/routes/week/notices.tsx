@@ -11,7 +11,16 @@ import type { WeekState } from "./use-week";
 import { DisplacedNotice } from "./plan/displaced";
 import { readAt, type Unread, whenOf, nameOf } from "./words";
 
-function UnreadNotice({ unread, now, first }: { unread: Unread; now: Date; first: boolean }) {
+/** A calendar that can't be read, why, and Reconnect. */
+export function UnreadNotice({
+  unread,
+  now,
+  first,
+}: {
+  unread: Unread;
+  now: Date;
+  first: boolean;
+}) {
   const format = useFormat();
   const { busy, said, reconnect } = useReconnect(unread);
   const { since, many } = unread;

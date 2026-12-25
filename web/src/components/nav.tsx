@@ -121,7 +121,7 @@ export function PhoneNav({ tabs, current }: { tabs: Tab[]; current: string }) {
 }
 
 /** An empty screen: the logo, simply there, and what it means. */
-export function Empty({ title, line }: { title: string; line?: string }) {
+export function Empty({ title, line }: { title: string; line?: string | undefined }) {
   return (
     <div className="empty">
       <Logo size={190} />

@@ -39,5 +39,6 @@ export async function fetchFresh(): Promise<boolean> {
 export async function sessionEnded(queryClient: QueryClient): Promise<void> {
   queryClient.setQueryData(SESSION_QUERY_KEY, false);
   queryClient.removeQueries({ queryKey: ["inbox"] });
+  queryClient.removeQueries({ queryKey: ["day"] });
   await Promise.all([clearOffline(), forgetTheme()]).catch(() => undefined);
 }

@@ -67,7 +67,7 @@ export async function write<T = unknown>(
 
 interface Journey {
   google: Google;
-  /** Signed in, with the spaces Work and Personal, on the Inbox. */
+  /** Signed in, with the spaces Work and Personal, on Today. */
   jess: Page;
   /** The onboarding's steps you met: a step left out is one a newer release added since. */
   met: string[];
@@ -99,7 +99,7 @@ export const test = base.extend<Journey>({
     await write(page, "PUT", "/api/onboarding/help", { spaces: ["Work", "Personal"], labels: [] });
     await write(page, "POST", "/api/onboarding/finish", { keys: met });
     await page.goto("/");
-    await expect(page).toHaveURL("/inbox");
+    await expect(page).toHaveURL("/today");
     await provide(page);
   },
 });

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MENU_ID } from "@/shell/menu";
 import { renderAt as render } from "@/test/app";
+import { dayView } from "@/test/day";
 import { fakeEventSource, serve } from "@/test/fakes";
 
 const renderAt = (path: string) => render(path).router;
@@ -45,18 +46,21 @@ describe("the app", () => {
     serve({
       "GET /api/session": () => Response.json({ id: "s1" }),
       "GET /api/decisions": () => Response.json({ today: [], this_week: [], no_rush: [] }),
+      "GET /api/days/*": () => Response.json(dayView()),
     });
     const router = renderAt("/");
 
-    expect(await screen.findByRole("heading", { name: "Nothing needs you." })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/inbox");
+    expect(
+      await screen.findByRole("heading", { name: "Nothing planned today" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/today");
     // A closed popover has no name to find it by
     const menu = [...document.querySelectorAll(`#${MENU_ID} a`)].map((link) => link.textContent);
     expect(menu).toEqual(["Automations", "Activity", "Settings"]);
     const tabs = screen.getAllByRole("navigation", { name: "Screens" });
     expect(tabs.map((nav) => [...nav.querySelectorAll("a")].map((a) => a.textContent))).toEqual([
-      ["Inbox", "Week", "Projects"],
-      ["Inbox", "Week", "Projects"],
+      ["Today", "Inbox", "Week", "Projects"],
+      ["Today", "Inbox", "Week", "Projects"],
     ]);
   });
 

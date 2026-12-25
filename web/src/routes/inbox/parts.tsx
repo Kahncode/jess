@@ -4,13 +4,12 @@
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Dot, Warning } from "@/components/surfaces";
-import { plainText } from "@/lib/markdown";
 import type { RefusedBecause } from "@/shell/answers-send";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
-import { GROUPS, isCleanup, isEnded, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
-import { planGist } from "@/routes/inbox/plan-words";
-import { gistOf, iconOf, quiet } from "@/routes/inbox/time-words";
+import { GROUPS, isEnded, type Shown } from "@/routes/inbox/data";
+import { rowIcon, rowNote } from "@/routes/inbox/row-words";
+import { quiet, spokenWhen } from "@/routes/inbox/time-words";
 
 /** Offline, or updating: what is shown, and that answers wait. */
 export function Band({
@@ -22,16 +21,18 @@ export function Band({
   backInS: number | null;
 }) {
   const format = useFormat();
-  if (offlineSince !== null)
+  if (offlineSince !== null) {
+    const today = format.day(offlineSince) === "Today";
+    const from = today ? format.time(offlineSince) : spokenWhen(format, offlineSince);
     return (
       <div className="inbox-band small" role="status">
         <Icon name="history" />
         <span>
-          You&apos;re offline. This is from {format.time(offlineSince)}. Your answers go when
-          you&apos;re back.
+          You&apos;re offline. This is from {from}. Your answers go when you&apos;re back.
         </span>
       </div>
     );
+  }
   if (backInS === null) return null;
   const minutes = Math.max(1, Math.ceil(backInS / 60));
   return (
@@ -45,26 +46,6 @@ export function Band({
   );
 }
 
-function note({ card }: Shown): string {
-  if (isKit(card)) return "Not saved yet";
-  const payload = card.payload;
-  if (payload.template === "approve") {
-    const first = payload.facts[0];
-    return first ? `${first.label} ${first.value}` : "";
-  }
-  return "line" in payload && payload.line ? plainText(payload.line) : "";
-}
-
-function rowIcon({ card, refusal }: Shown) {
-  if (isUpdate(card)) return "install";
-  if (isKit(card)) return "key";
-  if (isCleanup(card)) return "trash";
-  const own = iconOf(card);
-  if (own && !refusal) return own;
-  if (card.payload.template === "approve") return "lock";
-  return refusal ? "warn" : "chat";
-}
-
 function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => void }) {
   const format = useFormat();
   const { card, group } = shown;
@@ -73,7 +54,7 @@ function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => v
       ? format.time(card.decide_by)
       : format.day(card.decide_by)
     : "";
-  const gist = gistOf(card, format) ?? planGist(card, format) ?? note(shown);
+  const gist = rowNote(card, format);
   return (
     <button type="button" className="inbox-row" aria-current={on} onClick={onOpen}>
       <Icon name={rowIcon(shown)} />

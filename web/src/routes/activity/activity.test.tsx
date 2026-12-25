@@ -83,7 +83,8 @@ describe("Activity", () => {
     expect(
       await screen.findByRole("heading", { name: 'Added the space "Work"', level: 2 }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Today")).toBeInTheDocument();
+    // The day's label, not the Today tab
+    expect(screen.getByText("Today", { selector: ".label" })).toBeInTheDocument();
     expect(screen.getByText("Yesterday")).toBeInTheDocument();
     expect(row("Couldn't read the calendar")).toHaveTextContent("Failed");
     expect(asked[0]?.searchParams.getAll("actor")).toEqual(["jess", "system"]);

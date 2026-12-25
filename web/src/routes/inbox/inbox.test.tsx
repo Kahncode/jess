@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
 import { card, fakeJess } from "@/test/fake-jess";
-import { FakeEventSource } from "@/test/fakes";
+import { FakeEventSource, held } from "@/test/fakes";
 import {
   DENTIST,
   FAILURE,
@@ -156,6 +156,30 @@ describe("the Inbox", () => {
     expect(await screen.findByRole("button", { name: /Plan in Lisbon time/ })).toBeInTheDocument();
     expect(screen.queryByText("Which time for the dentist?")).toBeNull();
     expect(screen.getByLabelText("1 waiting")).toBeInTheDocument();
+  });
+
+  it("keeps an answered card away when a read asked for before the answer comes after it", async () => {
+    const { state } = fakeJess([DENTIST, LISBON]);
+    renderAt("/inbox");
+    await screen.findByRole("button", { name: /^Thursday/ });
+    const read = held();
+    state.slowRead = read.until;
+    state.open = [DENTIST, LISBON, RENT];
+    const { calls } = vi.mocked(fetch).mock;
+    const before = calls.length;
+    act(() => {
+      FakeEventSource.latest().emit("changed", { tables: ["decisions"] });
+    });
+    await waitFor(() => {
+      expect(calls.length).toBeGreaterThan(before);
+    });
+
+    tap(/^Thursday/);
+    await screen.findByText("Answered dentist");
+    read.release();
+    // The late read is in, with its new card
+    await screen.findByText("How much is the new rent?");
+    expect(screen.queryByText("Which time for the dentist?")).toBeNull();
   });
 
   it("shows a card's text as text, never as HTML", async () => {

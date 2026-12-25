@@ -56,6 +56,15 @@ export function serve(answers: Record<string, Answer>) {
   return fetch;
 }
 
+/** A promise the test resolves, for an answer that comes when the test says. */
+export function held() {
+  let release: () => void = () => undefined;
+  const until = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { until, release };
+}
+
 /** An EventSource the test drives: `emit` sends a message, `refuse` closes it as a refused stream does. */
 export class FakeEventSource extends EventTarget {
   static readonly CONNECTING = 0;

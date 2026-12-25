@@ -2,23 +2,20 @@
 // now; on a phone, one card at a time. One tap answers and the next card opens, also offline (D47); leaving the screen
 // does nothing. Questions answer with 1 2 3, approvals with y, e and n, so going fast never approves anything.
 
-import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useContext, useRef, useState } from "react";
 
 import { Empty } from "@/components/nav";
 import { useUpdatingBackInS } from "@/lib/updating";
 import { AccountAside } from "@/routes/inbox/account-card";
-import { InboxCard } from "@/routes/inbox/card";
 import { KitAside } from "@/routes/inbox/kit-card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
-import { Band, Keys, List, PhoneTop, Refused } from "@/routes/inbox/parts";
+import { Band, Keys, List, PhoneTop } from "@/routes/inbox/parts";
 import { CleanupAside } from "@/routes/inbox/backup-cards";
 import { PlanAside } from "@/routes/inbox/plan-cards";
 import { TimeAside } from "@/routes/inbox/beside";
+import { ShownCard } from "@/routes/inbox/shown-card";
 import { UpdateAside } from "@/routes/inbox/update-card";
-import { opensSecret } from "@/routes/settings/connections-data";
-import { opensStep, stepAddress } from "@/routes/setup/data";
-import { useAnswers } from "@/shell/answers-context";
+import { type AnswerValue, useAnswerCard } from "@/routes/inbox/use-answer-card";
 import type { ShortcutAction } from "@/shell/keys";
 import { KeysContext, useShortcut } from "@/shell/shortcut-registry";
 import { useUndoSlot } from "@/shell/undo-context";
@@ -27,15 +24,13 @@ import { useUndoSlot } from "@/shell/undo-context";
 // for the question before lands on nothing
 const ARMING_MS = 600;
 
-type AnswerValue = Parameters<ReturnType<typeof useAnswers>["answer"]>[1];
-
 /**
  * The card open, and the one stepping out after its answer, which keeps its place until it has; then the next one opens
  * where it was. A card asking for a yes that opens that way ignores presses for a moment.
  */
-function useFlow(cards: Shown[]) {
-  const answers = useAnswers();
-  const [openId, setOpenId] = useState<string | null>(null);
+function useFlow(cards: Shown[], first: string | undefined) {
+  const answerCard = useAnswerCard("/inbox");
+  const [openId, setOpenId] = useState<string | null>(first ?? null);
   const [leaving, setLeaving] = useState<Shown | null>(null);
   const [place, setPlace] = useState(0);
   const armedAt = useRef(0);
@@ -50,7 +45,7 @@ function useFlow(cards: Shown[]) {
     setLeaving(shown);
     setPlace(cards.indexOf(shown));
     setOpenId(null);
-    answers.answer(shown.card, value, label, () => {
+    answerCard(shown.card, value, label, () => {
       setOpenId(shown.card.id);
     });
   };
@@ -89,13 +84,14 @@ function useAnswerKeys(pane: RefObject<HTMLElement | null>) {
   useShortcut("no", press("no"));
 }
 
-export function InboxScreen() {
+/** `open`: the card the address asks for, such as one Today points to. */
+export function InboxScreen({ open }: { open?: string | undefined }) {
   const { query, cards } = useInbox();
   const online = useOnline();
   const backInS = useUpdatingBackInS();
   const pane = useRef<HTMLDivElement>(null);
   const [showList, setShowList] = useState(false);
-  const flow = useFlow(cards);
+  const flow = useFlow(cards, open);
   useAnswerKeys(pane);
 
   const data = query.data;
@@ -150,40 +146,19 @@ function Foot() {
   );
 }
 
-/** The card open, with why its answer came back, if it did. */
+/** The card open, and what sits beside it. */
 function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown }) {
-  const { forget } = useAnswers();
-  const router = useRouter();
-  const { card, refusal, closed } = shown;
-  const onClose = () => {
-    forget(card.id);
-  };
+  const { card, closed } = shown;
   return (
     <div className="inbox-item" key={`${card.id}:${String(card.version)}`}>
-      <div className="grid content-start gap-4">
-        {refusal && <Refused because={refusal.because} onClose={closed ? onClose : undefined} />}
-        {closed ? (
-          <section className="card">
-            <h3>{card.payload.title}</h3>
-          </section>
-        ) : (
-          <InboxCard
-            card={card}
-            soon={shown.group === "today"}
-            armed={flow.armed}
-            onAnswer={(value, label) => {
-              flow.answer(shown, value, label);
-              // Something new to set up: its step opens, then the Inbox again
-              const step = opensStep(card, value);
-              if (step) void router.navigate({ href: stepAddress(step, "/inbox") });
-              // A secret about to stop working: it opens in Settings, ready for its new value
-              const secret = opensSecret(card, value);
-              if (secret) void router.navigate({ href: secret });
-            }}
-            onDone={flow.done}
-          />
-        )}
-      </div>
+      <ShownCard
+        shown={shown}
+        armed={flow.armed}
+        onAnswer={(value, label) => {
+          flow.answer(shown, value, label);
+        }}
+        onDone={flow.done}
+      />
       {!closed && <UpdateAside card={card} />}
       {!closed && <KitAside card={card} />}
       {!closed && <TimeAside card={card} />}

@@ -114,7 +114,8 @@ dialog.modal:not([open]) { display: none; }
 .check { width: 24px; height: 24px; border: 0; background: none; padding: 0; cursor: pointer; position: relative; border-radius: var(--radius-mark); z-index: 1; }
 .check::before { content: ""; position: absolute; inset: 4px; border: 1.5px solid var(--ink-muted); border-radius: var(--radius-mark); }
 .check::after { content: ""; position: absolute; inset: -10px; }
-.item:hover .check::before { border-color: var(--accent); border-width: 2px; }
+.item:hover .check:enabled::before { border-color: var(--accent); border-width: 2px; }
+.check:disabled { cursor: default; }
 .travel { display: flex; gap: 12px; align-items: center; padding: 6px 10px 6px 36px; border-radius: var(--radius); }
 .hatch { background-image: repeating-linear-gradient( 135deg, color-mix(in oklab, var(--ink-muted) 26%, transparent) 0 1.5px, transparent 1.5px 7px ); }
 .sure { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--ink-muted); }

@@ -6,6 +6,7 @@ import { expect, STEPS, test } from "./journey";
 test.use({ met: STEPS.filter((step) => step !== "backups") });
 
 test("you answer a card, and it stays answered", async ({ jess }, { project }) => {
+  await jess.goto("/inbox");
   const question = "Keep a copy of your backups somewhere safe?";
   if (project.name === "phone") await jess.getByRole("button", { name: "All" }).click();
   await jess.getByRole("button", { name: question }).click();
