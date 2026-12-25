@@ -21,6 +21,7 @@ from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.writes import Noted, WritableCalendar
 from jess.commands.calendars.writing import hold_syncs
 from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.planning.cards import follow_blocks
 from jess.commands.secrets.client import SecretsClient
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import CalendarWrite
@@ -75,6 +76,7 @@ class FollowGoogle(Command[None]):
                 ids = {"id": uuid.uuid7(), "user_id": await require_user(session), "item_id": was.item_id}
                 avoided = insert(AvoidedTime).values(**ids, starts_at=was.starts_at, ends_at=was.ends_at)
                 await session.execute(avoided)
+        await follow_blocks(session)
         deleted = sum(each.deleted for each in self.blocks)
         moved = len(self.blocks) - deleted
         said = [f"{verb} {_blocks(count)}" for verb, count in (("moved", moved), ("deleted", deleted)) if count]

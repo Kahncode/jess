@@ -27,6 +27,6 @@ async def close_open(session: AsyncSession, matters: Collection[str], *, over: b
     return len(rows)
 
 
-async def settle(session: AsyncSession, item_ids: Collection[UUID]) -> None:
+async def settle(session: AsyncSession, item_ids: Collection[UUID], *, over: bool = False) -> None:
     """In a command that settles these tasks elsewhere: their cards close with it, and its undo opens them again."""
-    await close_open(session, [f"{TASK}{each}" for each in item_ids])
+    await close_open(session, [f"{TASK}{each}" for each in item_ids], over=over)

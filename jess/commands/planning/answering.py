@@ -41,6 +41,7 @@ from jess.commands.planning.offer_words import MOVE, moment_words, moved_words, 
 from jess.commands.planning.offers import NoPlace, Offer, WhyOffered, for_conflicts, for_task, still_good
 from jess.commands.planning.placing import place_there
 from jess.commands.planning.result import RefusedError, WayOutKind, WhyRefused
+from jess.commands.planning.settled import close_open
 from jess.commands.planning.taking import changes_from, write_changes
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.planning.writing import AllowedException, WritePlan, changes_of
@@ -68,9 +69,9 @@ class AnswerPlanCard(Command[Answered]):
 
     async def apply(self, session: AsyncSession) -> Done[Answered]:
         row, _ = await open_card(session, self.decision_id, self.version)
-        done = await self.write.apply(session)
-        await session.refresh(row)
+        # First, so that it stays as you answered it: the write closes the open cards about what it moves
         await close(session, row, DecisionState.ANSWERED, ChooseAnswer(option=self.option))
+        done = await self.write.apply(session)
         answered = Answered(card=card_view(row, await database_now(session)), summary=done.summary)
         return Done(done.summary, answered, space_id=await item_space(session, row.item_id))
 
@@ -91,6 +92,9 @@ class TakeWayOut(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         about = await about_of(session, self.decision_id)
         items = {} if about is None else _items_of(about)
+        if about is not None:
+            # First, so that it stays as you answered it: each task settled would take its part out of it
+            await close_open(session, [matter_of(about)])
         for item_id in items:
             if self.way is WayOutKind.DROP:
                 await Drop(item_id=item_id).apply(session)

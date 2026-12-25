@@ -152,13 +152,18 @@ async def test_an_urgent_task_that_needs_room_shows_what_would_move(desk: Planni
     assert await desk.blocks() == before
 
 
-async def test_what_a_replan_puts_after_its_due_date_is_asked_about(desk: PlanningDesk) -> None:
+async def late_numbers(desk: PlanningDesk) -> None:
+    """Due on the 25th, planned on the 26th, with one time left before then that a rule is against."""
     parameters = NoGoRule.model_validate({"starts": "12:00", "ends": "18:00"})
     await desk.run(AddRule(parameters=parameters, strength=Strength.ASK_FIRST))
     desk.busy("Away", at(25, 0), at(26, 0), eventType="outOfOffice")
     await desk.task("Numbers", 60, due=date(2026, 12, 25))
     await desk.replan()
     assert (await desk.blocks())["Numbers"][0] == at(26, 9)
+
+
+async def test_what_a_replan_puts_after_its_due_date_is_asked_about(desk: PlanningDesk) -> None:
+    await late_numbers(desk)
     assert await desk.queued() == 1
     await desk.keep(daily=True)
 
@@ -169,3 +174,95 @@ async def test_what_a_replan_puts_after_its_due_date_is_asked_about(desk: Planni
     assert await desk.blocks() == there
     await desk.replan()
     assert (await desk.blocks(), await desk.cards()) == (there, [])
+
+
+@pytest.mark.parametrize("where", ["week", "google"])
+async def test_moved_before_its_due_date_a_late_task_has_no_card(desk: PlanningDesk, where: str) -> None:
+    await late_numbers(desk)
+    await desk.keep(daily=True)
+    assert len(await desk.cards()) == 1
+    if where == "week":
+        await desk.move("Numbers", at(24, 15), at(24, 16))
+    else:
+        event = (await desk.block("Numbers")).google_event_id
+        assert event is not None
+        desk.move_in_google(event, at(24, 15), at(24, 16))
+        await desk.sync()
+    assert (await desk.blocks())["Numbers"] == (at(24, 15), at(24, 16), True)
+    assert await desk.cards() == []
+
+
+async def conflicts_of_pinned(desk: PlanningDesk) -> None:
+    """Two blocks you pinned, each with an appointment on it: one card about both."""
+    for title, hour in (("Outline", 14), ("Quote", 16)):
+        await desk.task(title, 60)
+        await desk.replan()
+        await desk.move(title, at(24, hour), at(24, hour + 1))
+        desk.busy(f"On {title}", at(24, hour), at(24, hour + 1))
+    await desk.keep()
+
+
+async def test_a_pinned_block_on_something_keeps_its_card_through_a_replan(desk: PlanningDesk) -> None:
+    await conflicts_of_pinned(desk)
+    [card] = await desk.cards()
+    assert {each["title"] for each in card["beside"]["moves"]} == {"Outline", "Quote"}
+    await desk.queued()
+
+    await desk.replan()
+
+    # The other times it offers may be taken now, so the check looks again
+    assert await desk.queued() == 1
+    await desk.keep(daily=True)
+    [still] = await desk.cards()
+    assert still["id"] == card["id"]
+    assert {each["title"] for each in still["beside"]["moves"]} == {"Outline", "Quote"}
+
+
+async def test_settled_in_the_week_a_block_leaves_the_card_about_conflicts(desk: PlanningDesk) -> None:
+    await conflicts_of_pinned(desk)
+    [card] = await desk.cards()
+
+    done = await desk.api.write(f"/api/items/{desk.ids['Outline']}/complete", {})
+    assert done.status_code == 200, done.text
+    [left] = await desk.cards()
+    assert (left["id"], [each["title"] for each in left["beside"]["moves"]]) == (card["id"], ["Quote"])
+    assert "Quote" in left["payload"]["title"]
+    # The check has nothing to add: the card is as it would ask
+    await desk.keep(daily=True)
+    assert [(each["id"], each["version"]) for each in await desk.cards()] == [(left["id"], left["version"])]
+
+    away = await desk.move("Quote", at(25, 9), at(25, 10))
+    assert await desk.cards() == []
+    assert (await desk.desk.undo(away)).status_code == 200
+    assert [each["id"] for each in await desk.cards()] == [card["id"]]
+    # Moved away and back by hand, it is on it again
+    await desk.move("Quote", at(25, 9), at(25, 10))
+    await desk.move("Quote", at(24, 16), at(24, 17))
+    await desk.keep(daily=True)
+    assert [[each["title"] for each in one["beside"]["moves"]] for one in await desk.cards()] == [["Quote"]]
+
+
+async def test_a_card_closed_by_another_length_is_asked_again_while_it_does_not_fit(desk: PlanningDesk) -> None:
+    desk.busy("Away", at(25, 0), at(26, 0), eventType="outOfOffice")
+    desk.busy("Course", at(24, 14), at(24, 18))
+    await desk.task("Outline", 120)
+    await desk.replan()
+    await desk.task("Contract", 60, due=date(2026, 12, 24))
+    await desk.keep()
+    [card] = await desk.cards()
+
+    # The second is the length it had: the matter is open all along
+    for minutes in (45, 60):
+        await desk.change("Contract", estimate_min=minutes)
+        assert await desk.cards() == []
+        await desk.keep(daily=True)
+        [card] = await desk.cards()
+        assert card["payload"]["title"] == 'Make room for "Contract"?'
+
+    # Dismissed, another length asks again too
+    await desk.api.write(f"/api/decisions/{card['id']}/dismiss", {"version": card["version"]})
+    await desk.keep(daily=True)
+    assert await desk.cards() == []
+    await desk.change("Contract", estimate_min=30)
+    await desk.keep(daily=True)
+    assert len(await desk.cards()) == 1

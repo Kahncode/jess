@@ -51,6 +51,8 @@ class OfferedMove(_Kept):
     title: str
     was: When | None
     now: When | None
+    # The key of the conflict that `was` has
+    conflict: str | None = None
 
 
 class WhyOffered(StrEnum):
@@ -70,6 +72,8 @@ class Offer(_Kept):
     # The task it is about; None: several
     item_id: UUID | None = None
     due: date | None = None
+    # The length you gave the task
+    minutes: int | None = None
     moves: tuple[OfferedMove, ...] = ()
     # In free time, against none of your rules
     within_rules: bool = False
@@ -77,8 +81,11 @@ class Offer(_Kept):
     stuck: tuple[OfferedMove, ...] = ()
     # The firm rule of yours its times break, this once
     rule_id: UUID | None = None
-    # The conflicts it is about, by their keys
-    conflicts: tuple[str, ...] = ()
+
+    @property
+    def conflicts(self) -> tuple[str, ...]:
+        """Those it is about, by their keys."""
+        return tuple(sorted(each.conflict for each in (*self.moves, *self.stuck) if each.conflict is not None))
 
 
 class FreeDay(_Kept):
@@ -158,12 +165,15 @@ def for_conflicts(gathered: Gathered, conflicts: Sequence[Conflict]) -> Offer | 
         others.append(task_block(each.block))
         if places:
             others[-1] = others[-1].model_copy(update=dict(when(places[0])))
-        (moves if places else stuck).append(moved(gathered, each.block, places[0] if places else None))
+        offered = moved(gathered, each.block, places[0] if places else None)
+        (moves if places else stuck).append(offered.model_copy(update={"conflict": each.key}))
     if not conflicts:
         return None
-    one = conflicts[0].block.item_id if len({each.block.item_id for each in conflicts}) == 1 else None
-    keys = tuple(sorted(each.key for each in conflicts))
-    return Offer(why=WhyOffered.CONFLICT, item_id=one, moves=tuple(moves), stuck=tuple(stuck), conflicts=keys)
+    return Offer(why=WhyOffered.CONFLICT, item_id=one_item((*moves, *stuck)), moves=tuple(moves), stuck=tuple(stuck))
+
+
+def one_item(moves: Sequence[OfferedMove]) -> UUID | None:
+    return moves[0].item_id if len({each.item_id for each in moves}) == 1 else None
 
 
 def still_good(gathered: Gathered, about: Offer | NoPlace) -> bool:
@@ -197,14 +207,17 @@ def for_task(gathered: Gathered, item_id: UUID) -> Offer | NoPlace | None:
     if not is_pressing(gathered, item_id):
         return None
     if changes := make_room(gathered, item_id):
-        due = gathered.wanted[item_id].due
-        return Offer(why=WhyOffered.ROOM, item_id=item_id, due=due, moves=of_changes(gathered, changes))
+        return about_task(gathered, item_id, WhyOffered.ROOM, of_changes(gathered, changes))
     return _against_a_rule(gathered, item_id, others)
 
 
+def about_task(gathered: Gathered, item_id: UUID, why: WhyOffered, moves: tuple[OfferedMove, ...] = ()) -> Offer:
+    wanted = gathered.wanted[item_id]
+    return Offer(why=why, item_id=item_id, due=wanted.due, minutes=wanted.estimate, moves=moves)
+
+
 def _to_place(gathered: Gathered, item_id: UUID, places: Places) -> Offer:
-    due, moves = gathered.wanted[item_id].due, added(gathered, item_id, places)
-    return Offer(why=WhyOffered.PLACE, item_id=item_id, due=due, moves=moves)
+    return about_task(gathered, item_id, WhyOffered.PLACE, added(gathered, item_id, places))
 
 
 def _against_a_rule(gathered: Gathered, item_id: UUID, others: list[TaskBlock]) -> Offer | NoPlace | None:

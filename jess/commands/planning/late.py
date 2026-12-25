@@ -6,7 +6,16 @@ from uuid import UUID
 from jess.commands.planning.beside import Hold, is_free, left_to_plan, place_block, place_task
 from jess.commands.planning.blocks import BlockNow
 from jess.commands.planning.gathering import Gathered, task_block
-from jess.commands.planning.offers import Offer, OfferedMove, WhyOffered, all_blocks, due_soon, lasting, moved
+from jess.commands.planning.offers import (
+    Offer,
+    OfferedMove,
+    WhyOffered,
+    about_task,
+    all_blocks,
+    due_soon,
+    lasting,
+    moved,
+)
 from jess.commands.scheduling import spans
 
 
@@ -20,7 +29,7 @@ def for_late(gathered: Gathered, item_id: UUID) -> Offer | None:
     """The next free time before it for each; or the one rule to break; or that there is no time left."""
     if not (late := late_blocks(gathered, item_id)):
         return None
-    offer = Offer(why=WhyOffered.LATE, item_id=item_id, due=gathered.wanted[item_id].due)
+    offer = about_task(gathered, item_id, WhyOffered.LATE)
     if moves := _in_time(gathered, late):
         return offer.model_copy(update={"moves": moves})
     if found := _with_an_exception(gathered, item_id, late):

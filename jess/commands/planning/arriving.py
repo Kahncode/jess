@@ -30,7 +30,10 @@ from jess.solver.types import Priority
 JOB = "plan.keep_up"
 # After you add a task, so that undoing it, or giving it more details, comes first
 WAIT = timedelta(seconds=15)
-_WAITING = text("SELECT EXISTS (SELECT 1 FROM procrastinate_jobs WHERE task_name = :task AND status = 'todo')")
+_WAITING = text(
+    "SELECT EXISTS (SELECT 1 FROM procrastinate_jobs WHERE task_name = :task AND status = 'todo'"
+    " AND (scheduled_at IS NULL OR scheduled_at <= :by))"
+)
 
 
 async def is_planning(session: AsyncSession) -> bool:
@@ -40,11 +43,14 @@ async def is_planning(session: AsyncSession) -> bool:
 
 
 async def queue(session: AsyncSession, wait: timedelta = timedelta()) -> None:
-    """One job at a time is enough: it looks at everything there is when it runs."""
+    """One job soon is enough: it looks at everything there is when it runs. A check that tries again later isn't one."""
     from jess.commands.planning.keeping import keep_up  # noqa: PLC0415 - it reads what is here
 
-    if await is_planning(session) and not (await session.execute(_WAITING, {"task": JOB})).scalar_one():
-        await defer_at(session, clock.now() + wait, keep_up)
+    if not await is_planning(session):
+        return
+    now = clock.now()
+    if not (await session.execute(_WAITING, {"task": JOB, "by": now + WAIT})).scalar_one():
+        await defer_at(session, now + wait, keep_up)
 
 
 async def note_new(session: AsyncSession, item_id: UUID) -> None:

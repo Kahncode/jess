@@ -103,6 +103,13 @@ class PlanningDesk:
         changed = await self.api.api.patch(path, headers=write_headers(), json=fields)
         assert changed.status_code == 200, changed.text
 
+    async def move(self, title: str, starts_at: datetime, ends_at: datetime) -> UUID:
+        """A block, moved in the Week, so pinned. Its change set."""
+        to = {"starts_at": starts_at.isoformat(), "ends_at": ends_at.isoformat()}
+        moved = await self.api.write(f"/api/blocks/{(await self.block(title)).id}/move", to)
+        assert moved.status_code == 200, moved.text
+        return UUID(moved.json()["change_set_id"])
+
     async def queued(self) -> int:
         """How many jobs that keep the plan up wait, which this takes away."""
         async with self.work.transaction() as session:

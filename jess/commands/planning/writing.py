@@ -96,6 +96,8 @@ class WritePlan(Command[None]):
     exception: AllowedException | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
+        from jess.commands.planning.cards import follow_blocks  # noqa: PLC0415 - what a card offers is written here
+
         await self._check_items(session)
         user_id = await require_user(session)
         for each in self.removed:
@@ -112,7 +114,9 @@ class WritePlan(Command[None]):
             shared = {"user_id": user_id, "kind": "work"}
             rows = [{"id": e.block_id, "item_id": e.item_id} | shared | self._values(e) for e in self.added]
             await session.execute(insert(PlannedBlock), rows)
-        if self.run_id is None or self.exception is not None:
+        beside = self.run_id is None or self.exception is not None
+        await follow_blocks(session, late=beside)
+        if beside:
             # A replan says itself what still doesn't fit (`cards.follow_replan`)
             await settle(session, {each.item_id for each in self.added})
         for item_id, flag in self.at_risk.items():

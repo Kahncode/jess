@@ -188,8 +188,8 @@ class _Planning:
         if self._focus is None:
             unplaced = [from_result(gathered, each, plan.blocks) for each in result.did_not_fit]
             late_ids = {each.task_id for each in plan.blocks if each.late and due_soon(gathered, each.task_id)}
-            await follow_replan(session, [e for e in unplaced if e is not None], late_ids, gathered.week.now)
-            if late_ids:
+            look = await follow_replan(session, [e for e in unplaced if e is not None], late_ids, gathered.week.now)
+            if look:
                 await defer(session, keep_up, daily=True)
             await looked_at(session, [each.id for each in gathered.week.tasks if each.minutes is not None])
 

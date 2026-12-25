@@ -73,7 +73,7 @@ async def _tell_the_plan(session: AsyncSession, item_id: UUID, changed: list[str
     await look_again(session, item_id)
     if {"due", "estimate_min"} & set(changed):
         # What the card asked isn't so any more: the next check says whether it still doesn't fit
-        await settle(session, [item_id])
+        await settle(session, [item_id], over=True)
 
 
 class ChangeItem(Command[ItemView], ItemChanges):

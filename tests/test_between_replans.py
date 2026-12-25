@@ -8,10 +8,12 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.planning.keeping import keep_up
 from jess.commands.planning.moving import MoveBlock
 from jess.commands.series import clock
 from jess.db.database import Database
 from jess.db.models import ChangeSet, PlannedBlock
+from jess.jobs import defer_at
 from jess.settings import JessSettings
 from tests.calendar_copy import NOW
 from tests.fake_calendar import ME
@@ -167,3 +169,15 @@ async def test_nothing_is_placed_or_moved_while_a_calendar_cant_be_read(desk: Pl
     after = await desk.blocks()
     assert after["Outline"][0] != start
     assert "Quote" in after
+
+
+async def test_a_check_that_tries_again_later_holds_nothing_back(desk: PlanningDesk) -> None:
+    await desk.replan()
+    async with desk.work.transaction() as session:
+        await defer_at(session, NOW + 5 * HOUR, keep_up, daily=True, tries=5)
+
+    await desk.task("Quote", 60)
+    await desk.task("Outline", 60)
+
+    # The one that tries again, and one for both tasks
+    assert await desk.queued() == 2
