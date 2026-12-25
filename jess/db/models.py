@@ -1,10 +1,10 @@
 """
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
-Items and their side tables are in `jess.db.item_models`, decision cards in `jess.db.decision_models`, the
-onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models`,
-your windows and scheduling rules in `jess.db.scheduling_models`,
-repeating series in `jess.db.series_models`, conditions and reminders in `jess.db.reminder_models`, updates in
+Change sets are in `jess.db.change_models`, items and their side tables in `jess.db.item_models`, decision cards in `jess.db.decision_models`, the
+onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models`, your windows and scheduling rules in `jess.db.scheduling_models`,
+repeating series in `jess.db.series_models`, conditions and reminders in `jess.db.reminder_models`, runs in
+`jess.db.time_models`, what each did in `jess.db.run_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
 `jess.db.connection_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`.
 Every table of user data has a `user_id`, protected by row-level security (`jess.db.user`). The ones commands write are
@@ -12,7 +12,6 @@ recorded by the command layer's trigger (`jess.commands`); the rest are listed i
 """
 
 from datetime import datetime
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -27,11 +26,9 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     false,
-    func,
     text,
     true,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 # The tables of signing in are in their own module; imported here, so `Base.metadata` holds every table
@@ -40,6 +37,7 @@ from jess.db.backup_models import BackupCleanup, RestoreTest
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import CalendarWrite, JessCalendarRow
+from jess.db.change_models import Change, ChangeSet
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.decision_models import Decision
 from jess.db.event_models import Event
@@ -49,6 +47,7 @@ from jess.db.onboarding_models import Onboarding, OnboardingMark
 from jess.db.place_models import Place
 from jess.db.planning_models import Measure, MeasureReading, PlannedBlock, WeekObjective
 from jess.db.reminder_models import Condition, ConditionState, Reminder
+from jess.db.run_models import RunEvent, RunSource, ToolCall
 from jess.db.scheduling_models import OpeningHours, RuleWindow, SchedulingRule, TimeRange, TravelRulesRow, Window
 from jess.db.secret_models import SecretRow, SecretUse
 from jess.db.series_models import Occurrence, Series
@@ -95,6 +94,8 @@ __all__ = [
     "Routine",
     "RuleWindow",
     "Run",
+    "RunEvent",
+    "RunSource",
     "SchedulingRule",
     "SecretRow",
     "SecretUse",
@@ -104,6 +105,7 @@ __all__ = [
     "SignInSession",
     "Space",
     "TimeRange",
+    "ToolCall",
     "TravelRulesRow",
     "UpdateOffer",
     "UpdatePause",
@@ -247,54 +249,3 @@ class IdempotencyKey(Base):
     content_type: Mapped[str | None] = mapped_column(Text)
     body: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = created_at_column()
-
-
-class ChangeSet(Base):
-    """
-    One command's changes, or one failure, as Activity shows it (tech §2.1, §2.7).
-
-    `space_id` is a plain tag: a removed space keeps its history. An undo names the change set it undid in `undoes`,
-    unique, so a change set is undone at most once.
-    """
-
-    __tablename__ = "change_sets"
-    __table_args__ = (
-        CheckConstraint("actor IN ('you', 'jess', 'system')", name="actor"),
-        CheckConstraint("length(summary) BETWEEN 1 AND 500", name="summary"),
-        Index("ix_change_sets_user_id_id", "user_id", "id"),
-    )
-
-    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = user_id_column()
-    created_at: Mapped[datetime] = created_at_column()
-    actor: Mapped[str] = mapped_column(Text)
-    command: Mapped[str | None] = mapped_column(Text)
-    summary: Mapped[str] = mapped_column(Text)
-    space_id: Mapped[UUID | None] = mapped_column(Uuid)
-    undoes: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("change_sets.id"), unique=True)
-    failure: Mapped[str | None] = mapped_column(Text)
-
-
-class Change(Base):
-    """
-    One row's values before and after a change set, written by the command layer's trigger.
-
-    `before` is null for a row the change set added, `after` for one it removed; for a changed row, both hold only the
-    columns that changed. The change set row is written after its changes, so the key is checked at commit.
-    """
-
-    __tablename__ = "changes"
-    __table_args__ = (
-        UniqueConstraint("change_set_id", "table_name", "row_id"),
-        CheckConstraint("before IS NOT NULL OR after IS NOT NULL", name="values"),
-    )
-
-    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=func.uuidv7())
-    change_set_id: Mapped[UUID] = mapped_column(
-        Uuid, ForeignKey("change_sets.id", deferrable=True, initially="DEFERRED")
-    )
-    user_id: Mapped[UUID] = user_id_column()
-    table_name: Mapped[str] = mapped_column(Text)
-    row_id: Mapped[UUID] = mapped_column(Uuid)
-    before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    after: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

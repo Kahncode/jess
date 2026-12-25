@@ -1,0 +1,204 @@
+"""
+The lease of a model's or an agent's run (tech §1.5): taken when it starts, renewed while it works, given up at its end.
+
+- `open_run` records a run, not started yet: `queue_run` (`jess.commands.runs.agents`) queues its job, or a chat's turn
+  starts it at once.
+- `hold` takes the lease, renews it beside the work, and gives a `HeldRun`: the transactions and the calls to `secrets`
+  that carry its token. When a renewal finds the run stopped, what it still does is refused.
+- `finish` records how it ended.
+
+A run whose process is gone stops renewing: its lease expires, and the worker's loop marks it interrupted.
+"""
+
+import asyncio
+import contextlib
+import uuid
+from collections.abc import AsyncIterator, Iterable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
+from decimal import Decimal
+from enum import StrEnum
+from typing import Literal
+from uuid import UUID
+
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.runs.events import add_event
+from jess.commands.runs.policy import signature
+from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.secrets.client import SecretsClient
+from jess.db.fencing import Fence, RunStoppedError
+from jess.db.time_models import OUTPUT_LENGTH, Run
+from jess.db.user import require_user
+from jess.jobs import Work
+from shared.core.logging import get_logger
+from shared.secrets_contract import RunLease
+
+# How long a run may be silent before what it does is refused, and how often it says it is there
+LEASE = timedelta(minutes=2)
+RENEW_EVERY = timedelta(seconds=30)
+
+
+class RunKind(StrEnum):
+    """Stored: never rename one."""
+
+    SCRIPT = "script"
+    # One call of a model, with no tools
+    MODEL = "model"
+    AGENT = "agent"
+
+
+@dataclass(frozen=True)
+class NewRun:
+    kind: Literal[RunKind.MODEL, RunKind.AGENT]
+    trigger: Literal["wake", "test_fire", "chat", "background", "run"]
+    # The tools it may use, by name (`jess.tools.grants`): none for a model call
+    grants: Iterable[str] = ()
+    routine: str | None = None
+    wake_id: UUID | None = None
+    # The run that starts it, whose change set it writes to
+    parent_run_id: UUID | None = None
+    item_id: UUID | None = None
+
+
+async def open_run(
+    session: AsyncSession, new: NewRun, *, run_id: UUID | None = None, job_id: int | None = None
+) -> UUID:
+    """Record a run that is about to start, or whose job is queued."""
+    run_id, change_set_id = run_id or uuid.uuid7(), None
+    if new.parent_run_id is not None:
+        query = select(Run.change_set_id).where(Run.id == new.parent_run_id)
+        change_set_id = (await session.execute(query)).scalar_one_or_none()
+    values = {
+        "id": run_id,
+        "user_id": await require_user(session),
+        "kind": new.kind,
+        "trigger": new.trigger,
+        "routine": new.routine,
+        "wake_id": new.wake_id,
+        "parent_run_id": new.parent_run_id,
+        "item_id": new.item_id,
+        "change_set_id": change_set_id or uuid.uuid7(),
+        "grants": sorted(new.grants) if new.kind is RunKind.AGENT else [],
+        "job_id": job_id,
+        "status": "running",
+    }
+    await session.execute(insert(Run).values(**values))
+    return run_id
+
+
+@dataclass
+class HeldRun:
+    """A run at work. Everything it does goes through `work` and `client`, which carry its lease."""
+
+    id: UUID
+    kind: RunKind
+    grants: frozenset[str]
+    item_id: UUID | None
+    fence: Fence
+    expires_at: datetime
+    _outside: Work
+    _client: SecretsClient
+
+    def work(self, commands: frozenset[str] = frozenset()) -> Work:
+        """Its transactions, for these commands alone: none unless they are named."""
+        return replace(self._outside, fence=replace(self.fence, commands=commands))
+
+    @property
+    def record(self) -> Work:
+        """What Jess notes about the run, also once it was stopped: never what the run itself writes."""
+        return self._outside
+
+    @property
+    def client(self) -> SecretsClient:
+        return self._client.for_run(self.lease)
+
+    def lease(self) -> RunLease:
+        return RunLease(run=self.id, token=self.fence.token, expires_at=self.expires_at)
+
+
+async def _take(outside: Work, client: SecretsClient, run_id: UUID) -> HeldRun:
+    """Only once: a run that was started already, or stopped before it was, is refused."""
+    taken = (
+        update(Run)
+        .where(Run.id == run_id, Run.status == "running", Run.kind != RunKind.SCRIPT, Run.lease_expires_at.is_(None))
+        .values(lease_expires_at=func.clock_timestamp() + LEASE, fence_token=Run.fence_token + 1)
+        .returning(Run)
+    )
+    async with outside.transaction() as session:
+        if (run := (await session.execute(taken)).scalar_one_or_none()) is None:
+            raise RunStoppedError
+        await add_event(session, run_id, "status", {"status": "running"})
+    assert run.lease_expires_at is not None  # noqa: S101 - just written
+    fence = Fence(run.id, run.fence_token, run.change_set_id, frozenset())
+    grants = frozenset(run.grants)
+    return HeldRun(run.id, RunKind(run.kind), grants, run.item_id, fence, run.lease_expires_at, outside, client)
+
+
+async def renew(held: HeldRun) -> None:
+    """Raise `RunStoppedError` once it was stopped, or expired: an expired lease never comes back."""
+    current = update(Run).where(
+        Run.id == held.id,
+        Run.status == "running",
+        Run.fence_token == held.fence.token,
+        Run.lease_expires_at > func.clock_timestamp(),
+    )
+    renewed = current.values(lease_expires_at=func.clock_timestamp() + LEASE).returning(Run.lease_expires_at)
+    async with held.record.transaction() as session:
+        expires_at = (await session.execute(renewed)).scalar_one_or_none()
+    if expires_at is None:
+        raise RunStoppedError
+    held.expires_at = expires_at
+
+
+async def _keep(held: HeldRun, every: timedelta) -> None:
+    while True:
+        await asyncio.sleep(every.total_seconds())
+        try:
+            await renew(held)
+        except RunStoppedError:
+            return
+        except Exception as error:  # noqa: BLE001 - the lease outlasts a few failed tries, and expires past them
+            get_logger().warning("A run's lease could not be renewed", run=str(held.id), error=repr(error))
+
+
+@asynccontextmanager
+async def hold(outside: Work, client: SecretsClient, run_id: UUID) -> AsyncIterator[HeldRun]:
+    """Take the run's lease and keep it for the block. Raises `RunStoppedError` when it isn't there to take."""
+    held = await _take(outside, client, run_id)
+    keeper = asyncio.create_task(_keep(held, RENEW_EVERY))
+    try:
+        yield held
+    finally:
+        keeper.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await keeper
+
+
+async def finish(held: HeldRun, outcome: Outcome) -> None:
+    """Record how the run ended, once. Raises `RunStoppedError` when it was stopped, or expired, before."""
+    failed = outcome.result is RunResult.FAILED
+    ended = (
+        update(Run)
+        .where(Run.id == held.id, Run.status == "running", Run.fence_token == held.fence.token)
+        .where(Run.lease_expires_at > func.clock_timestamp())
+        .values(
+            status="finished",
+            result=outcome.result.value,
+            output=outcome.output[:OUTPUT_LENGTH],
+            signature=signature(outcome.output) if failed else None,
+            finished_at=func.now(),
+        )
+        .returning(Run.id)
+    )
+    async with held.record.transaction() as session:
+        if (await session.execute(ended)).first() is None:
+            raise RunStoppedError
+        await add_event(session, held.id, "status", {"status": "finished", "result": outcome.result.value})
+
+
+async def add_cost(session: AsyncSession, run_id: UUID, dollars: Decimal) -> None:
+    """What a call cost, also one that ended after the run was stopped: it is billed all the same."""
+    await session.execute(update(Run).where(Run.id == run_id).values(cost=Run.cost + dollars))

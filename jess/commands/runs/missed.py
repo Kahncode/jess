@@ -63,7 +63,11 @@ class RunMissed(Command[int]):
 
     async def apply(self, session: AsyncSession) -> Done[int]:
         statement = select(Run.routine).where(Run.decision_id == self.decision_id).group_by(Run.routine)
-        ran = [name for name in sorted((await session.execute(statement)).scalars()) if await run_now(session, name)]
+        ran = [
+            name
+            for name in sorted(filter(None, (await session.execute(statement)).scalars()))
+            if await run_now(session, name)
+        ]
         names = [label(name, capital=False) for name in ran]
         said = " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
         return Done(f"Running {said}" if ran else "Nothing missed is on any more", len(ran))
@@ -106,7 +110,7 @@ class MissedCard(DecisionKind):
         things = [
             MissedThing(name=label(routine), due_at=late_for)
             for routine, late_for in await session.execute(statement)
-            if late_for is not None
+            if routine is not None and late_for is not None
         ]
         late = (
             select(Decision.decide_by)
@@ -170,7 +174,7 @@ async def record_missed(session: AsyncSession, missed: list[Missed]) -> UUID:
     if card is not None:
         statement = select(Run.id, Run.routine, Run.late_for).where(Run.decision_id == card.id)
         rows = (await session.execute(statement)).all()
-        earlier = [(run_id, routine, late_for) for run_id, routine, late_for in rows if late_for is not None]
+        earlier = [(run_id, routine, late_for) for run_id, routine, late_for in rows if routine and late_for]
     new = [(uuid.uuid7(), thing.routine, thing.late_for) for thing in missed]
     every = earlier + new
     expires_at = await _expiry(session, {routine for _, routine, _ in every}, now)

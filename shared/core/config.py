@@ -48,7 +48,8 @@ class DatabaseSettings(Section):
 
     url: NonEmptySecret | None = None
     owner_url: NonEmptySecret | None = None
-    pool_size: int = Field(default=5, ge=1)
+    # Above the worker's jobs at once, as one that writes in a calendar takes a second connection
+    pool_size: int = Field(default=15, ge=1)
 
     def app_url(self) -> SecretStr:
         """The app account's URL, which the API and the worker can't start without."""

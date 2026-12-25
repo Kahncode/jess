@@ -71,6 +71,16 @@ async def start_replan(session: AsyncSession) -> PlanRunView:
     return await _start(session, PlanRunKind.REPLAN)
 
 
+async def replan_in_run(session: AsyncSession, run_id: UUID) -> UUID:
+    """A replan that an agent run carries out itself, with no job: it writes in the run's lease and change set."""
+    await end_interrupted(session)
+    if await running(session) is not None:
+        raise PlanningNowError
+    plan_id = uuid.uuid7()
+    await new_run(session, plan_id, PlanRunKind.REPLAN, asked_by_run_id=run_id)
+    return plan_id
+
+
 async def preview_plan(session: AsyncSession, now: datetime) -> PlanRunView:
     """The first plan, to show: nothing of it is written. The one under way, if there is one."""
     if await jess_calendar(session) is None:

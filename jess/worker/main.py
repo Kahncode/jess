@@ -13,7 +13,7 @@ from procrastinate import PsycopgConnector
 from jess.commands.runs.starting import Restart
 from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database, libpq_url
-from jess.jobs.queue import DATABASE_CONTEXT_KEY, job_app
+from jess.jobs.queue import DATABASE_CONTEXT_KEY, job_app, job_manager
 from jess.settings import JessSettings
 from jess.worker.calendars import watch_calendars
 from jess.worker.first_backup import turn_on_backups
@@ -42,6 +42,7 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
         min_size=1,
         max_size=worker.concurrency + _PROCRASTINATE_CONNECTIONS,
     )
+    job_manager.agent_runs_at_once = worker.agent_runs_at_once
     restart = Restart.of(worker, up_since=utc_now())
     tick = asyncio.create_task(tick_forever(database, worker.tick_interval_seconds, worker.heartbeat_path))
     background = [tick]

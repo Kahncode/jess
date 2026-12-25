@@ -7,6 +7,9 @@ savepoint, with the change set named in the transaction's `jess.change_set_id`: 
 change set is named. Then the change set itself is written, with its actor, summary and space. A command that raises
 leaves nothing: its savepoint rolls back.
 
+In a transaction of a model's or an agent's run (`jess.db.fencing`), a command is refused once the run's token isn't
+current, or when it isn't one the run may use, and every command of the run writes to one change set, undone together.
+
 Each command declares an `example`, which sets up what it needs and returns one to run: a test runs every registered
 command, undoes it and compares the database with the start.
 """
@@ -20,10 +23,12 @@ from typing import Any, ClassVar, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, insert, select, text
+from sqlalchemy import Text, case, func, literal, literal_column, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.db.fencing import check_fence, fence_of
 from jess.db.models import Change, ChangeSet
 from jess.db.user import require_user
 
@@ -71,6 +76,16 @@ class RuleBrokenError(CommandError):
 
     def details(self) -> dict[str, Any]:
         return {"rule": self.rule}
+
+
+class NotForRunsError(CommandError):
+    """A run asked for a command that isn't among its own: it changes something only you may."""
+
+    status = 403
+    code = "not_for_runs"
+
+    def __init__(self, command: str | None) -> None:
+        super().__init__(f"A run can't do this by itself: {command or 'a write with no command'}")
 
 
 # The database's own keys that hold a rule, by name: the rule the API names
@@ -140,6 +155,8 @@ class ChangeSetRow:
     undoes: UUID | None = None
     failure: str | None = None
     id: UUID = field(default_factory=uuid.uuid7)
+    # A run's turn: the change set may be there already, and says more from now on
+    of_turn: bool = False
     # Set by `recording` once the block ran: False when the block changed nothing, so no change set was written
     recorded: bool = False
 
@@ -184,6 +201,7 @@ async def recording(session: AsyncSession, row: ChangeSetRow) -> AsyncIterator[C
     All in a savepoint: if the block raises, nothing stays, the change set's name included.
     """
     user_id = await require_user(session)
+    await _enter_run(session, row)
     current = (
         await session.execute(text("SELECT current_setting(:name, true)"), {"name": CHANGE_SET_SETTING})
     ).scalar()
@@ -191,29 +209,54 @@ async def recording(session: AsyncSession, row: ChangeSetRow) -> AsyncIterator[C
         msg = "A command runs inside another: each command is its own change set"
         raise RuntimeError(msg)
     async with session.begin_nested():
+        before = await _written(session, row.id)
         await _name_change_set(session, row.id, row.actor)
         yield row
         await _name_change_set(session, None, None)
-        count = select(func.count()).select_from(Change).where(Change.change_set_id == row.id)
-        if (await session.execute(count)).scalar_one():
+        if await _written(session, row.id) != before:
             await _write_change_set(session, user_id, row)
             row.recorded = True
         await check_rules(session)
 
 
+async def _enter_run(session: AsyncSession, row: ChangeSetRow) -> None:
+    """In a run's transaction: refuse what the run may not do, and write to the change set of its turn."""
+    if (fence := fence_of(session)) is None:
+        return
+    await check_fence(session)
+    if fence.commands is not None and (row.command not in fence.commands or row.undoes is not None):
+        raise NotForRunsError(row.command)
+    if fence.change_set_id is not None:
+        row.id, row.of_turn = fence.change_set_id, True
+
+
+async def _written(session: AsyncSession, change_set_id: UUID) -> list[str]:
+    """What the change set holds, each change with the write that left it: a write of the same row leaves another."""
+    mark = Change.id.cast(Text) + literal(":") + literal_column("xmin").cast(Text)
+    query = select(mark).where(Change.change_set_id == change_set_id).order_by(Change.id)
+    return list((await session.execute(query)).scalars())
+
+
 async def _write_change_set(session: AsyncSession, user_id: UUID, row: ChangeSetRow) -> None:
-    await session.execute(
-        insert(ChangeSet).values(
-            id=row.id,
-            user_id=user_id,
-            actor=row.actor.value,
-            command=row.command,
-            summary=row.summary[:SUMMARY_MAX_LENGTH],
-            space_id=row.space_id,
-            undoes=row.undoes,
-            failure=row.failure,
-        )
+    new = insert(ChangeSet).values(
+        id=row.id,
+        user_id=user_id,
+        actor=row.actor.value,
+        command=row.command,
+        summary=row.summary[:SUMMARY_MAX_LENGTH],
+        space_id=row.space_id,
+        undoes=row.undoes,
+        failure=row.failure,
     )
+    if not row.of_turn:
+        await session.execute(new)
+        return
+    # It says all the turn did, once each
+    said = func.strpos(ChangeSet.summary, new.excluded.summary) > 0
+    summary = case((said, ChangeSet.summary), else_=ChangeSet.summary + "; " + new.excluded.summary)
+    same_space = ChangeSet.space_id == new.excluded.space_id
+    values = {"summary": func.left(summary, SUMMARY_MAX_LENGTH), "space_id": case((same_space, ChangeSet.space_id))}
+    await session.execute(new.on_conflict_do_update(index_elements=[ChangeSet.id], set_=values))
 
 
 async def execute[T](session: AsyncSession, command: Command[T], *, actor: Actor) -> Executed[T]:

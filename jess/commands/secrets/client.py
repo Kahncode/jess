@@ -5,8 +5,10 @@ A value only passes through `save`, from the page to `secrets`: it is never pars
 """
 
 import asyncio
+import copy
+from collections.abc import Callable
 from http import HTTPStatus
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Self
 from uuid import UUID
 
 import httpx2
@@ -30,6 +32,7 @@ from jess.commands.secrets.refusals import (
     VaultNotBackedUpError,
     WrongCodeError,
 )
+from jess.db.fencing import RunStoppedError
 from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.calendar_contract import UseCalendar
@@ -37,6 +40,7 @@ from shared.core.logging import forward_request_id
 from shared.heartbeat_contract import Heartbeat, HeartbeatTest, HeartbeatView
 from shared.maps_contract import MapsKeyTest
 from shared.secrets_contract import (
+    RUN_REVOKED,
     VALUE_MEDIA_TYPE,
     BucketTest,
     BucketView,
@@ -52,6 +56,8 @@ from shared.secrets_contract import (
     OpenReplacement,
     OpenSetup,
     RecoveryKit,
+    RevokeRun,
+    RunLease,
     Saved,
     SecretDetails,
     SecretEvent,
@@ -96,12 +102,32 @@ class SecretsClient:
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         self._token_file = settings.token_file
+        self._lease: Callable[[], RunLease] | None = None
         self._client = httpx2.AsyncClient(
             base_url=str(settings.url or ""),
             trust_env=False,
             transport=transport,
             event_hooks={"request": [forward_request_id]},
         )
+
+    def for_run(self, lease: Callable[[], RunLease]) -> Self:
+        """The same client for a run: each request it has sent names the run's lease as it is then, which `secrets` checks."""
+        mine = copy.copy(self)
+        mine._lease = lease  # noqa: SLF001 - a copy of this one
+        return mine
+
+    def outside_run(self) -> Self:
+        mine = copy.copy(self)
+        mine._lease = None  # noqa: SLF001
+        return mine
+
+    @property
+    def in_run(self) -> bool:
+        return self._lease is not None
+
+    async def revoke_run(self, run: RevokeRun) -> None:
+        """Have `secrets` refuse whatever this run still asks for with this token, or an older one."""
+        await self._call("POST", "/runs/revoke", body=run.model_dump_json())
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -130,7 +156,13 @@ class SecretsClient:
         return _HELD.validate_json(await self._call("GET", f"/secrets?user={user}"))
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
-        """Send a request with a secret, through the broker (tech §1.5). The service's answer, whatever its status."""
+        """
+        Send a request with a secret, through the broker (tech §1.5). The service's answer, whatever its status.
+
+        Raises `RunStoppedError` when it is for a run that was stopped or whose lease expired.
+        """
+        if self._lease is not None:
+            request = request.model_copy(update={"run": self._lease()})
         return ForwardResponse.model_validate_json(
             await self._call("POST", "/forward", body=request.model_dump_json(), wait=_FORWARD_SECONDS)
         )
@@ -262,6 +294,8 @@ class SecretsClient:
         if code == SignInFailedError.code:
             failed = response.json()
             raise SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
+        if code == RUN_REVOKED:
+            raise RunStoppedError
         raise self._ERRORS.get(code, SecretsUnavailableError)
 
     def _token(self) -> str:

@@ -66,6 +66,7 @@ from shared.secrets_contract import (
     OpenReplacement,
     OpenSetup,
     RecoveryKit,
+    RevokeRun,
     Saved,
     SecretEvent,
 )
@@ -284,6 +285,11 @@ def _add_broker(app: FastAPI, broker: Broker) -> None:
     async def forward(body: ForwardRequest) -> ForwardResponse:
         """The service's answer, whatever its status; a refusal has a code of its own."""
         return await broker.forward(body)
+
+    @app.post("/runs/revoke", status_code=status.HTTP_204_NO_CONTENT)
+    async def revoke(body: RevokeRun) -> None:
+        """The run was stopped: whatever it still asks for with this token is refused."""
+        await broker.revoke(body)
 
     @app.post("/jess-calendar", status_code=status.HTTP_204_NO_CONTENT)
     async def use_calendar(body: UseCalendar) -> None:

@@ -13,6 +13,7 @@ from jess_secrets.errors import (
     NotBackedUpError,
     RefusedAddressError,
     RefusedHeaderError,
+    RunRevokedError,
     SecretHeldError,
     SecretNotFoundError,
     TooRecentError,
@@ -26,6 +27,7 @@ from jess_secrets.google.oauth import SignInError
 from jess_secrets.heartbeat import HeartbeatRefusedError
 from jess_secrets.kit import WrongCodeError
 from jess_secrets.passkeys import PasskeyRefusedError
+from shared.secrets_contract import RUN_REVOKED
 
 # The status and the `error` code of each refusal
 _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
@@ -39,6 +41,7 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     WrongConnectionError: (status.HTTP_403_FORBIDDEN, "wrong_connection"),
     RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
     RefusedHeaderError: (status.HTTP_403_FORBIDDEN, "header_not_allowed"),
+    RunRevokedError: (status.HTTP_409_CONFLICT, RUN_REVOKED),
     NoAnswerError: (status.HTTP_502_BAD_GATEWAY, "no_answer"),
     NotBackedUpError: (status.HTTP_503_SERVICE_UNAVAILABLE, "not_backed_up"),
     NoPasskeyError: (status.HTTP_409_CONFLICT, "no_confirming_passkey"),

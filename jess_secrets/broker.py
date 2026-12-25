@@ -9,7 +9,7 @@ repeats it.
 A Google connection's secret is its sign-in, which never leaves for a request: an access token made from it does
 (`jess_secrets.google.access`), and only on a read its allowlist holds (`jess_secrets.google.allowlist`) or a write its
 rules let through (`jess_secrets.google.writes`). The Maps key goes as it is, on the requests listed for it alone
-(`jess_secrets.google.maps`). What the other connections' requests do (their tool, their effect) is checked from M8 on.
+(`jess_secrets.google.maps`). A request for a run that was stopped, or whose lease expired, isn't sent (`jess_secrets.runs`). What the other connections' requests do (their tool, their effect) is checked from M8 on.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Mapping
@@ -24,10 +24,11 @@ from jess_secrets.google import allowlist, maps
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.jess_calendar import JessCalendars
 from jess_secrets.google.writes import Ask, WriteRules, write_of
+from jess_secrets.runs import RevokedRuns
 from jess_secrets.vault import Vault
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
-from shared.secrets_contract import ForwardRequest, ForwardResponse
+from shared.secrets_contract import ForwardRequest, ForwardResponse, RevokeRun
 
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 _TIMEOUT_SECONDS = 60
@@ -52,6 +53,7 @@ class Broker:
         self._vault = vault
         self._client = client
         self._tokens = tokens
+        self._runs = RevokedRuns(vault.path)
         self._writes = WriteRules(JessCalendars(vault.path))
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
@@ -75,6 +77,9 @@ class Broker:
                 raise _refused(request, host) from None
         _check_header(request)
         return await self._send_with_access(request, url, host, secret.value)
+
+    async def revoke(self, run: RevokeRun) -> None:
+        await run_in_threadpool(self._runs.revoke, run)
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """You said that this is the Jess calendar: let Jess write there, if it could be."""
@@ -118,8 +123,11 @@ class Broker:
     async def _send(self, request: ForwardRequest, url: httpx2.URL, host: str, value: str) -> ForwardResponse:
         headers = _headers(request.headers, request.secret_header)
         headers[request.secret_header] = f"{request.secret_prefix}{value}".encode()
+        # At the last moment, for each request that leaves, the reads a write needs included
+        await run_in_threadpool(self._runs.check, request.run)
+        run = request.run.run if request.run else None
         await run_in_threadpool(
-            self._vault.record_use, request.secret_id, connection=request.connection, run=request.run, host=host
+            self._vault.record_use, request.secret_id, connection=request.connection, run=run, host=host
         )
         async with self._sent(request, url, headers) as response:
             body = await _body(response)

@@ -14,6 +14,7 @@ from pydantic import SecretStr
 from sqlalchemy import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from jess.db.fencing import Fence, check_before_commit, fenced
 from jess.db.pause import JessIsUpdatingError, apply_pause, refused_as_read_only
 from jess.db.user import set_user
 from shared.core.config import DatabaseSettings
@@ -46,12 +47,14 @@ class Database:
 
     @asynccontextmanager
     async def transaction(
-        self, *, user_id: UUID | None = None, ignore_pause: bool = False
+        self, *, user_id: UUID | None = None, ignore_pause: bool = False, fence: Fence | None = None
     ) -> AsyncIterator[AsyncSession]:
         """
         A session in a transaction, committed at the end of the block and rolled back if it raises.
 
         `user_id` is the user it acts for (`jess.db.user`): without one, it sees and writes no user's rows.
+
+        `fence`: the run it is for (`jess.db.fencing`): nothing of it is committed once the run's token isn't current.
 
         `ignore_pause` is for the worker's tick and the admin API's own state only: every other transaction, each
         request's and each job's, is read-only during an update.
@@ -62,7 +65,9 @@ class Database:
                     await apply_pause(session)
                 if user_id is not None:
                     await set_user(session, user_id)
-                yield session
+                with fenced(session, fence):
+                    yield session
+                    await check_before_commit(session)
         except Exception as error:
             if refused_as_read_only(error):
                 raise JessIsUpdatingError from error

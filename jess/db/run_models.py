@@ -1,0 +1,92 @@
+"""
+What a run did (tech §2.4): its events in order, the tools it called, and what it read. History, never deleted.
+
+The runs themselves are in `jess.db.time_models`. The executor writes these (`jess.tools.executor`), not commands.
+"""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, UniqueConstraint, Uuid
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from jess.db.base import Base, created_at_column, user_id_column
+
+
+class RunEvent(Base):
+    """One event of a run, numbered from 1 in the run, so that a stream replays what a client missed (tech §1.16)."""
+
+    __tablename__ = "run_events"
+    __table_args__ = (
+        UniqueConstraint("run_id", "seq"),
+        CheckConstraint("kind IN ('status', 'tool_call', 'tokens')", name="kind"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    seq: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(Text)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class ToolCall(Base):
+    """A tool a run asked for, also one it wasn't given: what with, and what came of it."""
+
+    __tablename__ = "tool_calls"
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'done', 'refused', 'failed')", name="status"),
+        CheckConstraint(
+            "(status = 'running') = (finished_at IS NULL) AND (status = 'done') = (result IS NOT NULL)"
+            " AND (status IN ('refused', 'failed')) = (refusal IS NOT NULL)",
+            name="ended",
+        ),
+        Index("ix_tool_calls_run_id", "run_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # As the model named it
+    tool: Mapped[str] = mapped_column(Text)
+    arguments: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(Text)
+    # In a few words
+    result: Mapped[str | None] = mapped_column(Text)
+    # The code of what refused or stopped it
+    refusal: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime] = created_at_column()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RunSource(Base):
+    """
+    Something of yours a run loaded into its context (tech §1.5): the confidentiality check reads it from M8.
+
+    Not keys: an undo may remove the item, and the copy of a calendar drops events as days go by.
+    """
+
+    __tablename__ = "run_sources"
+    __table_args__ = (
+        UniqueConstraint("run_id", "item_id", "calendar_id", "event_id", postgresql_nulls_not_distinct=True),
+        CheckConstraint(
+            "(kind = 'item') = (item_id IS NOT NULL) AND (kind = 'event') = (event_id IS NOT NULL)"
+            " AND (kind = 'event') = (calendar_id IS NOT NULL) AND kind IN ('item', 'event')",
+            name="kind",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    item_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The provider's ids
+    calendar_id: Mapped[str | None] = mapped_column(Text)
+    event_id: Mapped[str | None] = mapped_column(Text)
+    # Someone else may have written its words: it tainted the run
+    untrusted: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = created_at_column()

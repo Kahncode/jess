@@ -19,8 +19,8 @@ class RunView(BaseModel):
     id: UUID
     # What started it: its wake, or a test-fire
     trigger: Literal["wake", "test_fire"]
-    status: Literal["running", "finished", "interrupted", "skipped", "blocked", "missed"]
-    # Set once it finished; an interrupted, skipped, blocked or missed run has none
+    status: Literal["running", "finished", "interrupted", "skipped", "blocked", "missed", "stopped"]
+    # Set once it finished; an interrupted, skipped, blocked, missed or stopped run has none
     result: RunResult | None
     output: str | None
     # The time it was for, when it came due while Jess was offline: it ran late, or was missed
@@ -31,11 +31,10 @@ class RunView(BaseModel):
 
 async def last_runs(session: AsyncSession) -> dict[str, list[RunView]]:
     """The last runs of each routine, by its name, the latest first."""
-    ranked = select(
-        Run, func.row_number().over(partition_by=Run.routine, order_by=Run.started_at.desc()).label("rank")
-    ).subquery()
+    rank = func.row_number().over(partition_by=Run.routine, order_by=Run.started_at.desc())
+    ranked = select(Run, rank.label("rank")).where(Run.routine.is_not(None)).subquery()
     latest = select(Run).join(ranked, ranked.c.id == Run.id).where(ranked.c.rank <= RUNS_SHOWN)
     runs: dict[str, list[RunView]] = {}
     for run in (await session.execute(latest.order_by(Run.started_at.desc()))).scalars():
-        runs.setdefault(run.routine, []).append(RunView.model_validate(run, from_attributes=True))
+        runs.setdefault(run.of_routine, []).append(RunView.model_validate(run, from_attributes=True))
     return runs

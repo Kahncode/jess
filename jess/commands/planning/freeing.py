@@ -71,12 +71,15 @@ async def delete_events_of(
     """Delete them as the change set's own writes, unless it was undone. One you changed since is yours, and stays."""
     await lock_undo(session, change_set_id)
     undone = select(exists().where(ChangeSet.undoes == change_set_id))
-    if (await session.execute(undone)).scalar_one() or await journal.written_by(session, change_set_id):
+    if (await session.execute(undone)).scalar_one():
+        return
+    # Those it deleted already: a run's turn may have written others in the same change set
+    gone = {row.event_id for row in await journal.written_by(session, change_set_id) if row.after is None}
+    if not (left := set(event_ids) - gone):
         return
     if (calendar := await jess_calendar(session)) is None:
         return
     await hold_syncs(session, {calendar.account_id})
-    left = set(event_ids)
 
     async def finish() -> tuple[UUID, None]:
         return change_set_id, None
