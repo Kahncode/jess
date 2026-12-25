@@ -1,15 +1,17 @@
 """How good a plan is, and which rules it breaks: what CP-SAT's plans are judged by, and the first plan is built with."""
 
+from bisect import bisect_left
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 from uuid import UUID
 
-from jess.solver.grid import Range
+from jess.solver.grid import Range, Ranges
 from jess.solver.importance import LATE_LEVEL, LEVELS
-from jess.solver.limits import LimitSpan
+from jess.solver.limits import LimitSpan, TaskGap
 from jess.solver.pauses import Work, too_long
 from jess.solver.problem import Part, Problem
+from jess.solver.rules import ALLOWED_COST
 
 # Where each part starts, by its index; None when it isn't placed
 type Starts = tuple[int | None, ...]
@@ -53,19 +55,12 @@ def used(limit: LimitSpan, blocks: Sequence[Work]) -> int:
     return sum(steps for _, steps in touching) * limit.scale
 
 
-def _broken_limits(problem: Problem, blocks: Sequence[Work]) -> Iterator[Broken]:
+def broken_limits(problem: Problem, blocks: Sequence[Work]) -> Iterator[Broken]:
     for limit in problem.limits:
         if over := limit.over(used(limit, blocks)):
             units = [w.unit for w in blocks if w.unit in limit.units and shared(w, limit.span)]
             cost = None if limit.cost is None else limit.cost * over
             yield Broken(limit.rule_id, cost, *limit.span, tuple(sorted({each for each in units if each is not None})))
-
-
-def next_start(taken: Sequence[Range], blocks: Sequence[Work], block: Work) -> int | None:
-    """When something starts after the block."""
-    after = [start for start, _ in taken if start >= block.end]
-    after += [other.start for other in blocks if other.start >= block.end]
-    return min(after, default=None)
 
 
 def runs(blocks: Sequence[Work]) -> list[list[Work]]:
@@ -92,25 +87,35 @@ def _broken_lengths(problem: Problem, blocks: Sequence[Work]) -> Iterator[Broken
                 yield Broken(length.rule_id, None if length.cost is None else length.cost * over, start, end, (unit,))
 
 
-def _broken_gaps(problem: Problem, blocks: Sequence[Work]) -> Iterator[Broken]:
-    whole = joined(blocks) if problem.gaps else []
-    for gap in problem.gaps:
-        for block in whole:
-            if block.unit in gap.units and block.unit is not None:
-                following = next_start(problem.taken, whole, block)
-                if following is not None and following - block.end < gap.steps:
-                    yield Broken(gap.rule_id, gap.cost, block.end, block.end + gap.steps, (block.unit,))
+def broken_gap(gap: TaskGap, taken: Ranges, blocks: Sequence[Work]) -> Iterator[Broken]:
+    """Each block with something in the free time asked after it. `blocks` are in order."""
+    whole = joined(blocks)
+    for index, block in enumerate(whole):
+        if block.unit is None or block.unit not in gap.units:
+            continue
+        until = block.end + gap.steps
+        after = [other.unit for other in whole[index + 1 :] if other.start < until]
+        next_taken = bisect_left(taken, (block.end, block.end))
+        fixed = next_taken < len(taken) and taken[next_taken][0] < until
+        if not after and not fixed:
+            continue
+        exempt = {each for each in after if each is not None and each in gap.exempt}
+        cost = gap.cost
+        if cost is None and (block.unit in gap.exempt or (not fixed and all(each in exempt for each in after))):
+            cost = ALLOWED_COST
+        yield Broken(gap.rule_id, cost, block.end, until, tuple(sorted({block.unit, *exempt})))
 
 
 def broken_together(problem: Problem, blocks: Sequence[Work], works: Sequence[Work]) -> Iterator[Broken]:
     """The rules that depend on several blocks. `works` is all the work there is, in order."""
-    yield from _broken_limits(problem, blocks)
-    yield from _broken_gaps(problem, blocks)
+    yield from broken_limits(problem, blocks)
+    for gap in problem.gaps:
+        yield from broken_gap(gap, problem.taken, blocks)
     yield from _broken_lengths(problem, blocks)
     for pause in problem.pauses:
         for stretch in too_long(pause, works):
             units = tuple(sorted(set(stretch.units)))
-            yield Broken(pause.rule_id, pause.cost, stretch.start, stretch.end, units)
+            yield Broken(pause.rule_id, pause.cost_of(units), stretch.start, stretch.end, units)
 
 
 def broken_alone(part: Part, start: int) -> Iterator[Broken]:

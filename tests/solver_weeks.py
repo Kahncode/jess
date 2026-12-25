@@ -125,8 +125,10 @@ def _too_long_without_break(week: Week, mine: list[Block], rule: LongestWithoutB
         end = max((each.ends_at for each in stretch), default=None)
         earned = max(least, sum(minutes(*each) for each in _joined(stretch)) * hourly / 60)
         if stretch and end and (work is None or minutes(end, work.starts_at) >= earned):
-            planned = any(
-                id(e) in ids and (rule.tasks is None or getattr(e, "task_id", None) in rule.tasks) for e in stretch
+            here = [each for each in stretch if isinstance(each, TaskBlock) and id(each) in ids]
+            # One exception is enough for the stretch it is in
+            planned = any(rule.tasks is None or each.task_id in rule.tasks for each in here) and not any(
+                _exempt(week, rule, each.task_id) for each in here
             )
             whole = hourly and len(stretch) == 1
             if planned and not whole and minutes(stretch[0].starts_at, end) > longest:
@@ -139,6 +141,19 @@ def _too_long_without_break(week: Week, mine: list[Block], rule: LongestWithoutB
 
 def _exempt(week: Week, rule: Rule, task_id: UUID) -> bool:
     return rule.strength is Strength.ASK_FIRST and Exempt(rule_id=rule.id, task_id=task_id) in week.exceptions
+
+
+def _keeps_gap(week: Week, planned: list[Block], rule: Gap) -> bool:
+    """One exception is enough, for the block before the gap or for the planned one in it."""
+    held = [*planned, *week.pinned]
+    before = [b for b in held if rule.tasks and b.task_id in rule.tasks and not _exempt(week, rule, b.task_id)]
+    after = [each for each in planned if not _exempt(week, rule, each.task_id)]
+    there = [*week.busy, *week.pinned]
+    return not any(
+        0 <= minutes(one.ends_at, other.starts_at) < rule.minutes
+        for one in before
+        for other in ([*there, *after] if one in planned else after)
+    )
 
 
 def _keeps(week: Week, planned: list[Block], rule: Rule) -> bool:  # noqa: PLR0911 - one line for each kind
@@ -155,13 +170,8 @@ def _keeps(week: Week, planned: list[Block], rule: Rule) -> bool:  # noqa: PLR09
         case Gap(tasks=None):
             ends = [each.ends_at for each in week.busy if each.is_meeting]
             return not any(0 <= minutes(end, block.starts_at) < rule.minutes for end in ends for block in mine)
-        case Gap(tasks=tasks):
-            others = [*week.busy, *week.pinned, *planned]
-            after = any(0 <= minutes(b.ends_at, o.starts_at) < rule.minutes for b in mine for o in others)
-            pinned = [p for p in week.pinned if tasks and p.task_id in tasks and not _exempt(week, rule, p.task_id)]
-            return not after and not any(
-                0 <= minutes(p.ends_at, b.starts_at) < rule.minutes for p in pinned for b in planned
-            )
+        case Gap():
+            return _keeps_gap(week, planned, rule)
         case Limit():
             return all(_within_limit(week, mine, rule, each) for each in rule.spans)
         case LongestWithoutBreak() | BreakPerHour():
@@ -226,7 +236,9 @@ def _rules_broken(week: Week, planned: list[Block]) -> list[str]:
     for rule in week.rules:
         if rule.strength is Strength.WHEN_POSSIBLE:
             continue
-        counted = [each for each in planned if not _exempt(week, rule, each.task_id)]
+        # The rules between blocks look at those with an exception too
+        between = isinstance(rule, LongestWithoutBreak | BreakPerHour) or (isinstance(rule, Gap) and rule.tasks)
+        counted = [each for each in planned if between or not _exempt(week, rule, each.task_id)]
         if not _keeps(week, counted, rule):
             found.append(f"a rule that is {rule.strength}: {rule.kind}")
     return found

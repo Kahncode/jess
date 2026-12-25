@@ -76,17 +76,19 @@ def _tasks(draw: st.DrawFn, index: int) -> Task:
     )
 
 
+_exempt = st.builds(
+    Exempt,
+    rule_id=st.sampled_from([named(f"rule {index}") for index in range(4)]),
+    task_id=st.sampled_from([named(name) for name in _NAMES]),
+)
+
+
 @st.composite
 def _weeks(draw: st.DrawFn) -> Week:
     tasks = tuple(draw(_tasks(index)) for index in range(draw(st.integers(1, len(_NAMES)))))
     rules = tuple(draw(_rules(index)) for index in range(draw(st.integers(0, 4))))
     blocks = st.builds(
         lambda each, name: TaskBlock(task_id=named(name), **dict(each)), _spans(longest=8), st.sampled_from(_NAMES)
-    )
-    exempt = st.builds(
-        Exempt,
-        rule_id=st.sampled_from([named(f"rule {i}") for i in range(4)]),
-        task_id=st.sampled_from([named(n) for n in _NAMES]),
     )
     return Week(
         period=Span(starts_at=at(0, 0), ends_at=at(3, 0)),
@@ -98,7 +100,7 @@ def _weeks(draw: st.DrawFn) -> Week:
         pinned=tuple(draw(st.lists(blocks, max_size=2))),
         current=tuple(draw(st.lists(blocks, max_size=3))),
         rules=rules,
-        exceptions=draw(st.frozensets(exempt, max_size=2)),
+        exceptions=draw(st.frozensets(_exempt, max_size=2)),
     )
 
 
@@ -117,6 +119,7 @@ def _crowded_mornings(draw: st.DrawFn) -> Week:
         tasks=tuple(tasks),
         pinned=(block(draw(st.sampled_from(_NAMES)), 0, 10, 10.5),),
         rules=tuple(draw(_rules(index, between)) for index in range(draw(st.integers(1, 2)))),
+        exceptions=draw(st.frozensets(_exempt, max_size=2)),
     )
 
 

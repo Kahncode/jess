@@ -12,6 +12,7 @@ from jess.solver.grid import STEP_MINUTES, Range, meeting, merged
 from jess.solver.model import Expression, WeekModel
 from jess.solver.pauses import Pause, Work, stretches
 from jess.solver.problem import Part, Problem
+from jess.solver.rules import ALLOWED_COST
 
 # Work so close to a day may be in a stretch of it
 _NEAR = 120 // STEP_MINUTES
@@ -103,10 +104,13 @@ class BreaksModel:
         ]
         for index, (stretch, planned) in enumerate(zip(self._stretches, bound, strict=True)):
             kept = []
-            if pause.cost is not None:
+            exempt = [chosen for part, chosen in stretch.inside if part.unit in pause.exempt]
+            if pause.cost is not None or exempt:
                 broken = self._cp.new_bool_var("")
-                self._model.cost(broken, pause.cost)
+                self._model.cost(broken, ALLOWED_COST if pause.cost is None else pause.cost)
                 kept.append(~broken)
+                if pause.cost is None:
+                    self._cp.add_bool_or(~broken, *exempt)
             if pause.long_blocks and long:
                 alone = self._cp.new_bool_var("")
                 self._cp.add(stretch.count <= 1).only_enforce_if(alone)

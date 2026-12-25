@@ -10,6 +10,7 @@ A pure function: what it needs is in `Week`, what it found in `Plan`, and it rea
 - `score`: how good a plan is, level by level.
 - `first_plan`: a plan at once, one task after the other, the most important first.
 - `model`, `improve`: CP-SAT, from that plan, one level of importance after the other.
+- `fitting`: a split task cut again to the time a plan leaves it.
 - `explain`: what didn't fit and why, and the rules relaxed.
 """
 

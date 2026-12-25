@@ -170,7 +170,11 @@ type Rule = Annotated[
 
 
 class Exempt(_Data):
-    """Your yes to one exception: this firm rule doesn't hold for this task."""
+    """
+    Your yes to one exception: this firm rule doesn't hold for this task.
+
+    A gap or a break is between blocks: it gives way beside the task's block, whichever of the two the rule is on.
+    """
 
     rule_id: UUID
     task_id: UUID

@@ -1,6 +1,7 @@
 """The week made ready to solve, in steps: the work to place, how much each part of it matters, and what is in the way."""
 
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from uuid import UUID
 
@@ -11,7 +12,7 @@ from jess.solver.pauses import Pause, Work, pauses_of
 from jess.solver.placing import SoftRule, legal_starts
 from jess.solver.splitting import current_starts, parts_of
 from jess.solver.types import Week
-from jess.solver.work import loads_of
+from jess.solver.work import Load, loads_of
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +43,7 @@ class Unit:
     # The work that must be done before, and the step it must start after
     after: tuple[int, ...]
     earliest: int
+    splittable: bool
     # Its own block that stays just before these parts, when only they are planned again
     before: Range | None = None
 
@@ -89,7 +91,19 @@ def _worth(rank: Rank, sizes: tuple[int, ...]) -> list[int]:
     return worth
 
 
-def make_problem(week: Week) -> Problem:
+def _parts_for(week: Week, load: Load, rank: Rank, sizes: tuple[int, ...], taken: Ranges) -> list[Part]:
+    """The task's parts, not numbered yet."""
+    period = period_of(week)
+    currents = current_starts(week, load.task.id, sizes, period[0], taken)
+    legal = {size: legal_starts(week, load.task, size, period, taken) for size in set(sizes)}
+    return [
+        Part(0, 0, size, *legal[size], current, worth)
+        for size, current, worth in zip(sizes, currents, _worth(rank, sizes), strict=True)
+    ]
+
+
+def make_problem(week: Week, made: dict[UUID, Sequence[Part]] | None = None) -> Problem:
+    """`made` has the parts of the tasks that are settled already."""
     lo, hi = period_of(week)
     loads, blocked = loads_of(week, lo)
     taken = merged((step_before(each.starts_at), step_after(each.ends_at)) for each in (*week.busy, *week.pinned))
@@ -99,16 +113,13 @@ def make_problem(week: Week) -> Problem:
     parts: list[Part] = []
     index_of = {load.task.id: index for index, load in enumerate(loads)}
     for index, load in enumerate(loads):
-        sizes = parts_of(week, load, lo, taken)
-        currents = current_starts(week, load, sizes, lo, taken)
-        first = len(parts)
-        worth = _worth(ranks[index], sizes)
-        for size, current, each in zip(sizes, currents, worth, strict=True):
-            starts, soft = legal_starts(week, load.task, size, (lo, hi), taken)
-            parts.append(Part(len(parts), index, size, starts, soft, current, each))
+        mine = (made or {}).get(load.task.id)
+        if mine is None:
+            mine = _parts_for(week, load, ranks[index], parts_of(week, load, lo, taken), taken)
+        numbers = tuple(range(len(parts), len(parts) + len(mine)))
+        parts += [replace(part, index=number, unit=index) for number, part in zip(numbers, mine, strict=True)]
         after = tuple(sorted(index_of[each] for each in load.after))
-        mine = tuple(range(first, len(parts)))
-        units.append(Unit(index, load.task.id, ranks[index], mine, after, load.earliest))
+        units.append(Unit(index, load.task.id, ranks[index], numbers, after, load.earliest, load.splittable))
     return Problem(
         lo=lo,
         hi=hi,
@@ -122,6 +133,22 @@ def make_problem(week: Week) -> Problem:
         pauses=pauses,
         blocked=blocked,
     )
+
+
+def made_again(week: Week, problem: Problem, unit: Unit, sizes: tuple[int, ...] | None = None) -> Problem:
+    """The problem with one task's parts made again by this week's rules, of other sizes when given."""
+    made: dict[UUID, Sequence[Part]] = {
+        each.task_id: [problem.parts[index] for index in each.parts] for each in problem.units
+    }
+    # An exception to the gap after its pinned block is one for whatever comes next
+    pinned = any(each.task_id == unit.task_id for each in week.pinned)
+    for load in loads_of(week, problem.lo)[0]:
+        if load.task.id == unit.task_id or pinned:
+            its = tuple(part.size for part in made[load.task.id])
+            its = sizes if sizes and load.task.id == unit.task_id else its
+            rank = next(each.rank for each in problem.units if each.task_id == load.task.id)
+            made[load.task.id] = _parts_for(week, load, rank, its, problem.taken)
+    return make_problem(week, made)
 
 
 def _fixed_work(week: Week) -> list[Work]:

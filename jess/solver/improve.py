@@ -11,11 +11,13 @@ from ortools.sat.python import cp_model
 
 from jess.solver.breaks_model import BreaksModel
 from jess.solver.first_plan import Builder, first_plan, in_order
+from jess.solver.fitting import fit_split_tasks
 from jess.solver.grid import Range
 from jess.solver.model import Expression, WeekModel
 from jess.solver.neighbourhoods import Neighbourhood, days_of, windows
 from jess.solver.problem import Problem
 from jess.solver.score import Starts, score
+from jess.solver.types import Week
 
 _SECONDS = 4.5
 # In deterministic time: for all, for one solve, and what building a model costs beside it
@@ -43,10 +45,10 @@ def _together(measures: list[tuple[Expression, int]]) -> list[Expression]:
 
 
 class _Search:
-    def __init__(self, problem: Problem, plan: Starts) -> None:
+    def __init__(self, problem: Problem, plan: Starts, deadline: float) -> None:
         self._problem = problem
         self.best, self._score = plan, score(problem, plan)
-        self._work, self._deadline = _WORK, monotonic() + _SECONDS
+        self._work, self._deadline = _WORK, deadline
 
     @property
     def over(self) -> bool:
@@ -103,13 +105,16 @@ class _Search:
         return better
 
 
-def best_plan(problem: Problem) -> Starts:
+def best_plan(week: Week, problem: Problem) -> tuple[Problem, Starts]:
+    """With the problem it is a plan of: a split task may be cut otherwise than it was."""
+    deadline = monotonic() + _SECONDS
     keeps = [True, False] if any(part.current is not None for part in problem.parts) else [False]
     plan = min((first_plan(problem, keeping=each) for each in keeps), key=lambda each: score(problem, each))
+    problem, plan = fit_split_tasks(week, problem, plan, deadline)
     days = days_of(problem)
     if not days:
-        return plan
-    search = _Search(problem, plan)
+        return problem, plan
+    search = _Search(problem, plan, deadline)
     if len(problem.parts) <= _FEW:
         search.improve(tuple(days), 0, _ALL_AT_ONCE)
     turn, better = 0, True
@@ -119,4 +124,4 @@ def best_plan(problem: Problem) -> Starts:
             if not search.over:
                 better = search.improve(window, turn) or better
         turn += 1
-    return search.best
+    return fit_split_tasks(week, problem, search.best, deadline)

@@ -10,14 +10,15 @@ from collections import Counter
 from collections.abc import Iterator, Sequence
 from typing import NamedTuple
 
+from jess.solver.grid import Ranges, meeting, merged
 from jess.solver.pauses import Pause, Work, too_long
 from jess.solver.problem import Part, Problem, Unit
-from jess.solver.score import Starts, broken_alone, next_start, shared
+from jess.solver.score import Starts, broken_alone, broken_gap, joined, shared
 
 _DAY = 288
 
 
-class _Place(NamedTuple):
+class Place(NamedTuple):
     late: bool
     cost: int
     moved: bool
@@ -26,6 +27,13 @@ class _Place(NamedTuple):
 
 class _RuledOut(Exception):  # noqa: N818 - not an error: the place is no good
     """A rule that must hold would be broken."""
+
+
+def _more(costs: Sequence[int | None], before: Sequence[int | None]) -> int:
+    """What a block adds to what the rules broken cost."""
+    if costs.count(None) > before.count(None):
+        raise _RuledOut
+    return max(0, sum(each or 0 for each in costs) - sum(each or 0 for each in before))
 
 
 class Builder:
@@ -40,9 +48,9 @@ class Builder:
         self._there: list[Counter[int | None]] = [Counter() for _ in problem.limits]
         for part, start in zip(problem.parts, starts or (), strict=False):
             if start is not None:
-                self._put(part, start)
+                self.put(part, start)
 
-    def _put(self, part: Part, start: int) -> None:
+    def put(self, part: Part, start: int) -> None:
         block = Work(start, start + part.size, part.unit)
         self.starts[part.index] = start
         for works in (self._blocks, self._works):
@@ -74,10 +82,14 @@ class Builder:
             found = max(found, start + last.size)
         return found
 
-    def _free(self, part: Part, earliest: int) -> Iterator[int]:
+    def taken(self) -> Ranges:
+        """The time of the blocks there are."""
+        return merged((block.start, block.end) for block in self._blocks)
+
+    def _free(self, part: Part, earliest: int, among: Ranges | None = None) -> Iterator[int]:
         """The legal starts from the earliest on, clear of the blocks there are."""
         ends = [block.end for block in self._blocks]
-        for first, last in part.starts:
+        for first, last in part.starts if among is None else meeting(part.starts, among):
             start = max(first, earliest)
             while start < last:
                 # The first block that isn't over yet: they don't overlap, so their ends are in order too
@@ -109,27 +121,21 @@ class Builder:
     def _gaps_cost(self, block: Work) -> int:
         cost = 0
         for gap in self.problem.gaps:
-            before = [other for other in self._blocks if other.end <= block.start]
-            space = block.start - before[-1].end if before else gap.steps
-            # The next part of the same task may touch it: they are one block
-            goes_on = not space and before[-1].unit == block.unit
-            broken = space < gap.steps and before[-1].unit in gap.units and not goes_on
-            if block.unit in gap.units:
-                following = next_start(self.problem.taken, self._blocks, block)
-                broken = broken or (following is not None and following - block.end < gap.steps)
-            if broken and gap.cost is None:
-                raise _RuledOut
-            cost += (gap.cost or 0) if broken else 0
+            first, last = block.start - gap.steps, block.end + gap.steps
+            near = [other for other in self._blocks if other.end > first and other.start < last]
+            if near or block.unit in gap.units:
+                costs = [each.cost for each in broken_gap(gap, self.problem.taken, sorted([*near, block]))]
+                if costs:
+                    cost += _more(costs, [each.cost for each in broken_gap(gap, self.problem.taken, near)])
         return cost
 
     def _lengths_cost(self, block: Work) -> int:
-        """Parts are placed in order, so those it touches are before it."""
-        start, cost = block.start, 0
-        for other in reversed(self._blocks if self.problem.lengths else ()):
-            if other.unit == block.unit and other.end == start:
-                start = other.start
+        if not self.problem.lengths:
+            return 0
+        whole = next(each for each in joined(sorted([*self._blocks, block])) if each.end >= block.end)
+        cost = 0
         for length in self.problem.lengths:
-            if block.unit in length.units and block.end - start > length.steps:
+            if block.unit in length.units and whole.end - whole.start > length.steps:
                 if length.cost is None:
                     raise _RuledOut
                 cost += length.cost
@@ -140,20 +146,18 @@ class Builder:
         for pause in self.problem.pauses:
             around = _around(pause, self._works, block)
             place = _index(around, block)
-            more = sum(1 for _ in too_long(pause, [*around[:place], block, *around[place:]]))
-            more -= sum(1 for _ in too_long(pause, around)) if more else 0
-            if more > 0 and pause.cost is None:
-                raise _RuledOut
-            cost += more * (pause.cost or 0)
+            costs = [pause.cost_of(each.units) for each in too_long(pause, [*around[:place], block, *around[place:]])]
+            if costs:
+                cost += _more(costs, [pause.cost_of(each.units) for each in too_long(pause, around)])
         return cost
 
-    def _look(self, part: Part, start: int, *, keeping: bool) -> _Place:
+    def _look(self, part: Part, start: int, *, keeping: bool) -> Place:
         """The place by the rules on the block alone: it may cost more, never less."""
         cost = sum(each.cost or 0 for each in broken_alone(part, start))
         moved = keeping and part.current is not None and start != part.current
-        return _Place(self.problem.is_late(part, start), cost, moved, start)
+        return Place(self.problem.is_late(part, start), cost, moved, start)
 
-    def _place(self, part: Part, look: _Place) -> _Place | None:
+    def _place(self, part: Part, look: Place) -> Place | None:
         """With the rules on several blocks; None when one that must hold rules it out."""
         block = Work(look.start, look.start + part.size, part.unit)
         try:
@@ -163,11 +167,11 @@ class Builder:
             return None
         return look._replace(cost=look.cost + cost)
 
-    def _best(self, part: Part, earliest: int) -> _Place | None:
-        """Its best place."""
+    def best(self, part: Part, earliest: int, among: Ranges | None = None) -> Place | None:
+        """Its best place, `among` these starts when given."""
         keeping = not self.problem.units[part.unit].rank.urgent
-        best: _Place | None = None
-        for look in sorted(self._look(part, start, keeping=keeping) for start in self._free(part, earliest)):
+        best: Place | None = None
+        for look in sorted(self._look(part, start, keeping=keeping) for start in self._free(part, earliest, among)):
             if best is not None and best <= look:
                 break
             place = self._place(part, look)
@@ -181,11 +185,11 @@ class Builder:
         for index in unit.parts:
             part = self.problem.parts[index]
             if (start := self.starts[index]) is None:
-                place = None if earliest is None else self._best(part, earliest)
+                place = None if earliest is None else self.best(part, earliest)
                 if place is None:
                     return False
                 start = place.start
-                self._put(part, start)
+                self.put(part, start)
             earliest = max(earliest or 0, start + part.size)
         return True
 
@@ -202,7 +206,7 @@ class Builder:
                 for each in unit.parts:
                     self._take_back(self.problem.parts[each])
                 return
-            self._put(part, place.start)
+            self.put(part, place.start)
             earliest = place.start + part.size
 
 

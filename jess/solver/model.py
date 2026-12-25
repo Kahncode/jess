@@ -14,6 +14,7 @@ from jess.solver.grid import Range, Ranges, meeting, without
 from jess.solver.importance import LATE_LEVEL, LEVELS
 from jess.solver.limits import LimitSpan, TaskGap, TaskLength
 from jess.solver.problem import Part, Problem, Unit
+from jess.solver.rules import ALLOWED_COST
 from jess.solver.score import early_weight
 
 type Expression = Any
@@ -190,15 +191,23 @@ class WeekModel:
         return self._joins(unit, after) if after < len(unit.parts) else None
 
     def _keep_gap(self, gap: TaskGap) -> None:
+        """One that must hold is kept between the units with no exception, and costs beside those with one."""
+        parts = self.problem.parts
+        if gap.cost is None:
+            self._space(gap, [part for part in parts if part.unit not in gap.exempt], None)
+        if gap.cost is not None or gap.exempt:
+            self._space(gap, parts, gap.cost or ALLOWED_COST)
+
+    def _space(self, gap: TaskGap, parts: Sequence[Part], cost: int | None) -> None:
         intervals = [self.cp.new_fixed_size_interval_var(start, end - start, "") for start, end in self.problem.taken]
-        for part in self.problem.parts:
+        for part in parts:
             placed, start = self.placed[part.index], self.starts[part.index]
             free: Expression = gap.steps if part.unit in gap.units else 0
             unless = [each] if free and (each := self._goes_on(part)) is not None else []
-            if free and gap.cost is not None:
+            if free and cost is not None:
                 broken = self.cp.new_bool_var("")
                 self.cp.add_implication(broken, placed)
-                self.cost(broken, gap.cost)
+                self.cost(broken, cost)
                 unless.append(broken)
             if unless:
                 kept = self.cp.new_bool_var("")

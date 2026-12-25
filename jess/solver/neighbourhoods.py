@@ -66,10 +66,14 @@ class Neighbourhood:
         moving = set(self.indexes)
         stays = blocks_of(week, tuple(None if i in moving else start for i, start in enumerate(plan)))
         taken = merged([*week.taken, *((block.start, block.end) for block in stays)])
-        closed = merged([*taken, *self._gaps_after(stays)])
         own = {(block.unit, block.end): block[:2] for block in joined(stays)}
         units = tuple(self._unit(unit, chosen, own) for unit in week.units)
-        parts = [self._part(new, week.parts[old], closed) for new, old in enumerate(self.indexes)]
+        closed = {
+            unit.index: merged([*taken, *self._gaps_after(stays, unit.index)])
+            for unit in week.units
+            if unit.index in chosen
+        }
+        parts = [self._part(new, week.parts[old], closed[week.parts[old].unit]) for new, old in enumerate(self.indexes)]
         for unit in units:
             if unit.before and unit.parts:
                 parts[unit.parts[0]] = self._touching(parts[unit.parts[0]], unit.before[1], taken)
@@ -114,10 +118,10 @@ class Neighbourhood:
     def _has_place(self, unit: Unit) -> bool:
         return self._plan[unit.parts[0]] is not None
 
-    def _gaps_after(self, stays: Sequence[Work]) -> list[Range]:
-        """The free time to keep after the blocks that stay."""
-        gaps = [gap for gap in self._week.gaps if gap.cost is None]
-        return [(each.end, each.end + gap.steps) for gap in gaps for each in stays if each.unit in gap.units]
+    def _gaps_after(self, stays: Sequence[Work], unit: int) -> list[Range]:
+        """The free time the unit must keep after the blocks that stay."""
+        gaps = [(gap, gap.units - gap.exempt) for gap in self._week.gaps if gap.cost is None and unit not in gap.exempt]
+        return [(each.end, each.end + gap.steps) for gap, units in gaps for each in stays if each.unit in units]
 
     def _part(self, index: int, part: Part, closed: Ranges) -> Part:
         clear = starts_in(without(((self._week.lo, self._week.hi),), closed), part.size)

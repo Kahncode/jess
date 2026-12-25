@@ -5,7 +5,7 @@ from fractions import Fraction
 from uuid import UUID
 
 from jess.solver.grid import STEP_MINUTES, Range, overlap, step_after, step_before, steps_for
-from jess.solver.rules import ALLOWED_COST, SOFT_COST, counted, in_scope
+from jess.solver.rules import ALLOWED_COST, SOFT_COST, counted, covered, exempted, in_scope
 from jess.solver.types import Gap, Limit, LongestTask, Strength, Week
 from jess.solver.work import Load
 
@@ -37,8 +37,10 @@ class TaskGap:
     """Free time after each block of these units. Parts that touch are one block."""
 
     rule_id: UUID
+    # None: it must hold, but between two blocks when one is of an exempt unit
     cost: int | None
     units: frozenset[int]
+    exempt: frozenset[int]
     steps: int
 
 
@@ -60,7 +62,7 @@ def task_lengths(week: Week, loads: list[Load]) -> tuple[TaskLength, ...]:
         if isinstance(rule, LongestTask):
             steps, units = rule.minutes // STEP_MINUTES, counted(week, rule, ids)
             found.append(TaskLength(rule.id, _cost(rule), units, steps))
-            exempt = frozenset(i for i, each in enumerate(ids) if in_scope(rule, each)) - units
+            exempt = covered(rule, ids) - units
             if exempt:
                 found.append(TaskLength(rule.id, ALLOWED_COST, exempt, steps))
     return tuple(found)
@@ -70,7 +72,7 @@ def task_gaps(week: Week, loads: list[Load]) -> tuple[TaskGap, ...]:
     """The gaps of rules on tasks; those after meetings and pinned blocks are in `jess.solver.placing`."""
     ids = [load.task.id for load in loads]
     return tuple(
-        TaskGap(rule.id, _cost(rule), counted(week, rule, ids), steps_for(rule.minutes))
+        TaskGap(rule.id, _cost(rule), covered(rule, ids), exempted(week, rule, ids), steps_for(rule.minutes))
         for rule in week.rules
         if isinstance(rule, Gap) and rule.tasks is not None
     )

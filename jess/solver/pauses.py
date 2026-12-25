@@ -6,13 +6,13 @@ Shorter gaps are part of the work. The rule is kept when no such stretch with a 
 longest there may be. What was there already, meetings and pinned blocks, breaks no rule by itself.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 from uuid import UUID
 
 from jess.solver.grid import STEP_MINUTES, steps_for
-from jess.solver.rules import SOFT_COST, counted
+from jess.solver.rules import ALLOWED_COST, SOFT_COST, covered, exempted
 from jess.solver.types import BreakPerHour, LongestWithoutBreak, Strength, Week
 from jess.solver.work import Load
 
@@ -31,15 +31,20 @@ class Pause:
     """After `longest` steps at most, a break of `least` steps, and of `per_hour` minutes for each hour worked."""
 
     rule_id: UUID
-    # None: it must hold
+    # None: it must hold, but for a stretch with a block of an exempt unit
     cost: int | None
     units: frozenset[int]
+    exempt: frozenset[int]
     on_everything: bool
     longest: int
     least: int
     per_hour: int
     # A block longer than the longest work is kept whole: its break only comes after
     long_blocks: bool
+
+    def cost_of(self, units: Iterable[int]) -> int | None:
+        """What a stretch of these units that is too long costs."""
+        return ALLOWED_COST if self.cost is None and not self.exempt.isdisjoint(units) else self.cost
 
     def break_after(self, worked: int) -> int:
         """The steps of break asked after so many steps of work."""
@@ -61,15 +66,25 @@ def pauses_of(week: Week, loads: list[Load]) -> tuple[Pause, ...]:
     found = []
     for rule in week.rules:
         cost = SOFT_COST if rule.strength is Strength.WHEN_POSSIBLE else None
-        units, everything = counted(week, rule, ids), rule.tasks is None
+        units, exempt, everything = covered(rule, ids), exempted(week, rule, ids), rule.tasks is None
         if isinstance(rule, LongestWithoutBreak):
             longest, least = rule.minutes // STEP_MINUTES, steps_for(rule.break_minutes)
-            found.append(Pause(rule.id, cost, units, everything, max(1, longest), least, 0, long_blocks=False))
+            found.append(Pause(rule.id, cost, units, exempt, everything, max(1, longest), least, 0, long_blocks=False))
         elif isinstance(rule, BreakPerHour):
             longest = min((other.minutes // STEP_MINUTES for other in without), default=_HOUR)
             least = max((steps_for(other.break_minutes) for other in without), default=1)
             found.append(
-                Pause(rule.id, cost, units, everything, max(1, longest), least, rule.break_minutes, long_blocks=True)
+                Pause(
+                    rule.id,
+                    cost,
+                    units,
+                    exempt,
+                    everything,
+                    max(1, longest),
+                    least,
+                    rule.break_minutes,
+                    long_blocks=True,
+                )
             )
     return tuple(found)
 

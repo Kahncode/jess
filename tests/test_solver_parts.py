@@ -14,11 +14,12 @@ from jess.solver.types import (
     LongestWithoutBreak,
     Objective,
     Priority,
+    Rule,
     Strength,
     Why,
     WhyNot,
 )
-from tests.solver_weeks import at, block, busy, daily, left_out, minutes, named, placed, task, times, week
+from tests.solver_weeks import at, block, broken, busy, daily, left_out, minutes, named, placed, span, task, times, week
 
 ALWAYS, ASK_FIRST, WHEN_POSSIBLE = Strength
 
@@ -29,6 +30,73 @@ def test_a_task_that_can_be_split_takes_the_time_around_meetings() -> None:
 
     assert times(plan, "long") == [(at(0, 9), at(0, 10)), (at(0, 10, 30), at(0, 11))]
     assert left_out(plan, "whole").why is WhyNot.BUSY
+
+
+_SLOTS = tuple(span(0, hour, hour + 0.75) for hour in (9, 10, 11, 12))
+
+
+@pytest.mark.parametrize(
+    ("length", "given", "lengths"),
+    [
+        (180, {"allowed": _SLOTS}, [45, 45, 45, 45]),
+        (45, {"allowed": (span(0, 9, 9.5), span(0, 10, 10.5))}, [30, 15]),
+        (75, {"allowed": (span(0, 9, 9.75), span(0, 10, 10.5))}, [45, 30]),
+    ],
+    ids=["slots shorter than an hour", "a short rest", "slots of different lengths"],
+)
+def test_a_split_task_is_cut_to_the_time_there_is(length: int, given: dict[str, Any], lengths: list[int]) -> None:
+    plan = solve(week(task("a", length, splittable=True, **given)))
+
+    assert [minutes(*each) for each in times(plan, "a")] == lengths
+    assert not plan.not_placed
+
+
+def test_a_split_task_is_cut_to_the_time_other_work_leaves() -> None:
+    """Its own time has room for parts of the usual size, so only the plan shows that they don't fit."""
+    first = task("first", 60, allowed=daily([0], 9, 10), priority=Priority.URGENT)
+    second = task("second", 75, allowed=daily([0], 10.75, 12), priority=Priority.URGENT)
+    plan = solve(week(first, second, task("a", 90, allowed=daily([0], 9, 12.75), splittable=True)))
+
+    assert times(plan, "a") == [(at(0, 10), at(0, 10, 45)), (at(0, 12), at(0, 12, 45))]
+
+
+@pytest.mark.parametrize(
+    ("allowed", "taken", "why"),
+    [(_SLOTS, (), WhyNot.NOT_ALLOWED), (daily([0], 9, 13), (busy(0, 11, 12),), WhyNot.BUSY)],
+)
+def test_the_rest_of_a_split_task_says_why(allowed: Any, taken: Any, why: WhyNot) -> None:  # noqa: ANN401 - a week's
+    out = left_out(solve(week(task("a", 240, allowed=allowed, splittable=True), busy=taken)), "a")
+
+    assert (out.minutes, out.why) == (60, why)
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        LongestWithoutBreak(id=named("rule"), strength=ASK_FIRST, minutes=120, break_minutes=10),
+        Gap(id=named("rule"), strength=ASK_FIRST, minutes=15, tasks=frozenset({named("a"), named("b")})),
+        Gap(id=named("rule"), strength=ASK_FIRST, minutes=15, tasks=frozenset({named("a")})),
+    ],
+    ids=["break", "gap", "gap of the other task"],
+)
+def test_one_exception_is_enough_between_two_planned_tasks(rule: Rule) -> None:
+    asked = week(
+        task("a", 120, allowed=daily([0], 9, 12), priority=Priority.HIGH),
+        task("b", allowed=daily([0], 9, 12)),
+        busy=(busy(0, 12, 13),),
+        rules=(rule,),
+    )
+    out = left_out(solve(asked), "b")
+    assert out.way_out is not None
+    assert (out.why, out.way_out.rule_id, out.way_out.starts_at) == (WhyNot.FULL, rule.id, at(0, 11))
+
+    # Your yes for either of the two
+    for name in ("a", "b"):
+        allowed = asked.model_copy(update={"exceptions": frozenset([Exempt(rule_id=rule.id, task_id=named(name))])})
+        plan = solve(allowed)
+        assert placed(plan, "a", "b") == {"a", "b"}
+        assert broken(allowed, plan) == []
+        assert {each.rule_id for each in plan.relaxed} == {rule.id}
 
 
 def test_an_objective_has_blocks_of_its_own_for_the_time_beyond_its_tasks() -> None:

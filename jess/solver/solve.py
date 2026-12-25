@@ -17,7 +17,7 @@ def solve(week: Week) -> Plan:
     CPU-bound and synchronous: async code calls it in a thread.
     """
     problem = make_problem(week)
-    starts = best_plan(problem)
+    problem, starts = best_plan(week, problem)
     explainer = Explainer(week, problem, starts)
     return Plan(
         blocks=_blocks(week, problem, starts),

@@ -44,6 +44,20 @@ def applying[R: Rule](week: Week, task_id: UUID, *kinds: type[R]) -> Iterator[tu
             yield rule, cost_for(week, rule, task_id)
 
 
+def exempted(week: Week, rule: Rule, task_ids: list[UUID]) -> frozenset[int]:
+    """
+    The indexes of the tasks you allowed an exception to a rule between blocks, a gap or a break.
+
+    One is enough for the blocks around it, so a task the rule doesn't apply to, but which it keeps away, may have one.
+    """
+    return frozenset(i for i, each in enumerate(task_ids) if spared(week, rule, each))
+
+
+def covered(rule: Rule, task_ids: list[UUID]) -> frozenset[int]:
+    """The indexes of the tasks a rule applies to, those you exempted from it included."""
+    return frozenset(i for i, each in enumerate(task_ids) if in_scope(rule, each))
+
+
 def counted(week: Week, rule: Rule, task_ids: list[UUID]) -> frozenset[int]:
     """The indexes of the tasks a rule on several counts: those it applies to, less those you exempted from it."""
     return frozenset(i for i, each in enumerate(task_ids) if in_scope(rule, each) and not spared(week, rule, each))
