@@ -125,7 +125,7 @@ export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
     "POST /api/decisions/*/answer": answering(state, reach),
     "POST /api/activity/*/undo": (url) => {
       reach();
-      const id = (url.pathname.split("/")[3] ?? "").replace(/^cs-/, "");
+      const id = decodeURIComponent(url.pathname.split("/")[3] ?? "").replace(/^cs-/, "");
       state.undone.push(id);
       const back = cards.find((c) => c.id === id);
       if (back) state.open = [...state.open, back];
