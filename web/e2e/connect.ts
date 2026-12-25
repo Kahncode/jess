@@ -7,6 +7,24 @@ import { ACCOUNT, APP } from "./google";
 import { expect, write } from "./journey";
 import { GOOGLE } from "./stack";
 
+interface Setup {
+  state: string;
+  calendar_id: string;
+}
+
+/** Give a secret as a secure field does: opened at `path`, then the value alone. */
+export async function saveSecret(jess: Page, path: string, value: string): Promise<void> {
+  const field = await write<{ path: string }>(jess, "POST", path);
+  const saved = await jess.evaluate(
+    async ([path, value]) => {
+      const headers = { "Content-Type": "application/octet-stream", "X-Jess-CSRF": "1" };
+      return (await fetch(path, { method: "POST", headers, body: value })).ok;
+    },
+    [field.path, value] as const,
+  );
+  expect(saved).toBe(true);
+}
+
 /** Connect an account of the fake Google. Returns the address of its connection in the API. */
 export async function connect(jess: Page, account = ACCOUNT): Promise<string> {
   const spaces = await jess.evaluate(async () => {
@@ -15,14 +33,7 @@ export async function connect(jess: Page, account = ACCOUNT): Promise<string> {
   const body = { provider: "google", kind: "personal", space_id: spaces[0]?.id };
   const added = await write<{ value: { id: string } }>(jess, "POST", "/api/connections", body);
   const connection = `/api/connections/${added.value.id}`;
-  const field = await write<{ path: string }>(jess, "POST", `${connection}/client/fields`);
-  await jess.evaluate(
-    async ([path, app]) => {
-      const headers = { "Content-Type": "application/octet-stream", "X-Jess-CSRF": "1" };
-      await fetch(path, { method: "POST", headers, body: app });
-    },
-    [field.path, JSON.stringify(APP)] as const,
-  );
+  await saveSecret(jess, `${connection}/client/fields`, JSON.stringify(APP));
   const signIn = await write<{ address: string }>(jess, "POST", `${connection}/sign-in`);
   expect(signIn.address.startsWith(GOOGLE)).toBe(true);
 
@@ -30,4 +41,15 @@ export async function connect(jess: Page, account = ACCOUNT): Promise<string> {
   await jess.locator(`button[value="${account}"]`).click();
   await expect(jess).toHaveURL(`/settings/connections?connected=${added.value.id}`);
   return connection;
+}
+
+/** Connected, and its test over, which finds the Jess calendar or makes it. `calendar`: its id at Google. */
+export async function connectAndTest(jess: Page, account = ACCOUNT) {
+  const connection = await connect(jess, account);
+  // The worker looks for accounts to read every 15 seconds, then reads the calendars
+  await expect(jess.getByRole("heading", { name: "It works" })).toBeVisible({ timeout: 45_000 });
+  const path = `${connection}/jess-calendar`;
+  const { value } = await write<{ value: Setup }>(jess, "POST", path);
+  expect(value.state).toBe("ready");
+  return { connection, calendar: value.calendar_id };
 }

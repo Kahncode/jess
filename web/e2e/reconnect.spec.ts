@@ -3,9 +3,9 @@
 
 import type { Page } from "@playwright/test";
 
-import { connect } from "./connect";
+import { connectAndTest } from "./connect";
 import { ACCOUNT, type Google } from "./google";
-import { expect, test, write } from "./journey";
+import { expect, openWeek, read, test, write } from "./journey";
 
 // The worker looks for accounts to read every 15 seconds, then reads the calendars
 const READ = { timeout: 45_000 };
@@ -13,13 +13,6 @@ const READ = { timeout: 45_000 };
 interface Connection {
   id: string;
   calendars: { name: string; jess: boolean }[];
-}
-interface Setup {
-  value: { state: string; calendar_id: string };
-}
-
-async function read<T>(jess: Page, path: string): Promise<T> {
-  return (await jess.evaluate(async (at) => (await fetch(at)).json() as unknown, path)) as T;
 }
 
 /** The account's calendars called Jess: one made twice would be here twice. */
@@ -30,16 +23,13 @@ async function named(jess: Page) {
 
 const event = (jess: Page) => jess.getByRole("button", { name: /^Dentist/ });
 const task = (jess: Page) => jess.getByRole("button", { name: "Done: Call the plumber" });
-const openTab = (jess: Page, name: "Projects" | "Week") => jess.getByRole("link", { name }).click();
+const openProjects = (jess: Page) => jess.getByRole("link", { name: "Projects" }).click();
 
-/** Connected, and its test over: it finds the Jess calendar, or makes it. */
-async function connectAndTest(jess: Page, how: "created" | "found") {
-  const connection = await connect(jess);
-  await expect(jess.getByRole("heading", { name: "It works" })).toBeVisible(READ);
+/** Its test says whether it made the Jess calendar, or found the one there was. */
+async function connected(jess: Page, how: "created" | "found") {
+  const account = await connectAndTest(jess);
   await expect(jess.getByText(`I ${how} it, added an event and removed it`)).toBeVisible();
-  const { value } = await write<Setup>(jess, "POST", `${connection}/jess-calendar`);
-  expect(value.state).toBe("ready");
-  return { connection, calendar: value.calendar_id };
+  return account;
 }
 
 /** An account connected, its Jess calendar made, with an event of today shown in the Week and a task in Projects. */
@@ -49,15 +39,15 @@ async function inUse(jess: Page, google: Google) {
   });
   const times = { start: await hour(11), end: await hour(12) };
   await google.putEvent("primary", "dentist1", { summary: "Dentist", ...times });
-  const connected = await connectAndTest(jess, "created");
-  await openTab(jess, "Projects");
+  const account = await connected(jess, "created");
+  await openProjects(jess);
   await jess.getByRole("button", { name: "Add" }).first().click();
   await jess.getByRole("textbox", { name: "Name" }).fill("Call the plumber");
   await jess.getByRole("textbox", { name: "Name" }).press("Enter");
   await expect(task(jess)).toBeVisible();
-  await openTab(jess, "Week");
+  await openWeek(jess);
   await expect(event(jess)).toBeVisible(READ);
-  return connected;
+  return account;
 }
 
 test("a sign-in that ended is made again from the Inbox, and nothing is lost", async ({
@@ -89,9 +79,9 @@ test("a sign-in that ended is made again from the Inbox, and nothing is lost", a
   const inbox = jess.getByText("Nothing needs you.").or(jess.locator(".inbox-item"));
   await expect(inbox).toBeVisible();
   await expect(jess.getByText(card)).toHaveCount(0);
-  await openTab(jess, "Week");
+  await openWeek(jess);
   await expect(event(jess)).toBeVisible(READ);
-  await openTab(jess, "Projects");
+  await openProjects(jess);
   await expect(task(jess)).toBeVisible();
 });
 
@@ -109,18 +99,18 @@ test("a removed account leaves nothing here, and finds its Jess calendar when it
   expect(await read(jess, "/api/connections")).toEqual([]);
   const secrets = await read<{ connection: string }[]>(jess, "/api/secrets");
   expect(secrets.filter((secret) => secret.connection.startsWith("google:"))).toEqual([]);
-  await openTab(jess, "Projects");
+  await openProjects(jess);
   await expect(task(jess)).toBeVisible();
   // The Week read again without it, not one still loading
   const week = jess.waitForResponse((answer) => answer.url().includes("/api/calendar/events"));
-  await openTab(jess, "Week");
+  await openWeek(jess);
   await week;
   await expect(event(jess)).toHaveCount(0);
 
-  const again = await connectAndTest(jess, "found");
+  const again = await connected(jess, "found");
   expect(again.calendar).toBe(calendar);
   await write(jess, "POST", `${again.connection}/test`);
   expect(await named(jess)).toHaveLength(1);
-  await openTab(jess, "Week");
+  await openWeek(jess);
   await expect(event(jess)).toBeVisible(READ);
 });

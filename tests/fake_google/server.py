@@ -46,6 +46,16 @@ class NewAccount(BaseModel):
     calendars: list[Item] | None = None
 
 
+class NewPlace(BaseModel):
+    """A place Google Maps finds by its name and street. Home is at 50.85, 4.35 (`maps_api`)."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    street: str
+    latitude: float
+    longitude: float
+
+
 def _fresh() -> FakeGoogle:
     google = FakeGoogle()
     google.accounts[FIRST_ACCOUNT] = Account.of(recorded_calendars())
@@ -137,6 +147,13 @@ def expire_sync_tokens(request: Request, account: str) -> None:
     _google(request).accounts[account].expire_sync_tokens()
 
 
+@controls.get("/accounts/{account}/calendars/{calendar}/events")
+def list_events(request: Request, account: str, calendar: str) -> list[Item]:
+    """What the calendar holds now, whole, without what was deleted."""
+    events = _google(request).accounts[account].events(calendar).all()
+    return [each for each in events if each["status"] != "cancelled"]
+
+
 @controls.put("/accounts/{account}/calendars/{calendar}/events/{event}", status_code=status.HTTP_204_NO_CONTENT)
 def put_event(request: Request, account: str, calendar: str, event: str, body: Item) -> None:
     _google(request).accounts[account].put_event(calendar, event, body)
@@ -155,3 +172,11 @@ def put_contact(request: Request, account: str, contact: str, body: Item) -> Non
 @controls.delete("/accounts/{account}/contacts/{contact}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_contact(request: Request, account: str, contact: str) -> None:
     _google(request).accounts[account].delete_contact(contact)
+
+
+@controls.put("/places/{place}", status_code=status.HTTP_204_NO_CONTENT)
+def put_place(request: Request, place: str, body: NewPlace) -> None:
+    location = {"latitude": body.latitude, "longitude": body.longitude}
+    found = {"id": place, "name": body.name, "street": body.street, "kinds": [], "location": location}
+    maps = _google(request).maps
+    maps.places = [*(each for each in maps.places if each["id"] != place), found]

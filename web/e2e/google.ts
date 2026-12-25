@@ -1,6 +1,6 @@
 // What a journey does at the fake Google (tests/fake_google/server.py): its state, and what stops working there.
 
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, APIResponse } from "@playwright/test";
 
 import { GOOGLE } from "./stack";
 
@@ -22,6 +22,29 @@ interface Switches {
 }
 
 type Content = Record<string, unknown>;
+
+/** An event as Google has it. */
+export interface Held {
+  id: string;
+  title: string;
+  starts: Date;
+  ends: Date;
+  /** Jess wrote it. */
+  byJess: boolean;
+}
+
+interface GoogleEvent extends Content {
+  id: string;
+  summary: string;
+  start: { dateTime: string };
+  end: { dateTime: string };
+}
+
+/** From when to when, as an event at Google says it. */
+export const lasting = (starts: Date, ends: Date) => ({
+  start: { dateTime: starts.toISOString() },
+  end: { dateTime: ends.toISOString() },
+});
 
 export class Google {
   private readonly request: APIRequestContext;
@@ -46,15 +69,53 @@ export class Google {
     );
   deleteEvent = (calendar: string, event: string, id = ACCOUNT) =>
     this.tell("DELETE", `${at(id)}/calendars/${encodeURIComponent(calendar)}/events/${event}`);
+  /** What a calendar holds, the earliest first. Of events at times. */
+  events = async (calendar: string, id = ACCOUNT): Promise<Held[]> =>
+    (await this.held(calendar, id))
+      .map((each) => ({
+        id: each.id,
+        title: each.summary,
+        starts: new Date(each.start.dateTime),
+        ends: new Date(each.end.dateTime),
+        byJess: "extendedProperties" in each,
+      }))
+      .sort((one, other) => one.starts.getTime() - other.starts.getTime());
+  /** Move an event in Google, as you do there: the rest of it stays. */
+  moveEvent = async (
+    calendar: string,
+    event: string,
+    starts: Date,
+    ends: Date,
+    id = ACCOUNT,
+  ): Promise<void> => {
+    const there = (await this.held(calendar, id)).find((each) => each.id === event);
+    if (!there) throw new Error(`No event ${event} in ${calendar}`);
+    await this.putEvent(calendar, event, { ...there, ...lasting(starts, ends) }, id);
+  };
+  /** A place Google Maps finds. Home is at 50.85, 4.35. */
+  putPlace = (
+    place: string,
+    content: { name: string; street: string; latitude: number; longitude: number },
+  ) => this.tell("PUT", `places/${place}`, content);
   putContact = (contact: string, content: Content, id = ACCOUNT) =>
     this.tell("PUT", `${at(id)}/contacts/${contact}`, content);
 
+  private async held(calendar: string, id: string): Promise<GoogleEvent[]> {
+    const path = `${at(id)}/calendars/${encodeURIComponent(calendar)}/events`;
+    return (await (await this.ask("GET", path)).json()) as GoogleEvent[];
+  }
+
   private async tell(method: string, path: string, data?: object): Promise<void> {
+    await this.ask(method, path, data);
+  }
+
+  private async ask(method: string, path: string, data?: object): Promise<APIResponse> {
     const answer = await this.request.fetch(`${GOOGLE}/control/${path}`, {
       method,
       ...(data && { data }),
     });
     if (!answer.ok()) throw new Error(`The fake Google refused ${path}: ${await answer.text()}`);
+    return answer;
   }
 }
 
