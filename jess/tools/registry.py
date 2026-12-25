@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,6 +74,8 @@ class Result:
 
     said: str
     content: BaseModel
+    # The card it raised for you
+    decision_id: UUID | None = None
 
 
 @dataclass(frozen=True)

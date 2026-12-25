@@ -2,14 +2,18 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid7
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from jess.chat.turns import Turns
+from jess.commands.layer import Actor, ChangeSetRow, recording
 from jess.db.database import Database
+from jess.db.models import PlannedBlock
+from jess.db.time_models import Run
 from jess.settings import JessSettings
 from tests.agent_run import rows
 from tests.chat_desk import ChatDesk, chat_desk, until, words_of
@@ -66,6 +70,9 @@ async def test_a_turn_acts_answers_and_the_next_one_reads_the_same_stable_part(d
 
     undone = await desk.write("POST", f"/activity/{reply['work']['change_set_id']}/undo", {})
     assert undone is not None
+    assert [(each["title"], each["kind"]) for each in chat["changed"]] == [("Call the plumber on Friday", "changed")]
+    after = await desk.read(f"/chats/{chat['id']}")
+    assert (after["changed"], after["messages"][1]["work"]["change_set_id"]) == ([], None)
     assert (await desk.read(f"/items/{item_id}"))["title"] == "Call the plumber"
 
 
@@ -190,6 +197,51 @@ async def test_over_a_limit_the_turn_answers_and_says_so(desk: ChatDesk) -> None
     reply = chat["messages"][-1]
     assert (reply["ended"], reply["text"]) == ("answer", "Good morning")
     assert float(reply["over_limit"]["amount"]) == pytest.approx(0.01)
+
+
+async def test_what_a_turn_asks_your_yes_for_stays_with_its_chat(desk: ChatDesk) -> None:
+    desk.outside.answers = [calls("settings_propose", planning_weeks=3), says("It waits for your yes")]
+    chat = await desk.talk("Plan three weeks ahead")
+    (card,) = chat["approvals"]
+    listed = await desk.read("/chats")
+    assert (card["state"], listed["chats"][0]["state"]) == ("open", "approval")
+
+    no = {"version": card["version"], "answer": {"template": "approve", "approved": False}}
+    await desk.write("POST", f"/decisions/{card['id']}/answer", no)
+
+    (card,) = (await desk.read(f"/chats/{chat['id']}"))["approvals"]
+    listed = await desk.read("/chats")
+    assert (card["state"], card["answer"]["approved"], listed["chats"][0]["state"]) == ("answered", False, None)
+
+
+async def test_a_task_a_turn_planned_again_says_when_it_was_and_when_it_is(desk: ChatDesk) -> None:
+    item_id = await task(desk, "Pricing page")
+    chat = await desk.talk("Replan around it")
+    times = [datetime(2026, 12, 17, hour, tzinfo=UTC) for hour in (10, 13)]
+    was, now = (
+        PlannedBlock(
+            id=uuid7(),
+            user_id=desk.models.user,
+            item_id=item_id,
+            kind="work",
+            starts_at=at,
+            ends_at=at + timedelta(hours=1),
+        )
+        for at in times
+    )
+    async with desk.work.transaction() as session:
+        async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Planned it")):
+            session.add(was)
+        ids = select(Run.change_set_id).where(Run.chat_id == UUID(chat["id"]))
+        turn = (await session.execute(ids)).scalar_one()
+        assert turn is not None
+        async with recording(session, ChangeSetRow(actor=Actor.JESS, summary="Planned the week", id=turn)):
+            await session.delete(was)
+            session.add(now)
+
+    (changed,) = (await desk.read(f"/chats/{chat['id']}"))["changed"]
+    assert (changed["title"], changed["kind"]) == ("Pricing page", "moved")
+    assert (changed["was"], changed["now"]) == ("2026-12-17T10:00:00Z", "2026-12-17T13:00:00Z")
 
 
 async def test_a_setup_guide_comes_with_the_step_you_are_at_and_its_last_test(desk: ChatDesk) -> None:

@@ -43,4 +43,4 @@ async def ask(call: Call, asked: AskUser) -> Result:
     command = question(asked.card, about, f"run:{uuid.uuid7()}", item_id=run.item_id, decide_by=asked.decide_by)
     card = (await call.execute(command)).value
     assert card is not None  # noqa: S101 - a new matter is always raised
-    return Result(f"Asked: {asked.card.title}", AskedCard(decision_id=card.id))
+    return Result(f"Asked: {asked.card.title}", AskedCard(decision_id=card.id), card.id)

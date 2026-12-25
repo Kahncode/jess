@@ -3952,6 +3952,23 @@ export interface components {
             /** Table */
             table: string;
         };
+        /** ChangedTask */
+        ChangedTask: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "added" | "changed" | "moved";
+            now: components["schemas"]["Planned"] | null;
+            /** Title */
+            title: string;
+            was: components["schemas"]["Planned"] | null;
+        };
         /**
          * Changes
          * @description What an answer, or you, change of a reading: the fields given alone.
@@ -3988,7 +4005,7 @@ export interface components {
              */
             id: string;
             /** State */
-            state: ("question" | "replying" | "stopped" | "failed" | "interrupted") | null;
+            state: ("question" | "replying" | "approval" | "stopped" | "failed" | "interrupted") | null;
             /** Title */
             title: string;
             /**
@@ -4006,6 +4023,10 @@ export interface components {
         };
         /** ChatView */
         ChatView: {
+            /** Approvals */
+            approvals: components["schemas"]["DecisionView"][];
+            /** Changed */
+            changed: components["schemas"]["ChangedTask"][];
             guide: components["schemas"]["GuideContext"] | null;
             /**
              * Id
@@ -6572,6 +6593,7 @@ export interface components {
             /** To Plan */
             to_plan: number;
         };
+        Planned: string;
         /**
          * PlannedBlock
          * @description A block the plan added or moved: `was` is where it was before.

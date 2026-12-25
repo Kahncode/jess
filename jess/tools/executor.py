@@ -46,6 +46,7 @@ class _Ended:
     said: str
     content: dict[str, Any]
     loaded: Loaded | None = None
+    decision_id: UUID | None = None
 
 
 async def call_tool(
@@ -96,7 +97,8 @@ async def _run(held: HeldRun, name: str, arguments: dict[str, Any], clock: Calla
 
 
 def _done(result: Result) -> _Ended:
-    return _Ended("done", result.said[:_SAID_LENGTH], result.content.model_dump(mode="json"), loaded_in(result.content))
+    content = result.content.model_dump(mode="json")
+    return _Ended("done", result.said[:_SAID_LENGTH], content, loaded_in(result.content), result.decision_id)
 
 
 def _stopped(status: Status, code: str, words: str, **details: Any) -> _Ended:  # noqa: ANN401 - as the API answers
@@ -119,9 +121,11 @@ async def _record_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) ->
 
 async def _write_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) -> None:
     column = "result" if ended.status == "done" else "refusal"
-    values = {"status": ended.status, column: ended.said, "finished_at": func.clock_timestamp()}
+    values = {"status": ended.status, column: ended.said, "decision_id": ended.decision_id}
     async with held.record.transaction() as session:
-        await session.execute(update(ToolCall).where(ToolCall.id == call_id).values(**values))
+        await session.execute(
+            update(ToolCall).where(ToolCall.id == call_id).values(**values, finished_at=func.clock_timestamp())
+        )
         if ended.loaded is not None:
             await record_sources(session, held.id, ended.loaded)
         said = {"id": str(call_id), "tool": name, "status": ended.status, "said": ended.said}
