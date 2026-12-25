@@ -20,5 +20,5 @@ Items chosen for a week, apart from their due date (features §7, tech §3.5, D8
 - **A new week:** this week's suggestions come first, all ticked, each with the week it would be ("2nd week"). Keep the ticked ones chooses them and stops suggesting the others. A coming week shows none, as this week's may still be done. A past week is only read: nothing is added or taken out.
 - **Do it this week**, in the More menu of an open task or project, or Not this week when it is chosen (`this-week.ts`).
 - **Offline** or when Jess doesn't answer, it says the objectives can't be read; what was read before stays, with its time.
-- **Not yet:** why a task isn't planned and its ways out, and Replan (M5); the weekly review (M11).
+- **Not yet:** why a task isn't planned and its ways out, and Replan, which only [the API](scheduling.md#replanning) has (M5); the weekly review (M11).
 - **Tests:** `objectives.test.tsx`, `words.test.ts`.
