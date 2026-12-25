@@ -21,14 +21,14 @@ J.brain = (() => {
     page: `${md(CORE.map(([t, p]) => `<div><h3>${t}</h3><p>${p}</p></div>`).join(''))}
       <div class="j-sec j-read" data-from="fixed"><div class="meter"><i style="width:56%"></i></div><span class="small muted">56% full. Half a page is the most it can hold. When it is full, I merge and drop what is old.</span></div>`,
   };
-  const OWN = [['Tone', 'Short answers. Say it when a plan looks wrong, once.'], ['What to ask me about', 'Anything that costs money or reaches a client. <ins>Don\'t ask which bike route to take.</ins>'], ['Planning', 'Put hard things in the morning. Leave one evening a week empty.'], ['In Work', 'Write to clients in English. Sign with my first name only.']];
+  const OWN = [['Tone', 'Short answers. Say it when a plan looks wrong, once.'], ['What to ask me about', 'Anything that costs money or reaches a client. <ins>Don\'t ask which bike route to take.</ins>'], ['Planning', 'Put hard things in the morning. Leave one evening a week empty.'], ['How to judge my tasks', 'Promises to other people and due dates come first. Then what moves my goals.'], ['In Work', 'Write to clients in English. Sign with my first name only.']];
   const how = {
-    name: 'How to work with me', kind: 'You wrote this. I can suggest a change; only you make it', links: ['core', 'method'],
+    name: 'How to work with me', kind: 'You wrote this. I can suggest a change; only you make it', links: ['core'],
     page: `<div class="card"><div><h3>One change to accept?</h3><p class="muted">You told me twice not to ask about bike routes. It is highlighted below.</p></div><div class="row"><button class="btn">Accept</button><button class="btn">Dismiss</button></div></div>
       ${J.from('setup', OWN.map(([t, p]) => `<div><h3>${t}</h3><p>${p}</p></div>`).join(''), 'j-doc j-read')}`,
   };
   const skill = {
-    path: 'Skills', name: 'Write a quote', kind: 'Skill, used 11 times. Changed on 12/12/26, after you shortened a quote', links: ['contoso', 'quote', 'method'],
+    path: 'Skills', name: 'Write a quote', kind: 'Skill, used 11 times. Changed on 12/12/26, after you shortened a quote', links: ['contoso', 'quote'],
     page: `${md('<p>What to ask first, how to set out the price, and what you always want in a quote. I follow it when you or a client ask for one.</p><h3>Steps</h3><ol style="margin:0;padding-left:20px"><li>Read the last two quotes for this client, and the notes since.</li><li>One page: what they get, the price, the dates.</li><li>Give one price. Offer an option only when they asked.</li><li>Never carry a discount over from another client.</li></ol>')}
       ${section('Checked against', [J.line('The October quote for Contoso', 'Same price and dates', good('Passes')), J.line('A quote with a discount from someone else', 'It must refuse', good('Passes'))])}`,
     raw: '---\nname: write-a-quote\nuse_when: you or a client ask for a quote\n---\n1. Read the last two quotes for this client, and the notes since.\n2. One page: what they get, the price, the dates.\n3. Give one price. Offer an option only when they asked.\n4. Never carry a discount over from another client.',
@@ -41,7 +41,7 @@ J.brain = (() => {
     raw: 'from jess_scripts.files import save\nfrom jess_scripts.mail import attachments, new_messages\nfrom jess_scripts.money import read_invoice\n\n\ndef check_invoices(since):\n    """Save new invoices and return those due within a week."""\n    due = []\n    for message in new_messages(since, has_attachment=True):\n        for pdf in attachments(message, kind="pdf"):\n            invoice = read_invoice(pdf)\n            if invoice is None:\n                continue\n            save(pdf, "Taxes 2026/invoices", invoice.file_name)\n            if invoice.days_left &lt;= 7:\n                due.append(invoice)\n    return due',
   };
   const FILES = {
-    core, how, method: plain(undefined, 'Your method', 'The default, unchanged', 'One trusted list. Every task gets a next step, and is done, handed over, put off or dropped. Deadlines first, then what matters, then what is quick.'),
+    core, how,
     marta: plain('People', 'Marta', 'Person, at Contoso', 'Your contact at Contoso. Prefers email over calls, and replies in the morning.', ['contoso']),
     brandt: plain('People', 'Mr. Brandt', 'Person, the landlord', 'Has the key to the cellar, which is open on Thursdays.', ['boiler']),
     tom: plain('People', 'Tom', 'Person, a friend', 'Lunch about once a month, often at the café on the square.'),

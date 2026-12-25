@@ -18,10 +18,17 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 ## 5. Capture and triage
 
+- **Two ways in** (D108). The Jess bar is for talking to Jess. The **+** beside it, or its key, is for adding: type a line, press Enter, and it is saved at once while the field empties for the next. You never wait for Jess, with or without a network. It sorts in the background and the details appear on the task. A long text pasted there is taken as one note. Things to do said in a chat are sorted the same way.
+- **Shortcuts while typing:** `#` for a project, `@` for a label, `p1` to `p4` for the priority, with suggestions. What you set this way, Jess never changes. Dates aren't detected as you type: Jess reads them when it sorts (D109).
+- **By voice** (D110): tap the mic, speak, then Send, or Read first to correct the text. Holding it works as in WhatsApp. A recording is deleted once its text is ready; the text is kept with what came out of it. With no network, no credit or no answer from the model, it waits on the device, says so, and goes by itself later.
+- **From another app on Android** (D113): share a page, a text or a picture to Jess. Holding Jess's icon offers Add and Record.
 - Dump anything: text, voice, forwarded email, screenshot, document (PDF, photo of a paper document), quick capture from phone (works offline, sent when back online). Documents and other outside material go through ingestion (§5b).
 - Jess sorts each item: next action, Jess's, together, waiting, scheduled, project, someday, reference, drop.
-- Jess shows how it understood each item (what it is, mode, estimate); ambiguous items are never guessed: Jess asks.
-- Ambiguous items go into one review card per dump, at most a few questions, each with a default.
+- **What is clear is added at once** (D105), without your OK. Jess shows how it understood each item (what it is, mode, estimate), with Change on each and Undo all.
+- **What is unclear is never guessed.** Jess asks; until you answer, it isn't planned and waits in the Inbox, also after its decide-by time.
+- **A screenshot, a photo or anything shared from another app is outside material** (§5b, §18): what Jess finds in it is proposed, and one tap accepts it all.
+- **One review per dump**, however many questions it has: Jess asks only what it really can't tell, all together, and each can be skipped. A skipped one stays in the Inbox.
+- **Projects:** Jess uses the ones you have. It creates one only when you clearly name it; when something only looks like a project, it asks.
 - Jess adds labels you already have, and can suggest a new one (§4).
 - Duplicate check by the thing, not the title.
 - No orphans: every captured item ends up slotted, parked, or explicitly deferred.

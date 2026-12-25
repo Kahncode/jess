@@ -1,7 +1,7 @@
 // Jess: Brain. Every file Jess knows from: a tree, the open file, and what it links to.
 (() => {
   const { FILES, FOLDERS } = J.brain;
-  const PINNED = ['core', 'how', 'method'], OPEN = ['People', 'Companies', 'Skills'];
+  const PINNED = ['core', 'how'], OPEN = ['People', 'Companies', 'Skills'];
   const fileRow = (id, on) => J.row({ id, name: FILES[id].name }, on);
   const folder = ([name, count], on) => {
     const ids = Object.keys(FILES).filter(id => FILES[id].path === name), open = OPEN.includes(name) || (FILES[on] && FILES[on].path === name);

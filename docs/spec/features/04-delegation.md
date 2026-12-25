@@ -16,7 +16,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - **Automations** is the one place for everything Jess does by itself: what runs now, and every routine, condition, follow-up and reminder, with its next time, last result and cost. Each can be run now, skipped once, paused or changed by talking. A new routine stays off until it has run once and you've seen the result. Your own repeating tasks aren't here: they are in your lists, like any task [§3].
 - **Stop, as buttons (chat also works):** **Stop** ends one chat turn or one running job, and what it had not yet done is refused. **Pause** holds one automation or a whole space (skip next, pause until…), while reminders you set yourself still arrive; what a pause skips is not caught up later. There is no global stop and no freeze (D97).
 - **On one task:** its page lists what Jess will do there next, each step with Skip. "Pause Jess here" stops Jess working, chasing and reminding on that task, which keeps its planned time. "I'll do it" makes you the owner; "Give it to Jess" does the opposite.
-- **Speech to text** everywhere: mic in the Jess bar, review before send or hold to send; long voice dumps become one capture review card. Transcribed on the server (cloud model by default, self-hosted Whisper as an option); costs visible in Activity.
+- **Speech to text** everywhere: mic in the Jess bar and in Add; tap, then Send or Read first, or hold to send (§5, D110). A long voice dump becomes one capture review. Transcribed on the server (cloud model by default, self-hosted Whisper as an option); costs visible in Activity.
 - Jess never marks your tasks done without telling you; anything it closes is listed for a check.
 
 ## 9a. Working sessions with Jess
