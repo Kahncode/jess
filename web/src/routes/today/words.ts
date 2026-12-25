@@ -2,6 +2,7 @@
 
 import type { Formatter } from "@/lib/format";
 import type { Shown } from "@/routes/inbox/data";
+import { spokenWhen } from "@/routes/inbox/time-words";
 import { length } from "@/routes/projects/words";
 import type { EventRow, Row } from "./arrange";
 
@@ -26,13 +27,26 @@ export function answersLine(format: Formatter, cards: readonly Shown[], now: Dat
     : `${said} today`;
 }
 
-/** What is left of a day whose tasks are done: "Your evening is free.", or what comes next. */
+/** "Lunch lasts until 13:30.", "Party lasts until tomorrow 02:00.": the last to end of the events under way. */
+function underWay(format: Formatter, events: readonly EventRow[], now: Date): string | undefined {
+  let last: { name: string; ends: string } | undefined;
+  for (const { name, ends } of events) {
+    if (!ends || Date.parse(ends) <= now.getTime()) continue;
+    if (!last || Date.parse(ends) > Date.parse(last.ends)) last = { name, ends };
+  }
+  if (!last) return undefined;
+  // One that ends at midnight isn't on the next day
+  const sameDay = format.dayKey(new Date(Date.parse(last.ends) - 1)) === format.dayKey(now);
+  return `${last.name} lasts until ${sameDay ? format.time(last.ends) : spokenWhen(format, last.ends)}.`;
+}
+
+/** What is left of a day whose tasks are done: what comes next, what is under way, or "Your evening is free.". */
 function restLine(format: Formatter, rows: readonly Row[], unread: boolean, now: Date) {
-  const next = rows.find(
-    (row): row is EventRow =>
-      row.kind === "event" && row.ends !== null && Date.parse(row.ends) > now.getTime(),
-  );
+  const events = rows.filter((row) => row.kind === "event");
+  const next = events.find((row) => row.starts && Date.parse(row.starts) > now.getTime());
   if (next) return `${next.name} is still to come, at ${next.time}.`;
+  const current = underWay(format, events, now);
+  if (current) return current;
   // A calendar that can't be read may hold something
   if (unread) return undefined;
   return format.clock(now) < NOON ? "The rest of your day is free." : "Your evening is free.";

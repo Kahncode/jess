@@ -151,11 +151,11 @@ export function spareOf(view: DayView, now: Date): number | null {
   return Math.floor(left / 60_000);
 }
 
-/** "First thing tomorrow: Slides, at 09:00." */
+/** "First thing tomorrow: Slides, at 09:00.", never what began before tomorrow and runs past midnight. */
 export function firstOf(tomorrow: DayView, format: Formatter): string | undefined {
   for (const row of arrangeDay(tomorrow, format)) {
     const starts = row.kind === "event" ? row.starts : row.kind === "task" && row.task.starts_at;
-    if (!starts || row.kind === "trip") continue;
+    if (!starts || row.kind === "trip" || format.dayKey(starts) < tomorrow.day) continue;
     const name = row.kind === "event" ? row.name : row.task.title;
     return `First thing tomorrow: ${name}, at ${row.time}.`;
   }

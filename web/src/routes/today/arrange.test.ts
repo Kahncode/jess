@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { Formatter } from "@/lib/format";
 import { dayTask, dayView, trip } from "@/test/day";
 import { calendar, event } from "@/test/week";
-import { arrangeDay, spareOf } from "./arrange";
+import { arrangeDay, firstOf, spareOf } from "./arrange";
 
 const format = new Formatter("en-GB", "Europe/Brussels");
 const said = (view: ReturnType<typeof dayView>) =>
@@ -90,4 +90,15 @@ it("counts what is left free from now, and nothing when that isn't known", () =>
   const now = new Date("2026-12-17T08:10:00Z");
   expect(spareOf(dayView({ free }), now)).toBe(80);
   expect(spareOf(dayView(), now)).toBeNull();
+});
+
+it("says what comes first tomorrow, not what began today and runs past midnight", () => {
+  const party = event("Party", "2026-12-17T21:00:00Z", "2026-12-18T01:00:00Z");
+  const slides = dayTask("Slides", "2026-12-18T08:00:00Z", "2026-12-18T10:30:00Z");
+  const tomorrow = { day: "2026-12-18", events: [party] };
+
+  expect(firstOf(dayView({ ...tomorrow, tasks: [slides] }), format)).toBe(
+    "First thing tomorrow: Slides, at 09:00.",
+  );
+  expect(firstOf(dayView(tomorrow), format)).toBeUndefined();
 });
