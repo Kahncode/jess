@@ -38,4 +38,5 @@ Anonymized analyses of real setups:
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | [user-a-agent-second-brain.md](research/user-research/user-a-agent-second-brain.md)       | User A: agent and second brain                          |
 | [user-b-system-audit.html](research/user-research/user-b-system-audit.html)               | User B: audit of an AI assistant setup                  |
+| [user-b-interview.md](research/user-research/user-b-interview.md)                         | User B: interview on using an assistant                 |
 | [user-c-hermes-setup-analysis.md](research/user-research/user-c-hermes-setup-analysis.md) | User C: Hermes setup, cited in the specs as [user-c §n] |

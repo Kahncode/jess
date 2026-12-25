@@ -299,6 +299,9 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Completion detected from signals (email sent, event finished) [features §12].
 - **Sources and ingestion** [tech §2.9; features §5b]: `sources`, `source_segments`, `source_links`; the `sources/` store, added to backups and restore; storage mode per connection (Gmail and Drive linked, attachments included); pipeline (segment, classify, route against existing items through a code-built shortlist; new candidates for what was said, never the source itself); one review card per source; `read_source` and `search_sources` tools that taint; segment-level provenance; ingestion on demand or as routines the user asks for.
 - Upload of documents and photos of paper documents, stored as snapshot sources [features §5].
+- **A meeting agreed in a thread with no event** becomes a suggested action, with the event and its invitation prepared [features §14].
+- **Recipient check on mail and guests** against people's confirmed addresses, and for unknown ones from the address and domain, with the approval card's large warning, mocked up and signed off first [features §18; tech §1.5; D133].
+- **People:** `people`, `organisations` and `contacts_made`; last contact from mail and meetings; keep in touch as a follow-up [features §16c; tech §2.2].
 
 **Onboarding and settings:** connect mail step (scope choice, send probe result). Settings → Connections (Gmail scope and probe), Settings → Send list time.
 **Done when:** a week of real mail is triaged with drafts in the right language; a draft that quotes another client's notes is flagged on its card; a "Jess: follow" thread is chased on time; an email thread touching three projects becomes one review card that updates the existing items, and "what did they say about X?" finds the passage.
@@ -317,6 +320,9 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, send list, optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; last week's objectives scored and the new week's settled; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; user-c §11].
 - "Did this happen?" one-tap in the wrap [features §12].
 - Model watch routine (script only) [tech §4.3].
+- The weekly review as a card that stays in the Inbox until done or skipped; projects with no next step raised in it [features §3, §10].
+- **Next step** beside progress on projects, objectives and tasks with steps [features §3; tech §2.2].
+- **Reading aloud:** the `text_to_speech` role, on replies and briefings [features §22; tech §6.5].
 
 **Onboarding and settings:** default routines step (morning brief, weekly review, weekly session with Jess on one card) [features §4b]; push permission on each device. Settings → Notifications.
 **Done when:** a week of use produces no more than the cap of pushes, each of an allowed kind with a reason; the weekly review runs from prep to a solved week; an issue dismissed on Monday doesn't come back on Tuesday unless its deadline moved.
@@ -392,6 +398,9 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Connections screen full: curated catalogue, add by address, connect flow (card → sign-in → tool picker → test call), "connect my Linear" from chat, connectors requested when a task needs them [features §18b].
 - Google Drive: files Jess creates and folders you share (files shared by others untrusted) [tech §5.1, §1.3].
 - Meeting-note tools (e.g. Granola) as snapshot sources; storage mode chosen on the connect card; "after every meeting" ingestion routine [tech §2.9, §5.2].
+- **Any API** as a connection, from its description and a key [features §18b; tech §5.8].
+- **Drive access as you choose**, up to all of it [features §18b; tech §5.1].
+- **Keys for your other agents:** the MCP server and the API routes open to them, "working on it", the test that lists what a key can reach [features §18b; tech §1.20].
 
 **Onboarding and settings:** search provider key (secure field). Settings → Connections (catalogue, MCP, Composio). **Settings → Tools, first version:** search and fetch provider, health, monthly cost, failure behaviour (speech to text shown with a link to its model role) [features §18b].
 **Done when:** Jess connects Notion and Linear by MCP with reads on and actions set to ask; a research task returns a sourced report without the researcher ever seeing private data; a lunch transcript from a meeting-note tool is copied, split into topics and routed to existing projects after the meeting.
@@ -407,6 +416,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Joint sessions as items (owner "together") with wakes, no polling [features §8].
 - **Slow burn, Jess's part:** Jess does everything between your slots (the slots come in M11) [features §11].
 - Recovery-kit and other standing reminders in the weekly session [features §4b].
+- **Taking work**, with a trust level per kind, prepared up to the first effect that needs you [features §9; D124].
 
 **Onboarding and settings:** Settings → Sessions (frequency bounds).
 **Done when:** a delegated research-and-draft item is worked by Jess overnight and appears in the next session with one decision; the session shrinks after kinds of proposals are accepted repeatedly.
@@ -449,6 +459,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Item page complete: body, update log, comments, children and progress, "when it can happen", files [features §3, §19b].
 - **Files area** per project (`data/files/`), documents Jess writes and maintains, readable and commentable; pointers to outside sources (shared Drive folders) [features §15].
 - Phone pass over every screen [features §19b].
+- **Office files:** the libraries and LibreOffice in the sandbox image, the make, look and fix loop, the shipped skill, versions and what changed; look and past work from the brain, Drive or git [features §15; tech §4.9].
 
 **Onboarding and settings:** none new.
 **Done when:** every screen works on the phone; a project's timeline shows its dependency chain against the week plan.
@@ -471,17 +482,20 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Onboarding and settings:** home route step (optional). Settings → Purchases (mode, budgets, stored card in a secure field), Settings → Tools extended with the browser (provider, route, per-site rules, offline behaviour).
 **Done when:** a purchase within its mandate completes end to end after one approval; a CAPTCHA mid-flow hands over to the user and resumes; a site rule sends a login through the home route and the site sees the home IP; with the home computer off, the run parks and resumes when it's back; a run on the home route can't reach a home-LAN or tailnet address; plus the payment spec's own exit criteria.
 
-## M20 — Slack
-**Goal:** Slack as a door into Jess for work.
+## M20 — Slack, WhatsApp, LinkedIn and live voice
+**Goal:** Jess is where the user's messages are, and can be talked with.
 **Depends on:** M19.
+**Spikes first:** messages spike and live conversation spike [tech, Backlog].
 **Scope:**
 - One Slack app per workspace from a provided manifest, tokens in the vault, Socket Mode, each workspace bound to a space; admin-approval case explained [tech §5.3].
 - DMs and threads map to chats; messages from other people are untrusted content; decision cards as Block Kit from the same schemas (Slack variants of the D components); Jess only posts where you asked [features §22; tech §1.16, §1.3, §5.3].
 - Slack DM as an optional extra notification channel per kind [tech §3.12].
 - Linked once by your Slack user ID [tech §1.9].
+- **WhatsApp and LinkedIn:** the messages interface, the `whatsapp-bridge` container and the Unipile adapter; reading, drafts as cards with Send, exchanges added to people's history; the self-check covers who can reach the bridge [features §22, §16c; tech §5.7].
+- **Live conversation** [features §22; tech §6.5].
 
-**Onboarding and settings:** connect Slack (optional step). Settings → Connections (Slack).
-**Done when:** a decision card answered in Slack commits the same as in the app; two workspaces map to their spaces.
+**Onboarding and settings:** connect Slack (optional step). Settings → Connections (Slack, WhatsApp, LinkedIn).
+**Done when:** a decision card answered in Slack commits the same as in the app; two workspaces map to their spaces; a WhatsApp reply goes out from its card and can't go out without it; a spoken conversation adds a task and stops at an approval.
 
 ## M21 — Claude subscription bridge
 **Goal:** the user's Claude subscription can serve model roles.
@@ -510,3 +524,4 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Off-site backup cleanup beyond the size-watch card [tech §2.8].
 - Compute-budget extras (cost estimates on routine creation, per-task spend check-ins, anomaly breaker, per-run ceilings): **pending the budget discussion** ([budget-notes.md](../spec/backlog/budget-notes.md)), which may move some of them into M6 [features §21].
 - Real inbound webhooks through Tailscale Funnel [tech §1.9].
+- A full CRM: pipelines, deals, teams ([crm-notes.md](../spec/backlog/crm-notes.md)) [features §16c].

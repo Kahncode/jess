@@ -26,6 +26,15 @@ Search only finds what something asks for, so a few things are in Jess's mind in
   - **Brain:** everything else, found by search when relevant.
   - The test: would most conversations go wrong without it → core facts; does code act on it → structured rule; is it how to do a job → skill or script; otherwise → brain.
 
+### 16c. People
+Jess keeps track of the people and companies around you, as a light CRM (D128).
+- **A page each**, in the brain: who they are, what you know, what is open between you.
+- **One history across channels:** mail, meetings, messages and what you tell Jess.
+- **Last contact** is worked out by code from that history, never guessed.
+- **Keep in touch:** a rhythm you choose for a person ("every 6 weeks"), counted from the last contact. When it is due, it is a follow-up like any other (§13).
+- **A CRM you already use** stays the owner of its data: Jess reads it through its connector and links to it.
+- **Not now:** sales pipelines, deals with stages and amounts, teams. This is a direction Jess is meant to grow in, not one it avoids: [crm-notes.md](../backlog/crm-notes.md).
+
 ## 17. Skills and scripts
 
 - **Scripts first.** Anything that can be scripted is a script from the start, never a prose skill first. Skills (SKILL.md, Hermes style, loaded on demand) are only for work that genuinely needs judgment or language.

@@ -23,6 +23,10 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Budget discussion:** parked ideas in [budget-notes.md](../backlog/budget-notes.md).
 - **Payments spec and spike:** research notes in [payments-notes.md](../backlog/payments-notes.md); virtual cards / agent payment programs usable by an individual in Spain (stretch).
 - **Home route spike** (before M19): Tailscale container in userspace mode with an exit node and outbound proxy; Playwright through `egress` → `home-exit`; Windows exit node behaviour across sleep and reboot (§5.5).
+- **Messages spike** (before M20): Baileys linked to a real account for two weeks (reconnections, history received, restrictions); Unipile for both services; what LinkedIn's EU data-access API gives (§5.7).
+- **Live conversation spike** (before M20): delay and microphone behaviour (§6.5).
+- **Office files comparison** (in M18): the same real deck made by Jess and by Claude Code, to improve the skill (§4.9).
+- **CRM spec** (after 1.0): [crm-notes.md](../backlog/crm-notes.md).
 - **Backend conventions section** (after the template update).
 - **Off-site backup cleanup** beyond the size-watch card (stretch).
 

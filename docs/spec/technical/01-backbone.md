@@ -18,7 +18,7 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 | `jess` | API and worker (two processes, one image). Chat turns, agent loops, time engine, solver, checker, readers | `postgres`, `secrets`, `sandbox`, `brain`, the host's Syncthing API |
 | `postgres` | The database engine | Only `jess` |
 | `backups` | wal-g: the database's nightly full backup (§2.8, D72) | Nothing: no network, `postgres` through its socket |
-| `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the heartbeat service |
+| `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the APIs you connect (§5.8), `whatsapp-bridge`, the heartbeat service |
 | `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (internal policy and placeholder resolution) or the open web (external policy) |
 | `sandbox` | All tool execution: bash, git, downloads, Jess-written scripts, Playwright | Only `egress` |
 | `brain` | GBrain: search index and links over the brain folder (§6.2) | Nothing outside; reached only by `jess` |
@@ -27,7 +27,7 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 - the **host updater** (Python script on a systemd timer, §1.10), which also runs restores (§2.8), permission checks (§1.14) and the security self-check (§1.18);
 - **Syncthing**, as a systemd service running as the `jess` user, sharing only `data/brain/` with your laptop over the tailnet (§6.2).
 
-Optional: `home-exit`, a Tailscale container that sends home-route browser traffic out through your home computer, reached only by `egress` (§5.5). Optional later: `claude-bridge` / `codex-bridge` containers (§4.3).
+Optional: `home-exit`, a Tailscale container that sends home-route browser traffic out through your home computer, reached only by `egress` (§5.5). Optional later: `claude-bridge` / `codex-bridge` containers (§4.3). `whatsapp-bridge`, the WhatsApp connection on your own server, reached only by `secrets` (§5.7).
 
 - Postgres is separate for operations (independent upgrades, health check, clean dumps), not as a security boundary.
 - Containers talk over plain HTTP on separate Docker networks. `jess` authenticates to `secrets` with a service credential. Sandbox runs get a short-lived per-run credential.
@@ -58,7 +58,8 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
   - calendar event titles, descriptions and invite text written by other people;
   - Drive and other files shared with you by others;
   - results from MCP connectors marked *mixed / outside content* (§5.2);
-  - Slack and chat messages from other people;
+  - Slack, WhatsApp, LinkedIn and chat messages from other people;
+  - what another agent of yours writes with a key, unless you declared that key trusted (§1.20);
   - web pages and search results;
   - ingested sources and their segments (§2.9);
   - what you paste, a picture you add and what another app shares (§1.16);
@@ -95,12 +96,18 @@ Granted per run, checked three times:
   - **It checks free text a run wrote that reaches someone else.** An action with only dates, times or choices carries no text and isn't checked.
   - Applies to every outbound channel: email, Slack, shared documents, forms filled by the browser, and web search queries (a researcher's question is written by core and checked the same way).
   - The sending account follows the item's space (personal items from personal Gmail).
-- **Order of the checks on an effect, all in code but the last:** declines, then trust rules with the rule on tainted runs, then confidentiality. Each can turn it into a card or refuse it. An effect still allowed to run without a card, and that reaches someone else, goes to the checker: a cheap decision model that can turn it into a card, never approve (D121). Details in §4.4.
+- **Order of the checks on an effect, all in code but the last:** declines, then trust rules with the rule on tainted runs, then confidentiality, then the recipient check. Each can turn it into a card or refuse it. An effect still allowed to run without a card, and that reaches someone else, goes to the checker: a cheap decision model that can turn it into a card, never approve (D121). Details in §4.4.
+- **Recipient check on everything going out** (D133) [features §18]: mail, calendar guests, shares, messages and payees. Code runs it on the final action, whether or not a card is shown, and stores typed findings with it; each is a large warning or a plain line.
+  - **Known:** the address or handle is confirmed for the person or organisation the request names (`people`, `organisations`, §2.2). An address read from outside content is stored as `claimed` with its source, and only your confirmation makes it known.
+  - **Large warning, against what is known:** the person named has other addresses and this isn't one; the address or domain is within a small edit distance of a known one, or looks the same once look-alike characters are folded; the thread's `Reply-To` differs from its `From` in domain; a payee's account differs from the one confirmed.
+  - **Large warning, from the address alone:** a free mailbox where the organisation has a known domain; mixed scripts in the domain; a domain without mail records, or registered in the last 30 days (DNS and the public registration data, asked for the domain only, never the full address). A lookup that fails says "couldn't check", never "fine".
+  - **What code can't judge**, for an address not confirmed yet, goes to the `classifier` role (§4.4): does it plausibly belong to this person at this company? It can add a warning, never remove one.
+  - **Effect:** a large warning needs an approval grant whatever trust rule matches, and the grant records the findings shown. A first-time address with no finding is a plain line, and follows the ladder.
 - **Side-effect journal:** every effect is logged with an idempotency key before it runs. An interrupted effect is never re-run automatically: an effect still marked running at startup becomes `uncertain`, and Jess tells you to check rather than trying again.
 - **Turn fencing:** every run holds a lease with a monotonic **fence token**; every write and effect carries it, and `jess` and `secrets` refuse any whose token is no longer current. Stop or an expired lease invalidates the token, so writes already on their way are refused (nod). `secrets` can't read the database, so `jess` tells it which runs are revoked, and it refuses their writes.
 
 ### 1.6 Sandbox
-- One container. Dependencies (Playwright, git, common Python packages) are baked into the image; a run can `pip install` into its own space (when its network policy allows), and frequent installs move into the image.
+- One container. Dependencies (Playwright, git, common Python packages, what makes and renders office files, §4.9) are baked into the image; a run can `pip install` into its own space (when its network policy allows), and frequent installs move into the image.
 - **Container hardening** (Compose): read-only root filesystem, all capabilities dropped, `no-new-privileges`, a seccomp profile (never `unconfined`), pids, memory and CPU limits, size-bounded tmpfs. A validate step at startup refuses to run the sandbox with weaker settings (OpenClaw's defaults when its sandbox is on).
 - **Per-run isolation inside the container:** each run is started in its own namespaces with **bubblewrap** (or nsjail): its own process, mount and network namespaces, a read-only view of the base system, its own per-run folders on a tmpfs (deleted at run end), resource limits, its own Unix user, and its own proxy credential carrying its network policy. Runs can't see each other's processes or files. Spawning a container per run is not used, because it would give `jess` the Docker socket.
 - **Empty environment:** every run starts with an allowlisted environment (PATH, locale, its proxy settings, its placeholders), never inherited variables. Hermes's blocklist approach lets secrets with unknown names through.
@@ -270,3 +277,12 @@ How a user's theme works [features §23]. What a theme can rely on is in [DESIGN
 - **`theme.json`** (D61), optional, beside `theme.css`: a typed model with `name` (plain text, 1 to 24 characters, no `<`, `>` or line break), `logo` (an SVG, PNG or WebP file of the folder) and `icon` (a square PNG of at least 512 px of the folder), each a plain file name. It is the only JSON file a theme holds. An upload of it with an unknown key, a field that doesn't hold, a missing file or a path is refused with a reason; so is replacing a file it names with one that no longer fits, removing one, and a Keep whose `theme.json` doesn't hold. Read back, a field that no longer holds is Jess's own, so a theme edited by hand never breaks the app. A theme may hold SVG files: they are only ever images (an `<img>` or a CSS `url()`, where no script runs), and opened as a document they are sandboxed like any theme file.
 - **One source for the name:** `jess.assistant.assistant_name` gives the live theme's name while the theme is on, else "Jess". Everything the backend says as the assistant takes the name from it: the manifest now, Web Push titles (§3.12) and the prompts that name the agent (§4.2) when they are built. The web app gets the same name, logo and icon with the theme (`GET /api/theme`), uses them only once the frame has started the theme, and its copy names the assistant only through them; a test fails on a hard-coded "Jess" in the app's copy outside the screens before sign-in.
 - **Logo, title, manifest:** a custom logo is a plain `<img>` in place of Jess's, the same size, never inlined. The page's title is the name; its icon links are the theme's icon. The API serves the web app's manifest (`/api/manifest.webmanifest`) from the built app's, with the live theme's name and icon to a signed-in session and Jess's own to anyone else; the page fetches it with credentials, and the service worker caches it with the live theme. A preview changes the name and logo of its tab alone, never the installed app's icon.
+
+### 1.20 Keys for your other agents
+Other agents reach Jess's items through the API or an MCP server that `jess` serves over streamable HTTP, on the same commands (D130) [features §18b].
+- **One key per agent**, made in Settings, shown once and stored as a hash. It has rights (`read`, `add`, `update`), spaces, and an optional expiry.
+- **An allowlist, not a filter:** a key opens only the routes and tools marked for agents; a new route is closed to keys until it is marked. Decisions, approvals, trust rules, schedule rules, settings, secrets, effects and the working agreement are never marked. A test lists every route a key can reach.
+- **Untrusted by default** (§1.3): what a key adds is a candidate, and what it writes is tainted. You can declare a key trusted when making it, which lets it add and update directly.
+- **"Working on it":** an agent can note on an item that it is at work, with a link and an end time, after which the note lapses. Jess shows it and doesn't take the same work.
+- Every write carries an idempotency key, goes through the command layer with the key as its actor, and can be undone.
+- **On the tailnet only**, as everything else (§1.9): an agent running in someone's cloud can't reach it.
