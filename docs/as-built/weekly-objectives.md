@@ -1,6 +1,6 @@
 # Weekly objectives, as built
 
-Items chosen for a week, apart from their due date (features §7, tech §3.5, D83; migration 0035): `jess/commands/objectives/`, and the Week's [Objectives tab](#the-objectives-tab). Nothing plans from them yet.
+Items chosen for a week, apart from their due date (features §7, tech §3.5, D83; migration 0035): `jess/commands/objectives/`, and the Week's [Objectives tab](#the-objectives-tab). A [replan](scheduling.md#replanning) places them before the rest, after what would miss its due date.
 
 - **What is kept:** `week_objectives`, one row per item and week, with the week's first day and whether its suggestion was dismissed. No command writes the item, so its due date and time box stay. Past weeks' rows stay.
 - **The first day of the week** (`weeks.py`) follows the region override, else the locale the app reported: Monday, or for some regions Sunday, Saturday or Friday, as browsers have it. Two first days at most three days apart are the same week, in every read and in the table's unique index, so changing the formats moves no choice and makes no second one. Addresses take the week by its first day as the device shows it (422 for a Tuesday, Wednesday or Thursday), and answer it in the settings' formats.
