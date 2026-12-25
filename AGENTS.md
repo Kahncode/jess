@@ -125,7 +125,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
-- `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter.
+- `uv run lint-imports`: `shared`, `jess_backups`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; `jess/solver` imports nothing else of Jess.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. They run in four processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
 - `uv run actionlint`: the workflows.

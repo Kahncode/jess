@@ -10,6 +10,7 @@ dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.168.3",
     "httpx2>=2.18.1",
+    "ortools>=9.15.6755,<9.16",
     "procrastinate>=3.12.0",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings[yaml]>=2.16.3",
@@ -84,6 +85,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.importlinter]
 root_packages = ["jess", "jess_backups", "jess_secrets", "shared", "jess_host"]
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "shared is a library of the app: it never imports it"
@@ -108,6 +110,15 @@ name = "only the registry knows a provider's adapter: the rest uses Jess's own i
 type = "protected"
 protected_modules = ["jess.providers.google"]
 allowed_importers = ["jess.providers.registry"]
+
+[[tool.importlinter.contracts]]
+name = "the solver is a pure function: it takes and returns its own types, and reads nothing (tech §3.6)"
+type = "forbidden"
+source_modules = ["jess.solver"]
+forbidden_modules = [
+    "jess.__main__", "jess.access", "jess.api", "jess.commands", "jess.db", "jess.jobs", "jess.migrations",
+    "jess.providers", "jess.settings", "jess.worker", "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
+]
 
 [[tool.importlinter.contracts]]
 name = "the host tools are independent of the app"
