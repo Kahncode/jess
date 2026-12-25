@@ -6,7 +6,8 @@
   const keys = () => (KEYS.shown ? `<p class="small muted d-keys">${KEYS.kbd('next')}${KEYS.kbd('previous')} move&ensp;${KEYS.kbd('undo')} undo&ensp;<button class="d-link" data-go="settings:Keys and formats">Change keys</button></p>` : '');
   // An approval never shares a key with a question: going fast must not approve.
   const QUESTION = ['one', 'two', 'three'], APPROVAL = ['yes', 'change', 'no'];
-  const keyOf = (button, i, all) => (button.closest('.approval') ? APPROVAL[all.length === 2 && i ? 2 : i] : QUESTION[i]);
+  // A large warning has a key for no, and none for yes.
+  const keyOf = (button, i, all) => (button.closest('.approval.d-loud') ? (button.dataset.answer.startsWith("Don't") ? 'no' : undefined) : button.closest('.approval') ? APPROVAL[all.length === 2 && i ? 2 : i] : QUESTION[i]);
   const session = '<p class="small muted">5 suggestions wait for our session, Wednesday 17:00. <button class="d-link">See them now</button></p>';
   const offline = `<div class="d-band small">${icon('history')}<span>You're offline. This is from 10:32. Your answers go when you're back.</span></div>`;
 
@@ -124,7 +125,7 @@
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'An approval you can allow', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'An approval you can allow', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
