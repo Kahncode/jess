@@ -585,6 +585,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Day
+         * @description What touches the day: the tasks planned, those finished early included, your events, and the trips.
+         */
+        get: operations["get_day_api_days__day__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/days/{day}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Task
+         * @description A new item, planned on the day with no time, in the same change set.
+         */
+        post: operations["add_task_api_days__day__tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions": {
         parameters: {
             query?: never;
@@ -3452,6 +3492,54 @@ export interface components {
             /** Free Minutes */
             free_minutes: number;
         };
+        /**
+         * DayTask
+         * @description Time planned for a task in the day: at times, or on the day alone.
+         */
+        DayTask: {
+            /** Done */
+            done: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /** Finished By */
+            finished_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            occurrence: components["schemas"]["OccurrenceView"] | null;
+            preset: components["schemas"]["Preset"];
+            /** Project */
+            project: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Title */
+            title: string;
+        };
+        /** DayView */
+        DayView: {
+            /** Calendars */
+            calendars: components["schemas"]["CalendarHealth"][];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Events */
+            events: components["schemas"]["CalendarEventView"][];
+            /** Free */
+            free: components["schemas"]["FreeTime"][] | null;
+            /** Tasks */
+            tasks: components["schemas"]["DayTask"][];
+            /** Trips */
+            trips: components["schemas"]["TripView"][];
+        };
         /** DaysPart */
         DaysPart: {
             /** Days */
@@ -3844,6 +3932,19 @@ export interface components {
         };
         /** FreeRange */
         FreeRange: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** FreeTime */
+        FreeTime: {
             /**
              * Ends At
              * Format: date-time
@@ -8189,6 +8290,89 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_day_api_days__day__get: {
+        parameters: {
+            query: {
+                /** @description Where you are: Europe/Paris */
+                zone: string;
+            };
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_task_api_days__day__tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewItem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
