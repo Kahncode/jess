@@ -71,7 +71,7 @@ function LimitLine() {
   );
 }
 
-/** Before the key works: the guide, and what is picked next. */
+/** Until a test here passed: the guide, with the key saved if there is one, and what is picked next. */
 function KeyPart({ modelsKey }: { modelsKey: ModelsKey }) {
   const format = useFormat();
   const { saved, results, refused, busy, replace, check } = modelsKey;
@@ -149,9 +149,10 @@ export function ModelsStep() {
   const { data: models } = useQuery(modelsQuery);
   const { data: choices } = useQuery(choicesQuery);
   if (!models || !choices) return null;
-  const { saved, results, busy } = modelsKey;
-  const failed = results !== null && (results.key ?? results.credit) !== null;
-  const works = Boolean(saved) && models.length > 0 && !failed && !busy;
+  const { results, busy } = modelsKey;
+  // Only a test passed here says so: a key saved earlier may have been refused, with the last one's models still listed
+  const passed = results !== null && (results.key ?? results.credit) === null;
+  const works = passed && models.length > 0 && !busy;
   return (
     <>
       <Why />

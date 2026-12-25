@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
 import { fakeEventSource } from "@/test/fakes";
-import { fakeModels } from "@/test/fake-models";
+import { fakeModels, MODELS, PICKED } from "@/test/fake-models";
 import { fakeOnboarding } from "@/test/fake-onboarding";
+import { secret } from "@/test/fake-settings";
 
 const KEY = "or-typed-5b1d";
 
@@ -114,4 +115,22 @@ it("checks a saved key again without typing it, once credit is added", async () 
   press("Check the key");
   expect(await screen.findByRole("heading", { name: "The key works" })).toBeInTheDocument();
   expect(models.keys).toEqual([KEY]);
+});
+
+it("never says a saved key works before checking it, such as one refused before you came back", async () => {
+  const held = { secrets: [secret("or", "OpenRouter key")], list: MODELS, choices: PICKED };
+  const models = fakeModels({ ...held, refusals: ["no_credit"] });
+  fakeOnboarding({ models });
+  const first = renderAt("/setup/models");
+  fireEvent.click(await screen.findByRole("button", { name: "Replace Key" }));
+  await check();
+  await missing();
+  first.unmount();
+
+  renderAt("/setup/models");
+  expect(await screen.findByRole("button", { name: "Replace Key" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "The key works" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  press("Check the key");
+  expect(await screen.findByRole("heading", { name: "The key works" })).toBeInTheDocument();
 });
