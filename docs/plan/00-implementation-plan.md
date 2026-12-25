@@ -12,7 +12,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 ## First use
 **First use is the end of M11** (D52): by then Jess has the calendar, planning, chat, capture, the security core, the brain, email (reading, sorting and drafting), notifications and the daily rituals. Before first use, a milestone is complete when its tests and exit criteria pass, not when someone could live with it. The rules this sets for code are in the root [AGENTS.md](../../AGENTS.md), Critical Rules, section 3.
 
-**First use is not 1.0.** The owner declares 1.0 after using Jess for a long time, once it is stable. Between the two, data is kept and released migrations are never edited, but expand/contract isn't required yet (D42).
+**First use is not 1.0.** The owner declares 1.0 after using Jess for a long time, once it is stable. Until then anything may break when it makes Jess better, stored data included (D104): migrations may still be rewritten, and expand/contract isn't required (D42).
 
 ## Decisions settled in this plan
 1. **Design before code.** Voice, design system and mockups of the core screens are done and signed off (gate D) before any UI issue is created; work with no UI doesn't wait for it. Screens that D doesn't cover get a mockup as the first task of the milestone that introduces them.
