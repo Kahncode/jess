@@ -27,7 +27,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.run import AgentRun
 from pydantic_ai.tools import DeferredToolRequests, DeferredToolResults
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 from pydantic_graph import End
 
 from jess.agents.markers import broken_markers
@@ -61,7 +61,7 @@ class Watcher:
         """That text doesn't hold, and is asked again."""
 
     async def step(self, messages: list[ModelMessage]) -> None:
-        """The tools a request called are done: all that was exchanged so far."""
+        """The tools a request called are done: all that this loop exchanged so far, without the history it was given."""
 
 
 @dataclass(frozen=True)
@@ -88,6 +88,10 @@ class AgentLoop[T]:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     # All that was exchanged, once it ended
     messages: list[ModelMessage] = field(default_factory=list, init=False)
+    # Of these, what its passes added. Never found by the history's length: Pydantic AI joins requests in a row
+    _new: list[ModelMessage] = field(default_factory=list, init=False)
+    # One count for all its passes, or each question would start it again
+    _usage: RunUsage = field(default_factory=RunUsage, init=False)
 
     async def run(
         self,
@@ -131,10 +135,11 @@ class AgentLoop[T]:
         agent.output_validator(_check)
         limits = UsageLimits(request_limit=MOST_REQUESTS)
         async with agent.iter(
-            prompt, message_history=history, deferred_tool_results=results, usage_limits=limits
+            prompt, message_history=history, deferred_tool_results=results, usage_limits=limits, usage=self._usage
         ) as run:
             await self._follow(run)
             self.messages = run.all_messages()
+            self._new += run.new_messages()
             assert run.result is not None  # noqa: S101 - it ended
             return run.result.output
 
@@ -156,8 +161,7 @@ class AgentLoop[T]:
                 await self.watcher.wrote()
                 # With what the tools answered, which the next request holds
                 results = [node.request] if Agent.is_model_request_node(node) else []
-                self.messages = [*run.all_messages(), *results]
-                await self.watcher.step(self.messages)
+                await self.watcher.step([*self._new, *run.new_messages(), *results])
             else:
                 # It called nothing, and yet it is asked again
                 await self.watcher.took_back()

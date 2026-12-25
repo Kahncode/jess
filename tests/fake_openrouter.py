@@ -72,9 +72,21 @@ def says(text: str, **given: Any) -> Reply:  # noqa: ANN401
 
 def calls(tool: str, *, gate: asyncio.Event | None = None, **arguments: Any) -> Reply:  # noqa: ANN401
     """A reply that calls a tool, which waits for the gate."""
-    function = {"name": tool, "arguments": json.dumps(arguments)}
-    call = {"index": 0, "id": "call-1", "type": "function", "function": function}
-    delta = {"role": "assistant", "content": None, "tool_calls": [call]}
+    return calls_all((tool, arguments), gate=gate)
+
+
+def calls_all(*tools: tuple[str, dict[str, Any]], gate: asyncio.Event | None = None) -> Reply:
+    """A reply that calls several tools at once."""
+    made = [
+        {
+            "index": number,
+            "id": f"call-{number + 1}",
+            "type": "function",
+            "function": {"name": tool, "arguments": json.dumps(arguments)},
+        }
+        for number, (tool, arguments) in enumerate(tools)
+    ]
+    delta = {"role": "assistant", "content": None, "tool_calls": made}
     choice = {"index": 0, "delta": delta, "finish_reason": "tool_calls", "native_finish_reason": "tool_calls"}
     return Reply([b": thinking\n\n", event(choices=[choice]), *END], gate=gate)
 

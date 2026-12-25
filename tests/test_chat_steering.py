@@ -16,7 +16,7 @@ from jess.settings import JessSettings
 from tests.agent_run import rows
 from tests.chat_desk import ChatDesk, chat_desk, until, words_of
 from tests.conftest import ScratchDatabase
-from tests.fake_openrouter import calls, says
+from tests.fake_openrouter import calls, calls_all, says
 from tests.items import item, space
 
 WHICH = {
@@ -95,10 +95,10 @@ async def test_stop_ends_the_turn_and_its_next_write_never_happens(desk: ChatDes
     assert await rows(desk.work, "tool_calls", UUID(sent["run_id"])) == []
 
 
-async def _asked(desk: ChatDesk) -> tuple[dict[str, Any], dict[str, Any]]:
+async def _asked(desk: ChatDesk, chat_id: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """A chat whose turn asked which day, and its card."""
     desk.outside.answers = [calls("ask_user", card=WHICH), says("Done")]
-    sent = await desk.say("Plan the plumber")
+    sent = await desk.say("Plan the plumber", chat_id)
     async with desk.follow(sent["run_id"]) as events:
         await until(events, "question")
     chat = await desk.read(f"/chats/{sent['chat_id']}")
@@ -210,3 +210,46 @@ async def test_a_reply_the_provider_refuses_says_why_it_stopped(desk: ChatDesk) 
     desk.outside.answers = [says("Here")]
     await desk.talk("Again?", chat["id"])
     assert "Hello" in said(desk.asked())
+
+
+async def test_what_you_wrote_after_a_reply_that_failed_is_kept_even_when_it_was_asked_about(desk: ChatDesk) -> None:
+    desk.outside.answers = [402]
+    chat = await desk.talk("Hello")
+    sent, card = await _asked(desk, chat["id"])
+    answer = {"version": card["version"], "answer": {"template": "choose", "option": "fri"}}
+    await desk.write("POST", f"/decisions/{card['id']}/answer", answer)
+    await desk.replied()
+
+    await desk.talk("Thanks", sent["chat_id"])
+
+    read = said(desk.asked())
+    assert [read.count(each) for each in ("Hello", "Plan the plumber", '"Friday"', "Done", "Thanks")] == [1] * 5
+
+
+async def test_a_chat_goes_on_after_a_stop_at_a_question_asked_beside_another_tool(desk: ChatDesk) -> None:
+    both = calls_all(("items_search", {"text": "plumber"}), ("ask_user", {"card": WHICH}))
+    desk.outside.answers = [both, says("Here I am")]
+    sent = await desk.say("Plan the plumber")
+    async with desk.follow(sent["run_id"]) as events:
+        await until(events, "question")
+    await desk.write("POST", f"/runs/{sent['run_id']}/stop")
+    await desk.replied()
+
+    chat = await desk.talk("Go on", sent["chat_id"])
+
+    assert (chat["messages"][-1]["ended"], chat["messages"][-1]["text"]) == ("answer", "Here I am")
+    results = [each["tool_call_id"] for each in desk.asked()["messages"] if each["role"] == "tool"]
+    assert sorted(results) == ["call-1", "call-2"]
+
+
+async def test_questions_that_cant_be_asked_count_toward_the_most_requests_of_a_turn(
+    desk: ChatDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("jess.agents.loop.MOST_REQUESTS", 3)
+    desk.outside.answers = [*(calls("ask_user", card={}) for _ in range(4)), says("Never asked")]
+
+    chat = await desk.talk("Plan the plumber")
+
+    reply = chat["messages"][-1]
+    assert (reply["ended"], reply["reason"]["code"]) == ("failed", "too_many_steps")
+    assert len(desk.outside.calls) == 3

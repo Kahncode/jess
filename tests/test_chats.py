@@ -154,6 +154,13 @@ async def test_a_long_chat_is_compacted_once_what_it_said_is_in_the_items(
         # What you see of the chat is whole
         assert "They fit the light" in (await desk.read(f"/chats/{chat['id']}"))["messages"][0]["text"]
 
+        # What you write after it stays in what the model reads, or the next compaction would lose it
+        desk.outside.answers = [says("Oak"), says("Yes")]
+        await desk.talk("And the floor?", chat["id"])
+        await desk.talk("Sure?", chat["id"])
+        said = "\n".join(words_of(each) for each in desk.asked()["messages"])
+        assert [each for each in ("Chose green", "Which color?", "And the floor?", "Sure?") if each not in said] == []
+
 
 async def test_a_deleted_chat_takes_its_words_with_it_and_leaves_what_it_changed_and_cost(desk: ChatDesk) -> None:
     item_id = await task(desk, "Call the plumber")

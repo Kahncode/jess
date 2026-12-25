@@ -2,18 +2,9 @@
 
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
-from itertools import zip_longest
 from typing import Any
 
-from pydantic_ai.messages import (
-    ModelMessage,
-    ModelMessagesTypeAdapter,
-    ModelRequest,
-    ModelResponse,
-    RetryPromptPart,
-    ToolCallPart,
-    ToolReturnPart,
-)
+from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter, ModelRequest, repair_messages
 
 from jess.tools.executor import plain
 
@@ -28,13 +19,6 @@ def restored(steps: Sequence[Any]) -> list[ModelMessage]:
     return ModelMessagesTypeAdapter.validate_python(list(steps))
 
 
-def settled(messages: list[ModelMessage]) -> list[ModelMessage]:
-    """Without what was cut: calls that never got their results, which no provider takes back."""
-    following = zip_longest(messages, messages[1:])
-    return [each for each, after in following if each is not None and not _cut(each, after)]
-
-
-def _cut(message: ModelMessage, after: ModelMessage | None) -> bool:
-    calls = isinstance(message, ModelResponse) and any(isinstance(part, ToolCallPart) for part in message.parts)
-    results = after is not None and any(isinstance(part, ToolReturnPart | RetryPromptPart) for part in after.parts)
-    return calls and not results
+def settled(messages: Sequence[ModelMessage]) -> list[ModelMessage]:
+    """With what was cut closed: a call that never got its result gets one that says so, as every provider wants one."""
+    return repair_messages(messages)

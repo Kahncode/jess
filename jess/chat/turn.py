@@ -66,8 +66,7 @@ class Turn(Watcher):
     _writing: str = field(default="", init=False)
     _unsent: str = field(default="", init=False)
     _sent_at: float = field(default=0, init=False)
-    # How many messages the turns before exchanged
-    _before: int = field(default=0, init=False)
+    # What this turn exchanged
     _new: list[ModelMessage] = field(default_factory=list, init=False)
 
     async def run(self) -> UUID | None:
@@ -102,7 +101,6 @@ class Turn(Watcher):
             await touch(session, chat.id)
             prompt = [*now, *(text for _, text in unread)]
             await self._keep(session, [ModelRequest(parts=[UserPromptPart(content=prompt)])])
-        self._before = len(history)
         loop = AgentLoop(self.held, model, stable, str, watcher=self, clock=self.clock)
         ended = await loop.run(prompt, history)
         while isinstance(ended, Waiting):
@@ -192,7 +190,7 @@ class Turn(Watcher):
     @override
     async def step(self, messages: list[ModelMessage]) -> None:
         async with self._transaction() as session:
-            await self._keep(session, messages[self._before :])
+            await self._keep(session, messages)
 
     async def _keep(self, session: AsyncSession, exchanged: list[ModelMessage]) -> None:
         """What this turn exchanged so far: the next one has it, whatever ends this one."""
