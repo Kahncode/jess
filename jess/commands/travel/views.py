@@ -5,12 +5,13 @@ from uuid import UUID
 
 from pydantic import BaseModel
 from sqlalchemy import and_, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.travel.between import Way
-from jess.commands.travel.choosing import Reason
+from jess.commands.travel.choosing import ModeReason
 from jess.commands.travel.rules import TravelMode
-from jess.commands.travel.times import NO_TRIP, Why
+from jess.commands.travel.times import NO_TRIP, WhyUnknown
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
 from jess.db.planning_models import TravelBlock
@@ -30,13 +31,13 @@ class TripView(BaseModel):
     destination: str | None
     mode: TravelMode | None
     # None for a mode you asked for
-    reason: Reason | None
+    reason: ModeReason | None
     instead_of: TravelMode | None
     asked_mode: TravelMode | None
     starts_at: datetime | None
     ends_at: datetime | None
     # Why it has no time
-    why: Why | None
+    why: WhyUnknown | None
     # False: you can't be there when it begins
     in_time: bool
     # You moved or deleted it in Google, so it stays as you left it
@@ -55,7 +56,7 @@ async def read_trips(session: AsyncSession, period: Period) -> list[TripView]:
         .where(or_(row.why.is_(None), row.why.not_in(NO_TRIP)))
         .order_by(row.at, row.id, event.id)
         # A calendar that two accounts share is in the copy twice
-        .distinct(row.at, row.id)
+        .ext(distinct_on(row.at, row.id))
         .execution_options(populate_existing=True)
     )
     names = [name for name in TripView.model_fields if name != "event_id"]

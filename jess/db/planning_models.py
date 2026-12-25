@@ -139,14 +139,14 @@ class TravelBlock(Base):
     # A digest of all it was worked out from: once that is another, it is worked out again
     made_from: Mapped[str] = mapped_column(Text)
     mode: Mapped[str | None] = mapped_column(Text)
-    # Why this mode, by your rules (`jess.commands.travel.choosing.Reason`), and the one it stands in for
+    # Why this mode, by your rules (`jess.commands.travel.choosing.ModeReason`), and the one it stands in for
     reason: Mapped[str | None] = mapped_column(Text)
     instead_of: Mapped[str | None] = mapped_column(Text)
     # The mode you asked for, for this trip alone
     asked_mode: Mapped[str | None] = mapped_column(Text)
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Why it has no time (`jess.commands.travel.times.Why`)
+    # Why it has no time (`jess.commands.travel.times.WhyUnknown`)
     why: Mapped[str | None] = mapped_column(Text)
     in_time: Mapped[bool] = mapped_column(Boolean)
     # The event written for it, and the provider's id of its account

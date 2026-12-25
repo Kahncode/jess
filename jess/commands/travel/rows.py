@@ -14,10 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.writes import WritableCalendar
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.travel.between import Key, Way
-from jess.commands.travel.choosing import Reason
+from jess.commands.travel.choosing import ModeReason
 from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.stops import Anchor
-from jess.commands.travel.times import NO_TRIP, Why
+from jess.commands.travel.times import NO_TRIP, WhyUnknown
 from jess.db.planning_models import TravelBlock
 from jess.db.user import require_user
 
@@ -37,12 +37,12 @@ class TripRow(BaseModel):
     destination: str | None = None
     made_from: str
     mode: TravelMode | None = None
-    reason: Reason | None = None
+    reason: ModeReason | None = None
     instead_of: TravelMode | None = None
     asked_mode: TravelMode | None = None
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
-    why: Why | None = None
+    why: WhyUnknown | None = None
     in_time: bool = True
     account_id: str | None = None
     google_calendar_id: str | None = None
@@ -120,7 +120,7 @@ def example_row() -> TripRow:
         destination="Rue Haute 12, Exampleton",
         made_from="example",
         mode=TravelMode.BIKE,
-        reason=Reason.IN_YOUR_CITY,
+        reason=ModeReason.IN_YOUR_CITY,
         starts_at=starts_at,
         ends_at=starts_at + timedelta(minutes=20),
         account_id="account-1",

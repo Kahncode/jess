@@ -18,7 +18,7 @@ from jess.commands.layer import Actor
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.travel.rows import TripRow, WriteTravel
 from jess.commands.travel.situation import Situation, read_situation
-from jess.commands.travel.times import Why
+from jess.commands.travel.times import WhyUnknown
 from jess.commands.travel.writing import KNOWN, Change, Known, changes_for, ways_of, without_events, write_changes
 from jess.commands.travel.yours import elsewhere, take_over
 from jess.jobs import Work, defer, defer_at, long_job
@@ -135,7 +135,7 @@ async def _tell_not_written(
     for each in changes:
         if each.now is None or (each.was is not None and each.was.google_event_id is not None):
             continue
-        nowhere = {"why": Why.NOT_WRITTEN, "starts_at": None, "ends_at": None}
+        nowhere = {"why": WhyUnknown.NOT_WRITTEN, "starts_at": None, "ends_at": None}
         told.append(Change(each.now.model_copy(update=nowhere) if each.now.starts_at else each.now, each.was))
     await _record(session, client, await _still_right(session, told, now), now)
 

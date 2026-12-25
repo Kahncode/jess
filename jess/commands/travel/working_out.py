@@ -13,10 +13,10 @@ from datetime import datetime, timedelta
 from jess.commands.places.lookup import locate_home
 from jess.commands.places.maps_key import places_with_key
 from jess.commands.travel.between import Between, Key, Way
-from jess.commands.travel.choosing import Choice, Reason, choose_mode, kilometers
+from jess.commands.travel.choosing import Choice, ModeReason, choose_mode, kilometers
 from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.stops import PlaceOf, Stop
-from jess.commands.travel.times import Travel, Trip, Unknown, Why, travel_time
+from jess.commands.travel.times import Travel, Trip, Unknown, WhyUnknown, travel_time
 from jess.providers.places import Position
 from jess.providers.problems import ClientRefusedError, NotSignedInError, ProviderError
 from jess.providers.routes import Moment
@@ -36,11 +36,11 @@ class Leg:
     origin: str | None = None
     destination: str | None = None
     mode: TravelMode | None = None
-    reason: Reason | None = None
+    reason: ModeReason | None = None
     instead_of: TravelMode | None = None
     starts_at: datetime | None = None
     ends_at: datetime | None = None
-    why: Why | None = None
+    why: WhyUnknown | None = None
     in_time: bool = True
 
 
@@ -56,18 +56,18 @@ class Whereabouts:
         if place.address not in self._known:
             places = await places_with_key(travel.session, travel.client)
             if places is None:
-                return Unknown(Why.NO_KEY)
+                return Unknown(WhyUnknown.NO_KEY)
             lookup = uuid.uuid4()
             try:
                 first = next(iter(await places.suggest(place.address, lookup, near=near)), None)
                 self._known[place.address] = await places.locate(first.external_id, lookup) if first else None
             except NotSignedInError:
-                return Unknown(Why.NO_KEY)
+                return Unknown(WhyUnknown.NO_KEY)
             except ClientRefusedError:
-                return Unknown(Why.KEY_REFUSED)
+                return Unknown(WhyUnknown.KEY_REFUSED)
             except ProviderError:
-                return Unknown(Why.NO_ANSWER)
-        return self._known[place.address] or Unknown(Why.PLACE_NOT_FOUND)
+                return Unknown(WhyUnknown.NO_ANSWER)
+        return self._known[place.address] or Unknown(WhyUnknown.PLACE_NOT_FOUND)
 
 
 @dataclass(frozen=True)
@@ -80,12 +80,12 @@ class Ways:
 
     async def at_home(self) -> Position | Unknown:
         if self.home is None:
-            return Unknown(Why.NO_HOME)
+            return Unknown(WhyUnknown.NO_HOME)
         found = await locate_home(self.travel.session, self.travel.client, self.travel.home, self.home)
         if found is not None:
             return found
         no_key = await places_with_key(self.travel.session, self.travel.client) is None
-        return Unknown(Why.NO_KEY if no_key else Why.HOME_NOT_FOUND)
+        return Unknown(WhyUnknown.NO_KEY if no_key else WhyUnknown.HOME_NOT_FOUND)
 
     async def position(self, place: PlaceOf) -> Position | Unknown:
         if self.home is not None and _same_words(place.address, self.home):
@@ -112,7 +112,7 @@ async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]
         if after is None:
             return {} if before is None else {(before.anchor, Way.BACK): await _back(ways, before, asked)}
         if between.during:
-            leg = Leg(after.starts_at, destination=after.address, why=Why.DURING_ANOTHER, in_time=False)
+            leg = Leg(after.starts_at, destination=after.address, why=WhyUnknown.DURING_ANOTHER, in_time=False)
         else:
             leg = await _there(ways, None, after, asked)
         return {(after.anchor, Way.THERE): leg}
@@ -122,13 +122,13 @@ async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]
         if _home_between(before, back, after, there):
             return {back_key: back, there_key: there}
     there = await _there(ways, before, after, asked)
-    onward = Why.SAME_PLACE if there.why is Why.SAME_PLACE else Why.ONWARD
+    onward = WhyUnknown.SAME_PLACE if there.why is WhyUnknown.SAME_PLACE else WhyUnknown.ONWARD
     return {back_key: Leg(before.ends_at, origin=before.address, why=onward), there_key: there}
 
 
 def _home_between(before: Stop, back: Leg, after: Stop, there: Leg) -> bool:
     """Both trips are known, or not needed, and the first is over when the second begins."""
-    if any(leg.starts_at is None and leg.why is not Why.SAME_PLACE for leg in (back, there)):
+    if any(leg.starts_at is None and leg.why is not WhyUnknown.SAME_PLACE for leg in (back, there)):
         return False
     return (back.ends_at or before.ends_at) <= (there.starts_at or after.starts_at)
 
@@ -170,16 +170,16 @@ async def _choice(  # noqa: PLR0913, PLR0917 - a trip, and what limits it
     """`ends`: None is home. Nothing is asked for a trip that couldn't be written."""
     one, other = (each.address if each else ways.home for each in ends)
     if one is not None and other is not None and _same_words(one, other):
-        return Unknown(Why.SAME_PLACE)
+        return Unknown(WhyUnknown.SAME_PLACE)
     if stop.goes_in is None:
-        return Unknown(Why.NOT_ALLOWED)
+        return Unknown(WhyUnknown.NOT_ALLOWED)
     origin, destination = [await ways.position(each) if each else await ways.at_home() for each in ends]
     if isinstance(origin, Unknown):
         return origin
     if isinstance(destination, Unknown):
         return destination
     if kilometers(origin, destination) <= SAME_KM:
-        return Unknown(Why.SAME_PLACE)
+        return Unknown(WhyUnknown.SAME_PLACE)
     return await ways.choose(Trip(origin, destination, when), asked, available)
 
 

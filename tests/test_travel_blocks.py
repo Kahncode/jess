@@ -8,8 +8,6 @@ time of day changes those, and the times here are far from the real clock.
 import json
 from collections.abc import AsyncIterator
 from copy import deepcopy
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -19,123 +17,22 @@ import httpx2
 import pytest
 from sqlalchemy import text
 
-from jess.commands.places.commands import NewPlace, SetPlace
-from jess.commands.places.views import PlaceSource
-from jess.commands.planning import trips
-from jess.commands.settings import ChangeSettings
-from jess.commands.travel.changing import change_mode
 from jess.commands.travel.following import follow_travel
 from jess.commands.travel.physical import physical_place
 from jess.commands.travel.rules import TravelMode
-from jess.commands.travel.writing import Known
 from jess.db.database import Database
-from jess.db.planning_models import TravelBlock
 from jess.settings import JessSettings
 from tests.fake_calendar import ME
-from tests.fake_google.maps_api import HOME
-from tests.planning_desk import PlanningDesk, at, planning_desk
-from tests.test_places import _give_key
-
-CLINIC, OFFICE = "Clinic Example, Rue Basse 5", "Office Example, Quai 9"
-# By bike it takes 10 minutes, and 5 to park
-BIKE = timedelta(minutes=15)
-type Trip = tuple[str, datetime, datetime]
-
-
-@dataclass
-class Traveller:
-    planning: PlanningDesk
-    known: Known = field(default_factory=Known)
-
-    @property
-    def google(self) -> Any:  # noqa: ANN401
-        return self.planning.desk.google
-
-    @property
-    def maps(self) -> Any:  # noqa: ANN401
-        return self.planning.api.google.maps
-
-    def meet(self, name: str, starts_at: datetime, place: str = CLINIC, minutes: int = 60, **more: Any) -> None:  # noqa: ANN401
-        self.planning.busy(name, starts_at, starts_at + timedelta(minutes=minutes), location=place, **more)
-
-    def edit(self, event_id: str, starts_at: datetime, minutes: int = 60) -> None:
-        ends_at = starts_at + timedelta(minutes=minutes)
-        times = {"start": {"dateTime": starts_at.isoformat()}, "end": {"dateTime": ends_at.isoformat()}}
-        self.google.edit(ME, event_id, **times)
-
-    async def sync(self) -> bool:
-        """A sync, then the job it queued. Whether it queued one."""
-        await self.planning.desk.copy.sync(self.planning.now)
-        return await self.follow()
-
-    async def follow(self) -> bool:
-        async with self.planning.work.transaction() as session:
-            queued = text(
-                "DELETE FROM procrastinate_jobs WHERE task_name = 'travel.follow' AND scheduled_at IS NULL RETURNING id"
-            )
-            if not (await session.execute(queued)).all():
-                return False
-        await follow_travel(self.planning.work, self.planning.client, self.known, self.planning.now)
-        return True
-
-    def marked(self) -> dict[str, dict[str, Any]]:
-        """What Jess wrote in the main calendar at Google, by event id."""
-        kept = self.google.events.kept(ME)
-        return {key: each for key, each in kept.items() if "extendedProperties" in each}
-
-    def travel(self) -> list[Trip]:
-        found = []
-        for each in self.marked().values():
-            starts_at, ends_at = (datetime.fromisoformat(each[end]["dateTime"]) for end in ("start", "end"))
-            found.append((each["summary"], starts_at, ends_at))
-        return sorted(found, key=lambda each: each[1])
-
-    async def rows(self) -> list[TravelBlock]:
-        return await self.planning.desk.rows(TravelBlock)
-
-    async def why(self) -> set[tuple[str, str | None]]:
-        return {(row.way, row.why) for row in await self.rows()}
-
-    async def change(self, trip_id: UUID, mode: TravelMode | None) -> UUID:
-        async with self.planning.work.transaction() as session:
-            now = self.planning.now
-            done = await change_mode(session, self.planning.client, self.known, trip_id, mode, now=now)
-        assert done.change_set_id is not None
-        return done.change_set_id
-
-    async def place(self, title: str, latitude: float) -> None:
-        item_id = self.planning.ids[title]
-        where: dict[str, Any] = {
-            "name": title,
-            "source_ref": title.replace(" ", "-"),
-            "latitude": latitude,
-            "longitude": 4.35,
-        }
-        place = NewPlace(source=PlaceSource.GOOGLE, address=f"{title}, Exampleton", **where)
-        await self.planning.run(SetPlace(item_id=item_id, place=place))
+from tests.planning_desk import at
+from tests.traveller import BIKE, OFFICE, Traveller, around, traveller
 
 
 @pytest.fixture
 async def you(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Traveller]:
-    async with planning_desk(settings, database, user_id, tmp_path) as desk:
-        you = Traveller(desk)
-        # The plan shares what this process knows: here, what this test does
-        monkeypatch.setattr(trips, "KNOWN", you.known)
-        assert (await _give_key(desk.api)).status_code == 200
-        await desk.run(ChangeSettings(home_place=HOME))
-        for place_id, words, latitude in (("clinic", CLINIC, 50.87), ("office", OFFICE, 50.88)):
-            name, street = words.split(", ")
-            location = {"latitude": latitude, "longitude": 4.35}
-            you.maps.places.append({"id": place_id, "name": name, "street": street, "kinds": [], "location": location})
-        you.maps.routes.lasts |= {"BICYCLE": 600, "WALK": 1800}
+    async with traveller(settings, database, user_id, tmp_path, monkeypatch) as you:
         yield you
-
-
-def _around(starts_at: datetime, minutes: int = 60) -> list[Trip]:
-    ends_at = starts_at + timedelta(minutes=minutes)
-    return [("Travel by bike", starts_at - BIKE, starts_at), ("Travel by bike", ends_at, ends_at + BIKE)]
 
 
 async def test_travel_is_busy_in_the_main_calendar_with_jess_mark_and_no_guest(you: Traveller) -> None:
@@ -145,7 +42,7 @@ async def test_travel_is_busy_in_the_main_calendar_with_jess_mark_and_no_guest(y
 
     assert await you.sync()
 
-    assert you.travel() == _around(at(25, 14))
+    assert you.travel() == around(at(25, 14))
     for each in you.marked().values():
         assert each.get("transparency", "opaque") == "opaque"
         assert "attendees" not in each
@@ -188,7 +85,7 @@ async def test_an_event_moved_in_google_moves_its_travel_and_one_deleted_removes
     you.edit("Checkup", at(26, 10))
     await you.sync()
 
-    assert you.travel() == _around(at(26, 10))
+    assert you.travel() == around(at(26, 10))
     assert set(you.marked()) == ids
 
     you.google.events.delete(ME, "Checkup")
@@ -223,14 +120,14 @@ async def test_two_events_close_together_have_one_trip_between_them(you: Travell
 
     await you.sync()
 
-    [there, _] = _around(at(25, 14))
+    [there, _] = around(at(25, 14))
     between = ("Travel by bike", at(25, 16) - BIKE, at(25, 16))
-    assert you.travel() == [there, between, _around(at(25, 16))[1]]
+    assert you.travel() == [there, between, around(at(25, 16))[1]]
 
     # Further apart, you go home meanwhile
     you.edit("Review", at(25, 20))
     await you.sync()
-    assert you.travel() == [*_around(at(25, 14)), *_around(at(25, 20))]
+    assert you.travel() == [*around(at(25, 14)), *around(at(25, 20))]
 
 
 async def test_a_trip_you_moved_or_deleted_stays_as_you_left_it(you: Traveller) -> None:
@@ -286,7 +183,7 @@ async def test_one_trip_by_another_mode_is_kept_and_undone(you: Traveller) -> No
 
     assert (await you.planning.desk.undo(changed)).status_code == 200
     assert not await you.sync()
-    assert you.travel() == _around(at(25, 14))
+    assert you.travel() == around(at(25, 14))
 
 
 async def test_what_jess_wrote_and_you_undid_is_not_written_again(you: Traveller) -> None:
@@ -303,7 +200,7 @@ async def test_what_jess_wrote_and_you_undid_is_not_written_again(you: Traveller
     # At another time it is another trip
     you.edit("Checkup", at(25, 15))
     await you.sync()
-    assert you.travel() == _around(at(25, 15))
+    assert you.travel() == around(at(25, 15))
 
 
 async def test_without_a_time_there_is_no_block_and_the_event_says_why(you: Traveller) -> None:
@@ -321,7 +218,7 @@ async def test_without_a_time_there_is_no_block_and_the_event_says_why(you: Trav
     # Tried again later, without waiting for the event to change
     you.maps.unreachable = False
     await follow_travel(you.planning.work, you.planning.client, you.known, you.planning.now)
-    assert you.travel() == _around(at(25, 14))
+    assert you.travel() == around(at(25, 14))
 
 
 async def test_a_trip_that_cannot_be_made_in_time_is_flagged(you: Traveller) -> None:
@@ -347,7 +244,7 @@ async def test_an_account_that_cannot_be_written_is_tried_again(you: Traveller) 
         query = text("SELECT count(*) FROM procrastinate_jobs WHERE task_name = 'travel.follow'")
         assert (await session.execute(query)).scalar_one() == 1
     await follow_travel(you.planning.work, you.planning.client, you.known, you.planning.now)
-    assert you.travel() == _around(at(25, 14))
+    assert you.travel() == around(at(25, 14))
 
 
 async def test_a_plan_leaves_time_for_travel_and_tasks_near_each_other_share_it(you: Traveller) -> None:

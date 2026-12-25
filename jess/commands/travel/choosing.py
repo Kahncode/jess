@@ -13,13 +13,13 @@ from math import asin, cos, radians, sin, sqrt
 from jess.commands.places.lookup import locate_home
 from jess.commands.settings import read_settings
 from jess.commands.travel.rules import TravelMode, TravelRules
-from jess.commands.travel.times import Asking, Travel, TravelTime, Trip, Unknown, Why, asking
+from jess.commands.travel.times import Asking, Travel, TravelTime, Trip, Unknown, WhyUnknown, asking
 from jess.providers.places import Position
 
 _EARTH_KM = 6371
 
 
-class Reason(StrEnum):
+class ModeReason(StrEnum):
     IN_YOUR_CITY = "in_your_city"
     # Further than you go by your city's mode
     TOO_FAR = "too_far"
@@ -33,7 +33,7 @@ class Reason(StrEnum):
 class Choice:
     time: TravelTime
     # None: you asked for this mode, for this trip alone
-    reason: Reason | None
+    reason: ModeReason | None
     # The mode your rules name for this trip, when it is another
     instead_of: TravelMode | None = None
     # No mode is quick enough: `time` is then the usual one's, or the quickest there is
@@ -57,36 +57,36 @@ async def choose_mode(travel: Travel, trip: Trip, available: timedelta | None = 
             known.append(time)
             if available is None or time.total <= available:
                 return _chosen(time, usual, known)
-        elif time.why is not Why.NO_ROUTE:
+        elif time.why is not WhyUnknown.NO_ROUTE:
             # It might have been the one: taking the next would be a guess
             return time
     if not known:
-        return Unknown(Why.NO_ROUTE)
+        return Unknown(WhyUnknown.NO_ROUTE)
     best = known[0] if known[0].mode is mode else min(known, key=lambda each: each.total)
     return replace(_chosen(best, (mode, reason), known), in_time=False)
 
 
-def _chosen(time: TravelTime, usual: tuple[TravelMode, Reason], known: list[TravelTime]) -> Choice:
+def _chosen(time: TravelTime, usual: tuple[TravelMode, ModeReason], known: list[TravelTime]) -> Choice:
     mode, reason = usual
     if time.mode is mode:
         return Choice(time, reason)
-    return Choice(time, Reason.USUAL_TOO_SLOW if known[0].mode is mode else Reason.USUAL_HAS_NO_ROUTE, mode)
+    return Choice(time, ModeReason.USUAL_TOO_SLOW if known[0].mode is mode else ModeReason.USUAL_HAS_NO_ROUTE, mode)
 
 
-async def _usual(asked: Asking, distance: float) -> tuple[TravelMode, Reason] | Unknown:
+async def _usual(asked: Asking, distance: float) -> tuple[TravelMode, ModeReason] | Unknown:
     rules, travel = asked.rules, asked.travel
     if distance > rules.city_mode_up_to_km:
-        return rules.away_mode, Reason.TOO_FAR
+        return rules.away_mode, ModeReason.TOO_FAR
     address = (await read_settings(travel.session)).home_place
     if address is None:
-        return Unknown(Why.NO_HOME)
+        return Unknown(WhyUnknown.NO_HOME)
     home = await locate_home(travel.session, travel.client, travel.home, address)
     if home is None:
-        return Unknown(Why.HOME_NOT_FOUND)
+        return Unknown(WhyUnknown.HOME_NOT_FOUND)
     ends = (asked.journey.origin, asked.journey.destination)
     if all(kilometers(home, end) <= rules.city_radius_km for end in ends):
-        return rules.city_mode, Reason.IN_YOUR_CITY
-    return rules.away_mode, Reason.OUTSIDE_YOUR_CITY
+        return rules.city_mode, ModeReason.IN_YOUR_CITY
+    return rules.away_mode, ModeReason.OUTSIDE_YOUR_CITY
 
 
 def _others(usual: TravelMode, rules: TravelRules, distance: float) -> list[TravelMode]:
