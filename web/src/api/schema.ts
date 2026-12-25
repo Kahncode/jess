@@ -1646,6 +1646,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/first": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get First Plan
+         * @description Whether you have a plan already: the first one is shown before it is written.
+         */
+        get: operations["get_first_plan_api_plan_first_get"];
+        put?: never;
+        /**
+         * Preview
+         * @description Plan the rest of the week to show it, writing nothing: the run's `result`, once it has ended.
+         *
+         *     409 `no_jess_calendar`, `no_time_zone` or `nothing_to_plan` when there is nothing to show.
+         */
+        post: operations["preview_api_plan_first_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/first/{run_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep
+         * @description Write the plan that run showed, exactly. Its own run ends as a `replan` once it is written, with its change set.
+         *
+         *     When something changed since, it ends as a `preview`: nothing is written, and its `result` is a new plan to show.
+         */
+        post: operations["keep_api_plan_first__run_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan/items/{item_id}/next-week": {
         parameters: {
             query?: never;
@@ -3959,6 +4007,11 @@ export interface components {
              */
             drop_open: boolean;
         };
+        /** FirstPlan */
+        FirstPlan: {
+            /** Kept */
+            kept: boolean;
+        };
         /** FoundItem */
         FoundItem: {
             /** Chosen */
@@ -5470,7 +5523,7 @@ export interface components {
          * @description Stored: never rename one.
          * @enum {string}
          */
-        PlanRunKind: "replan" | "exception";
+        PlanRunKind: "replan" | "exception" | "preview";
         /**
          * PlanRunStatus
          * @description Stored: never rename one.
@@ -5495,6 +5548,8 @@ export interface components {
             id: string;
             /** Item Id */
             item_id: string | null;
+            /** Keeps */
+            keeps: string | null;
             kind: components["schemas"]["PlanRunKind"];
             /** Place At */
             place_at: string | null;
@@ -10939,6 +10994,105 @@ export interface operations {
                 "application/json": components["schemas"]["ExceptionAllowed"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_first_plan_api_plan_first_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstPlan"];
+                };
+            };
+        };
+    };
+    preview_api_plan_first_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    keep_api_plan_first__run_id__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             202: {

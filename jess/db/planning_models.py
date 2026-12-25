@@ -187,14 +187,15 @@ class AvoidedTime(Base):
 
 class PlanRun(Base):
     """
-    One run of the planner: a replan, or one exception you allowed, with what it did or why it did nothing.
+    One run of the planner: a replan, one exception you allowed, or a plan shown first, with what it did or why not.
 
-    One at a time: the unique index. `place_at` is the time an exception was offered for.
+    One at a time: the unique index. `place_at` is the time an exception was offered for. A preview that `keeps` another
+    writes it as it was shown, and is a replan from then on.
     """
 
     __tablename__ = "plan_runs"
     __table_args__ = (
-        CheckConstraint("kind IN ('replan', 'exception')", name="kind"),
+        CheckConstraint("kind IN ('replan', 'exception', 'preview')", name="kind"),
         CheckConstraint(
             "(kind = 'exception') = (item_id IS NOT NULL) AND (item_id IS NULL) = (rule_id IS NULL)"
             " AND (item_id IS NULL) = (place_at IS NULL)",
@@ -206,6 +207,8 @@ class PlanRun(Base):
             " AND (status = 'running') = (finished_at IS NULL)",
             name="ended",
         ),
+        CheckConstraint("(draft IS NOT NULL) = (kind = 'preview' AND status = 'planned')", name="draft"),
+        CheckConstraint("keeps IS NULL OR kind <> 'exception'", name="keeps"),
         Index("uq_plan_runs_running", "user_id", unique=True, postgresql_where=text("status = 'running'")),
     )
 
@@ -215,6 +218,8 @@ class PlanRun(Base):
     item_id: Mapped[UUID | None] = mapped_column(Uuid)
     rule_id: Mapped[UUID | None] = mapped_column(Uuid)
     place_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The plan shown that you said yes to
+    keeps: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("plan_runs.id"))
     status: Mapped[str] = mapped_column(Text)
     # The queue's job that runs it (`procrastinate_jobs`)
     job_id: Mapped[int | None] = mapped_column(BigInteger)
@@ -223,6 +228,8 @@ class PlanRun(Base):
     # `jess.commands.planning.result`
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     refusal: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # A plan shown, as it is to be written (`jess.commands.planning.draft`)
+    draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 

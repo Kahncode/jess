@@ -16,8 +16,8 @@ from jess.commands.items.common import ItemView
 from jess.commands.planning.days import PlanDay, read_days
 from jess.commands.planning.moving import UnpinBlock, move_block
 from jess.commands.planning.place import BlockPlace, read_place
-from jess.commands.planning.runs import PlanRunView, read_run
-from jess.commands.planning.starting import allow_exception, start_replan
+from jess.commands.planning.runs import PlanRunView, has_plan, read_run
+from jess.commands.planning.starting import allow_exception, keep_plan_shown, preview_plan, start_replan
 from jess.commands.planning.view import PlanView, read_plan
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.secrets.client import SecretsClient
@@ -32,6 +32,11 @@ class ExceptionAllowed(BaseModel):
     item_id: UUID
     rule_id: UUID
     starts_at: AwareDatetime
+
+
+class FirstPlan(BaseModel):
+    # A plan of the week was written, the first or a later one, and not undone
+    kept: bool
 
 
 class NewTimes(BaseModel):
@@ -75,6 +80,32 @@ async def get_run(session: Session, run_id: UUID) -> PlanRunView:
 async def replan(session: Session) -> PlanRunView:
     """Start a replan, or give the one under way. Its end is told as `plan_runs` in the live stream."""
     return await start_replan(session)
+
+
+@router.get("/plan/first")
+async def get_first_plan(session: Session) -> FirstPlan:
+    """Whether you have a plan already: the first one is shown before it is written."""
+    return FirstPlan(kept=await has_plan(session))
+
+
+@router.post("/plan/first", status_code=HTTPStatus.ACCEPTED, responses=REFUSED)
+async def preview(session: Session) -> PlanRunView:
+    """
+    Plan the rest of the week to show it, writing nothing: the run's `result`, once it has ended.
+
+    409 `no_jess_calendar`, `no_time_zone` or `nothing_to_plan` when there is nothing to show.
+    """
+    return await preview_plan(session, clock.now())
+
+
+@router.post("/plan/first/{run_id}/keep", status_code=HTTPStatus.ACCEPTED, responses=REFUSED)
+async def keep(session: Session, run_id: UUID) -> PlanRunView:
+    """
+    Write the plan that run showed, exactly. Its own run ends as a `replan` once it is written, with its change set.
+
+    When something changed since, it ends as a `preview`: nothing is written, and its `result` is a new plan to show.
+    """
+    return await keep_plan_shown(session, run_id)
 
 
 @router.post("/plan/exceptions", status_code=HTTPStatus.ACCEPTED, responses=REFUSED)
