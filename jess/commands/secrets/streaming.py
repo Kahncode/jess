@@ -1,11 +1,12 @@
 """An answer that `secrets` passes on as it arrives (`shared.stream_contract`), such as a model's reply."""
 
 from collections.abc import AsyncIterator
+from http import HTTPStatus
 
 import httpx2
 from pydantic import ValidationError
 
-from jess.commands.secrets.refusals import NoAnswerError, SecretsUnavailableError, refusal
+from jess.commands.secrets.refusals import NoAnswerError, SecretsLostError, refusal
 from shared.stream_contract import MAX_HEAD_BYTES, StreamHead
 
 
@@ -41,6 +42,8 @@ async def opened(response: httpx2.Response) -> OpenedStream:
 async def _with_head(response: httpx2.Response) -> OpenedStream:
     if not response.is_success:
         await response.aread()
+        if response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR:
+            raise SecretsLostError  # it failed at an unknown point, maybe after sending
         raise refusal(response)
     chunks, read = response.aiter_raw(), b""
     async for chunk in chunks:
@@ -50,11 +53,11 @@ async def _with_head(response: httpx2.Response) -> OpenedStream:
             return OpenedStream(response, _head(line), first, chunks)
         if len(read) > MAX_HEAD_BYTES:
             break
-    raise SecretsUnavailableError
+    raise SecretsLostError
 
 
 def _head(line: bytes) -> StreamHead:
     try:
         return StreamHead.model_validate_json(line)
     except ValidationError:
-        raise SecretsUnavailableError from None
+        raise SecretsLostError from None

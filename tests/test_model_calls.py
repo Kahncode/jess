@@ -27,6 +27,7 @@ from jess.ai.failures import (
     OverLimitError,
     RequestRefusedError,
     UnreadableAnswerError,
+    VaultUnreachableError,
 )
 from jess.ai.typed import TypedTurn
 from jess.commands import Actor, execute, undo
@@ -39,6 +40,7 @@ from jess.commands.models.roles import Role
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
+from jess_secrets.broker import Broker
 from tests.fake_openrouter import KEY, LARGE, REPLY, SMALL, Reply, event, words
 from tests.model_desk import ModelDesk, model_desk
 
@@ -225,6 +227,37 @@ async def test_a_call_that_failed_has_its_own_error_and_costs_nothing(
     with pytest.raises(failure):
         await _ask(desk)
     assert [entry.cost for entry in await desk.entries()] == [0]
+
+
+@pytest.mark.parametrize("lost", ["service", "secrets"])
+async def test_a_call_that_may_have_arrived_counts_as_the_most_it_could_write(
+    desk: ModelDesk, monkeypatch: pytest.MonkeyPatch, lost: str
+) -> None:
+    desk.outside.answer = httpx2.ReadTimeout("slow")
+    if lost == "secrets":
+
+        async def broken(*_: object) -> None:
+            raise RuntimeError
+
+        monkeypatch.setattr(Broker, "stream", broken)
+
+    with pytest.raises(ModelDownError if lost == "service" else VaultUnreachableError):
+        await _ask(desk)
+
+    (entry,) = await desk.entries()
+    assert (entry.estimated, entry.written_tokens) == (True, 100)
+    assert entry.cost is not None
+    assert entry.cost > Decimal(100) * Decimal("0.00002")
+
+
+async def test_a_whole_answer_that_was_cut_counts_as_the_most_it_could_write(desk: ModelDesk) -> None:
+    desk.outside.answer = Reply([b'{"id": "gen-1", "choices": [{"message": {"content": "Good mor'], cut=True)
+
+    with pytest.raises(AnswerCutError):
+        await Agent(await desk.calls.model(desk.user, CHAT)).run("Good?")
+
+    (entry,) = await desk.entries()
+    assert (entry.estimated, entry.written_tokens) == (True, 100)
 
 
 async def test_an_error_inside_a_reply_and_one_that_is_not_a_reply_have_theirs(desk: ModelDesk) -> None:

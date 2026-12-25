@@ -126,9 +126,10 @@ def next_month(start: datetime) -> datetime:
     return start.replace(year=year, month=month + 1)
 
 
-async def used_since(session: AsyncSession, target: Target, since: datetime) -> Decimal:
-    """What the target's calls cost since then, those under way counted at their most."""
-    counted = func.coalesce(func.sum(func.coalesce(CostEntry.cost, CostEntry.reserved)), 0)
+async def used_since(session: AsyncSession, target: Target, since: datetime, *, settled: bool = False) -> Decimal:
+    """What the target's calls cost since then, those under way counted at their most, or left out with `settled`."""
+    cost = CostEntry.cost if settled else func.coalesce(CostEntry.cost, CostEntry.reserved)
+    counted = func.coalesce(func.sum(cost), 0)
     query = select(counted).where(CostEntry.created_at >= since, target.entries())
     return Decimal((await session.execute(query)).scalar_one())
 
@@ -192,13 +193,16 @@ class SetLimit(Command[None]):
     amount: Amount | None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        await _check(session, self.target)
         await _close_card(session, self.target)
         for_what = "" if self.target.everything else f" for {await limit_names(session, self.target)}"
         if self.amount is None:
-            await session.execute(delete(Allowance).where(self.target.row()))
+            removed = delete(Allowance).where(self.target.row()).returning(Allowance.id)
+            if (await session.execute(removed)).first() is None:
+                # Only then: a limit can go whatever its target has become, a project made a task
+                await _check(session, self.target)
             said = f"back to ${DEFAULT_LIMIT} a month" if self.target.everything else "removed"
             return Done(f"Cost limit{for_what} {said}", None, space_id=self.target.space_id)
+        await _check(session, self.target)
         changed = update(Allowance).where(self.target.row()).values(amount=self.amount).returning(Allowance.id)
         if (await session.execute(changed)).first() is None:
             values: dict[str, Any] = {"id": uuid.uuid7(), "user_id": await require_user(session)}

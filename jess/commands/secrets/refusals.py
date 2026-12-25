@@ -20,6 +20,10 @@ class SecretsUnavailableError(CommandError):
         super().__init__("The vault doesn't answer, so nothing was saved or changed")
 
 
+class SecretsLostError(SecretsUnavailableError):
+    """The vault stopped answering once it had the request: it may have sent it on."""
+
+
 class VaultCannotOpenError(CommandError):
     status = 503
     code = "vault_cannot_open"
@@ -140,6 +144,10 @@ class NoAnswerError(CommandError):
         super().__init__("The service this key is for didn't answer")
 
 
+class NotSentError(NoAnswerError):
+    """The service couldn't be reached, so it never got the request."""
+
+
 class SignInFailedError(CommandError):
     """A sign-in at a provider, or a request with one, was refused (tech §5.1). `connection`: whose, once known."""
 
@@ -162,6 +170,7 @@ _ERRORS: dict[str, type[CommandError]] = {
     "invalid_value": InvalidValueError,
     "wrong_code": WrongCodeError,
     "no_answer": NoAnswerError,
+    "not_sent": NotSentError,
     "address_not_allowed": AddressNotAllowedError,
     "no_confirming_passkey": NoConfirmingPasskeyError,
     "passkey_refused": PasskeyRefusedError,

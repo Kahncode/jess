@@ -14,6 +14,8 @@ from jess.ai.metering import Meter, Price, bounds_of
 from jess.commands import Actor, execute
 from jess.commands.costs.ledger import OverLimit, Purpose, Reserved, Used, reserve, settle
 from jess.commands.costs.limits import month_start, next_month
+from jess.commands.items.common import Preset
+from jess.commands.items.create import CreateItem
 from jess.commands.models.roles import Role
 from jess.commands.settings import ChangeSettings
 from jess.commands.spaces import CreateSpace
@@ -100,9 +102,7 @@ async def test_one_card_warns_at_80_percent_then_at_the_limit_and_raises_it(ledg
     await ledger.spend("0.01", Purpose(Role.CHAT))
     (near,) = await ledger.cards()
 
-    async with ledger.database.transaction(user_id=ledger.user) as session:
-        refused = await reserve(session, Purpose(Role.CHAT), "cedar/large", Decimal(5), typed=False)
-    assert isinstance(refused, OverLimit)
+    await ledger.spend("3.99", Purpose(Role.CHAT))
     (reached,) = await ledger.cards()
     assert (reached["id"], reached["version"]) == (near["id"], near["version"] + 1)
 
@@ -111,6 +111,49 @@ async def test_one_card_warns_at_80_percent_then_at_the_limit_and_raises_it(ledg
     assert done.status_code == 200, done.text
     assert (await ledger.get("/api/costs"))["limit"] == 30
     assert await ledger.cards() == []
+
+
+async def test_a_call_with_no_room_has_a_card_of_its_own_and_the_limits_comes_once_it_is_reached(
+    ledger: Ledger,
+) -> None:
+    await ledger.limit(1)
+
+    async def refused(worst: str) -> None:
+        async with ledger.database.transaction(user_id=ledger.user) as session:
+            entry = await reserve(session, Purpose(Role.CHAT), "cedar/large", Decimal(worst), typed=False)
+        assert isinstance(entry, OverLimit)
+
+    await refused("1.2")
+    (no_room,) = await ledger.cards()
+    keep = {"version": no_room["version"], "answer": {"template": "choose", "option": "keep"}}
+    done = await ledger.api.post(f"/api/decisions/{no_room['id']}/answer", json=keep, headers=write_headers())
+    assert done.status_code == 200, done.text
+
+    # A call under way fills the limit for a moment: nothing is spent yet, and the card was answered
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        under_way = await reserve(session, Purpose(Role.CHAT), "cedar/large", Decimal(1), typed=False)
+        assert isinstance(under_way, Reserved)
+    await refused("0.1")
+    assert await ledger.cards() == []
+
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        await settle(session, under_way.entry_id, Used(Decimal(1)))
+    (reached,) = await ledger.cards()
+    assert reached["id"] != no_room["id"]
+
+
+async def test_a_limit_goes_whatever_its_project_became(ledger: Ledger) -> None:
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        space = (await execute(session, CreateSpace(name="Work"), actor=Actor.YOU)).value.id
+        project = CreateItem(space_id=space, title="Workshop", preset=Preset.PROJECT)
+        project_id = str((await execute(session, project, actor=Actor.YOU)).value.id)
+    assert (await ledger.limit(5, project_id=project_id)).status_code == 200
+    changed = await ledger.api.patch(f"/api/items/{project_id}", json={"preset": "task"}, headers=write_headers())
+    assert changed.status_code == 200, changed.text
+
+    assert (await ledger.limit(5, project_id=project_id)).status_code == 404
+    assert len((await ledger.limit(None, project_id=project_id)).json()["value"]) == 1
+    assert (await ledger.limit(None, project_id=project_id)).status_code == 404
 
 
 async def test_a_month_starts_at_midnight_at_home_and_forgets_the_last(ledger: Ledger) -> None:

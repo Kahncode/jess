@@ -12,6 +12,7 @@ import httpx2
 from pydantic import AwareDatetime, TypeAdapter
 
 from jess.commands.secrets.refusals import (
+    SecretsLostError,
     SecretsUnavailableError,
     refusal,
 )
@@ -107,13 +108,19 @@ class SecretsClient:
         )
 
     async def stream(self, request: ForwardRequest) -> OpenedStream:
-        """The same, with the answer as it arrives. Close it, whatever becomes of it: that ends the request."""
+        """
+        The same, with the answer as it arrives. Close it, whatever becomes of it: that ends the request.
+
+        SecretsLostError, or NoAnswerError but not NotSentError: the service may have got the request all the same.
+        """
         body, headers = request.model_dump_json(), await self._headers("application/json")
         sent = self._client.build_request("POST", STREAM_PATH, content=body, headers=headers, timeout=_FORWARD_SECONDS)
         try:
             return await opened(await self._client.send(sent, stream=True))
-        except httpx2.RequestError:
+        except httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout:
             raise SecretsUnavailableError from None
+        except httpx2.RequestError:
+            raise SecretsLostError from None
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""

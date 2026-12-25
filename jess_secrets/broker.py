@@ -19,7 +19,7 @@ from http import HTTPStatus
 import httpx2
 from starlette.concurrency import run_in_threadpool
 
-from jess_secrets.errors import NoAnswerError, RefusedAddressError, RefusedHeaderError
+from jess_secrets.errors import NoAnswerError, NotSentError, RefusedAddressError, RefusedHeaderError
 from jess_secrets.google import allowlist, maps
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.jess_calendar import JessCalendars
@@ -34,6 +34,8 @@ from shared.stream_contract import StreamHead
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 _TIMEOUT_SECONDS = 60
 _HTTPS_PORT = 443
+# No connection was made, so nothing left. After any other error, the service may have got the request
+_NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 # Set by the broker or its connection: `Host` could name another site behind the allowed one's address
 _OWN_HEADERS = frozenset(
     {"host", "content-length", "transfer-encoding", "connection", "keep-alive", "te", "trailer", "upgrade", "expect"}
@@ -164,7 +166,7 @@ def _no_answer(request: ForwardRequest) -> Iterator[None]:
     except httpx2.HTTPError as error:
         # The error's name only: its words may quote a header, the secret's included
         get_logger().warning("No answer to a request", connection=request.connection, error=type(error).__name__)
-        raise NoAnswerError from None
+        raise (NotSentError if isinstance(error, _NOT_SENT) else NoAnswerError) from None
 
 
 def _masked_headers(response: httpx2.Response, value: str) -> list[tuple[str, str]]:

@@ -3,7 +3,8 @@ What a request may cost at most, before it is sent, and what its answer says it 
 
 A token is at least one byte of the request, so its size bounds what is read, and so does the model's context. What is
 written is bounded by the request's own limit, or the model's. The provider says the real cost at the end of its
-answer. When it can't, as when the answer is cut, the cost is worked out from what was sent and what arrived.
+answer. When it can't, as when the answer is cut, the cost is worked out from what was sent and what arrived. An answer
+that wasn't streamed is written before it is sent: without the whole of it, it counts as the longest there could be.
 """
 
 import json
@@ -57,6 +58,8 @@ class Meter:
         self._bounds, self._streamed = bounds, streamed
         self._left, self._written_bytes = b"", 0
         self._usage: dict[str, Any] | None = None
+        # A streamed answer is read as it passes; one that isn't, whole or not at all
+        self._readable = streamed
 
     def feed(self, chunk: bytes) -> None:
         self._left += chunk
@@ -69,25 +72,35 @@ class Meter:
     def used(self) -> Used:
         """What the call used, from all that arrived."""
         if self._left and not self._streamed:
-            self._read(self._left)
+            self._readable = self._read(self._left)
             self._left = b""
         if self._usage is not None and (cost := _cost(self._usage)) is not None:
             read, written = _count(self._usage.get("prompt_tokens")), _count(self._usage.get("completion_tokens"))
             return Used(cost, read, written)
+        if not self._readable:
+            return self.unknown()
+        return self._estimate(min(-(-self._written_bytes // _BYTES_A_TOKEN), self._bounds.most_written))
+
+    def unknown(self) -> Used:
+        """What a call used that was sent, with nothing to say how much was written: the most it could."""
+        return self._estimate(self._bounds.most_written)
+
+    def _estimate(self, written: int) -> Used:
         read = min(self._bounds.size // _BYTES_A_TOKEN + 1, self._bounds.price.context_tokens)
-        written = min(-(-self._written_bytes // _BYTES_A_TOKEN), self._bounds.most_written)
         return Used(self._bounds.of(read, written), read, written, estimated=True)
 
-    def _read(self, data: bytes) -> None:
+    def _read(self, data: bytes) -> bool:
+        """Whether it could be read."""
         try:
             said = json.loads(data)
         except ValueError:
-            return  # the end mark, or a whole answer cut in the middle
+            return False  # the end mark, or a whole answer cut in the middle
         if not isinstance(said, dict):
-            return
+            return False
         if isinstance(usage := said.get("usage"), dict):
             self._usage = usage
         self._written_bytes += sum(len(text.encode(errors="replace")) for text in _written(said.get("choices")))
+        return True
 
 
 def _written(said: Any) -> Iterator[str]:  # noqa: ANN401 - any JSON

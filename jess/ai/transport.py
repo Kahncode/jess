@@ -33,7 +33,14 @@ from jess.commands.costs.ledger import NOTHING, OverLimit, Purpose, Used, reserv
 from jess.commands.layer import CommandError
 from jess.commands.models.prices import ModelNotListedError, price_of
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.secrets.refusals import AddressNotAllowedError, NoAnswerError, SecretNotFoundError
+from jess.commands.secrets.refusals import (
+    AddressNotAllowedError,
+    NoAnswerError,
+    NotSentError,
+    SecretNotFoundError,
+    SecretsUnavailableError,
+    VaultCannotOpenError,
+)
 from jess.commands.secrets.streaming import OpenedStream
 from jess.db.database import Database
 from shared.core.logging import get_logger
@@ -43,9 +50,14 @@ from shared.secrets_contract import ForwardRequest
 _SENT_HEADERS = ("accept", "content-type")
 _FAILED: dict[type[CommandError], type[ModelCallError]] = {
     NoAnswerError: ModelDownError,
+    NotSentError: ModelDownError,
     SecretNotFoundError: NoModelKeyError,
     AddressNotAllowedError: RequestRefusedError,
 }
+# Exactly these: nothing left, so nothing is billed. After any other failure, the model may have got the request
+_NOT_SENT = frozenset(
+    {NotSentError, SecretNotFoundError, AddressNotAllowedError, VaultCannotOpenError, SecretsUnavailableError}
+)
 
 
 @dataclass(frozen=True)
@@ -91,9 +103,9 @@ class PaidTransport(httpx2.AsyncBaseTransport):
         bill, meter = await self._reserve(body, content)
         try:
             opened = await self._open(request, content)
-        except ModelCallError:
-            await bill.settle(NOTHING)
-            raise
+        except CommandError as error:
+            await bill.settle(NOTHING if type(error) in _NOT_SENT else meter.unknown())
+            raise _FAILED.get(type(error), VaultUnreachableError) from None
         except BaseException:
             # Stopped before the first word: what was sent may be billed
             await bill.settle(meter.used())
@@ -134,11 +146,7 @@ class PaidTransport(httpx2.AsyncBaseTransport):
             # Encoded: the contract's type decodes it
             body=base64.b64encode(content),
         )
-        try:
-            return await self._secrets.stream(forwarded)
-        except CommandError as error:
-            failed = _FAILED.get(type(error), VaultUnreachableError)
-            raise failed from None
+        return await self._secrets.stream(forwarded)
 
 
 class _Paid(httpx2.AsyncByteStream):

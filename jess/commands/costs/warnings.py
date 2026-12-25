@@ -1,6 +1,9 @@
 """
 The card at 80% of a limit, and at the limit (features §21): once each a month, with a higher limit one tap away.
 
+A call that needs more than is left of a limit not yet reached has a card of its own, once a month too: the other two
+speak of what was really spent, never of what calls under way may cost.
+
 Raising it is a card's answer, so Jess never does it alone (D93).
 """
 
@@ -40,6 +43,7 @@ from jess.db.models import Decision
 RAISE, KEEP = "raise", "keep"
 _MOST = Decimal(100_000)
 _HALF_MORE = Decimal("1.5")
+_NO_ROOM = "no_room"
 
 
 class NoSuchCardError(NotFoundError):
@@ -95,12 +99,19 @@ def raised(amount: Decimal) -> Decimal:
 
 async def warn(session: AsyncSession, limit: Limit, since: datetime, *, stopped: bool = False) -> None:
     """Raise the limit's card if it is near or reached, once for each. `stopped`: a background call had no room."""
-    level = Level.REACHED if stopped else level_of(await used_since(session, limit.target, since), limit.amount)
-    if level is Level.OK:
+    level = level_of(await used_since(session, limit.target, since, settled=True), limit.amount)
+    no_room = stopped and level is not Level.REACHED
+    if level is Level.OK and not no_room:
         return
     more, most = raised(limit.amount), dollars(limit.amount)
     for_what = "" if limit.target.everything else f" for {await limit_names(session, limit.target)}"
-    if level is Level.REACHED:
+    key, state = f"{matter(limit.target)}:{since:%Y-%m}", level.value
+    if no_room:
+        # A matter of its own, so neither card takes the other's place or keeps it from being raised
+        key, state = f"{key}:{_NO_ROOM}", _NO_ROOM
+        title = f"I skipped something: too little is left of this month's ${most}{for_what}"
+        line = "It could have cost more than what is left. What still fits goes on."
+    elif level is Level.REACHED:
         title, line = f"This month's ${most}{for_what} is used", "What I do by myself has stopped until next month"
         line += ". I still answer what you type."
     else:
@@ -108,8 +119,8 @@ async def warn(session: AsyncSession, limit: Limit, since: datetime, *, stopped:
     options = [Option(key=RAISE, label=f"Raise to ${dollars(more)}"), Option(key=KEEP, label=f"Keep ${most}")]
     card = RaiseDecision(
         kind=CostLimitNear.name,
-        matter_key=f"{matter(limit.target)}:{since:%Y-%m}",
-        material=f"{level.value}:{limit.amount}",
+        matter_key=key,
+        material=f"{state}:{limit.amount}",
         payload=ChoosePayload(title=title[:200], line=as_markdown(line), options=options),
         about=_Offered(target=limit.target, raised=more).model_dump(mode="json"),
         expires_at=next_month(since),
