@@ -1,8 +1,8 @@
 """
 Chats: what was said, the items they are linked to, and the state of a run that waits for your answer
 
-Revision ID: 0045
-Revises: 0044
+Revision ID: 0046
+Revises: 0045
 Create Date: 2026-12-25
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0045"
-down_revision: str | None = "0044"
+revision: str = "0046"
+down_revision: str | None = "0045"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

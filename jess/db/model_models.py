@@ -2,6 +2,7 @@
 Models and what they cost (tech §2.5, §4.3).
 
 - `model_prices`: the provider's models with their prices, as its list last said (`jess.commands.models.prices`).
+- `speech_models`: those that turn a recording into text and keep nothing of it (`jess.commands.models.speech`).
 - `model_choices`: the main and the cheap model you picked, and the ones set for a role of their own. Written by commands.
 - `cost_entries`: the ledger. One row per call: its worst case, reserved before it, then what it cost. History.
 - `allowances`: your limits a month, for everything, or for a space, a project or a routine. Written by commands.
@@ -31,7 +32,7 @@ from jess.db.base import Base, created_at_column, user_id_column
 from jess.db.time_models import ROUTINE_NAME, ROUTINE_NAME_LENGTH
 
 MODEL_LENGTH = 200
-ROLES = ("chat", "planning", "drafting", "research", "vision", "classifier", "summaries")
+ROLES = ("chat", "planning", "drafting", "research", "vision", "classifier", "summaries", "speech_to_text")
 _ROLES = ", ".join(f"'{role}'" for role in ROLES)
 # Dollars a token, and dollars
 _PRICE, _DOLLARS = Numeric(20, 12), Numeric(16, 8)
@@ -61,6 +62,25 @@ class ModelPrice(Base):
     tools: Mapped[bool] = mapped_column(Boolean)
     sees: Mapped[bool] = mapped_column(Boolean)
     # When the list last said so
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SpeechModel(Base):
+    """A model that transcribes with zero data retention: another kind of model, billed by what it hears."""
+
+    __tablename__ = "speech_models"
+    __table_args__ = (
+        UniqueConstraint("user_id", "model"),
+        CheckConstraint(f"length(model) BETWEEN 1 AND {MODEL_LENGTH} AND length(name) BETWEEN 1 AND 200", name="names"),
+        CheckConstraint("second_price >= 0", name="price"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    model: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    # Dollars for a second of sound, at the dearest of those that may answer
+    second_price: Mapped[Decimal] = mapped_column(_PRICE)
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

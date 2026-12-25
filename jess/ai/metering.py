@@ -74,7 +74,7 @@ class Meter:
         if self._left and not self._streamed:
             self._readable = self._read(self._left)
             self._left = b""
-        if self._usage is not None and (cost := _cost(self._usage)) is not None:
+        if self._usage is not None and (cost := cost_of(self._usage)) is not None:
             read, written = _count(self._usage.get("prompt_tokens")), _count(self._usage.get("completion_tokens"))
             return Used(cost, read, written)
         if not self._readable:
@@ -116,7 +116,7 @@ def _written(said: Any) -> Iterator[str]:  # noqa: ANN401 - any JSON
                 yield from _written(value)
 
 
-def _cost(usage: dict[str, Any]) -> Decimal | None:
+def cost_of(usage: dict[str, Any]) -> Decimal | None:
     """In dollars: OpenRouter's charge, and the provider's own when your key there paid it."""
     if (cost := _dollars(usage.get("cost"))) is None:
         return None

@@ -34,6 +34,7 @@ from jess.commands.costs.ledger import Purpose, reserve
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
+from jess.commands.models.listing import keep_listed
 from jess.commands.models.roles import Role
 from jess.commands.planning.starting import start_replan
 from jess.commands.runs.events import add_event
@@ -43,6 +44,7 @@ from jess.commands.spaces import CreateSpace, list_spaces
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
+from jess.db.model_models import SpeechModel
 from jess.db.run_models import ToolCall
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
@@ -97,6 +99,9 @@ async def fill(session: AsyncSession) -> None:
     await fill_run_tables(session, item.id)
     await start_replan(session)
     await reserve(session, Purpose(Role.CHAT), "example/large", Decimal("0.01"), typed=False)
+    await keep_listed(
+        session, SpeechModel, [{"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}]
+    )
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)

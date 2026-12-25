@@ -507,6 +507,14 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 **D113. Sharing to Jess and shortcuts on its icon are made for Android.** (25/12/26) iPhone gives web apps neither; there, you open Jess and add.
 *Became:* [features §5], [tech §1.16].
 
+**D114. Recordings are read with PyAV, and cut on the server.** (25/12/26) A provider has a minute to answer, and each takes other formats, so Jess decodes every recording itself and sends short WAV pieces, each cut in a silence. PyAV brings FFmpeg's libraries in its own package, for both image platforms.
+*Rejected:* FFmpeg as a program in the image, one more thing to install in development and to start for each recording; sending the browser's file as it is, which a long recording and some models refuse; pieces that overlap, whose words would have to be matched.
+*Became:* [tech §1.11, §6.3].
+
+**D115. Only a speech model offered with zero data retention is picked, by what a second of sound costs.** (25/12/26) Adds to D107. The cheapest of all may be one that keeps recordings, which every request of Jess's refuses, so it would never answer.
+*Rejected:* comparing the list's prices as they are: they are for a second, an hour or a token, and the list doesn't say which.
+*Became:* [tech §6.3].
+
 ## Breaking things before 1.0 (25/12/26)
 
 **D104. Until 1.0, anything may break when it makes Jess better, stored data included.** (25/12/26) Extends D52, which stopped at first use. Migrations may be rewritten, data isn't converted, and no compatibility code is written. A change that loses data says so and is marked breaking. Security rules, backups and tests apply in full.

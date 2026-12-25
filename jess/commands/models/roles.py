@@ -1,8 +1,9 @@
 """
 Which model each role uses (tech §4.3, D100): the main or the cheap one you picked, unless the role has its own.
 
-Only the roles this release uses are offered. The others already follow the main model, and are offered by the
-milestone that uses them; speech to text and embeddings need models of another kind, and come with theirs.
+Speech to text needs a model of another kind: the cheapest that transcribes, unless you set one (D107). Only the roles
+this release uses are offered. The others already follow the main model, and are offered by the milestone that uses
+them; embeddings come with theirs.
 """
 
 import uuid
@@ -10,12 +11,13 @@ from enum import StrEnum
 from typing import Literal, Self
 
 from pydantic import BaseModel
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, select, union, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.models.prices import examples, price_of
-from jess.db.model_models import ModelChoice, ModelPrice
+from jess.commands.models.speech import cheapest_speech, speech_model
+from jess.db.model_models import ModelChoice, ModelPrice, SpeechModel
 from jess.db.user import require_user
 
 
@@ -27,17 +29,19 @@ class Role(StrEnum):
     VISION = "vision"
     CLASSIFIER = "classifier"
     SUMMARIES = "summaries"
+    SPEECH_TO_TEXT = "speech_to_text"
 
 
-type Slot = Literal["main", "cheap"]
+type Slot = Literal["main", "cheap", "cheapest_speech"]
 _CHEAP = frozenset({Role.CLASSIFIER, Role.SUMMARIES})
-OFFERED = (Role.CHAT, Role.PLANNING, Role.DRAFTING, Role.CLASSIFIER, Role.SUMMARIES)
+OFFERED = (Role.CHAT, Role.PLANNING, Role.DRAFTING, Role.CLASSIFIER, Role.SUMMARIES, Role.SPEECH_TO_TEXT)
 _WORDS = {
     Role.CHAT: "conversations",
     Role.PLANNING: "planning",
     Role.DRAFTING: "drafting",
     Role.CLASSIFIER: "sorting",
     Role.SUMMARIES: "summaries",
+    Role.SPEECH_TO_TEXT: "speech to text",
 }
 
 
@@ -60,12 +64,16 @@ class RoleView(BaseModel):
 class ChoicesView(BaseModel):
     main: str | None
     cheap: str | None
+    # The cheapest that transcribes, which speech to text uses without its own. None: there is none
+    cheapest_speech: str | None
     roles: list[RoleView]
     # Chosen, but no longer in the provider's list: what uses them is refused until you pick another
     gone: list[str]
 
 
 def follows(role: Role) -> Slot:
+    if role is Role.SPEECH_TO_TEXT:
+        return "cheapest_speech"
     return "cheap" if role in _CHEAP else "main"
 
 
@@ -76,17 +84,19 @@ async def _chosen(session: AsyncSession) -> dict[str, str]:
 async def model_for(session: AsyncSession, role: Role) -> str | None:
     """The model the role uses, None while none was picked."""
     chosen = await _chosen(session)
-    return chosen.get(role.value) or chosen.get(follows(role))
+    if (own := chosen.get(role.value)) is not None:
+        return own
+    return await cheapest_speech(session) if role is Role.SPEECH_TO_TEXT else chosen.get(follows(role))
 
 
 async def read_choices(session: AsyncSession) -> ChoicesView:
     chosen = await _chosen(session)
-    listed = set(
-        (await session.execute(select(ModelPrice.model).where(ModelPrice.model.in_(chosen.values())))).scalars()
-    )
+    known = union(select(ModelPrice.model), select(SpeechModel.model)).subquery()
+    listed = set((await session.execute(select(known.c.model).where(known.c.model.in_(chosen.values())))).scalars())
     return ChoicesView(
         main=chosen.get("main"),
         cheap=chosen.get("cheap"),
+        cheapest_speech=await cheapest_speech(session),
         roles=[RoleView(role=role, follows=follows(role), own=chosen.get(role.value)) for role in OFFERED],
         gone=sorted(set(chosen.values()) - listed),
     )
@@ -94,7 +104,8 @@ async def read_choices(session: AsyncSession) -> ChoicesView:
 
 async def _choose(session: AsyncSession, slot: str, model: str) -> str:
     """Set it, and give the model's name."""
-    name = (await price_of(session, model)).name
+    speech = slot == Role.SPEECH_TO_TEXT
+    name = (await speech_model(session, model) if speech else await price_of(session, model)).name
     changed = update(ModelChoice).where(ModelChoice.slot == slot).values(model=model).returning(ModelChoice.id)
     if (await session.execute(changed)).first() is None:
         values = {"id": uuid.uuid7(), "user_id": await require_user(session), "slot": slot, "model": model}
@@ -136,7 +147,7 @@ class SetRoleModel(Command[ChoicesView]):
             raise RoleNotOfferedError(self.role)
         if self.model is None:
             await session.execute(delete(ModelChoice).where(ModelChoice.slot == self.role.value))
-            said = f"the {follows(self.role)} model"
+            said = "the cheapest model" if self.role is Role.SPEECH_TO_TEXT else f"the {follows(self.role)} model"
         else:
             said = await _choose(session, self.role.value, self.model)
         return Done(f"Use {said} for {_WORDS[self.role]}", await read_choices(session))

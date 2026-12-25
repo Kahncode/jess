@@ -40,3 +40,7 @@ backups:
 # The data folder, mounted by deploy/compose.yaml: the user's theme is in its theme/ (tech §1.13, §1.19)
 data:
   root: "/srv/jess/data"
+
+# The recordings and pictures you add, until they are read, mounted by deploy/compose.yaml (tech §1.13)
+captures:
+  root: "/srv/jess/captures"

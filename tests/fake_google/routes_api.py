@@ -10,6 +10,10 @@ def _usual() -> dict[str, int | None]:
     return {"BICYCLE": 900, "TRANSIT": 1500, "DRIVE": 600, "WALK": 2400}
 
 
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
 @dataclass
 class FakeRoutes:
     # Seconds on the way by each mode, None where there is no route
@@ -17,16 +21,16 @@ class FakeRoutes:
     # By public transport: seconds from the time asked for to the ride's start, or from its end to it, None when all is on
     # foot. A walk of 2 minutes comes before the ride, and one of 3 after it
     waits: int | None = None
-    # Its clock, which says what is past or too far ahead: a test at a time of its own sets it
-    now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
     # What was asked, in order
     asked: list[dict[str, Any]] = field(default_factory=list)
+    # A test with a time of its own gives it here, or its trips are in Google's past once that day comes
+    clock: Callable[[], datetime] = _utc_now
 
     def answer(self, body: dict[str, Any], fields: str) -> dict[str, Any] | None:
         """None: refused."""
         self.asked.append(body)
         mode = body.get("travelMode", "DRIVE")
-        if _refuses(body, mode, self.now()):
+        if _refuses(body, mode, self.clock()):
             return None
         lasts = self.lasts[mode]
         if lasts is None:

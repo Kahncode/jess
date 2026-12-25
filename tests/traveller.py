@@ -114,13 +114,13 @@ async def traveller(
         you = Traveller(desk)
         # The plan shares what this process knows: here, what this test does
         monkeypatch.setattr(trips, "KNOWN", you.known)
-        you.maps.routes.now = lambda: desk.now
         assert (await _give_key(desk.api)).status_code == 200
         await desk.run(ChangeSettings(home_place=HOME))
         for place_id, words, latitude in (("clinic", CLINIC, 50.87), ("office", OFFICE, 50.88)):
             name, street = words.split(", ")
             location = {"latitude": latitude, "longitude": 4.35}
             you.maps.places.append({"id": place_id, "name": name, "street": street, "kinds": [], "location": location})
+        you.maps.routes.clock = lambda: desk.now
         you.maps.routes.lasts |= {"BICYCLE": 600, "WALK": 1800}
         yield you
 

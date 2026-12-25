@@ -27,6 +27,14 @@ class NoModelPickedError(ModelCallError):
         super().__init__("Pick the models I use first, in Settings, Tools and models")
 
 
+class NoSpeechModelError(ModelCallError):
+    status = 409
+    code = "no_speech_model"
+
+    def __init__(self) -> None:
+        super().__init__("OpenRouter lists no model that turns speech into text and keeps nothing of it")
+
+
 class NoModelKeyError(ModelCallError):
     status = 409
     code = "no_model_key"

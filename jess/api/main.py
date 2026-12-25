@@ -16,6 +16,7 @@ from jess.api.agreement import router as agreement_router
 from jess.api.automations import router as automations_router
 from jess.api.backups import router as backups_router
 from jess.api.calendar import router as calendar_router
+from jess.api.captures import router as captures_router
 from jess.api.chats import router as chats_router
 from jess.api.connections import router as connections_router
 from jess.api.costs import router as costs_router
@@ -90,6 +91,7 @@ def add_routes(app: FastAPI) -> None:
         settings_router,
         activity_router,
         events_router,
+        captures_router,
         items_router,
         labels_router,
         decisions_router,
