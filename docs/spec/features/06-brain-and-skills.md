@@ -16,7 +16,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 ### 16b. Always-on context
 Search only finds what something asks for, so a few things are in Jess's mind in every conversation. Two parts, each with a size cap:
-- **Your part:** the working agreement ("how to work with me", the method) and the optional soul file. You write and edit them; Jess can propose changes.
+- **Your part:** the working agreement ("how to work with me", the method) and the optional soul file. You write and edit them in Settings → How to work with me; Jess can propose changes.
 - **Jess's part: a core facts page.** A short page (about half a page) of the most important facts about you, kept by Jess, visible and editable by you. When it's full, Jess tidies it (merges, drops what's stale) instead of letting it grow.
 - **What goes where:**
   - **Core facts:** who you are, true across all kinds of work, needed by most conversations (name, languages, close people, role and companies, home city and time zone, how you like to be addressed).

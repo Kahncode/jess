@@ -22,7 +22,7 @@
     html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
       + step(1, 'Make a key at OpenRouter', '', `Add a little ${J.out('credit')}, then make a key in ${J.out('Keys')}. Which companies may see your data is in its ${J.out('privacy settings')}.`)
       + step(2, 'Bring it here', secret('Key'))
-      + `<div class="card">${J.lines([J.line('Spending limit', 'For my models and searches. I stop when it is reached.', '<button class="btn sm num">€30 a month</button>'), J.line('Models', "Picked from today's list, with prices", '<button class="btn sm">Review</button>')])}</div>`,
+      + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. About $4 per million words read, $20 written', '<button class="btn sm">Cedar Large</button>'), J.line('Cheap model', 'Sorts and sums up. About $0.30 per million words read, $1.40 written', '<button class="btn sm">Cedar Small</button>'), J.line('Spending limit', 'For my models and searches. What I do by myself stops when it is reached.', '<button class="btn sm num">$20 a month</button>')])}</div>`,
     go: 'Check the key', skipNote: "Until then I can't talk, or sort what you tell me.",
   };
   const help = {

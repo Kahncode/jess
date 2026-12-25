@@ -84,6 +84,7 @@ Fixed UI text and public copy always keep this voice. Neither a skill nor the so
 - "Jess" in sentences; lowercase "jess" only in the wordmark.
 - Buttons are verbs: Move, Skip, Reconnect. Leave out words that add nothing: "Set aside", not "Set aside for now". Never OK, Yes or No alone on a button.
 - **"Send" always means something leaves Jess.** Answering a question has no button of its own: the option is the answer.
+- **A title, link or button names its thing.** "Model and search costs", not "Where it went"; "Discard the key", not "Drop it".
 - Sentence case. No full stop in a button, label or title; a title that is a whole sentence keeps its punctuation.
 - American spelling, always.
 
@@ -136,7 +137,7 @@ The names users see. The left column is the only word for that thing, everywhere
 | Vault, recovery kit | Where keys are kept, and the file that restores them | Secret store, master key |
 | Backup | A saved state of everything, on the server or in the bucket | Copy, snapshot, dump |
 | Models | Only in Settings, Activity and the budget | LLM, AI model, agent |
-| Pause, stop current work, freeze Jess | The three ways to stop | Kill, abort, disable, drain |
+| Stop, pause | Stop ends the reply or job in front of you; pause holds an automation or a space | Kill, abort, disable, drain |
 | Offline | Jess was not running | Down, crashed, unavailable |
 
 **Never on screen:** agent, run, wake, job, worker, solver, taint, provenance, trifecta, effect, grant, fence, idempotent, change set, segment, placeholder, sandbox, checker, prompt, token, context, harness, tool call.

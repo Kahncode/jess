@@ -439,6 +439,28 @@ Supersedes "Supabase optional". One instance per user, self-hosted; Supabase add
 *Rejected:* the kind "travel" in `blocks`, which would need an item for each event; the reasons and modes in a private property of the calendar's events, which are lost when there is no event; working every trip out again after each sync, which asks Google Maps, and costs, every minute or two.
 *Became:* [tech §2.2, §3.7].
 
+## Chat and models (25/12/26)
+
+**D93. A chat applies changes to Jess's own data by itself.** (25/12/26) Items, labels, Jess calendar blocks and replans apply with one Undo per turn; your own events, schedule rules, settings and the spending cap need a tap on a card. Asking before every change would make planning by chat slower than by hand.
+
+**D94. An answer that resumes a parked job can be undone for 10 seconds.** (25/12/26) The job then resumes, and only its changes can be undone: an answer can't be taken back from a run that already used it.
+
+**D95. Model spend is shown and capped in US dollars.** (25/12/26) Providers bill in dollars. Euros would need a daily exchange rate and would never match the bill.
+
+**D96. Only known key formats are removed without appeal.** (25/12/26) A pasted string that only looks random can be sent anyway after a warning, since ids and hashes look like keys.
+
+**D97. Stop ends one turn or one job; there is no global stop and no freeze.** (25/12/26) Stopping what you see is well understood; "freeze" was not, and nothing showed it was needed. Pause stays for automations and spaces.
+
+**D98. A chat never ends; Jess writes to items during the turn.** (25/12/26) As Hermes does, what should change a task changes it at once. Rejected: distilling when a chat ends or after a quiet period, which needs a definition of "end" and leaves the task stale meanwhile. The distill before compaction stays.
+
+**D99. The spending cap stops background work, not messages you type.** (25/12/26) The cap is there to stop Jess spending while you are not looking. Rejected: refusing every call, which leaves no way to talk to Jess about raising it.
+
+**D100. You pick two models at setup, a main and a cheap one.** (25/12/26) Rejected: a table of every role, too much to decide at onboarding, and one model proposing the others, too clever. No model name is in the code.
+
+**D101. Model tests arrive with the safety checker.** (25/12/26) Before it, a test against a real model is flaky and guards nothing that can do harm. Rejected: a nightly run, and a required check on pull requests that change a prompt.
+
+**D102. A message sent during a reply steers it.** (25/12/26) Jess reads it between two tool calls, as agent tools do; there is no separate steer control, and Stop interrupts. Rejected: holding it until the reply ends.
+
 ---
 
 ## Visual direction (06–13/12/26)

@@ -95,7 +95,7 @@ Granted per run, checked three times:
   - The sending account follows the item's space (personal items from personal Gmail).
 - **Checker pipeline:** code rules (trust ladder, confidentiality, declines) → a cheap decision model (Jev) that can block but never approve → escalate to a stronger model or to you [features §18]. Details in §4.4.
 - **Side-effect journal:** every effect is logged with an idempotency key before it runs. An interrupted effect is never re-run automatically: an effect still marked running at startup becomes `uncertain`, and Jess tells you to check rather than trying again.
-- **Turn fencing:** every run holds a lease with a monotonic **fence token**; every write and effect carries it, and `jess` and `secrets` refuse any whose token is no longer current. Stop, freeze or an expired lease invalidates the token, so writes already on their way are refused (nod).
+- **Turn fencing:** every run holds a lease with a monotonic **fence token**; every write and effect carries it, and `jess` and `secrets` refuse any whose token is no longer current. Stop or an expired lease invalidates the token, so writes already on their way are refused (nod). `secrets` can't read the database, so `jess` tells it which runs are revoked, and it refuses their writes.
 
 ### 1.6 Sandbox
 - One container. Dependencies (Playwright, git, common Python packages) are baked into the image; a run can `pip install` into its own space (when its network policy allows), and frequent installs move into the image.
@@ -234,7 +234,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - Front end: TypeScript check, Vitest.
   - Image build.
 - **Nightly:**
-  - **Model evals** per role on recorded cases, with a small budget (§4.3), including the **checker eval set** (§4.4).
+  - **Model evals** per role on recorded cases, with a small budget (§4.3), including the **checker eval set** (§4.4), from when the checker is built (D101).
   - **End-to-end:** the whole Compose stack against a fake Google (recorded responses) and a fake MCP server, with Playwright driving the PWA through capture → plan → decision → draft.
 - **Release:** a versioned image to GHCR; the updater picks it up (§1.10).
 
