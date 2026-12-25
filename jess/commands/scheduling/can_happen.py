@@ -2,12 +2,13 @@
 When an item can happen (features §7, tech §3.6): the one place the solver and the screens read it from.
 
 It is where your side and theirs meet: the item's windows and days (`jess.commands.scheduling.inheritance`), and the
-opening hours of its place and of its mode. The other rules, a no-go time included, are the solver's to weigh by their
+opening hours of its place, or its own while its place has none, and those of its mode. The other rules, a no-go time included, are the solver's to weigh by their
 strength. The line on the item's page is given in typed parts, never as a sentence: the app words it.
 """
 
 from collections import defaultdict
 from collections.abc import Collection
+from dataclasses import replace
 from datetime import datetime, time, timedelta
 from enum import StrEnum
 from functools import cached_property
@@ -21,11 +22,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.common import Mode
 from jess.commands.scheduling.hours import Hours
 from jess.commands.scheduling.inheritance import HoursRules, Placed, read_hours_rules, read_placed
-from jess.commands.scheduling.kinds import Strength
+from jess.commands.scheduling.item_hours import ItemHours
+from jess.commands.scheduling.kinds import HoursRule, Strength
 from jess.commands.scheduling.opening import OpeningView, list_opening_hours
+from jess.commands.scheduling.rules import RuleView
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.scheduling.spans import MIDNIGHT, LocalRange, Span, local_ranges, meeting, merged, spans_of
-from jess.commands.scheduling.windows import WindowView, list_windows
+from jess.commands.scheduling.windows import WindowNotFoundError, WindowView, list_windows
 from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
 from jess.providers.events import Period
@@ -37,6 +40,7 @@ class Side(StrEnum):
     WINDOWS = "windows"
     DAYS = "days"
     PLACE = "place"
+    ITEM = "item"
     MODE = "mode"
 
 
@@ -62,10 +66,18 @@ class DaysPart(_Part):
     strength: Strength
 
 
+class Above(_Part):
+    """What it would have if it said nothing itself."""
+
+    windows: WindowsPart
+    days: DaysPart | None
+
+
 class TheirHours(_Part):
-    """The opening hours of the item's place, or of its mode, in their time zone."""
+    """The opening hours of the item's place, of itself or of its mode, in their time zone."""
 
     place_id: UUID | None
+    item_id: UUID | None
     mode: Mode | None
     time_zone: str
     hours: Hours
@@ -103,6 +115,7 @@ class CanHappen(_Part):
     windows: WindowsPart
     # None: on any day
     days: DaysPart | None
+    above: Above
     theirs: tuple[TheirHours, ...]
     # The week the period starts in, without the exceptions on dates: "weekdays, 09:00 to 16:00"
     usual: tuple[UsualHours, ...]
@@ -126,6 +139,10 @@ def _unmet(sides: _Sides) -> Unmet | None:
         if not together:
             return Unmet(one=tuple(before for before, _ in sides[:index]), other=side)
     return None
+
+
+def _key(opening: OpeningView) -> UUID | Mode | None:
+    return opening.place_id or opening.item_id or opening.mode
 
 
 class _Week:
@@ -161,8 +178,8 @@ class _Week:
         if days := self._book.rules.days_of(item):
             found.append((Side.DAYS, self._days(days[1])))
         for opening in self._book.theirs(item):
-            side = Side.PLACE if opening.place_id else Side.MODE
-            key = opening.place_id or opening.mode
+            side = Side.PLACE if opening.place_id else Side.ITEM if opening.item_id else Side.MODE
+            key = _key(opening)
             found.append((side, self._hours(key, opening.hours, ZoneInfo(opening.time_zone))))
         return found
 
@@ -175,7 +192,7 @@ class _Book:
     ) -> None:
         self.zone, self.rules = zone, rules
         self.windows = {window.id: window for window in windows}
-        self._openings = {opening.place_id or opening.mode: opening for opening in openings}
+        self._openings = {_key(opening): opening for opening in openings}
         first = within.starts_at.astimezone(zone).date()
         week = Span(comes_at(first, None, zone), comes_at(first + timedelta(days=7), None, zone))
         self._asked, self._usual = _Week(self, within, usual=False), _Week(self, week, usual=True)
@@ -184,8 +201,8 @@ class _Book:
     def _every_window(self) -> tuple[UUID, ...]:
         return tuple(self.windows)
 
-    def windows_of(self, item: Placed) -> tuple[WindowsPart, tuple[UUID, ...]]:
-        said = self.rules.windows_of(item)
+    def windows_of(self, item: Placed, *, above: bool = False) -> tuple[WindowsPart, tuple[UUID, ...]]:
+        said = self.rules.windows_of(item, above=above)
         rule, ids = said or (None, self._every_window)
         part = WindowsPart(
             windows=tuple(NamedWindow(id=each, name=self.windows[each].name) for each in ids),
@@ -194,8 +211,15 @@ class _Book:
         )
         return part, ids
 
+    def _days_part(self, item: Placed, *, above: bool = False) -> DaysPart | None:
+        if (said := self.rules.days_of(item, above=above)) is None:
+            return None
+        rule, days = said
+        return DaysPart(days=days, said_by=rule.applies_to, strength=rule.strength)
+
     def theirs(self, item: Placed) -> list[OpeningView]:
-        found = [self._openings.get(key) for key in (item.place_id, item.mode) if key is not None]
+        reached = self._openings.get(item.place_id) or self._openings.get(item.id)
+        found = (reached, self._openings.get(item.mode))
         return [opening for opening in found if opening is not None]
 
     def _usual_hours(self, item: Placed) -> tuple[UsualHours, ...]:
@@ -209,12 +233,12 @@ class _Book:
     def can_happen(self, item: Placed) -> CanHappen:
         sides = self._asked.sides(item)
         spans = _together(sides)
-        days = self.rules.days_of(item)
         return CanHappen(
             ranges=tuple(FreeRange(starts_at=starts_at, ends_at=ends_at) for starts_at, ends_at in spans),
             unmet=None if spans else _unmet(sides),
             windows=self.windows_of(item)[0],
-            days=DaysPart(days=days[1], said_by=days[0].applies_to, strength=days[0].strength) if days else None,
+            days=self._days_part(item),
+            above=Above(windows=self.windows_of(item, above=True)[0], days=self._days_part(item, above=True)),
             theirs=tuple(TheirHours(**dict(opening)) for opening in self.theirs(item)),
             usual=self._usual_hours(item),
         )
@@ -235,11 +259,32 @@ async def when_it_can_happen(
 
     Raises `NoTimeZoneError` without a time zone for what follows you, and `ItemNotFoundError` for an unknown item.
     """
-    book = _Book(
-        await home_zone(session),
-        await list_windows(session),
-        await read_hours_rules(session),
-        await list_opening_hours(session),
-        Span(period.starts_at, period.ends_at),
-    )
+    book = await _read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
     return {item.id: book.can_happen(item) for item in await read_placed(session, item_ids)}
+
+
+async def _read_book(session: AsyncSession, period: Period, rules: HoursRules, openings: list[OpeningView]) -> _Book:
+    within = Span(period.starts_at, period.ends_at)
+    return _Book(await home_zone(session), await list_windows(session), rules, openings, within)
+
+
+async def if_it_said(session: AsyncSession, item_id: UUID, hours: ItemHours, period: Period) -> CanHappen:
+    """When the item could happen if it said this, before it is saved. It writes nothing."""
+    [item] = await read_placed(session, [item_id])
+    rules = await read_hours_rules(session)
+    items = {each: rule for each, rule in rules.items.items() if each != item_id}
+    if hours.windows or hours.days:
+        said = HoursRule(windows=hours.windows, days=hours.days)
+        # Not a rule there is: its id is never read
+        items[item_id] = RuleView(
+            id=item_id, parameters=said, strength=hours.strength, applies_to=ScopeView(item_id=item_id)
+        )
+    openings = await list_opening_hours(session)
+    if hours.theirs is not None:
+        openings = [each for each in openings if _key(each) not in (item.place_id, item_id)]
+        if (given := hours.theirs.opening) is not None:
+            of = {"place_id": item.place_id, "item_id": None if item.place_id else item_id, "mode": None}
+            openings.append(OpeningView(**of, **dict(given)))
+    if not set(hours.windows) <= {window.id for window in await list_windows(session)}:
+        raise WindowNotFoundError
+    return (await _read_book(session, period, replace(rules, items=items), openings)).can_happen(item)

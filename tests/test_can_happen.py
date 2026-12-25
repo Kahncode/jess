@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.common import Mode, Preset
 from jess.commands.places.commands import NewPlace, SetPlace
 from jess.commands.places.views import PlaceSource
-from jess.commands.scheduling.can_happen import CanHappen, Side, Unmet, UsualHours, when_it_can_happen
-from jess.commands.scheduling.item_hours import ItemHours, SetItemHours
+from jess.commands.scheduling.can_happen import CanHappen, Side, Unmet, UsualHours, if_it_said, when_it_can_happen
+from jess.commands.scheduling.item_hours import ItemHours, SetItemHours, TheirOpening
 from jess.commands.scheduling.kinds import HoursRule
 from jess.commands.scheduling.opening import NewOpening, SetOpeningHours
 from jess.commands.scheduling.rules import AddRule
@@ -174,3 +174,48 @@ async def test_what_can_not_happen_says_which_sides_do_not_meet(session: AsyncSe
 
     await run(session, SetItemHours(item_id=task, hours=ItemHours(windows=(work,), days=(5, 6))))
     assert await unmet() == Unmet(one=(Side.WINDOWS,), other=Side.DAYS)
+
+
+async def test_opening_hours_set_from_a_task_are_its_place_s_or_its_own(session: AsyncSession) -> None:
+    space_id = await space(session, "Personal")
+    task = (await item(session, "Call the bank", space_id=space_id)).id
+    await window(session, "Work", hours(WEEKDAYS, ("08:00", "18:00")))
+    period = Period(starts_at=datetime.combine(WEEK[0], time(), UTC), ends_at=datetime.combine(WEEK[1], time(), UTC))
+
+    async def say(item_id: UUID, given: dict[str, Any] | None) -> list[tuple[time, UUID | None, UUID | None]]:
+        """Set them, and what the task then has: from when, and whose they are."""
+        opening = NewOpening.model_validate({"time_zone": "Europe/Paris", "hours": given}) if given else None
+        said = ItemHours(theirs=TheirOpening(opening=opening))
+        tried = await if_it_said(session, item_id, said, period)
+        await run(session, SetItemHours(item_id=item_id, hours=said))
+        # What the form shows before it is saved is what it then is
+        assert tried == await when(session, item_id, *WEEK)
+        return [(each.hours.weekly[0].starts, each.place_id, each.item_id) for each in tried.theirs]
+
+    assert await say(task, hours(WEEKDAYS, ("09:00", "16:00"))) == [(time(9), None, task)]
+    bank = NewPlace(source=PlaceSource.TYPED, address="1 Example Street")
+    place = (await run(session, SetPlace(item_id=task, place=bank))).place_id
+    # Its own stay while the place has none
+    assert (await when(session, task, *WEEK)).theirs[0].item_id == task
+    assert await say(task, hours(WEEKDAYS, ("10:00", "15:00"))) == [(time(10), place, None)]
+    other = (await item(session, "Sign the papers", space_id=space_id)).id
+    await run(session, SetPlace(item_id=other, place=bank))
+    assert (await when(session, other, *WEEK)).theirs[0].place_id == place
+    # Removed: at any time, without the ones it had before it had a place
+    assert await say(task, None) == []
+
+
+async def test_a_task_set_back_has_what_is_above_it(session: AsyncSession) -> None:
+    space_id = await space(session, "Work")
+    project = await item(session, "Contoso", preset=Preset.PROJECT, space_id=space_id)
+    task = await item(session, "Quote", parent_id=project.id)
+    theirs, own = [await window(session, name, hours(WEEKDAYS, ("09:00", "11:00"))) for name in ("Work", "Late")]
+    await run(session, SetItemHours(item_id=project.id, hours=ItemHours(windows=(theirs,), days=(1, 2))))
+    inherited = await when(session, task.id, *WEEK)
+    assert (inherited.above.windows, inherited.above.days) == (inherited.windows, inherited.days)
+
+    await run(session, SetItemHours(item_id=task.id, hours=ItemHours(windows=(own,), days=(4,))))
+    found = await when(session, task.id, *WEEK)
+    assert ([each.name for each in found.windows.windows], found.above) == (["Late"], inherited.above)
+    await run(session, SetItemHours(item_id=task.id, hours=ItemHours()))
+    assert await when(session, task.id, *WEEK) == inherited
