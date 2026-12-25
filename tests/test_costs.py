@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid7
 
 import pytest
 from httpx2 import AsyncClient
@@ -75,6 +75,41 @@ async def test_the_month_is_metered_and_broken_down_by_use_space_and_model(ledge
         "by_model": [("cedar/large", 2.5, 2), ("cedar/small", 1, 1)],
     }
     assert (await ledger.get("/api/costs/breakdown?month=2020-02-10"))["total"] == 0
+
+
+async def test_a_task_a_project_a_routine_and_its_run_say_what_they_cost(ledger: Ledger) -> None:
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        space = (await execute(session, CreateSpace(name="Work"), actor=Actor.YOU)).value.id
+
+        async def item(title: str, parent: UUID | None = None, preset: Preset = Preset.TASK) -> UUID:
+            command = CreateItem(space_id=space, title=title, preset=preset, parent_id=parent)
+            return (await execute(session, command, actor=Actor.YOU)).value.id
+
+        project = await item("Workshop", preset=Preset.PROJECT)
+        task = await item("Slides", project)
+        part = await item("Pictures", task)
+        run = uuid7()
+        tried = {"id": run, "user": ledger.user}
+        await session.execute(
+            text(
+                "INSERT INTO runs (id, user_id, kind, routine, trigger, status, job_id, started_at) "
+                "VALUES (:id, :user, 'script', 'models.prices', 'test_fire', 'running', 1, now())"
+            ),
+            tried,
+        )
+    await ledger.spend("3", Purpose(Role.DRAFTING, item_id=task))
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        await session.execute(text("UPDATE cost_entries SET created_at = created_at - interval '32 days'"))
+    await ledger.spend("1", Purpose(Role.DRAFTING, item_id=part))
+    await ledger.spend("0.5", Purpose(Role.CHAT, project_id=project))
+    await ledger.spend("0.25", Purpose(Role.CLASSIFIER, routine="models.prices", run_id=run))
+
+    assert await ledger.get(f"/api/costs/items/{task}") == {"this_month": 1, "total": 4}
+    assert await ledger.get(f"/api/costs/items/{project}") == {"this_month": 1.5, "total": 4.5}
+    assert (await ledger.api.get(f"/api/costs/items/{space}")).status_code == 404
+    routines = {each["routine"]: each for each in await ledger.get("/api/automations")}
+    prices = routines["models.prices"]
+    assert (prices["cost"], [each["cost"] for each in prices["runs"]]) == (0.25, [0.25])
 
 
 async def test_a_limit_is_set_listed_and_removed(ledger: Ledger) -> None:

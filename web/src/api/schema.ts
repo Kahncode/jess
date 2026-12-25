@@ -666,6 +666,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/costs/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Item Cost
+         * @description What a task or a project cost, this month and since the start.
+         */
+        get: operations["get_item_cost_api_costs_items__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/costs/limits": {
         parameters: {
             query?: never;
@@ -1385,7 +1405,7 @@ export interface paths {
         put?: never;
         /**
          * Test Models Key
-         * @description Try the key with one request, which costs nothing, then read the models: from then on, they are read daily.
+         * @description Try the key and its credit, which costs nothing, then read the models: from then on, they are read daily.
          */
         post: operations["test_models_key_api_models_key_test_post"];
         delete?: never;
@@ -3008,6 +3028,11 @@ export interface components {
             account?: components["schemas"]["BrokenAccount"] | null;
             /** Condition Id */
             condition_id?: string | null;
+            /**
+             * Cost
+             * @default 0
+             */
+            cost: number;
             group: components["schemas"]["Group"];
             /** Item Id */
             item_id?: string | null;
@@ -4669,6 +4694,16 @@ export interface components {
             time_box_start?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * ItemCost
+         * @description What a task or a project cost, calls under way counted at their most.
+         */
+        ItemCost: {
+            /** This Month */
+            this_month: number;
+            /** Total */
+            total: number;
         };
         /** ItemDetail */
         ItemDetail: {
@@ -6371,6 +6406,11 @@ export interface components {
         RunResult: "deliver" | "silent" | "progress" | "failed" | "needs_you";
         /** RunView */
         RunView: {
+            /**
+             * Cost
+             * @default 0
+             */
+            cost: number;
             /** Finished At */
             finished_at: string | null;
             /**
@@ -9068,6 +9108,44 @@ export interface operations {
             };
         };
     };
+    get_item_cost_api_costs_items__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemCost"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_limits_api_costs_limits_get: {
         parameters: {
             query?: never;
@@ -10943,7 +11021,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `key_refused`: OpenRouter refused it */
+            /** @description `key_refused`: OpenRouter refused it; `no_credit`: its account has none left; `key_limit_reached`: the key used all of its own limit */
             422: {
                 headers: {
                     [name: string]: unknown;

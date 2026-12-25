@@ -3,6 +3,7 @@
 from datetime import date
 from http import HTTPStatus
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter
 
@@ -10,7 +11,16 @@ from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.costs.limits import SetLimit
-from jess.commands.costs.views import Breakdown, LimitView, Meter, read_breakdown, read_limits, read_meter
+from jess.commands.costs.views import (
+    Breakdown,
+    ItemCost,
+    LimitView,
+    Meter,
+    read_breakdown,
+    read_item_cost,
+    read_limits,
+    read_meter,
+)
 
 router = APIRouter(prefix="/costs", tags=["costs"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -28,6 +38,12 @@ async def get_costs(session: Session) -> Meter:
 async def get_breakdown(session: Session, month: date | None = None) -> Breakdown:
     """What a month went to, by use, by space and by model. `month`: any day of it; this one by default."""
     return await read_breakdown(session, month)
+
+
+@router.get("/items/{item_id}", responses={HTTPStatus.NOT_FOUND: {"description": "No such item"}})
+async def get_item_cost(session: Session, item_id: UUID) -> ItemCost:
+    """What a task or a project cost, this month and since the start."""
+    return await read_item_cost(session, item_id)
 
 
 @router.get("/limits")

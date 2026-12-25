@@ -31,8 +31,6 @@ from jess.db.user import require_user
 
 DEFAULT_LIMIT = Decimal(20)
 NEAR = Decimal("0.8")
-# In the API a number: exact enough to show, never to add up
-Dollars = Annotated[Decimal, PlainSerializer(float, return_type=float)]
 Amount = Annotated[Decimal, Field(ge=0, le=100_000, decimal_places=2), PlainSerializer(float, return_type=float)]
 
 

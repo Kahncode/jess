@@ -63,6 +63,9 @@ class FakeOpenRouter:
     def __init__(self) -> None:
         self.key = KEY
         self.models = [listed(LARGE, "0.000004", "0.00002"), listed(SMALL, "0.000001", "0.000005")]
+        # What is left of the key's own limit, and of the account's credit; None: OpenRouter won't say
+        self.limit_left: float | None = None
+        self.credit: float | None = 5
         # What the next calls answer: a reply, or an error's status
         self.answer: Reply | int | httpx2.HTTPError = Reply(REPLY)
         self.calls: list[httpx2.Request] = []
@@ -72,10 +75,21 @@ class FakeOpenRouter:
         if request.headers["authorization"] != f"Bearer {self.key}":
             return httpx2.Response(401, json={"error": {"code": 401, "message": f"No key {self.key}"}})
         if request.url.path == "/api/v1/key":
-            return httpx2.Response(200, json={"data": {"label": "sk-or-v1-7c0...e21", "limit_remaining": None}})
+            data = {"label": "sk-or-v1-7c0...e21", "limit_remaining": self.limit_left}
+            return httpx2.Response(200, json={"data": data})
+        if request.url.path == "/api/v1/credits":
+            return self._credits()
         if request.url.path == "/api/v1/models":
             return httpx2.Response(200, json={"data": self.models})
         assert request.url.path == "/api/v1/chat/completions"
+        return self._complete(request)
+
+    def _credits(self) -> httpx2.Response:
+        if self.credit is None:
+            return httpx2.Response(403, json={"error": {"code": 403, "message": "Only management keys"}})
+        return httpx2.Response(200, json={"data": {"total_credits": self.credit + 2, "total_usage": 2}})
+
+    def _complete(self, request: httpx2.Request) -> httpx2.Response:
         self.calls.append(request)
         if isinstance(self.answer, httpx2.HTTPError):
             raise self.answer

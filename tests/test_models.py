@@ -78,6 +78,22 @@ async def test_the_key_is_tested_and_brings_the_models_whose_price_is_known(
     ]
 
 
+@pytest.mark.parametrize(
+    ("credit", "limit_left", "told"),
+    [(0, None, (422, "no_credit")), (5, 0, (422, "key_limit_reached")), (None, None, (200, None))],
+)
+async def test_a_key_that_can_pay_for_nothing_says_why(
+    jess: AsyncClient,
+    outside: FakeOpenRouter,
+    credit: float | None,
+    limit_left: float | None,
+    told: tuple[int, str | None],
+) -> None:
+    outside.credit, outside.limit_left = credit, limit_left
+    tested = await _give_key(jess)
+    assert (tested.status_code, tested.json().get("error")) == told
+
+
 async def test_a_list_that_cannot_be_read_leaves_the_last_one(jess: AsyncClient, outside: FakeOpenRouter) -> None:
     await _give_key(jess)
     outside.models = []

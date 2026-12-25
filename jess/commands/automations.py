@@ -11,6 +11,7 @@ when something happens, for a condition with no time. The list is in the groups'
 """
 
 from datetime import datetime, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
 from uuid import UUID
@@ -20,7 +21,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.words import WaitsFor, waiting, zone
+from jess.commands.costs.views import routine_costs
 from jess.commands.items.common import Preset, Status
+from jess.commands.money import Dollars
 from jess.commands.pauses import PauseView
 from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
 from jess.commands.runs.read import RunView, last_runs
@@ -91,6 +94,8 @@ class AutomationView(BaseModel):
     waits: WaitsFor | None = None
     # What it failed or was blocked for, when that is an account
     account: BrokenAccount | None = None
+    # What a routine cost this month; only a routine is charged by its name
+    cost: Dollars = Decimal(0)
     # A routine's last runs, the latest first
     runs: list[RunView] = []
 
@@ -145,11 +150,11 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
     query = select(RoutineRow.id, RoutineRow.name, RoutineRow.space_id, Wake.due_at, Wake.run_id)
     rows = {row.name: row for row in (await session.execute(query.outerjoin(Wake, Wake.routine_id == RoutineRow.id)))}
     holds, runs, broken = await routine_holds(session), await last_runs(session), await _broken_accounts(session)
-    views = []
+    costs, views = await routine_costs(session), []
     for name, routine in sorted(ROUTINES.items()):
         row, its_runs = rows.get(name), runs.get(name, [])
         view = AutomationView(kind=Kind.ROUTINE, group=Group.LATER, name=label(name), routine=name, runs=its_runs)
-        view.last_result = _last_result(its_runs)
+        view.last_result, view.cost = _last_result(its_runs), costs.get(name, Decimal(0))
         if row is not None:
             held = holds.get(row.id, Holds())
             view.space_id, view.paused = row.space_id, _paused(now, held.own, held.space)
