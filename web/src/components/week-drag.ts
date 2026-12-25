@@ -149,7 +149,11 @@ function press(draft: DraftState, options: MoveOptions, id: string, spot: Spot) 
     const top = layout(options.columns).topOf(spot.day);
     const hold: Held = { id, from: spot, pointer, x, y, top, ready };
     held.current = hold;
-    if (ready) return;
+    if (ready) {
+      // At once: a quick drag has left the block before its first move
+      box.setPointerCapture(pointer);
+      return;
+    }
     timer.current = setTimeout(() => {
       hold.ready = true;
       dragged.current = true;
@@ -164,6 +168,12 @@ function follow(draft: DraftState, { columns, days, room, scale }: MoveOptions, 
   return (event: PointerEvent<HTMLElement>) => {
     const hold = held.current;
     if (hold?.pointer !== event.pointerId) return;
+    if (event.buttons === 0) {
+      // Its release was never told: the block went from the page meanwhile
+      drop();
+      return;
+    }
+    if (hold.id !== id) return;
     const [across, down] = [event.clientX - hold.x, event.clientY - hold.y];
     if (!latest.current && Math.max(Math.abs(across), Math.abs(down)) < STILL_PX) return;
     if (!hold.ready) {
@@ -171,7 +181,6 @@ function follow(draft: DraftState, { columns, days, room, scale }: MoveOptions, 
       drop();
       return;
     }
-    if (!dragged.current) event.currentTarget.setPointerCapture(event.pointerId);
     dragged.current = true;
     const { topOf, dayAt } = layout(columns);
     const minutes = ((down - (topOf(hold.from.day) - hold.top)) / scale) * 60;
@@ -211,7 +220,7 @@ export function useWeekMoves(options: MoveOptions) {
     onPointerDown: press(draft, options, id, spot),
     onPointerMove: follow(draft, options, id),
     onPointerUp: () => {
-      if (held.current) end();
+      if (held.current?.id === id) end();
     },
     onPointerCancel: drop,
     onKeyDown: keyed(draft, options, id, spot),

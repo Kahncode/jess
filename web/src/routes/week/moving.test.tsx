@@ -15,6 +15,11 @@ const at = (day: number, hour: number, minute = 0) =>
 // Wednesday 16/12/26, noon where the tests run
 const NOW = new Date(2026, 11, 16, 12);
 const DAY_PX = 100;
+// How long a finger presses before the block follows it
+const HOLD_MS = 350;
+// What holds the pointer: its moves and its release go there, wherever it is
+let capture = vi.fn();
+const captured = () => capture.mock.contexts.at(-1) as HTMLElement | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -28,7 +33,8 @@ beforeEach(() => {
     return day === -1 ? new DOMRect() : new DOMRect(day * DAY_PX, 0, DAY_PX, 540);
   });
   // …nor holding a pointer
-  HTMLElement.prototype.setPointerCapture = () => undefined;
+  capture = vi.fn();
+  HTMLElement.prototype.setPointerCapture = capture;
 });
 
 afterEach(() => {
@@ -60,6 +66,7 @@ async function openWeek(move: Answer = () => new Response(null, { status: 500 })
 }
 
 const slides = () => screen.getByRole("button", { name: /^Slides, / });
+const quote = () => screen.getByRole("button", { name: /^Quote, / });
 const tell = (table: string) => {
   act(() => {
     FakeEventSource.latest().emit("changed", { tables: [table] });
@@ -72,21 +79,23 @@ const downBy = (box: HTMLElement) =>
   1.5 *
   Number.parseFloat(box.closest<HTMLElement>(".p-col")?.style.getPropertyValue("--hour") ?? "");
 
-async function drag(pointerType: "mouse" | "touch") {
+function drag(pointerType: "mouse" | "touch") {
   const box = slides();
-  const pointer = { pointerId: 1, pointerType, button: 0 };
+  const pointer = { pointerId: 1, pointerType, button: 0, buttons: 1 };
   const END = { clientX: START.clientX + DAY_PX, clientY: START.clientY + downBy(box) };
-  fireEvent.pointerDown(box, { ...pointer, ...START });
-  // A finger holds it first
-  if (pointerType === "touch")
-    await waitFor(
-      () => {
-        expect(box).toHaveAttribute("data-moving");
-      },
-      { timeout: 3000 },
-    );
-  fireEvent.pointerMove(box, { ...pointer, ...END });
-  fireEvent.pointerUp(box, { ...pointer, ...END });
+  if (pointerType === "touch") {
+    // A finger holds it first
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW });
+    fireEvent.pointerDown(box, { ...pointer, ...START });
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS);
+    });
+    expect(box).toHaveAttribute("data-moving");
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  } else fireEvent.pointerDown(box, { ...pointer, ...START });
+  // Its first move is already over another block
+  fireEvent.pointerMove(captured() ?? quote(), { ...pointer, ...END });
+  fireEvent.pointerUp(captured() ?? quote(), { ...pointer, ...END, buttons: 0 });
   fireEvent.click(box);
 }
 
@@ -109,9 +118,19 @@ async function typed() {
   fireEvent.click(screen.getByRole("button", { name: "Move it" }));
 }
 
-it.each([
-  ["dragged by the mouse", () => drag("mouse")],
-  ["pressed and dragged by a finger", () => drag("touch")],
+it.each<[string, () => void | Promise<void>]>([
+  [
+    "dragged by the mouse",
+    () => {
+      drag("mouse");
+    },
+  ],
+  [
+    "pressed and dragged by a finger",
+    () => {
+      drag("touch");
+    },
+  ],
   ["moved by the arrows", arrows],
   ["given another time", typed],
 ])("a block %s goes to the same time, at once, and nothing else moves", async (_, gesture) => {
@@ -142,15 +161,13 @@ it.each([
   });
   expect(await screen.findByText(/^Moved "Slides" to Friday/)).toBeInTheDocument();
   expect(slides()).toHaveAccessibleName(/^Slides, Friday.* 10:30 to 11:30.*you put it there/);
-  expect(screen.getByRole("button", { name: /^Quote, / })).toHaveAccessibleName(
-    /^Quote, Thursday.* 11:00 to 12:00/,
-  );
+  expect(quote()).toHaveAccessibleName(/^Quote, Thursday.* 11:00 to 12:00/);
   expect(moves).toHaveLength(1);
 });
 
 it("a finger that moves before it has held a block scrolls, and Escape gives up a move", async () => {
   const { moves } = await openWeek();
-  const finger = { pointerId: 1, pointerType: "touch", button: 0 };
+  const finger = { pointerId: 1, pointerType: "touch", button: 0, buttons: 1 };
   fireEvent.pointerDown(slides(), { ...finger, ...START });
   fireEvent.pointerMove(slides(), { ...finger, clientX: START.clientX, clientY: 200 });
   fireEvent.pointerUp(slides(), { ...finger, clientX: START.clientX, clientY: 200 });
@@ -166,6 +183,30 @@ it("a finger that moves before it has held a block scrolls, and Escape gives up 
   expect(slides()).toHaveAccessibleName(/^Slides, Thursday.* 09:00 to 10:00/);
 });
 
+it("a press whose release was never told moves no other block, nor stops the next drag", async () => {
+  const { moves } = await openWeek();
+  const mouse = { pointerId: 1, pointerType: "mouse", button: 0 };
+  fireEvent.pointerDown(slides(), { ...mouse, ...START, buttons: 1 });
+  const over = { clientX: START.clientX, clientY: 200 };
+  fireEvent.pointerMove(quote(), { ...mouse, ...over, buttons: 0 });
+  expect(quote()).not.toHaveAttribute("data-moving");
+
+  drag("mouse");
+  await waitFor(() => {
+    expect(moves).toEqual([{ starts_at: at(18, 10, 30), ends_at: at(18, 11, 30) }]);
+  });
+});
+
+it("a week with nothing planned offers Plan my week, whatever the day before it holds", async () => {
+  const { held } = await openWeek();
+  held.blocks = [block("Before", at(13, 9), at(13, 10), { done: true })];
+  held.plan = planView({ last: planRun({ id: "run-0" }), to_plan: 2 });
+  tell("plan_runs");
+  tell("blocks");
+  fireEvent.click(await screen.findByRole("button", { name: "Today" }));
+  expect(await screen.findByRole("button", { name: "Plan my week" })).toBeEnabled();
+});
+
 it("a move Google refuses puts the block back and says why", async () => {
   await openWeek(() =>
     Response.json(
@@ -173,7 +214,7 @@ it("a move Google refuses puts the block back and says why", async () => {
       { status: 409 },
     ),
   );
-  await drag("mouse");
+  drag("mouse");
   expect(
     await screen.findByText(/It was changed in Google meanwhile\. It's back on Thursday/),
   ).toBeInTheDocument();

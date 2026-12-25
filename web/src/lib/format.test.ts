@@ -67,6 +67,15 @@ describe("the formatter", () => {
     expect(format.clock(at)).toBe(hour);
   });
 
+  it.each([
+    [ZONE, "2027-03-28", "2027-03-28T01:30:00.000Z"],
+    ["America/New_York", "2027-03-14", "2027-03-14T07:30:00.000Z"],
+  ])("takes 02:30 as 03:30 the day the clocks of %s skip it", (zone, day, at) => {
+    const format = new Formatter("en-GB", zone);
+    expect(format.moment(day, 150).toISOString()).toBe(at);
+    expect(format.clock(at)).toBe(3.5);
+  });
+
   it("gives a distance no more exactly than it is worth", () => {
     const format = new Formatter("en-GB", ZONE);
     expect([412, 980, 1430, 6000, 12_345].map((far) => plain(format.distance(far)))).toEqual([

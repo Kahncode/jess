@@ -112,6 +112,12 @@ export function daysOf(entry: Entry, format: Formatter): { first: string; last: 
   return { first: starts_on ?? "", last };
 }
 
+/** Whether it is on one of the days, at least in part. */
+export function isOn(entry: Entry, days: string[], format: Formatter): boolean {
+  const { first, last } = daysOf(entry, format);
+  return days.some((day) => first <= day && day <= last);
+}
+
 const lasts = ({ starts, ends }: Times) => (Date.parse(ends) - Date.parse(starts)) / HOUR_MS;
 
 /** What of it is on a day, in hours by the clock. */
@@ -223,10 +229,7 @@ export function clashesOf(entries: Entry[], now: Date): Clash[] {
 export function firstToOpen(entries: Entry[], days: string[], format: Formatter, now: Date) {
   const at = (entry: Entry) => timesOf(entry)?.starts ?? daysOf(entry, format).first;
   const shown = entries
-    .filter((entry) => {
-      const { first, last } = daysOf(entry, format);
-      return days.some((day) => first <= day && day <= last);
-    })
+    .filter((entry) => isOn(entry, days, format))
     .sort((a, b) => Date.parse(at(a)) - Date.parse(at(b)));
   // Not a trip, nor where a block was
   const timed = shown.filter(

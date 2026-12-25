@@ -102,7 +102,7 @@ function Head({ left }: { left: LeftOut }) {
   return (
     <div className="flex items-baseline gap-2">
       <b className="min-w-0 grow">{left.title}</b>
-      <span className={`small num inline-flex items-center gap-2${soon ? "" : "muted"}`}>
+      <span className={["small num inline-flex items-center gap-2", soon ? "" : "muted"].join(" ")}>
         {soon && <Dot status="soon" />}
         {factsOf(format, left, now)}
       </span>

@@ -190,8 +190,9 @@ export class Formatter {
     const shown = Date.parse(`${day}T00:00:00Z`) + minutes * MINUTE;
     const zone = this.timeZone ?? deviceTimeZone();
     const ahead = (at: number) => clockMinutes(zone, new Date(at)) * MINUTE - at;
-    const near = shown - ahead(shown);
-    return new Date(shown - ahead(near));
+    const found = ahead(shown - ahead(shown));
+    // Only in a skipped hour do they differ: the clocks were less ahead before it, which lands after it
+    return new Date(shown - Math.min(found, ahead(shown - found)));
   }
 
   /** A time zone by its name and a city in it: "Central European Time (Paris)". */

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePhone } from "@/lib/phone";
 import { useFormat } from "@/shell/format";
 import { useShortcut } from "@/shell/shortcut-registry";
-import { clashesOf, entriesOf, firstToOpen } from "./arrange";
+import { clashesOf, entriesOf, firstToOpen, isOn } from "./arrange";
 import { addDays, weekOf, weekQuery } from "./data";
 import type { WeekSearch } from "./search";
 import { useMoving } from "./use-moving";
@@ -121,7 +121,9 @@ export function useWeek(search: WeekSearch) {
   const chosen = entries.find((entry) => entry.id === search.open);
   const { view } = planned.planning;
   const waiting = view !== undefined && (view.to_plan > 0 || !view.last);
-  const empty = planned.planned && waiting && query.data?.blocks.length === 0;
+  // What was read has a day more on each side of the week
+  const hasBlock = entries.some((entry) => entry.kind === "jess" && isOn(entry, week, format));
+  const empty = planned.planned && waiting && query.data !== undefined && !hasBlock;
   const pane = chosen ? undefined : paneOf(search, empty, phone);
   // On a computer something is always open; on a phone, only what you open
   const opened = chosen ?? (phone || pane ? undefined : firstToOpen(entries, days, format, now));
