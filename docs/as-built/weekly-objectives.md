@@ -12,13 +12,13 @@ Items chosen for a week, apart from their due date (features §7, tech §3.5, D8
 
 ## The Objectives tab
 
-`web/src/routes/week/objectives/`, from `plan-week-1-objectives.js` (features §7): the Week's second tab, `/week?tab=objectives`, of the week shown. Its own `day` and `open` are in the address, and changing tabs keeps the week. The tab counts what is done, once the week has begun.
+`web/src/routes/week/objectives/`, from `plan-week-1-objectives.js` (features §7): the Week's second tab, `/week?tab=objectives`, of the week shown. The address also holds the day and the objective open (`&day=&open=`); changing tabs keeps the day. The tab counts what is done, once the week has begun.
 
 - **The list:** not planned yet, to do, done, or one list for a coming week. Each with when it is planned (its next block, else the last that passed), its due date and its length; with tasks under it, how many are done and their length done of the whole. An amber dot marks a due date within 6 days, or passed, with nothing planned. On a computer the list is beside the one open; on a phone, its detail takes its place. `j` and `k` move, `d` finishes, Enter opens the page, `t` goes to this week. What you tick stays in its place while the list shows.
 - **One objective:** when it is planned, due, its length, what it is part of, its tasks, Add for a task under it, Done, Open page, and Not this week, which leaves the item as it is.
 - **Adding:** a combobox: the open tasks and projects that match, one chosen already marked, then a new task, in the space shown. Enter takes the one marked with the arrows, or adds a new one.
 - **A new week:** this week's suggestions come first, all ticked, each with the week it would be ("2nd week"). Keep the ticked ones chooses them and stops suggesting the others. A coming week shows none, as this week's may still be done. A past week is only read: nothing is added or taken out.
-- **Do it this week**, in the More menu of a task or project, or Not this week when it is chosen (`this-week.ts`).
+- **Do it this week**, in the More menu of an open task or project, or Not this week when it is chosen (`this-week.ts`).
 - **Offline** or when Jess doesn't answer, it says the objectives can't be read; what was read before stays, with its time.
 - **Not yet:** why a task isn't planned and its ways out, and Replan (M5); the weekly review (M11).
 - **Tests:** `objectives.test.tsx`, `words.test.ts`.
