@@ -28,6 +28,8 @@ export function card(id: string, payload: Card["payload"], more: Partial<Card> =
 
 interface State {
   open: Card[];
+  /** The ids of those needed today; the others are for this week. */
+  today: string[];
   posted: Posted[];
   undone: string[];
   offline: boolean;
@@ -81,12 +83,13 @@ function answering(state: State, reach: () => void) {
 }
 
 /**
- * Jess with these open cards, all for this week. Its `state` says what it got and sets how it answers: out of reach,
+ * Jess with these open cards, for this week unless its state says today. Its `state` says what it got and sets how it answers: out of reach,
  * signed out, updating, or refusing an answer to a card as it would. `more`: the API's other answers it needs.
  */
 export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
   const state: State = {
     open: [...cards],
+    today: [],
     posted: [] as Posted[],
     undone: [] as string[],
     offline: false,
@@ -107,7 +110,12 @@ export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
     },
     "GET /api/decisions": () => {
       reach();
-      return Response.json({ today: [], this_week: state.open, no_rush: [] });
+      const isToday = (c: Card) => state.today.includes(c.id);
+      return Response.json({
+        today: state.open.filter(isToday),
+        this_week: state.open.filter((c) => !isToday(c)),
+        no_rush: [],
+      });
     },
     "POST /api/decisions/*/answer": answering(state, reach),
     "POST /api/activity/*/undo": (url) => {

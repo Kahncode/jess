@@ -2,33 +2,19 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { usePhone } from "@/lib/phone";
 import { useFormat } from "@/shell/format";
+import { useNow } from "@/shell/now";
 import { useShortcut } from "@/shell/shortcut-registry";
 import { clashesOf, entriesOf, firstToOpen } from "./arrange";
 import { addDays, weekOf, weekQuery } from "./data";
 import type { WeekSearch } from "./search";
 import { unreadOf } from "./words";
 
-const MINUTE = 60_000;
 // The copy of your calendars (tech §2.3, D68): what is outside it isn't known
 const KEPT = { back: 30, ahead: 366 };
-
-/** The time, each minute: the line of now moves, and today becomes tomorrow. */
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const tick = setInterval(() => {
-      setNow(new Date());
-    }, MINUTE);
-    return () => {
-      clearInterval(tick);
-    };
-  }, []);
-  return now;
-}
 
 /** The day the address says, today without one, and the week around it. */
 export function useShownWeek(search: WeekSearch) {

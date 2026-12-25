@@ -1,4 +1,4 @@
-// The Inbox's place in the app: its address, and its tab, the first, with how many cards wait (src/screens.ts).
+// The Inbox's place in the app: its address, and its tab, with how many cards wait (src/screens.ts).
 
 import { createRoute } from "@tanstack/react-router";
 
@@ -9,7 +9,11 @@ import type { Screen } from "@/shell/registry";
 const inboxRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: "/inbox",
-  component: InboxScreen,
+  validateSearch: (search: Record<string, unknown>): { open?: string } =>
+    typeof search.open === "string" ? { open: search.open } : {},
+  component: function Inbox() {
+    return <InboxScreen open={inboxRoute.useSearch().open} />;
+  },
 });
 
 export const inboxScreen = {
