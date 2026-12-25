@@ -17,6 +17,7 @@ from jess.db.time_models import Run
 from jess.jobs import defer, job
 from jess.settings import JessSettings, SecretsSettings
 from jess.worker.main import run_worker
+from tests.agent_run import Trigger
 
 
 class State:
@@ -54,12 +55,12 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(f"{__name__}.state", State())
 
 
-async def queue(database: Database, user_id: UUID, *triggers: str) -> list[UUID]:
+async def queue(database: Database, user_id: UUID, *triggers: Trigger) -> list[UUID]:
     async with database.transaction(user_id=user_id) as session:
         new = [
             NewRun(RunKind.AGENT, trigger, routine="tests.agent" if trigger == "test_fire" else None)
             for trigger in triggers
-        ]  # pyright: ignore[reportArgumentType]
+        ]
         return [await queue_run(session, work_on, each) for each in new]
 
 
