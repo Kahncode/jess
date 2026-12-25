@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.kinds import AnyAnswer, get_kind
+from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, get_kind
 from jess.commands.decisions.templates import ApproveAnswer, Template, expiry_answer
 from jess.commands.decisions.views import DecisionState, card_view
 from jess.commands.layer import COMMANDS, Command, CommandError, Done
@@ -45,11 +45,11 @@ class ActionRef(BaseModel):
 
 async def run_answer(session: AsyncSession, row: Decision, answer: AnyAnswer, now: datetime) -> Done[Any] | None:
     """Run what the answer does, in the caller's change set: what the last command did, or None if none ran."""
-    kind = get_kind(row.kind)
+    kind, card = get_kind(row.kind), card_view(row, now)
     commands: list[Command[Any]] = []
-    if row.action is not None and isinstance(answer, ApproveAnswer) and answer.approved:
-        commands.append(ActionRef.model_validate(row.action).build())
-    if (command := kind.command(card_view(row, now), answer)) is not None:
+    if isinstance(kind, ApprovalKind) and row.action and isinstance(answer, ApproveAnswer) and answer.approved:
+        commands.append(kind.approved(ActionRef.model_validate(row.action).build(), card, answer))
+    if (command := kind.command(card, answer)) is not None:
         commands.append(command)
     done = None
     for command in commands:

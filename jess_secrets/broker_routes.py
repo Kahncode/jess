@@ -1,10 +1,15 @@
-"""The broker's routes (tech §1.5): a request with a secret, answered whole or as it arrives, the runs revoked, and the Jess calendar."""
+"""
+The broker's routes (tech §1.5): a request with a secret, answered whole or as it arrives, and what it is checked against.
+
+The runs revoked, what you allowed, and the Jess calendar.
+"""
 
 from fastapi import FastAPI, status
 
 from jess_secrets.broker import Broker
 from jess_secrets.streaming import StreamedAnswer
 from shared.calendar_contract import UseCalendar
+from shared.effect_contract import Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
 from shared.stream_contract import STREAM_PATH
 
@@ -24,6 +29,15 @@ def add_broker(app: FastAPI, broker: Broker) -> None:
     async def revoke(body: RevokeRun) -> None:
         """The run was stopped: whatever it still asks for with this token is refused."""
         await broker.revoke(body)
+
+    @app.post("/grants", status_code=status.HTTP_204_NO_CONTENT)
+    async def keep_grant(body: Grant) -> None:
+        """You said yes to this exact action. The same grant again changes nothing, so one that was used stays used."""
+        await broker.keep_grant(body)
+
+    @app.put("/trust-rules", status_code=status.HTTP_204_NO_CONTENT)
+    async def keep_rules(body: TrustRules) -> None:
+        await broker.keep_rules(body)
 
     @app.post("/jess-calendar", status_code=status.HTTP_204_NO_CONTENT)
     async def use_calendar(body: UseCalendar) -> None:

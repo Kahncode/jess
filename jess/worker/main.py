@@ -11,6 +11,7 @@ import contextlib
 from procrastinate import PsycopgConnector
 
 from jess.agents.tracing import start_tracing, stop_tracing
+from jess.commands.effects.uncertain import settle_at_start
 from jess.commands.runs.starting import Restart
 from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database, libpq_url
@@ -58,7 +59,10 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
     if wait:
         background.append(asyncio.create_task(watch_wakes(database, libpq_url(settings.database.app_url()), restart)))
     try:
-        if not wait:
+        if wait:
+            background.append(asyncio.create_task(settle_at_start(database, "worker")))
+        else:
+            await settle_at_start(database, "worker")
             await claim_pass(database, utc_now(), restart)
         with job_app.replace_connector(connector):
             async with job_app.open_async():

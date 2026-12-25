@@ -8,6 +8,7 @@ from jess_secrets.approvals import NoPasskeyError
 from jess_secrets.bucket import BucketRefusedError
 from jess_secrets.errors import (
     DamagedSecretError,
+    EffectNotAllowedError,
     InvalidValueError,
     NoAnswerError,
     NotBackedUpError,
@@ -28,6 +29,7 @@ from jess_secrets.google.oauth import SignInError
 from jess_secrets.heartbeat import HeartbeatRefusedError
 from jess_secrets.kit import WrongCodeError
 from jess_secrets.passkeys import PasskeyRefusedError
+from shared.effect_contract import EFFECT_NOT_ALLOWED
 from shared.forward_contract import RUN_REVOKED
 
 # The status and the `error` code of each refusal
@@ -43,6 +45,7 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     RefusedAddressError: (status.HTTP_403_FORBIDDEN, "address_not_allowed"),
     RefusedHeaderError: (status.HTTP_403_FORBIDDEN, "header_not_allowed"),
     RunRevokedError: (status.HTTP_409_CONFLICT, RUN_REVOKED),
+    EffectNotAllowedError: (status.HTTP_403_FORBIDDEN, EFFECT_NOT_ALLOWED),
     NoAnswerError: (status.HTTP_502_BAD_GATEWAY, "no_answer"),
     NotSentError: (status.HTTP_502_BAD_GATEWAY, "not_sent"),
     NotBackedUpError: (status.HTTP_503_SERVICE_UNAVAILABLE, "not_backed_up"),

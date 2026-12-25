@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes, restore
-from jess.commands.layer import Actor, ChangeSetRow, CommandError, NotFoundError, recording
+from jess.commands.layer import COMMANDS, Actor, ChangeSetRow, CommandError, NotFoundError, recording
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.models import ChangeSet, Run
 
@@ -31,7 +31,7 @@ class NotUndoableError(CommandError):
     code = "not_undoable"
 
     def __init__(self) -> None:
-        super().__init__("This can't be undone: it is an undo or a failure, and changed nothing")
+        super().__init__("This can't be undone: it is an undo, a failure, or the record of something done outside Jess")
 
 
 class StillWorkingError(CommandError):
@@ -77,6 +77,11 @@ class ChangedSinceError(CommandError):
         }
 
 
+def is_final(command: str | None) -> bool:
+    """Whether it records something done outside Jess (`Command.final`)."""
+    return command is not None and command in COMMANDS and COMMANDS[command].final
+
+
 async def lock_undo(session: AsyncSession, change_set_id: UUID) -> None:
     # Until the transaction ends: a second undo of the same change set waits, then finds it undone
     await session.execute(
@@ -99,7 +104,7 @@ async def check_undo(session: AsyncSession, change_set_id: UUID) -> tuple[Change
     original = (await session.execute(select(ChangeSet).where(ChangeSet.id == change_set_id))).scalar_one_or_none()
     if original is None:
         raise ChangeSetNotFoundError
-    if original.undoes is not None or original.failure is not None:
+    if original.undoes is not None or original.failure is not None or is_final(original.command):
         raise NotUndoableError
     working = exists().where(
         Run.change_set_id == change_set_id, Run.status == "running", Run.lease_expires_at > func.clock_timestamp()

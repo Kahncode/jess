@@ -13,7 +13,7 @@ from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.changes import ChangedSince, RecordedChange, read_changes
 from jess.commands.layer import ChangeSetRow, recording
 from jess.commands.spaces import CreateSpace, RenameSpace, SpaceNameTakenError
-from jess.commands.undo import AlreadyUndoneError, ChangedSinceError
+from jess.commands.undo import AlreadyUndoneError, ChangedSinceError, NotUndoableError
 from jess.db.database import Database
 from jess.db.models import ChangeSet
 
@@ -50,6 +50,10 @@ async def test_every_command_is_recorded_then_undone_to_the_start(database: Data
         assert done.change_set_id is not None
         assert rows(await snapshot(session)) != rows(start)
 
+        if COMMANDS[name].final:
+            with pytest.raises(NotUndoableError):
+                await undo(session, done.change_set_id, actor=Actor.YOU)
+            return
         await undo(session, done.change_set_id, actor=Actor.YOU)
         assert rows(await snapshot(session)) == rows(start)
 

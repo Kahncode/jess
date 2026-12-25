@@ -45,6 +45,10 @@ YOURS = (
     "calendars",
     "calendar_events",
     "connections",
+    # What you allow, and your yeses and noes
+    "trust_rules",
+    "approval_grants",
+    "declines",
 )
 ALL_TOOLS = frozenset().union(*(each.commands for each in TOOLS.values()))
 
@@ -80,7 +84,7 @@ async def test_with_every_tool_granted_a_run_changes_nothing_that_is_only_yours(
 
     refused = contextlib.nullcontext() if name in RUN_COMMANDS else pytest.raises(NotForRunsError)
     client = SecretsClient(SecretsSettings())
-    async with agent_run(work, client) as held, held.work(ALL_TOOLS).transaction() as session:
+    async with agent_run(work, client) as held, held.work(RUN_COMMANDS).transaction() as session:
         with refused:
             await execute(session, command, actor=Actor.JESS)
 

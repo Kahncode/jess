@@ -14,8 +14,8 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.effects import close, leave_for_later, run_answer
-from jess.commands.decisions.kinds import KINDS, get_kind
-from jess.commands.decisions.templates import Answer, answer_error
+from jess.commands.decisions.kinds import KINDS, ApprovalKind, get_kind
+from jess.commands.decisions.templates import Answer, ApproveAnswer, answer_error
 from jess.commands.decisions.views import (
     Answered,
     DecisionState,
@@ -71,7 +71,6 @@ class AnswerDecision(Command[Answered]):
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         from jess.commands.decisions.examples import example_approval  # noqa: PLC0415 - examples raise cards
-        from jess.commands.decisions.templates import ApproveAnswer  # noqa: PLC0415
 
         card = await example_approval(session)
         return cls(decision_id=card.id, version=card.version, answer=ApproveAnswer(approved=True))
@@ -94,6 +93,10 @@ class DismissDecision(Command[DecisionView]):
             await leave_for_later(session, row)
             view = card_view(row, await database_now(session))
             return Done(f"Later: {card.payload.title}", view, space_id=await item_space(session, row.item_id))
+        kind = get_kind(row.kind)
+        if isinstance(kind, ApprovalKind) and kind.guarded:
+            # As when it expires: what you didn't approve is a no (features §9)
+            await run_answer(session, row, ApproveAnswer(approved=False), await database_now(session))
         await close(session, row, DecisionState.DISMISSED, None)
         view = card_view(row, await database_now(session))
         return Done(f"Dismissed: {card.payload.title}", view, space_id=await item_space(session, row.item_id))

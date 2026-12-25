@@ -47,11 +47,13 @@ from jess.api.series import router as series_router
 from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
 from jess.api.travel import router as travel_router
+from jess.api.trust import router as trust_router
 from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
 from jess.chat.turns import Turns
 from jess.commands import CommandError
+from jess.commands.effects.uncertain import settle_at_start
 from jess.commands.places.lookup import Home
 from jess.commands.secrets.client import SecretsClient
 from jess.data_repo import DataRepo
@@ -117,6 +119,7 @@ def add_routes(app: FastAPI) -> None:
         plan_router,
         scheduling_router,
         travel_router,
+        trust_router,
         calendar_router,
         day_router,
         backups_router,
@@ -142,7 +145,9 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
         async with serve_admin_api(settings, database) as admin_address:
             app.state.admin_address = admin_address
             tracing = start_tracing(settings.tracing)
-            recovering = asyncio.create_task(app.state.turns.recover_when_possible())
+            recovering = asyncio.gather(
+                app.state.turns.recover_when_possible(), settle_at_start(database, "api"), return_exceptions=True
+            )
             yield
         recovering.cancel()
         await app.state.turns.close()

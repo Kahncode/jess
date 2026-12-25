@@ -1,0 +1,231 @@
+"""
+The card of an effect (features §9, §9b), written by code from the effect itself, and what your answer writes.
+
+- A yes makes a grant for exactly this effect, on its target as it was, and the effect waits: 10 seconds when it reaches
+  someone else, while Undo takes the yes back. With the tick, it also writes a rule, in the same change set.
+- A plain no, or no answer, is kept for this action on this target. A no with a reason isn't: it is a new instruction.
+"""
+
+import hashlib
+import json
+import uuid
+from datetime import timedelta
+from typing import Any, Self
+from uuid import UUID
+
+from sqlalchemy import func, insert, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.decisions.effects import ActionRef
+from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, register_kind
+from jess.commands.decisions.raising import Card, raise_card
+from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, Template
+from jess.commands.decisions.views import Answered, DecisionView, database_now, get_decision
+from jess.commands.effects.actions import EffectRef, Limit, TargetState
+from jess.commands.effects.deciding import Asker, Wanted
+from jess.commands.effects.journal import wait
+from jess.commands.effects.trust import allow
+from jess.commands.keys import KeyInAnswerError, find_keys
+from jess.commands.layer import Command, CommandError, Done, Executed
+from jess.commands.secrets.client import SecretsClient
+from jess.db.effect_models import ApprovalGrant, Decline
+from jess.db.models import Space
+from jess.db.user import require_user
+from jess.jobs import defer_at
+
+# As long as Undo is offered (web/src/shell/undo.tsx)
+HOLD = timedelta(seconds=10)
+# An approval nobody answers is a no after a week
+_OPEN_FOR = timedelta(days=7)
+# Past it, as after an outage, Jess asks again
+_GOOD_FOR = timedelta(hours=1)
+_TEXT = 200
+_MOST_FACTS = 12
+
+
+class ApproveEffect(Command[UUID]):
+    """The yes: what the card was raised with, and once answered, which card it was."""
+
+    command = "effects.approve"
+    effect: EffectRef
+    target: TargetState | None = None
+    # The run that wanted it
+    run_id: UUID | None = None
+    chat_id: UUID | None = None
+    tainted: bool = False
+    space_name: str
+    warning: str | None = None
+    # What isn't as you approved it, when Jess asks again: "When: Thu 10:00 → Thu 11:00"
+    changed: tuple[Fact, ...] = ()
+    # Of the answer
+    decision_id: UUID | None = None
+    dont_ask_again: bool = False
+
+    def wanted(self) -> Wanted:
+        asker = Asker(run_id=self.run_id, chat_id=self.chat_id, tainted=self.tainted)
+        return Wanted.by(asker, self.effect.build(), self.target)
+
+    async def apply(self, session: AsyncSession) -> Done[UUID]:
+        from jess.commands.effects.doing import carry_out  # noqa: PLC0415 - which asks again with this module
+
+        if self.decision_id is None:
+            raise NotAnsweredError
+        wanted, now = self.wanted(), await database_now(session)
+        declared, claim = wanted.declared, wanted.claim
+        grant = ApprovalGrant(
+            id=uuid.uuid7(),
+            user_id=await require_user(session),
+            decision_id=self.decision_id,
+            connection=declared.connection,
+            action=claim.action,
+            digest=claim.digest,
+            target=claim.target,
+            target_version=claim.version,
+            expires_at=now + _GOOD_FOR,
+        )
+        session.add(grant)
+        await session.flush()
+        hold = HOLD if declared.reaches_others else timedelta()
+        effect_id = await wait(session, wanted, grant=grant, hold=hold)
+        await defer_at(session, now + hold, carry_out, effect_id=str(effect_id))
+        said = wanted.effect.title()
+        if self.dont_ask_again and tick_of(self) is not None:
+            await allow(session, wanted.effect, declared)
+            said += ". I won't ask again for this"
+        return Done(said, effect_id, space_id=declared.space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        from jess.commands.effects.examples import example_approval  # noqa: PLC0415 - examples use the commands
+
+        return cls.model_validate(await example_approval(session))
+
+
+class NotAnsweredError(CommandError):
+    code = "not_answered"
+
+    def __init__(self) -> None:
+        super().__init__("Only the answer to a card approves this")
+
+
+class DeclineEffect(Command[None]):
+    """A plain no, kept for this action on this target (D16)."""
+
+    command = "effects.decline"
+    decision_id: UUID
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        wanted = (await asked_of(session, self.decision_id)).wanted()
+        values = {
+            "id": uuid.uuid7(),
+            "user_id": await require_user(session),
+            "decision_id": self.decision_id,
+            "connection": wanted.declared.connection,
+            "action": wanted.claim.action,
+            "target": wanted.claim.target,
+            # The moment itself: what you write after it lifts it, in the same second too
+            "created_at": func.clock_timestamp(),
+        }
+        await session.execute(insert(Decline).values(**values))
+        return Done(f"Declined: {wanted.effect.title()}", None, space_id=wanted.declared.space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        from jess.commands.effects.examples import example_card  # noqa: PLC0415 - examples use the commands
+
+        return cls(decision_id=(await example_card(session)).id)
+
+
+async def asked_of(session: AsyncSession, decision_id: UUID) -> ApproveEffect:
+    """What the card asks for."""
+    row = await get_decision(session, decision_id)
+    action = ActionRef.model_validate(row.action).build() if row.action else None
+    if not isinstance(action, ApproveEffect):
+        raise NotAnsweredError
+    return action
+
+
+def tick_of(asked: ApproveEffect) -> str | None:
+    """What "Don't ask again" allows, whole; None: it isn't offered."""
+    wanted = asked.wanted()
+    effect, recipients = wanted.effect, wanted.declared.recipients
+    if asked.warning is not None or effect.limit is Limit.MONEY:
+        return None
+    if effect.does_for is not None and recipients:
+        said = f"Don't ask again to {effect.does_for} {' and '.join(str(each) for each in recipients)}"
+    else:
+        said = f"Don't ask again to {effect.does} in {asked.space_name}"
+    # Never a limit you can't read whole
+    return said if len(said) <= _TEXT else None
+
+
+class EffectKind(ApprovalKind):
+    name = "effects.approve"
+    guarded = True
+
+    def describe(self, action: Command[Any]) -> ApprovePayload:
+        if not isinstance(action, ApproveEffect):
+            msg = f"{self.name} approves an effect"
+            raise TypeError(msg)
+        effect = action.effect.build()
+        return ApprovePayload(
+            title=effect.title(),
+            facts=[*action.changed, *effect.facts(action.target)][:_MOST_FACTS],
+            warning=action.warning,
+            tick=tick_of(action),
+            yes_label=effect.yes_label,
+            no_label=effect.no_label,
+        )
+
+    def approved(self, action: Command[Any], card: DecisionView, answer: ApproveAnswer) -> Command[Any]:
+        return action.model_copy(update={"decision_id": card.id, "dont_ask_again": answer.dont_ask_again})
+
+    def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
+        declined = isinstance(answer, ApproveAnswer) and not answer.approved and answer.reason is None
+        return DeclineEffect(decision_id=card.id) if declined else None
+
+    async def carry_out(
+        self,
+        session: AsyncSession,  # noqa: ARG002
+        client: SecretsClient,  # noqa: ARG002
+        card: DecisionView,  # noqa: ARG002
+        answer: AnyAnswer,
+    ) -> Executed[Answered] | None:
+        """A key never goes in a reason, which a model reads (D96)."""
+        if isinstance(answer, ApproveAnswer) and answer.reason and find_keys(answer.reason):
+            raise KeyInAnswerError
+        return None
+
+
+KIND = register_kind(EffectKind())
+
+
+async def ask(
+    session: AsyncSession, wanted: Wanted, *, warning: str | None, changed: tuple[Fact, ...] = ()
+) -> Done[DecisionView | None]:
+    """Raise its card, inside a command. One open for this very effect stays as it is."""
+    declared, claim, asker = wanted.declared, wanted.claim, wanted.asker
+    name = (await session.execute(select(Space.name).where(Space.id == declared.space_id))).scalar_one_or_none()
+    action = ApproveEffect(
+        effect=EffectRef.of(wanted.effect),
+        target=wanted.target,
+        run_id=asker.run_id,
+        chat_id=asker.chat_id,
+        tainted=asker.tainted,
+        space_name=name or "this space",
+        warning=warning,
+        changed=changed,
+    )
+    matter = json.dumps([declared.connection, claim.action, claim.target])
+    card = Card(
+        KIND.name,
+        Template.APPROVE,
+        KIND.describe(action).model_dump(mode="json"),
+        ActionRef.of(action).model_dump(mode="json"),
+        f"effect:{hashlib.sha256(matter.encode()).hexdigest()}",
+        hashlib.sha256(f"{claim.digest}{warning or ''}".encode()).hexdigest(),
+        None,
+        None,
+        await database_now(session) + _OPEN_FOR,
+    )
+    return await raise_card(session, card, again_once_closed=True)

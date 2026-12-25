@@ -53,6 +53,10 @@ class RunRevokedError(VaultError):
     """The run a request is for was stopped, or its lease expired: nothing is sent."""
 
 
+class EffectNotAllowedError(VaultError):
+    """An effect with neither an approval's grant, unused and for exactly this, nor a rule that covers it."""
+
+
 class NoAnswerError(VaultError):
     """The service didn't answer, or not in a form `secrets` takes."""
 

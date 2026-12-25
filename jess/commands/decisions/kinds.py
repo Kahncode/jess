@@ -74,9 +74,15 @@ class ApprovalKind(DecisionKind):
     """
 
     template = Template.APPROVE
+    # Raised by a command of its own, which decides first whether to ask: `decisions.raise_approval` refuses it
+    guarded: ClassVar[bool] = False
 
     @abstractmethod
     def describe(self, action: Command[Any]) -> ApprovePayload: ...
+
+    def approved(self, action: Command[Any], card: DecisionView, answer: ApproveAnswer) -> Command[Any]:  # noqa: ARG002
+        """What the yes runs: the action as it was asked, for a kind that needs no more of the answer."""
+        return action
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None
