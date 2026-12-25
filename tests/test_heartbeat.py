@@ -15,7 +15,8 @@ import pytest
 from httpx2 import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 
-from jess.commands.secrets.client import SecretsClient, SecretsUnavailableError, VaultCannotOpenError
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.refusals import SecretsUnavailableError, VaultCannotOpenError
 from jess.db.database import Database
 from jess.settings import JessSettings, SecretsSettings
 from jess.worker.heartbeat import WorkerStaleError, heartbeat_pass

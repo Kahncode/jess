@@ -15,8 +15,9 @@ from jess.commands.connections.setup import ChangeAccount, SaveApp
 from jess.commands.connections.views import read_row, vault_name
 from jess.commands.layer import Actor, execute
 from jess.commands.secrets.accounts import account_label
-from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
+from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.recording import record_secret_events
+from jess.commands.secrets.refusals import SecretNotFoundError
 from jess.db.connection_models import Connection
 from jess.db.secret_models import SecretRow
 from jess.db.user import require_user

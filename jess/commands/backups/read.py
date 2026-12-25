@@ -13,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.backups.going_back import GoingBackView, read_going_back
 from jess.commands.backups.restore_test import RestoreTestView, last_restore_test
 from jess.commands.layer import CommandError
-from jess.commands.secrets.client import SecretNotFoundError, SecretsClient
+from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.refusals import SecretNotFoundError
 from jess.db.user import require_user
 from jess.settings import BackupsSettings
 from shared.backups import full_backups, last_full_backup

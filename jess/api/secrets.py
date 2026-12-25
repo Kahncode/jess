@@ -17,16 +17,16 @@ from jess.api.dependencies import Session
 from jess.api.guard import USER_STATE, relayed
 from jess.api.web_app import API_PREFIX
 from jess.api.written import Written
-from jess.commands.secrets.client import (
-    InvalidValueError,
-    SecretNotFoundError,
-    SecretsClient,
-    SecretsUnavailableError,
-    VaultCannotOpenError,
-)
+from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView, list_secrets, read_secret
 from jess.commands.secrets.reconnect import forget_lost, try_secret
 from jess.commands.secrets.recording import record_secret_events
+from jess.commands.secrets.refusals import (
+    InvalidValueError,
+    SecretNotFoundError,
+    SecretsUnavailableError,
+    VaultCannotOpenError,
+)
 from jess.db.database import Database
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user

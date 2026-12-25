@@ -33,6 +33,7 @@ from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.approvals import Approvals, add_approvals
 from jess_secrets.broker import Broker, new_client
+from jess_secrets.broker_routes import add_broker
 from jess_secrets.bucket import save_bucket
 from jess_secrets.cleanup import Cleaner, add_cleanup
 from jess_secrets.errors import InvalidValueError, NotBackedUpError, State
@@ -50,15 +51,12 @@ from jess_secrets.refusals import add_refusals
 from jess_secrets.settings import GoogleSettings, RelyingParty
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
-from shared.calendar_contract import UseCalendar
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
 from shared.heartbeat_contract import Heartbeat, HeartbeatView, Sign
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     BucketView,
     CheckCode,
-    ForwardRequest,
-    ForwardResponse,
     Held,
     Kind,
     OpenedField,
@@ -121,7 +119,7 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     _add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
     add_approvals(app, Approvals(vault, rp))
-    _add_broker(app, Broker(vault, client, tokens))
+    add_broker(app, Broker(vault, client, tokens))
     add_refusals(app)
 
     @app.middleware("http")
@@ -277,15 +275,3 @@ def _add_kit_routes(app: FastAPI, vault: Vault) -> None:
     @app.post("/recovery-kit/check")
     def check(body: CheckCode) -> RecoveryKit:
         return vault.check_code(body.check_code)
-
-
-def _add_broker(app: FastAPI, broker: Broker) -> None:
-    @app.post("/forward")
-    async def forward(body: ForwardRequest) -> ForwardResponse:
-        """The service's answer, whatever its status; a refusal has a code of its own."""
-        return await broker.forward(body)
-
-    @app.post("/jess-calendar", status_code=status.HTTP_204_NO_CONTENT)
-    async def use_calendar(body: UseCalendar) -> None:
-        """You said that this calendar is the Jess calendar. Refused when it isn't called so, nor marked, nor yours."""
-        await broker.use_calendar(body)
