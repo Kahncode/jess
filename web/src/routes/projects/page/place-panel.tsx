@@ -9,6 +9,7 @@ import { Icon } from "@/components/icon";
 import { MAPS_SETUP } from "@/routes/settings/connections-data";
 import { useFormat } from "@/shell/format";
 import type { Detail } from "../data";
+import { PlaceName } from "../place-name";
 import {
   type Choice,
   type Place,
@@ -22,10 +23,14 @@ import type { More } from "./more";
 interface Option {
   key: string;
   name: string;
+  /** A place from Google Maps you used: what it is called now is shown for `name`, your words. */
+  googleId?: string | null;
   note: string;
   on?: boolean;
   choice: Choice;
 }
+
+const fromGoogle = (choice: Choice) => "source" in choice && choice.source === "google";
 
 type Choose = (choice: Choice, name: string) => void;
 type Places = ReturnType<typeof usePlaces>;
@@ -36,19 +41,19 @@ function Group({ label, options, choose }: { label: string; options: Option[]; c
     <div className="p-field" role="group" aria-label={label}>
       <span className="label">{label}</span>
       <div className="opts">
-        {options.map(({ key, name, note, on = false, choice }) => (
+        {options.map(({ key, name, googleId = null, note, on = false, choice }) => (
           <button
             key={key}
             type="button"
             className="opt"
             aria-pressed={on}
             onClick={() => {
-              choose(choice, name);
+              choose(choice, fromGoogle(choice) ? `${name}, from Google Maps` : name);
             }}
           >
             <i />
             <span>
-              {name}
+              <PlaceName googleId={googleId} words={name} />
               {note && (
                 <>
                   <br />
@@ -63,13 +68,13 @@ function Group({ label, options, choose }: { label: string; options: Option[]; c
   );
 }
 
-function useFound({ found }: Places, lookup: string): Option[] {
+function useFound({ found, typed }: Places, lookup: string): Option[] {
   const format = useFormat();
   return found.map((each) => ({
     key: each.ref,
     name: suggestedText(each),
     note: suggestedNote(format, each),
-    choice: { source: "google", ref: each.ref, name: each.name, address: each.address, lookup },
+    choice: { source: "google", ref: each.ref, typed, lookup },
   }));
 }
 
@@ -78,6 +83,7 @@ function usedOption(place: Place, now: Place | null): Option {
   return {
     key: place.id,
     name: contact ? (place.name ?? place.address) : placeText(place),
+    googleId: place.source === "google" ? place.id : null,
     note: contact ? "From your contacts" : "",
     on: place.id === now?.id,
     choice: { place_id: place.id },

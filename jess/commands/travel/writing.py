@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.writes import EventWrite, WritableCalendar
 from jess.commands.calendars.writing import write_events
 from jess.commands.layer import Actor, Command, Executed, execute
-from jess.commands.places.lookup import Home
+from jess.commands.places.memory import PlaceMemory
 from jess.commands.planning.blocks import Placing, delete_events, place_events
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.travel.between import Key
@@ -24,7 +24,7 @@ from jess.commands.travel.rows import TripRow
 from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.situation import Situation, ToWrite
 from jess.commands.travel.times import Travel
-from jess.commands.travel.working_out import Leg, Ways, Whereabouts, work_out
+from jess.commands.travel.working_out import Leg, Ways, work_out
 
 TITLES = {
     TravelMode.BIKE: "Travel by bike",
@@ -37,11 +37,10 @@ TITLES = {
 
 @dataclass(frozen=True)
 class Known:
-    """What Google Maps answered, in this process alone (D89)."""
+    """What Google Maps answered, in this process alone (D89, D103)."""
 
     memory: RouteMemory = field(default_factory=RouteMemory)
-    home: Home = field(default_factory=Home)
-    whereabouts: Whereabouts = field(default_factory=Whereabouts)
+    places: PlaceMemory = field(default_factory=PlaceMemory)
 
 
 # Shared by the jobs and the API of this process
@@ -49,7 +48,7 @@ KNOWN = Known()
 
 
 def ways_of(session: AsyncSession, client: SecretsClient, known: Known, home: str | None, now: datetime) -> Ways:
-    return Ways(Travel(session, client, known.memory, known.home, now), known.whereabouts, home)
+    return Ways(Travel(session, client, known.memory, known.places, now), home)
 
 
 @dataclass(frozen=True)

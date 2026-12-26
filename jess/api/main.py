@@ -54,7 +54,7 @@ from jess.api.web_app import API_PREFIX, serve_web_app
 from jess.chat.turns import Turns
 from jess.commands import CommandError
 from jess.commands.effects.uncertain import settle_at_start
-from jess.commands.places.lookup import Home
+from jess.commands.places.memory import PlaceMemory
 from jess.commands.secrets.client import SecretsClient
 from jess.data_repo import DataRepo
 from jess.db.database import Database
@@ -168,7 +168,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.database = database
     app.state.secrets = SecretsClient(settings.secrets)
-    app.state.home = Home()
+    app.state.places = PlaceMemory()
     app.state.turns = Turns(database, app.state.secrets, settings.data.root)
     # Wherever a request writes, during an update (jess.db.pause)
     app.add_exception_handler(JessIsUpdatingError, _updating)

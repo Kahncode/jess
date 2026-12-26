@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.writes import WritableCalendar
+from jess.commands.places.views import PlaceSource
 from jess.commands.travel.physical import physical_place
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow, Connection
@@ -22,7 +23,6 @@ from jess.db.place_models import Place
 from jess.db.planning_models import PlannedBlock
 from jess.providers.calendars import Role
 from jess.providers.events import EventKind, Reply
-from jess.providers.places import Position
 from shared.sign_in_contract import Permission
 
 
@@ -36,23 +36,33 @@ class Anchor:
 
 
 @dataclass(frozen=True)
+class PlaceOf:
+    """
+    Where something happens.
+
+    `address` alone for all but a place from Google Maps, whose ID there says which it is: its words are only yours.
+    """
+
+    address: str
+    # Of `places`, and at Google Maps
+    place_id: UUID | None = None
+    ref: str | None = None
+
+    def is_same(self, other: PlaceOf) -> bool:
+        """By what is known without asking: False says nothing."""
+        if self.ref is not None or other.ref is not None:
+            return self.ref == other.ref
+        return self.address.casefold() == other.address.casefold()
+
+
+@dataclass(frozen=True)
 class Stop:
     anchor: Anchor
     starts_at: datetime
     ends_at: datetime
-    address: str
-    # Known already, for a place you picked
-    position: Position | None
+    place: PlaceOf
     # The main calendar its travel goes in. None: you didn't allow it, or there is none
     goes_in: WritableCalendar | None
-
-
-@dataclass(frozen=True)
-class PlaceOf:
-    """Where an item happens."""
-
-    address: str
-    position: Position | None
 
 
 async def read_stops(session: AsyncSession, starts_at: datetime, ends_at: datetime) -> list[Stop]:
@@ -68,9 +78,9 @@ async def places_of(session: AsyncSession, item_ids: Iterable[UUID]) -> dict[UUI
 
 
 def _place_of(place: Place) -> PlaceOf:
-    known = place.latitude is not None and place.longitude is not None
-    position = Position(place.latitude, place.longitude) if known else None  # pyright: ignore[reportArgumentType]
-    return PlaceOf(place.address, position)
+    if place.source != PlaceSource.GOOGLE:
+        return PlaceOf(place.address)
+    return PlaceOf(place.address, place.id, place.source_ref)
 
 
 @dataclass(frozen=True)
@@ -127,7 +137,7 @@ async def _events(session: AsyncSession, mains: _Mains, starts_at: datetime, end
         if row.starts_at is None or row.ends_at is None or (address := physical_place(row.place)) is None:
             continue
         anchor = Anchor(calendar_id=calendar, event_id=row.external_id)
-        stop = Stop(anchor, row.starts_at, row.ends_at, address, None, mains.by_connection.get(connection_id))
+        stop = Stop(anchor, row.starts_at, row.ends_at, PlaceOf(address), mains.by_connection.get(connection_id))
         found.setdefault((row.uid or f"{calendar} {row.external_id}", row.starts_at, row.ends_at), stop)
     return list(found.values())
 
@@ -145,7 +155,5 @@ async def _blocks(session: AsyncSession, mains: _Mains, starts_at: datetime, end
     for block_id, begins, ends, space_id, place in (await session.execute(query)).all():
         if begins is None or ends is None:
             continue
-        there = _place_of(place)
-        goes_in = mains.of_space(space_id)
-        found.append(Stop(Anchor(block_id=block_id), begins, ends, there.address, there.position, goes_in))
+        found.append(Stop(Anchor(block_id=block_id), begins, ends, _place_of(place), mains.of_space(space_id)))
     return found

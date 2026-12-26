@@ -64,9 +64,14 @@ class FakeMaps:
 
     def _details(self, place_id: str, fields: str, asked: httpx2.QueryParams) -> httpx2.Response:
         self.sessions += [asked["sessionToken"]] if "sessionToken" in asked else []
-        place = next(each for each in self.places if each["id"] == place_id)
+        place = next((each for each in self.places if each["id"] == place_id), None)
+        if place is None:
+            return _refused(404, "NOT_FOUND", "", None)
         # On two lines, with a control character: outside words are never trusted to be clean
-        whole = place | {"formattedAddress": f"{place['street']}\n1000 Exampleton\x07"}
+        whole = place | {
+            "displayName": {"text": place["name"]},
+            "formattedAddress": f"{place['street']}\n1000 Exampleton\x07",
+        }
         return _json({name: whole[name] for name in fields.split(",")})
 
 

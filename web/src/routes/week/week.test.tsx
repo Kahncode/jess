@@ -6,6 +6,7 @@ import { leaveFor } from "@/lib/leaving";
 import { renderAt } from "@/test/app";
 import { type Answer, FakeEventSource, fakeEventSource, serve } from "@/test/fakes";
 import { FakeItems, item } from "@/test/items";
+import { trip } from "@/test/day";
 import { block, calendar, event } from "@/test/week";
 
 vi.mock("@/lib/leaving", async (original) => ({
@@ -266,4 +267,23 @@ it("reads an account again when Google only didn't answer, without a new sign-in
   expect(await screen.findByText(/I'm reading it again/)).toBeInTheDocument();
   expect(test).toHaveBeenCalledOnce();
   expect(leaveFor).not.toHaveBeenCalled();
+});
+
+it("shows where a trip goes in Google's words of now, beside your own places", async () => {
+  const more = { origin: "1 Example Street", destination: "the shop", destination_place_id: "p1" };
+  week(
+    {},
+    {
+      "GET /api/travel": () => Response.json([trip("t1", at(16, 14), at(16, 15), more)]),
+      "GET /api/travel/t1/ways": () => Response.json([]),
+      "GET /api/places/p1/now": () => Response.json({ name: "Zephyr", address: "Quai 7" }),
+    },
+  );
+  renderAt("/week");
+  fireEvent.click(await entry(/Bike/));
+  const to = await screen.findByText("To");
+  await waitFor(() => {
+    expect(to.nextSibling).toHaveTextContent("Zephyr, Quai 7 Google Maps");
+  });
+  expect(screen.getByText("From").nextSibling).toHaveTextContent(/^1 Example Street$/);
 });

@@ -15,10 +15,12 @@ from pydantic import BaseModel, StringConstraints
 from jess.api.dependencies import Session
 from jess.api.guard import unlogged
 from jess.api.secrets import SecureField
-from jess.commands.places.lookup import ContactsFound, Home, PlacesFound, find_contacts, suggest_places
-from jess.commands.places.views import PlaceView, used_places
+from jess.commands.places.lookup import ContactsFound, PlacesFound, find_contacts, place_now, suggest_places
+from jess.commands.places.memory import PlaceMemory
+from jess.commands.places.views import PlaceView, google_ref, used_places
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.reconnect import lost_secret
+from jess.commands.series import clock
 from jess.commands.settings import read_settings
 from jess.db.user import require_user
 from shared.maps_contract import MAPS_CONNECTION
@@ -36,12 +38,19 @@ class YourPlaces(BaseModel):
     used: list[PlaceView]
 
 
+class PlaceNow(BaseModel):
+    """Google's words, to show with "Google Maps" beside them. Either may be empty."""
+
+    name: str
+    address: str
+
+
 def _client(request: Request) -> SecretsClient:
     return request.app.state.secrets
 
 
-def home_of(request: Request) -> Home:
-    return request.app.state.home
+def _memory(request: Request) -> PlaceMemory:
+    return request.app.state.places
 
 
 @router.get("")
@@ -62,7 +71,21 @@ async def get_contacts(request: Request, session: Session, typed: Typed = "") ->
 @unlogged
 async def get_found(request: Request, session: Session, lookup: UUID, typed: Typed = "") -> PlacesFound:
     """Google Maps' suggestions. `lookup`: the same until a place is chosen, as Google bills them together."""
-    return await suggest_places(session, _client(request), home_of(request), typed, lookup)
+    return await suggest_places(session, _client(request), _memory(request), typed, lookup, clock.now())
+
+
+@router.get("/{place_id}/now")
+@unlogged
+async def get_place_now(request: Request, session: Session, place_id: UUID) -> PlaceNow | None:
+    """
+    What Google Maps calls a place of its own today, and its address: for the screen alone, never kept (D103).
+
+    None when it can't say, or the place isn't one of Google's: your words are shown then.
+    """
+    if (ref := await google_ref(session, place_id)) is None:
+        return None
+    found = await place_now(session, _client(request), _memory(request), ref, clock.now())
+    return PlaceNow(name=found.name, address=found.address) if found else None
 
 
 @router.post("/maps-key/fields", responses=_REFUSED)

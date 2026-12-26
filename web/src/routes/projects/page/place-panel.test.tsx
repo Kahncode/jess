@@ -34,6 +34,7 @@ afterEach(() => {
 async function open(
   maps: Schemas["PlacesFound"]["state"],
   place: Schemas["PlaceView"] | null = null,
+  now: Schemas["PlaceNow"] | null = null,
 ) {
   const fake = new FakeItems([item("t1", { title: "Car inspection", place })]);
   const lookups = new Set<string | null>();
@@ -48,6 +49,7 @@ async function open(
         const found = maps === "worked" && worded(url) ? [GARAGE] : [];
         return Response.json({ state: maps, found });
       },
+      "GET /api/places/p-new/now": () => Response.json(now),
     }),
   );
   const { router } = renderAt("/projects/t1");
@@ -64,19 +66,24 @@ async function open(
 const put = (body: object) => ({ method: "PUT", path: "/api/items/t1/place", body });
 
 it("sets a place Google Maps found, as one lookup, and undoes it", async () => {
-  const { fake, form, type, lookups } = await open("worked");
+  const now = { name: GARAGE.name, address: "Rue Haute 12, 1000 Exampleton" };
+  const { fake, form, type, lookups } = await open("worked", null, now);
   expect(await within(form).findByText("Places from Google Maps.")).toBeInTheDocument();
   type("garage ex");
   const found = await within(form).findByRole("button", { name: /^Garage Example, Rue Haute 12/ });
   expect(found).toHaveTextContent("Car repair. 1.4 km from home");
   fireEvent.click(found);
 
-  expect(await screen.findByText("Where: Garage Example, Rue Haute 12")).toBeInTheDocument();
+  const said = "Where: Garage Example, Rue Haute 12, from Google Maps";
+  expect(await screen.findByText(said)).toBeInTheDocument();
   expect(lookups.size).toBe(1);
-  const { ref, name, address } = GARAGE;
   const [lookup] = lookups;
-  expect(fake.sent).toEqual([put({ source: "google", ref, name, address, lookup })]);
-  expect(await screen.findByText("Garage Example, Rue Haute 12")).toBeInTheDocument();
+  // Your words go, never Google's
+  expect(fake.sent).toEqual([put({ source: "google", ref: "g1", typed: "garage ex", lookup })]);
+  const where = "Garage Example, Rue Haute 12, 1000 Exampleton Google Maps";
+  await waitFor(() => {
+    expect(screen.getByText("Where").nextSibling).toHaveTextContent(where);
+  });
 
   fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
   await screen.findByText("Undone");
@@ -85,8 +92,13 @@ it("sets a place Google Maps found, as one lookup, and undoes it", async () => {
     FakeEventSource.latest().emit("changed", { tables: ["change_sets", "items"] });
   });
   await waitFor(() => {
-    expect(screen.queryByText("Garage Example, Rue Haute 12")).toBeNull();
+    expect(screen.queryByText("Where")).toBeNull();
   });
+});
+
+it("shows your words alone while Google Maps can't say what the place is called", async () => {
+  await open("no_answer", { ...HOME, id: "p-new", source: "google", address: "garage ex" });
+  expect(screen.getByText("Where").nextSibling).toHaveTextContent(/^garage ex$/);
 });
 
 it("sets a contact's address, sending only the one picked", async () => {

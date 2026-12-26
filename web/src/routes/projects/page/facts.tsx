@@ -2,7 +2,7 @@
 // change made elsewhere meanwhile shows once you save or cancel.
 
 import { useQuery } from "@tanstack/react-query";
-import { type SubmitEvent, useState } from "react";
+import { type ReactNode, type SubmitEvent, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
@@ -14,6 +14,7 @@ import { windowsQuery } from "@/routes/windows/data";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import type { Detail } from "../data";
+import { PlaceName } from "../place-name";
 import { placeText } from "../places";
 import { lastDone, onDay, repeatsFact } from "../repeats";
 import { OPEN, owners } from "../search";
@@ -54,7 +55,13 @@ function useRuleFacts(item: Detail): [string, string][] {
     .map((rule) => ruleFact(format, rule.parameters, windows));
 }
 
-function useFacts(item: Detail): [string, string][] {
+function Where({ place }: { place: NonNullable<Detail["place"]> }) {
+  return (
+    <PlaceName googleId={place.source === "google" ? place.id : null} words={placeText(place)} />
+  );
+}
+
+function useFacts(item: Detail): [string, ReactNode][] {
   const { name } = useAssistant();
   const format = useFormat();
   const { data: spaces = [] } = useQuery(spacesQuery);
@@ -62,7 +69,7 @@ function useFacts(item: Detail): [string, string][] {
   const rules = useRuleFacts(item);
   const series = item.repeat.series;
   const last = series?.kind === "after_done" ? lastDone(format, item.repeat.occurrences) : null;
-  const facts: [string, string | null][] = [
+  const facts: [string, ReactNode][] = [
     ["Repeats", series ? repeatsFact(format, series) : null],
     ["If missed", series?.if_missed ? MISSED[series.if_missed] : null],
     ["Last done", last ? onDay(format, last) : null],
@@ -72,7 +79,7 @@ function useFacts(item: Detail): [string, string][] {
     ["Takes", item.estimate_min ? length(item.estimate_min) : null],
     ...canHappen,
     ...rules,
-    ["Where", item.place ? placeText(item.place) : null],
+    ["Where", item.place ? <Where place={item.place} /> : null],
     ["Priority", PRIORITIES.find((p) => p.id === item.priority)?.label ?? null],
     ["Who", ownerWord(item.owner, name)],
     ["Chase on", item.wait ? dueDay(format, item.wait.chase_on) : null],
@@ -81,7 +88,7 @@ function useFacts(item: Detail): [string, string][] {
       item.labels.map((l) => l.name).join(", ") || null,
     ],
   ];
-  return facts.filter((fact): fact is [string, string] => fact[1] !== null);
+  return facts.filter(([, value]) => value !== null);
 }
 
 interface Values {
@@ -251,7 +258,7 @@ export function Facts({ item }: { item: Detail }) {
       ) : (
         <dl className="p-facts">
           {facts.map(([name, value]) => (
-            <div key={`${name} ${value}`}>
+            <div key={typeof value === "string" ? `${name} ${value}` : name}>
               <dt>{name}</dt>
               <dd>{value}</dd>
             </div>

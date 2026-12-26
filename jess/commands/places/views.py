@@ -24,8 +24,9 @@ class PlaceSource(StrEnum):
 class PlaceView(BaseModel):
     id: UUID
     source: PlaceSource
-    # None for home and for an address you typed
+    # A contact's, None for any other
     name: str | None
+    # For a place of Google Maps, the words you typed to find it: what it says of the place is `/api/places/{id}/now`
     address: str
     untrusted: bool
 
@@ -33,6 +34,12 @@ class PlaceView(BaseModel):
 async def read_place(session: AsyncSession, place_id: UUID) -> PlaceView:
     query = select(Place).where(Place.id == place_id).execution_options(populate_existing=True)
     return PlaceView.model_validate((await session.execute(query)).scalar_one(), from_attributes=True)
+
+
+async def google_ref(session: AsyncSession, place_id: UUID) -> str | None:
+    """The ID Google Maps knows a place by, None for one that isn't Google's or that is gone."""
+    query = select(Place.source_ref).where(Place.id == place_id, Place.source == PlaceSource.GOOGLE)
+    return (await session.execute(query)).scalar_one_or_none()
 
 
 async def used_places(session: AsyncSession, typed: str) -> list[PlaceView]:

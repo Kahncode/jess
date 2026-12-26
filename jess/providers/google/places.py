@@ -1,14 +1,15 @@
 """Google Maps' places, from the Places API (New). Each request asks only for the fields read here: Google bills by them."""
 
+from http import HTTPStatus
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from jess.providers.contacts import ADDRESS_LENGTH, CONTACT_NAME_LENGTH
 from jess.providers.google.contacts import one_line
 from jess.providers.google.maps import read_maps
-from jess.providers.link import Link
+from jess.providers.link import Answer, Link
 from jess.providers.places import FoundPlace, Position, Suggestion
 from jess.providers.problems import UnreachableError
 
@@ -66,8 +67,21 @@ class _Located(BaseModel):
     location: _Location
 
 
-class _Place(_Located):
-    address: str = Field(alias="formattedAddress")
+class _Named(BaseModel):
+    name: _Text = Field(default=_Text(), alias="displayName")
+    address: str = Field(default="", alias="formattedAddress")
+
+
+class _Detail(BaseModel):
+    reason: str = ""
+
+
+class _Error(BaseModel):
+    details: list[_Detail] = []
+
+
+class _Refused(BaseModel):
+    error: _Error
 
 
 class GooglePlaces:
@@ -87,22 +101,42 @@ class GooglePlaces:
         found = (_suggestion(each.prediction) for each in read_maps(answer, _Suggestions).suggestions)
         return tuple(each for each in found if each.name)
 
-    async def find(self, external_id: str, session: UUID, *, language: str | None = None) -> FoundPlace:
-        parameters = {"fields": "formattedAddress,location", "sessionToken": str(session)}
+    async def find(
+        self, external_id: str, session: UUID | None = None, *, language: str | None = None
+    ) -> FoundPlace | None:
+        place = await self._read(external_id, "displayName,formattedAddress", session, _Named, language)
+        if place is None:
+            return None
+        found = FoundPlace(one_line(place.name.text, CONTACT_NAME_LENGTH), one_line(place.address, ADDRESS_LENGTH))
+        if not (found.name or found.address):
+            raise UnreachableError
+        return found
+
+    async def locate(self, external_id: str, session: UUID | None = None) -> Position | None:
+        place = await self._read(external_id, "location", session, _Located)
+        return Position(place.location.latitude, place.location.longitude) if place else None
+
+    async def _read[T: BaseModel](
+        self, external_id: str, fields: str, session: UUID | None, content: type[T], language: str | None = None
+    ) -> T | None:
+        parameters = {"fields": fields}
+        if session:
+            parameters["sessionToken"] = str(session)
         if language:
             parameters["languageCode"] = language
-        place = read_maps(await self._link.get(f"{_PLACES}/{external_id}", parameters), _Place)
-        if not (address := one_line(place.address, ADDRESS_LENGTH)):
-            raise UnreachableError
-        return FoundPlace(address=address, position=_position(place))
-
-    async def locate(self, external_id: str, session: UUID) -> Position:
-        parameters = {"fields": "location", "sessionToken": str(session)}
-        return _position(read_maps(await self._link.get(f"{_PLACES}/{external_id}", parameters), _Located))
+        answer = await self._link.get(f"{_PLACES}/{external_id}", parameters)
+        return None if _is_unknown(answer) else read_maps(answer, content)
 
 
-def _position(place: _Located) -> Position:
-    return Position(place.location.latitude, place.location.longitude)
+def _is_unknown(answer: Answer) -> bool:
+    """An ID that is no longer valid, or never was: a bad request that says nothing of the key."""
+    if answer.status != HTTPStatus.BAD_REQUEST:
+        return answer.status == HTTPStatus.NOT_FOUND
+    try:
+        details = _Refused.model_validate_json(answer.body).error.details
+    except ValidationError:
+        return False
+    return not any(each.reason.startswith("API_KEY") for each in details)
 
 
 def _suggestion(prediction: _Prediction) -> Suggestion:

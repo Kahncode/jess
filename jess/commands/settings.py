@@ -135,8 +135,7 @@ class ChangeSettings(Command[SettingsView]):
         await _write(session, user_id, current, {k: v for k, v in given.items() if k != "shortcuts"})
         if "home_place" in changed and self.home_place is not None:
             # What happens at home follows. Its position is looked up again when home is next picked
-            moved = {"address": self.home_place, "latitude": None, "longitude": None}
-            await session.execute(update(Place).where(Place.source == "home").values(**moved))
+            await session.execute(update(Place).where(Place.source == "home").values(address=self.home_place))
         if "shortcuts" in given:
             await _replace_shortcuts(session, user_id, current.shortcuts, self.shortcuts)
         summary = f"Changed settings: {', '.join(LABELS[name] for name in changed)}" if changed else "Changed settings"

@@ -95,15 +95,15 @@ class Traveller:
         return done.change_set_id
 
     async def place(self, title: str, latitude: float) -> None:
-        item_id = self.planning.ids[title]
-        where: dict[str, Any] = {
-            "name": title,
-            "source_ref": title.replace(" ", "-"),
-            "latitude": latitude,
-            "longitude": 4.35,
-        }
-        place = NewPlace(source=PlaceSource.GOOGLE, address=f"{title}, Exampleton", **where)
-        await self.planning.run(SetPlace(item_id=item_id, place=place))
+        """The task is at a place Google Maps knows, found by the task's title."""
+        ref = title.replace(" ", "-")
+        self.put(ref, f"Shop of {title}", f"Quai {title} 7", latitude)
+        place = NewPlace(source=PlaceSource.GOOGLE, address=title, source_ref=ref)
+        await self.planning.run(SetPlace(item_id=self.planning.ids[title], place=place))
+
+    def put(self, ref: str, name: str, street: str, latitude: float) -> None:
+        location = {"latitude": latitude, "longitude": 4.35}
+        self.maps.places.append({"id": ref, "name": name, "street": street, "kinds": [], "location": location})
 
 
 @asynccontextmanager
@@ -118,8 +118,7 @@ async def traveller(
         await desk.run(ChangeSettings(home_place=HOME))
         for place_id, words, latitude in (("clinic", CLINIC, 50.87), ("office", OFFICE, 50.88)):
             name, street = words.split(", ")
-            location = {"latitude": latitude, "longitude": 4.35}
-            you.maps.places.append({"id": place_id, "name": name, "street": street, "kinds": [], "location": location})
+            you.put(place_id, name, street, latitude)
         you.maps.routes.clock = lambda: desk.now
         you.maps.routes.lasts |= {"BICYCLE": 600, "WALK": 1800}
         yield you

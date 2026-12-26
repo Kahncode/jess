@@ -96,7 +96,9 @@ function Fields({ draft, change }: { draft: Draft; change: SetDraft }) {
 
 /** Whose hours they are, and in which time zone when it isn't yours. */
 function noteText(item: Detail, found: CanHappen, draft: Draft, zoneName: string | null): string {
-  const place = item.place && placeText(item.place);
+  // Not Google's name, which would need "Google Maps" beside it
+  const place =
+    item.place && (item.place.source === "google" ? "this place" : placeText(item.place));
   let whose = "Their hours, for this task only.";
   // Its own still count while its place has none, until they are changed here
   if (place && reachedOf(found)?.item_id && !draft.opened)
