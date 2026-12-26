@@ -41,6 +41,7 @@ from jess_secrets.store import (
     transaction,
 )
 from shared.secrets_contract import (
+    Access,
     Added,
     Bucket,
     Happened,
@@ -115,25 +116,25 @@ class Vault:
         *,
         user: UUID,
         expires_at: AwareDatetime | None = None,
-        scopes: list[str] | None = None,
+        access: Access | None = None,
     ) -> None:
         """
         A new value for the secret, bound as it was, for the same hosts, under a new nonce.
 
-        `scopes`: what it may do now, when that changed.
+        `access`: what it may do now, and at which hosts, when that changed.
         """
         key, now = self._open_key(), now_text()
         with transaction(self.path) as db:
             row = owned_row(db, secret_id, user)
             if row.kind == Kind.BUCKET_KEY:
                 kit.bucket_of(value)
-            content = Secret(value, row.unsealed(key).allowed_hosts).content()
-            nonce, ciphertext = seal(key, content, row.associated())
+            hosts = frozenset(access.allowed_hosts) if access else row.unsealed(key).allowed_hosts
+            nonce, ciphertext = seal(key, Secret(value, hosts).content(), row.associated())
             db.execute(
                 "UPDATE secrets SET nonce = ?, ciphertext = ?, updated_at = ? WHERE id = ?",
                 (nonce, ciphertext, now, str(secret_id)),
             )
-            happened = Replaced(expires_at=expires_at, scopes=scopes)
+            happened = Replaced(expires_at=expires_at, access=access)
             events.write_event(db, user=user, secret_id=secret_id, at=now, happened=happened)
             _kit_follows(db, row.kind, now)
 

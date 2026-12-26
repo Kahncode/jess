@@ -8,7 +8,7 @@ repeats it.
 
 A Google connection's secret is its sign-in, which never leaves for a request: an access token made from it does
 (`jess_secrets.google.access`), and only on a read its allowlist holds (`jess_secrets.google.allowlist`) or a write its
-rules let through (`jess_secrets.google.writes`). The Maps key goes as it is, on the requests listed for it alone
+rules let through (`jess_secrets.google.writes`), and to Gmail only what `jess_secrets.google.mail` lists. The Maps key goes as it is, on the requests listed for it alone
 (`jess_secrets.google.maps`). A request for a run that was stopped, or whose lease expired, isn't sent (`jess_secrets.runs`),
 nor an effect that neither your yes nor a rule of yours allows (`jess_secrets.effects`).
 """
@@ -22,7 +22,7 @@ from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.effects import AllowedEffects
 from jess_secrets.errors import NoAnswerError, NotSentError, RefusedAddressError, RefusedHeaderError
-from jess_secrets.google import allowlist, maps
+from jess_secrets.google import allowlist, mail, maps
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.jess_calendar import JessCalendars
 from jess_secrets.google.writes import Ask, WriteRules, write_of
@@ -72,6 +72,8 @@ class Broker:
                 raise _refused(request, host) from None
         if not allowlist.is_google(request.connection):
             return await self._send(request, url, host, value)
+        if mail.is_mail(url):
+            return await self._mail(request, url, host, value)
         if not allowlist.allows(request.method, url, request.headers, request.body):
             try:
                 return await self._write(request, url, host, value)
@@ -135,6 +137,18 @@ class Broker:
         if stopped is not None:
             return stopped
         checked = request.model_copy(update={"headers": write.headers, "body": write.body})
+        return await self._send_with_access(checked, url, host, sign_in)
+
+    async def _mail(self, request: ForwardRequest, url: httpx2.URL, host: str, sign_in: str) -> ForwardResponse:
+        try:
+            asked = mail.mail_request(request.method, url, request.headers, request.body)
+            _check_header(request)
+            stopped = await mail.stops(asked, self._reader(request))
+        except RefusedAddressError:
+            raise _refused(request, host) from None
+        if stopped is not None:
+            return stopped
+        checked = request.model_copy(update={"headers": asked.headers, "body": asked.body})
         return await self._send_with_access(checked, url, host, sign_in)
 
     def _reader(self, request: ForwardRequest) -> Ask:

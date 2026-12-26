@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Self
+from typing import Any, Self
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -15,10 +15,12 @@ from jess.commands.secrets.expiring import WARN_BEFORE
 from jess.commands.secrets.inventory import SecretView, list_secrets
 from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
+from jess.db.mail_models import Mailbox
 from jess.providers.calendars import Role
 from jess.providers.problems import Problem
+from shared.mail_contract import CanSend
 from shared.secrets_contract import Kind
-from shared.sign_in_contract import Permission, Provider, connection_name, project_of
+from shared.sign_in_contract import MailChoice, Permission, Provider, connection_name, project_of
 
 
 class AccountKind(StrEnum):
@@ -46,6 +48,18 @@ class CalendarView(BaseModel):
     jess: bool = False
 
 
+class MailView(BaseModel):
+    """What Jess may do in the account's mailbox (D141), and how reading it goes."""
+
+    choice: MailChoice
+    # What stops its reading alone, while the calendars may work
+    problem: Problem | None = None
+    # Whether the sign-in could send mail, as last tried. Nothing is sent without your yes or a rule either way
+    can_send: CanSend | None = None
+    # When every new email was last found
+    last_read_at: datetime | None = None
+
+
 class ConnectionView(BaseModel):
     id: UUID
     provider: Provider
@@ -63,11 +77,12 @@ class ConnectionView(BaseModel):
     # The provider's project its app belongs to, for links to the right page there
     project: str | None
     granted: list[Permission]
-    # Asked for at the last sign-in, and left unticked
+    # What is on and wasn't allowed yet: turned on since, or left unticked at the sign-in
     missing: list[Permission]
     # When the sign-in ends by itself, if it does
     ends_at: datetime | None
     last_read_at: datetime | None
+    mail: MailView
     # The main one first
     calendars: list[CalendarView]
     secrets: list[SecretView]
@@ -76,6 +91,10 @@ class ConnectionView(BaseModel):
 class ConnectionNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such connection")
+
+
+def mail_choice(connection: Connection) -> MailChoice:
+    return MailChoice(on=connection.mail, send=connection.mail_send, organize=connection.mail_organize)
 
 
 def vault_name(connection: Connection) -> str:
@@ -111,6 +130,7 @@ class _Around(BaseModel):
     # None for an account that was tried and never read
     read_at: dict[UUID, datetime | None]
     secrets: dict[str, list[SecretView]] = {}
+    mail: dict[UUID, dict[str, Any]] = {}
 
     @classmethod
     async def read(cls, session: AsyncSession) -> Self:
@@ -125,11 +145,15 @@ class _Around(BaseModel):
             calendar = CalendarView.model_validate(row, from_attributes=True)
             calendar.jess = own is not None and tuple(own) == (accounts[row.connection_id], row.external_id)
             around.calendars.setdefault(row.connection_id, []).append(calendar)
+        boxes = select(Mailbox.connection_id, Mailbox.problem, Mailbox.can_send, Mailbox.complete_at)
+        for connection_id, problem, can_send, complete_at in (await session.execute(boxes)).all():
+            around.mail[connection_id] = {"problem": problem, "can_send": can_send, "last_read_at": complete_at}
         for secret in await list_secrets(session):
             around.secrets.setdefault(secret.connection, []).append(secret)
         return around
 
     def view(self, row: Connection) -> ConnectionView:
+        choice = mail_choice(row)
         granted = [Permission(each) for each in row.granted]
         secrets = self.secrets.get(vault_name(row), [])
         ends_at = next((each.expires_at for each in secrets if each.kind is Kind.OAUTH_TOKEN), None)
@@ -145,9 +169,10 @@ class _Around(BaseModel):
             client_id=row.client_id,
             project=project_of(row.client_id) if row.client_id else row.project,
             granted=granted,
-            missing=[each for each in Permission if each not in granted] if row.account_id else [],
+            missing=[each for each in choice.permissions() if each not in granted] if row.account_id else [],
             ends_at=ends_at,
             last_read_at=self.read_at.get(row.id),
+            mail=MailView(choice=choice, **self.mail.get(row.id, {})),
             calendars=self.calendars.get(row.id, []),
             secrets=secrets,
         )

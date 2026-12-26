@@ -21,7 +21,7 @@ from jess_secrets.api import create_app as create_secrets
 from jess_secrets.crypto import new_key
 from jess_secrets.settings import GoogleSettings, RelyingParty, SecretsSettings
 from jess_secrets.vault import Vault
-from shared.sign_in_contract import Provider, connection_name
+from shared.sign_in_contract import MailChoice, Provider, connection_name
 from tests.fake_google import CALENDAR_LIST, CLIENT, FakeGoogle
 from tests.fake_google.maps_api import MAPS_KEY
 from tests.fake_google.server import create_app as create_fake
@@ -243,6 +243,7 @@ async def test_secrets_signs_in_and_reads_at_the_fake_google(fake_address: str, 
     )
     user, connection = str(uuid.uuid7()), connection_name(Provider.GOOGLE, uuid.uuid7())
     account = {"user": user, "connection": connection, "label": "Google, personal account"}
+    start = {"account": account, "asked": MailChoice(on=True).permissions()}
     async with (
         httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app), base_url="http://secrets", headers={"Authorization": f"Bearer {TOKEN}"}
@@ -251,7 +252,7 @@ async def test_secrets_signs_in_and_reads_at_the_fake_google(fake_address: str, 
     ):
         opened = (await secrets.post("/clients/fields", json={"account": account})).json()
         (await secrets.post(f"/fields/{opened['token']}", content=CLIENT)).raise_for_status()
-        address = (await secrets.post("/sign-ins", json={"account": account})).json()["address"]
+        address = (await secrets.post("/sign-ins", json=start)).json()["address"]
         scopes = parse_qs(urlsplit(address).query)["scope"][0].split()
         back = await browser.post(address, data={"account": "1001", "allowed": scopes})
         brought = httpx2.URL(back.headers["location"])
@@ -260,9 +261,11 @@ async def test_secrets_signs_in_and_reads_at_the_fake_google(fake_address: str, 
 
         request = {"user": user, "connection": connection, "secret_id": signed_in["secret_id"], "method": "GET"}
         read = (await secrets.post("/forward", json=request | {"url": CALENDAR_LIST})).json()
+        labels = "https://gmail.googleapis.com/gmail/v1/users/me/labels"
+        mail = (await secrets.post("/forward", json=request | {"url": labels})).json()
 
-    assert (brought.host, signed_in["account_id"], len(signed_in["granted"])) == ("jess.test", "1001", 5)
-    assert read["status"] == 200
+    assert (brought.host, signed_in["account_id"], len(signed_in["granted"])) == ("jess.test", "1001", 8)
+    assert (read["status"], mail["status"]) == (200, 200)
 
 
 @pytest.mark.parametrize(

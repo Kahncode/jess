@@ -1069,6 +1069,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections/{connection_id}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Mail
+         * @description What Jess may do in the mailbox. What is turned on is then in `missing`, until a sign-in asks for it.
+         */
+        put: operations["choose_mail_api_connections__connection_id__mail_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections/{connection_id}/sign-in": {
         parameters: {
             query?: never;
@@ -3682,7 +3702,7 @@ export interface components {
          * @description A part of the provider that is switched on by itself.
          * @enum {string}
          */
-        Api: "calendars" | "contacts";
+        Api: "calendars" | "contacts" | "mail";
         /** ApproveAnswer */
         ApproveAnswer: {
             /** Approved */
@@ -4099,6 +4119,12 @@ export interface components {
             usual: components["schemas"]["UsualHours"][];
             windows: components["schemas"]["WindowsPart"];
         };
+        /**
+         * CanSend
+         * @description Whether an account's token could send mail, whatever the broker lets out. Stored: never rename one.
+         * @enum {string}
+         */
+        CanSend: "no" | "yes" | "not_verified";
         /**
          * Candidate
          * @description A calendar that may be Jess's: only you know.
@@ -4701,6 +4727,7 @@ export interface components {
             kind: components["schemas"]["AccountKind"];
             /** Last Read At */
             last_read_at: string | null;
+            mail: components["schemas"]["MailView"];
             /** Missing */
             missing: components["schemas"]["Permission"][];
             /** Name */
@@ -6394,6 +6421,43 @@ export interface components {
             minutes: number;
         };
         /**
+         * MailChoice
+         * @description What Jess may do in an account's mailbox (D141): nothing, or read and write drafts, and only then the rest.
+         */
+        MailChoice: {
+            /**
+             * On
+             * @default false
+             */
+            on: boolean;
+            /**
+             * Organize
+             * @default false
+             */
+            organize: boolean;
+            /**
+             * Send
+             * @default false
+             */
+            send: boolean;
+        };
+        /** MailTest */
+        MailTest: {
+            can_send: components["schemas"]["CanSend"];
+            problem: components["schemas"]["ProblemView"] | null;
+        };
+        /**
+         * MailView
+         * @description What Jess may do in the account's mailbox (D141), and how reading it goes.
+         */
+        MailView: {
+            can_send?: components["schemas"]["CanSend"] | null;
+            choice: components["schemas"]["MailChoice"];
+            /** Last Read At */
+            last_read_at?: string | null;
+            problem?: components["schemas"]["Problem"] | null;
+        };
+        /**
          * MapsKeyRefused
          * @description The Google Maps key typed into its field failed its test: what is missing. It wasn't saved.
          */
@@ -7114,7 +7178,7 @@ export interface components {
          * @description What Jess asks an account for, in its own terms. Stored: never rename one.
          * @enum {string}
          */
-        Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read";
+        Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read" | "mail_read" | "mail_labels" | "mail_drafts" | "mail_send" | "mail_organize";
         /**
          * PickModels
          * @description Pick the main model, the cheap one, or both. Roles with their own keep it.
@@ -8574,6 +8638,7 @@ export interface components {
         TriedConnection: {
             connection: components["schemas"]["ConnectionView"];
             contacts: components["schemas"]["ProblemView"] | null;
+            mail: components["schemas"]["MailTest"] | null;
             problem: components["schemas"]["ProblemView"] | null;
         };
         /** TripView */
@@ -12103,6 +12168,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    choose_mail_api_connections__connection_id__mail_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ConnectionView_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

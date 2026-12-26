@@ -37,6 +37,12 @@ export function connection(id: string, more: Partial<Connection> = {}): Connecti
       { id: "c2", name: "Family", color: "#8e24aa", role: "writer", main: false, jess: false },
       { id: "c3", name: "Jess", color: "#7986cb", role: "owner", main: false, jess: true },
     ],
+    mail: {
+      choice: { on: false, send: false, organize: false },
+      problem: null,
+      can_send: null,
+      last_read_at: null,
+    },
     secrets: [],
     ...more,
   };
@@ -62,7 +68,7 @@ export function unfinished(id: string, clientId: string | null, more: Partial<Co
 export interface FakeConnections {
   connections: Connection[];
   /** What the next tests find: null for what works. */
-  test: { problem: Schemas["ProblemView"] | null; contacts: Schemas["ProblemView"] | null };
+  test: Pick<Schemas["TriedConnection"], "problem" | "contacts" | "mail">;
   setup: Schemas["JessCalendarSetup"];
   travel: Schemas["WriteCheck"];
   /** Why the next sign-in can't start. */
@@ -75,7 +81,7 @@ export const WORKS: Schemas["WriteCheck"] = { state: "works", left: [] };
 export function fakeConnections(held: Partial<FakeConnections> = {}): FakeConnections {
   return {
     connections: [],
-    test: { problem: null, contacts: null },
+    test: { problem: null, contacts: null, mail: null },
     setup: { state: "made", calendar_id: "jess", candidates: [] },
     travel: WORKS,
     refusal: null,

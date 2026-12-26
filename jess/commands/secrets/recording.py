@@ -79,8 +79,8 @@ async def _tell(session: AsyncSession, event: SecretEvent) -> None:
             summary = f"Saved {name} in your vault"
         case Replaced():
             values: dict[str, Any] = {"saved_at": event.at, "expires_at": happened.expires_at}
-            if happened.scopes is not None:
-                values["scopes"] = happened.scopes
+            if happened.access is not None:
+                values |= happened.access.model_dump()
             await session.execute(update(SecretRow).where(this).values(**values))
             summary = f"Replaced {name} in your vault"
         case Removed():

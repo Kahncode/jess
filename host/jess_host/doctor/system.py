@@ -10,7 +10,15 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from jess_host.doctor.facts import ApiRoute, Container, FactUnavailableError, Listener, PathInfo, PublishedPort
+from jess_host.doctor.facts import (
+    ApiRoute,
+    Container,
+    FactUnavailableError,
+    Listener,
+    PathInfo,
+    PublishedPort,
+    SendProbe,
+)
 
 _PROC_NET = (Path("/proc/net/tcp"), Path("/proc/net/tcp6"))
 _LISTEN = "0A"
@@ -94,6 +102,9 @@ class SystemHost:
     def write_rules(self, container: str) -> dict[str, bool]:
         return parse_write_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"))
 
+    def send_probes(self, container: str) -> list[SendProbe]:
+        return parse_send_probes(_docker("exec", container, "python", "-m", "jess", "send-probe"))
+
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
         request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310 - our own URL
         try:
@@ -152,6 +163,16 @@ def parse_write_rules(text: str) -> dict[str, bool]:
         msg = "the broker didn't say which of its rules hold"
         raise FactUnavailableError(msg)
     return rules
+
+
+def parse_send_probes(text: str) -> list[SendProbe]:
+    """What `python -m jess send-probe` prints, as JSON on its last line."""
+    try:
+        found = json.loads(text.strip().splitlines()[-1])
+        return [SendProbe(str(each["account"]), each["chosen"] is True, str(each["can_send"])) for each in found]
+    except (IndexError, ValueError, KeyError, TypeError) as error:
+        msg = "the API didn't say whether a mailbox could send"
+        raise FactUnavailableError(msg) from error
 
 
 def parse_proc_net(text: str) -> list[tuple[str, int, str]]:

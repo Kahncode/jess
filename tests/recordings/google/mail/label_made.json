@@ -1,0 +1,23 @@
+{
+  "about": "A label made",
+  "request": {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/labels",
+    "body": {
+      "name": "Jess: follow"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "id": "Label_12",
+      "name": "Jess: follow",
+      "messageListVisibility": "show",
+      "labelListVisibility": "labelShow",
+      "type": "user"
+    }
+  }
+}

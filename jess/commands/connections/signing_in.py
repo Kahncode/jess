@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.setup import ChangeAccount, SaveApp
-from jess.commands.connections.views import read_row, vault_name
+from jess.commands.connections.views import mail_choice, read_row, vault_name
 from jess.commands.layer import Actor, execute
 from jess.commands.secrets.accounts import account_label
 from jess.commands.secrets.client import SecretsClient
@@ -21,8 +21,9 @@ from jess.commands.secrets.refusals import SecretNotFoundError
 from jess.db.connection_models import Connection
 from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
+from jess.providers.problems import OF_THE_SIGN_IN
 from shared.secrets_contract import Kind, OpenedField
-from shared.sign_in_contract import AccountRef, OpenClient, StartedSignIn, StartSignIn
+from shared.sign_in_contract import AccountRef, OpenClient, Permission, StartedSignIn, StartSignIn
 
 
 async def open_client_field(session: AsyncSession, client: SecretsClient, connection_id: UUID) -> OpenedField:
@@ -38,15 +39,25 @@ async def start_sign_in(session: AsyncSession, client: SecretsClient, connection
         Connection.provider == row.provider, Connection.id != row.id, Connection.account_id.is_not(None)
     )
     others = [each for each in (await session.execute(query)).scalars() if each is not None]
+    token_id = await _lost(session, row, Kind.OAUTH_TOKEN)
     asked = StartSignIn(
         account=await _account(session, row),
+        asked=mail_choice(row).permissions(),
+        adds=_to_add(row, lost=token_id is not None),
         expected=row.account_id,
         others=tuple(others),
-        token_id=await _lost(session, row, Kind.OAUTH_TOKEN),
+        token_id=token_id,
     )
     started = await client.start_sign_in(asked)
     await execute(session, SaveApp(connection_id=connection_id, client_id=started.client_id), actor=Actor.YOU)
     return started
+
+
+def _to_add(row: Connection, *, lost: bool) -> tuple[Permission, ...]:
+    """What is missing, to ask for alone and add to a sign-in that works (D141). None: ask for all that is on."""
+    if row.account_id is None or row.problem in OF_THE_SIGN_IN or lost or not row.granted:
+        return ()
+    return tuple(each for each in mail_choice(row).permissions() if each not in row.granted)
 
 
 async def change_account(session: AsyncSession, client: SecretsClient, change: ChangeAccount) -> None:

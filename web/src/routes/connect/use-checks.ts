@@ -19,7 +19,8 @@ export interface Checked {
   jessCalendar: Schemas["JessCalendarSetup"] | null;
 }
 
-const LEFT_OUT: Record<Schemas["Permission"], GoogleProblem> = {
+// Mail is off until you turn it on, so this guide never asks for its permissions
+const LEFT_OUT: Partial<Record<Schemas["Permission"], GoogleProblem>> = {
   calendars_list: "calendars_left_out",
   events_read: "calendars_left_out",
   jess_calendar: "jess_calendar_left_out",
@@ -33,7 +34,7 @@ export function problemOf(view: ProblemView | null | undefined): CheckFound {
     case "api_switched_off":
       return view.api === "contacts" ? "contacts_off" : "calendars_off";
     case "permission_missing":
-      return view.permission ? LEFT_OUT[view.permission] : "unknown";
+      return (view.permission && LEFT_OUT[view.permission]) ?? "unknown";
     case "client_refused":
       return "app_refused";
     case "not_signed_in":

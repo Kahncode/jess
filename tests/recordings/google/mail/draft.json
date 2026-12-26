@@ -1,0 +1,49 @@
+{
+  "about": "A draft whole",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/r-501?format=full&fields=id%2Cmessage%28id%2CthreadId%2ClabelIds%2Cpayload%29"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "id": "r-501",
+      "message": {
+        "id": "18fa",
+        "threadId": "18f1",
+        "labelIds": [
+          "DRAFT"
+        ],
+        "payload": {
+          "mimeType": "text/plain",
+          "filename": "",
+          "headers": [
+            {
+              "name": "To",
+              "value": "Marta Example <marta@example.com>"
+            },
+            {
+              "name": "Subject",
+              "value": "Re: Budget 2027"
+            },
+            {
+              "name": "In-Reply-To",
+              "value": "<budget-1@example.com>"
+            },
+            {
+              "name": "References",
+              "value": "<budget-1@example.com>"
+            }
+          ],
+          "body": {
+            "size": 16,
+            "data": "TW9uZGF5IHdvcmtzLg0K"
+          }
+        }
+      }
+    }
+  }
+}

@@ -34,6 +34,8 @@ from jess.commands.costs.ledger import Purpose, reserve
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
+from jess.commands.mail.finding import keep
+from jess.commands.mail.setup import save_mailbox
 from jess.commands.models.listing import keep_listed
 from jess.commands.models.roles import Role
 from jess.commands.planning.starting import start_replan
@@ -44,11 +46,13 @@ from jess.commands.spaces import CreateSpace, list_spaces
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
+from jess.db.mail_models import MailDraftRow, MailLabelRow
 from jess.db.model_models import SpeechModel
 from jess.db.run_models import ToolCall
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
+from jess.providers.mail import EmailRef, Headers
 from jess.providers.writing import EventContent
 from jess.settings import JessSettings
 from jess.tools.loaded import Loaded, record_sources
@@ -132,6 +136,18 @@ async def fill_calendar(session: AsyncSession) -> None:
     )
     read = EventsRead(ReadEvents(events=(event,), token="1"), whole=period_to_copy(now))  # noqa: S106
     await save_events(session, calendar, read, frozenset(), now)
+    await fill_mail(session, account.connection_id, now)
+
+
+async def fill_mail(session: AsyncSession, connection_id: UUID, now: datetime) -> None:
+    """A mailbox with its labels, an email that was found and a draft Jess wrote."""
+    await save_mailbox(session, connection_id, {"next_read_at": now})
+    ref = EmailRef("18f1", "18f1")
+    headers = Headers(ref, now, None, (), (), "Kick-off", sent=False, follows=False, automatic=False)
+    await keep(session, connection_id, [headers])
+    ids = {"user_id": await require_user(session), "connection_id": connection_id, "external_id": "1"}
+    await session.execute(insert(MailLabelRow).values(label="task", **ids))
+    await session.execute(insert(MailDraftRow).values(id=uuid.uuid7(), thread_id="1", version="1", **ids))
 
 
 async def fill_writes(session: AsyncSession, change_set_id: UUID) -> None:

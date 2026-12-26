@@ -1,0 +1,27 @@
+{
+  "about": "An email deleted since",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/18f9?format=minimal&fields=id%2CthreadId%2ClabelIds"
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "error": {
+        "code": 404,
+        "message": "Requested entity was not found.",
+        "errors": [
+          {
+            "message": "Requested entity was not found.",
+            "domain": "global",
+            "reason": "notFound"
+          }
+        ],
+        "status": "NOT_FOUND"
+      }
+    }
+  }
+}

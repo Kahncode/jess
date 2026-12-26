@@ -1,0 +1,63 @@
+# Mail
+
+Reading a connected account's mail and writing drafts in it, with only what you allowed (tech §5.1, features §14, D141, D142; migration 0060), in the API. The settings and the setup guide have no screens yet, nothing is sorted, and nothing is sent.
+
+## What you allow
+
+- **Per account:** `connections.mail`, `mail_send` and `mail_organize`, all off at first, changed by `PUT /api/connections/{id}/mail` (the command `connections.choose_mail`). With mail on, reading, Jess's labels and drafts always come; sending, and labelling with archiving, are each a choice of their own, refused without mail.
+- **What Google is asked** is what is on (`MailChoice.permissions()` in [`shared/sign_in_contract.py`](../../shared/sign_in_contract.py), as Google's scopes in [`permissions.py`](../../jess_secrets/google/permissions.py)):
+
+  | On | Scopes, beside those of the calendars and contacts |
+  | --- | --- |
+  | mail | `gmail.readonly`, `gmail.labels`, `gmail.drafts` |
+  | sending | `gmail.send` |
+  | labelling and archiving | `gmail.messages.modify` |
+
+- **Turned on later:** the next sign-in asks for what is missing alone, and Google adds it to the rest (`include_granted_scopes`). Google adds all that was ever granted to the project, not only the last sign-in's, so `secrets` keeps what each connection was ever granted, and asks for all that is on, without adding, as soon as some of it is off. A sign-in that still comes back with more, as after an account was removed and connected again, isn't kept (`more_than_on`), and the next one asks for all that is on.
+- **Asked and granted:** a connection's `missing` lists what is on and wasn't granted. A permission of the mail left out never breaks the connection: the calendars work without it.
+- **Turned off,** mail is no longer read at once, whatever the sign-in still allows: turning it off waits for a read under way, so nothing is kept after it. What was found stays; turned on again, the mailbox starts as a new one.
+
+## What the broker lets out
+
+[`jess_secrets/google/mail.py`](../../jess_secrets/google/mail.py) lists every request to Gmail. Gmail's host is allowed only for a sign-in with mail.
+
+- **Reads:** the mailbox's place in its history, the history, a search, a thread, an email, an attachment, the labels and a draft. The parameter that includes Spam and the trash is in none.
+- **Writes:** a label with one of Jess's three names, a new draft, and a change or deletion of a draft that names its version. A body is written again from what was checked.
+- **Sending is always refused** (`effect_not_allowed`), whatever the token allows and whatever the request claims: nothing compares an email with an approval yet.
+- **Everything else is refused**, so no email is deleted or moved to the trash, no label is put on one, and Gmail's settings are neither read nor changed.
+
+**The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could send. It is `yes` at once when Google granted a permission that sends, asked for or not. Otherwise it calls Gmail's two ways to send with nothing in them, so nothing can leave. A refusal for lack of permission to both is `no`; Google complaining of the empty request is `yes`; any other answer is `not_verified`. It runs once an account is connected, with each test, and for [`jess doctor --security`](stack.md#jess-doctor---security), through `python -m jess send-probe`.
+
+## Reading
+
+- **The interface** is [`jess/providers/mail.py`](../../jess/providers/mail.py), its Gmail adapter `jess/providers/google/mail.py`, with `messages.py`, `mail_text.py` and `drafts.py` beside it.
+- **New mail** is looked for every 90 seconds in a job per account, `mail.read` ([`jess/commands/mail/polling.py`](../../jess/commands/mail/polling.py)), from the history id where the last complete read ended. That id moves only once everything up to it is kept, and an email is one row by its id: what arrived while Jess was down is found once. When Google no longer knows the id, the emails are listed by date from a day before the last complete read. A new mailbox starts with the last 14 days. One read keeps some 200 emails, and the next goes on at once.
+- **A failure** is the mailbox's own problem, in `mail.problem` of the connection, and each one in a row waits longer.
+- **Spam and the trash** are never read. Gmail gives them to whoever asks by id, so each email is first asked for its labels alone, and nothing more of one that is there. One you take out of them is found as new.
+- **The change marker** `MAIL_CHANGES` ([`markers.py`](../../jess/commands/mail/markers.py)) is every mailbox's history id, for the routines that will read mail.
+
+## What is kept
+
+An address header nested too deep to be read names nobody: the email is kept without it, and those beside it are found.
+
+`emails` holds an email's ids, people, subject and date, whether you sent it, and whether its subject may hold someone else's words. Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids and version. No command writes them, so Activity and undo leave them alone. They go with the account when you remove it.
+
+## Whose words
+
+An email is someone else's words ([Other people's words](outside-words.md)), except one with Gmail's own mark that you sent it: the address in `From` proves nothing. Even then, its text comes in two passages, yours and what it quotes. Everything from the first mark of a quote on counts as quoted, so what you write between the lines or below a quote is taken for someone else's, never the other way round. The subject of an answer is someone else's too.
+
+## Labels
+
+"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. Nothing follows from them yet.
+
+## Drafts
+
+[`jess/commands/mail/drafts.py`](../../jess/commands/mail/drafts.py) writes, reads, changes and deletes a draft of Jess's. Its version is the id of the message Gmail keeps in it, which each change replaces. A change or deletion names the version Jess wrote last; Gmail has no such check, so `secrets` reads the draft again just before and refuses when it is another: `DraftChangedError`, and your text stays. An edit made in the moment between the two requests can't be seen. To go on from your edit, read the draft and pass its version as `seen`.
+
+## Limits
+
+An attachment is read up to 7 MB, an email's text up to 200,000 characters. A draft is plain text.
+
+## Tests
+
+`tests/mail_contract.py` holds what any adapter must do, on the recorded answers of `tests/recordings/google/mail/`. `tests/test_google_mail_broker.py` holds the broker's refusals, the scopes and the probe; `tests/test_mail_reading.py`, `tests/test_mail_choice.py` and `tests/test_mail_drafts.py` go through the API and `secrets` to the fake Google's mailbox.

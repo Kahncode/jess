@@ -1,0 +1,47 @@
+{
+  "about": "A thread's emails, by their labels alone: one is in the trash and one is a draft",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/threads/18f1?format=minimal&fields=messages%28id%2CthreadId%2ClabelIds%29"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "messages": [
+        {
+          "id": "18f1",
+          "threadId": "18f1",
+          "labelIds": [
+            "IMPORTANT",
+            "INBOX",
+            "Label_7"
+          ]
+        },
+        {
+          "id": "18f3",
+          "threadId": "18f1",
+          "labelIds": [
+            "SENT"
+          ]
+        },
+        {
+          "id": "18f6",
+          "threadId": "18f1",
+          "labelIds": [
+            "TRASH"
+          ]
+        },
+        {
+          "id": "18f4",
+          "threadId": "18f1",
+          "labelIds": [
+            "DRAFT"
+          ]
+        }
+      ]
+    }
+  }
+}

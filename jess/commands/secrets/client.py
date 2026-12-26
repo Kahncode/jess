@@ -25,6 +25,7 @@ from shared.calendar_contract import UseCalendar
 from shared.effect_contract import Claim, Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun, RunLease
 from shared.heartbeat_contract import Heartbeat, HeartbeatView
+from shared.mail_contract import SendProbe
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
     BucketView,
@@ -245,6 +246,11 @@ class SecretsClient(SecretsCalls):
         """The account a connection is signed in to. SecretNotFoundError: none, or its sign-in was lost."""
         path = f"/accounts?user={user}&connection={connection}"
         return SignedInAccount.model_validate_json(await self._call("GET", path))
+
+    async def probe_sending(self, user: UUID, connection: str) -> SendProbe:
+        """Whether the account's token could send mail (tech §1.5). Nothing is sent. SecretNotFoundError: no sign-in."""
+        path = f"/accounts/send-probe?user={user}&connection={connection}"
+        return SendProbe.model_validate_json(await self._call("POST", path, wait=_FORWARD_SECONDS))
 
     async def forget_account(self, user: UUID, connection: str) -> None:
         """Delete an account's sign-in and its app's client from the vault, and end any sign-in under way."""

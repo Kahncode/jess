@@ -123,6 +123,7 @@ it.each<[string, Partial<FakeConnections>, string, string, string]>([
       test: {
         problem: null,
         contacts: view("api_switched_off", { api: "contacts", project: "123456789012" }),
+        mail: null,
       },
     },
     "One thing is missing",
@@ -148,6 +149,7 @@ it.each<[string, Partial<FakeConnections>, string, string, string]>([
       test: {
         problem: view("api_switched_off", { api: "calendars", project: "123456789012" }),
         contacts: view("permission_missing", { permission: "contacts_read" }),
+        mail: null,
       },
     },
     "Two things are missing",
@@ -162,7 +164,7 @@ it.each<[string, Partial<FakeConnections>, string, string, string]>([
   expect(screen.getByRole("button", { name: button })).toBeInTheDocument();
 
   // Fixed at Google, then tested again
-  google.test = { problem: null, contacts: null };
+  google.test = { problem: null, contacts: null, mail: null };
   google.travel = { state: "works", left: [] };
   press("Test again");
   expect(await screen.findByRole("heading", { name: "It works" })).toBeInTheDocument();

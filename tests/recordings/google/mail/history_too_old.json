@@ -1,0 +1,27 @@
+{
+  "about": "Changes since a place Google no longer knows",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/history?startHistoryId=7&maxResults=500&fields=nextPageToken%2ChistoryId%2Chistory%28messagesAdded%28message%28id%2CthreadId%2ClabelIds%29%29%2ClabelsRemoved%28message%28id%2CthreadId%2ClabelIds%29%2ClabelIds%29%29"
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "error": {
+        "code": 404,
+        "message": "Requested entity was not found.",
+        "errors": [
+          {
+            "message": "Requested entity was not found.",
+            "domain": "global",
+            "reason": "notFound"
+          }
+        ],
+        "status": "NOT_FOUND"
+      }
+    }
+  }
+}
