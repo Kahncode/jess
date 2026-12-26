@@ -60,8 +60,13 @@ export function SendButton({ onStop }: { onStop?: (() => void) | undefined }) {
 export function JessBar({
   label,
   onStop,
+  mic,
   ...input
-}: Omit<FieldProps, "hideLabel" | "end" | "hint"> & { onStop?: (() => void) | undefined }) {
+}: Omit<FieldProps, "hideLabel" | "end" | "hint"> & {
+  onStop?: (() => void) | undefined;
+  /** Before the button: the microphone. */
+  mic?: ReactNode | undefined;
+}) {
   return (
     <Field
       label={label}
@@ -70,7 +75,12 @@ export function JessBar({
       maxLength={20_000}
       autoComplete="off"
       enterKeyHint="send"
-      end={<SendButton onStop={onStop} />}
+      end={
+        <>
+          {mic}
+          <SendButton onStop={onStop} />
+        </>
+      }
       {...input}
     />
   );

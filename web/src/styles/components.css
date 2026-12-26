@@ -130,6 +130,7 @@ dialog.modal:not([open]) { display: none; }
 /* Pencil: strokes drawn by the pencil's code */
 .pencil { position: absolute; overflow: visible; pointer-events: none; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; filter: url(#graphite); }
 .pencil.in-flow { position: static; }
+.listening > .pencil { min-width: 0; }
 .dust { position: absolute; left: 0; top: 0; width: 3px; height: 3px; border-radius: 50%; background: var(--ink); pointer-events: none; z-index: 5; }
 .tally { position: relative; height: 24px; flex: none; }
 

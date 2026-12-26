@@ -17,7 +17,7 @@ describe("shortcuts", () => {
     ["Russian: a letter by the key's place", "о", "KeyJ", "next"],
     ["Greek: a letter by the key's place", "ζ", "KeyZ", "undo"],
     ["a named key", "Enter", "Enter", "open"],
-    ["a key no action has", "q", "KeyQ", null],
+    ["a key no action has", "x", "KeyX", null],
   ])("%s", (_, key, code, action) => {
     expect(actionOf(press(key, code), DEFAULT_KEYS)).toBe(action);
   });

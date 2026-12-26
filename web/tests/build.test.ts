@@ -19,7 +19,7 @@ it("leaves the gallery out of the production build", async () => {
   vi.unstubAllEnvs();
   const files = [outputs].flat().flatMap((output) => output.output);
   const code = files.map((file) => (file.type === "chunk" ? file.code : String(file.source)));
-  expect(code.some((text) => text.includes("Add something"))).toBe(false);
+  expect(code.some((text) => text.includes("One icon per action"))).toBe(false);
   expect(code.some((text) => text.includes("/gallery"))).toBe(false);
   // The search finds what it looks for: the app's own words are there
   expect(code.some((text) => text.includes("Nothing here"))).toBe(true);

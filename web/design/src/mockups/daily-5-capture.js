@@ -26,6 +26,9 @@
   const reading = `<h3>Your note</h3><textarea class="d-write" rows="7" aria-label="Your note">${NOTE}</textarea><div class="row"><button class="btn" data-go="capture:Adding">Discard</button><span class="grow"></span><button class="btn primary" data-go="capture:After a note">Send</button></div>`;
   const waiting = `<h3>1 recording is waiting</h3><div class="d-list"><div class="d-row">${icon('mic')}<span class="d-text"><span>Today 09:40, 3 min 12</span><span class="small muted">Saved on this device. I couldn't reach the speech model, and I try again by myself.</span></span></div></div><div class="row"><button class="btn">Delete</button><span class="grow"></span><button class="btn">Try now</button></div>`;
 
+  const cut = `<h3>1 recording is waiting</h3><div class="d-list"><div class="d-row">${icon('mic')}<span class="d-text"><span>Today 09:40, 3 min 12</span><span class="small muted">It was cut when the app closed. What you said is saved.</span></span></div></div><div class="row"><button class="btn">${icon('trash')}Delete</button><span class="grow"></span><button class="btn" data-go="capture:Read first">${icon('eye')}Read first</button><button class="btn" data-go="capture:After a note">Send</button></div>`;
+  const blocked = `<h3>I'm not allowed to use the microphone</h3><p class="muted">Click the icon at the left of the address, set Microphone to Allow, then try again.</p><div class="row"><button class="btn" data-go="capture:Adding">${icon('edit')}Type it</button><span class="grow"></span><button class="btn" data-go="capture:Recording">Try again</button></div>`;
+
   /* After a note: what was unclear first, then what is done already */
   const SORTED = [
     ['Book the train for ski week', 'Ski week · 10 min · today 16:00'],
@@ -48,7 +51,7 @@
   const day = [item('09:00', 'Draft the workshop outline', 'Northwind', '90 min'), item('11:00', 'Review the pricing page', 'Northwind', '45 min'), item('14:30', 'Call the bank about the rate', 'Open 09:00 to 16:00', '20 min'), item('17:11', 'Pick up the parcel', 'On your way home', '10 min')].join('');
   const head = '<div><h1>Two answers before 18:00</h1><p class="muted">Tuesday 15/12/26. Your day is planned, with 1 h 20 to spare.</p></div>';
   const behind = `${head}<div class="two"><div>${dentist}</div><div class="items">${day}</div></div>`;
-  const BOX = { Adding: () => adding('Adding'), 'Adding, offline': () => adding('Adding, offline'), Recording: () => recording, 'Holding the mic': () => holding, 'Read first': () => reading, 'Waiting to go': () => waiting };
+  const BOX = { Adding: () => adding('Adding'), 'Adding, offline': () => adding('Adding, offline'), Recording: () => recording, 'Holding the mic': () => holding, 'Read first': () => reading, 'Waiting to go': () => waiting, 'Cut by closing': () => cut, 'Microphone refused': () => blocked };
   const PAGE = { 'After a note': review(SORTED), 'Shared from Android': shared };
 
   /** The suggestions follow the word being typed, when it starts with # or @. */
@@ -83,7 +86,7 @@
   screen({
     id: 'capture', group: 'Every day', name: 'Adding things', tab: 'Today',
     note: 'The + beside the Jess bar, or q. Type a line, press Enter, type the next: each is saved at once and Jess sorts them afterwards. Or tap the mic and talk. Jess adds what is clear and asks about the rest.',
-    states: ['Adding', 'Adding, offline', 'Recording', 'Holding the mic', 'Read first', 'Waiting to go', 'After a note', 'Shared from Android'],
+    states: ['Adding', 'Adding, offline', 'Recording', 'Holding the mic', 'Read first', 'Waiting to go', 'Cut by closing', 'Microphone refused', 'After a note', 'Shared from Android'],
     desktop: state => (BOX[state] ? `<div class="body">${behind}</div><div class="popover d-sheet">${BOX[state]()}</div>` : `<div class="body narrow">${PAGE[state]}</div>`),
     phone: state => (BOX[state] ? `${head}<div class="items">${day}</div>` : PAGE[state]),
     ready(root, state) {

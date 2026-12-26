@@ -20,19 +20,26 @@ const REFUSED: Record<string, string> = {
 };
 const FAILED = "I couldn't get this. Try again.";
 
-function post({ chatId, itemIds = [], guide }: Place, text: string, sendAnyway: boolean) {
+function post(
+  { chatId, itemIds = [], guide }: Place,
+  text: string,
+  sendAnyway: boolean,
+  key?: string,
+) {
   const said = { text, send_anyway: sendAnyway };
-  return send((init) =>
-    chatId === null
-      ? api.POST("/api/chats", {
-          body: { ...said, item_ids: itemIds, ...(guide && { guide }) },
-          ...init,
-        })
-      : api.POST("/api/chats/{chat_id}/messages", {
-          params: { path: { chat_id: chatId } },
-          body: said,
-          ...init,
-        }),
+  return send(
+    (init) =>
+      chatId === null
+        ? api.POST("/api/chats", {
+            body: { ...said, item_ids: itemIds, ...(guide && { guide }) },
+            ...init,
+          })
+        : api.POST("/api/chats/{chat_id}/messages", {
+            params: { path: { chat_id: chatId } },
+            body: said,
+            ...init,
+          }),
+    key,
   );
 }
 
@@ -68,10 +75,10 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   const { show, onScreen } = useOnScreen();
 
   const say = useCallback(
-    async (place: Place, typed: string, sendAnyway = false): Promise<Said> => {
+    async (place: Place, typed: string, sendAnyway = false, key?: string): Promise<Said> => {
       const text = typed.trim();
       try {
-        const sent = await post(place, text, sendAnyway);
+        const sent = await post(place, text, sendAnyway, key);
         const keys = keysIn(text, sent);
         if (keys.length) setCaught((was) => [...was, ...keys]);
         await queryClient.invalidateQueries({ queryKey: ["chat", sent.chat_id] });

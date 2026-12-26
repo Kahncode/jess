@@ -1,14 +1,15 @@
 // What the device keeps for when Jess can't be reached (tech §1.16), in IndexedDB: the last Inbox and the last day seen,
-// read only, and the answers given since that haven't gone yet, in the order they were given. All go when the session
-// ends (`clearOffline`), so nothing of the user's is left on a device that signed out.
+// read only, the names of your projects and labels, and the answers given since that haven't gone yet, in the order they
+// were given. All go when the session ends (`clearOffline`). What you added and Jess hasn't yet stays until it is sent:
+// it is nowhere else (captures-kept.ts).
 
 import type { Schemas } from "@/api/client";
+import { ANSWERS, run, SAVED } from "@/lib/device-db";
+import type { Names } from "@/lib/shortcuts";
 
-const NAME = "jess";
-const SAVED = "saved";
-const ANSWERS = "answers";
 const INBOX = "inbox";
 const DAY = "day";
+const NAMES = "names";
 
 export interface SavedInbox {
   inbox: Schemas["Inbox"];
@@ -37,45 +38,6 @@ export interface QueuedAnswer {
   label: string;
 }
 
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore(SAVED);
-      request.result.createObjectStore(ANSWERS, { keyPath: "key" });
-    };
-    request.onsuccess = () => {
-      resolve(request.result);
-    };
-    request.onerror = () => {
-      reject(request.error ?? new Error("IndexedDB didn't open"));
-    };
-  });
-}
-
-/** One transaction: `work` makes its requests; resolves with the last one's result once it is written. */
-async function run<T>(
-  stores: string[],
-  mode: IDBTransactionMode,
-  work: (transaction: IDBTransaction) => IDBRequest<T> | undefined,
-): Promise<T | undefined> {
-  const db = await open();
-  try {
-    return await new Promise<T | undefined>((resolve, reject) => {
-      const transaction = db.transaction(stores, mode);
-      const request = work(transaction);
-      transaction.oncomplete = () => {
-        resolve(request?.result);
-      };
-      transaction.onerror = transaction.onabort = () => {
-        reject(transaction.error ?? new Error("IndexedDB refused the change"));
-      };
-    });
-  } finally {
-    db.close();
-  }
-}
-
 export async function saveInbox(saved: SavedInbox): Promise<void> {
   await run([SAVED], "readwrite", (t) => t.objectStore(SAVED).put(saved, INBOX));
 }
@@ -92,6 +54,16 @@ export async function saveDay(saved: SavedDay): Promise<void> {
 export async function loadDay(): Promise<SavedDay | undefined> {
   return (await run([SAVED], "readonly", (t) => t.objectStore(SAVED).get(DAY))) as
     SavedDay | undefined;
+}
+
+/** Your projects and labels, for the suggestions while you type. */
+export async function saveNames(names: Names): Promise<void> {
+  await run([SAVED], "readwrite", (t) => t.objectStore(SAVED).put(names, NAMES));
+}
+
+export async function loadNames(): Promise<Names | undefined> {
+  return (await run([SAVED], "readonly", (t) => t.objectStore(SAVED).get(NAMES))) as
+    Names | undefined;
 }
 
 export async function queueAnswer(answer: QueuedAnswer): Promise<void> {
