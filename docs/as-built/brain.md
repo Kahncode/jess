@@ -75,7 +75,7 @@ Tests: `tests/test_brain_search.py`, on answers in the form GBrain gives, with i
 `answer.py`, for the Brain's search once you press Enter: `GET /api/brain/answer?q=`. The pages are those `search_brain` finds, the best 8 at most, each cut at 12,000 characters. One typed call of the model for conversations reads them and nothing else, in a run of kind `model` that has no tools. When the search finds no page, no model is called.
 
 - **The answer** is null when none of the pages has it. Otherwise it comes with the files it was read from: code refuses a file or a fact that wasn't given, the call is asked again once, then fails.
-- **How sure it is:** the model names the facts it rests on, and code takes the weakest of them, with its source. The model can only make it less sure.
+- **How sure it is:** the model names the facts it rests on, and code takes the weakest of them, with its source. The model can only make it less sure than that. When it names no fact, as for something in the rest of a page's text, how sure it is is the model's own word.
 - **What others claim** in a page goes through the [gate](outside-words.md) before the model reads it, is marked, and taints the run. When something was held back, or couldn't be checked, `left_out` says so.
 - **Refused:** 409 `over_limit` (it counts as background work), `no_model`, `no_model_key` or `model_gone`; 502 when the model fails. The run's output keeps neither the question nor the answer, and a key in the question is taken out.
 
