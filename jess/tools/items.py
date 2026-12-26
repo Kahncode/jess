@@ -6,17 +6,22 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.matching import maybe_same, open_items
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem
-from jess.commands.items.common import Owner, Status
+from jess.commands.items.common import Owner, Preset, Status
 from jess.commands.items.create import CreateItem, NewItem
+from jess.commands.items.labels import LabelName
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
 from jess.commands.items.read import ItemRef, read_item
 from jess.commands.items.waiting import SetAside, SetWaiting
+from jess.commands.learning.areas import NoteArea
+from jess.commands.learning.lengths import nearest_project, usual_lengths
+from jess.commands.learning.splitting import SplitItem, SplitWanted
 from jess.commands.objectives.commands import AddObjective
 from jess.commands.objectives.weeks import in_formats
 from jess.db.time_models import Run
@@ -77,6 +82,8 @@ class NewThing(NewItem):
     not_same_as: Annotated[tuple[UUID, ...], Field(max_length=50)] = ()
     # The user said it is for this week: it may take free time of the week by itself
     for_this_week: bool = False
+    # The area of life it is in, in one or two words, only when none of the labels fits
+    area: LabelName | None = None
 
 
 class MaybeThere(BaseModel):
@@ -89,24 +96,49 @@ class MaybeThere(BaseModel):
 @tool(
     "items_create",
     "Add an item: a task, a project, a goal… in a space, or under a parent. When open items may be the same thing,"
-    " nothing is added and you get them: change the one it is, or call again with the others in not_same_as.",
+    " nothing is added and you get them: change the one it is, or call again with the others in not_same_as."
+    " Without estimate_min, it takes the usual length of its mode and project, once there is one.",
     NewThing,
-    commands=(CreateItem, AddObjective),
+    commands=(CreateItem, AddObjective, NoteArea),
 )
 async def create(call: Call, new: NewThing) -> Result:
     async with call.transaction() as session:
-        tainted = (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
+        tainted = await _is_tainted(session, call)
         close = maybe_same(new.title, await open_items(session, without=new.not_same_as))
         now = call.clock().astimezone(await zone_or_utc(session)).date()
         week = await in_formats(session, now - timedelta(days=3))
+        usual = (await usual_lengths(session)).of(new.mode, await nearest_project(session, new.parent_id))
     if close:
         found = [ItemRef(id=each.id, title=each.title) for each in close[:_MOST_CLOSE]]
         return Result("It may be there already", MaybeThere(maybe_the_same=found))
-    given = new.model_dump(include=new.model_fields_set - {"not_same_as", "for_this_week"}) | {"tainted": tainted}
+    given = new.model_dump(include=new.model_fields_set - {"not_same_as", "for_this_week", "area"})
+    given |= {"tainted": tainted}
+    if usual is not None and new.preset is Preset.TASK and "estimate_min" not in new.model_fields_set:
+        given["estimate_min"] = usual
     command = (
         AddObjective.model_validate(given | {"week": week}) if new.for_this_week else CreateItem.model_validate(given)
     )
     done = await call.execute(command)
+    if new.area is not None and not tainted:
+        await call.execute(NoteArea(item_id=done.value.id, name=new.area))
+    return Result(done.summary or "", done.value)
+
+
+async def _is_tainted(session: AsyncSession, call: Call) -> bool:
+    return (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
+
+
+@tool(
+    "items_split",
+    "Split a big task or project: add its steps under it, at once. Each is one sitting of two hours at most, with its"
+    " length. Read it first, and leave out what is under it already.",
+    SplitWanted,
+    commands=(SplitItem,),
+)
+async def split(call: Call, wanted: SplitWanted) -> Result:
+    async with call.transaction() as session:
+        tainted = await _is_tainted(session, call)
+    done = await call.execute(SplitItem(item_id=wanted.item_id, steps=wanted.steps, tainted=tainted))
     return Result(done.summary or "", done.value)
 
 

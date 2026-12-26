@@ -7,6 +7,7 @@ import { chatsScreen } from "@/routes/chats/screen";
 import { useInboxCount } from "@/routes/inbox/data";
 import { inboxScreen } from "@/routes/inbox/screen";
 import { projectsScreen } from "@/routes/projects/screen";
+import { alonePage } from "@/routes/settings/alone-page";
 import { backupsPage } from "@/routes/settings/backups-page";
 import { connectionsPage } from "@/routes/settings/connections-page";
 import { howToWorkPage } from "@/routes/settings/how-to-work-page";
@@ -38,6 +39,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   howToWorkPage,
   spaces,
   scheduleRulesPage,
+  alonePage,
   connectionsPage,
   keys,
   themePage,

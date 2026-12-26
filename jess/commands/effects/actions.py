@@ -161,6 +161,24 @@ def register_effect[E: Effect](effect: type[E]) -> type[E]:
     return effect
 
 
+@dataclass(frozen=True)
+class OwnAction:
+    """Something Jess does by itself in its own data, no effect: allowed in a space, never for a recipient."""
+
+    # After "Jess may": "add tasks from your pictures"
+    does: str
+    limit: Limit = Limit.NONE
+    provider: None = None
+
+
+OWN_ACTIONS: dict[str, OwnAction] = {}
+
+
+def allowable() -> dict[str, type[Effect] | OwnAction]:
+    """Everything a trust rule can be about, by its action."""
+    return {**EFFECTS, **OWN_ACTIONS}
+
+
 class EffectRef(_Data):
     """The exact effect, as a card and the journal keep it."""
 

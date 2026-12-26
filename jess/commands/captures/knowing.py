@@ -13,6 +13,8 @@ from jess.commands.captures.interpreting import Known, Named
 from jess.commands.captures.matching import OpenItem, open_items, shortlist
 from jess.commands.items.common import Preset
 from jess.commands.items.labels import LabelState
+from jess.commands.learning.areas import areas_named
+from jess.commands.learning.lengths import nearest_project, usual_lengths
 from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.scheduling.windows import list_windows
 from jess.commands.settings import read_settings
@@ -56,6 +58,9 @@ async def known_for(session: AsyncSession, capture: Capture, also: Collection[UU
         labels=_refs("L", named),
         windows=_refs("W", [Named(each.id, each.name) for each in await list_windows(session)]),
         places=await _places(session),
+        areas=await areas_named(session),
+        usual=await usual_lengths(session),
+        typed_project=await nearest_project(session, capture.project_id),
         today=today,
         week_ends=await in_formats(session, today - _NEAR) + WEEK - timedelta(days=1),
         zone=zone.key,

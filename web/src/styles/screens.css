@@ -48,6 +48,7 @@
 .list-row:hover { background: var(--paper-sunken); }
 .list-row[aria-current] { background: var(--accent-soft); }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 10px; }
+.seg button:disabled { opacity: 0.5; cursor: default; }
 .filters .seg button { padding-inline: 8px; }
 .pick { font: inherit; color: inherit; cursor: pointer; min-height: 36px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-raised); padding: 0 12px; }
 .pick[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-ink); }

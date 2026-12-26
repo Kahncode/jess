@@ -159,6 +159,30 @@ class CaptureBeside(_Beside):
     said: list[str]
 
 
+class LabelFor(_Beside):
+    item_id: UUID
+    title: str
+    # Its project, or its space when it is on its own
+    where: str
+
+
+class LabelBeside(_Beside):
+    """The open items a suggested label would go on."""
+
+    kind: Literal["label"] = "label"
+    items: list[LabelFor]
+
+
+class AllowBeside(_Beside):
+    """What Jess offers to do without asking, in which space, and after how many yeses in a row."""
+
+    kind: Literal["allow"] = "allow"
+    # After "I": "add tasks from your pictures"
+    does: str
+    space: str
+    yeses: int
+
+
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -167,6 +191,8 @@ type Beside = Annotated[
     | ConnectionBeside
     | NoFitBeside
     | MovesBeside
-    | CaptureBeside,
+    | CaptureBeside
+    | LabelBeside
+    | AllowBeside,
     Field(discriminator="kind"),
 ]

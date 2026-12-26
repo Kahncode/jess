@@ -98,7 +98,8 @@ function useLabelWrites(all: readonly Label[], say: (text: string) => void) {
     /** Renames it, or gives the label that has the name already. */
     rename: async (label: Label, name: string): Promise<Label | null> => {
       const into = all.find(
-        (l) => l.id !== label.id && l.name.toLowerCase() === name.toLowerCase(),
+        (l) =>
+          l.state === "in_use" && l.id !== label.id && l.name.toLowerCase() === name.toLowerCase(),
       );
       if (into) return into;
       await write((init) =>

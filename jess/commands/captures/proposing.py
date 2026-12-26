@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.captures.asking import ask, ask_to_add, close_questions, get_thing, save_thing, things_of
+from jess.commands.captures.outside import answered
 from jess.commands.captures.placing import Placed, Placing
 from jess.commands.captures.reading import Changes, Reading, What
 from jess.commands.captures.sorting import lock_sorting
@@ -17,6 +18,8 @@ from jess.commands.items.lifecycle import Drop
 from jess.commands.items.structure import ChangeParent
 from jess.commands.items.waiting import SetAside
 from jess.commands.layer import Command, CommandError, Done
+from jess.commands.learning.answers import Answer
+from jess.commands.learning.trusting import queue_offer
 from jess.db.capture_models import CaptureThing
 
 
@@ -62,13 +65,15 @@ class AcceptThings(Command[None]):
         await lock_sorting(session)
         capture = await get_capture(session, self.capture_id, lock=True)
         things = await _proposed(session, capture.id, self.thing_ids)
-        placing = Placing(session, capture)
+        placing, kinds = Placing(session, capture), set()
         for thing in things:
             reading = Reading.model_validate(thing.reading)
+            kinds.add(await answered(session, capture, thing, Answer.ACCEPTED))
             placed = await placing.place(reading)
             await save_thing(session, thing.id, reading, placed)
             await ask(session, thing.id, reading, placed)
         await ask_to_add(session, capture)
+        await queue_offer(session, {each for each in kinds if each is not None})
         return Done(f"Accepted {_things(len(things))}", None, space_id=capture.space_id)
 
     @classmethod
@@ -89,6 +94,7 @@ class SkipThings(Command[None]):
         capture = await get_capture(session, self.capture_id, lock=True)
         things = await _proposed(session, capture.id, self.thing_ids)
         for thing in things:
+            await answered(session, capture, thing, Answer.REFUSED)
             await save_thing(session, thing.id, Reading.model_validate(thing.reading), Placed(Outcome.SKIPPED, None))
         await ask_to_add(session, capture)
         return Done(f"Left out {_things(len(things))}", None, space_id=capture.space_id)
@@ -123,6 +129,7 @@ class ChangeThing(Command[None]):
         reading, placed = before.changed(self.changes), Placed(Outcome(thing.outcome), thing.item_id)
         if reading.what is What.WAITING and reading.wait is None:
             raise WaitNeededError
+        await answered(session, capture, thing, Answer.CHANGED)
         placing = Placing(session, capture, before=before)
         another = "same_as" in self.changes.model_fields_set and self.changes.same_as is None
         match placed.outcome:

@@ -187,12 +187,14 @@ class RemoveSpace(Command[None]):
 
     async def _remove(self, session: AsyncSession, name: str, after: str) -> Done[None]:
         from jess.commands.effects.approving import close_cards_of  # noqa: PLC0415 - the effects import spaces
+        from jess.commands.learning.trusting import forget_space  # noqa: PLC0415 - so does what Jess learns
 
         # Its own scheduling rules go with it: the space its things moved to has its own
         rules = select(SchedulingRule.id).where(SchedulingRule.space_id == self.space_id)
         await session.execute(delete(RuleWindow).where(RuleWindow.rule_id.in_(rules)))
         await session.execute(delete(SchedulingRule).where(SchedulingRule.space_id == self.space_id))
         await close_cards_of(session, self.space_id)
+        await forget_space(session, self.space_id)
         # What you allowed there isn't allowed where its things go
         await session.execute(delete(TrustRuleRow).where(TrustRuleRow.space_id == self.space_id))
         # So does its limit; what was spent there stays in the ledger

@@ -35,6 +35,9 @@ RUN_COMMANDS = frozenset(
         "items.bring_back",
         "items.set_aside",
         "items.wait",
+        # A big one's steps, and the area of one that no label fits
+        "items.split",
+        "items.note_area",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",
