@@ -9,11 +9,11 @@ import { Warning } from "@/components/surfaces";
 import {
   ALONE,
   type ConnectionActions,
-  connectionOf,
   countOf,
   titleOf,
   trustQuery,
   useAllow,
+  useOpened,
 } from "@/routes/settings/alone-data";
 import { AlonePane } from "@/routes/settings/alone-pane";
 import { spacesQuery } from "@/shell/queries";
@@ -42,9 +42,9 @@ export function AlonePage() {
   const { open }: SettingsSearch = useSearch({ strict: false });
   const navigate = useNavigate();
   const allow = useAllow();
+  const connections = (data ?? []).filter(({ actions }) => actions.length);
+  const chosen = useOpened(connections, open);
   if (!data || !spaces) return null;
-  const connections = data.filter(({ actions }) => actions.length);
-  const chosen = connectionOf(connections, open);
   const shown = chosen ?? connections[0];
   const show = (connection?: string) => {
     void navigate({

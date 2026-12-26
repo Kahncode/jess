@@ -82,6 +82,7 @@ it("opens on the rule asked for, finds actions, and loosens, tightens or removes
     rules: [forEva],
   } as const;
   const writes: unknown[] = [];
+  let rules: Schemas["TrustRuleView"][] = [forEva];
   const written = (value: unknown) => Response.json({ change_set_id: "c1", summary: "OK", value });
   fakeSettings({ spaces: [space("w", "Work")] }, undefined, {
     "GET /api/trust": () =>
@@ -91,13 +92,14 @@ it("opens on the rule asked for, finds actions, and loosens, tightens or removes
           connection: "g",
           name: "Google, work account",
           actions: [
-            { ...move, rules: [forEva] },
+            { ...move, rules },
             { action: "delete", does: "delete events", ceiling: "ask", rules: [] },
           ],
         },
       ] satisfies Schemas["ConnectionActions"][]),
     "DELETE /api/trust/rules/*": (url) => {
       writes.push(url.pathname);
+      rules = [];
       return written(null);
     },
     "PUT /api/trust/rules": (_, { body }) => {
@@ -128,6 +130,14 @@ it("opens on the rule asked for, finds actions, and loosens, tightens or removes
   await wrote(["silent", "ask"]);
   fireEvent.click(screen.getByRole("button", { name: `Remove: ${name}` }));
   await wrote(["silent", "ask", "/api/trust/rules/r2"]);
+  // The rule gone, its connection stays open, on a phone too
+  fireEvent.change(find, { target: { value: "" } });
+  FakeEventSource.latest().emit("changed", { tables: ["trust_rules"] });
+  await waitFor(() => {
+    expect(screen.queryByRole("group", { name })).toBeNull();
+  });
+  const heading = screen.getByRole("heading", { name: "Google, work account" });
+  expect(heading.closest(".panes")).toHaveAttribute("data-open", "entry");
   fireEvent.change(find, { target: { value: "sell" } });
   expect(screen.getByText("Nothing matches.")).toBeInTheDocument();
 });

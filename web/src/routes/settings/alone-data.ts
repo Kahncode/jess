@@ -34,11 +34,20 @@ export const askedFor = (action: Action) =>
   action.rules.filter(({ level, recipient }) => level === "ask" && recipient !== null);
 
 /** The connection open: by its id, or by a rule of its own, as Activity links to one. */
-export const connectionOf = (connections: readonly ConnectionActions[], open?: string) =>
+const connectionOf = (connections: readonly ConnectionActions[], open?: string) =>
   connections.find(
     ({ connection, actions }) =>
       connection === open || actions.some(({ rules }) => rules.some(({ id }) => id === open)),
   );
+
+/** The connection open, kept once its rule is gone: taking the rule back leaves you where you were. */
+export function useOpened(connections: readonly ConnectionActions[], open?: string) {
+  const [last, setLast] = useState<{ open?: string | undefined; connection?: string }>({});
+  const found = connectionOf(connections, open);
+  if (found && (last.open !== open || last.connection !== found.connection))
+    setLast({ open, connection: found.connection });
+  return found ?? (last.open === open ? connectionOf(connections, last.connection) : undefined);
+}
 
 /** What goes through no connection is what Jess keeps itself. */
 export const titleOf = ({ connection, name }: ConnectionActions) =>
