@@ -1,6 +1,8 @@
 // An account open in Connections (setup-connections.js, Google open), with how it is, Reconnect when its sign-in ended or
-// is about to, what Jess may use, its calendars, and Remove; and Add a connection. What it may use has no switch: each
-// comes with what it switches.
+// is about to, what Jess may use, its mail (connect/account-mail.tsx), its calendars, and Remove; and Add a connection. The
+// rest of what it may use has no switch: each comes with what it switches.
+
+import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
@@ -8,9 +10,11 @@ import { Icon } from "@/components/icon";
 import { Line, Lines, Warning } from "@/components/surfaces";
 import { calendarApi } from "@/guides/google";
 import { JESS_CALENDAR } from "@/lib/jess-calendar";
+import { AccountMail } from "@/routes/connect/account-mail";
 import { Calendars } from "@/routes/connect/calendars";
 import { accountName, type Connection, useForSpace } from "@/routes/connect/data";
 import { addressOf, FIX, refusedSignIn, subOf, WHY } from "@/routes/settings/account-words";
+import { ALONE } from "@/routes/settings/alone-data";
 import { Said } from "@/routes/settings/parts";
 import { Section } from "@/routes/settings/section";
 import { useReconnect } from "@/routes/settings/use-reconnect";
@@ -58,6 +62,19 @@ function MayUse({ account, elsewhere }: { account: Connection; elsewhere: boolea
       </Lines>
     </Section>
   );
+}
+
+/** All that Google was asked for, with what is on. */
+function askedFor({ on, send, organize }: Connection["mail"]["choice"]): string {
+  const mail = [
+    "read mail",
+    "write drafts",
+    "make my labels",
+    ...(send ? ["send mail"] : []),
+    ...(organize ? ["label and archive"] : []),
+  ];
+  const all = [...(on ? mail : []), "read calendars", "change events", "read contacts"].join(", ");
+  return `${all.charAt(0).toUpperCase()}${all.slice(1)}. Nothing else.`;
 }
 
 /** Why it can't be read, what fixes it, and the page at Google when that is where. */
@@ -136,10 +153,21 @@ export function AccountPane({ account, elsewhere, refused, onTest, onRemove }: P
       <div className="two">
         <MayUse account={account} elsewhere={elsewhere} />
         <div className="page">
+          <AccountMail account={account} from={null} />
           <Calendars connection={account} />
           <Section title="What I asked Google for">
-            <p>Read calendars, change events, read contacts. Nothing else.</p>
+            <p>{askedFor(account.mail.choice)}</p>
           </Section>
+          <p>
+            <Link
+              className="link"
+              to="/settings/$page"
+              params={{ page: ALONE }}
+              search={{ open: `google:${account.id}` }}
+            >
+              What I can do here without asking
+            </Link>
+          </p>
           <div>
             <Button action="delete" variant="delete" onClick={onRemove}>
               Remove
@@ -170,7 +198,7 @@ export function AddPane({ onGoogle, onMaps }: { onGoogle: () => void; onMaps: ()
     <section aria-label="Add a connection">
       <h2>Add a connection</h2>
       <Lines>
-        <AddLine name="Google" note="Calendars and contacts" onAdd={onGoogle} />
+        <AddLine name="Google" note="Calendars, mail and contacts" onAdd={onGoogle} />
         <AddLine name="Google Maps" note="Places, with a key of yours" onAdd={onMaps} />
       </Lines>
     </section>
