@@ -2,7 +2,7 @@
 Sorting a capture: its readings carried out in one change set, so that Undo all takes back just that (D105).
 
 Your own words are added at once. What came from outside is only proposed: the run that read it may run no other
-command than `ProposeThings`, which writes no item.
+command than `ProposeThings`, which adds nothing but new things of a kind you allowed.
 """
 
 from typing import Any, Self
@@ -12,11 +12,13 @@ from sqlalchemy import Uuid, cast, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.captures.asking import ask_to_add, keep_thing
+from jess.commands.captures.outside import adding_of
 from jess.commands.captures.placing import Placed, Placing
 from jess.commands.captures.reading import Reading, What
 from jess.commands.captures.views import CaptureState, Outcome, get_capture
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.layer import CHANGE_SET_SETTING, Command, CommandError, Done
+from jess.commands.learning.trusting import adds_alone
 from jess.db.capture_models import Capture
 from jess.db.models import Item
 from jess.db.user import require_user
@@ -105,19 +107,29 @@ class SortCapture(Command[None]):
 
 
 class ProposeThings(Command[None]):
-    """What was found in outside material, for you to accept or leave out. It adds nothing."""
+    """
+    What was found in outside material, for you to accept or leave out.
+
+    It adds only what is new, of a kind you allowed from that source in that space: code reads your rules here, whatever
+    the run that calls it was told.
+    """
 
     command = "captures.propose"
     capture_id: UUID
     readings: tuple[Reading, ...]
 
     async def apply(self, session: AsyncSession) -> Done[None]:
+        await lock_sorting(session)
         capture = await _to_sort(session, self.capture_id, outside=True)
-        outcomes = []
+        placing, outcomes = Placing(session, capture), []
         for position, reading in enumerate(self.readings):
-            outcome = Outcome.NOTHING if reading.what is What.NOTHING else Outcome.PROPOSED
-            await keep_thing(session, capture, position, reading, Placed(outcome, None))
-            outcomes.append(outcome)
+            placed = Placed(Outcome.NOTHING if reading.what is What.NOTHING else Outcome.PROPOSED, None)
+            if placed.outcome is Outcome.PROPOSED and await placing.is_new(reading):
+                adding = await adding_of(session, capture, reading)
+                if adding is not None and await adds_alone(session, adding):
+                    placed = await placing.place(reading)
+            await keep_thing(session, capture, position, reading, placed)
+            outcomes.append(placed.outcome)
         await ask_to_add(session, capture)
         return await _sorted(session, capture, outcomes)
 

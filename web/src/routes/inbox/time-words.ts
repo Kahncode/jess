@@ -65,6 +65,17 @@ export function footOf(
   return undefined;
 }
 
+/** How often you said yes to what Jess offers to do without asking. */
+export const inARow = (yeses: number) => `You said yes ${String(yeses)} times in a row`;
+
+/** What a card about what Jess learned is for. */
+function learnedGist(card: Card): string | undefined {
+  const allow = besideOf(card, "allow");
+  if (allow) return inARow(allow.yeses);
+  const count = besideOf(card, "label")?.items.length;
+  return count ? `${String(count)} ${count === 1 ? "task" : "tasks"} would get it` : undefined;
+}
+
 /** The line under a card's title in the list, for the kinds that have their own. */
 export function gistOf(card: Card, format: Formatter): string | undefined {
   if (isEnded(card)) return "Planning has stopped";
@@ -84,7 +95,7 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
   if (failure?.last_worked_at && isBackupFailure(card))
     return `Last one ${spokenWhen(format, failure.last_worked_at)}`;
   if (failure?.next_at) return `Next try ${spokenAt(format, failure.next_at)}`;
-  return undefined;
+  return learnedGist(card);
 }
 
 /** The icon of a card in the list, for the kinds that have their own. */
@@ -92,6 +103,7 @@ export function iconOf(card: Card): IconName | undefined {
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind)) return "cal";
+  if (besideOf(card, "label") ?? besideOf(card, "allow")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   return undefined;
 }

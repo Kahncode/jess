@@ -8,7 +8,7 @@ soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_mod
 `jess.db.reminder_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
 `jess.db.connection_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`,
-what Jess does outside and what you allow in `jess.db.effect_models`.
+what Jess does outside and what you allow in `jess.db.effect_models`, what it learns from in `jess.db.learning_models`.
 Every table of user data has a `user_id`, under row-level security (`jess.db.user`). The command layer's trigger records
 those commands write (`jess.commands`); the rest are in `jess.db.user.BOOKKEEPING_TABLES`.
 """
@@ -47,6 +47,7 @@ from jess.db.effect_models import ApprovalGrant, Decline, EffectRow, TrustRuleRo
 from jess.db.event_models import Event
 from jess.db.go_back_models import GoBack
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
+from jess.db.learning_models import ItemArea, ProposalAnswer
 from jess.db.onboarding_models import Onboarding, OnboardingMark
 from jess.db.place_models import Place
 from jess.db.planning_models import Measure, MeasureReading, PlannedBlock, WeekObjective
@@ -83,6 +84,7 @@ __all__ = [
     "GoBack",
     "IdempotencyKey",
     "Item",
+    "ItemArea",
     "ItemEvent",
     "ItemLabel",
     "ItemLink",
@@ -98,6 +100,7 @@ __all__ = [
     "PasskeyChallenge",
     "Place",
     "PlannedBlock",
+    "ProposalAnswer",
     "Reminder",
     "RestoreTest",
     "Routine",

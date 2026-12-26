@@ -21,6 +21,7 @@ from jess.commands.items.log import EntryKind, EntryText, EventView, write_to_lo
 from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.structure import ChangeParent, MoveToSpace
 from jess.commands.items.waiting import SetAside, SetWaiting, What, Who
+from jess.commands.learning.split_run import SplitProgress, read_split, start_split
 from jess.commands.places.commands import Address, NewPlace, PlaceName, SetPlace, SourceRef
 from jess.commands.places.lookup import place_now
 from jess.commands.places.views import PlaceSource
@@ -192,6 +193,22 @@ async def set_aside(session: Session, item_id: UUID) -> Written[ItemView]:
 @router.post("/{item_id}/wait", responses=REFUSED)
 async def wait(session: Session, item_id: UUID, body: Wait) -> Written[ItemView]:
     return await run(session, SetWaiting(item_id=item_id, who=body.who, what=body.what, chase_on=body.chase_on))
+
+
+class SplitStarted(BaseModel):
+    run_id: UUID
+
+
+@router.post("/{item_id}/split", responses=REFUSED)
+async def split(session: Session, item_id: UUID) -> SplitStarted:
+    """Have a model write its steps, which are then added under it. Refused with 409 `not_to_split`."""
+    return SplitStarted(run_id=await start_split(session, item_id))
+
+
+@router.get("/{item_id}/split/{run_id}", responses=REFUSED)
+async def get_split(session: Session, item_id: UUID, run_id: UUID) -> SplitProgress:
+    """How that split goes: once done, what it added, with its change set, or why it added nothing."""
+    return await read_split(session, item_id, run_id)
 
 
 @router.put("/{item_id}/parent", responses=REFUSED)

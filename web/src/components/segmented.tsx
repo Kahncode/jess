@@ -3,6 +3,8 @@ export interface Segment {
   label: string;
   /** Beside its label, quieter: "3 of 12". */
   note?: string | undefined;
+  /** It can't be chosen. */
+  disabled?: boolean | undefined;
 }
 
 /** A switcher between a few views, such as spaces: one is pressed, or none with null. */
@@ -24,6 +26,7 @@ export function Segmented({
           key={segment.id}
           type="button"
           aria-pressed={segment.id === value}
+          disabled={segment.disabled}
           onClick={() => {
             onChange(segment.id);
           }}

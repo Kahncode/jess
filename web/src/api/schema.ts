@@ -1513,6 +1513,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split
+         * @description Have a model write its steps, which are then added under it. Refused with 409 `not_to_split`.
+         */
+        post: operations["split_api_items__item_id__split_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/split/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Split
+         * @description How that split goes: once done, what it added, with its change set, or why it added nothing.
+         */
+        get: operations["get_split_api_items__item_id__split__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/wait": {
         parameters: {
             query?: never;
@@ -3389,6 +3429,23 @@ export interface components {
             /** @default follows_me */
             zone_mode: components["schemas"]["ZoneMode"];
         };
+        /**
+         * AllowBeside
+         * @description What Jess offers to do without asking, in which space, and after how many yeses in a row.
+         */
+        AllowBeside: {
+            /** Does */
+            does: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "allow";
+            /** Space */
+            space: string;
+            /** Yeses */
+            yeses: number;
+        };
         Answer: components["schemas"]["ChooseAnswer"] | components["schemas"]["ApproveAnswer"] | components["schemas"]["ConfirmAnswer"] | components["schemas"]["FillInAnswer"];
         /** AnswerIn */
         AnswerIn: {
@@ -3541,7 +3598,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -5722,6 +5779,31 @@ export interface components {
          * @enum {string}
          */
         "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "bucket_key" | "maps_key" | "oauth_client";
+        /**
+         * LabelBeside
+         * @description The open items a suggested label would go on.
+         */
+        LabelBeside: {
+            /** Items */
+            items: components["schemas"]["LabelFor"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "label";
+        };
+        /** LabelFor */
+        LabelFor: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Title */
+            title: string;
+            /** Where */
+            where: string;
+        };
         /** LabelListed */
         LabelListed: {
             /**
@@ -6937,6 +7019,8 @@ export interface components {
         Reading: {
             /** Address */
             address?: string | null;
+            /** Area */
+            area?: string | null;
             /**
              * At Home
              * @default false
@@ -6979,6 +7063,11 @@ export interface components {
             said: string;
             /** Same As */
             same_as?: string | null;
+            /**
+             * Several Sessions
+             * @default false
+             */
+            several_sessions: boolean;
             /** Title */
             title: string;
             wait?: components["schemas"]["ReadingWait"] | null;
@@ -7707,6 +7796,26 @@ export interface components {
             name: string;
             /** Per Hour */
             per_hour: number;
+        };
+        /**
+         * SplitProgress
+         * @description A split under way, or how it ended.
+         */
+        SplitProgress: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Done */
+            done: boolean;
+            /** Said */
+            said: string | null;
+        };
+        /** SplitStarted */
+        SplitStarted: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
         };
         /**
          * Status
@@ -12477,6 +12586,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    split_api_items__item_id__split_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitStarted"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_split_api_items__item_id__split__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitProgress"];
                 };
             };
             /** @description No such item */

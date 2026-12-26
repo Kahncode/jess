@@ -14,7 +14,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.effects.actions import EFFECTS, OWN, Declared, Effect
+from jess.commands.effects.actions import OWN, Declared, Effect, OwnAction, allowable
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.commands.spaces import SpaceNotFoundError
 from jess.db.effect_models import TrustRuleRow
@@ -91,7 +91,7 @@ async def list_actions(session: AsyncSession) -> list[ConnectionActions]:
                 ceiling=effect.limit.ceiling,
                 rules=rules.get((connection, action), []),
             )
-            for action, effect in sorted(EFFECTS.items())
+            for action, effect in sorted(allowable().items())
             if effect.provider == provider
         ]
         if actions:
@@ -99,7 +99,7 @@ async def list_actions(session: AsyncSession) -> list[ConnectionActions]:
     return found
 
 
-async def _save(session: AsyncSession, effect: type[Effect], rule: TrustRule) -> TrustRuleView:
+async def _save(session: AsyncSession, effect: type[Effect] | OwnAction, rule: TrustRule) -> TrustRuleView:
     values = {
         "id": uuid.uuid7(),
         "user_id": await require_user(session),
@@ -153,9 +153,11 @@ class SetTrustRule(Command[TrustRuleView]):
     level: Level
 
     async def apply(self, session: AsyncSession) -> Done[TrustRuleView]:
-        effect = EFFECTS.get(self.action)
+        effect = allowable().get(self.action)
         known = {connection: provider for connection, _, provider in await _connections(session)}
         if effect is None or self.connection not in known or known[self.connection] != effect.provider:
+            raise NoSuchActionError
+        if isinstance(effect, OwnAction) and self.recipient is not None:
             raise NoSuchActionError
         if LADDER.index(self.level) > LADDER.index(effect.limit.ceiling):
             raise AboveCeilingError(effect.limit.ceiling)
@@ -193,7 +195,8 @@ class RemoveTrustRule(Command[None]):
         removed = delete(TrustRuleRow).where(TrustRuleRow.id == self.rule_id).returning(TrustRuleRow)
         if (row := (await session.execute(removed)).scalar_one_or_none()) is None:
             raise TrustRuleNotFoundError
-        does = EFFECTS[row.action].does if row.action in EFFECTS else row.action
+        known = allowable().get(row.action)
+        does = known.does if known is not None else row.action
         whom = f" for {row.recipient}" if row.recipient else ""
         return Done(f"No longer allowed by a rule: {does}{whom}", None, space_id=row.space_id)
 

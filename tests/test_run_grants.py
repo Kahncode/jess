@@ -49,6 +49,7 @@ YOURS = (
     "trust_rules",
     "approval_grants",
     "declines",
+    "proposal_answers",
 )
 ALL_TOOLS = frozenset().union(*(each.commands for each in TOOLS.values()))
 

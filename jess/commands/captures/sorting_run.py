@@ -2,7 +2,7 @@
 The run that sorts a capture (tech §1.3, §3.8): one typed answer of a model, with no tools, which code then carries out.
 
 It may run one command alone: for your own words, the one that sorts them; for anything from outside, the one that
-proposes, which adds nothing. The database refuses it any other, whatever the model wrote.
+proposes, which adds only what you allowed. The database refuses it any other, whatever the model wrote.
 """
 
 import asyncio

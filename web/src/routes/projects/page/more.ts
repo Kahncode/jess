@@ -11,6 +11,7 @@ import type { Choice, Entry } from "../menu";
 import type { Occurrence } from "../repeats";
 import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
+import { canSplit, type Split } from "./split";
 import { type ItemWrites, useItemWrites } from "../writes";
 
 export type Panel =
@@ -151,13 +152,18 @@ function timeEntries(item: Detail, more: More): (Choice | false)[] {
 }
 
 /** Under it, where it is, its labels. */
-function placeEntries(item: Detail, more: More): (Choice | false)[] {
+function placeEntries(item: Detail, more: More, split: Split): (Choice | false)[] {
   const isTask = item.preset === "task";
   return [
     isTask &&
       OPEN.includes(item.status) &&
       choice("subtask", "Add a subtask", "plus", () => {
         more.setAdding(true);
+      }),
+    canSplit(item) &&
+      !split.busy &&
+      choice("split", "Split it into steps", "list", () => {
+        split.start(item.id);
       }),
     choice(
       "move",
@@ -174,7 +180,13 @@ function placeEntries(item: Detail, more: More): (Choice | false)[] {
 }
 
 /** What the menu offers for this item, as it is now. */
-export function moreEntries(item: Detail, more: More, finish: Finish, week: ThisWeek): Entry[] {
+export function moreEntries(
+  item: Detail,
+  more: More,
+  finish: Finish,
+  week: ThisWeek,
+  split: Split,
+): Entry[] {
   const { run } = more;
   if (item.status === "dropped")
     return [
@@ -187,7 +199,7 @@ export function moreEntries(item: Detail, more: More, finish: Finish, week: This
     ...life.head,
     ...timeEntries(item, more),
     weekEntry(item, more, week),
-    ...placeEntries(item, more),
+    ...placeEntries(item, more, split),
     ...life.tail,
     "line",
     choice("drop", "Drop it", "trash", () => {
