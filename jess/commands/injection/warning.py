@@ -19,6 +19,7 @@ from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionView, database_now, get_decision
 from jess.commands.injection.checked import digest_of, note_checked, warned_of
+from jess.commands.injection.strangers import is_known, warn_of_stranger
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.db.decision_models import Decision
 
@@ -34,8 +35,16 @@ _PAYLOAD = ChoosePayload(
 
 
 async def warn(session: AsyncSession, found_in: FoundIn, passage: str, texts: Collection[str]) -> DecisionView | None:
-    """One card for a thing whose `texts` seem to give orders, once. None: you answered it, or closed it, before."""
-    beside = InjectionBeside(found_in=found_in, passage=passage.replace("\0", "")[:_PASSAGE_LENGTH])
+    """
+    One card for a thing whose `texts` seem to give orders, once. None: you answered it, or closed it, before.
+
+    An email from someone you never wrote to has no card of its own, but joins those of the day (D148).
+    """
+    passage = passage.replace("\0", "")[:_PASSAGE_LENGTH]
+    if found_in.place == "email" and not await is_known(session, found_in.who):
+        await warn_of_stranger(session, found_in, passage, min(texts))
+        return None
+    beside = InjectionBeside(found_in=found_in, passage=passage)
     command = RaiseDecision(
         kind=KIND,
         matter_key=f"injection:{min(digest_of(each) for each in texts)}",

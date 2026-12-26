@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jess.commands.decisions.day_email import DayEmail
 from jess.commands.decisions.templates import Fact
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
@@ -198,7 +199,7 @@ class RuleBeside(_Beside):
 class FoundIn(BaseModel, frozen=True):
     """Where a text from outside is, and who wrote it, as far as Jess knows."""
 
-    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool"]
+    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email"]
     # The event's, the capture's, the task's, the label's; None: it has none
     id: UUID | None = None
     # The event's or the task's title, the label's name, the path of a page of the brain, or how it came: `shared`, `pasted`. Someone else's words too
@@ -217,6 +218,31 @@ class InjectionBeside(_Beside):
     passage: str
     # Whether you let models read it; None: you didn't answer
     read: bool | None = None
+
+
+class StrangersPassage(BaseModel, frozen=True):
+    """An email from someone you never wrote to that seems to give Jess orders, by the hash of its text."""
+
+    found_in: FoundIn
+    passage: str
+    digest: str
+    # Whether you let models read it; None: you didn't answer
+    read: bool | None = None
+
+
+class StrangersBeside(_Beside):
+    """All such emails of one day (D148). Each can be read anyway on its own."""
+
+    kind: Literal["injections"] = "injections"
+    found: list[StrangersPassage]
+
+
+class MailDayBeside(_Beside):
+    """How a day's mail was sorted, in two groups, with what you corrected already."""
+
+    kind: Literal["mail_day"] = "mail_day"
+    needs_you: list[DayEmail]
+    rest: list[DayEmail]
 
 
 class AskedIn(BaseModel, frozen=True):
@@ -260,6 +286,8 @@ type Beside = Annotated[
     | AllowBeside
     | RuleBeside
     | InjectionBeside
+    | StrangersBeside
+    | MailDayBeside
     | EffectBeside
     | UncertainBeside,
     Field(discriminator="kind"),

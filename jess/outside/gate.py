@@ -50,6 +50,8 @@ class Gate:
 
     def __init__(self, held: HeldRun, classifier: Callable[[], Awaitable[Model]] | None = None) -> None:
         self.held, self.classifier = held, classifier or self._in_background
+        # What stopped the last check, if anything did
+        self.stopped: ModelCallError | None = None
 
     async def _in_background(self) -> Model:
         user_id = self.held.record.user_id
@@ -129,6 +131,7 @@ class Gate:
                 async with self.held.record.transaction() as session:
                     await _note(session, some, orders)
         except ModelCallError as error:
+            self.stopped = error
             get_logger().warning("Texts from outside could not be checked", run=str(self.held.id), error=error.code)
 
 

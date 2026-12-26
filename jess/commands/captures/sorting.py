@@ -5,6 +5,7 @@ Your own words are added at once. What came from outside is only proposed: the r
 command than `ProposeThings`, which adds nothing but new things of a kind you allowed.
 """
 
+from collections.abc import Sequence
 from typing import Any, Self
 from uuid import UUID
 
@@ -106,13 +107,30 @@ class SortCapture(Command[None]):
         return cls(capture_id=capture_id, readings=readings)
 
 
-class ProposeThings(Command[None]):
+async def propose(
+    session: AsyncSession, capture: Capture, readings: Sequence[Reading], after: int = 0
+) -> list[Outcome]:
     """
-    What was found in outside material, for you to accept or leave out.
+    In a command: keep what was found, `after` those kept before, and ask about it with the capture's one card.
 
     It adds only what is new, of a kind you allowed from that source in that space: code reads your rules here, whatever
     the run that calls it was told.
     """
+    placing, outcomes = Placing(session, capture), []
+    for position, reading in enumerate(readings, start=after):
+        placed = Placed(Outcome.NOTHING if reading.what is What.NOTHING else Outcome.PROPOSED, None)
+        if placed.outcome is Outcome.PROPOSED and await placing.is_new(reading):
+            adding = await adding_of(session, capture, reading)
+            if adding is not None and await adds_alone(session, adding):
+                placed = await placing.place(reading)
+        await keep_thing(session, capture, position, reading, placed)
+        outcomes.append(placed.outcome)
+    await ask_to_add(session, capture)
+    return outcomes
+
+
+class ProposeThings(Command[None]):
+    """What was found in outside material, for you to accept or leave out."""
 
     command = "captures.propose"
     capture_id: UUID
@@ -121,17 +139,7 @@ class ProposeThings(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         await lock_sorting(session)
         capture = await _to_sort(session, self.capture_id, outside=True)
-        placing, outcomes = Placing(session, capture), []
-        for position, reading in enumerate(self.readings):
-            placed = Placed(Outcome.NOTHING if reading.what is What.NOTHING else Outcome.PROPOSED, None)
-            if placed.outcome is Outcome.PROPOSED and await placing.is_new(reading):
-                adding = await adding_of(session, capture, reading)
-                if adding is not None and await adds_alone(session, adding):
-                    placed = await placing.place(reading)
-            await keep_thing(session, capture, position, reading, placed)
-            outcomes.append(placed.outcome)
-        await ask_to_add(session, capture)
-        return await _sorted(session, capture, outcomes)
+        return await _sorted(session, capture, await propose(session, capture, self.readings))
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

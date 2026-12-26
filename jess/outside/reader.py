@@ -77,6 +77,37 @@ async def read_outside[T: BaseModel](  # noqa: PLR0913 - what a model is asked
     return await structured(model, instructions, said, output, problem)
 
 
+async def read_several[T: BaseModel](  # noqa: PLR0913 - what a model is asked
+    held: HeldRun,
+    model: Model,
+    instructions: str,
+    materials: Sequence[Material],
+    output: type[T],
+    *,
+    beside: str,
+    problem: Callable[[T, Sequence[int]], str | None],
+) -> tuple[T | None, list[Verdict]]:
+    """
+    Several texts in one call, each under its label and its number, from 0, and the verdict on each.
+
+    Those held back or not checked are left out: `problem` gets the numbers of the others. With none left, no model is
+    asked. Raises the `ModelCallError` that stopped the check when nothing could be checked.
+    """
+    await _check_reader(held)
+    gate = Gate(held)
+    texts = {each.found_in: [each.content] for each in materials if isinstance(each.content, str)}
+    known = await gate.verdicts(texts)
+    verdicts = [known[each.found_in] for each in materials]
+    clear = [number for number, verdict in enumerate(verdicts) if verdict is Verdict.CLEAR]
+    if not clear:
+        if gate.stopped is not None:
+            raise gate.stopped
+        return None, verdicts
+    shown = [f"{materials[at].label}:\n{gate.say(str(materials[at].content), Verdict.CLEAR)}" for at in clear]
+    said = [beside, *(f"Number {at}. {each}" for at, each in zip(clear, shown, strict=True))]
+    return await structured(model, instructions, said, output, lambda answer: problem(answer, clear)), verdicts
+
+
 async def _check_reader(held: HeldRun) -> None:
     async with held.record.transaction() as session:
         tainted = (await session.execute(select(Run.tainted).where(Run.id == held.id))).scalar_one()

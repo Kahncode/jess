@@ -5,7 +5,7 @@ Nothing in Spam or in the trash is ever read: it is as if it weren't there. What
 logged: ids, people, subject and date are all that is kept of it (`jess.commands.mail`).
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Protocol
@@ -13,7 +13,7 @@ from typing import Annotated, Protocol
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from jess.providers.writing import WriteError
-from shared.mail_contract import MailLabel
+from shared.mail_contract import MailChange, MailLabel
 
 SUBJECT_LENGTH = 1000
 ADDRESS_LENGTH = 320
@@ -192,6 +192,18 @@ class MailProvider(Protocol):
 
     async def ready_labels(self, known: Mapping[MailLabel, str]) -> dict[MailLabel, str]:
         """The id of each of Jess's labels: the one known, if it is still there, or one of its name, or a new one."""
+        ...
+
+    async def own_labels(self) -> dict[str, str]:
+        """The labels you made, by id, with their names: neither the provider's own nor Jess's."""
+        ...
+
+    async def places(self, email_ids: Sequence[str]) -> dict[str, frozenset[str]]:
+        """Where each email is: `INBOX`, and the ids of its labels. One that may not be read isn't there."""
+        ...
+
+    async def organize(self, change: MailChange) -> None:
+        """Move emails, all in one write. Raises a `WriteError` too; an `UnreachableError` may have moved them."""
         ...
 
     async def read_draft(self, draft_id: str) -> Draft | None:

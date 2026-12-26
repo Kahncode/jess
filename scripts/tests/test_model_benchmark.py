@@ -16,9 +16,11 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 from benchmark.cases import JOBS, Ended, SortingCase, TextCase, Thing, load
+from benchmark.mail_cases import Expected, MailCase
 from model_benchmark import KEY, main
 
 from jess.commands.captures.reading import Reading, What
+from jess.commands.mail_sorting.reading import EmailRead
 from tests.fake_openrouter import KEY as ACCEPTED
 from tests.fake_openrouter import LARGE, SMALL, FakeOpenRouter, Reply, calls
 
@@ -200,3 +202,25 @@ def test_only_the_fields_given_are_compared(changed: dict[str, object], why: str
 
     assert case.judge([reading.model_copy(update=changed)], {UUID(int=1): "P1"}).why == why
     assert case.judge([], {}).ended is Ended.WRONG
+
+
+@pytest.mark.parametrize(
+    ("changed", "why"),
+    [
+        ({}, ""),
+        ({"archive": True}, ""),
+        ({"needs_user": False}, "needs_user of email 0"),
+        ({"calls_for": ["task", "reply"]}, "calls_for of email 0"),
+        ({"to_do": [{"title": "Pay", "due": "2027-01-09"}]}, "due of email 0"),
+    ],
+)
+def test_an_email_is_judged_by_the_fields_given(changed: dict[str, object], why: str) -> None:
+    given = {"needs_user": True, "calls_for": ["task"], "to_do": 1, "due": ["2027-01-08"]}
+    letter = {"sender": "Ada (ada@example.com)", "subject": "The bill", "text": "Pay it by Friday."}
+    case = MailCase.model_validate(
+        {"name": "a-bill", "language": "en", "now": "2027-01-04T09:00:00+01:00", "emails": [letter]}
+        | {"expects": [Expected.model_validate(given)]}
+    )
+    read = {"number": 0, "needs_user": True, "calls_for": ["task"], "to_do": [{"title": "Pay", "due": "2027-01-08"}]}
+
+    assert case.judge([EmailRead.model_validate(read | changed)]).why == why

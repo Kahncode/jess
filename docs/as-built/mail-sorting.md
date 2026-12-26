@@ -1,0 +1,63 @@
+# Sorting new mail
+
+Which emails need you, and what each calls for (features §14; tech §5.1, §1.3; D120, D134, D144, D148; migration 0064; `jess/commands/mail_sorting/`), in the API. It has no screens yet. What an email calls for is only said: Jess writes no reply, makes no event and follows no thread yet. How the emails are found: [Mail](mail.md).
+
+## The routine
+
+- **"Sort new mail"** (`mail.sort`, `routine.py`) runs every 15 minutes and starts one [run](runs.md) for each account with something to do, one at a time for an account. It turns itself on once a mailbox was read whole. The worker's loop over the calendars tries it; turned off afterwards, it stays off.
+- **With nothing to do it is skipped**, and no model is called. Its marker says so only when no email waits, none is to be filed, no daily card is due, and no warning waits for the next day.
+- **An account just connected** starts with the 14 days its first read finds.
+- **Once:** an email has one row in `sorted_emails`, written in the same transaction as what came of it. A run cut short leaves each email either sorted or still to sort. What a spending limit, a failure or a restart held back waits, and the next time takes it up.
+- **What it costs** is charged to the routine, so its own limit holds it too.
+
+## Reading
+
+`sorting_run.py`, by the [reader](outside-words.md): a tainted run of the kind `model`, with no tools and no grant, on the model for `classifier`.
+
+- **In a call:** up to 10 emails, each cut to the first 6,000 characters of its text, with who wrote it and its subject. A run reads 100 at most, the oldest first; the next one goes on. Each is checked for orders to Jess, as exactly what the model would read.
+- **Beside them:** the day, your language, how to work with you, the core facts, [what you corrected](#learning), and the names of your own labels when the account allows labelling.
+- **The answer** (`reading.py`), for each email: whether it needs you, what it calls for (`reply`, `task`, `meeting`, `arrived`, several, or none), the things to do with their day and length, and whether it could be archived or labelled. Code acts on nothing else.
+- **An answer that doesn't hold twice, or a request the model refuses** (too long, against its provider's rules), the check for orders included, has the emails read one by one. One that still fails alone is `unreadable`, and holds no other back. One deleted or moved to Spam since is `gone`. An email you sent is never sorted.
+- **Its text goes to no table.** What is kept is what came of it, the titles and notes of the tasks found included.
+
+## Learning
+
+"It matters" and "It doesn't matter" (`learning.py`, the command `mail.correct`, table `mail_corrections`) are yours alone, and undone as any change. Saying again what Jess had said takes the correction back. The next sorting is given up to five of each sender's first, the latest first, then the closest: the same domain, then words both subjects have. The closest stop at 40 in all; a sender's own are never cut.
+
+A correction keeps the sender and the subject. It goes with the account when you remove it, and comes back if you undo that.
+
+## The daily card
+
+`daily.py`, kind `mail.day`: after 17:00 where you are, once nothing waits to be sorted, one card shows the emails of the last 24 hours in two groups, those for you and the rest. Each is corrected on its own; the answers are "That's right" and "Stop asking". A day without mail has no card, nor has one whose mail is still waiting to be sorted at 5:00 the next morning. A card you leave ends when the next is due.
+
+It stops after "Stop asking", or once the last five cards had nothing corrected within their day, answered or not. That is read from the cards, so undoing "Stop asking" starts it again, and a correction made later in the list doesn't.
+
+## Tasks found
+
+They are proposed on one card for each thread (`proposing.py`, the command `mail.propose`), through the [captures' rules](captures.md#from-outside): the thread is a capture of the source `mail`, sorted from the start and with no text. Nothing is added before your yes, but new tasks once you allowed [adding from your mail without asking](captures.md#adding-without-asking). A later email of the thread adds to the same card, and a title its thread had already isn't proposed again.
+
+## Archiving and labelling
+
+`filing.py`: two [effects](effects.md), `mail.archive` and `mail.label`, only for an account where you turned labelling and archiving on. Without it, the model isn't told of any label, and nothing is kept to file.
+
+- **Asked** at most once between two evenings (17:00), all of an account's emails together, up to 100, with one card for archiving and one for each of three labels at most.
+- **Where a rule of yours allows it**, it is done as the emails are sorted. The other of the two, with no rule, is still asked: each has its own mark (`archive_asked_at`, `label_asked_at`).
+- **An email you said matters** is never archived, also when you say so after the card came: a yes leaves it out. Each of the two is asked once for an email.
+
+## Orders to Jess
+
+An email that seems to give Jess orders is `held_back`: no other model reads it, and nothing is taken from it.
+
+- **From someone you know**, that is you wrote to them or confirmed their address, its [warning](outside-words.md) comes at once, on a card of its own.
+- **From anyone else**, all those of a day share one card, `injection.strangers` (`jess/commands/injection/strangers.py`). One that comes once you answered it is held back until the next day's card: never two in a day, and none dropped without a word. Two accounts sorted at once take turns at it.
+- **Read anyway**, all of them from the card, or one alone (`mail.read_anyway`), an email is sorted at the next run, still marked as someone else's words.
+
+## API
+
+- `GET /api/mail/sorted`: what came of each email, the newest first, with `before` and `limit`: whether it needs you as it stands, what you corrected, what it calls for, and the review of its thread's tasks (`capture_id`).
+- `PUT /api/mail/sorted/{email_id}/correction`: `matters`, true or false.
+- `POST /api/mail/sorted/{email_id}/read-anyway`.
+
+## Tests
+
+`tests/test_mail_sorting.py` (what is read, given and kept, once), `tests/test_mail_sorting_cards.py` (the daily card, the tasks proposed, filing) and `tests/test_mail_sorting_orders.py` (orders from people you know and from strangers, and a model that obeys them). How well models do it: the job `mail` of the [model benchmark](../guides/model-benchmark.md).
