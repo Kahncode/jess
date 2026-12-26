@@ -1,5 +1,6 @@
 // Adding by typing (daily-5-capture.js: Adding, Adding offline), and what another app shared.
 
+import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -16,6 +17,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  // It listens to the browser only while an app is open: one closed offline would leave the next tests so
+  onlineManager.setOnline(true);
 });
 
 const field = () => screen.getByRole("combobox", { name: "Add something" });
