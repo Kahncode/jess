@@ -1,6 +1,9 @@
 """
 A run wants an effect: it begins, with its line in the journal, or a card asks you, or your no stands.
 
+One that would reach someone else unseen begins only with the safety checker's opinion: without it, the answer is the
+question to put to the checker, and nothing began.
+
 One command, which decides itself: whatever a tool's code does, a run can neither begin an effect nor ask for one without
 the decision. It can't name a grant, a level or a reason.
 """
@@ -16,7 +19,8 @@ from jess.commands.decisions.raising import expire_due
 from jess.commands.decisions.views import DecisionView
 from jess.commands.effects.actions import Effect, EffectRef, TargetState
 from jess.commands.effects.approving import ask, matter_of
-from jess.commands.effects.deciding import Wanted, asker_of, decide, is_declined, rules_of, warning_of
+from jess.commands.effects.checker import AGREED, Doubt, Opinion, Question, question_of
+from jess.commands.effects.deciding import Wanted, asker_of, decide, is_declined, rules_of, warnings_of
 from jess.commands.effects.journal import begin
 from jess.commands.layer import Command, CommandError, Done
 from jess.db.effect_models import EffectRow
@@ -34,12 +38,13 @@ class DeclinedError(CommandError):
 
 
 class Requested(BaseModel):
-    """One of three: it began, a card asks, or it is made or under way already."""
+    """One of four: it began, a card asks, it is made or under way already, or the safety checker is to be asked first."""
 
     effect_id: UUID | None = None
     claim: Claim | None = None
     card: DecisionView | None = None
     already: Literal["waiting", "running", "done", "uncertain"] | None = None
+    question: Question | None = None
 
 
 class RequestEffect(Command[Requested]):
@@ -49,6 +54,8 @@ class RequestEffect(Command[Requested]):
     effect: EffectRef
     # What it acts on, as code just read it
     target: TargetState | None = None
+    # What the safety checker said, once it was asked
+    opinion: Opinion | None = None
 
     async def apply(self, session: AsyncSession) -> Done[Requested]:
         wanted = Wanted.by(await asker_of(session), self.effect.build(), self.target)
@@ -65,13 +72,20 @@ class RequestEffect(Command[Requested]):
         verdict = decide(claim, declared.connection, list(rules.values()), declined=declined)
         if verdict.does == "refuse":
             raise DeclinedError(title)
-        warning = await warning_of(session, wanted)
-        if verdict.does == "ask" or warning is not None:
-            raised = await ask(session, wanted, warning=warning)
+        warnings, doubt, reasons = await warnings_of(session, wanted), None, ()
+        # Last, and only for what would begin: whatever it says, a card stays a card
+        if verdict.does == "act" and not warnings and claim.reaches_others:
+            question = await question_of(session, wanted, verdict.rule)
+            if self.opinion is None:
+                return Done("To be checked first", Requested(question=question), space_id=declared.space_id)
+            doubt = self.opinion.doubt if self.opinion.about == question.digest else Doubt.CHANGED
+            reasons = (AGREED,)
+        if verdict.does == "ask" or warnings or doubt is not None:
+            raised = await ask(session, wanted, warnings=warnings, doubt=doubt and doubt.words)
             return Done(raised.summary, Requested(card=raised.value), space_id=declared.space_id)
         rule_id = next((key for key, rule in rules.items() if rule == verdict.rule), None)
         level = verdict.rule.level if verdict.rule else None
-        effect_id = await begin(session, wanted, rule_id=rule_id, level=level)
+        effect_id = await begin(session, wanted, rule_id=rule_id, level=level, reasons=reasons)
         return Done(f"Started: {title}", Requested(effect_id=effect_id, claim=claim), declared.space_id)
 
     @classmethod
@@ -81,8 +95,8 @@ class RequestEffect(Command[Requested]):
         return cls.of(await example_effect(session), None)
 
     @classmethod
-    def of(cls, effect: Effect, target: TargetState | None) -> Self:
-        return cls(effect=EffectRef.of(effect), target=target)
+    def of(cls, effect: Effect, target: TargetState | None, opinion: Opinion | None = None) -> Self:
+        return cls(effect=EffectRef.of(effect), target=target, opinion=opinion)
 
 
 async def _already(session: AsyncSession, wanted: Wanted) -> str | None:

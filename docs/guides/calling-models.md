@@ -10,7 +10,7 @@ model = await calls.model(user_id, Purpose(Role.CLASSIFIER, item_id=item_id, run
 answer = await structured(model, prompt("sort", "Jess"), text, Sorted)
 ```
 
-- **One typed answer** is `structured` (`jess/agents/structured.py`): one that doesn't fit its type, or your own check (`problem`), is asked again once, then it is an `InvalidOutputError`. An agent with tools goes through [the loop](agent-runs.md).
+- **One typed answer** is `structured` (`jess/agents/structured.py`): one that doesn't fit its type, or your own check (`problem`), is asked again once, then it is an `InvalidOutputError`. `settings` bounds what it writes, or turns reasoning off. An agent with tools goes through [the loop](agent-runs.md).
 - **A new kind of run** reads [how to work with you](../as-built/agreement.md): add `how_to_work(session, space_id)` (`jess/commands/agreement/texts.py`) to its instructions, read once for the run. `in_background` does it itself.
 - **Never build a model another way:** the transport under it (`jess/ai/transport.py`) is what reserves each request in the ledger before it leaves, sends it through `secrets`, and settles it. No model's name is in the code: a job names its `Role`.
 - **The purpose** says what the cost is charged to. An item gives its space and its projects; a routine's call names the routine, or its limit doesn't hold it.

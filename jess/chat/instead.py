@@ -13,6 +13,7 @@ from jess.chat.sending import NewChat, create_chat
 from jess.chat.store import add_message, close_lost, lock_chat, open_turn, touch, turn_at_work
 from jess.commands.decisions.templates import ANSWER, PAYLOAD, ApproveAnswer
 from jess.commands.effects.approving import KIND, asked_of
+from jess.commands.effects.your_words import no_because
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
 
@@ -32,6 +33,6 @@ async def instruction_in(session: AsyncSession, card: Decision) -> UUID | None:
         await touch(session, chat_id, title=title[:_TITLE_LENGTH], tainted=asked.tainted)
     chat = await lock_chat(session, chat_id)
     await close_lost(session, chat_id)
-    await add_message(session, chat_id, f'No to "{title}". {answer.reason}')
+    await add_message(session, chat_id, no_because(title, answer.reason))
     await touch(session, chat_id)
     return None if await turn_at_work(session, chat.id) else await open_turn(session, chat)

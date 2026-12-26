@@ -200,7 +200,8 @@ def _shared(found: Found, name: str) -> dict[str, Any]:
 
 def _existing(found: Found, part: Part | None) -> dict[str, Any]:
     part = part if found.yours.series_id else None
-    return _shared(found, found.yours.title) | {"event_id": found.id_of(part), "part": part}
+    event = {"event_id": found.id_of(part), "part": part, "named_by_you": not found.yours.untrusted}
+    return _shared(found, found.yours.title) | event
 
 
 async def _times(call: Call, found: Found, to: Times, part: Part | None) -> tuple[EventTime, EventTime]:

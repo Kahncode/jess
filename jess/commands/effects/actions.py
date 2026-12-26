@@ -71,14 +71,24 @@ class TargetState(_Data):
     recipients: tuple[Recipient, ...] = ()
 
 
+class YourEvent(_Data):
+    """An event of yours an effect changes: whoever it reaches has it already. By the provider's ids."""
+
+    calendar_id: str
+    event_id: str
+    # As you named it, before the change; None: someone else may have
+    title: str | None
+
+
 class Declared(_Data):
     connection: Connection
     space_id: UUID
     # What it acts on, or what it makes, by a name that stays when the same is worded again: a no is about it
     target: Target
     recipients: tuple[Recipient, ...] = ()
-    # Free text a run wrote that goes with it: what the confidentiality check reads (#229)
+    # Free text a run wrote that goes with it: the confidentiality check asks what that run had read
     text: str | None = None
+    changes: YourEvent | None = None
     # Also when code can't name whom, as for a public link
     reaches_others: bool
     undoable: bool
@@ -143,6 +153,14 @@ class Effect(BaseModel, ABC):
     @abstractmethod
     def facts(self, target: TargetState | None) -> list[Fact]:
         """What its card says, from the action itself: the real values, every recipient included."""
+
+    @abstractmethod
+    def for_checker(self, target: TargetState | None) -> list[Fact]:
+        """
+        The same for the safety checker, which has the action, the space and the recipients already.
+
+        Exact values alone. Never words of a run or of someone else: say that there are some.
+        """
 
     yes_label: ClassVar[str]
     no_label: ClassVar[str]

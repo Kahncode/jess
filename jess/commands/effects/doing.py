@@ -17,9 +17,10 @@ from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.views import DecisionView, database_now
 from jess.commands.effects.actions import Doing, Effect, EffectFailedError, TargetState
 from jess.commands.effects.approving import ApproveEffect, ask, asked_of
-from jess.commands.effects.deciding import Wanted, rules_of
+from jess.commands.effects.checker import look
+from jess.commands.effects.deciding import Wanted, rules_of, warnings_of
 from jess.commands.effects.journal import EndEffect, NotWaitingError, StartEffect, read_effect
-from jess.commands.effects.requesting import RequestEffect
+from jess.commands.effects.requesting import Requested, RequestEffect
 from jess.commands.effects.uncertain import ask_what_happened
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.secrets.calling import Sent
@@ -54,8 +55,10 @@ async def act(work: Work, client: SecretsClient, effect: Effect) -> Acted:
     user_id = _user(work)
     target = await effect.read_target(Doing(work, client, user_id, ""))
     effect = effect.for_target(target)
-    async with work.transaction() as session:
-        asked = (await execute(session, RequestEffect.of(effect, target), actor=Actor.JESS)).value
+    asked = await _request(work, RequestEffect.of(effect, target))
+    if asked.question is not None:
+        opinion = await look(work, client, asked.question)
+        asked = await _request(work, RequestEffect.of(effect, target, opinion))
     if asked.already is not None:
         return Acted(asked.already, effect.title())
     if asked.effect_id is None or asked.claim is None:
@@ -63,6 +66,11 @@ async def act(work: Work, client: SecretsClient, effect: Effect) -> Acted:
     doing = Doing(work, client, user_id, str(asked.effect_id), asked.claim.version)
     state, problem = await _make(effect, doing, asked.effect_id, asked.claim, None)
     return Acted(state, effect.title(), problem)
+
+
+async def _request(work: Work, request: RequestEffect) -> Requested:
+    async with work.transaction() as session:
+        return (await execute(session, request, actor=Actor.JESS)).value
 
 
 async def _make(
@@ -176,7 +184,9 @@ class AskAgain(Command[DecisionView | None]):
         await EndEffect(effect_id=row.id, state="asked_again", problem=_WHY).apply(session)
         asked = await asked_of(session, row.decision_id)
         wanted = Wanted.by(asked.wanted().asker, asked.effect.build().for_target(self.target), self.target)
-        raised = await ask(session, wanted, warning=asked.warning, changed=_changed(asked, self.target))
+        # Also of what it reaches only now, as an event that has guests since
+        warnings, changed = await warnings_of(session, wanted), _changed(asked, self.target)
+        raised = await ask(session, wanted, warnings=warnings, doubt=asked.doubt, changed=changed)
         return Done(f"Not done, I ask again: {row.title}", raised.value, space_id=row.space_id)
 
     @classmethod

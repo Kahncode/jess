@@ -28,7 +28,7 @@ async def test_it_is_answered_in_the_chat_that_asked_or_a_new_one(
     async with chat_desk(settings, database, user_id, tmp_path) as desk:
         desk.outside.answers = [*([says("Hello")] if asked_in_a_chat else []), says("Friday then")]
         chat = await desk.talk("Hello") if asked_in_a_chat else None
-        effects = await effect_desk(desk.work, things)
+        effects = await effect_desk(desk.work, things, with_model=False)
         async with effects.run(tainted=True) as held:
             async with desk.work.transaction() as session:
                 chat_id = chat["id"] if chat else None

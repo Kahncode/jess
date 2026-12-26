@@ -36,6 +36,9 @@ class ExampleEffect(Effect):
     def facts(self, target: TargetState | None) -> list[Fact]:  # noqa: ARG002
         return [Fact(label="At", value=self.at)]
 
+    def for_checker(self, target: TargetState | None) -> list[Fact]:
+        return self.facts(target)
+
     async def perform(self, doing: Doing) -> None: ...
 
 

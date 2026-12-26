@@ -4,7 +4,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
+from uuid import UUID, uuid7
 
 import httpx2
 from sqlalchemy import select
@@ -16,12 +18,17 @@ from jess.commands.runs.leases import HeldRun, finish
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.calendar_write_models import CalendarWrite
+from jess.db.database import Database
+from jess.jobs import Work
+from jess.settings import JessSettings
 from jess.tools.executor import Answered, call_tool
+from shared.sign_in_contract import Provider, connection_name
 from tests.agent_run import Trigger
 from tests.calendar_copy import NOW
-from tests.calendar_desk import Desk
-from tests.effect_desk import EffectDesk
+from tests.calendar_desk import Desk, calendar_desk
+from tests.effect_desk import EffectDesk, Things
 from tests.fake_calendar import ME, event
+from tests.fake_openrouter import FakeOpenRouter
 
 SERIES = {"recurringEventId": "dentist", "iCalUID": "dentist@google.com"}
 
@@ -67,9 +74,9 @@ class Yours:
             return await call_tool(held, tool, given)
 
     @asynccontextmanager
-    async def turn(self, trigger: Trigger = "chat") -> AsyncIterator[HeldRun]:
+    async def turn(self, trigger: Trigger = "chat", said: str = "Move it") -> AsyncIterator[HeldRun]:
         """A run of its own, finished after: a chat's answers a message you wrote now."""
-        async with self.effects.run(trigger) as held:
+        async with self.effects.run(trigger, said=said) as held:
             yield held
             await finish(held, Outcome(result=RunResult.SILENT, output="Done"))
 
@@ -87,6 +94,10 @@ class Yours:
         async with self.effects.work.transaction() as session:
             await execute(session, said, actor=Actor.YOU)
 
+    async def allow(self, action: str, recipient: str | None = None) -> None:
+        connection = connection_name(Provider.GOOGLE, self.desk.copy.account)
+        await self.effects.allow(recipient, action=action, connection=connection)
+
     async def facts(self) -> list[tuple[str, str]]:
         """Of the only open card."""
         (card,) = await self.effects.open_cards()
@@ -96,3 +107,14 @@ class Yours:
         *_, noted = await self.desk.rows(CalendarWrite)
         undone = await self.desk.undo(noted.change_set_id)
         assert undone.status_code == 200, undone.text
+
+
+@asynccontextmanager
+async def own_events_desk(
+    settings: JessSettings, database: Database, user_id: UUID, folder: Path
+) -> AsyncIterator[Yours]:
+    """With no model: the safety checker, asked, gives no answer."""
+    async with calendar_desk(settings, database, user_id, folder, tells_guests=True) as desk:
+        jess = desk.copy.jess
+        effects = EffectDesk(Work(database, user_id), jess.secrets, Things(), FakeOpenRouter(), jess.space, uuid7())
+        yield Yours(desk, effects)
