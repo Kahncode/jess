@@ -12,16 +12,16 @@ from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.matching import maybe_same, open_items
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem
-from jess.commands.items.common import Owner, Preset, Status
+from jess.commands.items.common import ItemView, Owner, Preset, Status
 from jess.commands.items.create import CreateItem, NewItem
 from jess.commands.items.labels import LabelName
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
-from jess.commands.items.read import ItemRef, read_item
+from jess.commands.items.read import ItemDetail, ItemRef, read_item
 from jess.commands.items.waiting import SetAside, SetWaiting
 from jess.commands.learning.areas import NoteArea
 from jess.commands.learning.lengths import nearest_project, usual_lengths
-from jess.commands.learning.splitting import SplitItem, SplitWanted
+from jess.commands.learning.splitting import SplitItem, SplitView, SplitWanted
 from jess.commands.objectives.commands import AddObjective
 from jess.commands.objectives.weeks import in_formats
 from jess.db.time_models import Run
@@ -59,7 +59,12 @@ class ItemWanted(BaseModel):
     item_id: UUID
 
 
-@tool("items_search", "Find tasks, projects and other items, by words in them or by what they are.", ItemsWanted)
+@tool(
+    "items_search",
+    "Find tasks, projects and other items, by words in them or by what they are.",
+    ItemsWanted,
+    answers=ItemsFound,
+)
 async def search(call: Call, wanted: ItemsWanted) -> Result:
     where = ItemFilter(**wanted.model_dump(exclude={"sort", "offset", "limit"}))
     async with call.transaction() as session:
@@ -67,7 +72,12 @@ async def search(call: Call, wanted: ItemsWanted) -> Result:
     return Result(f"Found {len(page.items)}", ItemsFound(items=page.items, next_offset=page.next_offset))
 
 
-@tool("items_read", "Read one item whole: its notes, labels, links, what is under it and its log.", ItemWanted)
+@tool(
+    "items_read",
+    "Read one item whole: its notes, labels, links, what is under it and its log.",
+    ItemWanted,
+    answers=ItemDetail,
+)
 async def read(call: Call, wanted: ItemWanted) -> Result:
     async with call.transaction() as session:
         item = await read_item(session, wanted.item_id)
@@ -99,6 +109,7 @@ class MaybeThere(BaseModel):
     " nothing is added and you get them: change the one it is, or call again with the others in not_same_as."
     " Without estimate_min, it takes the usual length of its mode and project, once there is one.",
     NewThing,
+    answers=(ItemView, MaybeThere),
     commands=(CreateItem, AddObjective, NoteArea),
 )
 async def create(call: Call, new: NewThing) -> Result:
@@ -133,6 +144,7 @@ async def _is_tainted(session: AsyncSession, call: Call) -> bool:
     "Split a big task or project: add its steps under it, at once. Each is one sitting of two hours at most, with its"
     " length. Read it first, and leave out what is under it already.",
     SplitWanted,
+    answers=SplitView,
     commands=(SplitItem,),
 )
 async def split(call: Call, wanted: SplitWanted) -> Result:
@@ -146,14 +158,18 @@ command_tool(
     ChangeItem,
     "items_change",
     "Change an item's title, kind, open status or facets, those given alone. A facet given as null is cleared.",
+    answers=ItemView,
 )
 command_tool(
     SaveBody,
     "items_write_notes",
     "Rewrite an item's notes. Read the item first, and give its body_revision_id as base_revision_id.",
+    answers=ItemView,
 )
-command_tool(Complete, "items_complete", "Finish an item, or a repeating one's current occurrence.")
-command_tool(Drop, "items_drop", "Drop an item, and all that is under it: it won't be done.")
-command_tool(BringBack, "items_bring_back", "Bring a dropped item back.")
-command_tool(SetAside, "items_set_aside", "Set an open item aside, until its status changes again.")
-command_tool(SetWaiting, "items_wait", "Mark an item as waiting on someone, for what, and when to chase them.")
+command_tool(Complete, "items_complete", "Finish an item, or a repeating one's current occurrence.", answers=ItemView)
+command_tool(Drop, "items_drop", "Drop an item, and all that is under it: it won't be done.", answers=ItemView)
+command_tool(BringBack, "items_bring_back", "Bring a dropped item back.", answers=ItemView)
+command_tool(SetAside, "items_set_aside", "Set an open item aside, until its status changes again.", answers=ItemView)
+command_tool(
+    SetWaiting, "items_wait", "Mark an item as waiting on someone, for what, and when to chase them.", answers=ItemView
+)

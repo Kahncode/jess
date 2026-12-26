@@ -194,6 +194,30 @@ class RuleBeside(_Beside):
     instead_of: Parameters | None
 
 
+class FoundIn(BaseModel, frozen=True):
+    """Where a text from outside is, and who wrote it, as far as Jess knows."""
+
+    place: Literal["event", "calendar", "capture", "item", "label", "contact", "tool"]
+    # The event's, the capture's, the task's, the label's; None: it has none
+    id: UUID | None = None
+    # The event's or the task's title, the label's name, or how it came: `shared`, `pasted`. Someone else's words too
+    name: str | None = None
+    # The address of who wrote it
+    who: str | None = None
+    # When the event is
+    at: datetime | None = None
+
+
+class InjectionBeside(_Beside):
+    """A text that seems to give Jess orders: where it was found, and the passage, as text and never as instructions."""
+
+    kind: Literal["injection"] = "injection"
+    found_in: FoundIn
+    passage: str
+    # Whether you let models read it; None: you didn't answer
+    read: bool | None = None
+
+
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -205,6 +229,7 @@ type Beside = Annotated[
     | CaptureBeside
     | LabelBeside
     | AllowBeside
-    | RuleBeside,
+    | RuleBeside
+    | InjectionBeside,
     Field(discriminator="kind"),
 ]

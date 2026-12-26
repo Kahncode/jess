@@ -1,0 +1,151 @@
+"""
+Whose words each part of an answer holds (tech §1.3): declared here, for every type a tool answers with.
+
+A type that isn't declared, and the whole answer of a tool that doesn't say what it answers, is someone else's words:
+marked, checked, and tainting whoever reads it. In a declared type, each text counts as words but those in `codes`.
+"""
+
+import types
+from dataclasses import dataclass
+from enum import Enum, StrEnum
+from functools import cache
+from typing import Annotated, Any, Literal, TypeAliasType, Union, get_args, get_origin
+from uuid import UUID
+
+from pydantic import BaseModel
+
+from jess.commands.calendars.syncing import UnreadCalendar
+from jess.commands.calendars.views import BlockView, CalendarEventView, CalendarHealth
+from jess.commands.calendars.writes import LeftEvent
+from jess.commands.items.common import ItemView
+from jess.commands.items.labels import LabelListed, LabelView
+from jess.commands.items.lists import ItemSummary, OpenWait
+from jess.commands.items.log import EventView
+from jess.commands.items.read import ItemDetail, ItemRef, WaitView
+from jess.commands.places.views import PlaceView
+from jess.commands.planning.days import DayWindow
+from jess.commands.planning.result import (
+    ChangedInGoogle,
+    DidNotFit,
+    PinnedOnSomething,
+    PlannedBlock,
+    Refusal,
+    RemovedBlock,
+)
+from jess.commands.scheduling.scope import ScopeView
+from jess.commands.series.views import SeriesView
+from jess.commands.settings import SettingsView
+from jess.commands.spaces import SpaceListed
+
+
+class Whose(StrEnum):
+    # Yours, or words code wrote
+    YOURS = "yours"
+    # The item's it names in `id` or `item_id`: outside once anyone else may have written in it
+    ITEM = "item"
+    # Its own name, a label's: outside once a tainted run wrote it
+    LABEL = "label"
+    # Its own `untrusted` says so
+    ROW = "row"
+    # Those of what it is part of
+    PART = "part"
+    # Always someone else's, or nobody can tell
+    OUTSIDE = "outside"
+
+
+@dataclass(frozen=True)
+class Declared:
+    whose: Whose
+    # Its texts that are no words: a state, an address of a page
+    codes: frozenset[str] = frozenset()
+
+
+_ITEM, _YOURS = Declared(Whose.ITEM), Declared(Whose.YOURS)
+_FACETS = Declared(Whose.ITEM, frozenset({"state"}))
+
+
+class Quoted(BaseModel):
+    """What a refusal says that quotes an item."""
+
+    item_id: UUID
+    said: dict[str, Any]
+
+
+DECLARED: dict[type[BaseModel], Declared] = {
+    ItemView: _FACETS,
+    ItemDetail: _FACETS,
+    ItemSummary: _FACETS,
+    ItemRef: _ITEM,
+    Quoted: _ITEM,
+    WaitView: Declared(Whose.PART),
+    OpenWait: Declared(Whose.PART),
+    EventView: Declared(Whose.PART),
+    BlockView: _ITEM,
+    PlannedBlock: _ITEM,
+    RemovedBlock: _ITEM,
+    ChangedInGoogle: _ITEM,
+    DidNotFit: _ITEM,
+    PinnedOnSomething: _ITEM,
+    SeriesView: _YOURS,
+    CalendarEventView: Declared(Whose.ROW, frozenset({"link"})),
+    PlaceView: Declared(Whose.ROW),
+    # The name of a calendar shared with you is its owner's
+    CalendarHealth: Declared(Whose.ROW, frozenset({"color"})),
+    UnreadCalendar: Declared(Whose.OUTSIDE),
+    LeftEvent: Declared(Whose.OUTSIDE, frozenset({"calendar_id", "event_id", "was"})),
+    Refusal: _YOURS,
+    LabelView: Declared(Whose.LABEL),
+    LabelListed: Declared(Whose.LABEL),
+    SpaceListed: _YOURS,
+    DayWindow: _YOURS,
+    ScopeView: _ITEM,
+    SettingsView: _YOURS,
+}
+
+
+def declare(kind: type[BaseModel], whose: Whose, *codes: str) -> None:
+    """For a type a tool defines for its own answer."""
+    DECLARED[kind] = Declared(whose, frozenset(codes))
+
+
+def _parts(annotation: Any) -> tuple[Any, ...]:  # noqa: ANN401 - any annotation
+    """What it is made of; itself alone when it is of nothing else."""
+    if isinstance(annotation, TypeAliasType):
+        return _parts(annotation.__value__)
+    origin = get_origin(annotation)
+    if origin is Literal:
+        return ()
+    if isinstance(origin, TypeAliasType):
+        return _parts(origin.__value__)
+    if origin is Annotated:
+        return _parts(get_args(annotation)[0])
+    if origin in {Union, types.UnionType} or origin is not None:
+        return tuple(part for each in get_args(annotation) for part in _parts(each))
+    return (annotation,)
+
+
+def _is_text(part: Any) -> bool:  # noqa: ANN401 - as above
+    return part in {Any, object} or (isinstance(part, type) and issubclass(part, str) and not issubclass(part, Enum))
+
+
+@cache
+def words_of(kind: type[BaseModel]) -> frozenset[str]:
+    """The fields that may hold words."""
+    codes = DECLARED[kind].codes if kind in DECLARED else frozenset()
+    fields = kind.model_fields.items()
+    texts = {name for name, each in fields if any(_is_text(part) for part in _parts(each.annotation))}
+    return frozenset(texts - codes)
+
+
+def undeclared(answer: type[BaseModel]) -> set[type[BaseModel]]:
+    """The types with words an answer can hold that nothing here says whose they are."""
+    seen: set[type[BaseModel]] = set()
+    left = [answer]
+    while left:
+        kind = left.pop()
+        if kind in seen:
+            continue
+        seen.add(kind)
+        parts = [part for each in kind.model_fields.values() for part in _parts(each.annotation)]
+        left += [part for part in parts if isinstance(part, type) and issubclass(part, BaseModel)]
+    return {kind for kind in seen if kind not in DECLARED and words_of(kind)}

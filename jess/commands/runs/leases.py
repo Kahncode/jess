@@ -15,7 +15,7 @@ import contextlib
 import uuid
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
@@ -33,6 +33,7 @@ from jess.db.fencing import Fence, RunStoppedError
 from jess.db.time_models import OUTPUT_LENGTH, Run
 from jess.db.user import require_user
 from jess.jobs import Work
+from jess.outside.markers import new_mark
 from shared.core.logging import get_logger
 from shared.forward_contract import RunLease
 
@@ -115,6 +116,11 @@ class HeldRun:
     chat_id: UUID | None = None
     # Of a run that goes on from your answer
     state: dict[str, Any] | None = None
+    # The id of the marks around someone else's words in what its models read (`jess.outside`)
+    mark: str = field(default_factory=new_mark)
+    # Its checks of such words take turns, and whether some couldn't be checked, so weren't read
+    checking: asyncio.Lock = field(default_factory=asyncio.Lock)
+    unchecked: bool = False
 
     def work(self, commands: frozenset[str] = frozenset()) -> Work:
         """Its transactions, for these commands alone: none unless they are named."""

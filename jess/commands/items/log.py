@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.items.common import Status, get_item, quoted
 from jess.commands.layer import Actor, Executed, record_entry
+from jess.db.fencing import fence_of
 from jess.db.models import ItemEvent
 
 EntryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)]
@@ -53,5 +54,7 @@ async def write_to_log(
         session, actor=actor, summary=f"{_WORDS[kind]} {quoted(item.title)}", space_id=item.space_id
     )
     values = {"user_id": item.user_id, "item_id": item.id, "kind": kind, "actor": actor, "change_set_id": change_set_id}
+    fence = fence_of(session)
+    values |= {"run_id": fence.run_id if fence else None}
     event = (await session.execute(insert(ItemEvent).values(**values, text=text).returning(ItemEvent))).scalar_one()
     return Executed(change_set_id, EventView.model_validate(event, from_attributes=True))

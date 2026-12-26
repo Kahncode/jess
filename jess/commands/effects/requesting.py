@@ -33,8 +33,9 @@ class DeclinedError(CommandError):
 
     code = "declined"
 
-    def __init__(self, title: str) -> None:
-        super().__init__(f"The user declined this: {title}. Go on without it, and don't propose it again")
+    def __init__(self) -> None:
+        # Without its title, which may quote someone else: the run knows what it asked for
+        super().__init__("The user declined this. Go on without it, and don't propose it again")
 
 
 class Requested(BaseModel):
@@ -71,7 +72,7 @@ class RequestEffect(Command[Requested]):
         declined = await is_declined(session, wanted)
         verdict = decide(claim, declared.connection, list(rules.values()), declined=declined)
         if verdict.does == "refuse":
-            raise DeclinedError(title)
+            raise DeclinedError
         warnings, doubt, reasons = await warnings_of(session, wanted), None, ()
         # Last, and only for what would begin: whatever it says, a card stays a card
         if verdict.does == "act" and not warnings and claim.reaches_others:

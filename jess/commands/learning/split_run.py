@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.assistant import assistant_name
 from jess.commands.agreement.texts import how_to_work
 from jess.commands.costs.ledger import Purpose
+from jess.commands.injection.origins import outside_items, title_is_outside
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.layer import Actor, CommandError, NotFoundError, execute
 from jess.commands.learning.lengths import UsualLengths, nearest_project, usual_lengths
@@ -47,7 +48,10 @@ class _Asked:
     item: Item
     project_id: UUID | None
     usual: UsualLengths
-    told: str
+    # Its words, and those beside it, may be someone else's
+    outside: bool
+    under: dict[UUID, str]
+    language: str | None
     assistant: str
     # How to work with you, for its prompt
     working: str
@@ -93,11 +97,20 @@ async def split(held: HeldRun) -> Outcome:
         async with held.work(frozenset({SplitItem.command})).transaction() as session:
             if not asked_for and await _has_steps(session, asked.item.id):
                 return Outcome(result=RunResult.SILENT, output="It has tasks already")
-            command = SplitItem(item_id=asked.item.id, steps=steps, tainted=asked.item.tainted)
+            command = SplitItem(item_id=asked.item.id, steps=steps, tainted=asked.outside)
             done = await execute(session, command, actor=Actor.JESS)
         return Outcome(result=RunResult.DELIVER, output=done.summary or "")
     except CommandError as error:
         return Outcome(result=RunResult.FAILED, output=str(error))
+
+
+class NotReadError(CommandError):
+    code = "not_read"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This task's words came from outside, and I couldn't check them, or they seem to give me orders"
+        )
 
 
 async def _ask(session: AsyncSession, held: HeldRun) -> _Asked:
@@ -107,25 +120,40 @@ async def _ask(session: AsyncSession, held: HeldRun) -> _Asked:
     item, usual = await to_split(session, held.item_id), await usual_lengths(session)
     # Someone else's words would come beside yours: those stay out
     under = select(Item.id, Item.title).where(Item.parent_id == item.id, Item.status.in_(OPEN_STATUSES))
-    if not item.tainted:
-        under = under.where(Item.tainted.is_(False))
-    there = (await session.execute(under.order_by(Item.id))).all()
-    await record_sources(
-        session, held.id, Loaded(items={item.id, *(each.id for each in there)}, untrusted=item.tainted)
-    )
+    outside = bool(await outside_items(session, (), {item.id}))
+    if not outside:
+        under = under.where(~title_is_outside())
+    there = {row.id: row.title for row in (await session.execute(under.order_by(Item.id))).all()}
+    await record_sources(session, held.id, Loaded(items={item.id, *there}, whole={item.id}, untrusted=outside))
     language, project_id = (await read_settings(session)).locale, await nearest_project(session, item.id)
-    told = [
-        f"The task: {item.title}",
-        f"Its notes:\n{item.body}" if item.body else "",
-        f"Due on {item.due.isoformat()}." if item.due else "",
-        "Already under it:\n" + "\n".join(f"- {each.title}" for each in there) if there else "",
-        _lengths_told(usual, project_id),
-        f"The user's language: {language}." if language else "",
-    ]
     name = await assistant_name(session, get_settings().data.root)
-    text = "\n\n".join(each for each in told if each)
     working = await how_to_work(session, item.space_id)
-    return _Asked(await require_user(session), item, project_id, usual, text, name, working)
+    return _Asked(await require_user(session), item, project_id, usual, outside, there, language, name, working)
+
+
+async def _told(held: HeldRun, asked: _Asked) -> str:
+    """What the model reads, someone else's words checked and marked. Refused when those of the task are held back."""
+    from jess.commands.injection.checked import Verdict  # noqa: PLC0415 - as below
+    from jess.outside.gate import Gate  # noqa: PLC0415
+    from jess.outside.walking import found_in  # noqa: PLC0415
+
+    item, title, body, under = asked.item, asked.item.title, asked.item.body, asked.under
+    if asked.outside:
+        gate, thing = Gate(held), found_in(item.id, item.title)
+        verdict = (await gate.verdicts({thing: [each for each in (title, body) if each.strip()]}))[thing]
+        if verdict is not Verdict.CLEAR:
+            raise NotReadError
+        title, body = gate.say(title, verdict), gate.say(body, verdict) if body.strip() else ""
+        under = await gate.titles(under)
+    told = [
+        f"The task: {title}",
+        f"Its notes:\n{body}" if body else "",
+        f"Due on {item.due.isoformat()}." if item.due else "",
+        "Already under it:\n" + "\n".join(f"- {each}" for each in under.values()) if under else "",
+        _lengths_told(asked.usual, asked.project_id),
+        f"The user's language: {asked.language}." if asked.language else "",
+    ]
+    return "\n\n".join(each for each in told if each)
 
 
 def _lengths_told(usual: UsualLengths, project_id: UUID | None) -> str:
@@ -150,7 +178,7 @@ async def _steps(held: HeldRun, asked: _Asked, *, asked_for: bool) -> tuple[Step
     model = await ModelCalls(held.record.database, held.client).model(asked.user, purpose)
     parts = ("split",) if asked_for else ("split", "split-maybe")
     instructions = "\n\n".join([*(prompt(each, asked.assistant) for each in parts), *filter(None, [asked.working])])
-    answer = await structured(model, instructions, asked.told, _Split, wrong)
+    answer = await structured(model, instructions, await _told(held, asked), _Split, wrong)
     # What such work took before says more than the model does
     return tuple(
         step.model_copy(update={"estimate_min": asked.usual.of(step.mode, asked.project_id) or step.estimate_min})

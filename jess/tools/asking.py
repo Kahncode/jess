@@ -43,14 +43,14 @@ def _asked(card: DecisionView | None) -> Result:
     return Result(said, Asked(decision_id=raised), raised)
 
 
-@tool("settings_read", "Read the user's settings.", NoArguments)
+@tool("settings_read", "Read the user's settings.", NoArguments, answers=SettingsView)
 async def read_the_settings(call: Call, _: NoArguments) -> Result:
     async with call.transaction() as session:
         found: SettingsView = await read_settings(session)
     return Result("Read the settings", found)
 
 
-@tool("rules_read", "Read the scheduling rules, with their ids.", NoArguments)
+@tool("rules_read", "Read the scheduling rules, with their ids.", NoArguments, answers=Rules)
 async def read_rules(call: Call, _: NoArguments) -> Result:
     async with call.transaction() as session:
         rules = await list_rules(session)
@@ -62,6 +62,7 @@ async def read_rules(call: Call, _: NoArguments) -> Result:
     "Ask the user, with a card, to change settings. Nothing changes until they tap yes.",
     SettingsWanted,
     given_to=NOT_SUB_RUNS,
+    answers=Asked,
     commands=(RaiseApproval,),
 )
 async def settings(call: Call, wanted: SettingsWanted) -> Result:
@@ -74,6 +75,7 @@ async def settings(call: Call, wanted: SettingsWanted) -> Result:
     "Ask the user, with a card, to add a scheduling rule. Nothing changes until they tap yes.",
     NewRule,
     given_to=NOT_SUB_RUNS,
+    answers=Asked,
     commands=(RaiseApproval,),
 )
 async def add_rule(call: Call, new: NewRule) -> Result:
@@ -86,6 +88,7 @@ async def add_rule(call: Call, new: NewRule) -> Result:
     "Ask the user, with a card, to change a scheduling rule. Nothing changes until they tap yes.",
     RuleChange,
     given_to=NOT_SUB_RUNS,
+    answers=Asked,
     commands=(RaiseApproval,),
 )
 async def change_rule(call: Call, change: RuleChange) -> Result:
@@ -98,6 +101,7 @@ async def change_rule(call: Call, change: RuleChange) -> Result:
     "Ask the user, with a card, to remove a scheduling rule. Nothing changes until they tap yes.",
     RuleToRemove,
     given_to=NOT_SUB_RUNS,
+    answers=Asked,
     commands=(RaiseApproval,),
 )
 async def remove_rule(call: Call, rule: RuleToRemove) -> Result:

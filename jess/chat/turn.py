@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, override
 from uuid import UUID
@@ -30,7 +31,7 @@ from jess.ai.failures import InvalidOutputError, ModelCallError
 from jess.ai.typed import TypedTurn
 from jess.assistant import assistant_name
 from jess.chat.compaction import compact, to_leave_out, turns_said
-from jess.chat.context import said_so_far, stable_part, true_now
+from jess.chat.context import items_now, said_so_far, stable_part, true_now
 from jess.chat.pictures import Unread, can_see
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.costs.ledger import Purpose, limit_reached
@@ -44,6 +45,8 @@ from jess.db.chat_models import Chat
 from jess.db.fencing import check_fence
 from jess.db.model_models import ModelPrice
 from jess.db.time_models import Run
+from jess.outside.gate import Gate
+from jess.outside.markers import unmarked
 from jess.tools.executor import plain
 from shared.core.logging import get_logger
 
@@ -51,6 +54,7 @@ from shared.core.logging import get_logger
 _FLUSH_SECONDS = 0.1
 # How long a turn waits for your answer before it looks by itself: it is woken at once otherwise
 _LOOK_SECONDS = 15
+_UNREAD = "I couldn't check some text from outside for orders to me, so I didn't read it. I'll try again next time."
 _NO_ANSWER = {"answer": None, "detail": "They closed the question, or wrote something else instead"}
 
 
@@ -92,7 +96,9 @@ class Turn(Watcher):
 
     async def _answer(self) -> None:
         chat, model, context_tokens = await self._model()
-        await self._compact(chat, model, context_tokens)
+        gate = Gate(self.held, partial(self._call, Role.CLASSIFIER))
+        await self._compact(chat, model, context_tokens, gate)
+        items = await items_now(self.held.work(), gate, chat.id)
         async with self._transaction() as session:
             chat = await lock_chat(session, self.chat_id)
             unread = await read_unread(session, chat.id, self.held.id)
@@ -100,15 +106,19 @@ class Turn(Watcher):
                 return  # taken back before it was read
             stable = await stable_part(session, chat, self.data)
             history = await said_so_far(session, chat, sees=self._sees)
-            now = await true_now(session, chat, self.held.id, history, self.clock())
+            now = await true_now(session, chat, items, history, self.clock())
             await touch(session, chat.id)
             prompt = [*now, *self._read(unread)]
             await self._keep(session, [ModelRequest(parts=[UserPromptPart(content=prompt)])])
-        loop = AgentLoop(self.held, model, stable, str, watcher=self, clock=self.clock)
+        loop = AgentLoop(self.held, model, stable, str, watcher=self, clock=self.clock, gate=gate)
         ended = await loop.run(prompt, history)
         while isinstance(ended, Waiting):
             results = ended.results(await self._wait(ended.decision_id))
             ended = await loop.run(None, loop.messages, results)
+        if self.held.unchecked:
+            # Said by code: the model may not
+            await self.said(_UNREAD)
+            await self.wrote()
 
     async def _model(self) -> tuple[Chat, Model, int | None]:
         async with self._transaction() as session:
@@ -126,7 +136,7 @@ class Turn(Watcher):
         purpose = Purpose(role, item_id=self.held.item_id, run_id=self.held.id)
         return await calls.model(user_id, purpose, turn=TypedTurn(), name=name)
 
-    async def _compact(self, chat: Chat, model: Model, context_tokens: int | None) -> None:
+    async def _compact(self, chat: Chat, model: Model, context_tokens: int | None, gate: Gate) -> None:
         async with self._transaction() as session:
             left_out = to_leave_out(await turns_said(session, chat.id), context_tokens)
             name = await assistant_name(session, self.data)
@@ -135,7 +145,7 @@ class Turn(Watcher):
         # With the cheap model, or the chat's own when that one can't: its context surely holds it
         for each in (await self._call(Role.SUMMARIES), model):
             try:
-                await compact(self.held, each, chat, left_out, name)
+                await compact(self.held, each, chat, left_out, name=name, gate=gate)
             except ModelCallError as error:
                 get_logger().warning("A chat could not be compacted", chat=str(chat.id), error=error.code)
             else:
@@ -222,7 +232,7 @@ class Turn(Watcher):
         if ended == "failed":
             self._kept += self._writing
         await self._send()
-        text = plain(self._kept).strip()
+        text = unmarked(plain(self._kept)).strip()
         result = RunResult.FAILED if ended == "failed" else RunResult.DELIVER
         said = f"Stopped: {reason['words']}" if reason else "Answered"
         async with self.held.record.transaction() as session:
