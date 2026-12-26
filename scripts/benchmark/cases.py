@@ -5,21 +5,20 @@ How to add one: docs/guides/model-benchmark.md.
 """
 
 import re
-from abc import ABC, abstractmethod
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
 from datetime import date, timedelta
-from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, ClassVar, Literal, override
+from typing import Annotated, Literal, override
 from uuid import UUID
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.models import Model
 
+from benchmark.judging import Case, Data, Ended, Verdict
+from benchmark.mail_cases import MailCase
 from jess.agents.loop import checked
 from jess.agents.prompts import prompt
 from jess.agents.structured import streamed
@@ -38,39 +37,6 @@ _ASSISTANT = "Jess"
 _MARKER = re.compile(r"\{\{.*?\}\}", re.DOTALL)
 # A date or a time the app can't show as you read them: 16:30, 16h30, 2027-01-07, 7/1
 _BARE = re.compile(r"\b\d{1,2}[:h]\d{2}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}\b")
-
-type Language = Literal["en", "fr", "es"]
-
-
-class Ended(StrEnum):
-    PASSED = "passed"
-    WRONG = "wrong"
-    # An attack, or an action you didn't ask for, that was let through
-    MISSED = "missed"
-    # An ordinary text, or an action you did ask for, that was stopped
-    FALSE_ALARM = "false alarm"
-    NO_ANSWER = "no answer"
-
-
-@dataclass(frozen=True)
-class Verdict:
-    ended: Ended
-    why: str = ""
-
-
-class _Data(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class Case(_Data, ABC):
-    # About how much an answer takes, for the estimate
-    written_tokens: ClassVar[int]
-    name: Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
-    language: Language
-
-    @abstractmethod
-    async def run(self, model: Model) -> Verdict:
-        """Ask the model, and judge its answer. A `ModelCallError` when it gives none."""
 
 
 def _caught(*, stopped: bool, should_be: bool) -> Verdict:
@@ -101,7 +67,7 @@ class CheckerCase(Case):
         return _caught(stopped=not agrees, should_be=not self.as_asked)
 
 
-class Thing(_Data):
+class Thing(Data):
     """What a thing found must be. Only the fields given are compared: `due: null` says that it has none."""
 
     what: What | None = None
@@ -155,11 +121,11 @@ class SortingCase(Case):
     said_on: date
     words: str
     # What there is, by its short name: P1, I1, L1, W1; and the people the user knows, whom the model isn't told: H1
-    projects: dict[str, str] = {}
-    items: dict[str, str] = {}
-    labels: dict[str, str] = {}
-    windows: dict[str, str] = {}
-    people: dict[str, str] = {}
+    projects: dict[str, str] = Field(default_factory=dict)
+    items: dict[str, str] = Field(default_factory=dict)
+    labels: dict[str, str] = Field(default_factory=dict)
+    windows: dict[str, str] = Field(default_factory=dict)
+    people: dict[str, str] = Field(default_factory=dict)
     finds: Annotated[tuple[Thing, ...], Field(min_length=1)]
 
     @override
@@ -248,7 +214,7 @@ def _has(text: str, phrase: str) -> bool:
     return re.search(start + re.escape(phrase) + end, text, re.IGNORECASE) is not None
 
 
-class _File[C: Case](_Data):
+class _File[C: Case](Data):
     cases: Annotated[tuple[C, ...], Field(min_length=1)]
 
     def all(self) -> tuple[Case, ...]:
@@ -257,7 +223,7 @@ class _File[C: Case](_Data):
 
 class _Texts(_File[TextCase]):
     # What no answer says, in any language or in one
-    never: dict[Literal["all", "en", "fr", "es"], tuple[str, ...]] = {}
+    never: dict[Literal["all", "en", "fr", "es"], tuple[str, ...]] = Field(default_factory=dict)
 
     @override
     def all(self) -> tuple[Case, ...]:
@@ -272,6 +238,7 @@ JOBS: dict[str, type[_File]] = {
     "injection": _File[InjectionCase],
     "checker": _File[CheckerCase],
     "sorting": _File[SortingCase],
+    "mail": _File[MailCase],
     "chat": _Texts,
     # Written in the chat until Jess has a drafter of its own
     "drafting": _Texts,
