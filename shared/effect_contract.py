@@ -13,6 +13,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BeforeValidator, StringConstraints
 
+from shared.calendar_contract import EventChange
 from shared.secrets_contract import Connection, Data
 
 # The `error` code of an effect nothing allows
@@ -70,6 +71,8 @@ class Grant(Data):
     digest: Digest
     target: Target
     version: str | None
+    # Of an event of yours: the one change it is for
+    event: EventChange | None = None
     expires_at: AwareDatetime
 
 
@@ -82,6 +85,8 @@ class Claim(Data):
     # The target's version it is for; None: it makes something new
     version: str | None
     digest: Digest
+    # What it changes of an event of yours, which `secrets` compares with the request
+    event: EventChange | None = None
     recipients: tuple[Address, ...] = ()
     reaches_others: bool
     undoable: bool

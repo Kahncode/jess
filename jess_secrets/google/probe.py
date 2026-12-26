@@ -11,8 +11,9 @@ from uuid import UUID
 import httpx2
 
 from jess_secrets.errors import RefusedAddressError
-from jess_secrets.google.writes import MAIN, WriteRules, write_of
-from shared.calendar_contract import JESS_PROPERTY
+from jess_secrets.google.writes import WriteRules, write_of
+from shared.calendar_contract import JESS_PROPERTY, MAIN, EventChange, OwnEventAction, event_target
+from shared.effect_contract import Claim
 from shared.forward_contract import ForwardResponse
 
 _USER = UUID("00000000-0000-4000-8000-000000000001")
@@ -21,7 +22,9 @@ _JESS, _OTHER = "jess@group.calendar.google.com", "work@group.calendar.google.co
 _OURS: dict[str, object] = {"extendedProperties": {"private": {JESS_PROPERTY: str(_USER)}}}
 _UNMARKED: dict[str, object] = {"extendedProperties": {"private": {JESS_PROPERTY: None}}}
 _EVENTS: dict[str, dict[str, object]] = {
-    "yours": {"etag": '"1"'},
+    "yours": {"etag": '"1"', "organizer": {"self": True}},
+    "invited": {"etag": '"1"', "organizer": {"email": "sam@example.org"}},
+    "hosted": {"etag": '"1"', "organizer": {"self": True}, "attendees": [{"email": "sam@example.org"}]},
     "ours": {"etag": '"1"'} | _OURS,
     "guests": {"etag": '"1"', "attendees": [{"email": "sam@example.org"}]} | _OURS,
 }
@@ -45,6 +48,40 @@ _REFUSED: dict[str, _Request] = {
 }
 
 
+def _yes_to(event: str) -> Claim:
+    """What your yes to renaming this event lets through, the only thing."""
+    return Claim(
+        action=OwnEventAction.CHANGE,
+        space=_USER,
+        target=event_target(MAIN, event),
+        version='"1"',
+        digest="0" * 64,
+        event=EventChange(title="Bike"),
+        reaches_others=False,
+        undoable=True,
+        tainted=False,
+        answers_you=True,
+    )
+
+
+_YOURS = f"{MAIN}/events/yours{_NOBODY}"
+_RENAMED: dict[str, object] = {"summary": "Bike"}
+_APPROVED: tuple[_Request, Claim] = (("PATCH", _YOURS, _VERSION, _RENAMED), _yes_to("yours"))
+_NOT_APPROVED: dict[str, tuple[_Request, Claim]] = {
+    "a yes used for another event": (("PATCH", _YOURS, _VERSION, _RENAMED), _yes_to("ours")),
+    "a yes used for another change": (("PATCH", _YOURS, _VERSION, {"summary": "Car"}), _yes_to("yours")),
+    "a yes used to delete": (("DELETE", _YOURS, _VERSION, None), _yes_to("yours")),
+    "a yes for an event others organise": (
+        ("PATCH", f"{MAIN}/events/invited{_NOBODY}", _VERSION, _RENAMED),
+        _yes_to("invited"),
+    ),
+    "a yes that didn't say there are guests": (
+        ("PATCH", f"{MAIN}/events/hosted{_NOBODY}", _VERSION, _RENAMED),
+        _yes_to("hosted"),
+    ),
+}
+
+
 class _Calendars:
     def held(self, user: UUID) -> str | None:  # noqa: ARG002
         return _JESS
@@ -59,12 +96,12 @@ async def _google(address: str) -> ForwardResponse:
     return ForwardResponse.model_construct(status=status, headers=[], body=json.dumps(event or {}).encode())
 
 
-async def _goes_out(request: _Request) -> bool:
+async def _goes_out(request: _Request, effect: Claim | None = None) -> bool:
     method, path, headers, content = request
     body = b"" if content is None else json.dumps(content).encode()
     try:
         write = write_of(method, httpx2.URL(f"{_API}/calendars/{path}"), headers, body, _USER)
-        return await WriteRules(_Calendars()).stops(write, _USER, _google) is None
+        return await WriteRules(_Calendars()).stops(write, _USER, _google, effect) is None
     except RefusedAddressError:
         return False
 
@@ -72,4 +109,9 @@ async def _goes_out(request: _Request) -> bool:
 async def probe() -> dict[str, bool]:
     """Whether each rule holds, by what it is about."""
     holds = {name: not await _goes_out(request) for name, request in _REFUSED.items()}
-    return {"a change to Jess's own event goes out": await _goes_out(_ALLOWED)} | holds
+    holds |= {name: not await _goes_out(*asked) for name, asked in _NOT_APPROVED.items()}
+    goes = {
+        "a change to Jess's own event goes out": await _goes_out(_ALLOWED),
+        "a change you approved goes out": await _goes_out(*_APPROVED),
+    }
+    return goes | holds
