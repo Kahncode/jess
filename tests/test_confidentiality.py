@@ -136,6 +136,21 @@ async def test_another_event_is_another_matter_and_the_dates_of_a_series_are_one
     assert await warning(yours) == f"The text uses the event **Northwind review**, and this goes to **{SAM}**."
 
 
+async def test_a_title_a_run_gave_puts_its_event_in_no_project(yours: Yours) -> None:
+    await note(yours, "Agenda", "Contoso")
+    rates = await note(yours, "Rates", "Northwind")
+    yours.put("review", 5, summary="Review")
+    await yours.call("event_change", {"event_id": await yours.id_of("review"), "title": "Northwind review"})
+    yours.desk.google.edit(ME, "review", **GUESTS)
+
+    async with yours.turn() as held:
+        await call_tool(held, "items_read", {"item_id": rates})
+        words = {"event_id": await yours.id_of("review"), "description": "Our rates are 900 a day"}
+        await call_tool(held, "event_change", words)
+
+    assert await warning(yours) == f"The text uses notes from **Northwind**, and this goes to **{SAM}**."
+
+
 async def test_moving_an_event_with_guests_carries_no_text_and_warns_of_nothing(yours: Yours) -> None:
     rates = await note(yours, "Rates", "Northwind")
 

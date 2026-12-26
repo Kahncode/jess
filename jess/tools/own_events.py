@@ -200,7 +200,7 @@ def _shared(found: Found, name: str) -> dict[str, Any]:
 
 def _existing(found: Found, part: Part | None) -> dict[str, Any]:
     part = part if found.yours.series_id else None
-    event = {"event_id": found.id_of(part), "part": part, "named_by_you": not found.yours.untrusted}
+    event = {"event_id": found.id_of(part), "part": part, "named_by_you": found.named_by_you}
     return _shared(found, found.yours.title) | event
 
 

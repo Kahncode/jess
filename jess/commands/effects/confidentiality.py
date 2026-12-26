@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.actions import Declared
 from jess.commands.effects.deciding import Wanted, register_check
-from jess.commands.effects.your_words import names, your_words
+from jess.commands.effects.your_words import names, titled_by_you, your_words
 from jess.commands.items.common import Preset, Status
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
@@ -112,7 +112,7 @@ async def _other_events(session: AsyncSession, events: Sequence[tuple[str, str]]
     changes = meant.declared.changes
     changed = (changes.calendar_id, changes.event_id) if changes else None
     known = await _known_events(session, [*events, changed] if changed else events)
-    series = {changed}
+    yours, series = await titled_by_you(session, known.values()), {changed}
     if changed in known:
         series.add((changed[0], known[changed].series_id or changed[1]))
     found = []
@@ -125,8 +125,8 @@ async def _other_events(session: AsyncSession, events: Sequence[tuple[str, str]]
         # The dates of a repeating event are one thing
         if row.series_id is not None and (event[0], row.series_id) in series:
             continue
-        # Someone else's title doesn't say what it is part of
-        projects = {} if row.untrusted else _named_in(row.title, meant.projects)
+        # A title someone else or a run wrote doesn't say what it is part of
+        projects = _named_in(row.title, meant.projects) if row.id in yours else {}
         if projects.keys() & meant.same.keys() or (not projects and names(meant.yours, row.title)):
             continue
         found.append(f"the event {_bold(row.title)}")

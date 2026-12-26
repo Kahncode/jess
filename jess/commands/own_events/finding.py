@@ -1,6 +1,6 @@
 """Which of your events a run means, by its id in the calendars' copy, and when a whole series moves to."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.calendars.writes import WritableCalendar
 from jess.commands.connections.views import vault_name
+from jess.commands.effects.your_words import titled_by_you
 from jess.commands.layer import CommandError, NotFoundError
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow, Connection
@@ -64,6 +65,8 @@ class Found:
     calendar_name: str
     zone: ZoneInfo
     event: CalendarEventRow | None = None
+    # Its title is your own words
+    named_by_you: bool = False
 
     @property
     def yours(self) -> CalendarEventRow:
@@ -102,7 +105,7 @@ async def find_event(session: AsyncSession, event_id: UUID) -> Found:
     if (event := (await session.execute(query)).scalar_one_or_none()) is None:
         raise EventNotFoundError
     found = await find_calendar(session, event.calendar_id)
-    return Found(found.connection, found.space_id, found.calendar, found.calendar_name, found.zone, event)
+    return replace(found, event=event, named_by_you=event.id in await titled_by_you(session, [event]))
 
 
 def times_of_series(

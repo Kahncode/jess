@@ -83,7 +83,7 @@ class ExistingEvent(OwnEvent):
     event_id: str
     # Of a repeating one
     part: Part | None = None
-    # Its title is your own words, as the calendars' copy says
+    # Its title is your own words, no run's and no one else's
     named_by_you: bool = False
 
     async def read_target(self, doing: Doing) -> TargetState | None:

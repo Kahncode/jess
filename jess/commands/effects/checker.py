@@ -36,6 +36,8 @@ from shared.effect_contract import TrustRule
 _SURE = 0.9
 _SECONDS = 20
 _SETTINGS = OpenRouterModelSettings(max_tokens=200, openrouter_reasoning={"effort": "none"})
+# It isn't "nothing", which leaves the rule alone to say what you want
+_NOT_SHOWN = "(An answer to a question of the assistant: neither is shown to you)"
 _ADDRESS = re.compile(r"[\w.+-]+@[\w.-]+")
 
 AGREED = "My safety check found that this is what you asked for."
@@ -87,7 +89,7 @@ async def question_of(session: AsyncSession, wanted: Wanted, rule: TrustRule | N
     effect, declared = wanted.effect, wanted.declared
     query = select(Space.name).where(Space.id == declared.space_id)
     space = (await session.execute(query)).scalar_one_or_none() or "a space that was removed"
-    asked = "\n".join(await your_words(session, wanted.asker.run_id))
+    asked = "\n".join(each or _NOT_SHOWN for each in await your_words(session, wanted.asker.run_id))
     allowed = "Nothing" if rule is None else f"To {effect.does} in {space}"
     if rule is not None and rule.recipient is not None:
         allowed += f", for {_address(rule.recipient)}"
