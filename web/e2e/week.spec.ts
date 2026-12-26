@@ -1,7 +1,7 @@
 // The Week (features §19b): three Google accounts in one week, in Google's colors, then a calendar that stops answering.
 
 import { connect } from "./connect";
-import { expect, openWeek, showDays, test, write } from "./journey";
+import { expect, openWeek, test, write } from "./journey";
 
 // The worker looks for accounts to read every 15 seconds, then reads the calendars
 const READ = { timeout: 45_000 };
@@ -57,7 +57,6 @@ test("three accounts share one week, and one that stops answering is named", asy
     /^https:\/\/www\.google\.com\/calendar\/event\?eid=.+&authuser=robin%40home\.example$/,
   );
   if (project.name === "phone") await jess.getByRole("button", { name: "Close" }).click();
-  await showDays(jess);
 
   // Its next read is at once after a test, and finds the calendar cut off
   await google.switch({ unreachable: ["robin@work.example"] });

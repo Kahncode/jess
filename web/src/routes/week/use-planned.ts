@@ -19,8 +19,6 @@ export const PANES = {
   plan: "plan",
   /** What didn't fit. */
   left: "left",
-  /** The calendar itself, on a phone, while nothing is planned. */
-  week: "week",
 } as const;
 
 const NO_DAYS: PlanDay[] = [];

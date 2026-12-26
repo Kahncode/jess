@@ -16,7 +16,7 @@ import { ObjectivesScreen } from "./objectives/screen";
 import { DETAILS_ID } from "./pane-parts";
 import { Moves, Swiped, Tabs, TitleBar } from "./parts";
 import { LeftOutPane } from "./plan/left-out";
-import { NothingPane } from "./plan/nothing";
+import { NothingLine, NothingPane } from "./plan/nothing";
 import { ReplannedPane } from "./plan/replanned";
 import { PlanTools } from "./plan/tools";
 import type { WeekSearch } from "./search";
@@ -172,19 +172,11 @@ function Sheet({ week, children }: { week: WeekState; children: ReactNode }) {
   );
 }
 
-/** What is about the whole week takes the day's place. */
+/** What a replan did, or what didn't fit, takes the day's place. */
 function PhonePane({ week }: { week: WeekState }) {
   return (
     <div className="p-weekpane grid gap-4">
-      <button
-        type="button"
-        className="small p-crumb"
-        autoFocus={week.pane !== "nothing"}
-        onClick={() => {
-          if (week.pane === "nothing") week.open(PANES.week);
-          else week.close();
-        }}
-      >
+      <button type="button" className="small p-crumb" autoFocus onClick={week.close}>
         <Icon name="left" />
         This week
       </button>
@@ -219,6 +211,9 @@ function PhoneDay({ week }: { week: WeekState }) {
         <Tools week={week} />
       </div>
       <Later week={week} />
+      {week.pane === "nothing" && (
+        <NothingLine planning={week.planned.planning} stopped={week.stopped} />
+      )}
       <Day {...calendar} />
       {week.opened && (
         <Sheet week={week}>
@@ -232,7 +227,8 @@ function PhoneDay({ week }: { week: WeekState }) {
 function CalendarScreen({ search }: { search: WeekSearch }) {
   const week = useWeek(search);
   if (!week.phone) return <Computer week={week} />;
-  return week.pane ? <PhonePane week={week} /> : <PhoneDay week={week} />;
+  const over = week.pane === PANES.plan || week.pane === PANES.left;
+  return over ? <PhonePane week={week} /> : <PhoneDay week={week} />;
 }
 
 export function WeekScreen({ search }: { search: WeekSearch }) {
