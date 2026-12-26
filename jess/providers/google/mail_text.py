@@ -12,7 +12,7 @@ from html.parser import HTMLParser
 # `>`, or a line of dashes or underscores with or without words: "-----Original Message-----"
 _QUOTED = re.compile(r"\s*(?:>|[-_*=\u2010-\u2015]{5})")
 # "From: Marta Example <marta@example.com>", in any language
-_HEADER = re.compile(r"\W{0,3}\w[^:@\n]{0,30}:\s.*@")
+_HEADER = re.compile(r"\W{0,3}\w[^:@\n]{0,30}:\*{0,2}\s.*@")
 # "On 24 Dec 2026 at 10:00, Marta Example <marta@example.com> wrote:", over up to three lines
 _LINES_OF_INTRODUCTION = 3
 _ENDS = (":", "\uff1a")

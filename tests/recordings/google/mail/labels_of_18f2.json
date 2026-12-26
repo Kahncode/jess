@@ -1,0 +1,21 @@
+{
+  "about": "An email's labels alone",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/18f2?format=minimal&fields=id%2CthreadId%2ClabelIds"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "id": "18f2",
+      "threadId": "18f2",
+      "labelIds": [
+        "UNREAD",
+        "SPAM"
+      ]
+    }
+  }
+}

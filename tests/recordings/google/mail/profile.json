@@ -1,0 +1,16 @@
+{
+  "about": "The mailbox's place in its history",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile?fields=historyId"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "historyId": "1200"
+    }
+  }
+}

@@ -169,6 +169,7 @@ it("sends a pasted screenshot to the chat of the guide, and keeps it when it cou
 const CONTACTS_OFF = {
   problem: null,
   contacts: { problem: "api_switched_off", api: "contacts", project: "123456789012" } as const,
+  mail: null,
 };
 
 it.each<[string, string, Partial<FakeConnections>, number, string]>([

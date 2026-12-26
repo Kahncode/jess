@@ -1,0 +1,97 @@
+{
+  "about": "The rest: an answer you sent, a draft, a label put on an email, one taken out of the trash and one read",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/history?startHistoryId=1000&maxResults=500&fields=nextPageToken%2ChistoryId%2Chistory%28messagesAdded%28message%28id%2CthreadId%2ClabelIds%29%29%2ClabelsRemoved%28message%28id%2CthreadId%2ClabelIds%29%2ClabelIds%29%29&pageToken=page-2"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "history": [
+        {
+          "id": "1042",
+          "messagesAdded": [
+            {
+              "message": {
+                "id": "18f3",
+                "threadId": "18f1",
+                "labelIds": [
+                  "SENT"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1050",
+          "messagesAdded": [
+            {
+              "message": {
+                "id": "18f4",
+                "threadId": "18f1",
+                "labelIds": [
+                  "DRAFT"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1061"
+        },
+        {
+          "id": "1070",
+          "labelsRemoved": [
+            {
+              "message": {
+                "id": "18f5",
+                "threadId": "18f5",
+                "labelIds": [
+                  "INBOX"
+                ]
+              },
+              "labelIds": [
+                "TRASH"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1080",
+          "labelsRemoved": [
+            {
+              "message": {
+                "id": "18e9",
+                "threadId": "18e9",
+                "labelIds": [
+                  "INBOX"
+                ]
+              },
+              "labelIds": [
+                "UNREAD"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1090",
+          "messagesAdded": [
+            {
+              "message": {
+                "id": "18f1",
+                "threadId": "18f1",
+                "labelIds": [
+                  "INBOX"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "historyId": "1200"
+    }
+  }
+}

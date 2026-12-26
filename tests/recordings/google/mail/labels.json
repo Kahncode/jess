@@ -1,0 +1,29 @@
+{
+  "about": "The mailbox's labels: one of Jess's was renamed by you, one has its name, and one isn't there",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels%28id%2Cname%29"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "labels": [
+        {
+          "id": "INBOX",
+          "name": "INBOX"
+        },
+        {
+          "id": "Label_7",
+          "name": "For Jess"
+        },
+        {
+          "id": "Label_9",
+          "name": "Jess: Manage"
+        }
+      ]
+    }
+  }
+}

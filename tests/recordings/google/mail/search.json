@@ -1,0 +1,29 @@
+{
+  "about": "A search, which found one in Spam too",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages?q=budget+-in%3Adrafts+-in%3Achats&maxResults=5&fields=messages%28id%2CthreadId%29"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "messages": [
+        {
+          "id": "18f3",
+          "threadId": "18f1"
+        },
+        {
+          "id": "18f2",
+          "threadId": "18f2"
+        },
+        {
+          "id": "18f1",
+          "threadId": "18f1"
+        }
+      ]
+    }
+  }
+}

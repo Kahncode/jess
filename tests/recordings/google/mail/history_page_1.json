@@ -1,0 +1,50 @@
+{
+  "about": "Changes since a place: an email that arrived, and one put in Spam",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/history?startHistoryId=1000&maxResults=500&fields=nextPageToken%2ChistoryId%2Chistory%28messagesAdded%28message%28id%2CthreadId%2ClabelIds%29%29%2ClabelsRemoved%28message%28id%2CthreadId%2ClabelIds%29%2ClabelIds%29%29"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "history": [
+        {
+          "id": "1011",
+          "messagesAdded": [
+            {
+              "message": {
+                "id": "18f1",
+                "threadId": "18f1",
+                "labelIds": [
+                  "UNREAD",
+                  "IMPORTANT",
+                  "INBOX"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1017",
+          "messagesAdded": [
+            {
+              "message": {
+                "id": "18f2",
+                "threadId": "18f2",
+                "labelIds": [
+                  "UNREAD",
+                  "SPAM"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "nextPageToken": "page-2",
+      "historyId": "1200"
+    }
+  }
+}

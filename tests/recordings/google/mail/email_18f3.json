@@ -1,0 +1,55 @@
+{
+  "about": "An answer you sent, which quotes the email it answers",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/18f3?format=full&fields=id%2CthreadId%2ClabelIds%2CinternalDate%2Cpayload"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "id": "18f3",
+      "threadId": "18f1",
+      "labelIds": [
+        "SENT"
+      ],
+      "internalDate": "1798106400000",
+      "payload": {
+        "mimeType": "text/plain",
+        "filename": "",
+        "headers": [
+          {
+            "name": "From",
+            "value": "Alex Example <alex.example@gmail.com>"
+          },
+          {
+            "name": "To",
+            "value": "Marta Example <marta@example.com>"
+          },
+          {
+            "name": "Subject",
+            "value": "Re: Budget 2027 – draft"
+          },
+          {
+            "name": "In-Reply-To",
+            "value": "<budget-1@example.com>"
+          },
+          {
+            "name": "References",
+            "value": "<budget-0@example.com> <budget-1@example.com>"
+          },
+          {
+            "name": "Message-ID",
+            "value": "<answer-1@mail.gmail.com>"
+          }
+        ],
+        "body": {
+          "size": 1,
+          "data": "TW9uZGF5IHdvcmtzLg0KDQpPbiBUaHUsIDI0IERlYyAyMDI2IGF0IDEwOjAwLCBNYXJ0YSDDiXhhbXBsZSA8bWFydGFAZXhhbXBsZS5jb20-DQp3cm90ZToNCg0KPiBUaGUgZHJhZnQgaXMgYXR0YWNoZWQuDQo-IENhbiB5b3UgYW5zd2VyIGJ5IE1vbmRheT8NCg"
+        }
+      }
+    }
+  }
+}
