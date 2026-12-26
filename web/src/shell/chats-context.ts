@@ -24,6 +24,7 @@ export const samePlace = (one: Place, other: Place) =>
 export interface HeldBack {
   place: Place;
   text: string;
+  pictures: readonly File[];
 }
 
 /** A key taken out of a message, which only this app still has. */
@@ -39,8 +40,17 @@ export interface CaughtKey {
 export type Said = { chatId: string } | { held: true } | { refused: string };
 
 export interface Chats {
-  /** `key`: the idempotency key of a message that may have been sent already. */
-  say: (place: Place, text: string, sendAnyway?: boolean, key?: string) => Promise<Said>;
+  /**
+   * `key`: the idempotency key of a message that may have been sent already. `pictures`: of what you see, which Jess
+   * reads as someone else's words.
+   */
+  say: (
+    place: Place,
+    text: string,
+    sendAnyway?: boolean,
+    key?: string,
+    pictures?: readonly File[],
+  ) => Promise<Said>;
   held: readonly HeldBack[];
   /** It was sent anyway, or goes back to its field. */
   release: (held: HeldBack) => void;

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 
 import { api, ApiError, type Schemas, send } from "@/api/client";
+import { base64Of, pictureType } from "@/lib/pictures";
 import {
   type CaughtKey,
   ChatsContext,
@@ -17,16 +18,29 @@ import {
 const REFUSED: Record<string, string> = {
   updating: "I'm updating, so I can't answer until I'm back.",
   not_found: "This chat was deleted.",
+  no_vision:
+    "The model of this chat can't see pictures. Pick another for conversations in Settings, Tools and models.",
+  too_large: "This picture is over 5 MB. Send a smaller one.",
+  wrong_type: "I can't read this picture. Send a JPEG, PNG, WebP or GIF.",
 };
 const FAILED = "I couldn't get this. Try again.";
 
-function post(
+const toSend = (pictures: readonly File[]) =>
+  Promise.all(
+    pictures.map(async (file) => ({
+      media_type: pictureType(file) ?? file.type,
+      content: await base64Of(file),
+    })),
+  );
+
+async function post(
   { chatId, itemIds = [], guide }: Place,
   text: string,
   sendAnyway: boolean,
-  key?: string,
+  key: string | undefined,
+  pictures: readonly File[],
 ) {
-  const said = { text, send_anyway: sendAnyway };
+  const said = { text, send_anyway: sendAnyway, pictures: await toSend(pictures) };
   return send(
     (init) =>
       chatId === null
@@ -75,10 +89,16 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   const { show, onScreen } = useOnScreen();
 
   const say = useCallback(
-    async (place: Place, typed: string, sendAnyway = false, key?: string): Promise<Said> => {
+    async (
+      place: Place,
+      typed: string,
+      sendAnyway = false,
+      key?: string,
+      pictures: readonly File[] = [],
+    ): Promise<Said> => {
       const text = typed.trim();
       try {
-        const sent = await post(place, text, sendAnyway, key);
+        const sent = await post(place, text, sendAnyway, key, pictures);
         const keys = keysIn(text, sent);
         if (keys.length) setCaught((was) => [...was, ...keys]);
         await queryClient.invalidateQueries({ queryKey: ["chat", sent.chat_id] });
@@ -88,7 +108,10 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
         const code = error instanceof ApiError ? error.code : null;
         if (code !== "might_be_a_key") return { refused: REFUSED[code ?? ""] ?? FAILED };
         // One at a time in each chat
-        setHeld((was) => [...was.filter((each) => !samePlace(each.place, place)), { place, text }]);
+        setHeld((was) => [
+          ...was.filter((each) => !samePlace(each.place, place)),
+          { place, text, pictures },
+        ]);
         return { held: true };
       }
     },

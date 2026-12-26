@@ -47,7 +47,7 @@ _CACHED = OpenRouterModelSettings(
 class Watcher:
     """What follows the loop: a chat's turn streams it. By itself, it does nothing."""
 
-    async def before_request(self) -> Sequence[str]:
+    async def before_request(self) -> Sequence[UserContent]:
         """What you said since: the next request has it."""
         return ()
 
@@ -147,8 +147,7 @@ class AgentLoop[T]:
         node = run.next_node
         while not isinstance(node, End):
             if Agent.is_model_request_node(node):
-                for each in await self.watcher.before_request():
-                    run.enqueue(each)
+                run.enqueue(*await self.watcher.before_request())
                 async with node.stream(run.ctx) as stream:
                     async for event in stream:
                         if words := _words(event):

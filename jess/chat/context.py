@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.agents.history import restored, settled
 from jess.agents.prompts import prompt
 from jess.assistant import assistant_name
+from jess.chat.pictures import with_pictures
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
 from jess.commands.items.read import read_item
@@ -46,15 +47,15 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None) -> s
     return stable
 
 
-async def said_so_far(session: AsyncSession, chat: Chat) -> list[ModelMessage]:
-    """What the turns before exchanged, after what is left of those compacted."""
+async def said_so_far(session: AsyncSession, chat: Chat, *, sees: bool) -> list[ModelMessage]:
+    """What the turns before exchanged, after what is left of those compacted. A model that `sees` has its pictures."""
     query = select(Message.steps).where(Message.chat_id == chat.id, Message.steps.is_not(None)).order_by(Message.id)
     history: list[ModelMessage] = []
     if chat.summary:
         history.append(ModelRequest(parts=[UserPromptPart(content=_block("earlier in this chat", chat.summary))]))
     for steps in (await session.execute(query)).scalars():
         history += settled(restored(steps))
-    return history
+    return await with_pictures(session, chat.id, history) if sees else history
 
 
 async def true_now(

@@ -25,6 +25,7 @@ const message = (id: string, more: Partial<Message>): Message => ({
   id,
   author: "you",
   text: "",
+  pictures: [],
   created_at: "2026-12-17T09:40:00Z",
   ended: null,
   reason: null,

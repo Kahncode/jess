@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.chat.pictures import MOST_PICTURES, CheckedPicture, NewPicture, add_pictures, checked_picture
 from jess.chat.store import add_message, close_lost, link_items, lock_chat, open_turn, touch, turn_at_work
 from jess.commands.items.common import get_item
 from jess.commands.keys import FoundKey, MightBeKeyError, find_keys, looks_random, without_keys
@@ -27,6 +28,7 @@ from jess.db.user import require_user
 _TITLE_LENGTH = 80
 # PostgreSQL stores no NUL
 Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000, pattern=r"^[^\x00]*$")]
+Pictures = Annotated[list[NewPicture], Field(max_length=MOST_PICTURES)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000, pattern=r"^[^\x00]*$")]
 
 
@@ -51,6 +53,8 @@ class NewChat(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # None: opened, with nothing said yet
     text: Words | None = None
+    # Of what you see, with the text
+    pictures: Pictures = []
     # The task or project on screen
     item_ids: Annotated[list[UUID], Field(max_length=20)] = []
     guide: GuideContext | None = None
@@ -86,17 +90,18 @@ class MessageNotFoundError(NotFoundError):
 class _Checked:
     text: str
     keys: list[FoundKey]
+    pictures: list[CheckedPicture]
 
 
 def _clean(text: str) -> str:
     return without_keys(text, find_keys(text))
 
 
-def _checked(text: str, *, send_anyway: bool) -> _Checked:
+def _checked(text: str, pictures: list[NewPicture], *, send_anyway: bool) -> _Checked:
     if not send_anyway and (places := _unknown(text)):
         raise MightBeKeyError(places)
     keys = find_keys(text)
-    return _Checked(without_keys(text, keys), keys)
+    return _Checked(without_keys(text, keys), keys, [checked_picture(each) for each in pictures])
 
 
 def _unknown(text: str) -> list[tuple[int, int]]:
@@ -106,7 +111,7 @@ def _unknown(text: str) -> list[tuple[int, int]]:
 
 
 async def create_chat(session: AsyncSession, new: NewChat) -> Sent:
-    checked = None if new.text is None else _checked(new.text, send_anyway=new.send_anyway)
+    checked = None if new.text is None else _checked(new.text, new.pictures, send_anyway=new.send_anyway)
     if new.model is not None:
         await price_of(session, new.model)
     items = [await get_item(session, item_id) for item_id in new.item_ids]
@@ -128,8 +133,10 @@ def _title(text: str) -> str:
     return line if len(line) <= _TITLE_LENGTH else line[: _TITLE_LENGTH - 1].rstrip() + "…"
 
 
-async def send(session: AsyncSession, chat_id: UUID, text: str, *, send_anyway: bool) -> Sent:
-    return await _send(session, chat_id, _checked(text, send_anyway=send_anyway))
+async def send(
+    session: AsyncSession, chat_id: UUID, text: str, pictures: list[NewPicture], *, send_anyway: bool
+) -> Sent:
+    return await _send(session, chat_id, _checked(text, pictures, send_anyway=send_anyway))
 
 
 async def _send(session: AsyncSession, chat_id: UUID, checked: _Checked) -> Sent:
@@ -138,6 +145,7 @@ async def _send(session: AsyncSession, chat_id: UUID, checked: _Checked) -> Sent
     first = select(Message.id).where(Message.chat_id == chat_id).limit(1)
     untitled = chat.title == "New chat" and (await session.execute(first)).first() is None
     message_id = await add_message(session, chat_id, checked.text)
+    await add_pictures(session, chat, message_id, checked.pictures)
     await drop_questions(session, chat_id=chat_id)
     at_work = await turn_at_work(session, chat_id)
     run_id = at_work or await open_turn(session, chat)

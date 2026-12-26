@@ -9,14 +9,16 @@ from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from jess.api.dependencies import Session
 from jess.api.guard import unlogged
+from jess.chat.pictures import read_picture
 from jess.chat.sending import (
     ChangeChat,
     NewChat,
+    Pictures,
     Sent,
     Words,
     change_chat,
@@ -35,14 +37,24 @@ _MISSING: dict[int | str, dict[str, Any]] = {HTTPStatus.NOT_FOUND: {"description
 _HELD: dict[int | str, dict[str, Any]] = {
     **_MISSING,
     HTTPStatus.CONFLICT: {
-        "description": "`might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway`"
+        "description": "`might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway`. "
+        "`no_vision`: the chat's model can't see the pictures"
     },
+    HTTPStatus.REQUEST_ENTITY_TOO_LARGE: {"description": "`too_large`: a picture over the limit"},
+    HTTPStatus.UNSUPPORTED_MEDIA_TYPE: {"description": "`wrong_type`: not a picture, or not what it says"},
+}
+
+_PICTURE_HEADERS = {
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
 }
 
 
 class NewMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: Words
+    pictures: Pictures = []
     send_anyway: bool = False
 
 
@@ -70,6 +82,18 @@ async def get_chat(session: Session, chat_id: UUID) -> ChatView:
     return await read_chat(session, chat_id)
 
 
+@router.get(
+    "/{chat_id}/pictures/{picture_id}",
+    response_class=Response,
+    responses={**_MISSING, HTTPStatus.OK: {"content": {"image/*": {}}, "description": "The picture"}},
+)
+@unlogged
+async def get_picture(session: Session, chat_id: UUID, picture_id: UUID) -> Response:
+    """A picture you sent. It is anyone's: opened by itself, it is sandboxed and loads nothing."""
+    picture = await read_picture(session, chat_id, picture_id)
+    return Response(picture.content, media_type=picture.media_type, headers=_PICTURE_HEADERS)
+
+
 @router.patch("/{chat_id}", responses=_MISSING)
 @unlogged
 async def patch_chat(session: Session, chat_id: UUID, body: ChangeChat) -> ChatView:
@@ -95,7 +119,7 @@ async def remove_chat(request: Request, session: Session, chat_id: UUID) -> None
 async def send_message(request: Request, session: Session, chat_id: UUID, body: NewMessage) -> Sent:
     """While a turn is at work, it reads this at its next step (`waits`), or the next turn does (D102)."""
     turns: Turns = request.app.state.turns
-    sent = await send(session, chat_id, body.text, send_anyway=body.send_anyway)
+    sent = await send(session, chat_id, body.text, body.pictures, send_anyway=body.send_anyway)
     if sent.waits and sent.run_id is not None:
         # It may be waiting for an answer, which this takes the place of
         turns.wake_after(session, sent.run_id)

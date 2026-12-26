@@ -156,6 +156,8 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     """A run with what it did, written as its executor would, in transactions of its own."""
     run_id = await open_run(session, NewRun(RunKind.AGENT, "chat"))
     await create_chat(session, NewChat(text="Run 10 km", item_ids=[item_id]))
+    picture = "INSERT INTO message_pictures (id, user_id, message_id, media_type, content)"
+    await session.execute(text(f"{picture} SELECT uuidv7(), user_id, id, 'image/png', ''::bytea FROM messages LIMIT 1"))  # noqa: S608 - no input
     await add_event(session, run_id, "status", {"status": "running"})
     call = {"user_id": await require_user(session), "run_id": run_id, "tool": "items_read", "arguments": {}}
     await session.execute(insert(ToolCall).values(id=uuid.uuid7(), status="running", **call))

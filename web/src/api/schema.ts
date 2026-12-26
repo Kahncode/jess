@@ -753,6 +753,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chats/{chat_id}/pictures/{picture_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Picture
+         * @description A picture you sent. It is anyone's: opened by itself, it is sandboxed and loads nothing.
+         */
+        get: operations["get_picture_api_chats__chat_id__pictures__picture_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections": {
         parameters: {
             query?: never;
@@ -6097,6 +6117,8 @@ export interface components {
              */
             id: string;
             over_limit: components["schemas"]["OverLimit"] | null;
+            /** Pictures */
+            pictures: components["schemas"]["PictureRef"][];
             reason: components["schemas"]["EndReason"] | null;
             /** Text */
             text: string;
@@ -6252,6 +6274,11 @@ export interface components {
             /** Model */
             model?: string | null;
             /**
+             * Pictures
+             * @default []
+             */
+            pictures: components["schemas"]["NewPicture"][];
+            /**
              * Send Anyway
              * @default false
              */
@@ -6303,6 +6330,11 @@ export interface components {
         /** NewMessage */
         NewMessage: {
             /**
+             * Pictures
+             * @default []
+             */
+            pictures: components["schemas"]["NewPicture"][];
+            /**
              * Send Anyway
              * @default false
              */
@@ -6315,6 +6347,16 @@ export interface components {
             hours: components["schemas"]["Hours"];
             /** Time Zone */
             time_zone: string;
+        };
+        /** NewPicture */
+        NewPicture: {
+            /**
+             * Content
+             * @description In base64, 5 MB at most
+             */
+            content: string;
+            /** Media Type */
+            media_type: string;
         };
         /** NewRule */
         NewRule: {
@@ -6679,6 +6721,16 @@ export interface components {
             cheap?: string | null;
             /** Main */
             main?: string | null;
+        };
+        /** PictureRef */
+        PictureRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Media Type */
+            media_type: string;
         };
         /**
          * PingProblem
@@ -10426,8 +10478,22 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway` */
+            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway`. `no_vision`: the chat's model can't see the pictures */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_large`: a picture over the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `wrong_type`: not a picture, or not what it says */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10593,8 +10659,22 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway` */
+            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway`. `no_vision`: the chat's model can't see the pictures */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_large`: a picture over the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `wrong_type`: not a picture, or not what it says */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10641,6 +10721,45 @@ export interface operations {
             };
             /** @description `already_read`: a turn read it */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_picture_api_chats__chat_id__pictures__picture_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+                picture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
