@@ -131,6 +131,9 @@ class MoveEvent(MoveEventWithGuests):
     with_guests = MoveEventWithGuests
 
 
+MoveEventWithGuests.without_guests = MoveEvent
+
+
 @register_effect
 class ChangeEventWithGuests(ExistingEvent):
     """Its words, and its times when they change with them. The times alone are a move, which you may have refused."""
@@ -188,6 +191,9 @@ class ChangeEvent(ChangeEventWithGuests):
     with_guests = ChangeEventWithGuests
 
 
+ChangeEventWithGuests.without_guests = ChangeEvent
+
+
 @register_effect
 class CancelEventWithGuests(ExistingEvent):
     action = OwnEventAction.CANCEL_WITH_GUESTS.value
@@ -221,3 +227,6 @@ class CancelEvent(CancelEventWithGuests):
     action = OwnEventAction.CANCEL.value
     does = "cancel events without guests"
     with_guests = CancelEventWithGuests
+
+
+CancelEventWithGuests.without_guests = CancelEvent

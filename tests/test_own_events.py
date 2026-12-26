@@ -166,6 +166,50 @@ async def test_guests_added_to_an_event_without_any_make_the_new_card_say_so(you
     assert [dict(each.url.params) for each in yours.sent] == [{"sendUpdates": "all"}]
 
 
+@pytest.mark.parametrize(
+    ("tool", "given"),
+    [("event_move", {"starts_at": january(4, 16)}), ("event_change", {"title": "Checkup"}), ("event_cancel", {})],
+)
+async def test_guests_removed_after_your_yes_make_a_new_card_that_works(
+    yours: Yours, tool: str, given: dict[str, Any]
+) -> None:
+    yours.put(**GUESTS)
+    await yours.call(tool, {"event_id": await yours.id_of()} | given)
+    await yours.yes()
+    yours.desk.google.edit(ME, "dentist", attendees=[])
+
+    assert (await yours.effects.carry_out()).state == "asked_again"
+    assert "Google emails" not in dict(await yours.facts())
+
+    await yours.yes()
+    ended = await yours.effects.carry_out()
+    assert ended.state == "done", ended.problem
+    assert [dict(each.url.params) for each in yours.sent] == [{"sendUpdates": "none"}]
+
+
+async def test_a_card_that_asks_again_still_shows_all_it_writes_and_who_is_emailed(yours: Yours) -> None:
+    yours.put(**GUESTS)
+    text = "x" * 800
+    new = {"title": "Checkup", "place": "Main street 1", "description": text, "starts_at": january(4, 16)}
+    await yours.call("event_change", {"event_id": await yours.id_of()} | new)
+    await yours.yes()
+    both = [*GUESTS["attendees"], {"email": ANNA}]
+    edited = {"summary": "Dentist, floor 2", "location": "Side street 2", "description": "Bring X-rays"}
+    yours.desk.google.edit(ME, "dentist", **edited, attendees=both)
+
+    assert (await yours.effects.carry_out()).state == "asked_again"
+
+    facts = await yours.facts()
+    assert [label for label, _ in facts if label.startswith("Changed")] == [
+        "Changed: Event",
+        "Changed: Guests",
+        "Changed: Place",
+        "Changed: Description",
+    ]
+    assert "".join(value for label, value in facts if label == "New description") == text
+    assert facts[-2:] == [("Google emails", "2 guests"), ("Guests", f"{SAM}, {ANNA}")]
+
+
 async def test_one_date_of_a_series_moves_alone(yours: Yours) -> None:
     await yours.series()
 

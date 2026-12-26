@@ -39,6 +39,8 @@ class OwnEvent(Effect):
     provider: ClassVar[Provider | None] = Provider.GOOGLE
     # The same with guests; None: it has none, or this is it
     with_guests: ClassVar[type[OwnEvent] | None] = None
+    # The same without: its guests may be removed after your yes
+    without_guests: ClassVar[type[OwnEvent] | None] = None
     connection: Connection
     space_id: UUID
     calendar: WritableCalendar
@@ -79,9 +81,10 @@ class ExistingEvent(OwnEvent):
         """Raises `EffectFailedError` when it can't be made on the event as it is."""
 
     def for_target(self, target: TargetState | None) -> Effect:
-        if target is None or not target.recipients or self.with_guests is None:
+        if target is None:
             return self
-        return self.with_guests.model_validate(self.model_dump())
+        twin = self.with_guests if target.recipients else self.without_guests
+        return self if twin is None else twin.model_validate(self.model_dump())
 
     def declare(self, target: TargetState | None) -> Declared:
         guests = target.recipients if target else ()

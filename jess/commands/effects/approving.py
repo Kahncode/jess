@@ -40,7 +40,8 @@ _OPEN_FOR = timedelta(days=7)
 # Past it, as after an outage, Jess asks again
 _GOOD_FOR = timedelta(hours=1)
 _TEXT = 200
-_MOST_FACTS = 12
+# Each has room of its own: what changed since never hides whom it reaches
+_MOST_FACTS, _MOST_CHANGES = 12, 8
 
 
 class ApproveEffect(Command[UUID]):
@@ -174,7 +175,7 @@ class EffectKind(ApprovalKind):
         effect = action.effect.build()
         return ApprovePayload(
             title=effect.title(),
-            facts=[*action.changed, *effect.facts(action.target)][:_MOST_FACTS],
+            facts=[*action.changed[:_MOST_CHANGES], *effect.facts(action.target)[:_MOST_FACTS]],
             warning=action.warning,
             tick=tick_of(action),
             yes_label=effect.yes_label,

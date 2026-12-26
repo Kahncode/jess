@@ -42,7 +42,7 @@ class MoveEvent(Effect):
 
     async def read_target(self, doing): ...  # its version now, and what a card says of it; None: it makes something new
     def declare(self, target): ...  # Declared: connection, space, target, recipients, text, reaches others, undoable
-    def for_target(self, target): ...  # optional: a stricter class, as for an event with guests
+    def for_target(self, target): ...  # optional: the class for it as it is now, as for an event with or without guests
     def title(self): ...
     def facts(self, target): ...  # the card's lines: the real values, every recipient included
     async def perform(self, doing): ...
