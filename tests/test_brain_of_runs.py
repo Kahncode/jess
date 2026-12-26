@@ -10,9 +10,10 @@ import pytest
 from sqlalchemy import text, update
 
 from jess.commands import Actor, Command, execute
-from jess.commands.brain.facts import CorrectFact, ForgetFact, RememberFact
+from jess.commands.brain.facts import ConfirmFact, CorrectFact, ForgetFact, RememberFact
 from jess.commands.brain.in_runs import FactsOnlyError, NeedsYesError, NotSaidError, OnlyClaimsError
 from jess.commands.brain.known import Confidence
+from jess.commands.brain.loaded import pages_now
 from jess.commands.brain.pages import CreatePage, LinkPages
 from jess.commands.brain.paths import CORE_FACTS, PageKind
 from jess.commands.brain.recorded import CORE_FACTS_CAP
@@ -187,3 +188,23 @@ async def test_a_write_over_the_core_facts_cap_gives_the_size_so_that_a_shorter_
     shorter = {"page": CORE_FACTS, "fact": old, "text": "Lives in Lisbon"}
     assert (await call_tool(held, "brain_correct", shorter)).status == "done"
     assert (await call_tool(held, "brain_remember", new)).status == "done"
+
+
+async def test_a_page_is_someone_elses_words_while_it_holds_a_claim_or_the_name_a_tainted_run_gave_it(
+    held: HeldRun,
+) -> None:
+    async def outside() -> dict[str, bool]:
+        async with held.record.transaction() as session:
+            pages = await pages_now(session)
+            return {path: pages.loaded(path).untrusted for path in pages.content}
+
+    assert await outside() == {CONTOSO: True}
+    claim = {"kind": "person", "name": "Mallory", "text": "Is a banker", "source": "an invitation"}
+    await taint(held)
+    assert (await call_tool(held, "brain_remember", claim)).content["known"] == "claimed"
+    async with held.record.transaction() as session:
+        for path, said in ((CONTOSO, "Moves in March"), ("people/Mallory.md", "Is a banker")):
+            await execute(session, ConfirmFact(path=path, text=said), actor=Actor.YOU)
+    assert await outside() == {CONTOSO: False, "people/Mallory.md": True}
+    assert (await call_tool(held, "brain_link", {"page": "Contoso", "to": "Mallory"})).status == "done"
+    assert (await outside())[CONTOSO]

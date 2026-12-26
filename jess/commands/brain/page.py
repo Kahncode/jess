@@ -159,6 +159,11 @@ class Page:
         return next((m[1] for line in self.lines[1 : self._body] if (m := _TYPE.match(line.rstrip()))), None)
 
     @property
+    def body(self) -> str:
+        """All but the frontmatter."""
+        return "".join(self.lines[self._body :])
+
+    @property
     def summary(self) -> str:
         """What comes before the first section, without the page's title."""
         end = next((s.start for s in self._sections if s.level > 1), len(self.lines))

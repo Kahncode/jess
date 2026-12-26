@@ -14,7 +14,7 @@ from tests.agent_run import rows
 from tests.brain_desk import CONTOSO, contoso_page, data_folder, edit, text_of
 from tests.chat_desk import ChatDesk, chat_desk, words_of
 from tests.conftest import ScratchDatabase
-from tests.fake_openrouter import calls, says
+from tests.fake_openrouter import calls, calls_all, says
 from tests.outside_desk import invite, read_by_models, read_week, tainted, unmarked_in
 
 MARTA = {"kind": "person", "name": "Marta", "text": "Prefers email over calls"}
@@ -37,7 +37,7 @@ async def desk(settings: JessSettings, database: Database, user_id: UUID, tmp_pa
 
 
 def run_of(chat: Any) -> UUID:  # noqa: ANN401
-    return UUID(chat["messages"][-1]["run_id"])
+    return UUID(chat["messages"][-1]["work"]["run_id"])
 
 
 async def page_sources(desk: ChatDesk, chat: Any) -> dict[str, tuple[list[str], list[str], bool]]:  # noqa: ANN401
@@ -46,7 +46,7 @@ async def page_sources(desk: ChatDesk, chat: Any) -> dict[str, tuple[list[str], 
 
 
 async def test_what_you_say_in_a_chat_is_a_fact_that_another_recalls(desk: ChatDesk, data: Path) -> None:
-    desk.outside.answers = [calls("brain_remember", **MARTA, said="marta prefers email"), says("Noted")]
+    desk.outside.answers = [calls_all(("brain_remember", MARTA | {"said": "marta prefers email"})), says("Noted")]
     chat = await desk.talk("Marta prefers email, by the way.")
 
     page = data / "brain" / "people" / "Marta.md"
@@ -143,7 +143,7 @@ async def test_when_the_brain_cant_be_searched_the_reply_says_so(desk: ChatDesk,
 async def test_your_words_stay_exact_after_reading_someone_elses(desk: ChatDesk, data: Path) -> None:
     await invite(desk.work, "Lunch")
     fact = MARTA | {"text": "Marta prefers email", "said": "Marta prefers email"}
-    desk.outside.answers = [read_week(), calls("brain_remember", **fact), says("Noted")]
+    desk.outside.answers = [read_week(), calls_all(("brain_remember", fact)), says("Noted")]
 
     await desk.talk("Read my week. I don't think Marta prefers email. Thanks")
 
