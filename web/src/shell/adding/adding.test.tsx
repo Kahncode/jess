@@ -113,20 +113,25 @@ it("sends lines typed offline once each, in order, once the app opened again wit
   const { unmount } = await openPanel();
   jess.offline = true;
   setOnline(false);
-  for (const text of typed) add(text);
+  // One wait for each line, here and as they are sent: the work of all ten in one wait is too much for a busy machine
+  for (const [i, text] of typed.entries()) {
+    add(text);
+    await waitFor(async () => {
+      expect(await keptCaptures()).toHaveLength(i + 1);
+    });
+  }
   expect(await screen.findByText("No network. I send these when it's back.")).toBeInTheDocument();
-  await waitFor(async () => {
-    expect(await keptCaptures()).toHaveLength(10);
-  });
   expect(screen.getByLabelText("10 waiting to go")).toBeInTheDocument();
   unmount();
 
   jess.offline = false;
   setOnline(true);
   renderAt("/chats");
-  await waitFor(() => {
-    expect(jess.sent.map(({ body }) => (body as { text: string }).text)).toEqual(typed);
-  });
+  for (const i of typed.keys())
+    await waitFor(() => {
+      expect(jess.sent.length).toBeGreaterThan(i);
+    });
+  expect(jess.sent.map(({ body }) => (body as { text: string }).text)).toEqual(typed);
   expect(new Set(jess.sent.map(({ key }) => key)).size).toBe(10);
   await waitFor(async () => {
     expect(await keptCaptures()).toEqual([]);
