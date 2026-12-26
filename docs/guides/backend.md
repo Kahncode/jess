@@ -231,9 +231,7 @@ register_routine(
 )
 ```
 
-- Register it at import, in a module under `jess/commands/`. Its name is stored with its runs: never rename it.
-- It is off until a test-fire of it worked (`try_routine`); then it runs at each next time, claimed once by the worker's loop. Every run records one of the five results and its output; a script that raises is `failed`, with its writes rolled back.
-- A script never waits for an answer: like a job, it stores what it needs and ends.
+- Register it at import, in a module under `jess/commands/`. Its name is stored with its runs: never rename it. Look one up with `routine_named`, never in `ROUTINES`: a [ritual](../as-built/rituals.md) is a routine kept in the database. A routine is off until a test-fire of it worked (`try_routine`); then it runs at each next time, claimed once by the worker's loop. Every run records one of the five results and its output; a script that raises is `failed`, with its writes rolled back. A script never waits for an answer: like a job, it stores what it needs and ends.
 - **An account:** a need that is one names it (`connection="google:<id>"`, as `needs_secret` does), so Automations offers to reconnect it when the routine fails.
 - **Preflight:** a run whose routine lacks one of its `needs` (or whose script is gone) is `blocked`: its script doesn't run, it waits for its next time, and one card says what is missing.
 - **Skip:** a run whose every source returns a change marker, all as they were at its last run, which worked, is `skipped`. A source that returns `None` can't tell, so the routine always runs. A marker is a value that changes whenever its source does: a condition's saved state, or for the calendars `calendar_changes()` (`jess/commands/calendars/markers.py`), of all of them or of those its `reads` names. It tells what changed in them, not that the days moved on: a routine about today's events needs another source for the day.

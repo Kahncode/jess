@@ -13,7 +13,7 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 
 `schedule.py` works it out from your windows, each time it is asked; a day is one where you are.
 
-- **Follows your hours:** the start of the day's first window, the end of work, or two hours before the last work window of the week ends. A window is for work when its `work` says so: Work and Deep work, to start with. A day, or a week, without a work window ends with its last window. One without any window has no such time, so nothing runs.
+- **Follows your hours:** the start of the day's first window, the end of work, or two hours before the last work window of the week ends. A window is for work when its `work` says so: Work and Deep work, to start with; one added in the app isn't, as no screen sets it yet. A day, or a week, without a work window ends with its last window. One without any window has no such time, so nothing runs.
 - **At a time you set,** on days of the week, or on the first of those days in each month.
 - **Its next wake moves** in the same change set that changed your windows, your time zone or the ritual, an undo included (`following.py`, by `follow_tables` in `jess/commands/followers.py`). A time you moved by hand stays, one you skipped stays skipped, and one that ran today, or this week, doesn't run again in it.
 

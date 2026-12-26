@@ -32,7 +32,7 @@ An item under another doesn't take its people from it.
 `naming.py`: "Marta" is Marta Silva while she is the only one whose name has it. A name nobody has, or several do, links nobody.
 
 - **[Sorting](captures.md):** the model gives the names said and whether the thing needs to reach them, and code finds who they are. The model isn't told whom you know. A name that is nobody's stays in the text. A task there already that is with someone keeps its people.
-- **[Runs](runs.md), a chat's included:** `people_find`, `items_create` with `people`, and `items_set_people`, which changes nothing when a name isn't surely someone and answers who it may be. In a chat alone, `people_propose_hours` asks with a card (`proposals.person_hours`), and your yes sets exactly those hours.
+- **[Runs](runs.md), a chat's included:** `people_find`, `items_create` with `people`, and `items_set_people`, which changes nothing when a name isn't surely someone and answers who it may be. In a chat or a [ritual's part](rituals.md#what-a-part-may-do) alone, `people_propose_hours` asks with a card (`proposals.person_hours`), and your yes sets exactly those hours.
 
 ## API
 
