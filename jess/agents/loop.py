@@ -135,7 +135,7 @@ class AgentLoop[T]:
             retries={"tools": 1, "output": 1},
             model_settings=_CACHED,
         )
-        agent.output_validator(_check)
+        agent.output_validator(checked)
         limits = UsageLimits(request_limit=MOST_REQUESTS)
         async with agent.iter(
             prompt, message_history=history, deferred_tool_results=results, usage_limits=limits, usage=self._usage
@@ -194,7 +194,8 @@ def _words(event: object) -> str:
     return ""
 
 
-def _check[T](output: T) -> T:
+def checked[T](output: T) -> T:
+    """The text a chat shows, or any other output. `ModelRetry`: a marker in it can't be read."""
     if isinstance(output, str) and (broken := broken_markers(output)):
         msg = f"These markers can't be read: {', '.join(broken)}. Write the whole answer again, with each one as asked"
         raise ModelRetry(msg)

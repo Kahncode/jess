@@ -36,7 +36,7 @@ async def structured[T: BaseModel](  # noqa: PLR0913 - a call's parts
     agent.output_validator(check)
     try:
         # Not `run_stream`, which ends at the first answer and never asks again
-        return (await agent.run(text, event_stream_handler=_streamed)).output
+        return (await agent.run(text, event_stream_handler=streamed)).output
     except UnexpectedModelBehavior:
         raise InvalidOutputError from None
 
@@ -52,7 +52,7 @@ def _without_marks[T: BaseModel](answer: T) -> T:
         raise ModelRetry(msg) from None
 
 
-async def _streamed(_: RunContext[Any], events: AsyncIterable[AgentStreamEvent]) -> None:
+async def streamed(_: RunContext[Any], events: AsyncIterable[AgentStreamEvent]) -> None:
     """Having it makes each request a stream: one cut on the way costs what was written, not the most it could write."""
     async for _event in events:
         pass

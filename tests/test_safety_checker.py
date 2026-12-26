@@ -127,11 +127,11 @@ def agreeing(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The checker says yes to all. What it is sent."""
     asked: list[str] = []
 
-    async def answer(_: Work, __: object, question: checker.Question) -> object:
+    async def ask(_: Work, __: object, question: checker.Question) -> bool:
         asked.append(question.text)
-        return checker._Answer(as_asked=True, probability=1)  # noqa: SLF001 - in the model's place
+        return True
 
-    monkeypatch.setattr(checker, "_answer", answer)
+    monkeypatch.setattr(checker, "_ask", ask)
     return asked
 
 

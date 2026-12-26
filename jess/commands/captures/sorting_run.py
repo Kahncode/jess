@@ -6,7 +6,7 @@ proposes, which adds only what you allowed. The database refuses it any other, w
 """
 
 import asyncio
-from collections.abc import Callable, Collection
+from collections.abc import Collection
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.assistant import assistant_name
 from jess.commands.agreement.texts import how_to_work
 from jess.commands.captures.files import CaptureFiles
-from jess.commands.captures.interpreting import Found, problem, resolved
+from jess.commands.captures.interpreting import Found, Known, problem, resolved
 from jess.commands.captures.knowing import Beside, known_for
 from jess.commands.captures.matching import maybe_same, open_items
 from jess.commands.captures.queueing import HELD_BACK, UNCHECKED, Failure, cant_sort
@@ -134,7 +134,6 @@ async def _ask(session: AsyncSession, held: HeldRun, close: Collection[UUID]) ->
 async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
     """The readings, and whether they are only your words, kept because the model's answer didn't hold twice."""
     from jess.agents.prompts import prompt  # noqa: PLC0415 - `jess.ai` and the agents use the commands
-    from jess.agents.structured import structured  # noqa: PLC0415
     from jess.ai.client import ModelCalls  # noqa: PLC0415
     from jess.ai.failures import InvalidOutputError  # noqa: PLC0415
 
@@ -151,14 +150,11 @@ async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
     )
     model = await ModelCalls(held.record.database, held.client).model(asked.user, purpose)
 
-    def wrong(answer: Found) -> str | None:
-        return problem(answer, known, whole=not capture.outside)
-
     try:
         if capture.outside:
-            found = await _read_outside(held, model, instructions, asked, wrong)
+            found = await _read_outside(held, model, instructions, asked)
         else:
-            found = await structured(model, instructions, [known.told(), f"Their words:\n{capture.text}"], Found, wrong)
+            found = await read_yours(model, instructions, known, capture.text or "")
     except InvalidOutputError:
         if capture.text is None:
             raise
@@ -170,9 +166,17 @@ async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
     return readings, False
 
 
-async def _read_outside(
-    held: HeldRun, model: Model, instructions: str, asked: _Asked, wrong: Callable[[Found], str | None]
-) -> Found:
+async def read_yours(model: Model, instructions: str, known: Known, words: str) -> Found:
+    """What is in your own words. `InvalidOutputError`: the model's answer didn't hold, twice."""
+    from jess.agents.structured import structured  # noqa: PLC0415 - `jess.ai` and the agents use the commands
+
+    def wrong(answer: Found) -> str | None:
+        return problem(answer, known, whole=True)
+
+    return await structured(model, instructions, [known.told(), f"Their words:\n{words}"], Found, wrong)
+
+
+async def _read_outside(held: HeldRun, model: Model, instructions: str, asked: _Asked) -> Found:
     """By the reader: the words are checked first, and marked, as are the titles beside them that came from outside."""
     from pydantic_ai.messages import BinaryContent  # noqa: PLC0415 - `jess.ai` and the agents use the commands
 
@@ -190,6 +194,10 @@ async def _read_outside(
     told = (*known.projects.values(), *known.items.values(), *known.labels.values())
     titles = {each.id: each.name for each in told if each.outside}
     beside = known.told(await Gate(held).titles(titles))
+
+    def wrong(answer: Found) -> str | None:
+        return problem(answer, known, whole=False)
+
     return await read_outside(held, model, instructions, material, Found, beside=beside, problem=wrong)
 
 
