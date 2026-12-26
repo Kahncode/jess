@@ -2,7 +2,7 @@
 
 import { expect, it } from "vitest";
 
-import { readable, splitHeader, withHeader } from "./text";
+import { readable, splitDay, splitHeader, withHeader } from "./text";
 
 it.each([
   ["no header", "Words\n---\nMore", "Words\n---\nMore"],
@@ -30,4 +30,15 @@ it.each([
   ],
 ])("reads %s", (_, text, read) => {
   expect(readable(text)).toBe(read);
+});
+
+it.each([
+  ["First quote sent, 2026-10-20", "First quote sent", "2026-10-20"],
+  ["Quote, second version, 2026-11-06", "Quote, second version", "2026-11-06"],
+  ["First quote sent", "First quote sent", null],
+  ["Moved on 2026-10-20, to Lyon", "Moved on 2026-10-20, to Lyon", null],
+  ["Sent, 2026-02-31", "Sent, 2026-02-31", null],
+  ["Sent, 2026-13-45", "Sent, 2026-13-45", null],
+])("takes the day an entry of the history ends with: %s", (entry, said, on) => {
+  expect(splitDay(entry)).toEqual({ said, on });
 });

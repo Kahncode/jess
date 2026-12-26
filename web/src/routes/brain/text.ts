@@ -24,6 +24,16 @@ export function withHeader(before: string, body: string): string {
   return joined + typed;
 }
 
+/** An entry of the history, and the day it ends with: "First quote sent, 2026-10-20". One that isn't a day stays text. */
+export function splitDay(entry: string): { said: string; on: string | null } {
+  const [, said, on] = /^(.*\S),\s*(\d{4}-\d{2}-\d{2})$/.exec(entry) ?? [];
+  if (!said || !on) return { said: entry, on: null };
+  // `Date` takes 31 February as a day of March
+  const day = new Date(`${on}T12:00:00Z`);
+  const isDay = !Number.isNaN(day.getTime()) && day.toISOString().startsWith(on);
+  return isDay ? { said, on } : { said: entry, on: null };
+}
+
 /** Whether the list line is shown elsewhere: a fact and an entry of the history always, of the links only a link alone. */
 const isShown = (section: string, line: string) =>
   section === "links" ? LINK_ALONE.test(line) : ENTRY.test(line);

@@ -40,6 +40,9 @@ export function kindLine(format: Formatter, { kind }: PageName, updated: string 
   return `${KINDS[kind]}, updated ${said}`;
 }
 
+/** A date without a time: taken at noon, so it is the same day in any zone. */
+export const dateWord = (format: Formatter, on: string) => format.date(`${on}T12:00:00`);
+
 /** How Jess knows a fact: "You said so, 03/11/26". */
 export function howKnown(format: Formatter, { confidence, source, on }: Fact): string {
   const said = {
@@ -47,8 +50,7 @@ export function howKnown(format: Formatter, { confidence, source, on }: Fact): s
     inferred: source ? `Worked out from ${source}` : "Worked out",
     claimed: `${upper(source ?? "someone else")} says so`,
   }[confidence];
-  // At noon, so it is the same day in any zone
-  return on ? `${said}, ${format.date(`${on}T12:00:00`)}` : said;
+  return on ? `${said}, ${dateWord(format, on)}` : said;
 }
 
 /** How sure an answer is, from the weakest fact it rests on. */

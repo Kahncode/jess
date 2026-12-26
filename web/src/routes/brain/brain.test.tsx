@@ -27,6 +27,7 @@ const contoso = () =>
       fact("They sell boilers", "stated"),
     ],
     links: [{ name: "Marta", path: "notes/Marta.md" }],
+    history: ["First quote sent, 2026-10-20"],
   });
 const at = (path: string) => renderAt(`/brain?open=${encodeURIComponent(path)}`);
 const press = (name: string) => {
@@ -45,6 +46,8 @@ it("shows how each fact is known, and a confirmed one as yours at once, until Un
   expect(factLine("Pays late")).toHaveTextContent("Worked out from 4 invoices");
   // What you said has nothing to confirm
   expect(within(facts).getAllByRole("button", { name: /^Confirm/ })).toHaveLength(2);
+  // Its day is a note, as the locale writes it
+  expect(factLine("First quote sent")).toHaveTextContent(/^First quote sent10\/20\/26$/);
 
   press(`Confirm: ${MOVES}`);
   await waitFor(() => {

@@ -16,9 +16,9 @@ import { useFormat } from "@/shell/format";
 import { historyQuery, type Page, pageQuery } from "./data";
 import { Editing, Gone } from "./editing";
 import { Facts } from "./facts";
-import { readable } from "./text";
+import { readable, splitDay } from "./text";
 import { type PageDraft, usePageDraft } from "./use-draft";
-import { folderOf, kindLine } from "./words";
+import { dateWord, folderOf, kindLine } from "./words";
 
 type Open = (path: string) => void;
 
@@ -105,14 +105,16 @@ function Fullness({ text, cap }: { text: string; cap: number }) {
 }
 
 function Before({ page }: { page: Page }) {
+  const format = useFormat();
   if (!page.history.length) return null;
   return (
     <section className="sec" aria-label="Before">
       <h2>Before</h2>
       <Lines>
-        {page.history.map((entry, i) => (
-          <Line key={i} main={<Inline text={entry} />} />
-        ))}
+        {page.history.map((entry, i) => {
+          const { said, on } = splitDay(entry);
+          return <Line key={i} main={<Inline text={said} />} note={on && dateWord(format, on)} />;
+        })}
       </Lines>
     </section>
   );
