@@ -55,16 +55,16 @@ A picture, and anything shared or pasted, is read by a tainted run that may use 
 `answers.py`, `trusting.py` and `captures/outside.py`, table `proposal_answers`, migration 0051 (D134):
 
 - **The count:** each thing proposed is `accepted`, `changed` or `refused`, by space, source (`pasted`, `picture`, `shared`) and kind (`task`, `project`, `waiting`, `someday`, `note`), in the change set of your answer, so undoing it takes it off. A change or a no starts the row again, and a capture counts once however many things it holds.
-- **The offer:** after five yeses in a row, the job `trust.offer` raises one card. Your yes writes a [trust rule](effects.md) `tell` of the connection `jess`, such as `add.shared.task`. A no or a dismissal is kept with the card, which never comes back. No run can answer a card or write a rule.
+- **The offer:** after five yeses in a row, the job `trust.offer` raises one card. Your yes writes a [trust rule](effects.md) `tell` of the connection `jess`, such as `add.shared.task`. It is raised once for a kind, source and space, whatever the answer: taken back in Settings, it is allowed again only there. No run can answer a card or write a rule.
 - **What it allows:** only what is new, clear and in no new project. What matches something there, or has a question, is still proposed. It stays marked as from outside.
 
 ### Splitting a big task
 
-`splitting.py` and `split_run.py`: the command `items.split` adds up to 20 steps under a task or project in one change set, so one Undo removes them all. They take its owner, due day, priority and mark as from outside; a step that comes after another is blocked by it. From the item's More menu (`POST /api/items/{id}/split`, then `GET …/split/{run_id}` until `done`), a run of the model for planning writes them; in a chat, the tool `items_split` does. Unasked, only for something in your own words that the sorting read as needing several sessions and that has no steps yet; Undo all of the capture takes them back too.
+`splitting.py` and `split_run.py`: the command `items.split` adds up to 20 steps under a task or project in one change set, so one Undo removes them all. They take its owner, due day, priority and mark as from outside; a step that comes after another is blocked by it. From the item's More menu (`POST /api/items/{id}/split`, then `GET …/split/{run_id}` until `done`), a run of the model for planning writes them; in a chat, the model writes them itself, for the tool `items_split`. Unasked, a capture is split only for something in your own words that the sorting read as needing several sessions and that has no steps yet; Undo all of the capture takes them back too.
 
 ### Suggesting a label
 
-`areas.py`, table `item_areas`: when none of your labels fits something in your own words, the model names its area of life. Once three open items without a label share one, the job `labels.suggest` keeps the label as `suggested` and raises a card with those items. Your yes puts it on them; your no keeps it as `declined`, and neither is suggested again. Making or renaming a label to that name yourself still works, and closes the card.
+`areas.py`, table `item_areas`: when none of your labels fits something in your own words, the model names its area of life, in a chat too (`area` of `items_create`). Once three open items without a label share one, the job `labels.suggest` keeps the label as `suggested` and raises a card with those items. Your yes puts it on them; your no keeps it as `declined`, and neither is suggested again. Making or renaming a label to that name yourself still works, and closes the card.
 
 ### In a chat
 
