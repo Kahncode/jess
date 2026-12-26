@@ -64,7 +64,10 @@ def with_addition(compose: str, layout: str, name: str) -> tuple[str, str]:
     file = f"  {name}:\n    file: ${{JESS_ROOT:-/srv/jess}}/config/secrets/{name}\n"
     for anchor, replacement in (
         ("    volumes:\n      - &data\n", f"    volumes:\n{mount}      - &data\n"),
-        ("[db_app_password, updater_token, secrets_token]", f"[db_app_password, updater_token, secrets_token, {name}]"),
+        (
+            "[db_app_password, updater_token, secrets_token, brain_token]",
+            f"[db_app_password, updater_token, secrets_token, brain_token, {name}]",
+        ),
         ("\nsecrets:\n", f"\nsecrets:\n{file}"),
     ):
         if compose.count(anchor) != 1:

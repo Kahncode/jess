@@ -10,7 +10,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from jess_host.doctor.facts import ApiRoute, Container, FactUnavailableError, Listener, PathInfo, PublishedPort
+from jess_host.doctor.facts import ApiRoute, Container, FactUnavailableError, Listener, Network, PathInfo, PublishedPort
 
 _PROC_NET = (Path("/proc/net/tcp"), Path("/proc/net/tcp6"))
 _LISTEN = "0A"
@@ -84,6 +84,9 @@ class SystemHost:
         if not ids:
             return []
         return parse_inspect(json.loads(_docker("inspect", *ids)))
+
+    def network(self, name: str) -> Network:
+        return parse_network(json.loads(_docker("network", "inspect", name)))
 
     def logs(self, container: str) -> str:
         return _docker("logs", "--tail", str(_LOG_LINES), container, with_errors=True)
@@ -184,9 +187,24 @@ def parse_inspect(inspected: list[dict[str, Any]]) -> list[Container]:
             for binding in bindings or []
         )
         # A volume is Docker's own: Jess keeps none of its files in one
-        mounts = tuple(Path(each["Source"]) for each in item.get("Mounts") or [] if each.get("Type") == "bind")
-        containers.append(Container(item["Name"].lstrip("/"), environment, ports, mounts))
+        binds = [each for each in item.get("Mounts") or [] if each.get("Type") == "bind"]
+        mounts = tuple(Path(each["Source"]) for each in binds)
+        # Writable unless Docker says it isn't
+        writable = tuple(Path(each["Source"]) for each in binds if each.get("RW", True))
+        networks = tuple(item.get("NetworkSettings", {}).get("Networks") or {})
+        containers.append(Container(item["Name"].lstrip("/"), environment, ports, mounts, writable, networks))
     return containers
+
+
+def parse_network(inspected: list[dict[str, Any]]) -> Network:
+    """A network from the output of `docker network inspect`."""
+    try:
+        [found] = inspected
+        on_it = tuple(sorted(each["Name"] for each in (found.get("Containers") or {}).values()))
+        return Network(found["Internal"] is True, on_it)
+    except (ValueError, KeyError, AttributeError) as error:
+        msg = "Docker didn't say what the network is"
+        raise FactUnavailableError(msg) from error
 
 
 def _socket_programs() -> dict[str, str]:

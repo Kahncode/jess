@@ -1,23 +1,20 @@
 """
 After a healthy update, delete what is no longer needed.
 
-The current and previous images and host tools and the last 3 snapshots stay; the rest goes, failed releases included. Only images of Jess's own repository are ever listed, so no other image is touched.
+The current and previous images and host tools and the last 3 snapshots stay; the rest goes, failed releases included. Only images of Jess's two
+repositories, its own and the brain's, are ever listed, so no other image is touched.
 """
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
 
 from jess_host.update.context import Context
-from jess_host.update.ports import LocalImage, UpdateError
+from jess_host.update.images import images_to_remove
+from jess_host.update.ports import UpdateError
 from jess_host.update.state import Kind
 
 SNAPSHOTS_KEPT = 3
-
-
-def images_to_remove(images: Sequence[LocalImage], keep: Collection[str]) -> list[str]:
-    """The references of every image of the repository whose digest isn't kept: removing them all deletes it."""
-    return [reference for image in images if image.digest not in keep for reference in image.references]
 
 
 def oldest(names: Sequence[str], kept: int) -> list[str]:
@@ -53,12 +50,16 @@ def _removals(context: Context, failed: list[str]) -> list[tuple[str, Callable[[
     digests = {release.image.partition("@")[2] for release in releases}
     versions = {release.version for release in releases}
     try:
-        images = instance.images(releases[0].repository)
+        images = images_to_remove(instance.images(releases[0].repository), digests)
     except UpdateError as error:
         images = []
         failed.append(f"the list of images ({error})")
+    try:
+        images += instance.unused_brain_images(releases)
+    except UpdateError as error:
+        failed.append(f"the list of the brain's images ({error})")
     return [
-        *((f"image {ref}", partial(instance.remove_image, ref)) for ref in images_to_remove(images, digests)),
+        *((f"image {ref}", partial(instance.remove_image, ref)) for ref in images),
         *(
             (f"host tools {version}", partial(instance.remove_tools, version))
             for version in instance.tool_versions()

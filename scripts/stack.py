@@ -1,12 +1,12 @@
 """
 Run Jess's production Compose stack (deploy/compose.yaml) on this machine, as a server would. Linux or macOS, Docker.
 
-    uv run scripts/stack.py up        # prepare the folder, build the image, start the stack and wait until healthy
+    uv run scripts/stack.py up        # prepare the folder, build the images, start the stack and wait until healthy
     uv run scripts/stack.py down      # stop it; the folder, its database included, stays
     uv run scripts/stack.py prepare   # only prepare the folder
 
 The folder (`--root`, default .tmp/jess) stands in for /srv/jess (tech §1.13), set up as the installer will: the
-shared folders with the setgid bit, vault/ and the master key's folder config/vault-key/ for you alone, random
+shared folders with the setgid bit, index/, vault/ and the master key's folder config/vault-key/ for you alone, random
 passwords in config/secrets/, and config/.env with your own UID and GID, so the files Jess writes are yours. An
 existing password is kept, so the database keeps working; .env is rewritten.
 
@@ -26,6 +26,8 @@ REPO = Path(__file__).resolve().parent.parent
 COMPOSE_FILE = REPO / "deploy" / "compose.yaml"
 DEFAULT_ROOT = REPO / ".tmp" / "jess"
 DEFAULT_IMAGE = "jess:local"
+# The one deploy/compose.yaml names, until a release puts its own there
+BRAIN_IMAGE = "jess-brain:local"
 DEFAULT_ADDRESS = "http://localhost:8080"
 
 # Shared folders: setgid, so new files get the group; owner and group read and write; nothing for others (tech §1.14)
@@ -41,9 +43,17 @@ SECRETS_MODE = 0o700
 # `secrets-key` writes the key there on the first start
 VAULT_FOLDERS = ("vault", "config/vault-key", "backups/vault")
 VAULT_MODE = 0o700
+# The brain's search index, made again when it is missing (tech §6.2)
+INDEX, INDEX_MODE = "index", 0o700
 # The postgres container reads the database passwords as its own user, and only gets the files it mounts: inside
 # config/secrets/ (700), the folder closes them to the other users of the host
-SECRETS = {"db_owner_password": 0o444, "db_app_password": 0o444, "updater_token": 0o400, "secrets_token": 0o400}
+SECRETS = {
+    "db_owner_password": 0o444,
+    "db_app_password": 0o444,
+    "updater_token": 0o400,
+    "secrets_token": 0o400,
+    "brain_token": 0o400,
+}
 
 
 def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
@@ -52,6 +62,7 @@ def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
         _folder(root / name, mode)
     _folder(root / "backups" / "db", DB_BACKUPS_MODE)
     _folder(root / "config" / "secrets", SECRETS_MODE)
+    _folder(root / INDEX, INDEX_MODE)
     for name in VAULT_FOLDERS:
         _folder(root / name, VAULT_MODE)
     for name, mode in SECRETS.items():
@@ -85,7 +96,9 @@ def run(command: list[str]) -> int:
 
 
 def build(image: str) -> int:
-    return run(["docker", "build", "-t", image, "-f", "jess/Dockerfile", "."])
+    """Jess's image, then the brain's. Returns the first failure's exit code."""
+    code = run(["docker", "build", "-t", image, "-f", "jess/Dockerfile", "."])
+    return code or run(["docker", "build", "-t", BRAIN_IMAGE, "-f", "jess_brain/Dockerfile", "."])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="Jess's folder (default: %(default)s)")
     parser.add_argument("--image", default=DEFAULT_IMAGE, help="the image's tag (default: %(default)s)")
     parser.add_argument("--address", default=DEFAULT_ADDRESS, help="Jess's address (default: %(default)s)")
-    parser.add_argument("--no-build", action="store_true", help="use the image as it is, without building it")
+    parser.add_argument("--no-build", action="store_true", help="use the images as they are, without building them")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     if args.command == "down":

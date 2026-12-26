@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from jess_host.go_back import unit
-from jess_host.install import host_tools, layout, release, release_note, stack, tailnet
+from jess_host.install import brain_image, host_tools, layout, release, release_note, stack, tailnet
 from jess_host.install.actions import describe
 from jess_host.install.machine import InstallError
 from jess_host.install.review import review
@@ -44,6 +44,9 @@ def place(session: Session, address: str, question: str) -> None:
     image = release.verified(options.repository, digest, session.verify)
     session.say(f"  - {image} is signed by Jess's release workflow.")
     with release.image_files(machine, image) as files:
+        brain = brain_image.fetch(machine, machine.read_text(files / "deploy" / "compose.yaml") or "", session.verify)
+        if brain is not None:
+            session.say(f"  - {brain} is signed by Jess's release workflow.")
         session.apply(stack.files(machine, root, files / "deploy"))
         session.apply(layout.env_file(machine, root, _env(layout.ids(machine), root, image, address)))
         session.apply(release_note.actions(machine, root, options.version, timestamp(time.time())))

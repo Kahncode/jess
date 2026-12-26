@@ -47,6 +47,16 @@ class Container:
     environment: dict[str, str] = field(default_factory=dict)
     ports: tuple[PublishedPort, ...] = ()
     mounts: tuple[Path, ...] = ()  # the host's files and folders mounted in it
+    writable: tuple[Path, ...] = ()  # and those of them it can write
+    networks: tuple[str, ...] = ()  # the Docker networks it is on
+
+
+@dataclass(frozen=True)
+class Network:
+    """A Docker network."""
+
+    internal: bool  # no way out of the host
+    containers: tuple[str, ...]  # those running on it, Jess's or not
 
 
 @dataclass(frozen=True)
@@ -82,6 +92,8 @@ class Host(Protocol):
     def containers(self, project: str) -> list[Container]:
         """The containers of a Compose project, running or not."""
         ...
+
+    def network(self, name: str) -> Network: ...
 
     def logs(self, container: str) -> str:
         """The last lines a container logged."""

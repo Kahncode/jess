@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from jess_host.doctor.checks.access import PUBLIC_ROUTES
-from jess_host.doctor.facts import ApiRoute, Container, Listener, PathInfo, PublishedPort
+from jess_host.doctor.facts import ApiRoute, Container, Listener, Network, PathInfo, PublishedPort
 
 ROOT = Path("/srv/jess é")
 UID, GID = 1001, 1002
@@ -30,6 +30,7 @@ class FakeHost:
     # What each route answers without a session, by "METHOD URL": 401 unless set
     answers: dict[str, int] = field(default_factory=dict)
     asked: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
+    networks: dict[str, Network] = field(default_factory=dict)
     logged: dict[str, str] = field(default_factory=dict)
     rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
 
@@ -52,6 +53,9 @@ class FakeHost:
 
     def containers(self, project: str) -> list[Container]:  # noqa: ARG002
         return self.running
+
+    def network(self, name: str) -> Network:
+        return self.networks[name]
 
     def logs(self, container: str) -> str:
         return self.logged.get(container, "")
@@ -96,10 +100,18 @@ def safe_host() -> FakeHost:
                     ROOT / "config" / "secrets" / "db_app_password",
                 ),
             ),
+            Container("jess-worker-1"),
             Container("jess-secrets-1", mounts=(VAULT,)),
+            Container(
+                "jess-brain-1",
+                mounts=(ROOT / "data", ROOT / "index", ROOT / "config" / "secrets" / "brain_token"),
+                writable=(ROOT / "index",),
+                networks=("jess_brain",),
+            ),
             Container(
                 "jess-postgres-1", {"PGDATA": "/var/lib/postgresql/18/docker", "POSTGRES_HOST_AUTH_METHOD": "trust"}
             ),
         ],
+        networks={"jess_brain": Network(internal=True, containers=("jess-api-1", "jess-brain-1", "jess-worker-1"))},
         routes=list(ROUTES),
     )
