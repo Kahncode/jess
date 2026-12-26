@@ -31,6 +31,13 @@ secrets:
   url: "http://secrets:8082"
   token_file: "/run/secrets/secrets_token"
 
+# GBrain, on the `brain` network (tech §6.2). `embeddings` is the API's own name there, and only there: it answers
+# `brain` on that address alone
+brain:
+  url: "http://brain:8084"
+  token_file: "/run/secrets/brain_token"
+  relay_host: "embeddings"
+
 # The local backups (tech §2.8), mounted by deploy/compose.yaml: the worker writes the data folder's, and both read when
 # the database's last one was
 backups:

@@ -7,6 +7,7 @@
 - `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
 - `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
+- `brain-search QUERY`: the pages that answer it as JSON, as the app finds them (`jess.commands.brain.command`).
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
 - `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|write-rules]`: the `secrets`
@@ -79,6 +80,8 @@ def _parser() -> argparse.ArgumentParser:
     healthcheck.add_argument("process", choices=["api", "worker"])
     commands.add_parser("routes", help="list the API's routes under /api as JSON, for the security self-check")
     commands.add_parser("setup-code", help="print a new setup code, which creates a passkey; it replaces the last one")
+    search = commands.add_parser("brain-search", help="find pages of the brain, as JSON")
+    search.add_argument("query")
     data = commands.add_parser("data", help="the data repository while Jess is stopped, for the host tools")
     data.add_argument("action", choices=["save", "go-back", "return-to", "restore"])
     data.add_argument("given", nargs="?", help="the time, the commit or the bundle")
@@ -89,6 +92,29 @@ def _parser() -> argparse.ArgumentParser:
     migrate = commands.add_parser("migrate", help="run an Alembic command, such as `upgrade head`", add_help=False)
     migrate.add_argument("alembic_args", nargs=argparse.REMAINDER)
     return parser
+
+
+def _told(args: argparse.Namespace) -> int:
+    """The commands that print an answer, for the host tools."""
+    from jess.settings import get_settings  # noqa: PLC0415
+
+    match args.command:
+        case "routes":
+            from jess.api.listing import print_routes  # noqa: PLC0415
+
+            return print_routes(sys.stdout)
+        case "setup-code":
+            from jess.access.command import print_setup_code  # noqa: PLC0415
+
+            return print_setup_code(get_settings(), sys.stdout, sys.stderr)
+        case "brain-search":
+            from jess.commands.brain.command import print_search  # noqa: PLC0415
+
+            return print_search(get_settings(), args.query, sys.stdout, sys.stderr)
+        case _:
+            from jess.data_command import main as data_main  # noqa: PLC0415
+
+            return data_main(get_settings(), args.action, args.given, sys.stdout, sys.stderr)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -104,20 +130,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             from jess.settings import get_settings  # noqa: PLC0415
 
             sys.exit(healthcheck_main(args.process, get_settings()))
-        case "routes":
-            from jess.api.listing import print_routes  # noqa: PLC0415
-
-            sys.exit(print_routes(sys.stdout))
-        case "setup-code":
-            from jess.access.command import print_setup_code  # noqa: PLC0415
-            from jess.settings import get_settings  # noqa: PLC0415
-
-            sys.exit(print_setup_code(get_settings(), sys.stdout, sys.stderr))
-        case "data":
-            from jess.data_command import main as data_main  # noqa: PLC0415
-            from jess.settings import get_settings  # noqa: PLC0415
-
-            sys.exit(data_main(get_settings(), args.action, args.given, sys.stdout, sys.stderr))
+        case "routes" | "setup-code" | "brain-search" | "data":
+            sys.exit(_told(args))
         case "secrets":
             from jess_secrets.main import main as secrets_main  # noqa: PLC0415
 

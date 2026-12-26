@@ -16,6 +16,7 @@ from jess.api.agreement import router as agreement_router
 from jess.api.automations import router as automations_router
 from jess.api.backups import router as backups_router
 from jess.api.brain import router as brain_router
+from jess.api.brain_relay import serve_brain_relay
 from jess.api.calendar import router as calendar_router
 from jess.api.capture_review import router as capture_review_router
 from jess.api.captures import router as captures_router
@@ -54,6 +55,7 @@ from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
 from jess.chat.turns import Turns
 from jess.commands import CommandError
+from jess.commands.brain.index import BrainIndex
 from jess.commands.effects.uncertain import settle_at_start
 from jess.commands.places.memory import PlaceMemory
 from jess.commands.secrets.client import SecretsClient
@@ -144,7 +146,11 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
         if settings.data.root:
             await asyncio.to_thread(DataRepo(settings.data.root).create)
         # The admin API, beside the app on a port of its own (jess.api.admin)
-        async with serve_admin_api(settings, database) as admin_address:
+        # and what `brain` may ask (jess.api.brain_relay)
+        async with (
+            serve_admin_api(settings, database) as admin_address,
+            serve_brain_relay(settings, database, app.state.secrets),
+        ):
             app.state.admin_address = admin_address
             tracing = start_tracing(settings.tracing)
             recovering = asyncio.gather(
@@ -154,6 +160,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
         recovering.cancel()
         await app.state.turns.close()
         stop_tracing(tracing)
+        await app.state.brain_index.close()
         await app.state.secrets.close()
         await database.close()
 
@@ -170,6 +177,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.database = database
     app.state.secrets = SecretsClient(settings.secrets)
+    app.state.brain_index = BrainIndex(settings.brain)
     app.state.places = PlaceMemory()
     app.state.turns = Turns(database, app.state.secrets, settings.data.root)
     # Wherever a request writes, during an update (jess.db.pause)
