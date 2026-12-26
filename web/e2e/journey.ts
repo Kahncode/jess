@@ -7,7 +7,7 @@ import { Google } from "./google";
 import { Models } from "./models";
 import { emptyJess, setupCode } from "./stack";
 
-/** Every step of this release's onboarding (web/src/routes/setup/steps.ts). */
+/** Every step of this release's onboarding, and each feature its Inbox suggests (web/src/routes/setup/steps.ts). */
 export const STEPS = [
   "sign-in",
   "you",
@@ -18,7 +18,9 @@ export const STEPS = [
   "windows",
   "brain-dump",
   "first-plan",
+  "trust",
   "backups",
+  "feature:mail",
 ];
 
 /** A device that makes and gives passkeys without asking, in the place of a fingerprint. */

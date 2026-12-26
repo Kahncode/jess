@@ -91,3 +91,9 @@ async def outside_page_names(session: AsyncSession) -> set[str]:
     """The paths of the brain's pages that a tainted run named, as it made them."""
     named = select(BrainPage.path).where(BrainPage.id.in_(_changed("brain_pages", "path")))
     return set((await session.execute(named)).scalars())
+
+
+async def outside_page_links(session: AsyncSession) -> set[str]:
+    """The paths of the pages a tainted run wrote in: someone else's words may have put a link there."""
+    written = select(BrainPage.path).where(BrainPage.id.in_(_changed("brain_pages", "version")))
+    return set((await session.execute(written)).scalars())

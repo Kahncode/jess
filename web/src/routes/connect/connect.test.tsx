@@ -65,6 +65,7 @@ it("connects a work account from Settings, its secret through the secure field a
   await waitFor(() => {
     expect(google.writes).toEqual([
       ["POST /api/connections", { provider: "google", kind: "work", space_id: "w" }],
+      ["PUT /api/connections/new/mail", { on: true, send: false, organize: false }],
       ["POST /api/connections/new/client/fields", undefined],
       ["POST /api/secure-fields/google", { client_id: CLIENT_ID, client_secret: SECRET }],
       ["POST /api/connections/new/sign-in", undefined],
@@ -85,14 +86,15 @@ it("comes back to what is saved, and asks for new codes only for another kind of
   expect(screen.getByRole("group", { name: "Client secret" })).toHaveTextContent("Saved");
   press("Sign in at Google");
   expect(await screen.findByRole("alert")).toHaveTextContent("I don't know my own address");
-  expect(paths(google)).toEqual(["POST /api/connections/a/sign-in"]);
+  expect(paths(google)).toEqual(["PUT /api/connections/a/mail", "POST /api/connections/a/sign-in"]);
 
   press(/^A work or school account/);
   await typeCodes();
   press("Sign in at Google");
   await waitFor(() => {
-    expect(paths(google).slice(1, 3)).toEqual([
+    expect(paths(google).slice(2, 5)).toEqual([
       "PATCH /api/connections/a",
+      "PUT /api/connections/a/mail",
       "POST /api/connections/a/client/fields",
     ]);
   });
@@ -235,7 +237,7 @@ it("connects from the onboarding, comes back to it from Google, and goes on", as
   press("Add another account");
   expect(await screen.findByLabelText("Client ID")).toHaveValue("");
   press("Back");
-  await screen.findByRole("heading", { name: "Connect your calendars" });
+  await screen.findByRole("heading", { name: "Connect your calendars and mail" });
   press("Continue");
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/settings/you");

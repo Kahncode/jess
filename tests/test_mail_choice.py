@@ -1,21 +1,24 @@
 """What Jess may do in a mailbox (D141): the sign-in asks for exactly what is on, and the send probe says what it could."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import pytest
+from pydantic import SecretStr
+from sqlalchemy import make_url, select
 
-from jess.commands.mail.opening import open_mail
+from jess.commands.mail.opening import hold_mail, open_mail
+from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
 from jess.providers.problems import PermissionMissingError
 from jess.send_probe import probe_mailboxes
 from jess.settings import JessSettings
 from shared.sign_in_contract import Permission
 from tests.conftest import write_headers
-from tests.mail_desk import NOW, MailDesk, mail_desk
+from tests.mail_desk import ACCOUNT, NOW, MailDesk, mail_desk
 
 GOOGLE = "https://www.googleapis.com/auth/"
 
@@ -122,6 +125,52 @@ async def test_a_permission_left_out_at_the_sign_in_is_said_and_the_calendars_st
     problem = tried["mail"]["problem"]
     assert (problem["problem"], problem["permission"]) == ("permission_missing", Permission.MAIL_ORGANIZE)
     assert tried["mail"]["can_send"] == "no"
+
+
+async def test_the_setup_test_writes_a_draft_and_leaves_none(desk: MailDesk) -> None:
+    before = len(desk.jess.google.requests)
+
+    tested = await desk.test()
+
+    assert (tested["problem"], desk.box.drafts, desk.box.sent) == (None, {}, [])
+    drafts = [each for each in desk.jess.google.requests[before:] if "/drafts" in each.url.path]
+    assert {"POST", "DELETE"} <= {each.method for each in drafts if not each.url.path.endswith("/send")}
+
+
+@pytest.mark.parametrize("looking", [MailDesk.test, MailDesk.sign_in])
+async def test_looking_at_a_mailbox_waits_for_a_read_under_way(
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, looking: Callable[[MailDesk], Any]
+) -> None:
+    async with mail_desk(_impatient(settings), database, user_id, tmp_path) as desk:
+        calendars = desk.jess.google.accounts[ACCOUNT].calendars
+        for calendar in calendars.all():
+            calendars.put(calendar["id"], calendar | {"summary": "Renamed"})
+
+        async with desk.session() as reading:
+            assert await hold_mail(reading, desk.account)
+            # What the look at the account writes before its mail
+            await reading.execute(select(CalendarRow.id).with_for_update())
+            # Its answer isn't the one expected, and says what it gave up waiting for: the read, not a row. Writing one
+            # first would block a read that hasn't written it yet
+            with pytest.raises(AssertionError, match=r"LockNotAvailable.*pg_advisory_xact_lock\(\w+\('mail:'"):
+                await looking(desk)
+
+        assert (await desk.test())["problem"] is None
+
+
+def _impatient(settings: JessSettings) -> JessSettings:
+    """The API's database, where it gives up at once instead of waiting for a lock."""
+    url = make_url(settings.database.app_url().get_secret_value())
+    url = url.update_query_dict({"options": "-c lock_timeout=10ms"})
+    database = {"url": SecretStr(url.render_as_string(hide_password=False))}
+    return settings.model_copy(update={"database": settings.database.model_copy(update=database)})
+
+
+async def test_once_mail_was_chosen_its_card_has_nothing_to_ask(desk: MailDesk) -> None:
+    await desk.jess.write("/api/onboarding/finish", {"keys": []})
+    news = {"news": [{"key": "feature:mail", "title": "Connect your mail too?"}]}
+
+    assert (await desk.jess.write("/api/onboarding/news", news)).json()["value"] == 0
 
 
 async def test_sending_without_mail_is_refused(desk: MailDesk) -> None:

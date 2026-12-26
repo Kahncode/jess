@@ -90,6 +90,8 @@ export function fakeConnections(held: Partial<FakeConnections> = {}): FakeConnec
   };
 }
 
+const isSignedIn = ({ granted }: Connection) => granted.length > 0;
+
 const written = (value: unknown) =>
   Response.json({ change_set_id: null, summary: "Changed it", value });
 
@@ -118,6 +120,18 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
     "PATCH /api/connections/*": recorded((id, body) =>
       written(change(id, { ...(body as Partial<Connection>), client_id: null, secrets: [] })),
     ),
+    "PUT /api/connections/*/mail": recorded((id, body) => {
+      const choice = body as Schemas["MailChoice"];
+      const now = fake.connections.find((each) => each.id === id);
+      if (!now) return Response.json({ error: "not_found" }, { status: 404 });
+      const needs: Schemas["Permission"][] = [
+        ...(choice.on ? (["mail_read", "mail_labels", "mail_drafts"] as const) : []),
+        ...(choice.send ? (["mail_send"] as const) : []),
+        ...(choice.organize ? (["mail_organize"] as const) : []),
+      ];
+      const missing = isSignedIn(now) ? needs.filter((each) => !now.granted.includes(each)) : [];
+      return written(change(id, { missing, mail: { ...now.mail, choice } }));
+    }),
     "DELETE /api/connections/*": recorded(() => {
       fake.connections = [];
       return written({ held_jess_calendar: true, asks_where: true });

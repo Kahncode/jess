@@ -28,6 +28,7 @@ class LoadedPage(BaseModel):
     untrusted: bool
     # Not for the model: for the check on what goes out
     projects: list[str] = Field(default=[], exclude=True)
+    # And the companies
     people: list[str] = Field(default=[], exclude=True)
 
 
@@ -102,7 +103,7 @@ class Pages:
             path=path,
             untrusted=holds_claim(self.page(path)) or self.names_outside(path),
             projects=[each for each in about if kind_of(each) is PageKind.PROJECT],
-            people=[each for each in about if kind_of(each) is PageKind.PERSON],
+            people=[each for each in about if kind_of(each) in {PageKind.PERSON, PageKind.COMPANY}],
         )
 
     def read(self, path: str) -> PageRead:

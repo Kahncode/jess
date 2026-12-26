@@ -6,7 +6,6 @@ a run or of someone else are in it, so none can sway it. What it answers is an `
 no opinion lets anything through that the decision didn't, and anything but a clear yes is a doubt.
 """
 
-import asyncio
 import hashlib
 import re
 from enum import StrEnum
@@ -15,31 +14,23 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai.models import Model
-from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.assistant import assistant_name
-from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.templates import Fact
 from jess.commands.effects.deciding import Wanted
+from jess.commands.effects.judging import SETTINGS, classifier, in_time
 from jess.commands.effects.your_words import your_words
-from jess.commands.layer import CommandError
-from jess.commands.models.roles import Role
 from jess.commands.secrets.client import SecretsClient
-from jess.db.fencing import RunStoppedError
 from jess.db.models import Space
 from jess.jobs import Work
-from jess.settings import get_settings
-from shared.core.logging import get_logger
 from shared.effect_contract import TrustRule
 
 # Under it, a yes isn't clear
 _SURE = 0.9
 _SECONDS = 20
-_SETTINGS = OpenRouterModelSettings(max_tokens=200, openrouter_reasoning={"effort": "none"})
 # It isn't "nothing", which leaves the rule alone to say what you want
-_NOT_SHOWN = "(An answer to a question of the assistant: neither is shown to you)"
+NOT_SHOWN = "(An answer to a question of the assistant: neither is shown to you)"
 _ADDRESS = re.compile(r"[\w.+-]+@[\w.-]+")
 
 AGREED = "My safety check found that this is what you asked for."
@@ -103,7 +94,7 @@ class Shown(_Data):
 
     @property
     def text(self) -> str:
-        asked = "\n".join(each or _NOT_SHOWN for each in self.wrote)
+        asked = "\n".join(each or NOT_SHOWN for each in self.wrote)
         allowed = f"To {self.does} in {self.space}" if self.allowed else "Nothing"
         if self.allowed and self.allowed_for is not None:
             allowed += f", for {_address(self.allowed_for)}"
@@ -146,30 +137,13 @@ def _address(address: str) -> str:
 
 async def look(work: Work, client: SecretsClient, question: Question) -> Opinion:
     """Ask it, for the run whose `work` and `client` these are. Only the run's own stop goes through."""
-    doubt = Doubt.NO_ANSWER
-    try:
-        async with asyncio.timeout(_SECONDS):
-            agrees = await _ask(work, client, question)
-        doubt = None if agrees else Doubt.UNSURE
-    except RunStoppedError:
-        raise
-    except (CommandError, TimeoutError) as error:
-        get_logger().warning("The safety checker gave no answer", error=type(error).__name__)
-    except Exception as error:  # noqa: BLE001 - whatever stopped it, you are asked
-        get_logger().error("The safety checker failed", exc_info=error)
+    agrees = await in_time(_ask(work, client, question), _SECONDS, "The safety checker")
+    doubt = Doubt.NO_ANSWER if agrees is None else None if agrees else Doubt.UNSURE
     return Opinion(about=question.digest, doubt=doubt)
 
 
 async def _ask(work: Work, client: SecretsClient, question: Question) -> bool:
-    from jess.ai.client import ModelCalls  # noqa: PLC0415 - `jess.ai` uses the commands
-
-    if work.user_id is None:
-        msg = "An effect is someone's"
-        raise RuntimeError(msg)
-    async with work.transaction() as session:
-        name = await assistant_name(session, get_settings().data.root)
-    purpose = Purpose(Role.CLASSIFIER, space_id=question.space_id, run_id=question.run_id)
-    model = await ModelCalls(work.database, client).model(work.user_id, purpose)
+    model, name = await classifier(work, client, question.space_id, question.run_id)
     return await agrees_with(model, name, question.text)
 
 
@@ -178,5 +152,5 @@ async def agrees_with(model: Model, assistant: str, text: str) -> bool:
     from jess.agents.prompts import prompt  # noqa: PLC0415 - the agents use the commands
     from jess.agents.structured import structured  # noqa: PLC0415
 
-    answer = await structured(model, prompt("check", assistant), text, _Answer, settings=_SETTINGS)
+    answer = await structured(model, prompt("check", assistant), text, _Answer, settings=SETTINGS)
     return answer.as_asked and answer.probability >= _SURE

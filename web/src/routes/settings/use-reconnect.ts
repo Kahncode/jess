@@ -16,6 +16,8 @@ export interface ToReconnect {
   connection: string;
   /** Null: it works, and its sign-in is about to end. */
   problem: Problem | null;
+  /** The page to come back to from Google, null for Settings. */
+  from?: string | null;
 }
 
 const SIGN_IN: readonly Problem[] = ["not_signed_in", "sign_in_ended", "permission_missing"];
@@ -38,7 +40,7 @@ function refusesClient(error: unknown): boolean {
   return (error.body as { refusal?: unknown } | null)?.refusal === CLIENT;
 }
 
-export function useReconnect({ connection, problem }: ToReconnect) {
+export function useReconnect({ connection, problem, from = null }: ToReconnect) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -57,7 +59,7 @@ export function useReconnect({ connection, problem }: ToReconnect) {
     const { address } = await send((init) =>
       api.POST("/api/connections/{connection_id}/sign-in", { ...at, ...init }),
     );
-    leaveFor(address, null);
+    leaveFor(address, from);
     return true;
   };
   const run = async () => {

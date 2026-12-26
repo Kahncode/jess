@@ -2,7 +2,8 @@
 A run wants an effect: it begins, with its line in the journal, or a card asks you, or your no stands.
 
 One that would reach someone else unseen begins only with the safety checker's opinion: without it, the answer is the
-question to put to the checker, and nothing began.
+question to put to the checker, and nothing began. In the same way, a text for someone else is first compared with the
+core facts, whether or not a card will ask.
 
 One command, which decides itself: whatever a tool's code does, a run can neither begin an effect nor ask for one without
 the decision. It can't name a grant, a level or a reason.
@@ -20,6 +21,7 @@ from jess.commands.decisions.views import DecisionView
 from jess.commands.effects.actions import Effect, EffectRef, TargetState
 from jess.commands.effects.approving import ask, matter_of
 from jess.commands.effects.checker import AGREED, Doubt, Opinion, Question, question_of
+from jess.commands.effects.core_sharing import Compared, Comparison, comparison_of, warning_of
 from jess.commands.effects.deciding import Wanted, asker_of, decide, is_declined, rules_of, warnings_of
 from jess.commands.effects.journal import begin
 from jess.commands.layer import Command, CommandError, Done
@@ -39,12 +41,17 @@ class DeclinedError(CommandError):
 
 
 class Requested(BaseModel):
-    """One of four: it began, a card asks, it is made or under way already, or the safety checker is to be asked first."""
+    """
+    One of five: it began, a card asks, it is made or under way already, or a model is to be asked first.
+
+    That is `comparison`, of its text with the core facts, or `question`, for the safety checker.
+    """
 
     effect_id: UUID | None = None
     claim: Claim | None = None
     card: DecisionView | None = None
     already: Literal["waiting", "running", "done", "uncertain"] | None = None
+    comparison: Comparison | None = None
     question: Question | None = None
 
 
@@ -55,6 +62,8 @@ class RequestEffect(Command[Requested]):
     effect: EffectRef
     # What it acts on, as code just read it
     target: TargetState | None = None
+    # What its text gives away of the core facts, once it was compared
+    compared: Compared | None = None
     # What the safety checker said, once it was asked
     opinion: Opinion | None = None
 
@@ -73,7 +82,12 @@ class RequestEffect(Command[Requested]):
         verdict = decide(claim, declared.connection, list(rules.values()), declined=declined)
         if verdict.does == "refuse":
             raise DeclinedError
+        comparison = await comparison_of(session, wanted)
+        if comparison is not None and self.compared is None:
+            return Done("To be compared first", Requested(comparison=comparison), space_id=declared.space_id)
         warnings, doubt, reasons = await warnings_of(session, wanted), None, ()
+        if comparison is not None and (warning := warning_of(comparison, self.compared)) is not None:
+            warnings = *warnings, warning
         # Last, and only for what would begin: whatever it says, a card stays a card
         if verdict.does == "act" and not warnings and claim.reaches_others:
             question = await question_of(session, wanted, verdict.rule)
@@ -96,8 +110,14 @@ class RequestEffect(Command[Requested]):
         return cls.of(await example_effect(session), None)
 
     @classmethod
-    def of(cls, effect: Effect, target: TargetState | None, opinion: Opinion | None = None) -> Self:
-        return cls(effect=EffectRef.of(effect), target=target, opinion=opinion)
+    def of(
+        cls,
+        effect: Effect,
+        target: TargetState | None,
+        opinion: Opinion | None = None,
+        compared: Compared | None = None,
+    ) -> Self:
+        return cls(effect=EffectRef.of(effect), target=target, opinion=opinion, compared=compared)
 
 
 async def _already(session: AsyncSession, wanted: Wanted) -> str | None:

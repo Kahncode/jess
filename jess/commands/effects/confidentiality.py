@@ -4,10 +4,11 @@ Confidentiality (features §18, tech §1.5): a text a run wrote for someone else
 What may go to them: the thing being changed, and what is in the same project, or in one inside it. A project is the
 same when the event's title names it: nothing else ties an event to one yet. A thing in no project may go too when your
 message names it. Anything else is another matter, and its warning says which, and who would get it.
+
+The pages of the brain it had read are `page_sources`'s, and the core facts `core_sharing`'s.
 """
 
-import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.actions import Declared
 from jess.commands.effects.deciding import Wanted, register_check
+from jess.commands.effects.saying import bold, listed
 from jess.commands.effects.your_words import names, titled_by_you, your_words
 from jess.commands.items.common import Preset, Status
 from jess.db.calendar_models import CalendarEventRow
@@ -24,10 +26,6 @@ from jess.db.item_models import Item
 from jess.db.models import Space
 from jess.db.run_models import RunSource
 
-# How many are named, and how much of each name
-_MOST, _LENGTH = 3, 60
-# What Markdown would read as more than text
-_MARKS = re.compile(r"[`*_\[\]<>\\~|]")
 _GONE = "something that isn't there any more"
 
 
@@ -69,7 +67,7 @@ async def confidentiality(session: AsyncSession, wanted: Wanted) -> str | None:
     found += await _other_events(session, events, meant)
     if not found:
         return None
-    return f"The text uses {_listed(dict.fromkeys(found))}, and this goes to {_whom(declared, same)}."
+    return f"The text uses {listed(dict.fromkeys(found))}, and this goes to {_whom(declared, same)}."
 
 
 def _named_in(title: str | None, projects: dict[UUID, str]) -> dict[UUID, str]:
@@ -83,10 +81,10 @@ async def _other_items(session: AsyncSession, item_ids: Sequence[UUID], meant: _
             found.append(_GONE)
         elif item.projects:
             if not any(project_id in meant.same for project_id, _ in item.projects):
-                found.append(f"notes from {_bold(item.projects[0][1])}")
+                found.append(f"notes from {bold(item.projects[0][1])}")
         elif not names(meant.yours, item.title):
             elsewhere = item.space_id != meant.declared.space_id
-            found.append(f"a note from {_bold(item.space)}" if elsewhere else f"the note {_bold(item.title)}")
+            found.append(f"a note from {bold(item.space)}" if elsewhere else f"the note {bold(item.title)}")
     return found
 
 
@@ -129,7 +127,7 @@ async def _other_events(session: AsyncSession, events: Sequence[tuple[str, str]]
         projects = _named_in(row.title, meant.projects) if row.id in yours else {}
         if projects.keys() & meant.same.keys() or (not projects and names(meant.yours, row.title)):
             continue
-        found.append(f"the event {_bold(row.title)}")
+        found.append(f"the event {bold(row.title)}")
     return found
 
 
@@ -148,17 +146,4 @@ async def _known_events(
 def _whom(declared: Declared, same: dict[UUID, str]) -> str:
     """The project they are met for, else each by address: a name may be anyone's."""
     whom = same.values() or [each.address for each in declared.recipients]
-    return _listed([_bold(each) for each in whom]) if whom else "people I can't name"
-
-
-def _listed(each: Iterable[str]) -> str:
-    whole = list(each)
-    named = whole if len(whole) <= _MOST + 1 else [*whole[:_MOST], f"{len(whole) - _MOST} more"]
-    return " and ".join(filter(None, [", ".join(named[:-1]), named[-1]]))
-
-
-def _bold(name: str) -> str:
-    """On one line, as text alone, without what doesn't show."""
-    shown = "".join(each if each.isprintable() else " " for each in _MARKS.sub(" ", name))
-    name = " ".join(shown.split()) or "No title"
-    return f"**{name if len(name) <= _LENGTH else name[: _LENGTH - 1].rstrip() + '…'}**"
+    return listed([bold(each) for each in whom]) if whom else "people I can't name"

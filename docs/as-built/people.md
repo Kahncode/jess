@@ -18,7 +18,7 @@ A page from before migration 0062 gets its row when it next changes, by a comman
 An address (`contact_addresses`: `email`, `phone`, `slack`, `whatsapp` or `linkedin`) and a person's hours say who claims them (`claimed_by`), or nothing once they are your word.
 
 - **Only you make one known:** the commands that do are `only_yours`, so the command layer refuses them to Jess (`only_yours`), whatever run asks. What is read from outside goes through `people.claim_address` and `people.claim_hours`, which no route or run uses yet.
-- **A claim counts for nothing:** `is_known` (`addresses.py`), the check of who is known, which nothing that sends uses yet, says no, and claimed hours are left out of planning. A run is told only that there are hours to confirm.
+- **A claim counts for nothing:** `is_known` (`addresses.py`), the check of who is known, which nothing that sends uses yet, says no, no recipient is [matched](effects.md#pages-of-the-brain) by one, and claimed hours are left out of planning. A run is told only that there are hours to confirm.
 - **Confirming** hours takes the id of the claim you saw: a newer one has another id (`404 claim_not_found`). An address already known stays so when it is claimed again.
 
 ## When they can be reached

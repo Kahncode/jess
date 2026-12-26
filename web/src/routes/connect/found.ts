@@ -2,6 +2,7 @@
 
 import type { Schemas } from "@/api/client";
 import type { GoogleCheck, GoogleGuide } from "@/guides/google";
+import type { Status } from "@/components/surfaces";
 import type { Finding } from "@/guides/guide";
 import { JESS_CALENDAR } from "@/lib/jess-calendar";
 import type { Connection } from "@/routes/connect/data";
@@ -10,14 +11,26 @@ import type { Checked, CheckFound } from "@/routes/connect/use-checks";
 export interface FoundLine extends Finding {
   id: GoogleCheck;
   ok: boolean;
+  /** It works, but look at it. */
+  status?: Status;
   /** Signing in again fixes it. */
   again: boolean;
   /** The guide's step that fixes it; null when it works, or nothing there would. */
   step: number | null;
 }
 
-const CHECKS: readonly GoogleCheck[] = ["calendars", "jessCalendar", "travel", "contacts"];
-const NUMBERS = ["No", "One", "Two", "Three", "Four"];
+const CHECKS: readonly GoogleCheck[] = [
+  "calendars",
+  "jessCalendar",
+  "travel",
+  "mail",
+  "drafts",
+  "labels",
+  "sending",
+  "organizing",
+  "contacts",
+];
+const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 
 const counted = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? "" : "s"}`;
 
@@ -38,19 +51,58 @@ function jessCalendarFinding(setup: Schemas["JessCalendarSetup"] | null, passed:
   return { ...passed, note: `${how}, added an event and removed it` };
 }
 
+/** Sending left off: nothing is missing, whatever Google would allow. */
+function leftOff({ could, granted }: NonNullable<Checked["sending"]>): Omit<FoundLine, "id"> {
+  const line = { ok: true, again: false, step: null };
+  if (could === "no")
+    return {
+      ...line,
+      text: "I can't send mail",
+      note: "You left it off. I tried, and Google refused",
+    };
+  if (could === "not_verified")
+    return {
+      ...line,
+      status: "soon",
+      text: "I couldn't check that Google stops me from sending",
+      note: "You left it off, so I never send, whatever Google allows",
+    };
+  return {
+    ...line,
+    status: "soon",
+    again: granted,
+    text: "Google would let me send mail",
+    note: granted
+      ? "You left it off, so I never do. Sign in again, and Google no longer allows it"
+      : "You left it off, so I never do, though Google counts it in what you allowed",
+  };
+}
+
 const UNKNOWN: Record<GoogleCheck, string> = {
   calendars: "I couldn't read your calendars just now",
   jessCalendar: `I couldn't write to the ${JESS_CALENDAR} calendar just now`,
   travel: "I couldn't check travel time just now",
+  mail: "I couldn't read your mail just now",
+  drafts: "I couldn't write a draft just now",
+  labels: "I couldn't use my labels just now",
+  sending: "I couldn't check sending just now",
+  organizing: "I couldn't check labels and archiving just now",
   contacts: "I couldn't read your contacts just now",
 };
 
 export function linesOf(
   { test }: GoogleGuide,
-  { found, jessCalendar }: Checked,
+  { found, jessCalendar, sending }: Checked,
   connection: Connection,
   ahead: number | null,
 ): FoundLine[] {
+  const passedFinding = (id: GoogleCheck): Finding => {
+    const passed = test.checks[id];
+    if (id === "calendars") return { ...passed, note: calendarsNote(connection, ahead) };
+    if (id === "jessCalendar") return jessCalendarFinding(jessCalendar, passed);
+    if (id === "mail" && found.drafts) return { text: "I can read your mail" };
+    return passed;
+  };
   const line = (id: GoogleCheck, problem: CheckFound): FoundLine => {
     if (problem === "unknown") {
       const note = "Google didn't answer as it should. Test again in a few minutes.";
@@ -60,13 +112,8 @@ export function linesOf(
       const { text, note, step, again = false } = test.problems[problem];
       return { id, ok: false, again, step, text, note };
     }
-    const passed = test.checks[id];
-    const said =
-      id === "calendars"
-        ? { ...passed, note: calendarsNote(connection, ahead) }
-        : id === "jessCalendar"
-          ? jessCalendarFinding(jessCalendar, passed)
-          : passed;
+    if (id === "sending" && sending && !sending.chosen) return { id, ...leftOff(sending) };
+    const said = passedFinding(id);
     return { id, ok: true, again: false, step: null, ...said };
   };
   const lines = CHECKS.flatMap((id) => {

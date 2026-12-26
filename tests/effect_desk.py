@@ -69,6 +69,8 @@ class MoveThing(Effect):
     to: str = "Thursday"
     guests: tuple[str, ...] = ()
     lasting: bool = False
+    # What a run wrote, which its guests get
+    words: str | None = None
 
     def _request(self, user_id: UUID, method: Literal["GET", "PATCH"], body: bytes = b"") -> ForwardRequest:
         url = f"https://{HOST}/{self.thing}"
@@ -85,6 +87,7 @@ class MoveThing(Effect):
             space_id=self.space_id,
             target=self.thing,
             recipients=recipients,
+            text=self.words,
             reaches_others=bool(recipients),
             undoable=not self.lasting,
         )
