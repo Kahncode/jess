@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.scheduling import spans
-from jess.commands.scheduling.can_happen import Book, Side, read_book
+from jess.commands.scheduling.can_happen import Book, read_book
 from jess.commands.scheduling.inheritance import Placed, read_hours_rules, read_placed
 from jess.commands.scheduling.kinds import (
     BreakPerHourRule,
@@ -31,6 +31,7 @@ from jess.commands.scheduling.kinds import (
     PreferredRule,
 )
 from jess.commands.scheduling.opening import list_opening_hours
+from jess.commands.scheduling.parts import Unmet
 from jess.commands.scheduling.rules import RuleView, list_rules
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.rules import comes_at
@@ -64,6 +65,8 @@ class Hours:
     # The solver's rules by id: the rule of yours each one comes from
     origins: dict[UUID, UUID]
     exceptions: frozenset[Exempt]
+    # Those that can't be anywhere in what is left of the weeks planned, whatever the rules: whose hours don't meet
+    unmet: dict[UUID, Unmet]
 
 
 def as_spans(found: Iterable[spans.Span]) -> Spans:
@@ -166,11 +169,11 @@ class _Translation:
             self.rules.append(Within(id=made, strength=strength, tasks=frozenset(items), spans=as_spans(within)))
 
 
-def _allowed(book: Book, item: Placed) -> tuple[spans.Span, ...]:
+def where_allowed(book: Book, item: Placed) -> tuple[spans.Span, ...]:
+    """Where a window of yours meets the hours of all it depends on. The rules are the solver's to weigh."""
     found = book.asked.windows(book.every_window)
-    for side, theirs in book.asked.sides(item):
-        if side not in (Side.WINDOWS, Side.DAYS):
-            found = spans.meeting(found, theirs)
+    for each in book.asked.theirs(item):
+        found = spans.meeting(found, each.spans)
     return found
 
 
@@ -193,4 +196,8 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
         for said, item_id in given
         if said == rule_id
     )
-    return Hours({item.id: _allowed(book, item) for item in items}, tuple(made.rules), made.origins, exceptions)
+    allowed = {item.id: where_allowed(book, item) for item in items}
+    ends_at = comes_at(days[-1] + _DAY, None, zone)
+    left = spans.Span(max(now, period.starts_at), ends_at)
+    unmet = {item.id: why for item in items if (why := book.never_reached(item, left))} if now < ends_at else {}
+    return Hours(allowed, tuple(made.rules), made.origins, exceptions, unmet)

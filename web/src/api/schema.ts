@@ -47,6 +47,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/addresses/{address_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Address
+         * @description A person's or a company's, known or claimed.
+         */
+        delete: operations["remove_address_api_addresses__address_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/addresses/{address_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Address
+         * @description A claimed address is theirs: it is known from now on.
+         */
+        post: operations["confirm_address_api_addresses__address_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agreement/soul": {
         parameters: {
             query?: never;
@@ -589,6 +629,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brain/page/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename Page
+         * @description Another name, in the same folder: the links to it follow. A person or a company stays the same one.
+         */
+        post: operations["rename_page_api_brain_page_rename_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brain/pages": {
         parameters: {
             query?: never;
@@ -954,6 +1014,82 @@ export interface paths {
          */
         get: operations["get_picture_api_chats__chat_id__pictures__picture_id__get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Companies */
+        get: operations["get_companies_api_companies_get"];
+        put?: never;
+        /**
+         * Add Company
+         * @description With its page.
+         */
+        post: operations["add_company_api_companies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Company */
+        get: operations["get_company_api_companies__company_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Company
+         * @description With its page and addresses. Its people stay, with no company.
+         */
+        delete: operations["delete_company_api_companies__company_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Company Address */
+        post: operations["add_company_address_api_companies__company_id__addresses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename Company */
+        put: operations["rename_company_api_companies__company_id__name_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1636,6 +1772,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set People
+         * @description Who it is with, in place of those it was with, and whether it needs to reach them (D140).
+         */
+        put: operations["set_people_api_items__item_id__people_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/place": {
         parameters: {
             query?: never;
@@ -2239,7 +2395,7 @@ export interface paths {
         };
         /**
          * Get Opening Hours
-         * @description The opening hours of every place, item and mode that has some.
+         * @description The opening hours of every place, item and mode that has some. A person's are with the person.
          */
         get: operations["get_opening_hours_api_opening_hours_get"];
         put?: never;
@@ -2303,6 +2459,169 @@ export interface paths {
          * @description Remove a passkey, signing out the devices that used it, this one included. 409 `last_passkey` for the last.
          */
         delete: operations["remove_passkey_api_passkeys__passkey_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get People
+         * @description Everyone, by name. Two people may have the same one.
+         */
+        get: operations["get_people_api_people_get"];
+        put?: never;
+        /**
+         * Add Person
+         * @description With their page.
+         */
+        post: operations["add_person_api_people_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Person */
+        get: operations["get_person_api_people__person_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Person
+         * @description With their page, addresses and hours. Their tasks stay, without them.
+         */
+        delete: operations["delete_person_api_people__person_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Person Address */
+        post: operations["add_person_address_api_people__person_id__addresses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Company */
+        put: operations["set_company_api_people__person_id__company_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Person Hours
+         * @description When they can be reached, in their time zone: for each task that needs to reach them.
+         */
+        put: operations["set_person_hours_api_people__person_id__hours_put"];
+        post?: never;
+        /**
+         * Remove Person Hours
+         * @description They limit nothing again.
+         */
+        delete: operations["remove_person_hours_api_people__person_id__hours_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/hours/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dismiss Person Hours
+         * @description The claimed hours are wrong: they are forgotten.
+         */
+        delete: operations["dismiss_person_hours_api_people__person_id__hours_claim_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/hours/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Person Hours
+         * @description The claimed hours are right: they replace those there were. `claim_not_found` once there is a newer claim.
+         */
+        post: operations["confirm_person_hours_api_people__person_id__hours_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename Person
+         * @description Their page's too, with the links to it. They keep their tasks, hours and addresses.
+         */
+        put: operations["rename_person_api_people__person_id__name_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3635,6 +3954,19 @@ export interface components {
              */
             space_id: string;
         };
+        /** AddressView */
+        AddressView: {
+            /** Address */
+            address: string;
+            channel: components["schemas"]["Channel"];
+            /** Claimed By */
+            claimed_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /**
          * AfterDone
          * @description After it was last done: every so many days, weeks, months or years, counted from the day it was done.
@@ -4436,6 +4768,8 @@ export interface components {
             owner?: components["schemas"]["Owner"] | null;
             /** Project Id */
             project_id?: string | null;
+            /** Reach People */
+            reach_people?: boolean | null;
             /** Same As */
             same_as?: string | null;
             /** Title */
@@ -4443,6 +4777,11 @@ export interface components {
             wait?: components["schemas"]["ReadingWait"] | null;
             what?: components["schemas"]["What"] | null;
         };
+        /**
+         * Channel
+         * @enum {string}
+         */
+        Channel: "email" | "phone" | "slack" | "whatsapp" | "linkedin";
         /** ChatListed */
         ChatListed: {
             /** Gist */
@@ -4569,6 +4908,33 @@ export interface components {
             weeks_chosen: number;
         };
         /**
+         * Claim
+         * @description The claim that was shown: a newer one isn't confirmed in its place.
+         */
+        Claim: {
+            /**
+             * Claim Id
+             * Format: uuid
+             */
+            claim_id: string;
+        };
+        /**
+         * ClaimedHours
+         * @description Hours someone else says are theirs: they count for nothing until you confirm them, by this id.
+         */
+        ClaimedHours: {
+            /** Claimed By */
+            claimed_by: string;
+            hours: components["schemas"]["Hours"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Time Zone */
+            time_zone: string;
+        };
+        /**
          * CleanupBeside
          * @description The backups in your bucket near the limit: their size when asked, and when a no is asked about again.
          */
@@ -4595,6 +4961,27 @@ export interface components {
             starts_at: string | null;
             /** Title */
             title: string;
+        };
+        /** Company */
+        Company: {
+            /** Company Id */
+            company_id: string | null;
+        };
+        /** CompanyView */
+        CompanyView: {
+            /** Addresses */
+            addresses: components["schemas"]["AddressView"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string;
+            /** People */
+            people: components["schemas"]["NamedPerson"][];
         };
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"];
         /** ConditionView */
@@ -5058,6 +5445,7 @@ export interface components {
             rules: string[];
             /** Title */
             title: string;
+            unmet?: components["schemas"]["Unmet"] | null;
             /**
              * Waits For
              * @default []
@@ -5825,6 +6213,8 @@ export interface components {
             place_id?: string | null;
             preset?: components["schemas"]["Preset"] | null;
             priority?: components["schemas"]["Priority"] | null;
+            /** Reach People */
+            reach_people?: boolean | null;
             review_rhythm?: components["schemas"]["ReviewRhythm"] | null;
             /** Splittable */
             splittable?: boolean | null;
@@ -5893,6 +6283,8 @@ export interface components {
             parent: components["schemas"]["ItemRef"] | null;
             /** Parent Id */
             parent_id: string | null;
+            /** People */
+            people: components["schemas"]["NamedPerson"][];
             place: components["schemas"]["PlaceView"] | null;
             /** Place Id */
             place_id: string | null;
@@ -5901,6 +6293,8 @@ export interface components {
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
+            /** Reach People */
+            reach_people: boolean;
             repeat: components["schemas"]["Repeating"];
             review_rhythm: components["schemas"]["ReviewRhythm"] | null;
             /**
@@ -5955,6 +6349,13 @@ export interface components {
             items: components["schemas"]["ItemSummary"][];
             /** Next Offset */
             next_offset: number | null;
+        };
+        /** ItemPeople */
+        ItemPeople: {
+            /** People */
+            people: components["schemas"]["NamedPerson"][];
+            /** Reach People */
+            reach_people: boolean;
         };
         /** ItemRef */
         ItemRef: {
@@ -6026,6 +6427,8 @@ export interface components {
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
+            /** Reach People */
+            reach_people: boolean;
             review_rhythm: components["schemas"]["ReviewRhythm"] | null;
             /**
              * Space Id
@@ -6089,6 +6492,8 @@ export interface components {
             plan_from: string | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
+            /** Reach People */
+            reach_people: boolean;
             review_rhythm: components["schemas"]["ReviewRhythm"] | null;
             /**
              * Space Id
@@ -6656,8 +7061,23 @@ export interface components {
             /** Moves */
             moves: components["schemas"]["MoveBeside"][];
         };
-        /** Name */
-        Name: {
+        /** NamedCompany */
+        NamedCompany: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** NamedPerson */
+        NamedPerson: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Name */
             name: string;
         };
@@ -6670,6 +7090,12 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** NewAddress */
+        NewAddress: {
+            /** Address */
+            address: string;
+            channel: components["schemas"]["Channel"];
         };
         /** NewChat */
         NewChat: {
@@ -6722,6 +7148,8 @@ export interface components {
             /** @default task */
             preset: components["schemas"]["Preset"];
             priority?: components["schemas"]["Priority"] | null;
+            /** Reach People */
+            reach_people?: boolean | null;
             review_rhythm?: components["schemas"]["ReviewRhythm"] | null;
             /** Space Id */
             space_id?: string | null;
@@ -7174,11 +7602,47 @@ export interface components {
         };
         Payload: components["schemas"]["ChoosePayload"] | components["schemas"]["ApprovePayload"] | components["schemas"]["ConfirmPayload"] | components["schemas"]["FillInPayload"];
         /**
+         * People
+         * @description Those it is with from now on, by their ids.
+         */
+        People: {
+            /** Person Ids */
+            person_ids: string[];
+            /** Reach People */
+            reach_people?: boolean | null;
+        };
+        /**
          * Permission
          * @description What Jess asks an account for, in its own terms. Stored: never rename one.
          * @enum {string}
          */
         Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read" | "mail_read" | "mail_labels" | "mail_drafts" | "mail_send" | "mail_organize";
+        /**
+         * PersonHours
+         * @description When a person can be reached, in their time zone.
+         */
+        PersonHours: {
+            hours: components["schemas"]["Hours"];
+            /** Time Zone */
+            time_zone: string;
+        };
+        /** PersonView */
+        PersonView: {
+            /** Addresses */
+            addresses: components["schemas"]["AddressView"][];
+            claimed_hours: components["schemas"]["ClaimedHours"] | null;
+            company: components["schemas"]["NamedCompany"] | null;
+            hours: components["schemas"]["PersonHours"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string;
+        };
         /**
          * PickModels
          * @description Pick the main model, the cheap one, or both. Roles with their own keep it.
@@ -7519,6 +7983,22 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * ReachedPerson
+         * @description Someone, with when they can be reached, in their time zone.
+         */
+        ReachedPerson: {
+            hours: components["schemas"]["Hours"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Time Zone */
+            time_zone: string;
+        };
         /** Readiness */
         Readiness: {
             /**
@@ -7569,6 +8049,11 @@ export interface components {
             notes: string;
             /** @default you */
             owner: components["schemas"]["Owner"];
+            /**
+             * Person Ids
+             * @default []
+             */
+            person_ids: string[];
             /** Place Id */
             place_id?: string | null;
             /** Project Id */
@@ -7578,6 +8063,11 @@ export interface components {
              * @default []
              */
             questions: components["schemas"]["Unclear"][];
+            /**
+             * Reach People
+             * @default false
+             */
+            reach_people: boolean;
             /** Said */
             said: string;
             /** Same As */
@@ -7773,6 +8263,16 @@ export interface components {
             /** Title */
             title: string;
             was: components["schemas"]["When"];
+        };
+        /**
+         * RenamePage
+         * @description Give a page another name, in its folder. Links to it follow, and a person or a company stays the same one.
+         */
+        RenamePage: {
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
         };
         Repeat: components["schemas"]["OnSchedule"] | components["schemas"]["AfterDone"];
         /** RepeatBody */
@@ -8263,7 +8763,7 @@ export interface components {
          * @description What says when an item can happen: your windows and days, then their hours.
          * @enum {string}
          */
-        Side: "windows" | "days" | "place" | "item" | "mode";
+        Side: "windows" | "days" | "place" | "item" | "mode" | "person";
         /**
          * SignInAddress
          * @description The provider's address to open in this window: good once, within `seconds`.
@@ -8497,13 +8997,14 @@ export interface components {
         };
         /**
          * TheirHours
-         * @description The opening hours of the item's place, of itself or of its mode, in their time zone.
+         * @description The hours of the item's place, of itself, of its mode or of someone it needs to reach, in their time zone.
          */
         TheirHours: {
             hours: components["schemas"]["Hours"];
             /** Item Id */
             item_id: string | null;
             mode: components["schemas"]["Mode"] | null;
+            person: components["schemas"]["NamedPerson"] | null;
             /** Place Id */
             place_id: string | null;
             /** Time Zone */
@@ -8787,6 +9288,11 @@ export interface components {
             /** One */
             one: components["schemas"]["Side"][];
             other: components["schemas"]["Side"];
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["ReachedPerson"][];
         };
         /**
          * UnreadCalendar
@@ -9106,6 +9612,14 @@ export interface components {
             jess_calendar: components["schemas"]["WriteCheck"];
             travel: components["schemas"]["WriteCheck"];
         };
+        /** Written[AddressView] */
+        Written_AddressView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["AddressView"];
+        };
         /** Written[Answered] */
         Written_Answered_: {
             /** Change Set Id */
@@ -9146,6 +9660,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["ChoicesView"];
         };
+        /** Written[CompanyView] */
+        Written_CompanyView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["CompanyView"];
+        };
         /** Written[ConnectionView] */
         Written_ConnectionView_: {
             /** Change Set Id */
@@ -9169,6 +9691,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["EventView"];
+        };
+        /** Written[ItemPeople] */
+        Written_ItemPeople_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ItemPeople"];
         };
         /** Written[ItemView] */
         Written_ItemView_: {
@@ -9242,6 +9772,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["PageView"];
+        };
+        /** Written[PersonView] */
+        Written_PersonView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["PersonView"];
         };
         /** Written[Question] */
         Written_Question_: {
@@ -9480,6 +10018,16 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Name */
+        jess__api__labels__Name: {
+            /** Name */
+            name: string;
+        };
+        /** Name */
+        jess__api__people__Name: {
+            /** Name */
+            name: string;
+        };
         /**
          * Kind
          * @enum {string}
@@ -9611,6 +10159,96 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_address_api_addresses__address_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_address_api_addresses__address_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_AddressView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10868,6 +11506,51 @@ export interface operations {
             };
         };
     };
+    rename_page_api_brain_page_rename_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenamePage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_changed`: saved elsewhere since, with both texts; `page_exists` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     create_page_api_brain_pages_post: {
         parameters: {
             query?: never;
@@ -11855,6 +12538,261 @@ export interface operations {
             };
             /** @description No such chat, item or message */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_companies_api_companies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyView"][];
+                };
+            };
+        };
+    };
+    add_company_api_companies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jess__api__people__Name"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_CompanyView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_api_companies__company_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyView"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_company_api_companies__company_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_company_address_api_companies__company_id__addresses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAddress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_AddressView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_company_api_companies__company_id__name_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jess__api__people__Name"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_CompanyView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13538,6 +14476,55 @@ export interface operations {
             };
         };
     };
+    set_people_api_items__item_id__people_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["People"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ItemPeople_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_place_api_items__item_id__place_put: {
         parameters: {
             query?: never;
@@ -14038,7 +15025,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Name"];
+                "application/json": components["schemas"]["jess__api__labels__Name"];
             };
         };
         responses: {
@@ -14132,7 +15119,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Name"];
+                "application/json": components["schemas"]["jess__api__labels__Name"];
             };
         };
         responses: {
@@ -15115,6 +16102,498 @@ export interface operations {
                 content?: never;
             };
             /** @description The last one */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_people_api_people_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonView"][];
+                };
+            };
+        };
+    };
+    add_person_api_people_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jess__api__people__Name"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_person_api_people__person_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonView"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_person_api_people__person_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_person_address_api_people__person_id__addresses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAddress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_AddressView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_company_api_people__person_id__company_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Company"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_person_hours_api_people__person_id__hours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOpening"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_person_hours_api_people__person_id__hours_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_person_hours_api_people__person_id__hours_claim_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_person_hours_api_people__person_id__hours_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Claim"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_person_api_people__person_id__name_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jess__api__people__Name"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
             409: {
                 headers: {
                     [name: string]: unknown;

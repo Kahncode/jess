@@ -63,6 +63,8 @@ function sideText(format: Formatter, found: CanHappen, side: Side): string {
       return "the opening hours of the place";
     case "item":
       return "their opening hours";
+    case "person":
+      return `when ${listed(found.unmet?.people.map(({ name }) => name) ?? [])} can be reached`;
     case "mode":
       return `the opening hours for ${calls ? MODES[calls].toLowerCase() : "this kind of work"}`;
   }

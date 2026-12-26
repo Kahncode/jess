@@ -1,0 +1,170 @@
+"""People and companies (features §16c; tech §1.5, §2.2; D139, D140): one for each page, and only you say who is known."""
+
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import pytest
+from httpx2 import AsyncClient
+
+from jess.commands import Actor, execute
+from jess.commands.brain.recorded import settle
+from jess.commands.layer import Command, OnlyYoursError
+from jess.commands.people.addresses import AddAddress, ClaimAddress, ConfirmAddress, NewAddress, Whose, is_known
+from jess.commands.people.hours import ClaimNotFoundError, ClaimPersonHours, ConfirmPersonHours, SetPersonHours
+from jess.commands.people.views import Channel, read_person
+from jess.commands.scheduling.opening import NewOpening, list_opening_hours
+from jess.db.database import Database
+from jess.settings import DataSettings, JessSettings
+from tests.brain_desk import data_folder, ok
+from tests.conftest import ScratchDatabase, write_headers
+from tests.items import run
+
+MARTA = "marta@example.com"
+WEEKLY = [{"day": 0, "starts": "09:00:00", "ends": "17:00:00"}]
+HOURS = {"time_zone": "America/New_York", "hours": {"weekly": WEEKLY, "dates": []}}
+
+
+@pytest.fixture
+def data(tmp_path: Path) -> Path:
+    return data_folder(tmp_path)
+
+
+@pytest.fixture
+def settings(migrated_database: ScratchDatabase, data: Path) -> JessSettings:
+    return migrated_database.settings().model_copy(update={"data": DataSettings(root=data)})
+
+
+async def write(api: AsyncClient, method: str, path: str, **body: Any) -> Any:  # noqa: ANN401
+    return ok(await api.request(method, f"/api{path}", json=body or None, headers=write_headers()))
+
+
+async def _known(api: AsyncClient, name: str) -> tuple[str, str]:
+    """A person with an address, hours and a call. Their id, and the call's."""
+    person = (await write(api, "POST", "/people", name=name))["value"]["id"]
+    await write(api, "POST", f"/people/{person}/addresses", channel="email", address=MARTA)
+    await write(api, "PUT", f"/people/{person}/hours", **HOURS)
+    space = (await write(api, "POST", "/spaces", name="Work"))["value"]["id"]
+    call = (await write(api, "POST", "/items", title="Call them", space_id=space))["value"]["id"]
+    await write(api, "PUT", f"/items/{call}/people", person_ids=[person], reach_people=True)
+    return person, call
+
+
+async def _is_with(api: AsyncClient, call: str) -> list[str]:
+    return [each["name"] for each in ok(await api.get(f"/api/items/{call}"))["people"]]
+
+
+async def test_a_person_and_their_page_are_added_renamed_and_deleted_as_one(api: AsyncClient, data: Path) -> None:
+    person, call = await _known(api, "Marta")
+    before = ok(await api.get(f"/api/people/{person}"))
+    assert (data / "brain" / before["page"]).is_file()
+
+    renamed = (await write(api, "PUT", f"/people/{person}/name", name="Marta Silva"))["value"]
+
+    assert renamed == before | {"name": "Marta Silva", "page": "people/Marta Silva.md"}
+    assert await _is_with(api, call) == ["Marta Silva"]
+    assert not (data / "brain" / before["page"]).exists()
+
+    company = (await write(api, "POST", "/companies", name="Contoso"))["value"]["id"]
+    works = (await write(api, "PUT", f"/people/{person}/company", company_id=company))["value"]
+    assert works["company"] == {"id": company, "name": "Contoso"}
+    await write(api, "DELETE", f"/companies/{company}")
+    assert ok(await api.get(f"/api/people/{person}")) == renamed
+
+    gone = await write(api, "DELETE", f"/people/{person}")
+    assert (ok(await api.get("/api/people")), await _is_with(api, call)) == ([], [])
+    assert not (data / "brain" / renamed["page"]).exists()
+    await write(api, "POST", f"/activity/{gone['change_set_id']}/undo")
+    assert ok(await api.get(f"/api/people/{person}")) == renamed
+    assert await _is_with(api, call) == ["Marta Silva"]
+
+
+async def test_a_page_made_moved_or_deleted_by_hand_is_followed(
+    api: AsyncClient, database: Database, user_id: UUID, data: Path
+) -> None:
+    async def names() -> list[str]:
+        async with database.transaction(user_id=user_id) as session:
+            await settle(session)
+        return [each["name"] for each in ok(await api.get("/api/people"))]
+
+    person, call = await _known(api, "Marta")
+    before = ok(await api.get(f"/api/people/{person}"))
+    folder = data / "brain" / "people"
+    (folder / "Marta.md").write_bytes((folder / "Marta.md").read_bytes() + b"Met at a fair in Ghent.\n")
+    (folder / "Tom é.md").write_bytes(b"By hand\n")
+    assert await names() == ["Marta", "Tom é"]
+
+    (folder / "Marta.md").rename(folder / "Marta Silva.md")
+
+    assert await names() == ["Marta Silva", "Tom é"]
+    after = ok(await api.get(f"/api/people/{person}"))
+    assert after == before | {"name": "Marta Silva", "page": "people/Marta Silva.md"}
+    assert await _is_with(api, call) == ["Marta Silva"]
+
+    (folder / "Tom é.md").unlink()
+    assert await names() == ["Marta Silva"]
+
+
+async def test_what_someone_claims_is_never_known_until_you_confirm_it(
+    api: AsyncClient, database: Database, user_id: UUID
+) -> None:
+    """Security: an address or hours read from outside only wait, and Jess can't confirm them (tech §1.5)."""
+    person = UUID((await write(api, "POST", "/people", name="Marta"))["value"]["id"])
+    new, whose = NewAddress(channel=Channel.EMAIL, address=MARTA), Whose(person_id=person)
+    opening = NewOpening.model_validate(HOURS)
+    async with database.transaction(user_id=user_id) as session:
+        claim = ClaimAddress(person_id=person, new=new, claimed_by="an email from Marta")
+        address = (await execute(session, claim, actor=Actor.JESS)).value
+        first = ClaimPersonHours(person_id=person, opening=opening, claimed_by="an email from Marta")
+        older = (await execute(session, first, actor=Actor.JESS)).value.claimed_hours
+        newer = (await execute(session, first, actor=Actor.JESS)).value.claimed_hours
+    assert older is not None
+    assert newer is not None
+
+    async with database.transaction(user_id=user_id) as session:
+        commands: list[Command[Any]] = [
+            AddAddress(person_id=person, new=new),
+            ConfirmAddress(address_id=address.id),
+            SetPersonHours(person_id=person, opening=opening),
+            ConfirmPersonHours(person_id=person, claim_id=newer.id),
+        ]
+        for command in commands:
+            with pytest.raises(OnlyYoursError):
+                await execute(session, command, actor=Actor.JESS)
+        assert not await is_known(session, whose, Channel.EMAIL, MARTA)
+        assert await list_opening_hours(session) == []
+        assert (await read_person(session, person)).hours is None
+        # What you confirm is what you saw
+        with pytest.raises(ClaimNotFoundError):
+            await run(session, ConfirmPersonHours(person_id=person, claim_id=older.id))
+
+    await write(api, "POST", f"/addresses/{address.id}/confirm")
+    seen = (await write(api, "POST", f"/people/{person}/hours/confirm", claim_id=str(newer.id)))["value"]
+
+    assert (seen["hours"], seen["claimed_hours"]) == (HOURS, None)
+    async with database.transaction(user_id=user_id) as session:
+        assert await is_known(session, whose, Channel.EMAIL, MARTA.upper())
+        assert [each.person_id for each in await list_opening_hours(session)] == [person]
+        # Claimed again, it stays known
+        again = await execute(session, claim, actor=Actor.JESS)
+        assert again.value.claimed_by is None
+
+
+async def test_two_people_of_the_same_name_stay_apart(
+    api: AsyncClient, database: Database, user_id: UUID, data: Path
+) -> None:
+    person, call = await _known(api, "Marta")
+    folder = data / "brain" / "people" / "Contoso"
+    folder.mkdir()
+    (folder / "Marta.md").write_bytes(b"Another one\n")
+    async with database.transaction(user_id=user_id) as session:
+        await settle(session)
+
+    both = {each["id"]: each for each in ok(await api.get("/api/people"))}
+
+    assert [each["name"] for each in both.values()] == ["Marta", "Marta"]
+    other = both[next(each for each in both if each != person)]
+    assert (other["addresses"], other["hours"]) == ([], None)
+    assert [each["id"] for each in ok(await api.get(f"/api/items/{call}"))["people"]] == [person]
+    async with database.transaction(user_id=user_id) as session:
+        assert not await is_known(session, Whose(person_id=UUID(other["id"])), Channel.EMAIL, MARTA)

@@ -180,6 +180,11 @@ class Page:
         lines = [*self.lines[1 : self._body], *self._prose.values()]
         return list(dict.fromkeys(name.strip() for line in lines for name in _LINK.findall(line) if name.strip()))
 
+    @property
+    def written(self) -> list[str]:
+        """Its own lines: without the frontmatter, the headings and the blank ones."""
+        return [line for each in self.lines[self._body :] if (line := each.strip()) and not _HEADING.match(line)]
+
     # What changes it
 
     def with_new_facts_known(self, before: Page, known: Callable[[Fact], Known]) -> Page:
@@ -208,6 +213,15 @@ class Page:
 
     def with_link(self, name: str) -> Page:
         return self._adding(LINKS, f"- [[{name}]]")
+
+    def with_links_to(self, name: str, leads: Callable[[str], bool]) -> Page:
+        """The links that lead there, by the name they use, with this name; the rest of each stays."""
+
+        def named(match: re.Match[str]) -> str:
+            return match[0].replace(match[1], name, 1) if leads(match[1].strip()) else match[0]
+
+        prose = {*range(self._body), *self._prose}
+        return Page(tuple(_LINK.sub(named, line) if at in prose else line for at, line in enumerate(self.lines)))
 
     def correcting(self, text: str, right: Fact) -> Page | None:
         """The fact's line replaced, and any other that said the same removed. None: no such fact."""

@@ -13,6 +13,15 @@ class CommandError(Exception):
         return {}
 
 
+class OnlyYoursError(CommandError):
+    """Jess may note what someone claims; that it is so is your word."""
+
+    code = "only_yours"
+
+    def __init__(self) -> None:
+        super().__init__("Only you can say this is so")
+
+
 class NotFoundError(CommandError):
     status = 404
     code = "not_found"

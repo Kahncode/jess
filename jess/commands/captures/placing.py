@@ -15,7 +15,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.captures.details import as_said, choose, more_of, still, where_and_when
+from jess.commands.captures.details import as_said, choose, more_of, still, where_and_when, with_whom
 from jess.commands.captures.matching import project_named, same_title
 from jess.commands.captures.reading import PROJECT, Reading, What, note_of
 from jess.commands.captures.views import Outcome
@@ -243,6 +243,7 @@ class Placing:
                     values[name] = getattr(reading, name)
             if self.capture.priority is not None and _takes_priority(item):
                 values["priority"] = self.capture.priority
+            await with_whom(self.session, item_id, reading)
         if values := {name: value for name, value in values.items() if value != getattr(item, name)}:
             await ChangeItem(item_id=item_id, **values).apply(self.session)
         await self._move(item, reading, project_id)

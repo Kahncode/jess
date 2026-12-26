@@ -32,6 +32,7 @@ from jess.commands.planning.result import (
     Refusal,
     RemovedBlock,
 )
+from jess.commands.scheduling.parts import NamedPerson, ReachedPerson
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.views import SeriesView
 from jess.commands.settings import SettingsView
@@ -100,6 +101,9 @@ DECLARED: dict[type[BaseModel], Declared] = {
     DayWindow: _YOURS,
     ScopeView: _ITEM,
     SettingsView: _YOURS,
+    # Their names are those of your pages
+    NamedPerson: _YOURS,
+    ReachedPerson: Declared(Whose.YOURS, frozenset({"time_zone"})),
 }
 
 

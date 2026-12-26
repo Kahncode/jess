@@ -60,6 +60,8 @@ class Facets(BaseModel):
     place_id: UUID | None = None
     splittable: bool | None = None
     fixed: bool | None = None
+    # It needs to reach the people it is with: planned only when all of them can be reached
+    reach_people: bool | None = None
     time_box_start: date | None = None
     time_box_end: date | None = None
     review_rhythm: ReviewRhythm | None = None

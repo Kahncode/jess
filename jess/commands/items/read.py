@@ -13,7 +13,9 @@ from jess.commands.items.labels import LabelView
 from jess.commands.items.links import LinkKind
 from jess.commands.items.lists import ItemSummary, Progress, labels_of, listed, progress_of, summaries
 from jess.commands.items.log import EventView
+from jess.commands.people.views import with_people
 from jess.commands.places.views import PlaceView, read_place
+from jess.commands.scheduling.parts import NamedPerson
 from jess.commands.series.views import OccurrenceView, Repeating, current_occurrences, repeating
 from jess.db.models import Item, ItemEvent, ItemLink, WaitingOn
 
@@ -53,6 +55,8 @@ class ItemDetail(ItemView):
     log: list[EventView]
     # Where it happens
     place: PlaceView | None
+    # Who it is with
+    people: list[NamedPerson]
     progress: Progress | None
     # A repeating item's oldest open occurrence: the one ticking it finishes
     occurrence: OccurrenceView | None
@@ -102,6 +106,9 @@ async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
         waits=waits,
         log=log,
         place=None if item.place_id is None else await read_place(session, item.place_id),
+        people=[
+            NamedPerson(id=person_id, name=name) for _, person_id, name in await session.execute(with_people([item.id]))
+        ],
         progress=(await progress_of(session, [item.id])).get(item.id),
         occurrence=(await current_occurrences(session, [item.id])).get(item.id),
         repeat=await repeating(session, item.id),

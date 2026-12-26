@@ -33,6 +33,7 @@ from jess.commands.refused import (  # noqa: F401 - with what a command raises, 
     CommandError,
     NotForRunsError,
     NotFoundError,
+    OnlyYoursError,
     ReadAgainError,
     RuleBrokenError,
 )
@@ -86,6 +87,8 @@ class Command[T](BaseModel):
     apart: ClassVar[bool] = False
     # It records what happened outside Jess, which putting the rows back wouldn't take back: no undo
     final: ClassVar[bool] = False
+    # Only your word makes it so, such as an address someone claims: refused to Jess, whatever asks for it
+    only_yours: ClassVar[bool] = False
 
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
@@ -246,6 +249,8 @@ async def execute[T](session: AsyncSession, command: Command[T], *, actor: Actor
 
 async def _record[T](session: AsyncSession, command: Command[T], actor: Actor) -> Executed[T]:
     async with recording(session, ChangeSetRow(actor=actor, summary="", command=command.command)) as row:
+        if command.only_yours and actor is not Actor.YOU:
+            raise OnlyYoursError
         done = await command.apply(session)
         # Known once the command ran: the change set is written after it
         row.summary, row.space_id = done.summary, done.space_id

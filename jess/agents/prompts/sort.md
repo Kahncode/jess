@@ -22,13 +22,14 @@ Give one thing for each separate thing said, in the order it was said. A correct
 - `minutes`: how long it takes: what they said; else what their tasks of its mode and project usually take, when that is given; else when anyone doing it would say about the same. Only what they said is `clear`. `mode`: how it is done.
 - `several_sessions`: only for work that clearly takes several sittings on different days, such as writing a thesis chapter or preparing a workshop. Not for what is only long, or only vague.
 - `place`: only where they say it happens. `windows`: those given that they ask for, or that it needs, such as a call to an office.
+- `people`: the names of who it is with or for, as they said each, in its plain form. Not who they wait on, who goes in `waiting`, and not a company. `needs_to_reach`: only when it can't be done unless those people are there or answer: calling, meeting or visiting them. Buying a present for someone, writing to them or preparing something for them doesn't need it.
 - `same_as`: the task given that is this very thing, whatever its words. Another step of the same subject isn't the same thing.
 
 # What isn't clear
 
 For each field, say in `sure` how sure you are: `clear` when it was said, or there is nothing to say of it; `likely` when anyone would read it so; `unclear` when it could be something else. A call can be five minutes or two hours: never choose for them.
 
-For what is unclear of what it is, its project, its day, its length or whether it is one there already, ask in `questions`. One question can settle several fields: each option is a full answer, with every field it settles. Two to four options, short, in their words. An option that makes it `waiting` says who and what in `waiting`. Asking whether it is one there already, the option that says so names it in `same_as`, and the others leave it null. Ask nothing you can read, and never about a label, a place or a time of the week.
+For what is unclear of what it is, its project, its day, its length or whether it is one there already, ask in `questions`. One question can settle several fields: each option is a full answer, with every field it settles. Two to four options, short, in their words. An option that makes it `waiting` says who and what in `waiting`. One that makes it a call or a meeting says so in `needs_to_reach`. Asking whether it is one there already, the option that says so names it in `same_as`, and the others leave it null. Ask nothing you can read, and never about a label, a place or a time of the week.
 
 Questions are direct and brief, under 60 characters, in the language of their words, with no greeting and no apology.
 

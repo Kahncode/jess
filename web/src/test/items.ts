@@ -28,6 +28,7 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     due: null,
     estimate_min: null,
     mode: null,
+    reach_people: false,
     place_id: null,
     splittable: false,
     fixed: false,

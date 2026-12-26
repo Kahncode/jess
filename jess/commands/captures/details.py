@@ -5,7 +5,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
@@ -16,12 +16,13 @@ from jess.commands.items.waiting import SetAside, SetWaiting
 from jess.commands.learning.areas import note_area
 from jess.commands.objectives.commands import ChooseForWeek
 from jess.commands.objectives.weeks import in_formats
+from jess.commands.people.items import SetItemPeople
 from jess.commands.places.commands import NewPlace, SetPlace
 from jess.commands.places.views import PlaceSource
 from jess.commands.scheduling.item_hours import ItemHours, SetItemHours
 from jess.commands.series import clock
 from jess.commands.settings import read_settings
-from jess.db.models import Place
+from jess.db.models import ItemPerson, Person, Place
 from jess.db.scheduling_models import Window
 
 # When to chase what you wait for, when nothing was said
@@ -49,7 +50,19 @@ async def where_and_when(session: AsyncSession, item_id: UUID, reading: Reading)
             await SetPlace(item_id=item_id, place=place).apply(session)
     if windows := await still(session, Window, reading.window_ids):
         await SetItemHours(item_id=item_id, hours=ItemHours(windows=tuple(windows))).apply(session)
+    await with_whom(session, item_id, reading)
     await choose(session, item_id, reading)
+
+
+async def with_whom(session: AsyncSession, item_id: UUID, reading: Reading) -> None:
+    """The people it names, unless it is with someone already, and whether it needs to reach them."""
+    there = select(exists().where(ItemPerson.item_id == item_id))
+    if (await session.execute(there)).scalar_one():
+        if "reach_people" in reading.yours:
+            await ChangeItem(item_id=item_id, reach_people=reading.reach_people).apply(session)
+    elif people := await still(session, Person, reading.person_ids):
+        named = SetItemPeople(item_id=item_id, person_ids=tuple(people), reach_people=reading.reach_people)
+        await named.apply(session)
 
 
 async def choose(session: AsyncSession, item_id: UUID, reading: Reading) -> None:

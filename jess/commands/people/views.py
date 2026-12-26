@@ -1,0 +1,229 @@
+"""A person and a company, as the app shows them: what is known apart from what is only claimed."""
+
+from collections import defaultdict
+from collections.abc import Collection
+from enum import StrEnum
+from typing import Annotated, Any
+from uuid import UUID
+
+from pydantic import AfterValidator, BaseModel, Field
+from sqlalchemy import Select, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.brain.known import one_line
+from jess.commands.layer import Actor, NotFoundError, execute
+from jess.commands.scheduling.hours import Hours, read_hours
+from jess.commands.scheduling.parts import NamedPerson
+from jess.db.brain_models import BrainPage
+from jess.db.people_models import ContactAddress, ItemPerson, Organisation, Person
+from jess.db.scheduling_models import OpeningHours
+
+
+class Channel(StrEnum):
+    EMAIL = "email"
+    PHONE = "phone"
+    SLACK = "slack"
+    WHATSAPP = "whatsapp"
+    LINKEDIN = "linkedin"
+
+
+# "an email from Marta": who or what claims something of them
+Source = Annotated[str, Field(max_length=300), AfterValidator(one_line), Field(min_length=1)]
+
+
+class NamedCompany(BaseModel):
+    id: UUID
+    name: str
+
+
+class AddressView(BaseModel):
+    id: UUID
+    channel: Channel
+    address: str
+    # Who or what says so. Null: you confirmed it, so it is known
+    claimed_by: str | None
+
+
+class PersonHours(BaseModel):
+    """When a person can be reached, in their time zone."""
+
+    time_zone: str
+    hours: Hours
+
+
+class ClaimedHours(PersonHours):
+    """Hours someone else says are theirs: they count for nothing until you confirm them, by this id."""
+
+    id: UUID
+    claimed_by: str
+
+
+class PersonView(BaseModel):
+    id: UUID
+    name: str
+    # Their page in the brain
+    page: str
+    company: NamedCompany | None
+    addresses: list[AddressView]
+    # Null: nobody said, so they limit nothing
+    hours: PersonHours | None
+    claimed_hours: ClaimedHours | None
+
+
+class CompanyView(BaseModel):
+    id: UUID
+    name: str
+    page: str
+    addresses: list[AddressView]
+    people: list[NamedPerson]
+
+
+class PersonNotFoundError(NotFoundError):
+    code = "person_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("No such person")
+
+
+class CompanyNotFoundError(NotFoundError):
+    code = "company_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("No such company")
+
+
+async def get_person(session: AsyncSession, person_id: UUID) -> Person:
+    """Held until the transaction ends, so they aren't deleted while something is written of them."""
+    query = select(Person).where(Person.id == person_id).with_for_update(read=True, key_share=True)
+    found = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
+    if found is None:
+        raise PersonNotFoundError
+    return found
+
+
+async def get_company(session: AsyncSession, company_id: UUID) -> Organisation:
+    """Held, as a person is."""
+    query = select(Organisation).where(Organisation.id == company_id).with_for_update(read=True, key_share=True)
+    found = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
+    if found is None:
+        raise CompanyNotFoundError
+    return found
+
+
+async def _addresses(session: AsyncSession, column: Any, ids: Collection[UUID]) -> dict[UUID, list[AddressView]]:  # noqa: ANN401
+    found: dict[UUID, list[AddressView]] = defaultdict(list)
+    query = select(column, ContactAddress).where(column.in_(ids)).order_by(ContactAddress.id)
+    for of, row in (await session.execute(query.execution_options(populate_existing=True))).all():
+        found[of].append(AddressView.model_validate(row, from_attributes=True))
+    return found
+
+
+async def list_people(session: AsyncSession, person_ids: Collection[UUID] | None = None) -> list[PersonView]:
+    """Those people, or everyone, by name."""
+    query = (
+        select(Person.id, Person.name, BrainPage.path, Organisation.id.label("company_id"), Organisation.name)
+        .join(BrainPage, BrainPage.id == Person.page_id)
+        .outerjoin(Organisation, Organisation.id == Person.organisation_id)
+        .order_by(func.lower(Person.name), Person.id)
+    )
+    if person_ids is not None:
+        query = query.where(Person.id.in_(person_ids))
+    rows = (await session.execute(query)).all()
+    addresses = await _addresses(session, ContactAddress.person_id, [row[0] for row in rows])
+    known, claimed = await _hours(session)
+    return [
+        PersonView(
+            id=person_id,
+            name=name,
+            page=page,
+            company=None if company_id is None else NamedCompany(id=company_id, name=company),
+            addresses=addresses.get(person_id, []),
+            hours=known.get(person_id),
+            claimed_hours=claimed.get(person_id),
+        )
+        for person_id, name, page, company_id, company in rows
+    ]
+
+
+async def _hours(session: AsyncSession) -> tuple[dict[UUID, PersonHours], dict[UUID, ClaimedHours]]:
+    hours = await read_hours(session, "opening_hours_id")
+    row = OpeningHours
+    query = select(row.id, row.person_id, row.time_zone, row.claimed_by).where(row.person_id.is_not(None))
+    known, claimed = {}, {}
+    for opening_id, person_id, zone, claimed_by in await session.execute(query):
+        if claimed_by is None:
+            known[person_id] = PersonHours(time_zone=zone, hours=hours[opening_id])
+        else:
+            said = {"time_zone": zone, "hours": hours[opening_id], "claimed_by": claimed_by}
+            claimed[person_id] = ClaimedHours(id=opening_id, **said)
+    return known, claimed
+
+
+async def read_person(session: AsyncSession, person_id: UUID) -> PersonView:
+    if not (found := await list_people(session, [person_id])):
+        raise PersonNotFoundError
+    return found[0]
+
+
+async def list_companies(session: AsyncSession, company_ids: Collection[UUID] | None = None) -> list[CompanyView]:
+    query = (
+        select(Organisation.id, Organisation.name, BrainPage.path)
+        .join(BrainPage, BrainPage.id == Organisation.page_id)
+        .order_by(func.lower(Organisation.name), Organisation.id)
+    )
+    if company_ids is not None:
+        query = query.where(Organisation.id.in_(company_ids))
+    rows = (await session.execute(query)).all()
+    ids = [row.id for row in rows]
+    addresses = await _addresses(session, ContactAddress.organisation_id, ids)
+    people: dict[UUID, list[NamedPerson]] = defaultdict(list)
+    named = select(Person.organisation_id, Person.id, Person.name).where(Person.organisation_id.in_(ids))
+    for company_id, person_id, name in await session.execute(named.order_by(func.lower(Person.name), Person.id)):
+        if company_id is not None:
+            people[company_id].append(NamedPerson(id=person_id, name=name))
+    return [
+        CompanyView(
+            id=row.id,
+            name=row.name,
+            page=row.path,
+            addresses=addresses.get(row.id, []),
+            people=people.get(row.id, []),
+        )
+        for row in rows
+    ]
+
+
+async def read_company(session: AsyncSession, company_id: UUID) -> CompanyView:
+    if not (found := await list_companies(session, [company_id])):
+        raise CompanyNotFoundError
+    return found[0]
+
+
+async def at_page(session: AsyncSession, table: type[Person | Organisation], path: str) -> UUID:
+    """Who the page is about: every page of that kind has its row."""
+    query = select(table.id).join(BrainPage, BrainPage.id == table.page_id).where(BrainPage.path == path)
+    return (await session.execute(query)).scalar_one()
+
+
+async def page_of(session: AsyncSession, table: type[Person | Organisation], row_id: UUID) -> str:
+    query = select(BrainPage.path).join(table, BrainPage.id == table.page_id).where(table.id == row_id)
+    if (path := (await session.execute(query)).scalar_one_or_none()) is None:
+        raise PersonNotFoundError if table is Person else CompanyNotFoundError
+    return path
+
+
+def with_people(item_ids: Collection[UUID]) -> Select[UUID, UUID, str]:
+    """Who each item is with: the item, the person and their name, in the order they were added."""
+    query = select(ItemPerson.item_id, Person.id, Person.name).join(Person, Person.id == ItemPerson.person_id)
+    return query.where(ItemPerson.item_id.in_(item_ids)).order_by(ItemPerson.id)
+
+
+async def example_person(session: AsyncSession, *, company: bool = False) -> UUID:
+    """A person, or a company, for a command's example, by the page that makes them."""
+    from jess.commands.brain.pages import CreatePage  # noqa: PLC0415 - only the examples need a page
+    from jess.commands.brain.paths import PageKind  # noqa: PLC0415
+
+    page = await CreatePage.example(session)
+    page = page.model_copy(update={"kind": PageKind.COMPANY if company else PageKind.PERSON})
+    path = (await execute(session, page, actor=Actor.YOU)).value.path
+    return await at_page(session, Organisation if company else Person, path)

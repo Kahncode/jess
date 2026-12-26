@@ -4,8 +4,6 @@ What may be the same thing, found by code from the words two titles share; a mod
 Accents, case and endings don't count: "Réserver l'hôtel" and "reserve hotel" share a word.
 """
 
-import re
-import unicodedata
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from uuid import UUID
@@ -15,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.injection.origins import title_is_outside
 from jess.commands.items.common import OPEN_STATUSES, Preset
+from jess.commands.wording import key_of, plain_words
 from jess.db.models import Item
 
 # How much of a word counts: "invoices" and "invoice" are one
@@ -37,18 +36,8 @@ class OpenItem:
     tainted: bool
 
 
-def _plain(text: str) -> list[str]:
-    spread = unicodedata.normalize("NFKD", text.casefold())
-    return re.findall(r"\w+", "".join(each for each in spread if not unicodedata.combining(each)))
-
-
-def key_of(title: str) -> str:
-    """The same for two titles that differ by case, accents, spaces or punctuation alone."""
-    return " ".join(_plain(title))
-
-
 def _stems(text: str) -> frozenset[str]:
-    return frozenset(each[:_STEM] for each in _plain(text) if len(each) >= _SHORT or each.isdigit())
+    return frozenset(each[:_STEM] for each in plain_words(text) if len(each) >= _SHORT or each.isdigit())
 
 
 async def open_items(session: AsyncSession, *, without: Collection[UUID] = ()) -> list[OpenItem]:

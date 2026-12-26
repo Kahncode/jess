@@ -1,8 +1,8 @@
 """
 Opening hours: when the other side can be reached (features §7), such as a bank, or whoever your calls are with.
 
-They belong to a place, so every item there has them, to one item, or to a mode of work, and stay in their own time zone
-(tech §3.10). They are facts, not rules: they have no strength.
+They belong to a place, so every item there has them, to one item, to a mode of work, or to a person
+(`jess.commands.people.hours`), and stay in their own time zone (tech §3.10). They are facts, not rules: they have no strength.
 """
 
 import uuid
@@ -10,7 +10,7 @@ from typing import Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, model_validator
-from sqlalchemy import ColumnElement, delete, select
+from sqlalchemy import ColumnElement, delete, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,6 +40,12 @@ class OpeningView(BaseModel):
     hours: Hours
 
 
+class KnownOpening(OpeningView):
+    """With those of a person, for what plans with them."""
+
+    person_id: UUID | None
+
+
 class PlaceNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such place")
@@ -50,19 +56,60 @@ class NoOpeningHoursError(NotFoundError):
         super().__init__("There are no opening hours to remove")
 
 
-async def list_opening_hours(session: AsyncSession) -> list[OpeningView]:
-    query = select(OpeningHours).order_by(OpeningHours.id).execution_options(populate_existing=True)
+async def list_opening_hours(session: AsyncSession) -> list[KnownOpening]:
+    """Those that count: never hours someone else says are a person's, which you haven't confirmed."""
+    known = select(OpeningHours).where(OpeningHours.claimed_by.is_(None)).order_by(OpeningHours.id)
+    query = known.execution_options(populate_existing=True)
     hours = await read_hours(session, "opening_hours_id")
     return [
-        OpeningView(
+        KnownOpening(
             place_id=row.place_id,
             item_id=row.item_id,
+            person_id=row.person_id,
             mode=Mode(row.mode) if row.mode else None,
             time_zone=row.time_zone,
             hours=hours[row.id],
         )
         for row in (await session.execute(query)).scalars()
     ]
+
+
+async def save_person_opening(
+    session: AsyncSession, person_id: UUID, opening: NewOpening, *, claimed_by: str | None
+) -> None:
+    """
+    In place of those there are, or of the last claim. A claim is always a new row: its id names what it says.
+
+    The caller holds the person's row.
+    """
+    row = OpeningHours
+    there = None
+    if claimed_by is not None:
+        await delete_person_opening(session, person_id, claimed=True)
+    else:
+        changed = (
+            update(row).where(row.person_id == person_id, row.claimed_by.is_(None)).values(time_zone=opening.time_zone)
+        )
+        there = (await session.execute(changed.returning(row.id))).scalar_one_or_none()
+    if there is None:
+        there, of = uuid.uuid7(), {"person_id": person_id, "claimed_by": claimed_by, "time_zone": opening.time_zone}
+        await session.execute(insert(row).values(id=there, user_id=await require_user(session), **of))
+    await save_hours(session, "opening_hours_id", there, opening.hours)
+
+
+async def delete_person_opening(session: AsyncSession, person_id: UUID, *, claimed: bool) -> bool:
+    """Those that count, or the claim. Whether there were any."""
+    claim = OpeningHours.claimed_by.is_not(None) if claimed else OpeningHours.claimed_by.is_(None)
+    return await _delete(session, (OpeningHours.person_id == person_id) & claim)
+
+
+async def _delete(session: AsyncSession, which: ColumnElement[bool]) -> bool:
+    query = select(OpeningHours.id).where(which).with_for_update()
+    if (opening_id := (await session.execute(query)).scalar_one_or_none()) is None:
+        return False
+    await remove_hours(session, "opening_hours_id", opening_id)
+    await session.execute(delete(OpeningHours).where(OpeningHours.id == opening_id))
+    return True
 
 
 class Reached(BaseModel):
@@ -114,12 +161,7 @@ class Reached(BaseModel):
 
     async def delete_opening(self, session: AsyncSession) -> bool:
         """Whether there were any."""
-        query = select(OpeningHours.id).where(self._is_it()).with_for_update()
-        if (opening_id := (await session.execute(query)).scalar_one_or_none()) is None:
-            return False
-        await remove_hours(session, "opening_hours_id", opening_id)
-        await session.execute(delete(OpeningHours).where(OpeningHours.id == opening_id))
-        return True
+        return await _delete(session, self._is_it())
 
 
 class SetOpeningHours(Command[OpeningView], Reached):

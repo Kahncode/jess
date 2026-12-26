@@ -12,6 +12,7 @@ What exists in the code today, separate from the [spec](../spec/README.md), whic
 | [Models](models.md) | Calling models through `secrets`, their prices and roles, the ledger of what they cost with its limits, in the API (M6) |
 | [How to work with me](agreement.md) | The soul file (M6); how to work with you and judge your tasks, for you and for a space, in every run's prompt, and a strict line of it offered as a scheduling rule (M7), in the API |
 | [Brain](brain.md) | Linked Markdown pages with facts that say how Jess knows them, written by you and by Jess, each change one commit with undo and Activity, and the core facts page, in the API (M9) |
+| [People and companies](people.md) | One for each brain page of that kind, their addresses and hours, known or only claimed, who an item is with, and planning a call when everyone in it can be reached, in the API (M9) |
 | [Mail](mail.md) | What Jess may do in each account's mailbox, new mail found once with its people, subject and date, never its text, whose words an email holds, Jess's labels and drafts, and the send probe, in the API (M10) |
 | [Captures](captures.md) | What you add, typed, spoken, pasted, a picture or shared, stored once, a recording turned into text, and all of it sorted into tasks, projects and notes, with what is unclear asked and what is from outside proposed, in the API (M7) |
 | [Weekly objectives](weekly-objectives.md) | Items chosen for a week, apart from their due date, with the suggestions of what wasn't done and the quick add, in the API, and the Week's Objectives tab (M5) |

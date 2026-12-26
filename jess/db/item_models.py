@@ -104,6 +104,8 @@ class Item(Base):
     )
     splittable: Mapped[bool] = mapped_column(Boolean, server_default=false())
     fixed: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # With its people, only when all of them can be reached (D140): `item_people` names them
+    reach_people: Mapped[bool] = mapped_column(Boolean, server_default=false())
     time_box_start: Mapped[date | None] = mapped_column(Date)
     time_box_end: Mapped[date | None] = mapped_column(Date)
     review_rhythm: Mapped[str | None] = mapped_column(Text)

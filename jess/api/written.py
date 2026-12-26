@@ -18,3 +18,7 @@ class Written[T](BaseModel):
     @classmethod
     def of(cls, done: Executed[T]) -> Self:
         return cls(change_set_id=done.change_set_id, summary=done.summary, value=done.value)
+
+    def showing[V](self, value: V) -> Written[V]:
+        """The same write, answering with something else than what its command did."""
+        return Written(change_set_id=self.change_set_id, summary=self.summary, value=value)

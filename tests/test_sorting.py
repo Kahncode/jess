@@ -9,6 +9,8 @@ from uuid import UUID
 import pytest
 
 from jess.commands import Actor, execute
+from jess.commands.brain.pages import CreatePage
+from jess.commands.brain.paths import PageKind
 from jess.commands.captures.queueing import queue_sorting
 from jess.commands.items.labels import CreateLabel
 from jess.db.database import Database
@@ -196,3 +198,33 @@ async def test_every_item_ends_planned_parked_or_in_the_inbox(desk: Capturing) -
         "Learn the cello",
         "The code is on the door",
     }
+
+
+async def test_a_name_you_know_is_linked_and_only_a_call_needs_to_reach_them(desk: Capturing) -> None:
+    async with desk.desk.database.transaction(user_id=desk.desk.user) as session:
+        for name in ("Marta", "Tom", "Alex Smith", "Alex Jones"):
+            await execute(session, CreatePage(kind=PageKind.PERSON, name=name), actor=Actor.YOU)
+    words = "Call Marta, buy a present for Tom, call Alex and write to Nadia"
+    answer = found(
+        thing("Call Marta", mode="call", minutes=10, people=["Marta"], needs_to_reach=True),
+        thing("Buy a present for Tom", minutes=30, people=["Tom"]),
+        # A name two people have, and one nobody has
+        thing("Call Alex", mode="call", minutes=10, people=["Alex"], needs_to_reach=True),
+        thing("Write to Nadia", mode="email", minutes=10, people=["Nadia"]),
+    )
+
+    await add(desk, words, answer)
+
+    async def with_whom(title: str) -> tuple[list[str], bool]:
+        read = (await desk.api.get(f"/api/items/{there[title]['id']}")).json()
+        return [each["name"] for each in read["people"]], read["reach_people"]
+
+    there = await items(desk)
+    assert {title: await with_whom(title) for title in there} == {
+        "Call Marta": (["Marta"], True),
+        "Buy a present for Tom": (["Tom"], False),
+        "Call Alex": ([], False),
+        "Write to Nadia": ([], False),
+    }
+    # Whom you know stays here: the model gets the names you said alone
+    assert "Jones" not in asked(desk)

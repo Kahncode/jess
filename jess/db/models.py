@@ -9,7 +9,7 @@ soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_mod
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
 `jess.db.connection_models`, what Jess keeps of your mail in `jess.db.mail_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`,
 what Jess does outside and what you allow in `jess.db.effect_models`, what it learns from in `jess.db.learning_models`,
-the texts checked for orders in `jess.db.injection_models`.
+the texts checked for orders in `jess.db.injection_models`, the people and companies around you in `jess.db.people_models`.
 Every table of user data has a `user_id`, under row-level security (`jess.db.user`). The command layer's trigger records
 those commands write (`jess.commands`); the rest are in `jess.db.user.BOOKKEEPING_TABLES`.
 """
@@ -51,6 +51,7 @@ from jess.db.go_back_models import GoBack
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 from jess.db.learning_models import ItemArea, ProposalAnswer
 from jess.db.onboarding_models import Onboarding, OnboardingMark
+from jess.db.people_models import ContactAddress, ItemPerson, Organisation, Person
 from jess.db.place_models import Place
 from jess.db.planning_models import Measure, MeasureReading, PlannedBlock, WeekObjective
 from jess.db.reminder_models import Condition, ConditionState, Reminder
@@ -80,6 +81,7 @@ __all__ = [
     "ConditionState",
     "Connection",
     "ConnectionRead",
+    "ContactAddress",
     "Decision",
     "Decline",
     "EffectRow",
@@ -92,6 +94,7 @@ __all__ = [
     "ItemEvent",
     "ItemLabel",
     "ItemLink",
+    "ItemPerson",
     "JessCalendarRow",
     "Label",
     "Measure",
@@ -100,8 +103,10 @@ __all__ = [
     "Onboarding",
     "OnboardingMark",
     "OpeningHours",
+    "Organisation",
     "Passkey",
     "PasskeyChallenge",
+    "Person",
     "Place",
     "PlannedBlock",
     "ProposalAnswer",

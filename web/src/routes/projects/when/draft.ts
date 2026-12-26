@@ -21,7 +21,8 @@ export interface Draft {
 }
 
 /** The opening hours the form changes: those of its place, or its own. Those of a kind of work are set apart. */
-export const reachedOf = (found: CanHappen) => found.theirs.find(({ mode }) => !mode);
+export const reachedOf = (found: CanHappen) =>
+  found.theirs.find(({ mode, person }) => !mode && !person);
 
 /** What the item says now. `rules`: its own; `zone`: yours, for opening hours not set yet. */
 export function draftOf(found: CanHappen, rules: readonly Rule[], zone: string): Draft {

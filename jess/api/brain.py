@@ -17,7 +17,7 @@ from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.brain.facts import ConfirmFact, CorrectFact, FactText, ForgetFact, RememberFact
 from jess.commands.brain.known import Confidence
-from jess.commands.brain.pages import CreatePage, DeletePage, LinkPages, PagePath, SavePage, page_view
+from jess.commands.brain.pages import CreatePage, DeletePage, LinkPages, PagePath, RenamePage, SavePage, page_view
 from jess.commands.brain.paths import page_path
 from jess.commands.brain.read import BrainView, PageCommit, PageView, read_brain, read_history
 from jess.commands.brain.recorded import brain_files, in_files
@@ -69,6 +69,13 @@ async def get_page(session: Session, path: Path) -> PageView:
 @unlogged
 async def save_page(session: Session, body: SavePage) -> Written[PageView]:
     """Save the whole text. A fact line you add or change is something you said; the others keep what they say."""
+    return Written.of(await execute(session, body, actor=Actor.YOU))
+
+
+@router.post("/page/rename", responses=_NOT_FOUND | _CONFLICT)
+@unlogged
+async def rename_page(session: Session, body: RenamePage) -> Written[PageView]:
+    """Another name, in the same folder: the links to it follow. A person or a company stays the same one."""
     return Written.of(await execute(session, body, actor=Actor.YOU))
 
 

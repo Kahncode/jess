@@ -38,6 +38,8 @@ RUN_COMMANDS = frozenset(
         # A big one's steps, and the area of one that no label fits
         "items.split",
         "items.note_area",
+        # Who it is with. When a person can be reached, and what is known of them, is yours to say
+        "items.set_people",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",

@@ -59,6 +59,8 @@ class Changes(_Kept):
     for_this_week: bool | None = None
     estimate_min: Estimate | None = None
     mode: Mode | None = None
+    # Whether it needs to reach the people it is with
+    reach_people: bool | None = None
     # Who owes it to you, and what: needed to make it `waiting`
     wait: ReadingWait | None = None
     # The task it is; null: it is another one
@@ -100,6 +102,9 @@ class Reading(_Kept):
     address: Address | None = None
     place_id: UUID | None = None
     window_ids: tuple[UUID, ...] = ()
+    # Who it is with, among the people you know, and whether it needs to reach them
+    person_ids: tuple[UUID, ...] = ()
+    reach_people: bool = False
     wait: ReadingWait | None = None
     # The open item it is, or that a note is about
     same_as: UUID | None = None

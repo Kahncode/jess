@@ -3,7 +3,8 @@ The brain's files and the rows that record them, kept together (tech §6.2).
 
 - `settle`: what was changed on the server by hand since, committed as "outside edit" and recorded as yours. Before
   each command on the brain, before an undo of one, and each night.
-- `write_page`: one page's change, in its row, its file and its commit. Should the transaction fail, the file goes back.
+- `write_page`, `rename_page`: a change, in its rows, its files and its commit. Should the transaction fail, they go back.
+  A person's or a company's row follows their page's (`named`).
 - `put_back`: the files follow the rows an undo restored.
 
 One transaction at a time changes the brain: each holds its lock until it ends.
@@ -18,8 +19,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, version_of
+from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, Changes, version_of
 from jess.commands.brain.known import UNMARKED, Confidence, Fact, Known
+from jess.commands.brain.named import follow, moved
 from jess.commands.brain.page import Page
 from jess.commands.brain.paths import CORE_FACTS, name_of
 from jess.commands.changes import RecordedChange
@@ -97,19 +99,25 @@ async def settle(session: AsyncSession) -> None:
     await session.execute(lock, {"key": f"brain:{user_id}"})
     files = brain_files(session)
     on = await today(session)
-
-    def look() -> tuple[dict[str, bytes], dict[str, bytes]]:
-        committed, found = files.repo.committed(Area.BRAIN), files.pages()
-        edited = {path: content for path, content in found.items() if committed.get(path) != version_of(content)}
-        return found, {
-            path: _as_yours(content, files.repo.content(committed[path]) if path in committed else b"", on)
-            for path, content in edited.items()
-        }
-
-    found, edited = await in_files(look)
-    versions = {path: version_of(content) or "" for path, content in (found | edited).items()}
     rows = {row.path: row.version for row in (await session.execute(select(BrainPage.path, BrainPage.version))).all()}
-    changed = [path for path in sorted(versions.keys() | rows.keys()) if versions.get(path) != rows.get(path)]
+
+    def look() -> tuple[dict[str, bytes], dict[str, bytes], dict[str, str]]:
+        committed, found = files.repo.committed(Area.BRAIN), files.pages()
+        gone = {path: files.repo.content(version) for path, version in rows.items() if path not in found}
+        renamed = moved(gone, {path: content for path, content in found.items() if path not in rows})
+        edited = {path: content for path, content in found.items() if committed.get(path) != version_of(content)}
+
+        def before(path: str) -> bytes:
+            if path in renamed:
+                return gone[renamed[path]]
+            return files.repo.content(committed[path]) if path in committed else b""
+
+        return found, {path: _as_yours(content, before(path), on) for path, content in edited.items()}, renamed
+
+    found, edited, renamed = await in_files(look)
+    versions = {path: version_of(content) or "" for path, content in (found | edited).items()}
+    differ = {path for path in versions.keys() | rows.keys() if versions.get(path) != rows.get(path)}
+    changed = sorted(differ - set(renamed.values()))
 
     def keep() -> None:
         for path, content in edited.items():
@@ -124,7 +132,7 @@ async def settle(session: AsyncSession) -> None:
     row = ChangeSetRow(actor=Actor.YOU, summary=f"Outside edit: {_named(changed)}", of_run=False)
     async with recording(session, row):
         for path in changed:
-            await _write_row(session, path, versions.get(path))
+            await _write_row(session, path, versions.get(path), moved_from=renamed.get(path))
         await in_files(keep)
     # A save may still start from a page as it was before its new lines were marked as yours
     session.info[_SETTLED] = {path: version_of(found[path]) for path in edited}
@@ -147,16 +155,21 @@ def is_current(session: AsyncSession, path: str, base: str | None, content: byte
     return base == version_of(content) or (base is not None and base == settled.get(path))
 
 
-async def _write_row(session: AsyncSession, path: str, version: str | None) -> None:
+async def _write_row(session: AsyncSession, path: str, version: str | None, *, moved_from: str | None = None) -> None:
+    """The page's row, and the person or company it is about. A page that is renamed keeps its row, so theirs too."""
+    there = (await session.execute(select(BrainPage.id).where(BrainPage.path == (moved_from or path)))).scalar()
     if version is None:
-        await session.execute(delete(BrainPage).where(BrainPage.path == path))
+        if there is not None:
+            await follow(session, there, None)
+            await session.execute(delete(BrainPage).where(BrainPage.id == there))
         return
-    there = await session.execute(
-        update(BrainPage).where(BrainPage.path == path).values(version=version).returning(BrainPage.id)
-    )
-    if there.first() is None:
-        values = {"id": uuid.uuid7(), "user_id": await require_user(session), "path": path, "version": version}
+    if there is None:
+        there = uuid.uuid7()
+        values = {"id": there, "user_id": await require_user(session), "path": path, "version": version}
         await session.execute(insert(BrainPage).values(values))
+    else:
+        await session.execute(update(BrainPage).where(BrainPage.id == there).values(path=path, version=version))
+    await follow(session, there, path)
 
 
 async def write_page(session: AsyncSession, path: str, was: bytes | None, now: Page | None, summary: str) -> None:
@@ -164,24 +177,49 @@ async def write_page(session: AsyncSession, path: str, was: bytes | None, now: P
     content = None if now is None else now.content()
     if content == was:
         return
-    if now is not None and path == CORE_FACTS and len(now.text) > CORE_FACTS_CAP:
-        raise CoreFactsFullError(len(now.text))
+    if now is not None and path == CORE_FACTS:
+        _fits_core_facts(now)
     await _write_row(session, path, version_of(content))
-    await _change_file(session, path, content, was=was, summary=summary)
+    await _change_files(session, {path: (was, content)}, summary)
 
 
-async def _change_file(
-    session: AsyncSession, path: str, content: bytes | None, *, was: bytes | None, summary: str
-) -> None:
+def _fits_core_facts(page: Page) -> None:
+    if len(page.text) > CORE_FACTS_CAP:
+        raise CoreFactsFullError(len(page.text))
+
+
+async def rename_page(session: AsyncSession, path: str, to: str, linking: Mapping[str, Page], summary: str) -> None:
+    """
+    The page under another path, with the same row, and the pages that link to it as they are from now on.
+
+    `linking` has the page itself, by where it is now, when it links to itself. All of it is one commit.
+    """
+    files = brain_files(session)
+    was = await in_files(lambda: {each: files.read(each) for each in (path, *linking)})
+    changes: dict[str, tuple[bytes | None, bytes | None]] = {path: (was[path], None)}
+    changes[to] = (None, linking[path].content() if path in linking else was[path])
+    for each, page in linking.items():
+        if each == CORE_FACTS:
+            _fits_core_facts(page)
+        if each != path:
+            changes[each] = (was[each], page.content())
+            await _write_row(session, each, version_of(page.content()))
+    await _write_row(session, to, version_of(changes[to][1]), moved_from=path)
+    await _change_files(session, changes, summary)
+
+
+async def _change_files(session: AsyncSession, changes: Changes, summary: str) -> None:
     files = brain_files(session)
 
     def take_back() -> None:
-        # Changed since: it is someone else's now
-        with suppress(ReadAgainError):
-            files.change(path, was, was=content, summary="take back what was not kept")
+        for path, (was, content) in changes.items():
+            # Changed since: it is someone else's now
+            with suppress(ReadAgainError):
+                files.write(path, was, was=content)
+        files.repo.commit(Area.BRAIN, "take back what was not kept", within=tuple(changes))
 
     def change() -> None:
-        files.change(path, content, was=was, summary=summary)
+        files.change(changes, summary)
         # Here, not after the wait: a cancellation meanwhile is raised by it, and the file has changed
         on_failure(session, take_back)
 
@@ -194,30 +232,18 @@ def wrote_pages(changes: Sequence[RecordedChange]) -> bool:
 
 async def put_back(session: AsyncSession, changes: Sequence[RecordedChange], summary: str) -> None:
     """After an undo restored the rows: each page's file is again the version its row names, in one commit."""
-    ids = [change.row_id for change in changes if change.table_name == BrainPage.__tablename__]
-    added = [
-        str(change.after["path"])
-        for change in changes
-        if change.row_id in ids and change.before is None and change.after is not None
-    ]
-    query = select(BrainPage.path, BrainPage.version).where(BrainPage.id.in_(ids))
-    versions: dict[str, str | None] = dict.fromkeys(added)
+    pages = [change for change in changes if change.table_name == BrainPage.__tablename__]
+    # Where one it added, or renamed, was until now
+    left = [str(change.after["path"]) for change in pages if change.after is not None and "path" in change.after]
+    query = select(BrainPage.path, BrainPage.version).where(BrainPage.id.in_([change.row_id for change in pages]))
+    versions: dict[str, str | None] = dict.fromkeys(left)
     versions |= {row.path: row.version for row in (await session.execute(query)).all()}
     files = brain_files(session)
-    written: dict[str, tuple[bytes | None, bytes | None]] = {}
 
-    def restore() -> None:
-        for path, version in versions.items():
-            was, content = files.read(path), None if version is None else files.repo.content(version)
-            files.write(path, content, was=was)
-            written[path] = was, content
-        files.repo.commit(Area.BRAIN, summary, within=tuple(versions))
+    def contents() -> dict[str, tuple[bytes | None, bytes | None]]:
+        return {
+            path: (files.read(path), None if version is None else files.repo.content(version))
+            for path, version in versions.items()
+        }
 
-    def take_back() -> None:
-        for path, (was, content) in written.items():
-            with suppress(ReadAgainError):
-                files.write(path, was, was=content)
-        files.repo.commit(Area.BRAIN, "take back what was not kept", within=tuple(versions))
-
-    on_failure(session, take_back)
-    await in_files(restore)
+    await _change_files(session, await in_files(contents), summary)
