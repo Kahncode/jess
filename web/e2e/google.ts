@@ -14,7 +14,7 @@ export const APP = {
 
 interface Switches {
   /** The APIs switched off in the app's project. */
-  switched_off?: ("calendar" | "people")[];
+  switched_off?: ("calendar" | "people" | "gmail")[];
   /** The calendars whose events don't answer, by id. */
   unreachable?: string[];
   /** Seconds the next sign-ins last, 0 for good. */

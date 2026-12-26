@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.broker import mail_through
@@ -15,6 +15,23 @@ from jess.providers.mail import MailProvider
 from jess.providers.problems import PermissionMissingError, UnreachableError
 from shared.mail_contract import MailLabel
 from shared.sign_in_contract import Permission, SignedInAccount
+
+_LOCK = "hashtextextended('mail:' || :id, 0)"
+
+
+async def wait_for_mail(session: AsyncSession, connection_id: UUID) -> None:
+    """
+    Hold the mailbox's reads until the transaction ends.
+
+    Before the transaction writes anything of the account: a read under way holds this, and may write it too.
+    """
+    await session.execute(text(f"SELECT pg_advisory_xact_lock({_LOCK})"), {"id": str(connection_id)})
+
+
+async def hold_mail(session: AsyncSession, connection_id: UUID) -> bool:
+    """As `wait_for_mail`, without waiting: whether it was free."""
+    query = text(f"SELECT pg_try_advisory_xact_lock({_LOCK})")
+    return bool((await session.execute(query, {"id": str(connection_id)})).scalar_one())
 
 
 async def open_mail(

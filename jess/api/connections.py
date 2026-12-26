@@ -22,6 +22,7 @@ from jess.commands.connections.setup import ChangeAccount
 from jess.commands.connections.signing_in import change_account, open_client_field, start_sign_in
 from jess.commands.connections.views import AccountKind, ConnectionView, list_connections, read_connection
 from jess.commands.mail.choosing import ChooseMail
+from jess.commands.mail.opening import wait_for_mail
 from jess.commands.mail.setup import MailTest, try_mail
 from jess.commands.secrets.client import SecretsClient
 from jess.providers.problems import OF_THE_SIGN_IN
@@ -114,10 +115,11 @@ async def sign_in(request: Request, session: Session, connection_id: UUID) -> Si
 @router.post("/{connection_id}/test", responses=_REFUSED)
 async def try_now(request: Request, session: Session, connection_id: UUID) -> Written[TriedConnection]:
     """Read the account now: its calendars are updated, or what is wrong is said and kept."""
+    await wait_for_mail(session, connection_id)
     problem = await try_connection(session, _client(request), connection_id)
     whole = problem is not None and problem.problem in OF_THE_SIGN_IN
     contacts = problem if whole else await try_contacts(session, _client(request), connection_id)
-    mail = await try_mail(session, _client(request), connection_id)
+    mail = await try_mail(session, _client(request), connection_id, drafts=True)
     view = await read_connection(session, connection_id)
     tried = TriedConnection(connection=view, problem=problem, contacts=contacts, mail=mail)
     return Written(change_set_id=None, value=tried)

@@ -125,7 +125,11 @@ export function AccountTest({ connection, warning, from, children }: AccountTest
   const { data: accounts } = useQuery(aheadQuery);
   const signIn = useConnect(from);
   const ahead = accounts?.find((each) => each.connection_id === connection.id)?.events ?? null;
-  const guide = googleGuide(connection.kind, { address: "", project: connection.project });
+  const guide = googleGuide(connection.kind, {
+    address: "",
+    project: connection.project,
+    mail: connection.mail.choice.on,
+  });
   const lines = checked ? linesOf(guide, checked, connection, ahead) : [];
   const asked = checked?.jessCalendar?.state === "ask" ? checked.jessCalendar.candidates : [];
   // One button is enough: a sign-in asks for everything again

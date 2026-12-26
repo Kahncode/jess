@@ -6,7 +6,7 @@ import { useQueries } from "@tanstack/react-query";
 import type { Schemas } from "@/api/client";
 import type { Progress } from "@/routes/setup/progress";
 import { FEATURES, SETUP_STEPS } from "@/routes/setup/steps";
-import type { SetupStep } from "@/routes/setup/step";
+import type { DoneWhen, Feature, SetupStep } from "@/routes/setup/step";
 import { inOrder } from "@/shell/registry";
 
 export type News = Schemas["News"];
@@ -21,15 +21,26 @@ export function setupKeys(): string[] {
   return [...setupSteps().map((step) => step.id), ...FEATURES.map((f) => `feature:${f.id}`)];
 }
 
+/** What each check's data says, in their order: undefined while it is read, true for no check. */
+function useChecked(all: readonly (DoneWhen | null)[]): (boolean | undefined)[] {
+  const checks = all.filter((check) => check !== null);
+  const results = useQueries({ queries: checks.map((check) => check.query) });
+  return all.map((check) => {
+    if (!check) return true;
+    const data = results[checks.indexOf(check)]?.data;
+    return data === undefined ? undefined : check.is(data);
+  });
+}
+
 /** Whether each step is done, in their order: undefined while its data is read. */
 export function useStepsDone(steps: SetupStep[]): (boolean | undefined)[] {
-  const checks = steps.flatMap((step) => (step.done ? [step.done] : []));
-  const results = useQueries({ queries: checks.map((check) => check.query) });
-  return steps.map((step) => {
-    if (!step.done) return true;
-    const data = results[checks.indexOf(step.done)]?.data;
-    return data === undefined ? undefined : step.done.is(data);
-  });
+  return useChecked(steps.map(({ done }) => done));
+}
+
+/** The features worth trying that are for you; undefined while that is read. */
+export function useFeatures(): Feature[] | undefined {
+  const forYou = useChecked(FEATURES.map(({ when }) => when ?? null));
+  return forYou.includes(undefined) ? undefined : FEATURES.filter((_, i) => forYou[i]);
 }
 
 /**
@@ -50,20 +61,23 @@ export function placeOf(
 export function newsOf(
   steps: SetupStep[],
   done: (boolean | undefined)[],
+  features: readonly Feature[] | undefined,
   progress: Progress | undefined,
 ): News[] | null {
-  if (!progress?.finished_at || done.includes(undefined)) return null;
+  if (!progress?.finished_at || !features || done.includes(undefined)) return null;
   const unmet = (key: string) => !(key in progress.marks);
   const fromSteps = steps
     .filter((step, i) => !done[i] && unmet(step.id))
     .flatMap(({ id, title, news }) =>
       news === false ? [] : [{ key: id, title: news?.title ?? title, line: news?.line ?? null }],
     );
-  const fromFeatures = FEATURES.filter((f) => unmet(`feature:${f.id}`)).map((f) => ({
-    key: `feature:${f.id}`,
-    title: f.title,
-    line: f.line ?? null,
-  }));
+  const fromFeatures = features
+    .filter((f) => unmet(`feature:${f.id}`))
+    .map((f) => ({
+      key: `feature:${f.id}`,
+      title: f.title,
+      line: f.line ?? null,
+    }));
   return [...fromSteps, ...fromFeatures];
 }
 

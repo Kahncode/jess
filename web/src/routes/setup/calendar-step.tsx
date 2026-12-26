@@ -1,5 +1,6 @@
-// Onboarding, Calendar (setup-onboarding-1.js): why, then the guide to connect a Google account and its test, in the same
-// step: the count doesn't move. Going through it again shows the accounts there are, and goes on with one left unfinished.
+// Onboarding, Calendars and mail (setup-onboarding-1.js): why, then the guide to connect a Google account and its test, in the same
+// step: the count doesn't move. Going through it again shows the accounts there are, with the mail of those
+// without it, and goes on with one left unfinished.
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -7,6 +8,7 @@ import type { SubmitEvent } from "react";
 
 import { Card, Dot, Line, Lines, Warning } from "@/components/surfaces";
 import { JESS_CALENDAR } from "@/lib/jess-calendar";
+import { AccountMail } from "@/routes/connect/account-mail";
 import { Blocked } from "@/routes/connect/blocked";
 import {
   accountName,
@@ -19,6 +21,7 @@ import {
   spaceChoices,
 } from "@/routes/connect/data";
 import { ConnectGuide } from "@/routes/connect/guide";
+import { isWithoutMail } from "@/routes/connect/mail-data";
 import { type ConnectSearch, NEW_GOOGLE } from "@/routes/connect/search";
 import { AccountTest } from "@/routes/connect/test";
 import { useConnect } from "@/routes/connect/use-connect";
@@ -102,6 +105,10 @@ function WhatItDoes() {
           main="Travel time goes in your main calendar"
           note="Marked busy, so nobody books you on the way"
         />
+        <Line
+          main="I read your mail and write drafts"
+          note="Sending is off unless you turn it on. You can leave mail out"
+        />
       </Lines>
       <p className="small muted">You sign in at Google. I never see your password.</p>
     </>
@@ -111,10 +118,12 @@ function WhatItDoes() {
 function Start({
   connections,
   warning,
+  from,
   onShow,
 }: {
   connections: readonly Connection[];
   warning: string;
+  from: string;
   onShow: Show;
 }) {
   const { next, back } = useStep();
@@ -125,11 +134,15 @@ function Start({
   };
   return (
     <form className="contents" onSubmit={submits(accounts.length ? next : connect)}>
-      <Say title="Connect your calendars">
-        I plan around what is already there. Mail can wait until you want it.
+      <Say title="Connect your calendars and mail">
+        I plan around what is already there, and find what needs you in your mail. You choose what I
+        may do with it.
       </Say>
       {warning && <Warning>{warning}</Warning>}
       <Card>{accounts.length ? <Accounts accounts={accounts} /> : <WhatItDoes />}</Card>
+      {accounts.filter(isWithoutMail).map((account) => (
+        <AccountMail key={account.id} account={account} about={account.name} from={from} />
+      ))}
       {accounts.length ? (
         <PartEnd go="Continue" onAnother={connect} onBack={back} />
       ) : (
@@ -152,9 +165,21 @@ function BlockedPart({
   return (
     <form className="contents" onSubmit={submits(() => void signIn(connection.id))}>
       <Say title="Connect a Google account">It isn&apos;t connected yet.</Say>
-      <Blocked clientId={connection.client_id} refused={refused} />
+      <Blocked connection={connection} refused={refused} />
       <PartEnd go="Try again" action="connect" busy={busy} onBack={onBack} />
     </form>
+  );
+}
+
+/** What is in, as far as the sign-in and the test tell. `works`: null while testing. */
+function WhatIsIn({ connection, works }: { connection: Connection; works: boolean | null }) {
+  if (!isConnected(connection) || connection.problem !== null)
+    return <Say title="Almost there">I can&apos;t read your calendars yet.</Say>;
+  const mail = connection.mail.choice.on && works !== false && !connection.missing.length;
+  return (
+    <Say title={mail ? "Your calendars and mail are in" : "Your calendars are in"}>
+      From now on I plan around them.
+    </Say>
   );
 }
 
@@ -168,17 +193,12 @@ function TestPart({
   onShow: Show;
 }) {
   const { next } = useStep();
-  const read = isConnected(connection) && connection.problem === null;
   return (
     <>
-      {read ? (
-        <Say title="Your calendars are in">From now on I plan around them.</Say>
-      ) : (
-        <Say title="Almost there">I can&apos;t read your calendars yet.</Say>
-      )}
       <AccountTest key={connection.id} connection={connection} warning={warning} from={from}>
         {(works, body, again) => (
           <>
+            <WhatIsIn connection={connection} works={works} />
             {body}
             {works === false && <div>{again}</div>}
           </>
@@ -218,7 +238,7 @@ export function CalendarStep() {
   const connecting = connectingOf(search, connections);
   if (!connecting) {
     const warning = search.sign_in ? signInText(search.sign_in) : "";
-    return <Start connections={connections} warning={warning} onShow={show} />;
+    return <Start {...{ connections, warning, from }} onShow={show} />;
   }
   if (connecting.view === "blocked")
     return <BlockedPart connection={connecting.connection} from={from} onBack={start} />;

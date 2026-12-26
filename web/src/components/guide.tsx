@@ -3,7 +3,7 @@ import { Fragment, type ReactNode, type SubmitEvent, useId } from "react";
 import { Button } from "@/components/button";
 import { Command } from "@/components/command";
 import { Icon } from "@/components/icon";
-import { Dot, Line, Lines } from "@/components/surfaces";
+import { Dot, Line, Lines, type Status } from "@/components/surfaces";
 import type {
   Finding,
   Guide,
@@ -117,6 +117,8 @@ export interface SetupGuideProps<F extends string> {
   onTyped?: (field: F, value: string) => void;
   /** The step you went to, from 1: a field or a link of it. */
   onStep?: ((step: number) => void) | undefined;
+  /** Shown after a step, by its number: what to choose before the next one. */
+  after?: Readonly<Record<number, ReactNode>>;
   /** In place of the test's button: what ends the page this guide is on, with a button that submits. */
   end?: ReactNode;
   /** The test is under way: pressing again does nothing. */
@@ -149,6 +151,7 @@ export function SetupGuide<F extends string>({
   saved = {},
   onTyped,
   onStep,
+  after = {},
   end,
   busy,
   again,
@@ -175,14 +178,16 @@ export function SetupGuide<F extends string>({
       }}
     >
       {guide.steps.map((step, i) => (
-        <Step
-          key={i}
-          step={step}
-          n={i + 1}
-          values={values as Values}
-          saved={saved as Saved}
-          onStep={onStep}
-        />
+        <Fragment key={i}>
+          <Step
+            step={step}
+            n={i + 1}
+            values={values as Values}
+            saved={saved as Saved}
+            onStep={onStep}
+          />
+          {after[i + 1]}
+        </Fragment>
       ))}
       {end}
       {!end && "button" in guide.test && (
@@ -204,6 +209,8 @@ export function SetupGuide<F extends string>({
 export interface Found extends Finding {
   id: string;
   ok: boolean;
+  /** Its mark, when it is neither done nor failed. */
+  status?: Status | undefined;
   /** What fixes it from here, at its end. */
   end?: ReactNode;
 }
@@ -213,14 +220,14 @@ export function Findings({ found }: { found: readonly Found[] }) {
   return (
     <div role="status">
       <Lines>
-        {found.map(({ id, ok, text, note, end }) => (
+        {found.map(({ id, ok, status, text, note, end }) => (
           <Line
             key={id}
             wrap={Boolean(end)}
             end={end}
             main={
               <span className="flex items-center gap-2">
-                <Dot status={ok ? "done" : "failed"} />
+                <Dot status={status ?? (ok ? "done" : "failed")} />
                 <span>
                   {text}
                   {note && (

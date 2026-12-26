@@ -8,14 +8,29 @@ import { JESS_CALENDAR } from "@/lib/jess-calendar";
 
 export type GoogleKind = Schemas["AccountKind"];
 export type GoogleField = "clientId" | "clientSecret";
-export type GoogleCheck = "calendars" | "jessCalendar" | "travel" | "contacts";
+export type GoogleCheck =
+  | "calendars"
+  | "jessCalendar"
+  | "travel"
+  | "mail"
+  | "drafts"
+  | "labels"
+  | "sending"
+  | "organizing"
+  | "contacts";
 export type GoogleProblem =
   | "calendars_off"
   | "contacts_off"
+  | "mail_off"
   | "calendars_left_out"
   | "jess_calendar_left_out"
   | "travel_left_out"
   | "contacts_left_out"
+  | "mail_left_out"
+  | "drafts_left_out"
+  | "labels_left_out"
+  | "sending_left_out"
+  | "organizing_left_out"
   | "app_refused"
   | "sign_in_ended"
   | "organization";
@@ -28,6 +43,8 @@ export interface GooglePlace {
   address: string;
   /** The number of the app's project, once its client ID is known. */
   project: string | null;
+  /** You use mail in this account: its API is to be switched on too. */
+  mail: boolean;
 }
 
 /** The number of the project an app belongs to, which begins its client ID; null for anything else. */
@@ -45,6 +62,11 @@ export function switchOn(api: string, project: string | null): string {
 /** What the calendars are read through, and its page. */
 export function calendarApi(project: string | null) {
   return { text: "Google Calendar API", href: switchOn("calendar-json.googleapis.com", project) };
+}
+
+/** What the mail is read through, and its page. */
+export function mailApi(project: string | null) {
+  return { text: "Gmail API", href: switchOn("gmail.googleapis.com", project) };
 }
 
 const MAKE: Record<GoogleKind, { title: string; line: Sentence }> = {
@@ -120,15 +142,57 @@ const LEFT_OUT = {
     step: 4,
     again: true,
   },
+  mail_left_out: {
+    text: "I can't read your mail",
+    note: `${UNTICKED} Your calendars work without it.`,
+    step: 4,
+    again: true,
+  },
+  drafts_left_out: {
+    text: "I can't write drafts",
+    note: `${UNTICKED} Everything else works without it.`,
+    step: 4,
+    again: true,
+  },
+  labels_left_out: {
+    text: "I can't use my labels in your mail",
+    note: `${UNTICKED} You hand me an email with them.`,
+    step: 4,
+    again: true,
+  },
+  sending_left_out: {
+    text: "I can't send mail",
+    note: `${UNTICKED} Everything else works without it.`,
+    step: 4,
+    again: true,
+  },
+  organizing_left_out: {
+    text: "I can't label or archive",
+    note: `${UNTICKED} Everything else works without it.`,
+    step: 4,
+    again: true,
+  },
 } satisfies Partial<Problems>;
 
-function testOf(calendar: string, people: string): GuideTest<GoogleCheck, GoogleProblem> {
+function testOf(
+  calendar: string,
+  people: string,
+  mail: ReturnType<typeof mailApi>,
+): GuideTest<GoogleCheck, GoogleProblem> {
   return {
     button: "Sign in at Google",
     checks: {
       calendars: { text: "I can read your calendars" },
       jessCalendar: { text: `I can write to the ${JESS_CALENDAR} calendar` },
       travel: { text: "I can add travel time", note: "In your main calendar, marked busy" },
+      mail: {
+        text: "I can read your mail and write drafts",
+        note: "I wrote a draft and removed it",
+      },
+      drafts: { text: "I can write drafts" },
+      labels: { text: "I can use my labels in your mail" },
+      sending: { text: "I can send mail", note: "I ask first, unless you allow someone by name" },
+      organizing: { text: "I can label and archive", note: "I ask first, until you say I needn't" },
       contacts: { text: "I can read your contacts", note: "Read only" },
     },
     problems: {
@@ -140,6 +204,11 @@ function testOf(calendar: string, people: string): GuideTest<GoogleCheck, Google
       contacts_off: {
         text: "Contacts are off in your Google app",
         note: off("People API", people),
+        step: 3,
+      },
+      mail_off: {
+        text: "Mail is off in your Google app",
+        note: off(mail.text, mail.href),
         step: 3,
       },
       ...LEFT_OUT,
@@ -163,8 +232,24 @@ function testOf(calendar: string, people: string): GuideTest<GoogleCheck, Google
   };
 }
 
-export function googleGuide(kind: GoogleKind, { address, project }: GooglePlace): GoogleGuide {
-  const calendar = calendarApi(project);
+/** The APIs to switch on: Gmail's only with mail. */
+function switchOnStep(place: GooglePlace, people: string): GoogleGuide["steps"][number] {
+  const calendar = calendarApi(place.project);
+  return {
+    title: place.mail ? "Turn on calendars, mail and contacts" : "Turn on calendars and contacts",
+    line: [
+      "Turn on ",
+      calendar,
+      ...(place.mail ? [", ", mailApi(place.project)] : []),
+      " and ",
+      { text: "People API", href: people },
+      ", which is your contacts. New Google apps start with everything off.",
+    ],
+  };
+}
+
+export function googleGuide(kind: GoogleKind, place: GooglePlace): GoogleGuide {
+  const { address, project } = place;
   const people = switchOn("people.googleapis.com", project);
   return {
     id: `google-${kind}`,
@@ -176,23 +261,12 @@ export function googleGuide(kind: GoogleKind, { address, project }: GooglePlace)
         line: ["Google shows the secret only once."],
         fields: FIELDS,
       },
-      {
-        title: "Turn on calendars and contacts",
-        line: [
-          "Turn on ",
-          calendar,
-          " and ",
-          { text: "People API", href: people },
-          ", which is your contacts. New Google apps start with everything off.",
-        ],
-      },
+      switchOnStep(place, people),
       {
         title: "Sign in",
-        line: [
-          "Leave every box ticked. I ask for calendars and contacts only. Mail can wait until you want it.",
-        ],
+        line: ["Leave every box ticked. I ask Google only for what is on here."],
       },
     ],
-    test: testOf(calendar.href, people),
+    test: testOf(calendarApi(project).href, people, mailApi(project)),
   };
 }

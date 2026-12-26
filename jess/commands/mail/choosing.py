@@ -9,10 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.connections.commands import AddConnection
 from jess.commands.connections.views import mail_choice, read_row
 from jess.commands.layer import Actor, Command, Done, execute
-from jess.commands.mail.polling import wait_for_mail
+from jess.commands.mail.opening import wait_for_mail
+from jess.commands.onboarding.progress import MarkState, mark
 from jess.db.connection_models import Connection
 from jess.db.mail_models import Mailbox
 from shared.sign_in_contract import MailChoice
+
+# The card that asks an account connected before mail was there (web/src/routes/setup/steps.ts)
+MAIL_CARD = "feature:mail"
 
 
 class ChooseMail(Command[None]):
@@ -36,6 +40,8 @@ class ChooseMail(Command[None]):
             await session.execute(update(Connection).where(Connection.id == connection.id).values(**values))
         if not self.choice.on:
             await session.execute(delete(Mailbox).where(Mailbox.connection_id == connection.id))
+        # You have seen the choice, whatever it is: the card has nothing left to ask
+        await mark(session, MAIL_CARD, MarkState.MET, replace=False)
         return Done(f"{_said(self.choice)} for {connection.name}", None, space_id=connection.space_id)
 
     @classmethod

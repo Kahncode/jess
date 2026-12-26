@@ -17,6 +17,7 @@ from jess.commands import CommandError
 from jess.commands.accounts.new_home import ask_new_home
 from jess.commands.connections.reading import read_account, save_account
 from jess.commands.connections.views import read_connection
+from jess.commands.mail.opening import wait_for_mail
 from jess.commands.mail.setup import try_mail
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SignInFailedError
@@ -53,6 +54,7 @@ async def signed_in(request: Request) -> RedirectResponse:
     try:
         # Apart from the sign-in, which holds whatever this finds
         async with database.transaction(user_id=account.user) as session:
+            await wait_for_mail(session, connection_id)
             await read_account(session, client, connection_id, account)
             # The Jess calendar's account may be back, or this one may hold a new one
             await ask_new_home(session)

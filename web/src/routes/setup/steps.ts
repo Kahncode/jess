@@ -79,13 +79,13 @@ export const SETUP_STEPS: SetupStep[] = [
   {
     id: "calendar",
     order: 50,
-    title: "Calendar",
+    title: "Calendars and mail",
     done: doneWhen(connectionsQuery, (connections) => connections.some(isConnected)),
     skip: { note: "Without a calendar I plan from your tasks alone." },
     screen: CalendarStep,
     news: {
-      title: "Connect your calendars?",
-      line: "I plan around what is already there. About 5 minutes.",
+      title: "Connect your calendars and mail?",
+      line: "I plan around what is already there. About 5 minutes. Mail can be left out.",
     },
   },
   {
@@ -152,5 +152,15 @@ export const SETUP_STEPS: SetupStep[] = [
   },
 ];
 
-// None in this release
-export const FEATURES: Feature[] = [];
+export const FEATURES: Feature[] = [
+  {
+    // Marked as met once you choose what Jess may do in a mailbox (jess/commands/mail/choosing.py)
+    id: "mail",
+    title: "Connect your mail too?",
+    line: "It is in the Google account you connected. You choose what I may do with it.",
+    step: "calendar",
+    when: doneWhen(connectionsQuery, (connections) =>
+      connections.some((each) => isConnected(each) && !each.mail.choice.on),
+    ),
+  },
+];
