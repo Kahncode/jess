@@ -8,10 +8,13 @@ from uuid import UUID
 
 import httpx2
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
+from jess.chat.changed import read_approvals
 from jess.commands import Actor, execute, undo
 from jess.commands.decisions.answering import AnswerDecision, DismissDecision
+from jess.commands.decisions.beside import EffectBeside
+from jess.commands.decisions.inbox import read_inbox_beside
 from jess.commands.decisions.templates import ApproveAnswer, ConfirmAnswer
 from jess.commands.decisions.views import InvalidAnswerError, database_now
 from jess.commands.effects import deciding
@@ -21,6 +24,7 @@ from jess.commands.effects.requesting import DeclinedError
 from jess.commands.effects.trust import SetTrustRule
 from jess.commands.effects.uncertain import settle
 from jess.commands.undo import ChangedSinceError
+from jess.db.chat_models import Chat
 from jess.db.database import Database
 from jess.jobs import Work
 from shared.effect_contract import Level
@@ -69,6 +73,7 @@ async def test_a_yes_waits_ten_seconds_then_is_carried_out_once(desk: EffectDesk
 
     done = await desk.answer(card)
 
+    assert done.value.held_s == 10
     (row,) = await desk.effects()
     assert (row.state, (row.not_before - row.created_at).total_seconds()) == ("waiting", 10)
     async with desk.work.transaction() as session:
@@ -120,6 +125,26 @@ async def test_a_target_changed_since_the_yes_is_left_alone_and_a_new_card_says_
         yes = AnswerDecision(decision_id=new["id"], version=new["version"], answer=ApproveAnswer(approved=True))
         await execute(session, yes, actor=Actor.YOU)
     assert ((await desk.carry_out()).state, desk.things.moves) == ("done", ["Thursday"])
+
+
+async def test_the_chat_that_asked_shows_the_new_card_and_the_message_it_comes_from(desk: EffectDesk) -> None:
+    async with desk.run("chat") as held:
+        card = (await desk.want(held, desk.move(guests=(MARTA,)))).card
+    assert card is not None
+    await desk.answer(card)
+    desk.things.edit("Friday")
+    await desk.carry_out()
+
+    async with desk.work.transaction() as session:
+        chat_id = (await session.execute(select(Chat.id))).scalar_one()
+        (again,) = [each for each in await read_approvals(session, chat_id) if each.state == "open"]
+        inbox = await read_inbox_beside(session)
+        (shown,) = [*inbox.today, *inbox.this_week, *inbox.no_rush]
+
+    assert again.id == shown.id != card.id
+    assert isinstance(shown.beside, EffectBeside)
+    assert shown.beside.asked is not None
+    assert (shown.beside.asked.chat_id, shown.beside.asked.text) == (chat_id, "Move it")
 
 
 async def test_a_yes_too_old_is_asked_again(desk: EffectDesk) -> None:

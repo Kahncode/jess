@@ -1,5 +1,7 @@
 """The adapter of each provider: the only module that imports one."""
 
+from datetime import date
+
 from jess.providers.calendars import CalendarProvider
 from jess.providers.contacts import ContactsProvider
 from jess.providers.google.calendars import GoogleCalendars
@@ -41,3 +43,10 @@ def event_page(provider: Provider, link: str, address: str) -> str:
     match provider:
         case Provider.GOOGLE:
             return page_for(link, address)
+
+
+def day_page(provider: Provider, day: date, address: str) -> str:
+    """The provider's page of a day of the calendar, for the same account."""
+    match provider:
+        case Provider.GOOGLE:
+            return page_for(f"https://calendar.google.com/calendar/r/day/{day.year}/{day.month}/{day.day}", address)

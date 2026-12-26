@@ -3505,6 +3505,11 @@ export interface components {
          */
         Answered: {
             card: components["schemas"]["DecisionView"];
+            /**
+             * Held S
+             * @default 0
+             */
+            held_s: number;
             /** Summary */
             summary: string;
         };
@@ -3553,6 +3558,26 @@ export interface components {
             warning?: string | null;
             /** Yes Label */
             yes_label: string;
+        };
+        /**
+         * AskedIn
+         * @description What you wrote that an approval comes from, and in which chat.
+         */
+        AskedIn: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
         };
         /** AskedMode */
         AskedMode: {
@@ -3642,7 +3667,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["UncertainBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -3653,7 +3678,7 @@ export interface components {
             late: boolean;
             /** Needed By */
             needed_by: components["schemas"]["NextTo"][];
-            why: components["schemas"]["Why"] | null;
+            why: components["schemas"]["jess__solver__types__Why"] | null;
         };
         /**
          * BlockView
@@ -4860,6 +4885,18 @@ export interface components {
          */
         DoneKind: "finite" | "ongoing";
         /**
+         * EffectBeside
+         * @description What an approval comes from; None: no message of yours, such as a routine's.
+         */
+        EffectBeside: {
+            asked: components["schemas"]["AskedIn"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "effect";
+        };
+        /**
          * EffectEntry
          * @description What Jess did outside, and why it was allowed (features §9).
          */
@@ -4934,6 +4971,7 @@ export interface components {
             undo: components["schemas"]["UndoState"];
             /** Undoes */
             undoes: string | null;
+            why?: components["schemas"]["jess__commands__activity_why__Why"] | null;
         };
         /**
          * EventChanges
@@ -6998,7 +7036,7 @@ export interface components {
             /** Title */
             title: string;
             was?: components["schemas"]["When"] | null;
-            why: components["schemas"]["Why"];
+            why: components["schemas"]["jess__solver__types__Why"];
         };
         /**
          * PlannedTime
@@ -8281,6 +8319,25 @@ export interface components {
             source: "typed";
         };
         /**
+         * UncertainBeside
+         * @description An effect Jess can't tell the end of: when it began, what it was, and where to look.
+         */
+        UncertainBeside: {
+            /** Approved */
+            approved: boolean;
+            /** Facts */
+            facts: components["schemas"]["Fact"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "uncertain";
+            /** Page */
+            page: string | null;
+            /** Started At */
+            started_at: string | null;
+        };
+        /**
          * Unclear
          * @description A question about it, each option a full answer.
          */
@@ -8526,12 +8583,6 @@ export interface components {
              */
             starts_at: string;
         };
-        /**
-         * Why
-         * @description Why a block has its place in the plan.
-         * @enum {string}
-         */
-        Why: "pinned" | "overdue" | "due" | "carried_over" | "objective" | "needed_first" | "priority";
         /**
          * WhyAsk
          * @enum {string}
@@ -8994,6 +9045,28 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Why */
+        jess__commands__activity_why__Why: {
+            /** At */
+            at?: string | null;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "message" | "rule" | "approval" | "capture" | "routine" | "itself";
+            /** Chat Id */
+            chat_id?: string | null;
+            /** Does */
+            does?: string | null;
+            /** Recipient */
+            recipient?: string | null;
+            /** Routine */
+            routine?: string | null;
+            /** Rule Id */
+            rule_id?: string | null;
+            /** Space */
+            space?: string | null;
+        };
         /**
          * Kind
          * @enum {string}
@@ -9033,6 +9106,12 @@ export interface components {
          * @enum {string}
          */
         jess__providers__calendars__Role: "owner" | "writer" | "reader" | "free_busy";
+        /**
+         * Why
+         * @description Why a block has its place in the plan.
+         * @enum {string}
+         */
+        jess__solver__types__Why: "pinned" | "overdue" | "due" | "carried_over" | "objective" | "needed_first" | "priority";
         /** PasskeyAnswer */
         shared__approval_contract__PasskeyAnswer: {
             /** Credential */

@@ -51,6 +51,10 @@ class DecisionKind(ABC):
         """The line the answer shows, with Undo, in place of its command's summary; None: that summary."""
         return None
 
+    async def held(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> int:  # noqa: ARG002
+        """For how many seconds what the answer does waits, while Undo takes it back; 0: it is done at once."""
+        return 0
+
     async def carry_out(
         self,
         session: AsyncSession,  # noqa: ARG002

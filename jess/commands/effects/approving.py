@@ -16,6 +16,7 @@ from uuid import UUID
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.beside import AskedIn, EffectBeside
 from jess.commands.decisions.effects import ActionRef, close
 from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, register_kind
 from jess.commands.decisions.raising import Card, raise_card
@@ -28,6 +29,7 @@ from jess.commands.effects.trust import allow
 from jess.commands.keys import KeyInAnswerError, find_keys
 from jess.commands.layer import Command, CommandError, Done, Executed
 from jess.commands.secrets.client import SecretsClient
+from jess.db.chat_models import Chat, Message
 from jess.db.effect_models import ApprovalGrant, Decline
 from jess.db.models import Decision, Space
 from jess.db.user import require_user
@@ -94,7 +96,7 @@ class ApproveEffect(Command[UUID]):
         said = wanted.effect.title()
         if self.dont_ask_again and tick_of(self) is not None:
             await allow(session, wanted.effect, declared)
-            said += ". I won't ask again for this"
+            said += ". Next time I'll just tell you"
         return Done(said, effect_id, space_id=declared.space_id)
 
     @classmethod
@@ -132,7 +134,8 @@ class DeclineEffect(Command[None]):
             "created_at": card.expires_at if expired else func.clock_timestamp(),
         }
         await session.execute(insert(Decline).values(**values))
-        return Done(f"Declined: {wanted.effect.title()}", None, space_id=wanted.declared.space_id)
+        said = f"Declined: {wanted.effect.title()}. I won't ask again unless you bring it up"
+        return Done(said, None, space_id=wanted.declared.space_id)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -188,6 +191,33 @@ class EffectKind(ApprovalKind):
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         declined = isinstance(answer, ApproveAnswer) and not answer.approved and answer.reason is None
         return DeclineEffect(decision_id=card.id) if declined else None
+
+    async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:  # noqa: ARG002
+        """A no with a reason runs no command: its chat takes it from there."""
+        revises = isinstance(answer, ApproveAnswer) and answer.reason is not None
+        return f"Not as it was: {card.payload.title}. I'm changing it, and will ask again" if revises else None
+
+    async def held(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> int:
+        if not (isinstance(answer, ApproveAnswer) and answer.approved):
+            return 0
+        reaches = (await asked_of(session, card.id)).wanted().declared.reaches_others
+        return int(HOLD.total_seconds()) if reaches else 0
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> EffectBeside:
+        """Your last message its run answers: the reason it asks at all."""
+        asked = await asked_of(session, card.id)
+        if asked.run_id is None or asked.chat_id is None:
+            return EffectBeside(asked=None)
+        query = (
+            select(Message.text, Message.created_at, Chat.title)
+            .join(Chat, Chat.id == Message.chat_id)
+            .where(Message.run_id == asked.run_id, Message.author == "you")
+            .order_by(Message.id.desc())
+            .limit(1)
+        )
+        if (row := (await session.execute(query)).first()) is None:
+            return EffectBeside(asked=None)
+        return EffectBeside(asked=AskedIn(chat_id=asked.chat_id, title=row.title, text=row.text, at=row.created_at))
 
     async def carry_out(
         self,

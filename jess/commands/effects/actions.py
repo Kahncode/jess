@@ -14,6 +14,7 @@ from typing import Any, ClassVar, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, model_validator
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.templates import Fact, PlainText
 from jess.commands.layer import CommandError
@@ -139,6 +140,14 @@ class Effect(BaseModel, ABC):
     @abstractmethod
     def title(self) -> str:
         """What it does, in a few words: "Move Dentist to Thursday 10:00". Under 200 characters."""
+
+    def unsure(self) -> str:
+        """The title of the card when nobody can tell whether it was made. Under 120 characters."""
+        return f"I can't tell if this happened: {self.title()}"[:120]
+
+    async def page(self, session: AsyncSession) -> str | None:  # noqa: ARG002
+        """Where you see for yourself whether it was made: its page at the service. None: there is none."""
+        return None
 
     @abstractmethod
     def facts(self, target: TargetState | None) -> list[Fact]:

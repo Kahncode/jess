@@ -170,6 +170,7 @@ class EffectDesk:
                     shared = {"user_id": await require_user(session)}
                     chat_id = uuid7()
                     await session.execute(insert(Chat).values(id=chat_id, title="Move it", **shared))
+                    await session.execute(update(Run).where(Run.id == held.id).values(chat_id=chat_id))
                     message = {"id": uuid7(), "chat_id": chat_id, "author": "you", "text": "Move it"}
                     await session.execute(insert(Message).values(run_id=held.id, **message, **shared))
             yield held
