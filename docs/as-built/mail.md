@@ -16,7 +16,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 - **Turned on later:** the next sign-in asks for what is missing alone, and Google adds it to the rest (`include_granted_scopes`). Google adds all that was ever granted to the project, not only the last sign-in's, so `secrets` keeps what each connection was ever granted, and asks for all that is on, without adding, as soon as some of it is off. A sign-in that still comes back with more, as after an account was removed and connected again, isn't kept (`more_than_on`), and the next one asks for all that is on.
 - **Asked and granted:** a connection's `missing` lists what is on and wasn't granted. A permission of the mail left out never breaks the connection: the calendars work without it.
 - **Turned off,** mail is no longer read at once, whatever the sign-in still allows: turning it off waits for a read under way, so nothing is kept after it. What was found stays; turned on again, the mailbox starts as a new one.
-
+- **Any choice, on or off,** marks the feature `feature:mail` of the [onboarding](backend.md#onboarding) as met, unless it has a mark already, so the Inbox card that suggests mail isn't raised after it.
 - **The setup's test** (`POST /api/connections/{id}/test`) reads the mailbox, writes a draft and removes it, and finds or makes the labels. The one after each sign-in writes no draft. Both wait for a read under way before they write anything of the account, as each writes the same rows.
 
 ## What the broker lets out
