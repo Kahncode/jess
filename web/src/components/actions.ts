@@ -80,6 +80,7 @@ export const ACTION_ICONS = {
   download: "download",
   install: "install",
   add: "plus", // Add, New
+  record: "mic",
   talk: "chat", // Talk, Ask
   forward: "right", // Give it to, Prepare, Continue
   self: "user", // I'll do it

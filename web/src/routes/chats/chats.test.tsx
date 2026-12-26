@@ -41,7 +41,7 @@ const press = (name: string | RegExp) => {
 };
 /** The button of the chat's own field: the Jess bar has one too. */
 const sendOrStop = (field: HTMLElement) =>
-  within(field.closest("form") ?? field).getByRole("button");
+  within(field.closest("form") ?? field).getByRole("button", { name: /^(Send|Stop)$/ });
 const runStream = () => {
   const stream = FakeEventSource.opened.findLast(({ url }) => url.startsWith("/api/runs/"));
   if (!stream) throw new Error("No reply is followed");

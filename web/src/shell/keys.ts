@@ -5,6 +5,7 @@
 
 /** The mockup's defaults (setup-keys.js); Settings, Keys and formats, changes them. */
 export const DEFAULT_KEYS = {
+  add: "q",
   next: "j",
   previous: "k",
   undo: "z",

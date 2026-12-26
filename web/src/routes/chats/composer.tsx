@@ -7,9 +7,11 @@ import { type SubmitEvent, useRef, useState } from "react";
 import { api, ApiError, send } from "@/api/client";
 import { JessBar } from "@/components/field";
 import { Icon } from "@/components/icon";
+import { usePhone } from "@/lib/phone";
 import { useAssistant } from "@/lib/theme";
 import { choicesQuery, modelsQuery } from "@/routes/models/data";
 import { modelWords } from "@/routes/models/words";
+import { AddButton, MicButton } from "@/shell/adding/mic";
 import { useFormat } from "@/shell/format";
 import { useSay } from "@/shell/undo-context";
 import { type Chat, chatQuery, costOf, type Message, sortOut, usualModel } from "./data";
@@ -125,6 +127,8 @@ export interface ComposerProps {
 export function Composer({ chat, label, draft, onDraft, onSend, bare }: ComposerProps) {
   const format = useFormat();
   const say = useSay();
+  // In the place of the Jess bar, which has the + elsewhere
+  const phone = usePhone();
   const sentAt = useRef(0);
   const queryClient = useQueryClient();
   const replying = chat?.replying ?? null;
@@ -156,16 +160,24 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare }: Composer
         sortOut(chat).waiting.map((message) => (
           <Waiting key={message.id} chatId={chat.id} message={message} />
         ))}
-      <form onSubmit={submit}>
-        <JessBar
-          label={label}
-          value={draft}
-          onChange={(event) => {
-            onDraft(event.target.value);
-          }}
-          onStop={onStop}
-        />
-      </form>
+      <div className="add-beside">
+        <form onSubmit={submit}>
+          <JessBar
+            mic={
+              bare ? undefined : (
+                <MicButton inField chat={() => ({ chatId: chat?.id ?? null, itemIds: [] })} />
+              )
+            }
+            label={label}
+            value={draft}
+            onChange={(event) => {
+              onDraft(event.target.value);
+            }}
+            onStop={onStop}
+          />
+        </form>
+        {phone && !bare && <AddButton />}
+      </div>
       {chat && !bare && (
         <div className="under small muted">
           <ModelPicker chat={chat} />

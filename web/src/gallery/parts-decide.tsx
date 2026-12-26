@@ -7,6 +7,7 @@ import { DecisionCard } from "@/components/decision";
 import { Fact } from "@/components/fact";
 import { FailureCard } from "@/components/failure";
 import { Field, JessBar, SecretField, SecretInput } from "@/components/field";
+import { Icon } from "@/components/icon";
 import { GuideResults, SetupGuide } from "@/components/guide";
 import { Markdown } from "@/components/markdown";
 import { Outside } from "@/components/surfaces";
@@ -57,6 +58,13 @@ export function Buttons() {
   );
 }
 
+/** As the shell's MicButton draws it (src/shell/adding/mic.tsx). */
+const Mic = () => (
+  <button type="button" className="mic" aria-label="Record" title="Record">
+    <Icon name="mic" />
+  </button>
+);
+
 /** Fields, plain and secret. */
 export function Fields() {
   return (
@@ -71,6 +79,7 @@ export function Fields() {
           />
           <JessBar label="Ask Jess" onSubmit={ignore} />
           <JessBar label="Reply" onStop={ignore} />
+          <JessBar label="Ask, or say it" mic={<Mic />} onSubmit={ignore} />
         </div>
       </Part>
       <Part name="Secret field: the value never comes back">

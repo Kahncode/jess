@@ -18,12 +18,13 @@ const pause = (ms: number) =>
 
 /**
  * Send a write: `send` gets the headers it carries, and runs again with the same ones while the network fails. Rejects
- * only when the server still can't be reached.
+ * only when the server still can't be reached. `key`: one kept from before, when it may have been sent already.
  */
 export async function withKey<T extends { response: Response; error?: unknown } | Response>(
   send: (headers: WriteHeaders) => Promise<T>,
+  key: string = crypto.randomUUID(),
 ): Promise<T> {
-  const headers = { [CSRF_HEADER]: "1", [IDEMPOTENCY_HEADER]: crypto.randomUUID() };
+  const headers = { [CSRF_HEADER]: "1", [IDEMPOTENCY_HEADER]: key };
   for (let tried = 0; ; tried++) {
     try {
       const answer = await send(headers);
