@@ -1,8 +1,8 @@
 """
 After a healthy update, delete what is no longer needed.
 
-The current and previous images and host tools and the last 3 snapshots stay; the rest goes, failed releases included. Only images of Jess's two
-repositories, its own and the brain's, are ever listed, so no other image is touched.
+The current and previous images and host tools and the last 3 snapshots stay; the rest goes, failed releases included.
+Only images of Jess's two repositories, its own and the brain's, are ever listed, so no other image is touched.
 """
 
 from collections.abc import Callable, Sequence

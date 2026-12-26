@@ -1,8 +1,9 @@
 """
 What the `brain` container may ask of `jess`, and nothing else (tech §6.2, D137): its model's name, and its calls.
 
-`secrets` sends them with the key, and the ledger records them. It is its own app on its own port (`brain.relay_port`),
-served beside the API on the `brain` network's address alone. Every request needs the token Jess and `brain` share. A request holds the text of your pages: its body is never logged.
+`secrets` sends them with the key, and the ledger records them. It is its own app on its own port
+(`brain.relay_port`), served beside the API on the `brain` network's address alone. Every request needs the token Jess
+and `brain` share. A request holds the text of your pages: its body is never logged.
 
 - `GET /model`: the model, None for a search by words alone, and whether a call would be made now.
 - `POST /v1/embeddings`: OpenAI's own form, which GBrain speaks. Refused at a limit: the search goes on by words.

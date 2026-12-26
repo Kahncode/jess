@@ -19,7 +19,11 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 def token_digest(path: Path | None, *, of: str) -> bytes | None:
-    """The token's SHA-256, or None when no token is configured: then every request is refused. `of`: whose, for the log."""
+    """
+    The token's SHA-256, or None when no token is configured: then every request is refused.
+
+    `of`: whose it is, for the log.
+    """
     try:
         token = path.read_text(encoding="utf-8").strip() if path else ""
     except OSError as error:
