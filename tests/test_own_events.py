@@ -2,112 +2,29 @@
 
 import uuid
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
-from sqlalchemy import select
 
-from jess.commands import Actor, execute
-from jess.commands.decisions.answering import AnswerDecision
-from jess.commands.decisions.templates import ApproveAnswer
 from jess.commands.effects.doing import make_approved
-from jess.commands.runs.leases import HeldRun, finish
-from jess.commands.runs.registry import Outcome, RunResult
-from jess.db.calendar_models import CalendarEventRow
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
 from jess.db.effect_models import EffectRow
 from jess.jobs import Work
 from jess.settings import JessSettings
-from jess.tools.executor import Answered, call_tool
-from tests.agent_run import Trigger
-from tests.calendar_copy import NOW
-from tests.calendar_desk import Desk, calendar_desk
+from jess.tools.executor import call_tool
+from tests.calendar_desk import calendar_desk
 from tests.effect_desk import EffectDesk, Things
-from tests.fake_calendar import ME, SAM, event
+from tests.fake_calendar import ME, SAM
+from tests.own_events_desk import Yours, january
 
 ANNA = "anna@example.org"
 GUESTS: dict[str, Any] = {"attendees": [{"email": ME}, {"email": SAM}]}
-SERIES = {"recurringEventId": "dentist", "iCalUID": "dentist@google.com"}
 BY_SAM: dict[str, Any] = {"organizer": {"email": SAM}, "creator": {"email": SAM}}
-
-
-def january(day: int, hour: int) -> str:
-    return datetime(2027, 1, day, hour, tzinfo=UTC).isoformat()
-
-
-@dataclass
-class Yours:
-    desk: Desk
-    effects: EffectDesk
-
-    @property
-    def sent(self) -> list[httpx2.Request]:
-        return self.desk.google.writes
-
-    def at_google(self, name: str = "dentist") -> dict[str, Any]:
-        return self.desk.google.events.kept(ME)[name]
-
-    def starts(self, name: str = "dentist") -> str:
-        return datetime.fromisoformat(self.at_google(name)["start"]["dateTime"]).isoformat()
-
-    def put(self, name: str = "dentist", day: int = 4, **more: Any) -> None:  # noqa: ANN401
-        """From 14:00 to 15:00, UTC."""
-        self.desk.google.events.put(ME, event(name, january(day, 14), january(day, 15), **more))
-
-    async def series(self) -> None:
-        """Every Monday, from the 4th."""
-        self.put(recurrence=["RRULE:FREQ=WEEKLY"])
-        self.put("dentist_1", 4, **SERIES)
-        self.put("dentist_2", 11, **SERIES)
-
-    async def id_of(self, name: str = "dentist") -> str:
-        """In Jess, after a sync."""
-        await self.desk.copy.sync(NOW)
-        async with self.effects.work.transaction() as session:
-            query = select(CalendarEventRow.id).where(CalendarEventRow.external_id == name)
-            return str((await session.execute(query)).scalar_one())
-
-    async def call(self, tool: str, given: dict[str, Any], trigger: Trigger = "chat") -> Answered:
-        async with self.turn(trigger) as held:
-            return await call_tool(held, tool, given)
-
-    @asynccontextmanager
-    async def turn(self, trigger: Trigger = "chat") -> AsyncIterator[HeldRun]:
-        """A run of its own, finished after: a chat's answers a message you wrote now."""
-        async with self.effects.run(trigger) as held:
-            yield held
-            await finish(held, Outcome(result=RunResult.SILENT, output="Done"))
-
-    async def move(
-        self, name: str = "dentist", to: str | None = None, trigger: Trigger = "chat", *, part: str | None = None
-    ) -> Answered:
-        """To 16:00 on the same day, unless told otherwise."""
-        given = {"event_id": await self.id_of(name), "starts_at": to or january(4, 16)}
-        return await self.call("event_move", given | {"part": part}, trigger)
-
-    async def yes(self) -> None:
-        """To the only open card."""
-        (card,) = await self.effects.open_cards()
-        said = AnswerDecision(decision_id=card["id"], version=card["version"], answer=ApproveAnswer(approved=True))
-        async with self.effects.work.transaction() as session:
-            await execute(session, said, actor=Actor.YOU)
-
-    async def facts(self) -> list[tuple[str, str]]:
-        """Of the only open card."""
-        (card,) = await self.effects.open_cards()
-        return [(each["label"], each["value"]) for each in card["payload"]["facts"]]
-
-    async def undo_last(self) -> None:
-        *_, noted = await self.desk.rows(CalendarWrite)
-        undone = await self.desk.undo(noted.change_set_id)
-        assert undone.status_code == 200, undone.text
 
 
 @pytest.fixture
