@@ -35,6 +35,8 @@ class TripRow(BaseModel):
     at: AwareDatetime
     origin: str | None = None
     destination: str | None = None
+    origin_place_id: UUID | None = None
+    destination_place_id: UUID | None = None
     made_from: str
     mode: TravelMode | None = None
     reason: ModeReason | None = None

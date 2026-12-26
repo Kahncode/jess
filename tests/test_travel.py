@@ -15,9 +15,9 @@ from uuid import UUID
 
 import pytest
 
-from jess.commands.places.lookup import Home
+from jess.commands.places.memory import KEPT, PlaceMemory
 from jess.commands.travel.choosing import Choice, ModeReason, choose_mode
-from jess.commands.travel.memory import KEPT, RouteMemory
+from jess.commands.travel.memory import RouteMemory
 from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.times import Travel, TravelTime, Trip, Unknown, WhyUnknown, travel_time
 from jess.db.database import Database
@@ -44,13 +44,13 @@ class Traveller:
     database: Database
     user: UUID
     memory: RouteMemory = field(default_factory=RouteMemory)
-    home: Home = field(default_factory=Home)
+    places: PlaceMemory = field(default_factory=PlaceMemory)
     now: datetime = NOW
 
     @asynccontextmanager
     async def _travel(self) -> AsyncIterator[Travel]:
         async with self.database.transaction(user_id=self.user) as session:
-            yield Travel(session, self.jess.secrets, self.memory, self.home, self.now)
+            yield Travel(session, self.jess.secrets, self.memory, self.places, self.now)
 
     async def time(self, trip: Trip, mode: TravelMode) -> TravelTime | Unknown:
         async with self._travel() as travel:

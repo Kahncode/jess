@@ -82,7 +82,10 @@ class FoundTrip:
     def from_before(self) -> Stop | None:
         """The place it goes straight on from. None: home."""
         before = self.between.before if self.way is Way.THERE else None
-        return before if before is not None and before.address == self.row.origin else None
+        if before is None:
+            return None
+        ends = (before.place.address, before.place.place_id), (self.row.origin, self.row.origin_place_id)
+        return before if ends[0] == ends[1] else None
 
 
 async def find_trip(session: AsyncSession, trip_id: UUID, now: datetime) -> FoundTrip:

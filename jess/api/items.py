@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field
 
 from jess.api.dependencies import Session
 from jess.api.written import Written
@@ -21,11 +21,11 @@ from jess.commands.items.log import EntryKind, EntryText, EventView, write_to_lo
 from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.structure import ChangeParent, MoveToSpace
 from jess.commands.items.waiting import SetAside, SetWaiting, What, Who
-from jess.commands.places.commands import NO_CONTROLS, Address, NewPlace, PlaceName, SetPlace, SourceRef
-from jess.commands.places.lookup import find_place, locate_home
+from jess.commands.places.commands import Address, NewPlace, PlaceName, SetPlace, SourceRef
+from jess.commands.places.lookup import place_now
 from jess.commands.places.views import PlaceSource
+from jess.commands.series import clock
 from jess.commands.settings import read_settings
-from jess.providers.contacts import ADDRESS_LENGTH
 
 router = APIRouter(prefix="/items", tags=["items"])
 REFUSED: dict[int | str, dict[str, Any]] = {
@@ -97,9 +97,8 @@ class GooglePlace(BaseModel):
 
     source: Literal[PlaceSource.GOOGLE]
     ref: SourceRef
-    name: PlaceName
-    # Empty for a town: its name says it all. Kept when Google Maps can't give the whole one
-    address: Annotated[str, StringConstraints(max_length=ADDRESS_LENGTH, pattern=NO_CONTROLS)]
+    # What you typed to find it: Google's own name and address are never stored (D103)
+    typed: Address
     lookup: UUID
 
 
@@ -214,7 +213,6 @@ async def set_place(request: Request, session: Session, item_id: UUID, body: Cho
 
 
 async def _new_place(request: Request, session: Session, chosen: ChosenPlace) -> NewPlace:
-    client, home = request.app.state.secrets, request.app.state.home
     match chosen:
         case TypedPlace():
             return NewPlace(source=chosen.source, address=chosen.address)
@@ -224,16 +222,12 @@ async def _new_place(request: Request, session: Session, chosen: ChosenPlace) ->
             address = (await read_settings(session)).home_place
             if address is None:
                 raise NoHomeError
-            position = await locate_home(session, client, home, address)
-            place = NewPlace(source=chosen.source, address=address)
+            return NewPlace(source=chosen.source, address=address)
         case GooglePlace():
-            found = await find_place(session, client, chosen.ref, chosen.lookup)
-            address = found.address if found else chosen.address.strip() or chosen.name
-            position = found.position if found else None
-            place = NewPlace(source=chosen.source, address=address, name=chosen.name, source_ref=chosen.ref)
-    if position is None:
-        return place
-    return place.model_copy(update={"latitude": position.latitude, "longitude": position.longitude})
+            state = request.app.state
+            # Ends the lookup at Google, and has the name and address at hand for the page
+            await place_now(session, state.secrets, state.places, chosen.ref, clock.now(), chosen.lookup)
+            return NewPlace(source=chosen.source, address=chosen.typed, source_ref=chosen.ref)
 
 
 @router.post("/{item_id}/log", responses=REFUSED)

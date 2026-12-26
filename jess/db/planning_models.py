@@ -136,6 +136,9 @@ class TravelBlock(Base):
     # The addresses, which may be someone else's words. None: home, or nothing to go from
     origin: Mapped[str | None] = mapped_column(Text)
     destination: Mapped[str | None] = mapped_column(Text)
+    # For a place from Google Maps, whose words above are yours: its row of `places`, which may be gone since
+    origin_place_id: Mapped[UUID | None] = mapped_column(Uuid)
+    destination_place_id: Mapped[UUID | None] = mapped_column(Uuid)
     # A digest of all it was worked out from: once that is another, it is worked out again
     made_from: Mapped[str] = mapped_column(Text)
     mode: Mapped[str | None] = mapped_column(Text)

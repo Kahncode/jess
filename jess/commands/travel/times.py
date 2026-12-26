@@ -6,8 +6,8 @@ from enum import StrEnum
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.places.lookup import Home
 from jess.commands.places.maps_key import routes_with_key
+from jess.commands.places.memory import PlaceMemory
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.travel.memory import RouteMemory
 from jess.commands.travel.rules import TravelMode, TravelRules, read_travel_rules
@@ -29,7 +29,7 @@ class WhyUnknown(StrEnum):
     NO_HOME = "no_home"
     # Google Maps doesn't know home's address, or didn't answer
     HOME_NOT_FOUND = "home_not_found"
-    # Google Maps finds no such place
+    # Google Maps finds no such place, or no longer knows its ID
     PLACE_NOT_FOUND = "place_not_found"
     # There is no way to go by this mode
     NO_ROUTE = "no_route"
@@ -81,12 +81,12 @@ class Trip:
 
 @dataclass(frozen=True)
 class Travel:
-    """What a question about travel needs. Whoever asks holds `memory` and `home` from one to the next."""
+    """What a question about travel needs. Whoever asks holds `memory` and `places` from one to the next."""
 
     session: AsyncSession
     client: SecretsClient
     memory: RouteMemory
-    home: Home
+    places: PlaceMemory
     now: datetime
 
 

@@ -5,7 +5,7 @@ A source that can't be read never stops the others, nor an address typed by hand
 """
 
 import asyncio
-import uuid
+from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.connections.broker import contacts_through
 from jess.commands.connections.views import vault_name
 from jess.commands.places.maps_key import places_with_key
+from jess.commands.places.memory import PlaceMemory
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SecretNotFoundError, SecretsUnavailableError, VaultCannotOpenError
 from jess.commands.settings import read_settings
@@ -93,28 +94,8 @@ async def _contacts_of(client: SecretsClient, user: UUID, connection: str, typed
         return None
 
 
-class Home:
-    """Where home is, for this process: looked up once for each address, and stored only when you pick home."""
-
-    def __init__(self) -> None:
-        self._known: dict[str, Position | None] = {}
-
-    async def position(self, places: PlacesProvider, address: str) -> Position | None:
-        """None when Google Maps doesn't know it, or doesn't answer: it is asked again next time then."""
-        if address in self._known:
-            return self._known[address]
-        lookup = uuid.uuid4()
-        try:
-            first = next(iter(await places.suggest(address, lookup)), None)
-            position = await places.locate(first.external_id, lookup) if first else None
-        except ProviderError:
-            return None
-        self._known = {address: position}
-        return position
-
-
-async def suggest_places(
-    session: AsyncSession, client: SecretsClient, home: Home, typed: str, lookup: UUID
+async def suggest_places(  # noqa: PLR0913, PLR0917 - whom to ask, and what
+    session: AsyncSession, client: SecretsClient, memory: PlaceMemory, typed: str, lookup: UUID, now: datetime
 ) -> PlacesFound:
     """`lookup`: the same for all that is typed until a place is chosen, then a new one."""
     places = await places_with_key(session, client)
@@ -123,7 +104,7 @@ async def suggest_places(
     if not typed:
         return PlacesFound(state=MapsState.WORKED)
     settings = await read_settings(session)
-    near = await home.position(places, settings.home_place) if settings.home_place else None
+    near = await _home(memory, places, settings.home_place, now) if settings.home_place else None
     try:
         found = await places.suggest(typed, lookup, near=near, language=settings.locale)
     except NotSignedInError:
@@ -141,17 +122,34 @@ def _suggested(found: Suggestion) -> SuggestedPlace:
     )
 
 
-async def find_place(session: AsyncSession, client: SecretsClient, ref: str, lookup: UUID) -> FoundPlace | None:
-    """The whole address and the position of a suggestion you picked. None when Google Maps can't say."""
+async def place_now(  # noqa: PLR0913, PLR0917 - whom to ask, and what
+    session: AsyncSession,
+    client: SecretsClient,
+    memory: PlaceMemory,
+    ref: str,
+    now: datetime,
+    lookup: UUID | None = None,
+) -> FoundPlace | None:
+    """What Google Maps calls a place of its own, and its address: to show, never to store. None when it can't say."""
     places = await places_with_key(session, client)
     if places is None:
         return None
     try:
-        return await places.find(ref, lookup, language=(await read_settings(session)).locale)
+        return await memory.shown(places, ref, (await read_settings(session)).locale, now, lookup)
     except ProviderError:
         return None
 
 
-async def locate_home(session: AsyncSession, client: SecretsClient, home: Home, address: str) -> Position | None:
+async def locate_home(
+    session: AsyncSession, client: SecretsClient, memory: PlaceMemory, address: str, now: datetime
+) -> Position | None:
+    """None when Google Maps doesn't know it, or doesn't answer."""
     places = await places_with_key(session, client)
-    return await home.position(places, address) if places else None
+    return await _home(memory, places, address, now) if places else None
+
+
+async def _home(memory: PlaceMemory, places: PlacesProvider, address: str, now: datetime) -> Position | None:
+    try:
+        return await memory.at_address(places, address, now)
+    except ProviderError:
+        return None

@@ -52,6 +52,8 @@ export function trip(
     at: ends,
     origin: null,
     destination: null,
+    origin_place_id: null,
+    destination_place_id: null,
     mode: "bike",
     reason: null,
     instead_of: null,
