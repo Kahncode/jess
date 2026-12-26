@@ -70,7 +70,7 @@ function NoSearchModel() {
   const job = choices?.roles.find(({ role }) => role === "embeddings");
   if (!job || job.own) return null;
   return (
-    <div className="card">
+    <div className="card mt-6">
       <p>
         These hold the exact words you typed. With a search model, I also find files that say it
         another way.
@@ -92,7 +92,7 @@ function NoSearchModel() {
 function Answered({ answer }: { answer: Answer }) {
   const format = useFormat();
   return (
-    <div className="sec read">
+    <div className="sec read gap-3">
       {answer.answer === null ? (
         <p>None of your files has it.</p>
       ) : (
@@ -119,8 +119,10 @@ export function SearchPane({ search, onOpen }: { search: Search; onOpen: Open })
       <section>
         {refused && <Warning>{notAnswered(refused)}</Warning>}
         {failed && !files && <Warning>I couldn&apos;t search the files. Try again.</Warning>}
-        {files && <Files files={found} search={search} onOpen={onOpen} />}
-        <p className="small muted">Press Enter to ask me instead.</p>
+        <div className="sec">
+          {files && <Files files={found} search={search} onOpen={onOpen} />}
+          <p className="small muted">Press Enter to ask me instead.</p>
+        </div>
         {files && <NoSearchModel />}
       </section>
     );

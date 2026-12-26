@@ -46,6 +46,7 @@ function Top({ search, onNew }: { search: Search; onNew: () => void }) {
           }}
         />
       </form>
+      <span className="grow" />
       <Button action="add" onClick={onNew}>
         New page
       </Button>

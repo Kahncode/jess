@@ -56,7 +56,7 @@ export function NewPage({
             setPage({ ...page, name: event.target.value });
           }}
         />
-        <div className="grid justify-items-start gap-1">
+        <div className="grid gap-1">
           <span className="label">Kind</span>
           <Segmented
             label="Kind"

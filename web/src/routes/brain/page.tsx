@@ -34,7 +34,11 @@ function Linked({ page, onOpen }: { page: Page; onOpen: Open }) {
       <span className="label">Linked</span>
       {page.kind === "core" && (
         <Link className="list-row" to="/settings/$page" params={{ page: "how-to-work-with-me" }}>
-          <span>How to work with me</span>
+          <span>
+            How to work with me
+            <br />
+            <span className="small muted">Always in mind</span>
+          </span>
         </Link>
       )}
       {[...there].map(([path, name]) => (
@@ -99,7 +103,9 @@ function Fullness({ text, cap }: { text: string; cap: number }) {
       >
         <i style={{ width: `${String(percent)}%` }} />
       </div>
-      <span className="small muted">{words}. Half a page is the most it can hold.</span>
+      <span className="small muted">
+        {words}. Half a page is the most it can hold. When it is full, I merge and drop what is old.
+      </span>
     </div>
   );
 }

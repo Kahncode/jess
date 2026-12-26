@@ -10,9 +10,6 @@
   min-width: 240px;
   max-width: 640px;
 }
-.screen-top:has(> .brain-search) > .btn {
-  margin-left: auto;
-}
 .brain .pane > [hidden] {
   display: none;
 }
@@ -58,8 +55,12 @@
 .brain .list-row {
   overflow-wrap: anywhere;
 }
-.brain .beside {
+.brain .page.beside {
   gap: 16px;
+}
+/* A heading of the text sits right on what it opens: no gap of the text between them */
+.brain .p-doc :is(h3, h4) {
+  margin-bottom: -12px;
 }
 .brain .linked {
   margin: 0 -10px;
@@ -69,8 +70,20 @@
 }
 
 @media (max-width: 760px) {
+  .screen:has(> .panes.brain) {
+    --control: var(--control-touch);
+  }
+  .screen:has(> .panes.brain) h1 {
+    font: 600 var(--text-title-phone) var(--font-heading);
+  }
+  .panes.brain .seg button {
+    height: 36px;
+  }
   .brain-search {
     flex: 1 0 100%;
+  }
+  .screen-top > .brain-search + .grow {
+    display: none;
   }
   /* The field stays while you search: the rest of the screen is what it finds */
   .panes.brain[data-open="search"] > .pane-list {
