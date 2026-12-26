@@ -38,6 +38,7 @@ READS = dict.fromkeys(
         "items_read",
         "items_search",
         "labels_list",
+        "people_find",
         "plan_read",
         "rules_read",
         "settings_read",
@@ -49,9 +50,10 @@ ITEMS = {
     "items_bring_back": {"items.bring_back"},
     "items_change": {"items.change"},
     "items_complete": {"items.complete"},
-    "items_create": {"items.create", "items.note_area", "objectives.add"},
+    "items_create": {"items.create", "items.note_area", "items.set_people", "objectives.add"},
     "items_drop": {"items.drop"},
     "items_set_aside": {"items.set_aside"},
+    "items_set_people": {"items.set_people"},
     "items_split": {"items.split"},
     "items_wait": {"items.wait"},
     "items_write_notes": {"items.save_body"},
@@ -79,13 +81,15 @@ PLAN = {
     "plan_next_week": {"plan.next_week"},
     "plan_replan": {"decisions.raise", "plan.close_cards", "plan.write"},
 }
+# When a person can be reached, asked with a card: only what you say in a chat proposes it
+PERSON_HOURS = {"people_propose_hours": {"decisions.raise_approval"}}
 
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS
 UNWATCHED: Tools = SUB_RUN | ASKS | WAY_OUT
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN,
+    "chat": UNWATCHED | PLAN | PERSON_HOURS,
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,
