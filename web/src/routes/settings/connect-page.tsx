@@ -56,7 +56,7 @@ function BlockedPage({ connection, onBack }: { connection: Connection; onBack: (
   const about = `${useForSpace(connection.space_id)} ${state}`.trim();
   return (
     <PageFrame title={accountName(connection.kind)} about={about} onBack={onBack}>
-      <Blocked clientId={connection.client_id} refused={refused} />
+      <Blocked connection={connection} refused={refused} />
       <div>
         <Button
           action="connect"

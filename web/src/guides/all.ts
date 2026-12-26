@@ -7,13 +7,17 @@ import { heartbeatGuide } from "@/guides/heartbeat";
 import { mapsGuide } from "@/guides/maps";
 import { OPENROUTER_GUIDE } from "@/guides/openrouter";
 
-const GOOGLE = { address: "https://jess.example.ts.net/oauth/google/callback", project: null };
+const GOOGLE = {
+  address: "https://jess.example.ts.net/oauth/google/callback",
+  project: null,
+  mail: true,
+};
 
 export const GUIDES: readonly Guide[] = [
   ...BUCKET_GUIDES,
   heartbeatGuide(60),
   googleGuide("personal", GOOGLE),
-  googleGuide("work", { ...GOOGLE, project: "123456789012" }),
+  googleGuide("work", { ...GOOGLE, project: "123456789012", mail: false }),
   mapsGuide(null),
   OPENROUTER_GUIDE,
 ];

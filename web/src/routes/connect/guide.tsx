@@ -1,5 +1,5 @@
 // The guide to connect a Google account (setup-0-google.js), in Settings and in the onboarding: whose account it is, the
-// four things to do at Google, then the sign-in there. Coming back to it shows what is saved already.
+// four things to do at Google with what I may do in the mail, then the sign-in there. Coming back to it shows what is saved already.
 
 import { type ReactNode, useState } from "react";
 
@@ -18,10 +18,14 @@ import {
   spaceFor,
 } from "@/routes/connect/data";
 import { KindChoice } from "@/routes/connect/kind-choice";
+import type { MailChoice } from "@/routes/connect/mail-data";
+import { MailSection } from "@/routes/connect/mail-section";
 import { useConnect } from "@/routes/connect/use-connect";
 import { inSentence } from "@/routes/settings/device-names";
 import { useFormat } from "@/shell/format";
 
+// Suggested for a new account: reading and drafts. Sending and archiving are each turned on by you (D141)
+const AT_FIRST: MailChoice = { on: true, send: false, organize: false };
 const CALLBACK = "/oauth/google/callback";
 
 export interface ConnectGuideProps {
@@ -167,15 +171,17 @@ export function ConnectGuide(props: ConnectGuideProps) {
   const chosen = useChosen(props);
   const { kind, space } = chosen;
   const codes = useCodes(props, kind);
+  const [mail, setMail] = useState(connection?.mail.choice ?? AT_FIRST);
   const { busy, refused, connect } = useConnect(from, onAdded);
   const fixed = connection !== null && (isConnected(connection) || connection.granted.length > 0);
   const guide = googleGuide(kind, {
     address: `${location.origin}${CALLBACK}`,
     project: projectOf(codes.clientId),
+    mail: mail.on,
   });
   const signIn = (typed: { clientId: string; clientSecret: string }, clear: () => void) => {
     if (!space) return;
-    void connect(connection, { kind, space, codes: codes.saved ? null : typed }, () => {
+    void connect(connection, { kind, space, codes: codes.saved ? null : typed, mail }, () => {
       clear();
       codes.keep();
     });
@@ -196,6 +202,7 @@ export function ConnectGuide(props: ConnectGuideProps) {
         stopped={stoppedBy(props, refused, guide)}
         values={{ clientId: codes.clientId }}
         saved={savedFields(codes)}
+        after={{ 3: <MailSection choice={mail} onChange={setMail} /> }}
         onTyped={(field, value) => {
           if (field === "clientId") codes.setClientId(value);
         }}

@@ -120,6 +120,7 @@ it("leads a fresh Jess from the setup code through each step to Today", async ()
           "first-plan",
           "trust",
           "backups",
+          "feature:mail",
         ],
       },
     ],

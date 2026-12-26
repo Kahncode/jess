@@ -7,12 +7,12 @@ What stops it is the mailbox's own problem: the calendars of the account may sti
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.syncing import INTERVAL, LONGEST_ASKED, LONGEST_WAIT
 from jess.commands.mail.finding import find_new, keep
-from jess.commands.mail.opening import open_mail
+from jess.commands.mail.opening import hold_mail, open_mail
 from jess.commands.mail.setup import save_mailbox, set_up_rest
 from jess.commands.secrets.client import SecretsClient
 from jess.db.connection_models import Connection
@@ -24,7 +24,6 @@ from jess.settings import get_settings
 from shared.sign_in_contract import Permission
 
 _JOB = "mail.read"
-_LOCK = "hashtextextended('mail:' || :id, 0)"
 
 
 @job(name=_JOB)
@@ -55,15 +54,9 @@ async def queue_due_mail(session: AsyncSession, now: datetime) -> list[UUID]:
     return due
 
 
-async def wait_for_mail(session: AsyncSession, connection_id: UUID) -> None:
-    """Hold the mailbox's reads until the transaction ends."""
-    await session.execute(text(f"SELECT pg_advisory_xact_lock({_LOCK})"), {"id": str(connection_id)})
-
-
 async def poll_mailbox(session: AsyncSession, client: SecretsClient, connection_id: UUID, now: datetime) -> None:
     """Read the mailbox, unless mail was turned off or the account removed meanwhile. One read of each at a time."""
-    query = text(f"SELECT pg_try_advisory_xact_lock({_LOCK})")
-    if not (await session.execute(query, {"id": str(connection_id)})).scalar_one():
+    if not await hold_mail(session, connection_id):
         return
     if not (await session.execute(select(Connection.mail).where(Connection.id == connection_id))).scalar_one_or_none():
         return

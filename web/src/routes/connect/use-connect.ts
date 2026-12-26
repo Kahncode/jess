@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, send } from "@/api/client";
+import { api, send, type Schemas } from "@/api/client";
 import type { GoogleKind } from "@/guides/google";
 import { leaveFor } from "@/lib/leaving";
 import { saveValue } from "@/lib/secure-field";
@@ -22,6 +22,7 @@ export interface Wanted {
   space: SpaceChoice;
   /** What was typed; null when the codes saved already stay. */
   codes: { clientId: string; clientSecret: string } | null;
+  mail: Schemas["MailChoice"];
 }
 
 async function idOf(space: SpaceChoice): Promise<string> {
@@ -98,6 +99,14 @@ export function useConnect(from: string | null, onAdded: (id: string) => void = 
         // Read even when it is refused: the space may have been made before that
         const id = await accountFor(connection, wanted).finally(read);
         if (!connection) onAdded(id);
+        // Said even when nothing changes: Jess then knows you chose
+        await send((init) =>
+          api.PUT("/api/connections/{connection_id}/mail", {
+            ...at(id),
+            body: wanted.mail,
+            ...init,
+          }),
+        );
         if (wanted.codes) {
           await saveCodes(id, wanted.codes);
           onSaved();
