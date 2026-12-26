@@ -121,6 +121,8 @@ class HeldRun:
     # Its checks of such words take turns, and whether some couldn't be checked, so weren't read
     checking: asyncio.Lock = field(default_factory=asyncio.Lock)
     unchecked: bool = False
+    # The brain could not be searched or read
+    unsearched: bool = False
 
     def work(self, commands: frozenset[str] = frozenset()) -> Work:
         """Its transactions, for these commands alone: none unless they are named."""

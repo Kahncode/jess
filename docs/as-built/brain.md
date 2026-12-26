@@ -1,6 +1,6 @@
 # Brain
 
-Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migration 0059). Part of the [backend](backend.md); in the API only: there is no screen or tool for runs yet. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
+Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migrations 0059 and 0063). Part of the [backend](backend.md); in the API and in [runs](#in-runs): there is no screen yet. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
 
 ## A page
 
@@ -43,12 +43,33 @@ A client since October, waiting for a revised quote.
 | `brain.forget` | `POST /page/facts/forget` | the line deleted, and an entry of the page's history that says the same |
 | `brain.confirm` | `POST /page/facts/confirm` | a fact worked out or claimed becomes one you said |
 
-`GET /api/brain` gives the folders with their counts and pages, `GET /page?path=` a page with its text, its version, its facts typed and its links both ways, and `GET /page/history?path=` its latest 200 commits, a deleted page's too. A fact is named by its text; `404 fact_not_found` once it is gone. In the API you are the one who writes, so a fact is always `stated`; the commands take the confidence and the source from other callers.
+`GET /api/brain` gives the folders with their counts and pages, `GET /page?path=` a page with its text, its version, its facts typed and its links both ways, and `GET /page/history?path=` its latest 200 commits, a deleted page's too. A fact is named by its text; `404 fact_not_found` once it is gone. In the API you are the one who writes, so a fact is always `stated`; a run's is checked by the commands ([below](#in-runs)).
 
 - **What you write is said by you:** in a page you save, a fact line that is new or changed gets `(you said, <today>)`, whatever it said of itself. A line left as it was, moved or not, keeps its own, and its bytes that aren't UTF-8, which the API shows as `�`. In one Jess saves, a new line that doesn't say how it is known was worked out.
 - **Never overwritten blindly:** a save over a newer version, yours or Jess's, is refused with both texts (`409 page_changed`). The other commands apply to the page as it is now, so they keep what was written meanwhile; a file that changes on the disk while one writes is read again and the change applied again, three tries in all (`409 changed_meanwhile`).
 - **The core facts page** holds 3,000 characters at most, everything counted (`CORE_FACTS_CAP`). A write over it answers `422 too_long` with the `length` and the `cap`, and changes nothing. It needs no creating: the first fact or save writes it.
 - **No text of a fact in Activity or a commit's message:** a forgotten fact is nowhere in the page. Its old versions stay in git's history, which is how undo brings it back.
+
+## In runs
+
+What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py`; the rules are in the commands (`in_runs.py`), whatever a tool or a prompt says.
+
+| Tool | Given to | What it does |
+| --- | --- | --- |
+| `brain_search`, `brain_read` | every run | the pages that answer, each with a passage; a page whole, by its path or name |
+| `brain_remember` | all but sub-runs | a fact kept once on its page, made when there is none (`keeping.py`) |
+| `brain_link`, `brain_correct`, `brain_forget` | all but sub-runs | as the commands |
+
+- **How Jess knows a fact is set by code.** `stated` takes words of yours (`said`), which are looked for in your messages of the run's own chat; without them it is `inferred`. Words Jess wrote around your answer to a card, an option it wrote, a reply and another chat's messages don't count. Code finds your message; how the fact is reworded from it is the model's.
+- **After reading someone else's words**, a run adds `claimed` facts at once, with their source. What you typed there is `stated` only as whole sentences of yours, as you wrote them, since a part of one may say the opposite. Correcting, forgetting and any change of the core facts are refused (403 `needs_yes`): the tools raise a card instead (`proposals.fact`), which shows the whole text. Your yes makes it something you said, and is refused when the page changed since (`changed_since_asked`). One that would take the core facts over their cap raises no card: Jess gets the size, as for a write.
+- **A run never writes a page's text:** it starts an empty page and adds facts (403 `facts_only`), so each says how it is known.
+- **A fact is there already** when the page says the same but for its own name, capitals, quotes and the punctuation around words: "Marta prefers email" on Marta's page is "Prefers email". Any other sign counts: "€500" isn't "$500". Only a stronger word changes it.
+- **Where it comes from** is in `fact_sources`, by the hash of its text: the run and, for what you said, the message. It follows a page that is renamed. Nothing shows it.
+- **Whose words a page holds** (`loaded.py`): one with a claim is someone else's, whole, so it is checked, marked and taints the run ([outside words](outside-words.md)). So is one a tainted run named, and one that links to it. Confirming or deleting its claims clears the first; a name a tainted run gave stays someone else's.
+- **What was read** is in `run_sources` (kind `page`), for each page a search or a read gave, with the projects and people it is about: itself, and the pages it links to.
+- **The core facts** (`core.py`) are in the stable part of a chat's turn, a background agent's, the sorting's and the splitting's prompts, and in their sources. They never hold a claim, and a fact of another kind named "Core facts" is refused. A write over the cap gives Jess the size, and it shortens them with the same tools. When the file can't be read, the run goes on without them.
+- **When the brain can't be searched**, the tool says so and code ends the chat's reply with a line that says it too. Without GBrain, `way: files` tells the model that only words were looked for.
+- **Before a long chat is shortened**, its facts are kept by the same rules ([chat](chat.md)).
 
 ## Files, commits and undo together
 
@@ -61,13 +82,15 @@ A client since October, waiting for a revised quote.
 
 ## Search
 
-`search.py`: one function, `search_brain`, for the API and for runs. `GET /api/brain/search?q=&limit=` answers the pages, the best first, each once, with a passage and a score, which compares pages within one answer only. `python -m jess brain-search "words"` prints the same.
+`search.py`: one function, `search_brain`, for the API and for [runs](#in-runs). `GET /api/brain/search?q=&limit=` answers the pages, the best first, each once, with a passage and a score, which compares pages within one answer only. `python -m jess brain-search "words"` prints the same.
 
 - **`way` says how it searched:** `meaning`, `words` (no model for it, or its call was refused, as at the spending limit) or `files` (GBrain didn't answer within 8 seconds, or its index is being built: the words are looked for in the files).
 - **GBrain** ([the `brain` container](stack.md)) ranks the pages. Of its answer only the page, the passage and the score are read (`index.py`); the parts it writes for agents never are.
 - **The files have the last word.** A passage keeps only the lines that are in the page now, so nothing GBrain wrote inside one gets through, and a page that is gone or no longer says it is left out. A page that holds every word but isn't in GBrain's answer, as one it hasn't read yet, is added after its results.
-- **By words**, a page's name counts as its text, case and accents don't, and a rarer word counts more.
+- **By words**, a page's name counts as its text, case and accents don't, and a rarer word counts more. A page found by its name alone shows its first line that isn't a heading.
 
 Tests: `tests/test_brain_search.py`, on answers in the form GBrain gives, with its notices.
+
+Tests of runs: `tests/test_brain_of_runs.py` (what no run may write, the cards, the cap) and `tests/test_brain_in_chats.py` (recall in another chat, taint, sources, the stable part, shortening).
 
 Tests of the pages: `tests/test_brain_page.py` (the format), `tests/test_brain.py`, `tests/test_brain_files.py` (the files, taken back or refused), and every command's undo in `tests/test_commands.py`.

@@ -7,8 +7,8 @@ An agent's job outside a chat (tech §1.8): a routine's, or Jess's own work.
         return await in_background(held, task)
 
 When it asks you something it ends, so it holds no worker, and your answer starts a run of the same job, which goes on
-from there, with the same stable part: what the task says, then how to work with you. Its calls
-are never typed ones: at a limit, it stops (D99).
+from there, with the same stable part: what the task says, how to work with you, then the core
+facts. Its calls are never typed ones: at a limit, it stops (D99).
 """
 
 from collections.abc import Callable
@@ -23,12 +23,14 @@ from jess.agents.loop import AgentLoop, Waiting
 from jess.ai.client import ModelCalls
 from jess.ai.failures import ModelCallError
 from jess.commands.agreement.texts import how_to_work
+from jess.commands.brain.core import core_facts
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.views import item_space
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.tools.loaded import CORE_LOADED, Loaded, record_sources
 
 
 @dataclass(frozen=True)
@@ -72,4 +74,6 @@ async def _run[T: BaseModel](held: HeldRun, task: AgentTask[T], user_id: UUID) -
 async def _stable(held: HeldRun, told: str) -> str:
     async with held.record.transaction() as session:
         working = await how_to_work(session, await item_space(session, held.item_id))
-    return "\n\n".join(each for each in (told, working) if each)
+        if core := await core_facts(session):
+            await record_sources(session, held.id, Loaded(pages=CORE_LOADED))
+    return "\n\n".join(each for each in (told, working, core) if each)

@@ -27,6 +27,7 @@ from jess.commands.brain.named import follow
 from jess.commands.brain.outside import Recorded, look
 from jess.commands.brain.page import Page
 from jess.commands.brain.paths import CORE_FACTS, name_of
+from jess.commands.brain.provenance import move_sources
 from jess.commands.changes import RecordedChange
 from jess.commands.layer import ACTOR_SETTING, Actor, ChangeSetRow, CommandError, ReadAgainError, recording
 from jess.commands.settings import read_settings
@@ -167,7 +168,14 @@ async def _write_row(
         await session.execute(insert(BrainPage).values(values))
     else:
         await session.execute(update(BrainPage).where(BrainPage.id == there).values(path=path, version=version))
+    if moved_from is not None:
+        await move_sources(session, moved_from, path)
     await follow(session, there, path)
+
+
+def refuse_over_cap(path: str, page: Page) -> None:
+    if path == CORE_FACTS and len(page.text) > CORE_FACTS_CAP:
+        raise CoreFactsFullError(len(page.text))
 
 
 async def write_page(session: AsyncSession, path: str, was: bytes | None, now: Page | None, summary: str) -> None:
@@ -179,15 +187,10 @@ async def write_page(session: AsyncSession, path: str, was: bytes | None, now: P
     content = None if now is None else now.content()
     if content == was:
         return
-    if now is not None and path == CORE_FACTS:
-        _fits_core_facts(now)
+    if now is not None:
+        refuse_over_cap(path, now)
     await _write_row(session, path, version_of(content), None if now is None else id_of(now))
     await _change_files(session, {path: (was, content)}, summary)
-
-
-def _fits_core_facts(page: Page) -> None:
-    if len(page.text) > CORE_FACTS_CAP:
-        raise CoreFactsFullError(len(page.text))
 
 
 async def rename_page(session: AsyncSession, path: str, to: str, linking: Mapping[str, Page], summary: str) -> None:
@@ -201,8 +204,7 @@ async def rename_page(session: AsyncSession, path: str, to: str, linking: Mappin
     changes: dict[str, tuple[bytes | None, bytes | None]] = {path: (was[path], None)}
     changes[to] = (None, linking[path].content() if path in linking else was[path])
     for each, page in linking.items():
-        if each == CORE_FACTS:
-            _fits_core_facts(page)
+        refuse_over_cap(each, page)
         if each != path:
             changes[each] = (was[each], page.content())
             await _write_row(session, each, version_of(page.content()))

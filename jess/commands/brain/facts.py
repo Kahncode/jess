@@ -10,16 +10,20 @@ from typing import Annotated, Self
 from pydantic import AfterValidator, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.brain.in_runs import check_fact, refuse_unless_yours_to_change
 from jess.commands.brain.known import Confidence, Fact, Known, one_line
 from jess.commands.brain.page import Page
 from jess.commands.brain.pages import BrainCommand, PagePath, example_page, page_view, read_content
-from jess.commands.brain.paths import name_of
+from jess.commands.brain.paths import CORE_FACTS, name_of
+from jess.commands.brain.provenance import drop_source, note_source
 from jess.commands.brain.read import PageView
 from jess.commands.brain.recorded import today, write_page
 from jess.commands.layer import Actor, Done, NotFoundError, execute
 
 FactText = Annotated[str, Field(max_length=1000), AfterValidator(one_line), Field(min_length=1)]
-FactSource = Annotated[str, Field(max_length=300), AfterValidator(one_line), Field(min_length=1)]
+FactFrom = Annotated[str, Field(max_length=300), AfterValidator(one_line), Field(min_length=1)]
+# Words of a message, to find it by
+SaidWords = Annotated[str, Field(min_length=1, max_length=2000)]
 
 
 class FactNotFoundError(NotFoundError):
@@ -35,12 +39,17 @@ class _KnownFact(BrainCommand[PageView]):
     path: PagePath
     text: FactText
     confidence: Confidence
-    source: FactSource | None = None
+    source: FactFrom | None = None
+    # Your words it comes from. A run gives them, and they are looked for in its chat (`in_runs`)
+    said: SaidWords | None = None
 
     @model_validator(mode="after")
     def _names_its_source(self) -> Self:
         if self.confidence is Confidence.CLAIMED and self.source is None:
             msg = "A claim names its source"
+            raise ValueError(msg)
+        if self.confidence is Confidence.CLAIMED and self.path == CORE_FACTS:
+            msg = "The core facts are read in every run, so they hold nobody else's claims"
             raise ValueError(msg)
         if self.confidence is Confidence.STATED and self.source is not None:
             msg = "What the user said has no other source"
@@ -65,9 +74,14 @@ class RememberFact(_KnownFact):
     command = "brain.remember"
 
     async def apply(self, session: AsyncSession) -> Done[PageView]:
+        by = await check_fact(session, self.path, self.text, self.confidence, self.said)
         content = await read_content(session, self.path)
-        page = Page.read(content or b"").with_fact(await self.fact(session))
-        return await _write(session, self.path, content, page, "Remembered a fact about")
+        before = Page.read(content or b"")
+        page = before.with_fact(await self.fact(session))
+        done = await _write(session, self.path, content, page, "Remembered a fact about")
+        if page != before:
+            await note_source(session, self.path, self.text, by)
+        return done
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -83,14 +97,19 @@ class CorrectFact(_KnownFact):
     fact_text: FactText
 
     async def apply(self, session: AsyncSession) -> Done[PageView]:
+        await refuse_unless_yours_to_change(session)
+        by = await check_fact(session, self.path, self.text, self.confidence, self.said)
         content = await read_content(session, self.path)
         page = Page.read(content or b"").correcting(self.fact_text, await self.fact(session))
-        return await _write(session, self.path, content, page, "Corrected a fact about")
+        done = await _write(session, self.path, content, page, "Corrected a fact about")
+        await drop_source(session, self.path, self.fact_text)
+        await note_source(session, self.path, self.text, by)
+        return done
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         page = await example_page(session)
-        return cls(path=page.path, fact_text=page.facts[0].text, text="Opens at ten", confidence=Confidence.STATED)
+        return cls(path=page.path, fact_text=page.facts[0].text, text="Opens at ten", confidence=Confidence.INFERRED)
 
 
 class ForgetFact(BrainCommand[PageView]):
@@ -101,9 +120,12 @@ class ForgetFact(BrainCommand[PageView]):
     text: FactText
 
     async def apply(self, session: AsyncSession) -> Done[PageView]:
+        await refuse_unless_yours_to_change(session)
         content = await read_content(session, self.path)
         page = Page.read(content or b"").forgetting(self.text)
-        return await _write(session, self.path, content, page, "Forgot a fact about")
+        done = await _write(session, self.path, content, page, "Forgot a fact about")
+        await drop_source(session, self.path, self.text)
+        return done
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

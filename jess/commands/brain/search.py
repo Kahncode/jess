@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from jess.commands.brain.files import BrainFiles
 from jess.commands.brain.index import BrainIndex, IndexAnswer, IndexRow, IndexUnavailableError
+from jess.commands.brain.page import Page
 from jess.commands.brain.paths import SUFFIX
 from jess.commands.brain.read import PageName, named
 from jess.commands.brain.recorded import in_files
@@ -145,6 +146,11 @@ def _held(wanted: Iterable[str], text: str) -> set[str]:
 
 
 def _best_line(text: str, weights: Mapping[str, float]) -> str:
-    """The line that holds the most of the query; for a page found by its name alone, its first."""
-    lines = [_MARK.sub("", line.strip()) for line in text.splitlines() if any(map(str.isalnum, line))]
-    return max(lines, key=lambda line: sum(weights[word] for word in _held(weights, line)), default="")
+    """The line that holds the most of the query; for a page found by its name alone, its first that isn't a heading."""
+    page = Page.of(text)
+    lines = [line.strip() for line in page.lines[page.body :] if any(map(str.isalnum, line))]
+
+    def holds(line: str) -> tuple[float, bool]:
+        return sum(weights[word] for word in _held(weights, line)), not line.startswith("#")
+
+    return _MARK.sub("", max(lines, key=holds, default=""))

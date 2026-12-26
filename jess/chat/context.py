@@ -2,11 +2,12 @@
 What a chat's model reads (tech §4.5), in one order, so that the provider's cache holds.
 
 1. The stable part: the prompt, how to work with you, yours then that of the space of the chat's item, your soul file,
-   then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every turn: what you
-   save meanwhile is read from then on.
+   the core facts, then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every
+   turn: what you save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
-3. What was said, then what is true now: the time, the chat's items, your scheduling rules, the guide you are on. Each
-   is given again only once it changed, so nothing said before is rewritten.
+3. What was said, then what is true now: the time, the chat's items, your scheduling rules, the guide you are on, and the core
+   facts once they aren't those of the stable part. Each is given again only once it changed, so nothing said before is
+   rewritten.
 """
 
 import json
@@ -30,6 +31,7 @@ from jess.chat.pictures import with_pictures
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
 from jess.commands.agreement.texts import how_to_work
+from jess.commands.brain import core
 from jess.commands.decisions.views import item_space
 from jess.commands.items.read import read_item
 from jess.commands.scheduling.rules import list_rules
@@ -38,13 +40,13 @@ from jess.db.chat_models import Chat, Message
 from jess.jobs import Work
 from jess.outside.gate import Gate
 from jess.outside.markers import alike, cut
-from jess.tools.loaded import loaded_in, record_sources
+from jess.tools.loaded import CORE_LOADED, Loaded, loaded_in, record_sources
 
 # The budget of what is true now: the first items of the chat, each cut at this many characters
 _MOST_ITEMS, _ITEM_LENGTH = 5, 12_000
 
 
-async def stable_part(session: AsyncSession, chat: Chat, data: Path | None) -> str:
+async def stable_part(session: AsyncSession, chat: Chat, data: Path | None, core_facts: str | None) -> str:
     if chat.stable is not None:
         return chat.stable
     stable = prompt("chat", await assistant_name(session, data))
@@ -53,6 +55,8 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None) -> s
         stable += f"\n\n{working}"
     if soul := (await read_soul(session)).body.strip():
         stable += f"\n\n# How the user wants you to talk\n\n{soul}"
+    if core_facts:
+        stable += f"\n\n{core_facts}"
     await touch(session, chat.id, stable=stable)
     return stable
 
@@ -79,6 +83,25 @@ async def said_so_far(session: AsyncSession, chat: Chat, *, sees: bool) -> list[
     if not sees:
         return history
     return [*history[:refused], *await with_pictures(session, chat.id, history[refused:])]
+
+
+async def core_facts_now(session: AsyncSession, run_id: UUID) -> str | None:
+    """The core facts, a source of the run. None: they can't be read now."""
+    if facts := await core.core_facts(session):
+        await record_sources(session, run_id, Loaded(pages=CORE_LOADED))
+    return facts
+
+
+def core_facts_changed(stable: str, core_facts: str | None, history: Sequence[ModelMessage]) -> list[str]:
+    """Them, once the model's last word on them, in the stable part or since, is another."""
+    if core_facts is None:
+        return []
+    block = _block("core facts, which replace those above", core_facts or "None")
+    if (last := _last_like(history, block)) is not None:
+        return [] if last == block else [block]
+    # The last thing in it, whole: without its last fact, the page is still a part of what it was
+    same = stable.endswith(core_facts) if core_facts else core.HEADING not in stable
+    return [] if same else [block]
 
 
 async def true_now(
