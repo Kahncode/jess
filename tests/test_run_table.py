@@ -1,0 +1,201 @@
+"""
+The table of runs (tech §1.3, §1.4): what each kind of run that exists may use, run and send, checked against the code.
+
+It is written out on purpose. A new kind of run, tool, command of a tool or way out fails here until its row says it.
+"""
+
+import json
+import re
+from collections.abc import AsyncIterator, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import pytest
+from sqlalchemy.exc import IntegrityError
+
+from jess.commands import Actor, execute
+from jess.commands.agreement.working import SaveWorking
+from jess.commands.runs.leases import HeldRun, RunKind
+from jess.db.database import Database
+from jess.db.time_models import RUN_KINDS, TRIGGERS
+from jess.jobs import AGENTS, Work, job_app
+from jess.settings import JessSettings
+from jess.tools.grants import grants_for
+from jess.tools.registry import TOOLS
+from tests.capture_desk import Capturing, capture_desk
+from tests.conftest import write_headers
+from tests.fake_openrouter import Reply, calls
+from tests.sorting_desk import add, there
+from tests.sorting_model import found, thing
+
+# Each tool, with the commands it runs
+READS = dict.fromkeys(
+    (
+        "calendar_read",
+        "days_read",
+        "items_read",
+        "items_search",
+        "labels_list",
+        "plan_read",
+        "rules_read",
+        "settings_read",
+        "spaces_list",
+    ),
+    frozenset[str](),
+)
+ITEMS = {
+    "items_bring_back": {"items.bring_back"},
+    "items_change": {"items.change"},
+    "items_complete": {"items.complete"},
+    "items_create": {"items.create", "items.note_area", "objectives.add"},
+    "items_drop": {"items.drop"},
+    "items_set_aside": {"items.set_aside"},
+    "items_split": {"items.split"},
+    "items_wait": {"items.wait"},
+    "items_write_notes": {"items.save_body"},
+    "labels_add_to_item": {"labels.add_to_item"},
+    "labels_create": {"labels.create"},
+    "labels_remove_from_item": {"labels.remove_from_item"},
+    "labels_rename": {"labels.rename"},
+}
+ASKS = {
+    "ask_user": {"decisions.raise"},
+    "rules_propose_add": {"decisions.raise_approval"},
+    "rules_propose_change": {"decisions.raise_approval"},
+    "rules_propose_remove": {"decisions.raise_approval"},
+    "settings_propose": {"decisions.raise_approval"},
+}
+# The way out of Jess: what these do is decided by the trust rules (`effects.request`)
+WAY_OUT = dict.fromkeys(
+    ("event_cancel", "event_change", "event_create", "event_move"),
+    frozenset({"effects.request", "own_events.record", "own_events.record_told"}),
+)
+# Jess's own blocks, on its own calendar
+PLAN = {
+    "blocks_move": {"blocks.move"},
+    "blocks_unpin": {"blocks.unpin"},
+    "plan_next_week": {"plan.next_week"},
+    "plan_replan": {"decisions.raise", "plan.close_cards", "plan.write"},
+}
+
+type Tools = Mapping[str, set[str] | frozenset[str]]
+SUB_RUN: Tools = READS | ITEMS
+UNWATCHED: Tools = SUB_RUN | ASKS | WAY_OUT
+# An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
+AGENT_RUNS: dict[str, Tools | None] = {
+    "chat": UNWATCHED | PLAN,
+    "wake": UNWATCHED,
+    "test_fire": UNWATCHED,
+    "background": UNWATCHED,
+    "run": SUB_RUN,
+    "answer": None,
+}
+
+
+@dataclass(frozen=True)
+class ModelRun:
+    """One typed answer of a model: no tool, no way out, and the commands its code runs with the answer."""
+
+    commands: frozenset[str]
+    tainted: bool = False
+
+
+MODEL_RUNS = {
+    ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
+    # The reader (tech §1.3): private data beside someone else's words
+    ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
+    ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
+    ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
+}
+
+
+def _values(listed: str) -> set[str]:
+    return set(re.findall(r"'(\w+)'", listed))
+
+
+def test_each_kind_of_run_has_a_row() -> None:
+    assert _values(TRIGGERS) == AGENT_RUNS.keys()
+    # A script's run has no tools, which the database holds
+    assert _values(RUN_KINDS) == {"script", "model", "agent"} == set(RunKind)
+    jobs = {name for name, job in job_app.tasks.items() if job.queue == AGENTS and not name.startswith("tests.")}
+    assert jobs == {name for name, _ in MODEL_RUNS}
+
+
+@pytest.mark.parametrize("trigger", [name for name, tools in AGENT_RUNS.items() if tools is not None])
+def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -> None:
+    row = AGENT_RUNS[trigger]
+    assert row is not None
+    given = {name: TOOLS[name].commands for name in grants_for(RunKind.AGENT, trigger)}
+    assert given == row
+    assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & WAY_OUT.keys()
+
+
+@pytest.fixture
+async def desk(
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Capturing]:
+    async with capture_desk(settings, database, user_id, tmp_path, monkeypatch) as capturing:
+        yield capturing
+
+
+async def _start(desk: Capturing, job: str, words: str) -> None:
+    """Have the job run to its end, its command included."""
+    if job == "captures.sort_run":
+        await add(
+            desk, "Paint the fence", found(thing("Paint the fence")), source="shared" if words == "shared" else "typed"
+        )
+    elif job == "items.split_run":
+        item = await there(desk, "Paint the house", estimate_min=600)
+        desk.desk.outside.answers = [_steps()]
+        assert (await desk.api.post(f"/api/items/{item}/split", headers=write_headers())).is_success
+        await desk.work()
+    else:
+        strict = {"line": 1, "rule": {"kind": "gap", "minutes": 15}}
+        desk.desk.outside.answers = [calls("final_result", strict=[strict])]
+        async with desk.desk.database.transaction(user_id=desk.desk.user) as session:
+            command = SaveWorking(together="", judging="Always 15 minutes after a meeting.", base_revision_id=None)
+            await execute(session, command, actor=Actor.YOU)
+        await desk.work()
+
+
+def _steps() -> Reply:
+    titles = ("Buy the paint", "Paint the walls")
+    return calls("final_result", steps=[{"title": each, "estimate_min": 60, "after": []} for each in titles])
+
+
+@pytest.mark.parametrize(("job", "words"), MODEL_RUNS)
+async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
+    desk: Capturing, monkeypatch: pytest.MonkeyPatch, job: str, words: str
+) -> None:
+    asked, work = [], HeldRun.work
+
+    def noted(held: HeldRun, commands: frozenset[str] = frozenset()) -> Work:
+        asked.append(commands)
+        return work(held, commands)
+
+    monkeypatch.setattr(HeldRun, "work", noted)
+    await _start(desk, job, words)
+
+    row = MODEL_RUNS[job, words]
+    assert frozenset().union(*asked) == row.commands
+    runs = (await desk.run("SELECT kind, grants, tainted, result FROM runs WHERE kind <> 'script'")).all()
+    assert [tuple(each) for each in runs] == [("model", [], row.tainted, runs[0].result)]
+    assert runs[0].result != "failed"
+    for request in desk.desk.outside.calls:
+        assert _offered(request.content) == ["final_result"]
+
+
+def _offered(content: bytes) -> list[str]:
+    body: dict[str, Any] = json.loads(content)
+    return [each["function"]["name"] for each in body.get("tools", [])]
+
+
+async def test_a_scripts_run_is_given_no_tool(desk: Capturing) -> None:
+    with pytest.raises(IntegrityError, match="ck_runs_script"):
+        await desk.run(
+            "INSERT INTO runs (id, user_id, kind, trigger, routine, status, job_id, change_set_id, grants)"
+            " VALUES (uuidv7(), :user, 'script', 'test_fire', 'tests.script', 'running', 1, uuidv7(), '{items_read}')",
+            user=desk.desk.user,
+        )

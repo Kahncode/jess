@@ -1,6 +1,7 @@
 """The facts the checks read, and the `Host` that gathers them. Only `system.py` talks to Docker and the system."""
 
 import ipaddress
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -45,6 +46,7 @@ class Container:
     name: str
     environment: dict[str, str] = field(default_factory=dict)
     ports: tuple[PublishedPort, ...] = ()
+    mounts: tuple[Path, ...] = ()  # the host's files and folders mounted in it
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,10 @@ class Host(Protocol):
 
     def list_files(self, folder: Path) -> list[Path]:
         """The files of a folder, or an empty list if it doesn't exist."""
+        ...
+
+    def texts_with(self, path: Path, pattern: re.Pattern[bytes]) -> list[Path]:
+        """The text files of a folder and those in it, or the file itself, that hold the pattern."""
         ...
 
     def listeners(self) -> list[Listener]: ...

@@ -1,6 +1,6 @@
 """Jess's API with a Google account to connect: what you do in Settings and at Google, for the tests."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,45 +8,72 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
-from httpx2 import ASGITransport, AsyncClient, Response
+from httpx2 import ASGITransport, AsyncClient, Request, Response
 
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE
+from jess.chat.turns import Turns
 from jess.commands import Actor, execute
+from jess.commands.models.prices import read_prices
+from jess.commands.models.roles import PickModels
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
 from jess.settings import JessSettings
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
+from shared.models_contract import MODELS_HOST
 from shared.secrets_contract import VALUE_MEDIA_TYPE
 from shared.sign_in_contract import REDIRECT_PATH
 from tests.conftest import ADDRESS, signed_in_token, write_headers
 from tests.fake_google import CLIENT, FakeGoogle
-from tests.secrets_service import client_of, service
+from tests.fake_openrouter import KEY, LARGE, SMALL
+from tests.secrets_service import client_of, details, service
 
 VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_MEDIA_TYPE}
 
 
 @asynccontextmanager
 async def connected_jess(
-    settings: JessSettings, database: Database, user_id: UUID, folder: Path
+    settings: JessSettings,
+    database: Database,
+    user_id: UUID,
+    folder: Path,
+    models: Callable[[Request], Response] | None = None,
 ) -> AsyncIterator[ConnectedJess]:
-    """Jess's API, signed in, with the real `secrets` service and a fake Google beyond it. The vault is in `folder`."""
+    """
+    Jess's API, signed in, with the real `secrets` service and a fake Google beyond it. The vault is in `folder`.
+
+    `models`: a fake OpenRouter beside Google, whose key and models are then set up.
+    """
     async with database.transaction(user_id=user_id) as session:
         token = await signed_in_token(session)
         space = await execute(session, CreateSpace(name="Personal"), actor=Actor.YOU)
     google = FakeGoogle()
     app = create_app(settings)
     await app.state.secrets.close()
-    secrets = client_of(service(Vault.open(folder / "vault.db", new_key()), google), folder)
+    vault = Vault.open(folder / "vault.db", new_key())
+
+    def outside(request: Request) -> Response:
+        return models(request) if models is not None and request.url.host == MODELS_HOST else google(request)
+
+    secrets = client_of(service(vault, outside), folder)
     app.state.secrets = secrets
+    if models is not None:
+        vault.store(user=user_id, details=details(), value=KEY)
+        async with database.transaction(user_id=user_id) as session:
+            await record_secret_events(session, secrets)
+            await read_prices(session, secrets)
+            await execute(session, PickModels(main=LARGE, cheap=SMALL), actor=Actor.YOU)
+        app.state.turns = Turns(app.state.database, secrets)
     transport, cookies = ASGITransport(app), {SESSION_COOKIE: token}
     async with (
         AsyncClient(transport=transport, base_url=ADDRESS, cookies=cookies) as api,
         AsyncClient(transport=transport, base_url=ADDRESS) as returning,
     ):
-        yield ConnectedJess(api, returning, google, space.value.id, secrets)
+        yield ConnectedJess(api, returning, google, space.value.id, secrets, app.state.turns)
+    await app.state.turns.close()
     await app.state.secrets.close()
     await app.state.database.close()
 
@@ -59,6 +86,8 @@ class ConnectedJess:
     google: FakeGoogle
     space: UUID
     secrets: SecretsClient
+    # The chats' replies under way
+    turns: Turns
 
     async def write(self, path: str, body: dict[str, Any] | None = None) -> Response:
         return await self.api.post(path, headers=write_headers(), json=body or {})
