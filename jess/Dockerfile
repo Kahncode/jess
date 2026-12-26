@@ -13,7 +13,7 @@
 
 # The web app, built once and copied into the image as files: Node is not in the image. Built on the build machine's
 # platform, whatever the image's: the files are the same for every platform
-FROM --platform=$BUILDPLATFORM node:24-slim AS web
+FROM --platform=$BUILDPLATFORM node:26-slim AS web
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable pnpm
 WORKDIR /web
