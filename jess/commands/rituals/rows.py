@@ -132,14 +132,11 @@ async def write_ritual(session: AsyncSession, spec: RitualSpec, was: RitualView 
         await session.execute(insert(Ritual).values(id=ritual_id, user_id=user_id, **values))
     else:
         await session.execute(update(Ritual).where(Ritual.id == ritual_id).values(**values))
-    before = {each.id: each for each in was.parts} if was else {}
+    values_of_parts = await part_values(session, spec, was)
     kept = {each.id for each in spec.parts if each.id is not None}
-    if not kept <= before.keys():
-        raise PartNotFoundError
-    if gone := before.keys() - kept:
+    if was is not None and (gone := {each.id for each in was.parts} - kept):
         await session.execute(delete(RitualPart).where(RitualPart.id.in_(gone)))
-    for position, each in enumerate(spec.parts):
-        columns = await _part_values(session, each, before.get(each.id) if each.id else None)
+    for position, (each, columns) in enumerate(zip(spec.parts, values_of_parts, strict=True)):
         if each.id is None:
             ids = {"id": uuid.uuid7(), "user_id": user_id, "ritual_id": ritual_id}
             await session.execute(insert(RitualPart).values(**ids, position=position, **columns))
@@ -153,6 +150,14 @@ def _time_values(schedule: Schedule) -> dict[str, Any]:
     if isinstance(schedule, FollowsHours):
         return {"follows": schedule.follows.value, "at": None, "days": None, "monthly": False}
     return {"follows": None, "at": schedule.at, "days": list(schedule.days), "monthly": schedule.monthly}
+
+
+async def part_values(session: AsyncSession, spec: RitualSpec, was: RitualView | None) -> list[dict[str, Any]]:
+    """The columns of each part, in order. Refused when one couldn't run, or isn't of this ritual."""
+    before = {each.id: each for each in was.parts} if was else {}
+    if not {each.id for each in spec.parts if each.id is not None} <= before.keys():
+        raise PartNotFoundError
+    return [await _part_values(session, each, before.get(each.id) if each.id else None) for each in spec.parts]
 
 
 async def _part_values(session: AsyncSession, spec: RitualPartSpec, was: RitualPartView | None) -> dict[str, Any]:

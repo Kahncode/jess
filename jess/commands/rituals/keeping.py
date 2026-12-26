@@ -91,8 +91,10 @@ class KeepInRitual(BrainCommand[str]):
         summary = f'Kept "{shown.name}" on the page "{name_of(path)}"'
         await write_page(session, path, was, page, summary)
         page_id = (await session.execute(select(BrainPage.id).where(BrainPage.path == path))).scalar_one()
-        noted = update(RitualRunPart).where(RitualRunPart.id == shown.id)
-        await session.execute(noted.values(page_id=page_id, page_week=_monday(on)))
+        if page_id != shown.page_id:
+            # The week is that of the page: going on with it later doesn't make it another week's
+            noted = update(RitualRunPart).where(RitualRunPart.id == shown.id)
+            await session.execute(noted.values(page_id=page_id, page_week=_monday(on)))
         return Done(summary, path)
 
     async def _said(self, session: AsyncSession, on: date) -> str:

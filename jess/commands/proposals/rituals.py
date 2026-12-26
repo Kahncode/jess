@@ -15,7 +15,7 @@ from jess.commands.layer import Command, CommandError, Done
 from jess.commands.proposals.asking import ChangedSinceAskedError, propose
 from jess.commands.rituals.commands import AddRitual, ChangeRitual, example_ritual, settle_pages
 from jess.commands.rituals.kinds import PART_KINDS
-from jess.commands.rituals.rows import PartNotFoundError, get_ritual
+from jess.commands.rituals.rows import get_ritual, part_values
 from jess.commands.rituals.schedule import Follows, FollowsHours, Schedule
 from jess.commands.rituals.spec import OwnPart, PartSpec, RitualSpec, RitualView
 
@@ -155,8 +155,9 @@ async def propose_ritual(session: AsyncSession, wanted: RitualWanted) -> Decisio
     was = None if wanted.ritual_id is None else await get_ritual(session, wanted.ritual_id)
     if was is not None and was.spec == wanted.ritual:
         return None
-    if not {each.id for each in wanted.ritual.parts if each.id} <= {each.id for each in (was.parts if was else ())}:
-        raise PartNotFoundError
+    # What the yes would refuse is refused now, to whoever asks for it
+    await settle_pages(session, wanted.ritual)
+    await part_values(session, wanted.ritual, was)
     if len(_facts(was, wanted.ritual)) > _MOST:
         raise TooLongToShowError
     digest = hashlib.sha256(wanted.ritual.model_dump_json().encode()).hexdigest()[:32]

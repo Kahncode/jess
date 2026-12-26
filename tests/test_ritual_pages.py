@@ -145,6 +145,30 @@ async def test_each_week_has_a_page_of_its_own(desk: RitualDesk, data: Path, mon
     assert b"2026-12-25" not in kept[first]
 
 
+async def test_a_chat_that_goes_on_the_week_after_keeps_its_own_page(
+    desk: RitualDesk, data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def keep(chat_id: str, day: date) -> None:
+        on(monkeypatch, day)
+        desk.chats.outside.answers = [calls("ritual_keep", text=f"It is {day}", place="how it felt"), says("Kept")]
+        await desk.chats.talk("Keep it", chat_id)
+
+    async def new_chat() -> str:
+        opened = await desk.open(await desk.run(made))
+        await desk.chats.replied()
+        return opened["chat_id"]
+
+    made = await desk.add(own("Check-in", "Sum up the week", JOURNAL, "each_week"), answered=True)
+    chat_id = await new_chat()
+    await keep(chat_id, date(2026, 12, 25))
+    await keep(chat_id, date(2026, 12, 28))
+    await keep(await new_chat(), date(2027, 1, 1))
+
+    kept = files(data)
+    assert b"2026-12-28" in kept["journal/Journal 2026-W52.md"]
+    assert b"2027-01-01" in kept["journal/Journal 2026-W53.md"]
+
+
 @pytest.mark.parametrize(
     ("page", "status", "error"),
     [

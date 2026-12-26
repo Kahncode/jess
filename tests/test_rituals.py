@@ -181,6 +181,23 @@ async def test_in_a_chat_jess_asks_to_change_a_ritual_and_your_yes_does_it(desk:
     assert ([each["name"] for each in now["parts"]], now["schedule"]["at"]) == (["A greeting", "Bills"], "10:00:00")
 
 
+@pytest.mark.parametrize(
+    ("part", "error"),
+    [
+        ({"part": {"type": "built_in", "kind": "tests.unknown"}}, "unknown_part"),
+        (own("Check-in", "Ask me", "journal/None.md"), "page_not_found"),
+    ],
+)
+async def test_jess_is_told_of_a_ritual_that_couldnt_be_made_and_you_get_no_card(
+    desk: RitualDesk, part: dict[str, Any], error: str
+) -> None:
+    async with agent_run(desk.chats.work, desk.chats.models.secrets) as held:
+        asked = await call_tool(held, "rituals_propose", {"ritual_id": None, "ritual": ritual(part)})
+
+    assert (asked.status, asked.content["error"]) == ("refused", error)
+    assert await desk.rows("SELECT id FROM decisions") == []
+
+
 async def test_a_yes_to_a_ritual_that_changed_since_changes_nothing(desk: RitualDesk) -> None:
     made = await desk.add(built_in(GREETING))
     async with agent_run(desk.chats.work, desk.chats.models.secrets) as held:

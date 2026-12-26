@@ -27,7 +27,7 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 ## What a part may do
 
 - **Its tools** are a chat's, but for `rituals_propose`, and with `ritual_keep` ([the table of runs](runs.md#the-table-of-runs)). What it read from someone else changes nothing outside Jess, and reaches nobody, without a card.
-- **No run changes a ritual.** In a chat that isn't a part of one, `rituals_propose` asks with a card that shows all that changes, a part's words in full. Your yes makes it (`proposals.change_ritual`), only while the ritual is as it was when Jess asked. A change too long for a card is refused (`too_long_to_show`).
+- **No run changes a ritual.** In a chat that isn't a part of one, `rituals_propose` asks with a card that shows all that changes, a part's words in full. Your yes makes it (`proposals.change_ritual`), only while the ritual is as it was when Jess asked. A change too long for a card is refused (`too_long_to_show`), and so is one your yes couldn't make, such as an unknown kind or a page that isn't there: Jess is told, and no card is raised.
 
 ## On a page
 
@@ -35,7 +35,7 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 
 - **Marked parts:** `<!-- jess: how the week felt -->` and `<!-- /jess -->`, each on a line of its own, mark a part of a page for Jess (`jess/commands/brain/marks.py`). On a page with any, a run writes between those lines only, whatever its tool: anything else is refused (403 `outside_the_marks`) and the file stays as it was. Keeping replaces what the part held.
 - **On a page without marks,** a line is added to its history.
-- **From a template,** each time or each week (Monday to Sunday) gets a copy beside it, `Journal 2026-12-25.md` or `Journal 2026-W52.md`, made when the first thing is kept. A template needs a marked part (`no_place_marked`). The core facts page can't be one, nor be kept on.
+- **From a template,** each time or each week (Monday to Sunday) gets a copy beside it, `Journal 2026-12-25.md` or `Journal 2026-W52.md`, made when the first thing is kept. A run keeps the page it began: a chat you go on with the week after still writes on its own week's. A template needs a marked part (`no_place_marked`). The core facts page can't be one, nor be kept on.
 - **After reading someone else's words,** what is kept ends with "(claimed by what I read for this, …)", so that whoever reads the page is tainted.
 
 ## API
