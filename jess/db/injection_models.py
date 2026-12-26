@@ -13,7 +13,7 @@ class CheckedText(Base):
     """
     A text that was checked. One with no row waits to be, and no model reads it.
 
-    With a card, it seemed to give Jess orders: what you answered there says whether models may read it, so undoing your
+    With a card, it seemed to give Jess orders: what you answered, kept with it (`about`), says whether models may read it, so undoing your
     answer holds it back again.
     """
 

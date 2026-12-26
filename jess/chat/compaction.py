@@ -85,7 +85,7 @@ async def turns_said(session: AsyncSession, chat_id: UUID) -> list[tuple[UUID, l
 
 
 async def compact(  # noqa: PLR0913 - what is distilled, and by what
-    held: HeldRun, model: Model, chat: Chat, left_out: list[tuple[UUID, list[Any]]], name: str, gate: Gate
+    held: HeldRun, model: Model, chat: Chat, left_out: list[tuple[UUID, list[Any]]], *, name: str, gate: Gate
 ) -> None:
     """Distill these turns, save what they said, then leave them out. The stable part is made anew."""
     async with held.work().transaction() as session:

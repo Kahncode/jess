@@ -214,6 +214,8 @@ class InjectionBeside(_Beside):
     kind: Literal["injection"] = "injection"
     found_in: FoundIn
     passage: str
+    # Whether you let models read it; None: you didn't answer
+    read: bool | None = None
 
 
 type Beside = Annotated[

@@ -18,8 +18,6 @@ from jess.db.decision_models import Decision
 from jess.db.injection_models import CheckedText
 from jess.db.user import require_user
 
-READ = "read"
-
 
 class Verdict(IntEnum):
     """Whether models may read a text. The worst of a thing's texts holds for all of them."""
@@ -38,13 +36,13 @@ def digest_of(text: str) -> str:
 async def verdicts(session: AsyncSession, texts: Iterable[str]) -> dict[str, Verdict]:
     digests = {text: digest_of(text) for text in texts}
     query = (
-        select(CheckedText.digest, CheckedText.decision_id, Decision.answer)
+        select(CheckedText.digest, CheckedText.decision_id, Decision.about)
         .outerjoin(Decision, Decision.id == CheckedText.decision_id)
         .where(CheckedText.digest.in_(set(digests.values())))
     )
     known = {
-        digest: Verdict.CLEAR if card is None or (answer or {}).get("option") == READ else Verdict.HELD
-        for digest, card, answer in (await session.execute(query)).all()
+        digest: Verdict.CLEAR if card is None or (about or {}).get("read") is True else Verdict.HELD
+        for digest, card, about in (await session.execute(query)).all()
     }
     return {text: known.get(digest, Verdict.UNCHECKED) for text, digest in digests.items()}
 

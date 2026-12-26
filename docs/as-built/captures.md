@@ -40,7 +40,7 @@ Finishing or dropping its item closes the cards; opening or bringing it back rai
 
 ### From outside
 
-A picture, and anything shared or pasted, is read by a tainted run that may use the command `captures.propose` alone: it writes no item, whatever the material says, but for the kinds you allowed yourself. A picture goes to the model for `vision`. A new thing of a kind you allowed is added at once ([below](#adding-without-asking)). The others wait in `capture_things`, with one card for them all (`captures.proposals`). Your yes adds them, together or one by one, as items marked as from outside. Its words never go into an item of yours, whose mark can't change: the details of a match, or a note about something of yours, become a note of their own beside it, set aside and marked.
+A picture, and anything shared or pasted, is read by a tainted run that may use the command `captures.propose` alone: it writes no item, whatever the material says, but for the kinds you allowed yourself. A text is first [checked for orders to Jess](outside-words.md): one that seems to give some is held back with a card, and one that can't be checked waits. A picture goes to the model for `vision`. A new thing of a kind you allowed is added at once ([below](#adding-without-asking)). The others wait in `capture_things`, with one card for them all (`captures.proposals`). Your yes adds them, together or one by one, as items marked as from outside. Its words never go into an item of yours, whose mark can't change: the details of a match, or a note about something of yours, become a note of their own beside it, set aside and marked.
 
 ### Reviewing one
 
@@ -60,7 +60,7 @@ A picture, and anything shared or pasted, is read by a tainted run that may use 
 
 ### Splitting a big task
 
-`splitting.py` and `split_run.py`: the command `items.split` adds up to 20 steps under a task or project in one change set, so one Undo removes them all. They take its owner, due day, priority and mark as from outside; a step that comes after another is blocked by it. From the item's More menu (`POST /api/items/{id}/split`, then `GET …/split/{run_id}` until `done`), a run of the model for planning writes them; in a chat, the model writes them itself, for the tool `items_split`. Unasked, a capture is split only for something in your own words that the sorting read as needing several sessions and that has no steps yet; Undo all of the capture takes them back too.
+`splitting.py` and `split_run.py`: the command `items.split` adds up to 20 steps under a task or project in one change set, so one Undo removes them all. They take its owner, due day, priority and mark as from outside; a step that comes after another is blocked by it. From the item's More menu (`POST /api/items/{id}/split`, then `GET …/split/{run_id}` until `done`), a run of the model for planning writes them; in a chat, the model writes them itself, for the tool `items_split`. The words of an item from outside are [checked and marked](outside-words.md) first. Unasked, a capture is split only for something in your own words that the sorting read as needing several sessions and that has no steps yet; Undo all of the capture takes them back too.
 
 ### Suggesting a label
 

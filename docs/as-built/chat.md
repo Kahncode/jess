@@ -23,6 +23,7 @@ Talking with Jess, in the API: the agent loop, chats and their turns, questions,
 - **What it asks and changes** (`changed.py`, `views.py`): a chat gives the approvals its tool calls raised (`tool_calls.decision_id`), open and answered, and the tasks its replies added, changed or moved, with their planned time before and after, without what you undid. A reply names its change set until it is undone. In the list, a chat waiting for an approval is `needs_yes`.
 - **A no with a reason** to an [effect](effects.md)'s card is written in the chat that asked, as a message of yours, and its turn revises what it asked for. When no chat asked, a new one opens with it (`instead.py`).
 - **Over a limit** (D99) the turn answers, and its reply says which limit (`over_limit`).
+- **Others' words** reach it [checked and marked](outside-words.md): titles, tools' answers, and the summary a compaction leaves in a chat that read some. When something couldn't be checked, its reply ends by saying so.
 - **A chat that read others' words** stays tainted: its later turns start tainted, with the sources of those before.
 
 ## Questions

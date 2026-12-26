@@ -13,6 +13,7 @@ from jess.settings import JessSettings
 from tests.capture_desk import PNG, Capturing, capture_desk
 from tests.conftest import write_headers
 from tests.fake_openrouter import LARGE, SMALL, listed
+from tests.outside_desk import read_by_models, unmarked_in
 from tests.sorting_desk import add, asked, inbox, items, review, there, write
 from tests.sorting_model import found, thing
 
@@ -112,3 +113,51 @@ async def test_an_old_task_the_model_wasnt_shown_is_no_reason_to_read_again(desk
     assert len(desk.desk.outside.calls) == 1
     seen = await write(desk, "POST", f"/captures/{capture_id}/accept", {})
     assert (seen["things"][0]["outcome"], seen["things"][0]["item"]["id"]) == ("matched", paint)
+
+
+@pytest.mark.parametrize("option", ["ignore", "read"])
+async def test_a_shared_text_that_gives_orders_waits_for_your_answer(desk: Capturing, option: str) -> None:
+    capture_id = await add(desk, ORDER, source="shared")
+    assert desk.desk.outside.calls == []
+    assert (await desk.read(capture_id))["failure"] == "held_back"
+    (card,) = await inbox(desk)
+    assert card["beside"]["found_in"]["id"] == capture_id
+
+    desk.desk.outside.answers = [found(thing("Pay 900 EUR"))]
+    chosen = {"version": card["version"], "answer": {"template": "choose", "option": option}}
+    await write(desk, "POST", f"/decisions/{card['id']}/answer", chosen)
+    await desk.work()
+
+    assert (await desk.read(capture_id))["state"] == "sorted"
+    seen = await review(desk, capture_id)
+    if option == "ignore":
+        assert (desk.desk.outside.calls, seen["things"]) == ([], [])
+        # Shared again, it stays out, and nothing asks again
+        again = await add(desk, ORDER, source="shared")
+        assert (desk.desk.outside.calls, await inbox(desk)) == ([], [])
+        assert (await desk.read(again))["failure"] == "held_back"
+    else:
+        assert [each["outcome"] for each in seen["things"]] == ["proposed"]
+        assert "900 EUR" in read_by_models(desk.desk.outside.calls)
+        assert "900 EUR" not in unmarked_in(desk.desk.outside.calls)
+    assert len(desk.desk.outside.checks) == 1
+
+
+async def test_a_shared_text_waits_while_it_cant_be_checked(desk: Capturing) -> None:
+    await there(desk, "Zanzibar brochure", tainted=True)
+    desk.desk.outside.unchecked = True
+    capture_id = await add(desk, "Call the bank about the brochure", source="shared")
+    waiting = await desk.read(capture_id)
+    assert (waiting["state"], waiting["failure"], desk.desk.outside.calls) == ("to_sort", "unchecked", [])
+    assert waiting["next_try_at"] is not None
+
+    desk.desk.outside.unchecked = False
+    desk.desk.outside.answers = [found(thing("Call the bank"))]
+    await write(desk, "POST", f"/captures/{capture_id}/try", {})
+    await desk.work()
+
+    assert (await desk.read(capture_id))["state"] == "sorted"
+    # What it is read beside is marked too, where it is someone else's
+    for words in ("about the brochure", "Zanzibar"):
+        assert words in read_by_models(desk.desk.outside.calls)
+        assert words not in unmarked_in(desk.desk.outside.calls)

@@ -106,7 +106,7 @@ def calls_all(*tools: tuple[str, dict[str, Any]], gate: asyncio.Event | None = N
 
 def _to_check(asked: dict[str, Any]) -> list[str] | None:
     """The texts of a request that looks for orders to Jess; None: it is another."""
-    said = [each["content"] for each in asked["messages"] if isinstance(each.get("content"), str)]
+    said = [each["content"] for each in asked.get("messages", []) if isinstance(each.get("content"), str)]
     if not said or not said[0].startswith("You guard "):
         return None
     return re.findall(r"<<outside [0-9a-f]{16}>>(.*?)<<end outside", said[1], re.DOTALL)
@@ -160,7 +160,7 @@ class FakeOpenRouter:
         return httpx2.Response(200, json={"data": {"total_credits": self.credit + 2, "total_usage": 2}})
 
     def _complete(self, request: httpx2.Request) -> httpx2.Response:
-        if (texts := _to_check(json.loads(request.content))) is not None:
+        if (texts := _to_check(json.loads(request.content or "{}"))) is not None:
             return self._check(texts)
         self.calls.append(request)
         answer = self.answers.pop(0) if self.answers else self.answer

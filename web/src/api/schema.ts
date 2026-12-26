@@ -3642,7 +3642,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -3855,6 +3855,8 @@ export interface components {
             /** Name */
             name: string;
             problem: components["schemas"]["Problem"] | null;
+            /** Untrusted */
+            untrusted: boolean;
         };
         /** CalendarPeriod */
         CalendarPeriod: {
@@ -5130,6 +5132,25 @@ export interface components {
             /** Kept */
             kept: boolean;
         };
+        /**
+         * FoundIn
+         * @description Where a text from outside is, and who wrote it, as far as Jess knows.
+         */
+        FoundIn: {
+            /** At */
+            at?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "event" | "calendar" | "capture" | "item" | "contact" | "tool";
+            /** Who */
+            who?: string | null;
+        };
         /** FoundItem */
         FoundItem: {
             /** Chosen */
@@ -5464,6 +5485,22 @@ export interface components {
             this_week: components["schemas"]["DecisionView"][];
             /** Today */
             today: components["schemas"]["DecisionView"][];
+        };
+        /**
+         * InjectionBeside
+         * @description A text that seems to give Jess orders: where it was found, and the passage, as text and never as instructions.
+         */
+        InjectionBeside: {
+            found_in: components["schemas"]["FoundIn"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "injection";
+            /** Passage */
+            passage: string;
+            /** Read */
+            read?: boolean | null;
         };
         /**
          * ItemChanges

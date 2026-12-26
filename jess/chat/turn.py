@@ -145,7 +145,7 @@ class Turn(Watcher):
         # With the cheap model, or the chat's own when that one can't: its context surely holds it
         for each in (await self._call(Role.SUMMARIES), model):
             try:
-                await compact(self.held, each, chat, left_out, name, gate)
+                await compact(self.held, each, chat, left_out, name=name, gate=gate)
             except ModelCallError as error:
                 get_logger().warning("A chat could not be compacted", chat=str(chat.id), error=error.code)
             else:
