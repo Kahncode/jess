@@ -11,14 +11,14 @@ Who is around you, where and when they can be reached ([features §16c](../spec/
 - **Deleting** a person's page deletes their addresses, their hours and who items are with; a company's leaves its people with no company. Undo brings it all back.
 - **The same name** is allowed, in two folders: they are two people, told apart by their id everywhere.
 
-A page from before migration 0061 has no row, and Jess doesn't make one for it: create it again.
+A page from before migration 0061 gets its row when it next changes, by a command or by hand.
 
 ## Known or claimed
 
 An address (`contact_addresses`: `email`, `phone`, `slack`, `whatsapp` or `linkedin`) and a person's hours say who claims them (`claimed_by`), or nothing once they are your word.
 
 - **Only you make one known:** the commands that do are `only_yours`, so the command layer refuses them to Jess (`only_yours`), whatever run asks. What is read from outside goes through `people.claim_address` and `people.claim_hours`, which no route or run uses yet.
-- **A claim counts for nothing:** `is_known` (`addresses.py`), the check of who is known, says no, and claimed hours are left out of planning. A run is told only that there are hours to confirm.
+- **A claim counts for nothing:** `is_known` (`addresses.py`), the check of who is known, which nothing that sends uses yet, says no, and claimed hours are left out of planning. A run is told only that there are hours to confirm.
 - **Confirming** hours takes the id of the claim you saw: a newer one has another id (`404 claim_not_found`). An address already known stays so when it is claimed again.
 
 ## When they can be reached
@@ -31,8 +31,8 @@ An item under another doesn't take its people from it.
 
 `naming.py`: "Marta" is Marta Silva while she is the only one whose name has it. A name nobody has, or several do, links nobody.
 
-- **[Sorting](captures.md):** the model gives the names said and whether the thing needs to reach them, and code finds who they are. The model isn't told whom you know. A name that is nobody's stays in the text.
-- **Chats:** `people_find`, `items_create` with `people`, and `items_set_people`, which changes nothing when a name isn't surely someone and answers who it may be. `people_propose_hours` asks with a card (`proposals.person_hours`), and your yes sets exactly those hours.
+- **[Sorting](captures.md):** the model gives the names said and whether the thing needs to reach them, and code finds who they are. The model isn't told whom you know. A name that is nobody's stays in the text. A task there already that is with someone keeps its people.
+- **[Runs](runs.md), a chat's included:** `people_find`, `items_create` with `people`, and `items_set_people`, which changes nothing when a name isn't surely someone and answers who it may be. In a chat alone, `people_propose_hours` asks with a card (`proposals.person_hours`), and your yes sets exactly those hours.
 
 ## API
 
