@@ -68,27 +68,21 @@ interface UnderWay {
   /** null while the microphone opens. */
   recorder: Recorder | null;
   chat: SaidIn | null;
-  /** Discarded before it opened. */
-  ended: boolean;
 }
 
 /** The recorder, one at a time, and its end. */
 function useRecorder({ show, note, refresh, send }: Options) {
   const [recorder, setRecorder] = useState<Recorder | null>(null);
-  // Also while the microphone opens: what was asked of it meanwhile is done once it has
+  // Also while the microphone opens. One discarded before that is no longer here, and another may be in its place
   const now = useRef<UnderWay | null>(null);
   const finish = useCallback(
     (how: "send" | "read" | "discard") => {
       const it = now.current;
-      if (!it) return;
-      const { recorder: ended, chat } = it;
-      show(chat ? null : { name: "typing" });
-      if (!ended) {
-        it.ended = true;
-        return;
-      }
+      show(it?.chat ? null : { name: "typing" });
       now.current = null;
       setRecorder(null);
+      if (!it?.recorder) return;
+      const { recorder: ended, chat } = it;
       void (async () => {
         if (how === "discard") {
           await ended.discard();
@@ -107,12 +101,11 @@ function useRecorder({ show, note, refresh, send }: Options) {
   const start = useCallback(
     async (chat: SaidIn | null) => {
       if (now.current) return;
-      const it: UnderWay = { recorder: null, chat, ended: false };
+      const it: UnderWay = { recorder: null, chat };
       now.current = it;
       try {
         const started = await Recorder.start(chat && { ...chat, key: crypto.randomUUID() });
-        if (it.ended) {
-          now.current = null;
+        if (now.current !== it) {
           await started.discard();
           return;
         }
@@ -121,16 +114,22 @@ function useRecorder({ show, note, refresh, send }: Options) {
           if (now.current !== it) return;
           now.current = null;
           setRecorder(null);
-          show({ name: "waiting" });
+          // The list left it out while it was recorded
+          void refresh()
+            .catch(() => undefined)
+            .then(() => {
+              if (!now.current) show({ name: "waiting" });
+            });
         };
         setRecorder(started);
       } catch (error) {
+        if (now.current !== it) return;
         now.current = null;
         const problem = error instanceof MicError ? error.problem : "failed";
         show({ name: "blocked", problem });
       }
     },
-    [show],
+    [refresh, show],
   );
   return { recorder, start, finish, now };
 }

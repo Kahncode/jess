@@ -117,10 +117,15 @@ export function fakeCaptures(more: Record<string, Answer> = {}) {
   return state;
 }
 
-/** The microphone: `speak` is the next piece heard; `asked` counts the times it was opened. */
+/** The microphone: `speak` is the next piece heard, `cut` another app taking it; `asked` counts the times it was opened. */
 export function fakeMicrophone(refused?: string) {
   const mic = {
     asked: 0,
+    /** While set, it opens once this resolves. */
+    slow: null as Promise<void> | null,
+    cut: (): void => {
+      throw new Error("Nothing records");
+    },
     speak: (words: string): void => {
       throw new Error(`Nothing records "${words}"`);
     },
@@ -131,6 +136,9 @@ export function fakeMicrophone(refused?: string) {
     mimeType = "audio/webm;codecs=opus";
     start() {
       this.state = "recording";
+      mic.cut = () => {
+        this.stop();
+      };
       mic.speak = (words) => {
         const data = { size: words.length, arrayBuffer: () => bytes(words) };
         this.dispatchEvent(Object.assign(new Event("dataavailable"), { data }));
@@ -143,10 +151,11 @@ export function fakeMicrophone(refused?: string) {
   }
   const bytes = (words: string) => Promise.resolve(new TextEncoder().encode(words).buffer);
   vi.stubGlobal("MediaRecorder", FakeRecorder);
-  const getUserMedia = () => {
+  const getUserMedia = async () => {
     mic.asked++;
-    if (refused) return Promise.reject(new DOMException("No", refused));
-    return Promise.resolve({ getTracks: () => [{ stop: () => undefined }] });
+    await mic.slow;
+    if (refused) throw new DOMException("No", refused);
+    return { getTracks: () => [{ stop: () => undefined }] };
   };
   Object.defineProperty(navigator, "mediaDevices", {
     value: { getUserMedia },

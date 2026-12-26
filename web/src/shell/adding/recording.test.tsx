@@ -183,6 +183,40 @@ it("says how to allow a microphone that was refused", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("set Microphone to Allow");
 });
 
+it("records again after one discarded while the microphone opened", async () => {
+  const jess = fakeCaptures();
+  const mic = fakeMicrophone();
+  let allow: () => void = () => undefined;
+  mic.slow = new Promise((resolve) => {
+    allow = resolve;
+  });
+  fireEvent.click(await openMic());
+  await screen.findByRole("heading", { name: "Opening the microphone" });
+  press("Discard");
+  press("Record");
+  allow();
+  expect(await screen.findByRole("heading", { name: "Listening" })).toBeInTheDocument();
+  mic.speak("Hello");
+  press("Send");
+  await waitFor(() => {
+    expect(jess.sent).toMatchObject([{ body: "Hello" }]);
+  });
+});
+
+it("offers a recording that stopped by itself", async () => {
+  const jess = fakeCaptures();
+  const mic = fakeMicrophone();
+  fireEvent.click(await openMic());
+  await screen.findByRole("heading", { name: "Listening" });
+  mic.speak("Half a thought");
+  mic.cut();
+  expect(await screen.findByRole("heading", { name: "1 recording is waiting" })).toBeVisible();
+  press("Send");
+  await waitFor(() => {
+    expect(jess.sent).toMatchObject([{ body: "Half a thought" }]);
+  });
+});
+
 it("offers a recording cut by closing the app when it opens again", async () => {
   const jess = fakeCaptures();
   const cut: KeptRecording = {
