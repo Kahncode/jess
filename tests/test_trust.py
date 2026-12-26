@@ -102,3 +102,26 @@ async def test_activity_says_why_each_was_allowed(api: AsyncClient, desk: Effect
         "level": "silent",
     }
     assert entry["undo"] == "not_undoable"
+    why = {key: entry["why"][key] for key in ("by", "does", "space", "rule_id")}
+    assert why == {"by": "rule", "does": "move things", "space": "Work", "rule_id": rule["id"]}
+
+    # Once you take the rule back, nothing is left to link to, and the same asks
+    await api.delete(f"/api/trust/rules/{rule['id']}", headers=write_headers())
+    entries = (await api.get("/api/activity", params={"actor": "jess"})).json()["entries"]
+    assert (entries[0]["why"]["by"], entries[0]["why"]["rule_id"]) == ("rule", None)
+    assert (await desk.asked(desk.move(thing="lunch"))).payload.title == "Move lunch to Thursday"
+
+
+async def test_activity_says_you_asked_or_said_yes(api: AsyncClient, desk: EffectDesk) -> None:
+    async def newest() -> dict[str, str | None]:
+        return (await api.get("/api/activity", params={"actor": "jess"})).json()["entries"][0]["why"]
+
+    async with desk.run("chat") as held:
+        await desk.want(held, desk.move())
+    asked = await newest()
+    assert (asked["by"], asked["chat_id"] is not None) == ("message", True)
+
+    await desk.answer(await desk.asked(desk.move(thing="lunch")))
+    await desk.carry_out()
+    approved = await newest()
+    assert (approved["by"], approved["at"] is not None) == ("approval", True)

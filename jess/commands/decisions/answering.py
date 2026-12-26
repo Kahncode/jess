@@ -62,10 +62,13 @@ class AnswerDecision(Command[Answered]):
             raise InvalidAnswerError(error)
         done = await run_answer(session, row, self.answer, await database_now(session))
         await close(session, row, DecisionState.ANSWERED, self.answer)
-        said = await get_kind(row.kind).said(session, card, self.answer)
+        kind = get_kind(row.kind)
+        said = await kind.said(session, card, self.answer)
         summary = said or (done.summary if done is not None else f"Answered: {card.payload.title}")
         space_id = done.space_id if done is not None else await item_space(session, row.item_id)
-        answered = Answered(card=card_view(row, await database_now(session)), summary=summary)
+        now = await database_now(session)
+        held = await kind.held(session, card, self.answer)
+        answered = Answered(card=card_view(row, now), summary=summary, held_s=held)
         return Done(summary, answered, space_id=space_id)
 
     @classmethod

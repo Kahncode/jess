@@ -59,6 +59,7 @@ async def test_a_yes_waits_ten_seconds_then_is_carried_out_once(desk: EffectDesk
 
     done = await desk.answer(card)
 
+    assert done.value.held_s == 10
     (row,) = await desk.effects()
     assert (row.state, (row.not_before - row.created_at).total_seconds()) == ("waiting", 10)
     async with desk.work.transaction() as session:

@@ -29,6 +29,37 @@ export const allowedOf = (action: Action) => action.rules.filter(({ level }) => 
 export const asksIn = (action: Action, spaceId: string) =>
   !allowedOf(action).some((rule) => rule.space_id === spaceId && rule.recipient === null);
 
+/** Rules for one recipient that ask: tighter than what everyone else gets. */
+export const askedFor = (action: Action) =>
+  action.rules.filter(({ level, recipient }) => level === "ask" && recipient !== null);
+
+/** The connection open: by its id, or by a rule of its own, as Activity links to one. */
+const connectionOf = (connections: readonly ConnectionActions[], open?: string) =>
+  connections.find(
+    ({ connection, actions }) =>
+      connection === open || actions.some(({ rules }) => rules.some(({ id }) => id === open)),
+  );
+
+/** The connection open, kept once its rule is gone: taking the rule back leaves you where you were. */
+export function useOpened(connections: readonly ConnectionActions[], open?: string) {
+  const [last, setLast] = useState<{ open?: string | undefined; connection?: string }>({});
+  const found = connectionOf(connections, open);
+  if (found && (last.open !== open || last.connection !== found.connection))
+    setLast({ open, connection: found.connection });
+  return found ?? (last.open === open ? connectionOf(connections, last.connection) : undefined);
+}
+
+/** What goes through no connection is what Jess keeps itself. */
+export const titleOf = ({ connection, name }: ConnectionActions) =>
+  connection === "jess" ? "Your plan and tasks" : name;
+
+/** "2 of 7 without asking". */
+export function countOf({ actions }: ConnectionActions): string {
+  const alone = actions.filter((action) => allowedOf(action).length).length;
+  if (alone) return `${String(alone)} of ${String(actions.length)} without asking`;
+  return actions.length === 1 ? "It asks" : `All ${String(actions.length)} ask`;
+}
+
 const REFUSED = {
   above_ceiling: "I can't do this one with less asking.",
   updating: "I'm updating, back shortly. Nothing changed.",

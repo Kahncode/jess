@@ -59,6 +59,8 @@ class MoveEvent(Effect):
     def declare(self, target): ...  # Declared: connection, space, target, recipients, text, reaches others, undoable
     def for_target(self, target): ...  # optional: the class for it as it is now, as for an event with or without guests
     def title(self): ...
+    def unsure(self): ...  # optional: the title of the card when Jess can't tell, "I can't tell if … moved"
+    async def page(self, session): ...  # optional: where you check it yourself, linked beside that card
     def facts(self, target): ...  # the card's lines: the real values, every recipient included
     def for_checker(self, target): ...  # the same for the safety checker, without a word of a run or of someone else
     async def perform(self, doing): ...

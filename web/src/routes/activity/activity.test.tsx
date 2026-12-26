@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { updatingEnded } from "@/lib/updating";
 import type { Entry } from "@/routes/activity/data";
 import { renderAt } from "@/test/app";
@@ -74,6 +75,19 @@ afterEach(() => {
 });
 
 const row = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
+
+const why = (by: Schemas["WhyCould"]["by"], more: Partial<Schemas["WhyCould"]> = {}) => ({
+  by,
+  does: null,
+  space: null,
+  recipient: null,
+  rule_id: null,
+  chat_id: null,
+  at: null,
+  routine: null,
+  ...more,
+});
+const MOVE = { does: "move events with guests", space: "Work" };
 
 describe("Activity", () => {
   it("opens on what Jess did, by day, with the newest open beside it", async () => {
@@ -149,5 +163,39 @@ describe("Activity", () => {
     expect(
       screen.getByText("I'm updating, so nothing can be undone until I'm back."),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      why("rule", { ...MOVE, rule_id: "r1" }),
+      "You let me move events with guests in Work. Change that",
+      "/settings/what-i-can-do-alone?open=r1",
+    ],
+    [
+      why("rule", { ...MOVE, recipient: null }),
+      "You let me move events with guests in Work. You took that back since.",
+      null,
+    ],
+    [
+      why("message", { chat_id: "c1" }),
+      "You asked me to in a chat. Open the chat",
+      "/chats?open=c1",
+    ],
+    [why("routine", { routine: "The morning brief" }), "one of your routines", null],
+    [why("itself"), "It reaches nobody but you.", null],
+  ])("says why it could: %o", async (reason, words, address) => {
+    const said = entry("e9", "Moved the review", "2026-12-17T10:00:00Z", { why: reason });
+    serve({
+      "GET /api/session": () => Response.json({ id: "s" }),
+      "GET /api/settings": () => Response.json({ shortcuts: {}, locale: navigator.language }),
+      "GET /api/spaces": () => Response.json([]),
+      "GET /api/activity": () => page([said]),
+    });
+    renderAt("/activity");
+    const pane = await screen.findByRole("region", { name: "Moved the review" });
+    const because = within(pane).getByText("Why I could").nextElementSibling;
+    expect(because).toHaveTextContent(words);
+    const link = because?.querySelector("a")?.getAttribute("href") ?? null;
+    expect(link).toBe(address);
   });
 });

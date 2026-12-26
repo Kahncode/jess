@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.activity_why import WhyCould, why_of
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes
 from jess.commands.layer import Actor
 from jess.commands.undo import is_final
@@ -68,6 +69,8 @@ class Entry:
     changed_since: list[ChangedSince]
     # The effect outside Jess it is about, with why it was allowed
     effect: EffectEntry | None
+    # Why Jess could do it; None for what you did, an undo, or a failure
+    why: WhyCould | None
     # The name of each row it touched that has one (a task's title, a space's name), as it is now or as it last was
     names: dict[UUID, str]
 
@@ -126,11 +129,10 @@ async def _names(session: AsyncSession, changes: Sequence[RecordedChange]) -> di
     return names
 
 
-async def _effect(session: AsyncSession, changes: Sequence[RecordedChange]) -> EffectEntry | None:
+async def _effect(session: AsyncSession, changes: Sequence[RecordedChange]) -> EffectRow | None:
     """The effect as it is now: later entries say how it went on."""
     effect_id = next((change.row_id for change in changes if change.table_name == EffectRow.__tablename__), None)
-    row = None if effect_id is None else await session.get(EffectRow, effect_id)
-    return None if row is None else EffectEntry.model_validate(row, from_attributes=True)
+    return None if effect_id is None else await session.get(EffectRow, effect_id)
 
 
 async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[RecordedChange], *, undone: bool) -> Entry:
@@ -143,6 +145,7 @@ async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[Rec
     else:
         since = await changed_since(session, changes)
         state = "changed_since" if since else "available"
+    effect = await _effect(session, changes)
     return Entry(
         id=change_set.id,
         created_at=change_set.created_at,
@@ -154,7 +157,8 @@ async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[Rec
         changes=changes,
         undo=state,
         changed_since=since,
-        effect=await _effect(session, changes),
+        effect=None if effect is None else EffectEntry.model_validate(effect, from_attributes=True),
+        why=await why_of(session, change_set, effect),
         names=await _names(session, changes),
     )
 

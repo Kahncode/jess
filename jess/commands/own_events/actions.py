@@ -8,6 +8,9 @@ twin for that.
 from datetime import UTC, datetime
 from uuid import UUID
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from jess.commands.decisions.templates import Fact
 from jess.commands.effects.actions import (
     Declared,
@@ -20,8 +23,10 @@ from jess.commands.effects.actions import (
 from jess.commands.own_events.event import ExistingEvent, OwnEvent
 from jess.commands.own_events.making import Written, provider_of, record, write_once
 from jess.commands.own_events.saying import lines, moment, named, span
+from jess.db.models import Connection
 from jess.providers.calendars import CalendarProvider
 from jess.providers.events import DESCRIPTION_LENGTH
+from jess.providers.registry import day_page
 from jess.providers.writing import EventContent
 from shared.calendar_contract import EventChange, EventTime, OwnEventAction, event_target
 
@@ -58,6 +63,18 @@ class CreateEvent(OwnEvent):
             reaches_others=False,
             undoable=True,
             event=self.change(),
+        )
+
+    def unsure(self) -> str:
+        return f"I can't tell if {named(self.name)} was created"
+
+    async def page(self, session: AsyncSession) -> str | None:
+        """The day it would be on: the event may not be there."""
+        day = self.starts.on or (self.starts.at.astimezone(self._zone).date() if self.starts.at else None)
+        query = select(Connection.name).where(Connection.account_id == self.calendar.account_id)
+        address = (await session.execute(query)).scalar_one_or_none()
+        return (
+            None if self.provider is None or day is None or address is None else day_page(self.provider, day, address)
         )
 
     def title(self) -> str:
@@ -110,6 +127,9 @@ class MoveEventWithGuests(ExistingEvent):
         if self._after(content) == content:
             words = "The event is at that time already"
             raise EffectFailedError(words)
+
+    def unsure(self) -> str:
+        return f"I can't tell if {named(self.name)} moved"
 
     def title(self) -> str:
         return f"Move {named(self.name)} to {moment(self.starts, self._zone)}"
@@ -168,6 +188,9 @@ class ChangeEventWithGuests(ExistingEvent):
             why = "Its description is longer than I could put back, so I leave it alone"
             raise EffectFailedError(why)
 
+    def unsure(self) -> str:
+        return f"I can't tell if {named(self.name)} changed"
+
     def title(self) -> str:
         return f"Change {named(self.name)}"
 
@@ -211,6 +234,9 @@ class CancelEventWithGuests(ExistingEvent):
     async def _send(self, provider: CalendarProvider, etag: str, *, tell_guests: bool) -> str | None:
         await provider.delete_event(self.calendar.ref, self.event_id, etag, tell_guests=tell_guests)
         return None
+
+    def unsure(self) -> str:
+        return f"I can't tell if {named(self.name)} was canceled"
 
     def title(self) -> str:
         return f"Cancel {named(self.name)}"

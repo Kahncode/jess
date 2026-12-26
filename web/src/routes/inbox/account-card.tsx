@@ -9,7 +9,7 @@ import { DecisionCard } from "@/components/decision";
 import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import { Facts, Part } from "@/routes/inbox/beside";
-import type { Answering } from "@/routes/inbox/card";
+import type { Answering } from "@/routes/inbox/answering";
 import { type Card, isEnded } from "@/routes/inbox/data";
 import { besideOf, type BesideOf, timeOrWhen } from "@/routes/inbox/time-words";
 import { dayAndTime, FIX, type Problem } from "@/routes/settings/account-words";

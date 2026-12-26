@@ -9,6 +9,8 @@ from typing import Any
 import httpx2
 import pytest
 
+from jess.commands.decisions.beside import UncertainBeside
+from jess.commands.decisions.inbox import read_inbox_beside
 from jess.commands.effects.doing import make_approved
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.connection_models import CalendarRow
@@ -20,6 +22,7 @@ from tests.fake_calendar import ME, SAM
 from tests.own_events_desk import Yours, january, own_events_desk
 
 ANNA = "anna@example.org"
+PAGE = "https://www.google.com/calendar/event?eid=dentist"
 GUESTS: dict[str, Any] = {"attendees": [{"email": ME}, {"email": SAM}]}
 BY_SAM: dict[str, Any] = {"organizer": {"email": SAM}, "creator": {"email": SAM}}
 
@@ -246,7 +249,7 @@ async def test_an_event_someone_else_organizes_is_left_alone(yours: Yours) -> No
 
 @pytest.mark.parametrize("made", [True, False])
 async def test_a_write_without_an_answer_is_read_back_and_never_made_twice(yours: Yours, made: bool) -> None:  # noqa: FBT001
-    yours.put()
+    yours.put(htmlLink=PAGE)
 
     def lost(_: int) -> None:
         words = "No answer"
@@ -261,3 +264,11 @@ async def test_a_write_without_an_answer_is_read_back_and_never_made_twice(yours
 
     assert answered.content["state"] == ("done" if made else "uncertain"), answered.content
     assert (len(yours.sent), yours.starts()) == (1, january(4, 16 if made else 14))
+    if not made:
+        async with yours.effects.work.transaction() as session:
+            inbox = await read_inbox_beside(session)
+        (card,) = [*inbox.today, *inbox.this_week, *inbox.no_rush]
+        assert card.payload.title == 'I can\'t tell if "dentist" moved'
+        assert isinstance(card.beside, UncertainBeside)
+        # Opened as the account it is in
+        assert card.beside.page == f"{PAGE}&authuser=alex.example%40gmail.com"

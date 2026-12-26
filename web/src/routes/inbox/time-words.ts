@@ -4,7 +4,15 @@
 
 import type { IconName } from "@/components/actions";
 import type { Formatter } from "@/lib/format";
-import { type Card, isBackupFailure, isEnded, isRestoreTest } from "@/routes/inbox/data";
+import {
+  type Card,
+  isBackupFailure,
+  isEnded,
+  isInjection,
+  isRestoreTest,
+  isUncertain,
+} from "@/routes/inbox/data";
+import { inFound } from "@/routes/inbox/effect-words";
 
 export const REMINDER = "reminders.due";
 export const MISSED = "runs.missed";
@@ -98,6 +106,9 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
   if (failure?.last_worked_at && isBackupFailure(card))
     return `Last one ${spokenWhen(format, failure.last_worked_at)}`;
   if (failure?.next_at) return `Next try ${spokenAt(format, failure.next_at)}`;
+  const injection = besideOf(card, "injection");
+  if (injection) return inFound(injection.found_in);
+  if (isUncertain(card)) return "I was cut off halfway";
   return learnedGist(card);
 }
 
@@ -108,6 +119,7 @@ export function iconOf(card: Card): IconName | undefined {
   if (PLAN.includes(card.kind) || besideOf(card, "rule")) return "cal";
   if (besideOf(card, "label") ?? besideOf(card, "allow")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
+  if (isInjection(card) || isUncertain(card)) return "warn";
   return undefined;
 }
 

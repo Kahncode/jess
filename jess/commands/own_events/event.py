@@ -11,6 +11,9 @@ from typing import ClassVar
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from jess.commands.calendars.writes import WritableCalendar
 from jess.commands.decisions.templates import Fact
 from jess.commands.effects.actions import (
@@ -24,7 +27,11 @@ from jess.commands.effects.actions import (
 from jess.commands.own_events.finding import Part
 from jess.commands.own_events.making import Written, read_yours, record, write_once
 from jess.commands.own_events.saying import guest_facts, named, span, state_of
+from jess.db.calendar_models import CalendarEventRow
+from jess.db.connection_models import CalendarRow
+from jess.db.models import Connection as ConnectionRow
 from jess.providers.calendars import CalendarProvider
+from jess.providers.registry import event_page
 from jess.providers.writing import EventContent
 from shared.calendar_contract import EventChange, event_target
 from shared.secrets_contract import Connection
@@ -85,6 +92,25 @@ class ExistingEvent(OwnEvent):
     part: Part | None = None
     # Its title is your own words, no run's and no one else's
     named_by_you: bool = False
+
+    async def page(self, session: AsyncSession) -> str | None:
+        """From the calendar's copy, which may not have the event any more."""
+        query = (
+            select(CalendarEventRow.link, ConnectionRow.name)
+            .join(CalendarRow, CalendarRow.id == CalendarEventRow.calendar_id)
+            .join(ConnectionRow, ConnectionRow.id == CalendarRow.connection_id)
+            .where(
+                ConnectionRow.account_id == self.calendar.account_id,
+                CalendarRow.external_id == self.calendar.external_id,
+            )
+            # A whole series is there by its dates
+            .where(or_(CalendarEventRow.external_id == self.event_id, CalendarEventRow.series_id == self.event_id))
+            .where(CalendarEventRow.link.is_not(None))
+            .order_by(CalendarEventRow.external_id != self.event_id, CalendarEventRow.starts_at)
+            .limit(1)
+        )
+        row = (await session.execute(query)).first()
+        return None if row is None or self.provider is None else event_page(self.provider, row.link, row.name)
 
     async def read_target(self, doing: Doing) -> TargetState | None:
         _, kept, content = await read_yours(doing, self.calendar, self.event_id)

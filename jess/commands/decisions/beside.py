@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jess.commands.decisions.templates import Fact
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
 from jess.providers.problems import Problem
@@ -218,6 +219,34 @@ class InjectionBeside(_Beside):
     read: bool | None = None
 
 
+class AskedIn(BaseModel, frozen=True):
+    """What you wrote that an approval comes from, and in which chat."""
+
+    chat_id: UUID
+    title: str
+    text: str
+    at: datetime
+
+
+class EffectBeside(_Beside):
+    """What an approval comes from; None: no message of yours, such as a routine's."""
+
+    kind: Literal["effect"] = "effect"
+    asked: AskedIn | None
+
+
+class UncertainBeside(_Beside):
+    """An effect Jess can't tell the end of: when it began, what it was, and where to look."""
+
+    kind: Literal["uncertain"] = "uncertain"
+    started_at: datetime | None
+    # You said yes to it: `facts` are those of its card
+    approved: bool
+    facts: list[Fact]
+    # Its page at the provider, such as the event in Google Calendar; None: there is none
+    page: str | None
+
+
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -230,6 +259,8 @@ type Beside = Annotated[
     | LabelBeside
     | AllowBeside
     | RuleBeside
-    | InjectionBeside,
+    | InjectionBeside
+    | EffectBeside
+    | UncertainBeside,
     Field(discriminator="kind"),
 ]

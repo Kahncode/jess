@@ -46,6 +46,9 @@ it("takes a permission back, and allows another in the space chosen up to its li
   });
   renderAt("/settings/what-i-can-do-alone");
   await screen.findByText("I do these without asking");
+  expect(screen.getByRole("button", { name: /^Your plan and tasks/ })).toHaveTextContent(
+    "1 of 2 without asking",
+  );
 
   fireEvent.click(levels("Add photo tasks, Work").getByRole("button", { name: "Ask me" }));
   expect(await screen.findByRole("button", { name: /Undo/ })).toBeInTheDocument();
@@ -63,4 +66,78 @@ it("takes a permission back, and allows another in the space chosen up to its li
       { connection: "jess", action: "delete.old", space_id: "p", level: "tell" },
     ]);
   });
+});
+
+it("opens on the rule asked for, finds actions, and loosens, tightens or removes a rule for one person", async () => {
+  const forEva = {
+    id: "r2",
+    space_id: "w",
+    recipient: "eva@contoso.example",
+    level: "tell",
+  } as const;
+  const move = {
+    action: "move",
+    does: "move events with guests",
+    ceiling: "silent",
+    rules: [forEva],
+  } as const;
+  const writes: unknown[] = [];
+  let rules: Schemas["TrustRuleView"][] = [forEva];
+  const written = (value: unknown) => Response.json({ change_set_id: "c1", summary: "OK", value });
+  fakeSettings({ spaces: [space("w", "Work")] }, undefined, {
+    "GET /api/trust": () =>
+      Response.json([
+        { connection: "jess", name: "Jess", actions: [{ ...move, action: "own", rules: [] }] },
+        {
+          connection: "g",
+          name: "Google, work account",
+          actions: [
+            { ...move, rules },
+            { action: "delete", does: "delete events", ceiling: "ask", rules: [] },
+          ],
+        },
+      ] satisfies Schemas["ConnectionActions"][]),
+    "DELETE /api/trust/rules/*": (url) => {
+      writes.push(url.pathname);
+      rules = [];
+      return written(null);
+    },
+    "PUT /api/trust/rules": (_, { body }) => {
+      writes.push((body as { level: string }).level);
+      return written(forEva);
+    },
+  });
+  renderAt("/settings/what-i-can-do-alone?open=r2");
+  await screen.findByRole("heading", { name: "Google, work account" });
+  const name = "Move events with guests, Work, only for eva@contoso.example";
+  expect(levels(name).getByRole("button", { name: "Tell me after" })).toHaveFocus();
+  // For everyone else it still asks
+  expect(levels("Move events with guests, Work")).toBeDefined();
+  // What always asks can't be loosened
+  for (const level of ["Tell me after", "Just do it"])
+    expect(levels("Delete events, Work").getByRole("button", { name: level })).toBeDisabled();
+
+  const find = screen.getByRole("searchbox", { name: "Find an action" });
+  fireEvent.change(find, { target: { value: "EVA@" } });
+  expect(screen.queryByRole("group", { name: "Delete events, Work" })).toBeNull();
+  const wrote = (all: unknown[]) =>
+    waitFor(() => {
+      expect(writes).toEqual(all);
+    });
+  fireEvent.click(levels(name).getByRole("button", { name: "Just do it" }));
+  await wrote(["silent"]);
+  fireEvent.click(levels(name).getByRole("button", { name: "Ask me" }));
+  await wrote(["silent", "ask"]);
+  fireEvent.click(screen.getByRole("button", { name: `Remove: ${name}` }));
+  await wrote(["silent", "ask", "/api/trust/rules/r2"]);
+  // The rule gone, its connection stays open, on a phone too
+  fireEvent.change(find, { target: { value: "" } });
+  FakeEventSource.latest().emit("changed", { tables: ["trust_rules"] });
+  await waitFor(() => {
+    expect(screen.queryByRole("group", { name })).toBeNull();
+  });
+  const heading = screen.getByRole("heading", { name: "Google, work account" });
+  expect(heading.closest(".panes")).toHaveAttribute("data-open", "entry");
+  fireEvent.change(find, { target: { value: "sell" } });
+  expect(screen.getByText("Nothing matches.")).toBeInTheDocument();
 });

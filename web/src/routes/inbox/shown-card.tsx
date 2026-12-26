@@ -1,6 +1,7 @@
 // A card as it is shown to be answered, in the Inbox and in Today: the card itself, or why its answer came back.
 
-import { type Answering, InboxCard } from "@/routes/inbox/card";
+import type { Answering } from "@/routes/inbox/answering";
+import { InboxCard } from "@/routes/inbox/card";
 import type { Shown } from "@/routes/inbox/data";
 import { Refused } from "@/routes/inbox/parts";
 import { useLater } from "@/routes/inbox/use-later";

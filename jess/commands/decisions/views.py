@@ -60,6 +60,8 @@ class Answered(BaseModel):
 
     card: DecisionView
     summary: str
+    # What leaves Jess waits this many seconds after your yes, while Undo takes it back; 0: nothing waits
+    held_s: int = 0
 
 
 class Inbox(BaseModel):

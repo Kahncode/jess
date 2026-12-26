@@ -135,7 +135,7 @@ describe("an approval", () => {
     const { container } = render(<ApprovalCard {...EMAIL} onAnswer={answered} />);
     fireEvent.click(screen.getByRole("button", { name: /^Send it/ }));
     await act(() => vi.runAllTimersAsync());
-    expect(answered).toHaveBeenCalledWith("send");
+    expect(answered).toHaveBeenCalledWith("send", false);
     expect(container.querySelector(".pencil, .dust")).toBeNull();
     expect(
       played
