@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.connections.commands import AddConnection
 from jess.commands.connections.views import mail_choice, read_row
 from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.mail.polling import wait_for_mail
 from jess.db.connection_models import Connection
 from jess.db.mail_models import Mailbox
 from shared.sign_in_contract import MailChoice
@@ -26,6 +27,9 @@ class ChooseMail(Command[None]):
     choice: MailChoice
 
     async def apply(self, session: AsyncSession) -> Done[None]:
+        if not self.choice.on:
+            # A read under way would write its emails and its place back. Before the connection's lock, which it may need
+            await wait_for_mail(session, self.connection_id)
         connection = await read_row(session, self.connection_id, lock=True)
         if mail_choice(connection) != self.choice:
             values = {"mail": self.choice.on, "mail_send": self.choice.send, "mail_organize": self.choice.organize}

@@ -104,11 +104,19 @@ def whole_text(part: Part) -> str:
 
 
 def people(part: Part, name: str) -> tuple[Person, ...]:
-    """Everyone a header names. Decoded after it is taken apart: a name may hold a comma, or another's address."""
+    """
+    Everyone a header names. Decoded after it is taken apart: a name may hold a comma, or another's address.
+
+    Whoever sends an email writes its headers: one nested too deep to be read names nobody, and never stops the rest.
+    """
     values = [each.value for each in part.headers if each.name.lower() == name]
+    try:
+        named = getaddresses([plain(value, len(value)) for value in values])
+    except RecursionError:
+        return ()
     found = (
         Person(address.strip().casefold(), " ".join(plain(_decoded(who), PERSON_LENGTH).split()))
-        for who, address in getaddresses([plain(value, len(value)) for value in values])
+        for who, address in named
     )
     return tuple(each for each in found if "@" in each.address and len(each.address) <= ADDRESS_LENGTH)
 

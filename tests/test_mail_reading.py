@@ -4,12 +4,18 @@ import logging
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
+from sqlalchemy.exc import OperationalError
 from structlog.testing import capture_logs
 
+from jess.commands.layer import Actor, execute
+from jess.commands.mail import polling
+from jess.commands.mail.choosing import ChooseMail
+from jess.commands.mail.finding import keep
 from jess.commands.mail.markers import mail_marker
 from jess.commands.mail.opening import open_mail
 from jess.commands.mail.polling import queue_due_mail
@@ -19,6 +25,7 @@ from jess.db.mail_models import EmailRow, Mailbox
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
 from shared.mail_contract import MailLabel
+from shared.sign_in_contract import MailChoice
 from tests.conftest import ScratchDatabase
 from tests.mail_desk import ACCOUNT, NOW, SECRETS_OF_AN_EMAIL, MailDesk, ago, mail_desk
 
@@ -76,6 +83,40 @@ async def test_a_read_cut_short_is_taken_up_where_it_was(desk: MailDesk) -> None
     box = await desk.mailbox()
     assert box is not None
     assert (box.problem, box.failures) == (None, 0)
+
+
+async def test_an_address_header_no_one_can_read_stops_nothing(desk: MailDesk) -> None:
+    desk.box.receive("Nested", sender="a@example.com " + "(" * 5000 + ")" * 5000, at=ago(hours=2))
+    desk.box.receive("Beside it", at=ago(hours=1))
+
+    await desk.read()
+
+    async with desk.session() as session:
+        found = (await session.execute(select(EmailRow.subject, EmailRow.sender).order_by(EmailRow.at))).all()
+    assert [(subject, sender is None) for subject, sender in found] == [("Nested", True), ("Beside it", False)]
+
+
+async def test_turning_mail_off_waits_for_a_read_under_way(desk: MailDesk, monkeypatch: pytest.MonkeyPatch) -> None:
+    off = ChooseMail(connection_id=desk.account, choice=MailChoice())
+
+    async def turned_off_meanwhile(*given: Any) -> None:  # noqa: ANN401
+        # Between what was read and its writes. It gives up at once, where the API's would wait
+        async with desk.session() as session:
+            await session.execute(text("SET LOCAL lock_timeout = '50ms'"))
+            with pytest.raises(OperationalError, match="lock timeout"):
+                await execute(session, off, actor=Actor.YOU)
+            await session.rollback()
+        await keep(*given)
+
+    monkeypatch.setattr(polling, "keep", turned_off_meanwhile)
+    desk.box.receive("Kick-off", at=ago(hours=1))
+    await desk.read()
+    assert await desk.subjects() == ["Kick-off"]
+
+    # Once it ended, nothing brings the mailbox's place back
+    await desk.choose(on=False)
+    await desk.read(NOW + MINUTE)
+    assert await desk.mailbox() is None
 
 
 async def test_nothing_in_spam_or_the_trash_is_ever_fetched(desk: MailDesk) -> None:
