@@ -125,7 +125,7 @@
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'An approval you can allow', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'An approval you can allow', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'A meeting agreed by email', 'A message for WhatsApp', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();

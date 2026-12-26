@@ -4,7 +4,7 @@
   const link = (text, state) => J.link(text, `brain:${state}`);
   const A = [
     { g: 'Running now', id: 'skis', name: 'Compare 3 ski rentals', kind: 'Task', space: 'Personal', right: '10:31', sub: 'You asked in a chat', what: 'Finds skis to rent for ski week, for two, near the hotel, and puts the comparison in the task.', when: 'Now, then it ends', uses: 'Web search', cost: '$0.04 so far', runs: [['10:31', 'Started. 2 of 3 shops read', '$0.04']], live: true },
-    { g: 'Running now', id: 'mail', name: 'Sort new mail', kind: 'Routine', space: 'Work', right: '10:40', sub: 'Every 15 minutes', what: 'Files what needs no reply, drafts what does, and adds a task when someone asks you for something.', when: 'Every 15 minutes, 07:00 to 21:30', uses: link('Sort mail, a script', 'A script'), cost: '$1.20 this month', runs: [['10:40', 'Reading 2 new emails', ''], ['10:25', 'Nothing new', '$0'], ['10:10', '1 filed', '$0.01'], ['09:55', '1 draft for Marta', '$0.02']], live: true },
+    { g: 'Running now', id: 'mail', name: 'Sort new mail', kind: 'Routine', space: 'Work', right: '10:40', sub: 'Every 15 minutes', what: 'Reads new mail but Spam. Writes a reply when someone expects one, and suggests a task when someone asks you for something.', when: 'Every 15 minutes, 07:00 to 21:30', uses: link('Sort mail, a script', 'A script'), cost: '$1.20 this month', runs: [['10:40', 'Reading 2 new emails', ''], ['10:25', 'Nothing new', '$0'], ['10:10', '1 needs nothing', '$0.01'], ['09:55', '1 draft for Marta', '$0.02']], live: true },
     { g: 'Failed', id: 'slack', name: 'Read Contoso on Slack', kind: 'Import', space: 'Work', failed: true, right: '', sub: 'The sign-in has expired', what: "Reads Contoso's channels, so your brief knows what they said.", when: 'Every hour. Next try 14:10', uses: 'Slack, Contoso', cost: '$0.30 this month', runs: [['10:10', 'Sign-in refused', ''], ['07:10', 'Sign-in refused', ''], ['06:25', 'Sign-in refused', ''], ['06:10', 'Sign-in refused. One alert sent', ''], ['Yesterday 18:00', '4 messages read', '$0.01']] },
     { g: 'Today', id: 'invoices', name: 'Check for new invoices', kind: 'Routine', space: 'Work', right: '14:00', sub: 'Weekdays', what: 'Looks for invoices in your mail, saves them to Taxes 2026, and tells you about one that is due within a week.', when: 'Weekdays 14:00', uses: link('Invoice check, a script', 'A script'), cost: '$0', runs: [['Yesterday', '1 saved', '$0'], ['Fri 11/12', 'Nothing new', '$0'], ['Thu 10/12', 'Nothing new', '$0']] },
     { g: 'Today', id: 'bank', name: 'Call the bank about the rate', kind: 'Reminder', space: 'Personal', right: '14:30', sub: 'You asked on Mon 14/12', what: "Puts the call in your Inbox at 14:30, with the bank's number.", when: 'Today 14:30. It comes even if I was offline then', uses: 'Built in', cost: '$0', runs: [], reminder: true },
@@ -55,11 +55,14 @@
   const runs = a => (a.runs.length ? `<div class="j-runs num">${a.runs.map(([t, r, c]) => `<span class="muted">${t}</span><span>${r}</span><span class="muted">${c}</span>`).join('')}</div>` : `<p class="muted">${a.fresh ? "Not yet. It stays off until it has run once and you've seen what it does." : 'Not yet. This is the first time.'}</p>`);
   const trouble = '<p class="j-read">The sign-in has expired. Contoso\'s messages since yesterday 18:00 are missing from your brief. Nothing else is affected.</p>';
   const facts = a => [['When', a.when], ['Uses', a.uses], ['May do alone', a.fixed || a.reminder ? 'Always on' : J.link('See what asks', 'settings:What I can do alone')], ['Cost', a.cost], ...(a.kind === 'Routine' ? [['Most a month, in dollars', `<span class="field j-short"><input placeholder="No limit" aria-label="Most a month for ${a.name}, in dollars"></span>`]] : [])];
+  /* Each email and what came of it. It matters, or it doesn't: that is how the sorting learns. */
+  const MAIL = [['Marta, Contoso', 'Can we start at 09:00?', 'A reply is in your Inbox', 1], ['The school', 'Museum trip, €14 by Friday', 'A task is in your Inbox', 1], ['LinkedIn', 'A recruiter wrote to you', 'Needs you, as you taught me', 1], ['The parcel company', 'Your parcel is on its way', 'Needs nothing', 0], ['Northwind', 'The invoice is paid', 'Noted in Northwind', 0], ['A newsletter', 'Ten ideas for the garden', 'Needs nothing', 0]];
+  const sorted = J.section('Your mail', `${J.from('jess', J.lines(MAIL.map(([who, what, did, on]) => J.line(who, `${what} · ${did}`, `<button class="btn sm">${on ? "It doesn't matter" : 'It matters'}</button>`))))}<div>${J.link('Show 28 more from today')}</div>`, 'What I made of each email. Correct one, and I sort the next ones like it.');
   const pane = (a, state) => `<div><h2>${a.name}</h2><p class="muted">${a.kind} · ${a.space === 'Both' ? 'Work and Personal' : a.space}</p></div>
     ${a.failed ? trouble : ''}<div class="row" data-from="fixed">${acts(a)}</div>${OPENS[state] || ''}
     <div class="j-aside"><div class="j-page">${J.from('jess', `<p class="j-read">${a.what}</p>`)}
       ${a.fixed ? '' : `<div class="field"><input aria-label="Change it" placeholder="Change it: say what should be different">${icon('mic')}</div>`}
-      ${J.section('What happened', J.from('setup', runs(a)))}</div>
+      ${a.id === 'mail' ? sorted : ''}${J.section('What happened', J.from('setup', runs(a)))}</div>
     <dl class="j-facts one" data-from="setup">${facts(a).map(([k, v]) => `<dt class="small">${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
   const items = state => Object.fromEntries(A.map(a => [a.id, pane(a, state)]));
 
@@ -67,14 +70,14 @@
   const away = `<div class="j-top"><div class="grow"><h1>Personal is paused</h1><p class="muted">Until Mon 04/01. Its routines skip their times and catch nothing up. Your reminders still come.</p></div><button class="btn primary" data-go="automations:All">Resume Personal</button></div>`;
   const spaces = `<div class="j-top" data-from="fixed"><div class="card grow"><h3>Pause everything in a space</h3><div class="row"><span class="seg"><button aria-pressed="false">Work</button><button aria-pressed="true">Personal</button></span><button class="btn">Until I resume</button>${field('Or until', '04/01/27')}</div><p class="small muted">Your reminders still come. Work goes on as usual.</p><div class="row"><button class="btn" data-go="automations:${AWAY}">${icon('pause')}Pause Personal</button><button class="btn" data-go="automations:All">Leave it</button></div></div></div>`;
   const HEAD = { [AWAY]: away, 'Pausing a space': top_ + spaces };
-  const OPEN = { All: 'skis', 'One open': 'invoices', 'A failed one': 'slack', 'A reminder': 'bank', 'Not on yet': 'newsletter', Pausing: 'invoices', 'Moving one': 'review', [AWAY]: 'prices', 'Pausing a space': 'skis' };
+  const OPEN = { All: 'skis', 'One open': 'invoices', 'Sort new mail': 'mail', 'A failed one': 'slack', 'A reminder': 'bank', 'Not on yet': 'newsletter', Pausing: 'invoices', 'Moving one': 'review', [AWAY]: 'prices', 'Pausing a space': 'skis' };
   function whole(state, on) {
     return `<div class="j-screen"><div>${HEAD[state] || top_}</div>${J.panes({ list: list(on, state), items: items(state), on, back: 'Automations' })}</div>`;
   }
   screen({
     id: 'automations', group: 'Jess', name: 'Automations', tab: null,
     note: 'Everything Jess does by itself, from one task to every morning, and what stops it: stop the one running, pause one or pause a space. Reminders you set always come.',
-    states: ['All', 'One open', 'Moving one', 'Pausing', 'A reminder', 'Not on yet', 'Pausing a space', AWAY, 'A failed one'],
+    states: ['All', 'One open', 'Sort new mail', 'Moving one', 'Pausing', 'A reminder', 'Not on yet', 'Pausing a space', AWAY, 'A failed one'],
     desktop: state => `<div class="body full">${whole(state, OPEN[state])}</div>`,
     phone: state => whole(state, ['All', 'Pausing a space'].includes(state) ? '' : OPEN[state]),
   });

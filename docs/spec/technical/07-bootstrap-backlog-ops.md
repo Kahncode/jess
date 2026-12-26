@@ -17,7 +17,6 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Claude adapter spike:** one role (drafting) through `claude-bridge`; measure latency and reliability.
 - **Codex adapter:** same pattern, after the Claude spike (stretch).
 - **Brain spike:** done on 26/12/26: GBrain kept ([gbrain-trial.md](../../research/gbrain-trial.md), D137).
-- **Confidentiality check spike** (M10): provenance tracking on real drafts; tune what counts as "belonging to the same project or person" so flags are useful, not noisy.
 - **Script library architecture:** package layout, shared modules, conventions; how the code curator proposes and applies refactors.
 - **CI:** adapt §1.17 to what fact already provides.
 - **Budget discussion:** parked ideas in [budget-notes.md](../backlog/budget-notes.md).

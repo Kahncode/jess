@@ -282,28 +282,29 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Onboarding and settings:** the brain search model, an optional third pick in the models step and in Settings → Tools and models (D135). A Jess set up before M9 offers it on the Brain screen.
 **Done when:** a page edited in the app is recalled by Jess in chat within seconds; a write of Jess's to the same page never overwrites it; a fact Jess inferred shows as tentative until confirmed; the core facts page stays under its cap.
 
-## M10 — Email, follow-ups and the send list
+## M10 — Email and follow-ups
 **Goal:** Jess reads all mail, triages it, drafts replies in the user's voice, and chases what needs chasing.
 **Depends on:** M9, and the Google account tests (see M4).
 **Scope:**
-- Gmail: history polling, scope choice in plain words (drafts only default, or drafts and sending), narrowest scopes, **send probe** at connect time (also run by the security self-check); broker blocks `messages.send` and `drafts.send` without a grant or policy [tech §5.1, §1.5, §1.18].
+- Gmail: history polling, what Jess may do chosen per account (drafts; sending; labelling and archiving), only those scopes asked for (D141), one draft kept in step with its card (D142), **send probe** at connect time (also run by the security self-check); broker blocks `messages.send` and `drafts.send` without a grant or policy [tech §5.1, §1.5, §1.18].
 - Gmail history ids as change markers for skipping unchanged routines [tech §3.1].
-- Mail readers: triage that learns importance, suggested actions, candidates from mail (never slotted until confirmed), injection signals [features §14; tech §1.3].
-- **Confidentiality check on mail:** spike first (provenance on real drafts, tuning "same project or person") [tech §1.5].
+- Mail readers: triage that learns from your corrections, with its daily card and its list in Automations (D144), suggested actions, candidates from mail (never slotted until confirmed), injection signals [features §14; tech §1.3].
+- **Confidentiality check on mail**, tested on invented threads and judged on real mail at acceptance (D150) [tech §1.5].
+- **How you write** (D145): the page with its parts, the interview, lines offered from your corrections.
 - Drafted replies in the user's own voice (not Jess's voice guide) and the sender's language; sending account follows the item's space; sending through trust ladder and confidentiality check [features §14; tech §1.5].
 - Labels for delegation: "Jess: manage", "Jess: follow", and "Jess" (thread → task) [tech §5.1].
-- Forwarded email as capture [features §5].
 - **Follow-ups:** mail conditions (reply arrived on a thread, with deadline), `waiting_on` nudges, chase drafts [features §13; tech §3.3].
-- **Send list:** hand-offs Jess can't do itself (e.g. a WhatsApp message drafted with a deep link) batched and delivered at a chosen time [features §13].
-- Meeting times proposed; meeting prep; inviting guests to events through the trust ladder [features §14; tech §5.1].
+- **Prepared messages:** what Jess can't send itself, such as a WhatsApp message, is a card with the text and a link that opens it ready to send [features §13]. The send list that gathers them comes in M11, with the wrap.
+- Meeting times proposed; notes before a meeting, in the Week only; inviting guests to events through the trust ladder [features §14; tech §5.1].
 - Completion detected from signals (email sent, event finished) [features §12].
-- **Sources and ingestion** [tech §2.9; features §5b]: `sources`, `source_segments`, `source_links`; the `sources/` store, added to backups and restore; storage mode per connection (Gmail and Drive linked, attachments included); pipeline (segment, classify, route against existing items through a code-built shortlist; new candidates for what was said, never the source itself); one review card per source; `read_source` and `search_sources` tools that taint; segment-level provenance; ingestion on demand or as routines the user asks for.
-- Upload of documents and photos of paper documents, stored as snapshot sources [features §5].
+- **Sources and ingestion** [tech §2.9; features §5b]: `sources`, `source_segments`, `source_links`; the `sources/` store, added to backups and restore; storage mode per connection (Gmail and Drive linked, attachments included); pipeline (segment, classify, route against existing items through a code-built shortlist; new candidates for what was said, never the source itself); one review card per source; `read_source` and `search_sources` tools that taint; segment-level provenance; ingestion on demand, by the "Jess" label, or offered on a thread about several things; as routines the user asks for in M12.
+- Upload of any file, stored as a snapshot source; the kinds of D149 are read, each in a limited process of its own [features §5, §5b].
 - **A meeting agreed in a thread with no event** becomes a suggested action, with the event and its invitation prepared [features §14].
-- **Recipient check on mail and guests** against people's confirmed addresses, and for unknown ones from the address and domain, with the approval card's large warning, mocked up and signed off first [features §18; tech §1.5; D133].
+- **Recipient check on mail and guests** against people's confirmed addresses, and for unknown ones from the address and domain, with the approval card's large warning, as in the mockups [features §18; tech §1.5; D133].
+- **People from mail:** everyone you wrote to, as far back as you choose, a page only once there is something to say (D146).
 - **People's history:** `contacts_made`, on the people and companies of M9; last contact from mail and meetings; keep in touch as a follow-up [features §16c; tech §2.2].
 
-**Onboarding and settings:** connect mail step (scope choice, send probe result). Settings → Connections (Gmail scope and probe), Settings → Send list time.
+**Onboarding and settings:** mail in the same step and sign-in as calendars (what Jess may do, send probe result, how far back to look for people); an account connected before gets one Inbox card (D147). Settings → How you write. Settings → Connections (Gmail scope and probe).
 **Done when:** a week of real mail is triaged with drafts in the right language; a draft that quotes another client's notes is flagged on its card; a "Jess: follow" thread is chased on time; an email thread touching three projects becomes one review card that updates the existing items, and "what did they say about X?" finds the passage.
 
 ## M11 — Notifications, inbox and rituals
@@ -317,7 +318,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Decide-by times** on every decision; check-in placement [features §9b].
 - Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].
 - **Slow burn, your part:** attention budget per week, WIP limit (1–2), filled by age, priority and hidden deadlines at the weekly review; untouched items proposed for dropping; leisure excluded; its settings (budget, WIP) [features §11].
-- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, send list, optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; last week's objectives scored and the new week's settled; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; user-c §11].
+- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, the send list at the time you choose [features §13], optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; last week's objectives scored and the new week's settled; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; user-c §11].
 - "Did this happen?" one-tap in the wrap [features §12].
 - Model watch routine (script only) [tech §4.3].
 - The weekly review as a card that stays in the Inbox until done or skipped; projects with no next step raised in it [features §3, §10].
@@ -352,6 +353,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Depends on:** M11b.
 **Spikes first:** **script library architecture**: package layout, shared modules, conventions (same as Jess's backend), how the code curator proposes and applies refactors [tech, Backlog].
 **Scope:**
+- **From M10:** going through mail and documents as routines you ask for, and reading any kind of file with code Jess writes (D149) [features §5b].
 - **Scripts first** [features §2, §17; tech §4.6]: anything scriptable becomes a script from the start; prose skills (SKILL.md) only for judgment or language.
 - **The script library:** one Python package in `data/skills/` with shared modules and reuse; uv, ruff, a type checker, pytest, a lockfile; runs in the sandbox. Never Jess's own internal code, which is maintained through fact and never modified by Jess [tech §4.6].
 - Skill and script index in context, load on demand; tools list / read / run / write [tech §4.6].

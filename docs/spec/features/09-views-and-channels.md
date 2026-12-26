@@ -20,7 +20,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - Notifications that come close together are grouped into one. If the app is open on a device, you see it there instead of a push on every device.
 - Every notification opens its card directly; "less of this" teaches Jess, and Activity can tell you why you were pinged.
 - **Doors in, not homes:**
-  - Email: Jess reads your mailbox directly; an optional "Jess" label turns a thread into a task. An own address for Jess stays optional.
+  - Email: Jess reads your mailbox directly; an optional "Jess" label turns a thread into a task. An address of Jess's own waits: [jess-mailbox-notes.md](../backlog/jess-mailbox-notes.md).
   - Slack, several workspaces, each bound to a space (DMs and threads map to chats, decision cards as Slack messages; Jess only posts where you asked). Slack DM can also be an extra notification channel.
   - Discord as a stretch goal, not built at first.
   - WhatsApp and LinkedIn messages (D131), through the connection you choose: a bridge on your own server for WhatsApp, or Unipile for both. Jess reads them as it reads mail, and a reply it wrote is a card with Send. Connecting says plainly what you risk: the bridge is unofficial and WhatsApp may restrict the account; Unipile is a third party that sees the messages. Without a connection, a message is still prepared for you to send (§13).

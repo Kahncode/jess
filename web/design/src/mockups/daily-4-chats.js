@@ -13,6 +13,7 @@
     { state: 'Over the cap', title: 'Friday', word: '', gist: 'Friday afternoon is free now', dot: '', right: '09:30' },
     { state: 'Key caught', title: 'Web search', word: '', gist: 'I removed a key from your message', dot: '', right: '09:15' },
   ];
+  LIST.push({ state: 'Voice interview', title: 'How you write', word: 'Needs an answer', gist: 'Which of these would you send?', dot: 'soon', right: '09:05' });
   const OLDER = [['What did the banker say about rates?', '3.1% for ten years', 'Mon 14/12'], ['Ideas for the workshop', 'Three openings, one kept', 'Fri 11/12']];
   const table = (heads, rows) => `<table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>`;
   const task = (name, rows) => `<section class="d-sec" data-from="setup"><div class="d-head"><h3>Task</h3><a class="d-link small" href="#item">Open it</a></div><p>${name}</p>${facts(rows)}</section>`;
@@ -37,6 +38,9 @@
     'Reported back': { makes: 'The trains',
       html: me('Which trains work for ski week, there on the 3rd and back on the 10th?') + says(`<p class="small muted">Worked in the background for 4 minutes</p><p>Take the 08:10 going out. It is the only one with no change. For the way back, the 16:30 leaves time for a last morning.</p>${work('checked 2 train sites<br>compared 11 trains with your calendar<br>4 minutes · $0.06')}<p>Want me to prepare the booking?</p>`),
       panel: `<section class="d-sec" data-from="jess"><h3>Going out, Wed 03/02</h3>${table(['Train', 'Changes', 'Price'], [['<b>08:10 to 13:05</b>', '0', '€42'], ['09:40 to 15:50', '1', '€36'], ['12:10 to 18:20', '2', '€31']])}</section><section class="d-sec" data-from="jess"><h3>Coming back, Wed 10/02</h3>${table(['Train', 'Changes', 'Price'], [['<b>16:30 to 21:20</b>', '0', '€38'], ['10:05 to 15:10', '0', '€44']])}</section><div><button class="btn">Prepare the booking</button></div>${task('Book the trains', [['Project', 'Ski week'], ['When', 'Today 16:00, 10 min']])}` },
+    'Voice interview': { makes: 'How you write',
+      html: says('<p>I read 30 emails you sent. To clients you answer in the first line and ask one question at a time. Is that on purpose?</p>') + me('Yes. And never long, they read on their phone.') + says('<p>Noted. Now two ways to say no to a client:</p>') + question({ q: 'Which would you send?', why: 'A client asks for the work a week early.', options: ['"Hi Marta, next week is full. The 22nd works. Alex"', '"Hi Marta, thanks for asking. I would love to help, but next week is tricky. Could the 22nd work?"', 'Neither'], by: 'Question 4 of about 10. Stop whenever you like.' }),
+      panel: `<section class="d-sec" data-from="jess"><h3>So far</h3>${facts([['Everywhere', 'Short sentences'], ['Work email, clients', 'The answer first. One question per email. Never long'], ['Work email, colleagues', 'Not asked yet'], ['WhatsApp, friends', 'Not asked yet']])}</section><p class="small muted" data-from="fixed">I add nothing to ${`<button class="d-link" data-go="settings:How you write">How you write</button>`} until you say so at the end.</p>` },
     Stopped: { makes: 'About',
       html: me('Ask the ski hotel if we can check in at noon.') + says(`<p>I wrote a short email and asked for your yes.</p><p class="row small muted">${icon('close')}You said no to sending it, 09:48</p><p>Stopped because you declined the email. The draft is saved. I won't ask again unless you bring it up.</p>`),
       panel: quote('Draft to the ski hotel, not sent', 'Hello, could we check in at noon on 03/02? Our train arrives early.') + task('Arrive early at the hotel', [['Project', 'Ski week'], ['When', 'Not planned yet']]) },
@@ -72,7 +76,7 @@
   screen({
     id: 'chats', group: 'Every day', name: 'Chats', tab: null, desktop, phone: phoneView,
     note: 'The conversation in the middle, what it is making on the right. What comes out lives in its task, so a chat can be closed and forgotten.',
-    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'List'],
+    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'List'],
     ready(root, state) {
       count(root, DAILY.INBOX.ITEMS.length);
       if (state === 'Over the cap') root.querySelectorAll('.d-spend').forEach(m => { m.classList.add('over'); m.querySelector('span').textContent = '$20.40 / $20'; m.querySelector('i').style.width = '100%'; });

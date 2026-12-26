@@ -66,6 +66,11 @@
   function block(e, d) {
     const top = `<div><h2 class="p-panetitle">${e.name}</h2><p class="muted num">${LONG[d.day]} ${d.date}/12, ${Plan.clock(e.from)} to ${Plan.clock(e.to)}</p></div>`;
     const says = text => `<p class="muted" data-from="fixed">${text}</p>`;
+    if (e.name === 'Contoso kickoff') return `${top}<div class="row" data-from="fixed"><button class="btn">Open in Google</button></div>
+      <section class="p-section" data-from="jess"><h3>Before you go in</h3><p>First meeting since they asked for two more days in March. Marta moved it from 10:00 to 09:00.</p></section>
+      <section class="p-section" data-from="setup"><h3>Open between you</h3>${Plan.facts([['You owe them', 'The new quote, ready'], ['They owe you', 'The November invoice, since 03/12'], ['Undecided', 'Paying in two parts']])}</section>
+      <section class="p-section" data-from="setup"><h3>Who</h3>${Plan.facts([['<button class="d-link" data-go="brain:A person">Marta</button>', 'Wrote today 08:52'], ['Paul Berg', 'Last met Thu 10/12'], ['Lena Holm', 'You\'ve never met']])}</section>
+      <p class="small muted" data-from="fixed">Only you see this. It is here, not in Google, so the guests never get it.</p>`;
     if (e.kind === 'google') return `${top}<div class="row" data-from="fixed"><button class="btn">Prepare me</button><button class="btn">Open in Google</button></div><div data-from="setup">${Plan.facts([['Who', WHO[e.calendar] || 'You'], ['From', 'Your Google calendar']])}</div>${says('I plan around it and never move it without your yes.')}`;
     if (e.kind === 'travel') return top + Plan.week.travel();
     if (e.kind === 'ghost') return top + says('It was here until Marta booked a call. It is now on Thursday 10:30.');
@@ -77,7 +82,7 @@
       <section class="p-section" data-from="fixed"><h3>Move it to</h3><div class="row">${fits.map(f => `<button class="btn sm num">${f}</button>`).join('')}<button class="btn sm">Another time</button></div><p class="small muted">Or drag it in the week. Nothing else moves until you replan.</p></section>
       <div data-from="setup">${Plan.facts([['Project', `<a href="#item">${project}</a>`], ['Takes', Plan.length(e.to - e.from)]])}</div>`;
   }
-  const firstOf = state => ({ 'A block open': '2.0', 'A block you moved': '5.0', Travel: '1.2', Conflict: '2.1' }[state] || '1.1');
+  const firstOf = state => ({ 'A block open': '2.0', 'Notes for a meeting': '3.0', 'A block you moved': '5.0', Travel: '1.2', Conflict: '2.1' }[state] || '1.1');
   const at = (days, key) => { const [d, i] = key.split('.').map(Number); return [days[d].events[i], days[d]]; };
 
   /** What the pane holds in a state that isn't about one block. */
@@ -101,7 +106,7 @@
     return `<div class="body full"><div class="p-split calendar"><div class="p-scroller">${title}${calendar}</div><div class="p-scroller p-pane">${NOTICES[state] || ''}<div class="p-main" data-detail>${paneFor(days, state)}</div></div></div></div>`;
   }
   function phone(state) {
-    const days = daysFor(state), i = { 'A block open': 2, Conflict: 2, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'A block you moved', 'Travel'].includes(state);
+    const days = daysFor(state), i = { 'A block open': 2, 'Notes for a meeting': 3, Conflict: 2, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'Notes for a meeting', 'A block you moved', 'Travel'].includes(state);
     const fresh = state === 'Nothing planned';
     if (PANES[state] && !fresh) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
     if (state === 'An objective open') return `<button class="p-crumb small" data-tabto="Objectives">${icon('left')}Objectives</button><div class="p-main" data-detail>${Plan.objectives.pane(Plan.objectives.STATES[state])}</div>`;
@@ -138,6 +143,6 @@
   screen({
     id: 'week', group: 'Plan', name: 'Week', tab: 'Week',
     note: 'Your calendars and the blocks I placed around them, and beside them what you want done this week. Pick a block to see why it is there. Move what you like, then replan: what you moved stays where you put it.',
-    states: ['Plan', 'A block open', 'A block you moved', 'Just replanned', 'Objectives', 'An objective open', 'Adding an objective', 'Objectives, next week', 'No objectives yet', 'A new week', 'Travel', 'Nothing planned', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
+    states: ['Plan', 'A block open', 'Notes for a meeting', 'A block you moved', 'Just replanned', 'Objectives', 'An objective open', 'Adding an objective', 'Objectives, next week', 'No objectives yet', 'A new week', 'Travel', 'Nothing planned', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
   });
 })();

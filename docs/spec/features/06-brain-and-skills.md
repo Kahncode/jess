@@ -33,6 +33,8 @@ Jess keeps track of the people and companies around you, as a light CRM (D128).
 - **A page each**, in the brain: who they are, what you know, what is open between you.
 - **When they can be reached:** hours you give on their page or in a chat, in their time zone. Hours read in an email are a claim, and count once you confirm them.
 - **One history across channels:** mail, meetings, messages and what you tell Jess.
+- **Everyone you wrote to is added** (D146), with their address, not newsletters or automatic senders. When you connect mail, Jess asks how far back to look: 3 months, a year, everything or not at all. It reads only names, addresses and dates, with no model, so it costs nothing.
+- **A page comes with the first thing to say.** Until then, a person is a name, an address and a history.
 - **Last contact** is worked out by code from that history, never guessed.
 - **Keep in touch:** a rhythm you choose for a person ("every 6 weeks"), counted from the last contact. When it is due, it is a follow-up like any other (§13).
 - **A CRM you already use** stays the owner of its data: Jess reads it through its connector and links to it.

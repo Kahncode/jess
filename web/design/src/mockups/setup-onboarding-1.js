@@ -38,8 +38,8 @@
     go: 'Continue',
   };
   const calendar = {
-    html: say('Connect your calendars', 'I plan around what is already there. Mail can wait until you want it.')
-      + `<div class="card">${J.lines([J.line('I read every calendar in the account', 'So nothing is planned on top of a meeting'), J.line('I write to one new calendar, called Jess', 'I leave your own events alone unless you say yes'), J.line('Travel time goes in your main calendar', 'Marked busy, so nobody books you on the way')])}<p class="small muted">You sign in at Google. I never see your password.</p></div>`,
+    html: say('Connect your calendars and mail', 'I plan around what is already there, and find what needs you in your mail. You choose what I may do with it.')
+      + `<div class="card">${J.lines([J.line('I read every calendar in the account', 'So nothing is planned on top of a meeting'), J.line('I write to one new calendar, called Jess', 'I leave your own events alone unless you say yes'), J.line('Travel time goes in your main calendar', 'Marked busy, so nobody books you on the way'), J.line('I read your mail and write drafts', 'Sending is off unless you turn it on. You can leave mail out')])}<p class="small muted">You sign in at Google. I never see your password.</p></div>`,
     go: 'Connect Google', to: 'Set up Google', skipNote: 'Without a calendar I plan from your tasks alone.',
   };
   const windows = {
@@ -49,11 +49,11 @@
   };
   /* What the Calendar step opens. They are part of it, so the count doesn't move. */
   const KINDS = ['onboarding:Set up Google', 'onboarding:Set up Google, work'];
-  const google = which => ({ html: say('Connect a Google account', 'About 5 minutes, once for each account. You can add the others later.') + J.google.guide(which, KINDS), go: 'Sign in at Google', to: 'Google works', back: 'Calendar' });
-  const works = { html: say('Your calendars are in', 'From now on I plan around them.') + J.google.tested + J.google.calendars, go: 'Continue', skip: 'Add another account', skipTo: 'Set up Google', back: 'Set up Google' };
-  window.J_PARTS = { 'Models to pick': ['Models', pick], 'Set up Google': ['Calendar', google('personal')], 'Set up Google, work': ['Calendar', google('work')], 'Google works': ['Calendar', works] };
+  const google = which => ({ html: say('Connect a Google account', 'About 5 minutes, once for each account. You can add the others later.') + J.google.guide(which, KINDS), go: 'Sign in at Google', to: 'Google works', back: 'Calendars and mail' });
+  const works = { html: say('Your calendars and mail are in', 'From now on I plan around them.') + J.google.tested + J.google.lookBack + J.google.calendars, go: 'Continue', skip: 'Add another account', skipTo: 'Set up Google', back: 'Set up Google' };
+  window.J_PARTS = { 'Models to pick': ['Models', pick], 'Set up Google': ['Calendars and mail', google('personal')], 'Set up Google, work': ['Calendars and mail', google('work')], 'Google works': ['Calendars and mail', works] };
   window.J_STEPS = [
-    ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['Models', models], ['What to help with', help], ['Calendar', calendar], ['Windows', windows],
+    ['Sign in', signIn], ['About you', about], ['Recovery kit', kit], ['Models', models], ['What to help with', help], ['Calendars and mail', calendar], ['Windows', windows],
   ];
   window.J_SETUP = { say, choice };
 })();
