@@ -13,7 +13,8 @@ from sqlalchemy import select
 
 from jess.agents.background import AgentTask, in_background
 from jess.agents.tracing import start_tracing, stop_tracing
-from jess.commands import Actor
+from jess.commands import Actor, execute
+from jess.commands.agreement.working import SaveWorking
 from jess.commands.costs.limits import SetLimit
 from jess.commands.decisions.answering import answer_card
 from jess.commands.decisions.templates import ChooseAnswer
@@ -95,6 +96,10 @@ async def test_a_run_that_asks_ends_and_your_answer_starts_another_once_from_whe
     await work(settings)
     (asked,) = await runs(desk)
     assert (asked.id, asked.status, asked.result) == (first, "finished", "needs_you")
+    # What it goes on with is what it began with
+    async with desk.database.transaction(user_id=desk.user) as session:
+        changed = SaveWorking(together="Keep small questions together.", judging="", base_revision_id=None)
+        await execute(session, changed, actor=Actor.YOU)
 
     # Within the seconds it can be undone in, nothing goes on
     taken_back = await answer(desk, "thu")
@@ -118,6 +123,7 @@ async def test_a_run_that_asks_ends_and_your_answer_starts_another_once_from_whe
     assert second.grants == asked.grants
     before, after = (json.loads(each.content)["messages"] for each in desk.outside.calls)
     assert after[: len(before)] == before
+    assert "Ask me only what you can't work out." in str(before[0])
     assert "Friday" in str(after[-1])
 
 

@@ -1,6 +1,6 @@
 // What must be decided today, answered in place (daily-1-today.js): the Inbox's own cards of today, so an answer here is
 // the same as there. An approval opens in the Inbox, where all it does is shown. Everything else that waits is under
-// Can wait.
+// Can wait. How to work with me answers the cards about its lines in the same way.
 
 import { useEffect, useRef, useState } from "react";
 
@@ -88,8 +88,15 @@ function ApprovalLink({ shown }: { shown: Shown }) {
   );
 }
 
-export function Answers({ cards }: { cards: readonly Shown[] }) {
-  const answerCard = useAnswerCard("/today");
+/** `back`: the page a step an answer opens comes back to. */
+export function Answers({
+  cards,
+  back = "/today",
+}: {
+  cards: readonly Shown[];
+  back?: string | undefined;
+}) {
+  const answerCard = useAnswerCard(back);
   const { drawn, leave, left, keyOf } = useSteppingOut(cards);
   const { list, goes } = useFocusOnwards();
   if (!drawn.length) return null;

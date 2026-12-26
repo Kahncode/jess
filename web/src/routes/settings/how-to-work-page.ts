@@ -6,6 +6,6 @@ import type { SettingsPage } from "@/shell/registry";
 export const howToWorkPage: SettingsPage = {
   id: "how-to-work-with-me",
   title: "How to work with me",
-  about: "My voice and character",
+  about: "What I should know, and my character",
   component: HowToWork,
 };

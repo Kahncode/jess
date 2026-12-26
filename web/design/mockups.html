@@ -1462,7 +1462,7 @@ const DAILY = (() => {
   const facts = rows => `<dl class="d-kv">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
 
   /** A question: the text is Jess's, the template is fixed. Tapping an option answers it. */
-  const question = ({ q, why, options, by, soon, across }) => `<div class="card decision"><div data-from="jess"><h3>${q}</h3><p class="muted">${why}</p></div><div class="opts ${across ? 'across' : ''}">${options.map(o => option(...[].concat(o))).join('')}</div>${decideBy(by, soon)}</div>`;
+  const question = ({ q, why, facts = [], options, by, soon, across }) => `<div class="card decision"><div data-from="jess"><h3>${q}</h3><p class="muted">${why}</p>${facts.length ? `<dl class="facts" style="margin-top:12px">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>` : ''}</div><div class="opts ${across ? 'across' : ''}">${options.map(o => option(...[].concat(o))).join('')}</div>${decideBy(by, soon)}</div>`;
 
   /** The reserved frame. Rows are [name, value]; every value comes from the real action. Plain buttons, no pencil. `allow`: what the tick allows for good, never beside a warning. `loud`: the large warning, for an address that doesn't fit: what is wrong takes the title bar, and the action moves under it. */
   const loudTop = ({ wrong, compare, why }, title) => `<div class="title">${icon('warn')}<h3>${wrong}</h3></div><div class="d-compare"><dl>${compare.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><p>${why}</p></div><p class="d-action">${icon('lock')}<b>${title}</b></p>`;
@@ -3862,10 +3862,10 @@ KEYS.now = { ...KEYS.defaults };
   const JUDGE = "Promises to other people and due dates come first.\nThen what moves my goals.\nThings under 5 minutes go together, in one go.\nWhat I've moved three times: ask me what is in the way.";
   const words = (title, text) => `<label class="j-sec" style="gap:4px"><span class="label">${title}</span><textarea class="d-write" rows="6" aria-label="${title}">${text}</textarea></label>`;
   const full = share => `<div class="j-sec" data-from="fixed"><div class="meter"><i style="width:${share}%"></i></div><div class="row"><span class="small muted grow">${share}% full. I read all of it in every conversation.</span><button class="btn">Save</button></div></div>`;
-  const strict = `<div data-from="fixed">${DAILY.question({ q: 'Make "No calls before 10:00" a schedule rule?', why: 'Here I only read it. As a rule, every plan follows it, and you change it in Schedule rules.', options: ['Yes, and ask me before breaking it', 'Yes, when it is possible', 'No, just keep it in mind'], by: 'Saved. This is about one line of it.' })}</div>`;
-  const howToWork = rule => `<div class="j-page">${J.section('How to work with me', J.from('setup', words('Working together', WORK) + words('How to judge my tasks', rule ? `${JUDGE}\nNo calls before 10:00.` : JUDGE), 'j-sec') + full(rule ? 34 : 31) + (rule ? strict : ''), 'I started it with what suits most people. Change any of it.')}
-    ${J.lines([J.line('Different at work?', 'A space can add its own page. I read it after this one.', '<button class="btn sm">Add one for Work</button>')])}
-    ${J.section('Voice and character', J.from('setup', `<textarea class="d-write" aria-label="Voice and character">${SOUL}</textarea>`) + full(22), 'Optional. Leave it empty and I stay plain.')}</div>`;
+  const strict = `<div data-from="fixed">${DAILY.question({ q: 'Make "No calls before 10:00" a schedule rule?', why: 'Here I only read it. As a rule, every plan follows it, and you change it in Schedule rules.', facts: [['The rule', 'Never planned 00:00–10:00'], ['For', 'Calls']], options: ['Yes, and ask me before breaking it', 'Yes, when it is possible', 'No, just keep it in mind'], by: 'This is about one line of How to work with me.' })}</div>`;
+  const howToWork = rule => `<div class="j-page">${J.section('How to work with me', J.from('setup', words('Working together', WORK) + words('How to judge my tasks', rule ? `${JUDGE}\nNo calls before 10:00.` : JUDGE), 'j-sec') + full(rule ? 8 : 7) + (rule ? strict : ''), 'I started it with what suits most people. Change any of it.')}
+    ${J.lines([J.line('Different in one space?', 'A space can add its own page. I read it after this one.', '<button class="btn">Add one for Work</button><button class="btn">Add one for Personal</button>', true)])}
+    ${J.section('Voice and character', J.from('setup', `<textarea class="d-write" aria-label="Voice and character">${SOUL}</textarea>`) + full(5), 'Optional. Leave it empty and I stay plain.')}</div>`;
   J.pages['How to work with me'] = () => howToWork(false);
   J.pages['A rule you wrote'] = () => howToWork(true);
 })();

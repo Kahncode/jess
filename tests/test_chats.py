@@ -34,6 +34,10 @@ async def task(desk: ChatDesk, title: str) -> UUID:
 
 async def test_a_turn_acts_answers_and_the_next_one_reads_the_same_stable_part(desk: ChatDesk) -> None:
     item_id = await task(desk, "Call the plumber")
+    home = (await desk.read(f"/items/{item_id}"))["space_id"]
+    page = {"judging": "Promises come first.", "base_revision_id": None}
+    await desk.write("PUT", "/agreement/working", {"together": "Ask me less.", **page})
+    await desk.write("PUT", "/agreement/working", {"together": "Ask me more at home.", "space_id": home, **page})
     desk.outside.answers = [
         calls("items_change", item_id=str(item_id), title="Call the plumber on Friday"),
         says("Renamed. Due {{date:2026-12-25}}"),
@@ -54,11 +58,16 @@ async def test_a_turn_acts_answers_and_the_next_one_reads_the_same_stable_part(d
         [str(item_id)],
     )
 
-    # It would change the stable part, if that were made again
+    # They would change the stable part, if that were made again
+    yours = (await desk.read("/agreement/working"))["yours"]["revision_id"]
+    changed = {"together": "Ask me nothing.", "judging": "", "base_revision_id": yours}
+    await desk.write("PUT", "/agreement/working", changed)
     await desk.write("PUT", "/agreement/soul", {"body": "Be cheerful", "base_revision_id": None})
     await desk.talk("What else?", chat["id"])
     first, second, third = (desk.asked(n) for n in range(3))
     assert first["messages"][0] == second["messages"][0] == third["messages"][0]
+    stable = words_of(first["messages"][0])
+    assert 0 < stable.index("Ask me less.") < stable.index("Ask me more at home.")
     assert first["tools"] == second["tools"] == third["tools"]
     # What was said is a prefix of what comes next, so the provider's cache holds
     said = [[words_of(each) for each in asked["messages"]] for asked in (second, third)]

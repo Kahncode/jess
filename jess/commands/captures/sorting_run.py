@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.assistant import assistant_name
+from jess.commands.agreement.texts import how_to_work
 from jess.commands.captures.files import CaptureFiles
 from jess.commands.captures.interpreting import Found, problem, resolved
 from jess.commands.captures.knowing import Beside, known_for
@@ -23,6 +24,7 @@ from jess.commands.captures.reading import Reading, What, as_it_is
 from jess.commands.captures.sorting import ProposeThings, SortCapture, lock_sorting
 from jess.commands.captures.views import CaptureState
 from jess.commands.costs.ledger import Purpose
+from jess.commands.decisions.views import item_space
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.models.roles import Role, model_for
 from jess.commands.runs.agents import agent_job
@@ -49,6 +51,8 @@ class _Asked:
     capture: Capture
     beside: Beside
     assistant: str
+    # How to work with you, for its prompt
+    working: str
     sees: bool
 
     @property
@@ -118,7 +122,9 @@ async def _ask(session: AsyncSession, held: HeldRun, close: Collection[UUID]) ->
     model = await model_for(session, Role.VISION)
     sees = (await session.execute(select(ModelPrice.sees).where(ModelPrice.model == model))).scalar_one_or_none()
     name = await assistant_name(session, get_settings().data.root)
-    return _Asked(await require_user(session), capture, beside, name, sees=sees is not False)
+    space_id = capture.space_id or await item_space(session, capture.item_id or capture.project_id)
+    working = await how_to_work(session, space_id)
+    return _Asked(await require_user(session), capture, beside, name, working, sees=sees is not False)
 
 
 async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
@@ -136,6 +142,8 @@ async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
     instructions = prompt("sort", asked.assistant)
     if capture.outside:
         instructions += "\n\n" + prompt("sort-outside", asked.assistant)
+    if asked.working:
+        instructions += f"\n\n{asked.working}"
     said: Sequence[str | BinaryContent] = [known.told(), f"Their words:\n{capture.text}"]
     if capture.outside:
         said = [known.told(), f"What they shared:\n{capture.text}"]
