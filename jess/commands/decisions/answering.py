@@ -13,7 +13,7 @@ from uuid import UUID
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.effects import close, leave_for_later, run_answer
+from jess.commands.decisions.effects import ActionRef, close, leave_for_later, run_answer
 from jess.commands.decisions.kinds import KINDS, ApprovalKind, get_kind
 from jess.commands.decisions.templates import Answer, ApproveAnswer, answer_error
 from jess.commands.decisions.views import (
@@ -55,6 +55,13 @@ class AnswerDecision(Command[Answered]):
     decision_id: UUID
     version: Version
     answer: Answer
+
+    async def prepare(self, session: AsyncSession) -> None:
+        """What the action a yes runs needs recorded before it, such as what you changed in the brain by hand."""
+        if isinstance(self.answer, ApproveAnswer) and self.answer.approved:
+            row = await get_decision(session, self.decision_id)
+            if row.action and row.state == DecisionState.OPEN:
+                await ActionRef.model_validate(row.action).build().prepare(session)
 
     async def apply(self, session: AsyncSession) -> Done[Answered]:
         row, card = await open_card(session, self.decision_id, self.version)

@@ -6,10 +6,11 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
 from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
-from tests.brain_desk import CONTOSO, contoso_page, data_folder
+from tests.brain_desk import CONTOSO, contoso_page, data_folder, edit
 from tests.chat_desk import ChatDesk, chat_desk
 from tests.fake_openrouter import calls, says
 from tests.outside_desk import read_by_models, tainted, unmarked_in
@@ -58,6 +59,19 @@ async def test_an_answer_names_only_files_it_was_given_and_is_as_sure_as_its_wea
     assert CLAIM not in unmarked_in(desk.outside.calls)
 
 
+async def test_the_pages_are_sources_of_the_run_and_a_claim_outside_the_facts_marks_a_page_whole(
+    desk: ChatDesk, data: Path
+) -> None:
+    edit(data / "brain" / CONTOSO, "Contoso, a client\n\n## Notes\n- Owes nothing (claimed by an email, 2026-12-10)\n")
+    desk.outside.answers = [found("A client.", [1], [])]
+    await ask(desk, "Contoso")
+    assert "Contoso, a client" in read_by_models(desk.outside.calls)
+    assert "Contoso, a client" not in unmarked_in(desk.outside.calls)
+    async with desk.work.transaction() as session:
+        query = "SELECT s.page, s.untrusted, r.tainted FROM run_sources s JOIN runs r ON r.id = s.run_id"
+        assert [tuple(row) for row in await session.execute(text(query))] == [(CONTOSO, True, True)]
+
+
 async def test_none_has_it_and_typing_calls_no_model(desk: ChatDesk) -> None:
     found_pages = (await desk.read("/brain/search?q=contoso"))["results"]
     assert [page["path"] for page in found_pages] == [CONTOSO]
@@ -88,7 +102,7 @@ async def test_a_chat_opened_on_a_page_knows_it_and_what_others_claim_there_tain
     desk.outside.answers = [says("Noted.")]
     chat = await desk.talk("This is wrong", page=CONTOSO)
     assert chat["page"]["name"] == "Contoso"
-    assert "Pays late (worked out, 4 invoices, 2026-12-01)" in unmarked_in(desk.outside.calls)
+    assert "Pays late (worked out, 4 invoices, 2026-12-01)" in read_by_models(desk.outside.calls)
     assert CLAIM not in unmarked_in(desk.outside.calls)
     assert await tainted(desk.work, chat["id"])
     refused = await desk.write("POST", "/chats", {"text": "Hi", "page": "people/Nobody.md"}, status=404)

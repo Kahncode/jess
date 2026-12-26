@@ -9,7 +9,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, UniqueConstraint, Uuid
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -68,15 +68,16 @@ class RunSource(Base):
     """
     Something of yours a run loaded into its context (tech §1.5): the confidentiality check reads it from M8.
 
-    Not keys: an undo may remove the item, and the copy of a calendar drops events as days go by.
+    Not keys: an undo may remove the item or the page, and the copy of a calendar drops events as days go by.
     """
 
     __tablename__ = "run_sources"
     __table_args__ = (
-        UniqueConstraint("run_id", "item_id", "calendar_id", "event_id", postgresql_nulls_not_distinct=True),
+        UniqueConstraint("run_id", "item_id", "calendar_id", "event_id", "page", postgresql_nulls_not_distinct=True),
         CheckConstraint(
             "(kind = 'item') = (item_id IS NOT NULL) AND (kind = 'event') = (event_id IS NOT NULL)"
-            " AND (kind = 'event') = (calendar_id IS NOT NULL) AND kind IN ('item', 'event')",
+            " AND (kind = 'event') = (calendar_id IS NOT NULL)"
+            " AND (kind = 'page') = (page IS NOT NULL) AND kind IN ('item', 'event', 'page')",
             name="kind",
         ),
     )
@@ -89,6 +90,10 @@ class RunSource(Base):
     # The provider's ids
     calendar_id: Mapped[str | None] = mapped_column(Text)
     event_id: Mapped[str | None] = mapped_column(Text)
+    # The path of a page of the brain, and those of the projects and people it is about: itself, and what it links to
+    page: Mapped[str | None] = mapped_column(Text)
+    projects: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    people: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     # Someone else may have written its words: it tainted the run
     untrusted: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = created_at_column()

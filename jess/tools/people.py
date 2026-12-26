@@ -68,8 +68,9 @@ class ItemPeopleSet(ItemPeople):
 
 
 declare(AddedThing, Whose.ITEM, "state")
-for _yours in (NotLinked, NamedCompany, FoundPerson):
-    declare(_yours, Whose.YOURS)
+declare(NotLinked, Whose.YOURS)
+for _named in (NamedCompany, FoundPerson):
+    declare(_named, Whose.NAME)
 declare(PersonHours, Whose.YOURS, "time_zone")
 
 

@@ -33,6 +33,8 @@ from tests.sorting_model import found, thing
 # Each tool, with the commands it runs
 READS = dict.fromkeys(
     (
+        "brain_read",
+        "brain_search",
         "calendar_read",
         "days_read",
         "items_read",
@@ -69,6 +71,13 @@ ASKS = {
     "rules_propose_remove": {"decisions.raise_approval"},
     "settings_propose": {"decisions.raise_approval"},
 }
+# What Jess knows. Once a run read someone else's words, a correction, a deletion and the core facts are a card
+BRAIN = {
+    "brain_correct": {"brain.correct", "decisions.raise_approval"},
+    "brain_forget": {"brain.forget", "decisions.raise_approval"},
+    "brain_link": {"brain.link"},
+    "brain_remember": {"brain.create_page", "brain.remember", "decisions.raise_approval"},
+}
 # The way out of Jess: what these do is decided by the trust rules (`effects.request`)
 WAY_OUT = dict.fromkeys(
     ("event_cancel", "event_change", "event_create", "event_move"),
@@ -86,7 +95,7 @@ PERSON_HOURS = {"people_propose_hours": {"decisions.raise_approval"}}
 
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS
-UNWATCHED: Tools = SUB_RUN | ASKS | WAY_OUT
+UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | PERSON_HOURS,

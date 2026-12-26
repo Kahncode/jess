@@ -17,11 +17,9 @@ from jess.agents.prompts import prompt
 from jess.agents.structured import structured
 from jess.ai.client import ModelCalls
 from jess.assistant import assistant_name
-from jess.commands.brain.files import BrainFiles
 from jess.commands.brain.known import Confidence, Fact
-from jess.commands.brain.page import Page
+from jess.commands.brain.loaded import Pages, pages_now
 from jess.commands.brain.read import PageName, named
-from jess.commands.brain.recorded import in_files
 from jess.commands.costs.ledger import Purpose
 from jess.commands.keys import find_keys, without_keys
 from jess.commands.layer import CommandError
@@ -36,6 +34,7 @@ from jess.outside.gate import Gate
 from jess.outside.markers import cut
 from jess.outside.pages import tell_page
 from jess.settings import get_settings
+from jess.tools.loaded import Loaded, record_sources
 
 # What one answer reads: the best pages found, each cut at this many characters
 MOST_PAGES, _PAGE_LENGTH = 8, 12_000
@@ -98,19 +97,21 @@ class _Given:
         )
 
 
-async def answer_from(
-    work: Work, client: SecretsClient, files: BrainFiles, paths: Sequence[str], question: str
-) -> AnswerView:
+async def answer_from(work: Work, client: SecretsClient, paths: Sequence[str], question: str) -> AnswerView:
     """What the pages say of it. Raises a `ModelCallError` when no model answered, a limit reached included."""
-    pages = await in_files(lambda: _read(files, paths))
-    if not pages:
-        return AnswerView(answer=None, files=[], confidence=None, source=None, left_out=False)
-    claimed = any(fact.known.confidence is Confidence.CLAIMED for page in pages.values() for fact in page.facts)
     async with work.transaction() as session:
-        run_id = await open_run(session, NewRun(RunKind.MODEL, "background", tainted=claimed))
+        pages = await pages_now(session)
+    # Those still there
+    read = [path for path in paths[:MOST_PAGES] if path in pages.content]
+    if not read:
+        return AnswerView(answer=None, files=[], confidence=None, source=None, left_out=False)
+    loaded = Loaded(pages={path: pages.loaded(path) for path in read})
+    async with work.transaction() as session:
+        run_id = await open_run(session, NewRun(RunKind.MODEL, "background"))
+        await record_sources(session, run_id, loaded)
     async with hold(work, client, run_id) as held:
         try:
-            view = await _ask(held, pages, question)
+            view = await _ask(held, pages, read, question)
         except RunStoppedError, JessIsUpdatingError:
             raise
         except Exception as error:
@@ -122,14 +123,8 @@ async def answer_from(
     return view
 
 
-def _read(files: BrainFiles, paths: Sequence[str]) -> dict[str, Page]:
-    """Those still there. Blocking."""
-    contents = {path: files.read(path) for path in paths[:MOST_PAGES]}
-    return {path: Page.read(content) for path, content in contents.items() if content is not None}
-
-
-async def _ask(held: HeldRun, pages: dict[str, Page], question: str) -> AnswerView:
-    given = await _give(Gate(held), pages)
+async def _ask(held: HeldRun, pages: Pages, read: list[str], question: str) -> AnswerView:
+    given = await _give(Gate(held), pages, read)
     async with held.record.transaction() as session:
         name = await assistant_name(session, get_settings().data.root)
     text = f"Question:\n{without_keys(question, find_keys(question))}\n\n{given.text}"
@@ -137,20 +132,20 @@ async def _ask(held: HeldRun, pages: dict[str, Page], question: str) -> AnswerVi
     return given.view(await structured(model, prompt("answer", name), text, _Answered, given.problem))
 
 
-async def _give(gate: Gate, pages: dict[str, Page]) -> _Given:
+async def _give(gate: Gate, pages: Pages, read: list[str]) -> _Given:
     facts: list[tuple[int, Fact]] = []
     said: list[str] = []
     left_out = False
-    for number, (path, page) in enumerate(pages.items(), start=1):
+    for number, path in enumerate(read, start=1):
 
         def label(fact: Fact, number: int = number) -> str:
             facts.append((number, fact))
             return f"[F{len(facts)}] "
 
-        told = await tell_page(gate, path, page, label)
+        told = await tell_page(gate, pages, path, label)
         left_out |= told.left_out
-        said.append(f"File {number}, {path}:\n{cut(told.text, _PAGE_LENGTH)}")
-    return _Given("\n\n".join(said), list(pages), facts, left_out)
+        said.append(f"File {number}, {told.path}:\n{cut(told.text, _PAGE_LENGTH)}")
+    return _Given("\n\n".join(said), read, facts, left_out)
 
 
 def _user(held: HeldRun) -> UUID:

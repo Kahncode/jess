@@ -87,7 +87,7 @@ async def get_answer(
     files = files_in(state.settings.data.root)
     found = await search_brain(files, state.brain_index, q, MOST_PAGES)
     work = Work(state.database, getattr(request.state, USER_STATE))
-    return await answer_from(work, state.secrets, files, [page.path for page in found.results], q)
+    return await answer_from(work, state.secrets, [page.path for page in found.results], q)
 
 
 @router.post("/pages", responses=_CONFLICT)

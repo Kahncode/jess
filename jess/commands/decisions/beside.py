@@ -201,7 +201,7 @@ class FoundIn(BaseModel, frozen=True):
     place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool"]
     # The event's, the capture's, the task's, the label's; None: it has none
     id: UUID | None = None
-    # The event's or the task's title, the label's or the page's name, or how it came: `shared`, `pasted`. Someone else's words too
+    # The event's or the task's title, the label's name, the path of a page of the brain, or how it came: `shared`, `pasted`. Someone else's words too
     name: str | None = None
     # The address of who wrote it
     who: str | None = None

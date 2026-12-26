@@ -24,6 +24,8 @@ from jess.chat.sending import NewChat, create_chat
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
+from jess.commands.brain.in_runs import RunAtWork
+from jess.commands.brain.provenance import note_source
 from jess.commands.calendars import journal
 from jess.commands.calendars.reading import EventsRead, period_to_copy
 from jess.commands.calendars.saving import save_events
@@ -180,6 +182,10 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     call = {"user_id": await require_user(session), "run_id": run_id, "tool": "items_read", "arguments": {}}
     await session.execute(insert(ToolCall).values(id=uuid.uuid7(), status="running", **call))
     await record_sources(session, run_id, Loaded(items={item_id}))
+    async with recording(session, ChangeSetRow(actor=Actor.JESS, summary="Remembered a fact")):
+        await note_source(
+            session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
+        )
 
 
 def _tables(connection: psycopg.Connection, query: LiteralString) -> set[str]:

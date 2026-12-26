@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.files import version_of
 from jess.commands.brain.identity import id_of, with_id
+from jess.commands.brain.in_runs import FactsOnlyError, refuse_unless_yours_to_change, run_at_work
 from jess.commands.brain.named import has_row
 from jess.commands.brain.page import Page
 from jess.commands.brain.paths import (
@@ -99,6 +100,8 @@ class CreatePage(BrainCommand[PageView]):
     async def apply(self, session: AsyncSession) -> Done[PageView]:
         if self.kind is PageKind.CORE:
             raise PageExistsError(CORE_FACTS)
+        if self.text.strip() and await run_at_work(session) is not None:
+            raise FactsOnlyError
         path, files = new_path(self.kind, self.name), brain_files(session)
         there = next((p for p in await in_files(files.pages) if same_name(p) == same_name(path)), None)
         if there is not None:
@@ -114,7 +117,7 @@ class CreatePage(BrainCommand[PageView]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:  # noqa: ARG003
-        return cls(kind=PageKind.NOTE, name=f"Example {uuid.uuid7()}", text="A note.")
+        return cls(kind=PageKind.NOTE, name=f"Example {uuid.uuid7()}")
 
 
 async def example_page(session: AsyncSession, text: str = "") -> PageView:
@@ -165,6 +168,8 @@ class LinkPages(BrainCommand[PageView]):
     to: PagePath
 
     async def apply(self, session: AsyncSession) -> Done[PageView]:
+        if self.path == CORE_FACTS:
+            await refuse_unless_yours_to_change(session)
         content = await read_content(session, self.path)
         page, pages = Page.read(content or b""), await in_files(brain_files(session).pages)
         if self.to not in pages:

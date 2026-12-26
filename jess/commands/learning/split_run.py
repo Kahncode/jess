@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.assistant import assistant_name
 from jess.commands.agreement.texts import how_to_work
+from jess.commands.brain.core import core_facts
 from jess.commands.costs.ledger import Purpose
 from jess.commands.injection.origins import outside_items, title_is_outside
 from jess.commands.items.common import OPEN_STATUSES
@@ -114,7 +115,7 @@ class NotReadError(CommandError):
 
 
 async def _ask(session: AsyncSession, held: HeldRun) -> _Asked:
-    from jess.tools.loaded import Loaded, record_sources  # noqa: PLC0415 - tools use the commands
+    from jess.tools.loaded import CORE_LOADED, Loaded, record_sources  # noqa: PLC0415 - tools use the commands
 
     assert held.item_id is not None  # noqa: S101 - it is started for one
     item, usual = await to_split(session, held.item_id), await usual_lengths(session)
@@ -124,10 +125,13 @@ async def _ask(session: AsyncSession, held: HeldRun) -> _Asked:
     if not outside:
         under = under.where(~title_is_outside())
     there = {row.id: row.title for row in (await session.execute(under.order_by(Item.id))).all()}
-    await record_sources(session, held.id, Loaded(items={item.id, *there}, whole={item.id}, untrusted=outside))
+    core, loaded = await core_facts(session), Loaded(items={item.id, *there}, whole={item.id}, untrusted=outside)
+    loaded.pages |= CORE_LOADED if core else {}
+    await record_sources(session, held.id, loaded)
     language, project_id = (await read_settings(session)).locale, await nearest_project(session, item.id)
     name = await assistant_name(session, get_settings().data.root)
-    working = await how_to_work(session, item.space_id)
+    told = (await how_to_work(session, item.space_id), core)
+    working = "\n\n".join(each for each in told if each)
     return _Asked(await require_user(session), item, project_id, usual, outside, there, language, name, working)
 
 

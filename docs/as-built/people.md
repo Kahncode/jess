@@ -4,7 +4,7 @@ Who is around you, where and when they can be reached ([features §16c](../spec/
 
 ## One for each page
 
-`people` and `organisations` have one row for each [brain](brain.md) page of that kind, tied to the page's own row. The page's name is their name, and there is no other way to add, rename or delete one, so the two can't part.
+`people` and `organisations` have one row for each [brain](brain.md) page of that kind, tied to the page's own row. The page's name is their name, and there is no other way to add, rename or delete one, so the two can't part. A [run](brain.md#in-runs) may make a page, so one that read someone else's words may have given the name: it is then [marked](outside-words.md) in what tools answer.
 
 - **From either side:** the brain's commands write the row with the page, in the same change set, and the API of people runs those commands. A page made, renamed or deleted by hand is followed when the [outside edits](brain.md#files-commits-and-undo-together) are recorded.
 - **Renaming keeps everything:** tasks, hours, addresses and company are tied to the row, which stays. Their page's frontmatter holds the row's id (`jess_id`, `identity.py`), so a file renamed by hand is still theirs, even with nothing written in it. Jess writes it when the page is made, or found made by hand; a copy of a page gets its own, and a save can't change it. Without an id, a file that is gone and a new one are the same page when their text is the same, or at least half of their words, and no other file could be it.

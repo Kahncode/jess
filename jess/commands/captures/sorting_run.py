@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.assistant import assistant_name
 from jess.commands.agreement.texts import how_to_work
+from jess.commands.brain.core import core_facts
 from jess.commands.captures.files import CaptureFiles
 from jess.commands.captures.interpreting import Found, Known, problem, resolved
 from jess.commands.captures.knowing import Beside, known_for
@@ -117,17 +118,20 @@ async def _mine(session: AsyncSession, held: HeldRun) -> Capture | None:
 
 
 async def _ask(session: AsyncSession, held: HeldRun, close: Collection[UUID]) -> _Asked | None:
-    from jess.tools.loaded import Loaded, record_sources  # noqa: PLC0415 - tools use the commands
+    from jess.tools.loaded import CORE_LOADED, Loaded, record_sources  # noqa: PLC0415 - tools use the commands
 
     if (capture := await _mine(session, held)) is None:
         return None
     beside = await known_for(session, capture, close)
-    await record_sources(session, held.id, Loaded(items=set(beside.shown), untrusted=capture.outside))
+    core, loaded = await core_facts(session), Loaded(items=set(beside.shown), untrusted=capture.outside)
+    loaded.pages |= CORE_LOADED if core else {}
+    await record_sources(session, held.id, loaded)
     model = await model_for(session, Role.VISION)
     sees = (await session.execute(select(ModelPrice.sees).where(ModelPrice.model == model))).scalar_one_or_none()
     name = await assistant_name(session, get_settings().data.root)
     space_id = capture.space_id or await item_space(session, capture.item_id or capture.project_id)
-    working = await how_to_work(session, space_id)
+    told = (await how_to_work(session, space_id), core)
+    working = "\n\n".join(each for each in told if each)
     return _Asked(await require_user(session), capture, beside, name, working, sees=sees is not False)
 
 
