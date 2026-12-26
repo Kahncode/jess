@@ -18,6 +18,7 @@ from jess.commands.decisions.views import DecisionView, database_now
 from jess.commands.effects.actions import Doing, Effect, EffectFailedError, TargetState
 from jess.commands.effects.approving import ApproveEffect, ask, asked_of
 from jess.commands.effects.checker import look
+from jess.commands.effects.core_sharing import Compared, compare, comparison_of, warning_of
 from jess.commands.effects.deciding import Wanted, rules_of, warnings_of
 from jess.commands.effects.journal import EndEffect, NotWaitingError, StartEffect, read_effect
 from jess.commands.effects.requesting import Requested, RequestEffect
@@ -56,9 +57,13 @@ async def act(work: Work, client: SecretsClient, effect: Effect) -> Acted:
     target = await effect.read_target(Doing(work, client, user_id, ""))
     effect = effect.for_target(target)
     asked = await _request(work, RequestEffect.of(effect, target))
+    compared = None
+    if asked.comparison is not None:
+        compared = await compare(work, client, asked.comparison)
+        asked = await _request(work, RequestEffect.of(effect, target, compared=compared))
     if asked.question is not None:
         opinion = await look(work, client, asked.question)
-        asked = await _request(work, RequestEffect.of(effect, target, opinion))
+        asked = await _request(work, RequestEffect.of(effect, target, opinion, compared))
     if asked.already is not None:
         return Acted(asked.already, effect.title())
     if asked.effect_id is None or asked.claim is None:
@@ -157,7 +162,11 @@ async def make_approved(work: Work, client: SecretsClient, effect_id: UUID) -> N
         return
     if _version(target) != grant.version or grant.expires_at <= now:
         async with work.transaction() as session:
-            await execute(session, AskAgain(effect_id=effect_id, target=target), actor=Actor.JESS)
+            comparison = await comparison_of(session, _as_now(asked, target))
+        compared = None if comparison is None else await compare(work, client, comparison)
+        async with work.transaction() as session:
+            again = AskAgain(effect_id=effect_id, target=target, compared=compared)
+            await execute(session, again, actor=Actor.JESS)
         return
     try:
         async with work.transaction() as session:
@@ -176,6 +185,8 @@ class AskAgain(Command[DecisionView | None]):
     effect_id: UUID
     # As it is now
     target: TargetState | None = None
+    # What its text gives away of the core facts; None: it wasn't compared
+    compared: Compared | None = None
 
     async def apply(self, session: AsyncSession) -> Done[DecisionView | None]:
         row = await read_effect(session, self.effect_id, lock=True)
@@ -183,9 +194,11 @@ class AskAgain(Command[DecisionView | None]):
             raise NotWaitingError
         await EndEffect(effect_id=row.id, state="asked_again", problem=_WHY).apply(session)
         asked = await asked_of(session, row.decision_id)
-        wanted = Wanted.by(asked.wanted().asker, asked.effect.build().for_target(self.target), self.target)
+        wanted, changed = _as_now(asked, self.target), _changed(asked, self.target)
         # Also of what it reaches only now, as an event that has guests since
-        warnings, changed = await warnings_of(session, wanted), _changed(asked, self.target)
+        warnings, comparison = await warnings_of(session, wanted), await comparison_of(session, wanted)
+        if comparison is not None and (warning := warning_of(comparison, self.compared)) is not None:
+            warnings = *warnings, warning
         raised = await ask(session, wanted, warnings=warnings, doubt=asked.doubt, changed=changed)
         return Done(f"Not done, I ask again: {row.title}", raised.value, space_id=row.space_id)
 
@@ -197,6 +210,10 @@ class AskAgain(Command[DecisionView | None]):
 
 
 _WHY = "It changed since you said yes, or your yes got too old"
+
+
+def _as_now(asked: ApproveEffect, target: TargetState | None) -> Wanted:
+    return Wanted.by(asked.wanted().asker, asked.effect.build().for_target(target), target)
 
 
 def _changed(asked: ApproveEffect, target: TargetState | None) -> tuple[Fact, ...]:

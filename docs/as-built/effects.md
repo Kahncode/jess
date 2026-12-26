@@ -3,7 +3,7 @@
 What decides whether Jess acts, asks or refuses, and makes each effect once (tech §1.5, §2.4, §2.6; features §9, §9b; D15, D16, D18, D117 to D121). In `jess/commands/effects/`, `jess/tools/effects.py`, `jess_secrets/effects.py` and `shared/effect_contract.py`; migrations 0049 and 0057. How to add an effect: [the guide](../guides/agent-runs.md#effects). The first real ones are [your own events](#your-own-events).
 
 - **What an effect declares** (`actions.py`): its action, connection, space, target with its version, recipients, free text, whether it reaches someone else and whether it can be undone, all derived by its own code. `for_target` may pick another class for what the target says now, as for an event with guests, or one that has none left; it is asked again when the target changed after your yes.
-- **The decision** (`deciding.py`), inside the one command a run has for it (`effects.request`), in this order: your no; your trust rule; for a tainted run whose effect reaches someone else, whether rules name every recipient; then the registered checks, of which [confidentiality](#confidentiality) is the only one, which can only turn it into a card; last, for what would reach someone else without one, the [safety checker](#the-safety-checker). With no rule, a run that answers a message of yours does at once what touches only you and can be undone. Everything else asks. The run, its taint and the message it answers are read from the database.
+- **The decision** (`deciding.py`), inside the one command a run has for it (`effects.request`), in this order: your no; your trust rule; for a tainted run whose effect reaches someone else, whether rules name every recipient; then the checks of [confidentiality](#confidentiality), on [items and events](#confidentiality), [pages of the brain](#pages-of-the-brain) and the [core facts](#the-core-facts), which can only turn it into a card; last, for what would reach someone else without one, the [safety checker](#the-safety-checker). With no rule, a run that answers a message of yours does at once what touches only you and can be undone. Everything else asks. The run, its taint and the message it answers are read from the database.
 - **Trust rules** (`trust.py`, `trust_rules`): an action of a connection in a space, for everyone or one recipient: `ask`, `tell` or `silent`. A recipient's own rule comes first; with several recipients the strictest decides, and all must be covered. A constraint holds the ceilings: money `ask`, deleting `tell`. They go with their account or space. The open cards of a removed space are closed too, which is no answer of yours: Jess may ask again in the space its things moved to.
 - **The card** (`approving.py`) is written from the effect. `tick` is what "Don't ask again" allows, in its exact words; it isn't offered for money, beside a warning, or when it is too long to show whole. Ticked (`dont_ask_again`), the yes writes a `tell` rule for each recipient, or for the space, in the same change set. `beside` (kind `effect`) has the message it comes from, and its chat; the answer's `held_s` says how long Undo has.
 - **A yes** makes a grant (`approval_grants`) for this exact effect and its target's version, good for an hour, and a job. What reaches others waits 10 seconds first; Undo removes the grant, the rule and the job's effect, and opens the card again. The job reads the target again: when it changed, or the yes is too old, nothing is done and a new card says what changed; when it can't be read, the effect ends `failed`.
@@ -14,7 +14,7 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 - **Jess's own actions** (`OWN_ACTIONS`): what it may [add without asking](captures.md#adding-without-asking), under the connection `jess`. They are no effects, but have their rules in the same table and list.
 - **The API:** `GET /api/trust` lists each connection's actions with their ceiling and rules; `PUT /api/trust/rules` adds or changes one (409 `above_ceiling`), and `DELETE /api/trust/rules/{id}` removes it.
 - **Not yet:** a notification for what is "told": it is in Activity, and in the answer of the chat that did it (notifications are M11). A routine's or background run doesn't go on by itself after your yes: the effect alone is made. The recipient check and the passkey for spending come with their own work. Settings' page is [What I can do alone](frontend.md).
-- **Tests:** `tests/test_effect_decisions.py` (every combination), `tests/test_effects.py`, `tests/test_effect_cards.py`, `tests/test_effect_invariants.py`, [the invariants](runs.md#what-no-run-may-do), `tests/test_malicious_material.py`, `tests/test_secrets_effects.py`, `tests/test_trust.py`, `tests/test_chat_instead.py`, `tests/test_confidentiality.py` and `tests/test_safety_checker.py`.
+- **Tests:** `tests/test_effect_decisions.py` (every combination), `tests/test_effects.py`, `tests/test_effect_cards.py`, `tests/test_effect_invariants.py`, [the invariants](runs.md#what-no-run-may-do), `tests/test_malicious_material.py`, `tests/test_secrets_effects.py`, `tests/test_trust.py`, `tests/test_chat_instead.py`, `tests/test_confidentiality.py`, `tests/test_brain_confidentiality.py`, `tests/test_safety_checker.py` and `tests/test_brain_security.py`, which has the brain's security rules in one place.
 
 ## Confidentiality
 
@@ -26,6 +26,26 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 - **Anything else** is a warning that names up to four sources, or three and how many more, by project, by space when it is in another one, or by title, and the project or the addresses it goes to. What was removed since is a warning too. The card then shows whatever your rules say, with no tick.
 - **Asked again** after its target changed, an effect is checked again: an event may have guests since.
 - It says what the run had read, not what the text repeats, so a run that looked through a whole week is warned about it.
+
+### Pages of the brain
+
+`page_sources.py`. Each [page](brain.md#in-runs) a search or a read gave the run, but the core facts.
+
+- **Who a recipient is** is told by the email addresses you confirmed alone. One nobody confirmed, claimed ones included, matches no one, so no page may go there. An address several people share must fit them all.
+- **A page may go** to the person or company it is about, to people of the same company, and to those of its projects: whom a project's page links to, and whose own page links to it. A project's page may also go where the event's title, in your words, names it.
+- **What a page is about:** a person's or a company's is about them alone, whoever else it names. A note is about all the people and companies it links to, so it goes only to someone all of them are with. One that links to nobody and no project is a warning for anyone.
+- **A link counts** only on a page no tainted run ever wrote in, since someone else's words may have put it there. When the brain can't be read, no link counts.
+- **The warning** names the pages, and the recipients they aren't for: by company, by person when they have none, or by address. Your message naming the page doesn't lift it.
+
+### The core facts
+
+`core_sharing.py` (D139), in `effects.request` too. Having read them is no cause for a warning; the text is compared with them, whether or not a card asks anyway.
+
+- **How:** the command begins nothing and gives back the `comparison`; `doing.py` asks the `classifier` role outside any transaction, by the prompt `give-away.md`, and requests again with what it said. It is sent your messages the run answers, the facts by number and the text, marked as someone else's words. With nothing on the page, no model is asked.
+- **What it says** is numbers of facts, never words. Code writes the warning from the page, and drops a number that is no fact's.
+- **A card with a reason in code's words** comes of a failure, a spending limit, no answer in 20 seconds, an invalid answer (asked again once), numbers of which none is a fact's, a page that can't be read, and an answer on another text, page or message than the ones that stand now.
+- **It can only add a warning:** nothing else reads the answer, and the rules, the other checks and the safety checker decide as if it wasn't there.
+- **Asked again** after its target changed, the text is compared again.
 
 ## The safety checker
 
