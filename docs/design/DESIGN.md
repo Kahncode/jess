@@ -80,6 +80,8 @@ The mockups decide the layout of each screen. Tabs: Today, Inbox, Week, Projects
 
 Today shows only what must be decided today. Everything else waits under "Can wait" and in the inbox. What others owe you is not here: it is a view in Projects, and becomes a question once it has waited too long.
 
+The morning brief is a card over Today until you close it, and says only what the page under it doesn't. The weekly review is a page of its own, opened from its Inbox card: its parts on the left, the one you're at beside them; on the phone, one part at a time.
+
 ## Components
 
 | Component | Rule |

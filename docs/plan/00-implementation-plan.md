@@ -34,7 +34,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
     - **Leases and fence tokens, parked runs for background approvals, the stable/per-run context with its cache test, the capped human part of always-on context, flush before compaction** in M6, with the harness.
     - **Declines, target re-checks, the untrusted-source list, untrusted-text markers and the invariant tests** in M8. **Placeholders, per-run isolation and hardening** in M11b, the **sub-run denylist** in M14 (D116).
     - **Fact confidence and the core facts page** in M9, with the brain; GBrain's comparison with a plain Postgres baseline in the M9 brain spike.
-    - **"Never raise the same issue twice"** in M11, with the notification gate.
+    - **"Never raise the same issue twice"** in M11, with the notification gate (on the card, D151).
     - **Scripts first, the script library and the code curator** in M12, which is rewritten around them.
     - **Payments** stay unspecced until they are specced; that spec is a prerequisite of M19. **Budget** ideas stay parked; M6 builds the compute budget as currently specced.
 
@@ -308,25 +308,26 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Done when:** a week of real mail is triaged with drafts in the right language; a draft that quotes another client's notes is flagged on its card; a "Jess: follow" thread is chased on time; an email thread touching three projects becomes one review card that updates the existing items, and "what did they say about X?" finds the passage.
 
 ## M11 — Notifications, inbox and rituals
-**Goal:** Jess reaches the user only when it should, and runs their briefings and reviews.
+**Goal:** Jess reaches the user only when it should, and runs their briefings and reviews the way they want them.
 **Depends on:** M10.
 **Scope:**
-- **Web Push** (VAPID), `push_subscriptions`, in-app display instead of push on the focused device [tech §3.12].
-- Notification gate in code: the five allowed kinds as an enum, quiet hours from windows and current zone, daily cap (default 5, explicit reminders excluded), decision deadlines pushed only when the next check-in is too late, grouping, **already-raised check**, time-off hook (filled in M17) [tech §3.12; features §22].
-- **Never raise the same issue twice:** `issues` table with fingerprints and the material state each issue was raised with; a dismissed issue reopens only on a material change; failures follow the one-alert-per-incident rule from M2 [tech §2.4, §3.12; features §9].
-- `notifications` table, "why did you ping me?", "less of this" feeding the weekly session [tech §3.12].
+- **Web Push** (VAPID, the key and the sending in `secrets`), `push_subscriptions`, encrypted for each device, in-app display instead of push on the focused device [tech §3.12].
+- Notification gate in code: the five allowed kinds as an enum, each on or off, quiet hours from the windows and current zone (D152), a daily limit only if set (D157), decision deadlines pushed only when the next check-in is too late, grouping, already-raised check, time-off hook (filled in M17) [tech §3.12; features §22].
+- **Never raise the same issue twice:** on the card, as since M1 (D151); failures follow the one-alert-per-incident rule from M2 [tech §2.4, §3.12; features §9].
+- `notifications` table, "why did you ping me?", "less of this", at once (D154) [tech §3.12].
 - **Decide-by times** on every decision; check-in placement [features §9b].
 - Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].
-- **Slow burn, your part:** attention budget per week, WIP limit (1–2), filled by age, priority and hidden deadlines at the weekly review; untouched items proposed for dropping; leisure excluded; its settings (budget, WIP) [features §11].
-- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, the send list at the time you choose [features §13], optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; last week's objectives scored and the new week's settled; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; user-c §11].
-- "Did this happen?" one-tap in the wrap [features §12].
-- Model watch routine (script only) [tech §4.3].
-- The weekly review as a card that stays in the Inbox until done or skipped; projects with no next step raised in it [features §3, §10].
+- **Rituals made of parts** (D156): the morning brief, the evening wrap and the weekly review, parts of your own, rituals of your own, a page from your template; times that follow your hours [features §10; tech §3.13].
+- The weekly review as a page, and a card that stays in the Inbox until done or skipped; last week's objectives scored, projects with no next step, the new week's objectives, plan my week [features §3, §10].
+- **A task that slipped** moves by itself (D153), and put off three times gets a question (D159); "I did it" and "took longer / about right / quicker" in the wrap [features §12].
+- **Send list** in the wrap, or at a time you choose [features §13].
+- **Slow burn, your part** (D158): per space, one a week, at most two active; its settings [features §11].
+- The monthly look at models (D160, script only) [tech §4.3].
 - **Next step** beside progress on projects, objectives and tasks with steps [features §3; tech §2.2].
-- **Reading aloud:** the `text_to_speech` role, on replies and briefings [features §22; tech §6.5].
+- **Reading aloud:** the `text_to_speech` role, on replies, the brief, the wrap and the review [features §22; tech §6.5].
 
-**Onboarding and settings:** default routines step (morning brief, weekly review, weekly session with Jess on one card) [features §4b]; push permission on each device. Settings → Notifications.
-**Done when:** a week of use produces no more than the cap of pushes, each of an allowed kind with a reason; the weekly review runs from prep to a solved week; an issue dismissed on Monday doesn't come back on Tuesday unless its deadline moved.
+**Onboarding and settings:** default rituals step (morning brief, evening wrap, weekly review on one card) [features §4b]; push permission on each device; the voice as an optional pick in the models step. Settings → Notifications. A ritual's page in Automations.
+**Done when:** a week of use produces only pushes of an allowed kind, each with a reason, none in quiet hours but reminders and check-ins; the weekly review runs from prep to a solved week with a part of your own in it; an issue dismissed on Monday doesn't come back on Tuesday unless its deadline moved.
 
 ## M11b — Sandbox and egress
 **Goal:** a place to run code where a tricked or broken script can harm nothing and take no key with it.
@@ -433,7 +434,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Drift raised in the working session with the coaching skill [features §9c].
 - **Goals and objectives:** measures with targets and readings (script where possible, derived from tasks, or asked in review), serves-links, review rhythm, time boxes, key results as child items [features §3].
 - **Progress:** finite projects against their backlog with a growth indicator; ongoing projects as throughput; goals by measures [features §3].
-- Quarterly review prep upgraded with measures, at-risk items and stalled key results [features §10].
+- Quarterly objectives review, booked by itself, with its prep: measures, at-risk items and stalled key results [features §10].
 
 **Onboarding and settings:** none new.
 **Done when:** after four weeks of data the plan's daily load matches the done rate within the buffer; an objective with two measured key results shows progress and appears in its review.
