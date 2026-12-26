@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.activity_why import Why, why_of
+from jess.commands.activity_why import WhyCould, why_of
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes
 from jess.commands.layer import Actor
 from jess.commands.undo import is_final
@@ -68,7 +68,7 @@ class Entry:
     # The effect outside Jess it is about, with why it was allowed
     effect: EffectEntry | None
     # Why Jess could do it; None for what you did, an undo, or a failure
-    why: Why | None
+    why: WhyCould | None
     # The name of each row it touched that has one (a task's title, a space's name), as it is now or as it last was
     names: dict[UUID, str]
 

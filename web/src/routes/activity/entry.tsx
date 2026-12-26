@@ -1,9 +1,10 @@
 // One Activity entry, open in the pane (jess-activity.js): what happened and when, Undo or why not, and what it
-// touched. "Why I could", its cost and "How I did it" come with runs (M6).
+// touched, with "Why I could" beside it. Its cost and "How I did it" come with runs (M6).
 
 import { Button } from "@/components/button";
 import { Line, Lines } from "@/components/surfaces";
 import { changedSince, type Entry, touched } from "@/routes/activity/data";
+import { Why } from "@/routes/activity/why";
 import { useFormat } from "@/shell/format";
 import { useUndo } from "@/shell/undo-context";
 
@@ -38,15 +39,18 @@ export function EntryPane({ entry, now }: { entry: Entry; now: Date }) {
       <div className="row">
         <UndoOrWhy entry={entry} />
       </div>
-      <div className="page">
-        {entry.failure && <p className="read">{entry.failure}</p>}
-        {lines.length > 0 && (
-          <Lines>
-            {lines.map((line) => (
-              <Line key={line.key} main={line.name} note={line.note} />
-            ))}
-          </Lines>
-        )}
+      <div className={entry.why ? "aside" : "contents"}>
+        <div className="page">
+          {entry.failure && <p className="read">{entry.failure}</p>}
+          {lines.length > 0 && (
+            <Lines>
+              {lines.map((line) => (
+                <Line key={line.key} main={line.name} note={line.note} />
+              ))}
+            </Lines>
+          )}
+        </div>
+        {entry.why && <Why why={entry.why} now={now} />}
       </div>
     </section>
   );

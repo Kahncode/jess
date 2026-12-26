@@ -13,7 +13,7 @@ from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor
 from jess.commands.activity import ActivityFilter, EffectEntry, Entry, UndoState, read_activity
-from jess.commands.activity_why import Why
+from jess.commands.activity_why import WhyCould
 from jess.commands.calendars.undoing import undo_change_set
 from jess.commands.secrets.client import SecretsClient
 from jess.db.models import ChangeSet
@@ -55,7 +55,7 @@ class EntryOut(BaseModel):
     # What Jess did outside its own database, and why it was allowed
     effect: EffectEntry | None = None
     # Why Jess could do it; None for what you did, an undo, or a failure
-    why: Why | None = None
+    why: WhyCould | None = None
 
 
 class ActivityPage(BaseModel):

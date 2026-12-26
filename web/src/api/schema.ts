@@ -3678,7 +3678,7 @@ export interface components {
             late: boolean;
             /** Needed By */
             needed_by: components["schemas"]["NextTo"][];
-            why: components["schemas"]["jess__solver__types__Why"] | null;
+            why: components["schemas"]["Why"] | null;
         };
         /**
          * BlockView
@@ -4971,7 +4971,7 @@ export interface components {
             undo: components["schemas"]["UndoState"];
             /** Undoes */
             undoes: string | null;
-            why?: components["schemas"]["jess__commands__activity_why__Why"] | null;
+            why?: components["schemas"]["WhyCould"] | null;
         };
         /**
          * EventChanges
@@ -7036,7 +7036,7 @@ export interface components {
             /** Title */
             title: string;
             was?: components["schemas"]["When"] | null;
-            why: components["schemas"]["jess__solver__types__Why"];
+            why: components["schemas"]["Why"];
         };
         /**
          * PlannedTime
@@ -8584,10 +8584,38 @@ export interface components {
             starts_at: string;
         };
         /**
+         * Why
+         * @description Why a block has its place in the plan.
+         * @enum {string}
+         */
+        Why: "pinned" | "overdue" | "due" | "carried_over" | "objective" | "needed_first" | "priority";
+        /**
          * WhyAsk
          * @enum {string}
          */
         WhyAsk: "name" | "another_jess";
+        /** WhyCould */
+        WhyCould: {
+            /** At */
+            at?: string | null;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "message" | "rule" | "approval" | "capture" | "routine" | "itself";
+            /** Chat Id */
+            chat_id?: string | null;
+            /** Does */
+            does?: string | null;
+            /** Recipient */
+            recipient?: string | null;
+            /** Routine */
+            routine?: string | null;
+            /** Rule Id */
+            rule_id?: string | null;
+            /** Space */
+            space?: string | null;
+        };
         /**
          * WhyNot
          * @enum {string}
@@ -9045,28 +9073,6 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** Why */
-        jess__commands__activity_why__Why: {
-            /** At */
-            at?: string | null;
-            /**
-             * By
-             * @enum {string}
-             */
-            by: "message" | "rule" | "approval" | "capture" | "routine" | "itself";
-            /** Chat Id */
-            chat_id?: string | null;
-            /** Does */
-            does?: string | null;
-            /** Recipient */
-            recipient?: string | null;
-            /** Routine */
-            routine?: string | null;
-            /** Rule Id */
-            rule_id?: string | null;
-            /** Space */
-            space?: string | null;
-        };
         /**
          * Kind
          * @enum {string}
@@ -9106,12 +9112,6 @@ export interface components {
          * @enum {string}
          */
         jess__providers__calendars__Role: "owner" | "writer" | "reader" | "free_busy";
-        /**
-         * Why
-         * @description Why a block has its place in the plan.
-         * @enum {string}
-         */
-        jess__solver__types__Why: "pinned" | "overdue" | "due" | "carried_over" | "objective" | "needed_first" | "priority";
         /** PasskeyAnswer */
         shared__approval_contract__PasskeyAnswer: {
             /** Credential */
