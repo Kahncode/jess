@@ -26,6 +26,29 @@ await queue_run(session, compare, new)
 - **The table of runs** (`tests/test_run_table.py`; [as built](../as-built/runs.md#the-table-of-runs)) says what each kind of run gets. A new trigger, agent job, tool, or command of a tool fails there until you write its row by hand.
 - **A table that only you may change** joins `YOURS` in `tests/test_run_grants.py`, which tries every command there is as a run and compares those tables before and after.
 
+## Parts of rituals
+
+A [ritual](../as-built/rituals.md) is a routine made of parts. A part built in is a query, never a prompt: the model only words what it gave, and the rows are shown without it.
+
+```python
+class Mails(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    days: int = 1
+
+
+async def to_answer(session: AsyncSession, settings: Mails, now: datetime) -> list[PartRow]:
+    return [PartRow(text=each.subject, untrusted=True, at=each.sent_at) for each in ...]
+
+
+register_part(PartKind("mail.to_answer", "Mail to answer", Mails, to_answer))  # its name is stored
+```
+
+- **Register it at import,** from a module `jess.commands` imports. It gets the run's session and its moment, reads, and never writes nor calls a model.
+- **Give no row when there is nothing to say.** Let an error through: the run shows that part as failed, and the others go on.
+- **`untrusted` is true** for a row with any word someone else may have written, such as a subject or an event's title. It has no default.
+- **A tool for a part of the user's own** is given to `GivenTo.RITUAL`: `CHATS` for one a chat has too, `CHAT_ONLY` for one that changes what runs by itself.
+- **A write on a page** goes through `write_page`, which refuses a run anything outside the parts marked for Jess.
+
 ## Words from outside
 
 Whatever someone else may have written is checked for orders to Jess and marked before a model reads it ([as built](../as-built/outside-words.md)). Code does it, from what each source declares; what declares nothing is taken as someone else's, and a test fails.

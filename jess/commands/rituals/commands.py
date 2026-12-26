@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.brain.recorded import settle
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.rituals.rows import get_ritual, routine_of, write_ritual
 from jess.commands.rituals.schedule import AtTime, Follows, FollowsHours
@@ -15,11 +16,20 @@ from jess.db.ritual_models import Ritual, RitualPart
 from jess.db.time_models import Routine
 
 
+async def settle_pages(session: AsyncSession, ritual: RitualSpec) -> None:
+    """A page you wrote on the server by hand is known to Jess once it is recorded."""
+    if any(isinstance(each.part, OwnPart) and each.part.kept_on for each in ritual.parts):
+        await settle(session)
+
+
 class AddRitual(Command[RitualView]):
     """A ritual of your own. Off until it ran once and you saw the result, as any routine."""
 
     command = "rituals.add"
     ritual: RitualSpec
+
+    async def prepare(self, session: AsyncSession) -> None:
+        await settle_pages(session, self.ritual)
 
     async def apply(self, session: AsyncSession) -> Done[RitualView]:
         ritual_id = await write_ritual(session, self.ritual, None)
@@ -43,6 +53,9 @@ class ChangeRitual(Command[RitualView]):
     command = "rituals.change"
     ritual_id: UUID
     ritual: RitualSpec
+
+    async def prepare(self, session: AsyncSession) -> None:
+        await settle_pages(session, self.ritual)
 
     async def apply(self, session: AsyncSession) -> Done[RitualView]:
         was = await get_ritual(session, self.ritual_id, lock=True)

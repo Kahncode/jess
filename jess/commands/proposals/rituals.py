@@ -1,6 +1,7 @@
 """A ritual to add or change, proposed from a chat: the yes makes exactly what the card says."""
 
 import hashlib
+import textwrap
 from typing import Any, Self
 from uuid import UUID
 
@@ -12,7 +13,7 @@ from jess.commands.decisions.templates import ApprovePayload, Fact
 from jess.commands.decisions.views import DecisionView
 from jess.commands.layer import Command, CommandError, Done
 from jess.commands.proposals.asking import ChangedSinceAskedError, propose
-from jess.commands.rituals.commands import AddRitual, ChangeRitual, example_ritual
+from jess.commands.rituals.commands import AddRitual, ChangeRitual, example_ritual, settle_pages
 from jess.commands.rituals.kinds import PART_KINDS
 from jess.commands.rituals.rows import PartNotFoundError, get_ritual
 from jess.commands.rituals.schedule import Follows, FollowsHours, Schedule
@@ -51,6 +52,9 @@ class ApprovedRitual(Command[None]):
     # None: a new one
     was: RitualView | None
     to: RitualSpec
+
+    async def prepare(self, session: AsyncSession) -> None:
+        await settle_pages(session, self.to)
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         if self.was is None:
@@ -131,9 +135,8 @@ def _part_words(part: PartSpec) -> str:
 
 def _whole(label: str, text: str) -> list[tuple[str, str]]:
     """In as many facts as it takes: nothing of it is cut."""
-    words = " ".join(text.split())
-    pieces = [words[at : at + _LONG].strip() for at in range(0, len(words), _LONG)]
-    return [(label if number == 0 else "And", piece) for number, piece in enumerate(pieces) if piece]
+    pieces = textwrap.wrap(text, _LONG, break_on_hyphens=False)
+    return [(label if number == 0 else "And", piece) for number, piece in enumerate(pieces)]
 
 
 def schedule_words(schedule: Schedule) -> str:

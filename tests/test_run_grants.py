@@ -120,7 +120,13 @@ def test_a_tool_on_a_command_that_is_yours_cannot_be_registered() -> None:
 
 
 @pytest.mark.parametrize(
-    ("trigger", "name"), [("background", "plan_replan"), ("test_fire", "blocks_move"), ("run", "settings_propose")]
+    ("trigger", "name"),
+    [
+        ("background", "plan_replan"),
+        ("test_fire", "blocks_move"),
+        ("run", "settings_propose"),
+        ("ritual", "rituals_propose"),
+    ],
 )
 async def test_a_tool_outside_the_grant_is_neither_offered_nor_run(desk: PlanningDesk, trigger: Any, name: str) -> None:  # noqa: ANN401
     async with (

@@ -28,6 +28,7 @@ from tests.capture_desk import Capturing, capture_desk
 from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
+from tests.ritual_desk import EVERY_DAY, GREETING, built_in
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
 
@@ -128,9 +129,15 @@ MODEL_RUNS = {
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
     ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
+    # A ritual's first lines, from its rows
+    ("rituals.word_run", "yours"): ModelRun(frozenset()),
     # The reader again: what it files away is decided by the trust rules
     ("mail.sort_run", "shared"): ModelRun(frozenset({"mail.propose", "effects.request"}), tainted=True),
 }
+
+
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
+AGENT_JOBS = {"rituals.part_run"}
 
 
 def _values(listed: str) -> set[str]:
@@ -142,7 +149,7 @@ def test_each_kind_of_run_has_a_row() -> None:
     # A script's run has no tools, which the database holds
     assert _values(RUN_KINDS) == {"script", "model", "agent"} == set(RunKind)
     jobs = {name for name, job in job_app.tasks.items() if job.queue == AGENTS and not name.startswith("tests.")}
-    assert jobs == {name for name, _ in MODEL_RUNS}
+    assert jobs == {name for name, _ in MODEL_RUNS} | AGENT_JOBS
 
 
 @pytest.mark.parametrize("trigger", [name for name, tools in AGENT_RUNS.items() if tools is not None])
@@ -172,6 +179,13 @@ async def _start(desk: Capturing, job: str, words: str) -> None:
         item = await there(desk, "Paint the house", estimate_min=600)
         desk.desk.outside.answers = [_steps()]
         assert (await desk.api.post(f"/api/items/{item}/split", headers=write_headers())).is_success
+        await desk.work()
+    elif job == "rituals.word_run":
+        desk.desk.outside.answers = [calls("final_result", lines=["A quiet day"])]
+        body = {"name": "Morning", "schedule": EVERY_DAY, "parts": [built_in(GREETING)]}
+        made = (await desk.api.post("/api/rituals", json=body, headers=write_headers())).json()["value"]
+        path = f"/api/automations/routines/{made['routine']}/run-now"
+        assert (await desk.api.post(path, headers=write_headers())).is_success
         await desk.work()
     else:
         strict = {"line": 1, "rule": {"kind": "gap", "minutes": 15}}
