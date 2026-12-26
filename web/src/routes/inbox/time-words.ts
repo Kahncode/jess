@@ -91,6 +91,8 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
   const cleanup = besideOf(card, "cleanup");
   if (cleanup)
     return `${format.size(cleanup.size_bytes)} of ${format.size(cleanup.limit_gb * 1e9)}`;
+  const added = besideOf(card, "capture");
+  if (added) return added.outside ? "From outside. Nothing is added yet" : "From your note";
   const failure = besideOf(card, "failure");
   if (failure?.last_worked_at && isBackupFailure(card))
     return `Last one ${spokenWhen(format, failure.last_worked_at)}`;

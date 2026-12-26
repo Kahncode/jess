@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Command } from "@/components/command";
 
 import { Button, LinkButton } from "@/components/button";
-import { CaptureReview } from "@/components/capture";
+import { CapturedList, FoundCard } from "@/components/capture";
 import { Message, ShowWork } from "@/components/chat";
 import { ConfirmDialog } from "@/components/confirm";
 import { ConnectionRow } from "@/components/connections";
@@ -91,20 +91,9 @@ export function Lists() {
           </div>
         </div>
       </Part>
-      <Part name="Capture review: one card per dump">
-        <CaptureReview
-          title="4 things from your voice note"
-          found={CAPTURED}
-          question={{
-            text: '"The thing for Saturday": is that the party or the market?',
-            options: [
-              { id: "party", label: "Party" },
-              { id: "market", label: "Market" },
-            ],
-          }}
-          onChange={ignore}
-          onAnswer={ignore}
-        />
+      <Part name="What a note became: added at once, or found in outside material">
+        <CapturedList title="Added" things={CAPTURED} onChange={ignore} onUndoAll={ignore} />
+        <FoundCard things={CAPTURED} onKeep={ignore} onDiscard={ignore} />
       </Part>
       <Part name="Connections: a failure says what it stops">
         <div className="card">

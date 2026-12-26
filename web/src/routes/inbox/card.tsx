@@ -106,7 +106,25 @@ function answersOf(
   };
 }
 
-function Question({ card, soon, ...on }: { card: Card; soon: boolean } & Answering) {
+/** How a question is shown, beyond its card. */
+interface Asking {
+  soon: boolean;
+  /** Its answers beside each other, when all are short. */
+  across?: boolean | undefined;
+  /** Leave it for later. */
+  onLater?: (() => void) | undefined;
+}
+
+// The longest answer that fits beside two others
+const SHORT = 18;
+
+function beside(answers: Answers): Answers {
+  return answers.kind === "choose" && answers.options.every(({ label }) => label.length <= SHORT)
+    ? { ...answers, across: true }
+    : answers;
+}
+
+function Question({ card, soon, across, onLater, ...on }: { card: Card } & Asking & Answering) {
   const keys = useKeys();
   const format = useFormat();
   const payload = card.payload;
@@ -116,8 +134,8 @@ function Question({ card, soon, ...on }: { card: Card; soon: boolean } & Answeri
     <DecisionCard
       question={payload.title}
       why={payload.line ? <Markdown className="muted" text={payload.line} /> : undefined}
-      decideBy={decideBy(card, soon, format)}
-      answers={answers}
+      decideBy={{ ...decideBy(card, soon, format), onLater }}
+      answers={across ? beside(answers) : answers}
       onAnswer={(pressed) => {
         on.onAnswer(...meaning(pressed));
       }}
@@ -245,7 +263,13 @@ function Account({ card, soon, ...on }: { card: Card; soon: boolean } & Answerin
 }
 
 /** A card as its template draws it. */
-export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } & Answering) {
+export function InboxCard({
+  card,
+  soon,
+  across,
+  onLater,
+  ...on
+}: { card: Card } & Asking & Answering) {
   const template: string = card.payload.template;
   if (!KNOWN.includes(template)) {
     const title = (card.payload as { title?: unknown }).title;
@@ -256,5 +280,5 @@ export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } &
   if (isKit(card)) return <KitCard card={card} />;
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
-  return <Question card={card} soon={soon} {...on} />;
+  return <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
 }

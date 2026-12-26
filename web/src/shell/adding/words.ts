@@ -54,7 +54,7 @@ export interface Around {
 type Found = NonNullable<Review["things"][number]["item"]>;
 
 /** "Home repairs · 5 min · Thu 17/12, 17:10". */
-function details(item: Found, { format, items, spaces, plannedAt }: Around): string {
+export function details(item: Found, { format, items, spaces, plannedAt }: Around): string {
   const project = items.find(({ id }) => id === item.parent_id)?.title;
   const at = plannedAt(item.id);
   const due = item.due ? `due ${dueDay(format, item.due)}` : null;
@@ -67,38 +67,38 @@ function details(item: Found, { format, items, spaces, plannedAt }: Around): str
     .join(" · ");
 }
 
-const count = (many: number, one: string) => `${String(many)} ${one}${many === 1 ? "" : "s"}`;
+export const count = (many: number, one: string) =>
+  `${String(many)} ${one}${many === 1 ? "" : "s"}`;
 
 export interface Became {
   words: string;
   /** Its page, to change it. */
   itemId?: string;
-  /** It waits for you in the Inbox: on this card, when it is one. */
-  inbox?: { card?: string };
+  /** There is more to it than its line says: all of it is on its own page, where it may need you. */
+  review?: "needs-you" | "settled";
 }
 
 /** What a sorted capture became. */
-export function became({ things }: Review, around: Around): Became {
-  const cards = things.flatMap(({ questions }) => questions.map(({ id }) => id));
+export function became({ things }: Pick<Review, "things">, around: Around): Became {
+  const asked = things.reduce((sum, { questions }) => sum + questions.length, 0);
   const proposed = things.filter(({ outcome }) => outcome === "proposed").length;
   const [only] = things;
   if (proposed)
-    return { words: `${count(proposed, "thing")} to look at. Nothing is added yet`, inbox: {} };
+    return {
+      words: `${count(proposed, "thing")} to look at. Nothing is added yet`,
+      review: "needs-you",
+    };
   if (!only || things.every(({ outcome }) => outcome === "nothing" || outcome === "skipped"))
     return { words: "Nothing to add in it" };
   if (things.length === 1) {
-    if (cards[0]) return { words: "I have a question about it", inbox: { card: cards[0] } };
+    if (asked) return { words: "I have a question about it", review: "needs-you" };
     if (!only.item) return { words: "Added" };
     const itemId = only.item.id;
     if (only.outcome === "matched") return { words: `Already there: ${only.item.title}`, itemId };
     if (only.outcome === "unsorted") return { words: "Kept as you said it", itemId };
     return { words: details(only.item, around) || "Added", itemId };
   }
-  const settled = things.length - things.filter(({ questions }) => questions.length > 0).length;
-  if (!cards.length) return { words: `${count(settled, "thing")} added` };
-  const asked = `${count(cards.length, "question")} in your Inbox`;
-  return {
-    words: `${String(settled)} added, ${asked}`,
-    inbox: { ...(cards[0] && { card: cards[0] }) },
-  };
+  const settled = things.filter(({ item, questions }) => item !== null && !questions.length).length;
+  if (!asked) return { words: `${count(settled, "thing")} added`, review: "settled" };
+  return { words: `${String(settled)} added, ${count(asked, "question")}`, review: "needs-you" };
 }

@@ -6,6 +6,7 @@ import { type RefObject, useContext, useRef, useState } from "react";
 
 import { Empty } from "@/components/nav";
 import { useUpdatingBackInS } from "@/lib/updating";
+import { AddedAside } from "@/routes/inbox/added-card";
 import { AccountAside } from "@/routes/inbox/account-card";
 import { KitAside } from "@/routes/inbox/kit-card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
@@ -159,12 +160,16 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
           flow.answer(shown, value, label);
         }}
         onDone={flow.done}
+        onLeft={() => {
+          flow.step(1);
+        }}
       />
       {!closed && <UpdateAside card={card} />}
       {!closed && <KitAside card={card} />}
       {!closed && <TimeAside card={card} />}
       {!closed && <PlanAside card={card} />}
       {!closed && <LearningAside card={card} />}
+      {!closed && <AddedAside card={card} />}
       {!closed && <CleanupAside card={card} />}
       {!closed && <AccountAside card={card} />}
     </div>

@@ -4,6 +4,7 @@
 
 import { AboutYouStep } from "@/routes/setup/about-you-step";
 import { BackupsStep } from "@/routes/setup/backups-step";
+import { BrainDumpStep } from "@/routes/setup/brain-dump-step";
 import { CalendarStep } from "@/routes/setup/calendar-step";
 import { FirstPlanStep } from "@/routes/setup/first-plan-step";
 import { firstPlanQuery } from "@/routes/setup/first-plan/data";
@@ -96,6 +97,19 @@ export const SETUP_STEPS: SetupStep[] = [
     screen: WindowsStep,
     news: { title: "When do you do what?", line: "Your work, deep work and personal hours." },
     wide: true,
+  },
+  {
+    id: "brain-dump",
+    order: 70,
+    title: "Brain dump",
+    // What you say here is a note like any other, so only going on from it says that this is done
+    done: doneWhen(onboardingQuery, (progress) => progress.marks["brain-dump"] === "confirmed"),
+    skip: {},
+    screen: BrainDumpStep,
+    news: {
+      title: "What is on your mind?",
+      line: "Say it or type it, in any order. I sort it and show you what I understood.",
+    },
   },
   {
     id: "first-plan",
