@@ -10,7 +10,7 @@ from hashlib import sha256
 from typing import Any, Self, override
 from uuid import UUID, uuid7
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
@@ -26,6 +26,7 @@ from jess.db.decision_models import Decision
 from jess.db.injection_models import CheckedText
 from jess.db.mail_models import EmailRow
 from jess.db.people_models import ContactAddress
+from jess.db.user import require_user
 
 KIND = "injection.strangers"
 _MATTER = "injection:mail:"
@@ -50,6 +51,12 @@ async def is_known(session: AsyncSession, address: str | None) -> bool:
 
 async def _today(session: AsyncSession) -> date:
     return (await database_now(session)).astimezone(await zone_or_utc(session)).date()
+
+
+async def _take_turns(session: AsyncSession) -> None:
+    """Until the transaction ends: two accounts sorted at once both add to the day's card, also to its first."""
+    key = f"{KIND}:{await require_user(session)}"
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
 
 
 async def _last(session: AsyncSession, day: date) -> Decision | None:
@@ -92,10 +99,10 @@ async def _raise(session: AsyncSession, day: date, found: list[StrangersPassage]
     return card.id
 
 
-async def warn_of_stranger(session: AsyncSession, found_in: FoundIn, passage: str, text: str) -> None:
-    command = WarnOfStranger(found_in=found_in, passage=passage, digest=digest_of(text))
+async def warn_of_stranger(session: AsyncSession, found_in: FoundIn, passage: str, words: str) -> None:
+    command = WarnOfStranger(found_in=found_in, passage=passage, digest=digest_of(words))
     card_id = (await execute(session, command, actor=Actor.JESS)).value
-    await note_checked(session, [text], card_id)
+    await note_checked(session, [words], card_id)
 
 
 class WarnOfStranger(Command[UUID]):
@@ -108,6 +115,7 @@ class WarnOfStranger(Command[UUID]):
     digest: str
 
     async def apply(self, session: AsyncSession) -> Done[UUID]:
+        await _take_turns(session)
         day = await _today(session)
         new = StrangersPassage(found_in=self.found_in, passage=self.passage, digest=self.digest)
         card = await _last(session, day)
@@ -151,6 +159,7 @@ class CarryOver(Command[UUID | None]):
     apart = True
 
     async def apply(self, session: AsyncSession) -> Done[UUID | None]:
+        await _take_turns(session)
         day = await _today(session)
         late, today = await _late(session, day), await _last(session, day)
         if not late or (today is not None and today.state != DecisionState.OPEN):

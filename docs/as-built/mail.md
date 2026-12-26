@@ -23,7 +23,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 - **Reads:** the mailbox's place in its history, the history, a search, a thread, an email, an attachment, the labels and a draft. The parameter that includes Spam and the trash is in none.
 - **Writes:** a label with one of Jess's three names, a new draft, a change or deletion of a draft that names its version, and a change to where emails are. A body is written again from what was checked.
-- **Where emails are** changes only through `messages/batchModify`, with the permission to label and archive, and only by the very change your yes or your rule allowed: out of the inbox, one label of yours on, or the exact reverse for an undo ([effects](effects.md#archiving-and-labelling-emails)).
+- **Where emails are** changes only through `messages/batchModify`, with the permission to label and archive, and only by the very change your yes or your rule allowed, to its emails or fewer: out of the inbox, one label of yours on, or the exact reverse for an undo ([effects](effects.md#archiving-and-labelling-emails)).
 - **Sending is always refused** (`effect_not_allowed`), whatever the token allows and whatever the request claims: nothing compares an email with an approval yet.
 - **Everything else is refused**, so no email is deleted or moved to the trash or to Spam, and Gmail's settings are neither read nor changed.
 

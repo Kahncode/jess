@@ -41,8 +41,9 @@ class SortedEmail(Base):
     # Where Jess would put it: out of the inbox, and under one of your labels, by the provider's id
     archive: Mapped[bool] = mapped_column(Boolean, server_default="false")
     label: Mapped[str | None] = mapped_column(Text)
-    # When that was asked, or done
-    organized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When each was asked, or done
+    archive_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    label_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Of the text that was held back: your answer to its card is about it
     digest: Mapped[str | None] = mapped_column(Text)
     # What was found in its thread

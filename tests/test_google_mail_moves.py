@@ -66,12 +66,18 @@ async def organize(  # noqa: PLR0913 - what a request is made of
 
 @pytest.mark.parametrize(
     ("change", "action"),
-    [(ARCHIVE, MailAction.ARCHIVE), (BACK, MailAction.PUT_BACK)],
+    [
+        (ARCHIVE, MailAction.ARCHIVE),
+        (BACK, MailAction.PUT_BACK),
+        # Fewer than you said yes to: one was left out since
+        (ARCHIVE.model_copy(update={"ids": ("18f2",)}), MailAction.ARCHIVE),
+    ],
 )
 async def test_emails_move_with_your_yes(
     bench: Bench, account: SignedInAccount, change: MailChange, action: MailAction
 ) -> None:
-    assert await organize(bench, account, change, action) == 204
+    whole = ARCHIVE if action is MailAction.ARCHIVE else BACK
+    assert await organize(bench, account, change, action, claimed=whole) == 204
 
 
 @pytest.mark.parametrize(
@@ -81,6 +87,7 @@ async def test_emails_move_with_your_yes(
         (ARCHIVE, MailAction.ARCHIVE, {"claimed": MailChange(ids=("18f1",), remove=("INBOX",))}),
         (ARCHIVE, MailAction.ARCHIVE, {"granted": MailChange(ids=("18f1",), remove=("INBOX",))}),
         (LABEL, MailAction.LABEL, {"claimed": MailChange(ids=("18f1",), add=("Label_8",))}),
+        (MailChange.model_construct(ids=(), add=(), remove=("INBOX",)), MailAction.ARCHIVE, {"claimed": ARCHIVE}),
         (ARCHIVE, MailAction.ARCHIVE, {"mail": None}),
         (ARCHIVE, MailAction.ARCHIVE, {"target": "another"}),
         # What one action allows, another doesn't

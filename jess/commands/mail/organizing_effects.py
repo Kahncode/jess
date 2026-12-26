@@ -10,6 +10,7 @@ from typing import Annotated, ClassVar
 from uuid import UUID
 
 from pydantic import Field
+from sqlalchemy import select
 
 from jess.commands.decisions.templates import Fact, PlainText
 from jess.commands.effects.actions import (
@@ -23,6 +24,8 @@ from jess.commands.effects.actions import (
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.mail.moves import RecordMove, is_so
 from jess.commands.mail.opening import open_mail
+from jess.db.mail_models import EmailRow
+from jess.db.mail_sorting_models import MailCorrection
 from jess.providers.mail import MailProvider
 from jess.providers.problems import PermissionMissingError, ProviderError, UnreachableError
 from jess.providers.writing import WriteError
@@ -58,7 +61,7 @@ class _Organizing(Effect):
 
     @abstractmethod
     def change(self) -> MailChange:
-        """All that is written, as `secrets` compares it with the request."""
+        """The most that is written: `secrets` lets the request name no other email, and no other place."""
 
     @abstractmethod
     def done(self, count: int) -> str:
@@ -102,6 +105,10 @@ class _Organizing(Effect):
             words = "I can't use this mailbox now: look at the account in Connections"
         raise EffectFailedError(words)
 
+    async def _kept(self, doing: Doing) -> set[str]:  # noqa: ARG002
+        """Those you since said to leave where they are."""
+        return set()
+
     async def perform(self, doing: Doing) -> None:
         mail, change = await self._open(doing), self.change()
         try:
@@ -109,23 +116,26 @@ class _Organizing(Effect):
         except ProviderError:
             words = "The mailbox isn't answering now"
             raise EffectFailedError(words) from None
-        moved = tuple(each for each in self.email_ids if each in there and not is_so(change, there[each]))
+        kept = await self._kept(doing)
+        left = [each for each in self.email_ids if each in there and each not in kept]
+        moved = tuple(each for each in left if not is_so(change, there[each]))
         if not moved:
-            words = "There is nothing left to do: these emails were moved meanwhile"
+            words = "There is nothing left to do for these emails"
             raise EffectFailedError(words)
-        await self._write(mail, change, moved)
+        change = change.model_copy(update={"ids": moved})
+        await self._write(mail, change)
         said = RecordMove(
             effect_id=UUID(doing.key),
             connection_id=self.connection_id,
             space_id=self.space_id,
-            change=change.model_copy(update={"ids": moved}),
+            change=change,
             summary=self.done(len(moved)),
         )
         # Whatever became of the run: they moved, so there is something to undo
         async with doing.work.outside_run().transaction() as session:
             await execute(session, said, actor=Actor.JESS)
 
-    async def _write(self, mail: MailProvider, change: MailChange, moved: tuple[str, ...]) -> None:
+    async def _write(self, mail: MailProvider, change: MailChange) -> None:
         try:
             await mail.organize(change)
         except UnreachableError:
@@ -136,7 +146,7 @@ class _Organizing(Effect):
         else:
             return
         try:
-            now = await mail.places(moved)
+            now = await mail.places(change.ids)
         except ProviderError:
             raise NoAnswerFromMailError from None
         if not all(is_so(change, places) for places in now.values()):
@@ -162,6 +172,17 @@ class ArchiveEmails(_Organizing):
 
     def done(self, count: int) -> str:
         return f"Archived {emails(count)}"
+
+    async def _kept(self, doing: Doing) -> set[str]:
+        """One that matters stays in the inbox, also when you say so after its card came."""
+        query = select(EmailRow.external_id).join(MailCorrection, MailCorrection.email_id == EmailRow.id)
+        query = query.where(
+            EmailRow.connection_id == self.connection_id,
+            EmailRow.external_id.in_(self.email_ids),
+            MailCorrection.matters,
+        )
+        async with doing.work.outside_run().transaction() as session:
+            return set((await session.execute(query)).scalars())
 
 
 @register_effect

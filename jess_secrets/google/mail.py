@@ -158,14 +158,16 @@ def _write(method: str, url: httpx2.URL, given: Mapping[str, str], body: bytes) 
 
 
 def _organized(body: bytes, effect: Claim | None) -> bytes:
-    """The request is the effect: these emails, archived or labelled so. Raises `RefusedAddressError`."""
+    """The request is the effect: its emails, or fewer, archived or labelled so. Raises `RefusedAddressError`."""
     checked = _checked(_Organized, body)
     asked = _Organized.model_validate_json(checked)
     change = None if effect is None else effect.mail
     if (
         effect is None
         or change is None
-        or (asked.ids, asked.add, asked.remove) != (change.ids, change.add, change.remove)
+        or not asked.ids
+        or not set(asked.ids) <= set(change.ids)
+        or (asked.add, asked.remove) != (change.add, change.remove)
     ):
         raise RefusedAddressError
     if effect.target != change.target or effect.reaches_others or not _is_its_shape(effect, change):

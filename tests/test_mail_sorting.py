@@ -1,18 +1,19 @@
 """Sorting new mail (features §14, D144): each email once, what it calls for, and what your corrections teach."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 
-from jess.commands.mail_sorting import sorting_run
+from jess.commands.mail_sorting import learning, sorting_run
 from jess.commands.mail_sorting.routine import ROUTINE
 from jess.commands.runs.policy import sources_digest
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.conftest import write_headers
+from tests.fake_openrouter import Reply
 from tests.mail_sorting_desk import ADA, SortingMail, read, sorting_mail, to_do
 from tests.outside_desk import read_by_models, unmarked_in
 
@@ -115,15 +116,63 @@ async def test_a_correction_is_given_for_the_senders_next_email_and_can_be_undon
     assert "Weekly figures" not in read_by_models(desk.models.calls[start:])
 
 
-async def test_an_answer_that_never_holds_costs_its_email_alone(desk: SortingMail) -> None:
+async def test_each_sender_in_a_call_keeps_their_corrections_however_many_there_are(
+    desk: SortingMail, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(learning, "_MOST", 1)
+    tom = "Tom <tom@example.net>"
+    await desk.receive("Weekly figures", sender=ADA, at=desk.now - timedelta(hours=4))
+    await desk.receive("Lunch", sender=tom, at=desk.now - timedelta(hours=3))
+    await desk.wake(read(NEEDED, NEEDED))
+    await desk.correct("Weekly figures", matters=False)
+    await desk.correct("Lunch", matters=False)
+
+    start = len(desk.models.calls)
+    await desk.receive("From Ada", sender=ADA, at=desk.now - timedelta(hours=2))
+    await desk.receive("From Tom", sender=tom)
+    await desk.wake(read({}, {}))
+    told = read_by_models(desk.models.calls[start:])
+    assert "ada@example.com): Weekly figures" in told
+    assert "tom@example.net): Lunch" in told
+
+
+WRONG = {"needs_user": True, "calls_for": ["task"]}
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        # Twice about both, twice about the first alone, then the second alone
+        lambda: [read(WRONG, {}), read(WRONG, {}), read(WRONG), read(WRONG), read(NEEDED)],
+        # The model refuses the first, alone or not
+        lambda: [400, 400, read(NEEDED)],
+    ],
+    ids=["invalid", "refused"],
+)
+async def test_an_email_the_model_cant_read_costs_itself_alone(
+    desk: SortingMail, answers: Callable[[], list[Reply | int]]
+) -> None:
     await desk.receive("Broken", at=desk.now - timedelta(hours=4))
     await desk.receive("Fine", at=desk.now - timedelta(hours=3))
-    wrong = {"needs_user": True, "calls_for": ["task"]}
 
-    # Twice about both, twice about the first alone, then the second alone
-    await desk.wake(*(read(wrong, {}) for _ in range(2)), *(read(wrong) for _ in range(2)), read(NEEDED))
+    await desk.wake(*answers())
 
     assert [(each["subject"], each["outcome"]) for each in await desk.sorted()] == [
         ("Fine", "sorted"),
         ("Broken", "unreadable"),
     ]
+
+
+async def test_an_email_whose_check_for_orders_is_refused_holds_no_other_back(desk: SortingMail) -> None:
+    desk.models.refused = ["Contraband"]
+    await desk.receive("Broken", "Contraband", at=desk.now - timedelta(hours=4))
+    await desk.receive("Fine", at=desk.now - timedelta(hours=3))
+
+    await desk.wake(read(NEEDED))
+
+    assert [(each["subject"], each["outcome"]) for each in await desk.sorted()] == [
+        ("Fine", "sorted"),
+        ("Broken", "unreadable"),
+    ]
+    # Nothing waits
+    assert (await desk.run("SELECT result FROM runs WHERE kind = 'model'")).scalar_one() == "deliver"

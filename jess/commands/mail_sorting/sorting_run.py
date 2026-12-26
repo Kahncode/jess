@@ -164,11 +164,11 @@ def _words(row: EmailRow, email: Email) -> str:
 
 
 async def _read(held: HeldRun, account: _Account, letters: Sequence[_Letter], counted: _Counted) -> None:
-    """Read them together, and one by one when the answer about all of them doesn't hold twice."""
-    from jess.ai.failures import InvalidOutputError  # noqa: PLC0415 - `jess.ai` uses the commands
+    """Read them together, and one by one when the model refuses them, or its answer doesn't hold twice."""
+    from jess.ai.failures import InvalidOutputError, RequestRefusedError  # noqa: PLC0415 - `jess.ai` uses the commands
     from jess.outside.reader import Material, read_several  # noqa: PLC0415 - as above
 
-    beside = await _beside(held, account, letters)
+    beside, unchecked = await _beside(held, account, letters), held.unchecked
     materials = [
         Material(
             FoundIn(place="email", id=each.row.id, name=each.row.subject, who=each.row.sender), each.label, each.words
@@ -185,7 +185,9 @@ async def _read(held: HeldRun, account: _Account, letters: Sequence[_Letter], co
             beside=beside.told(),
             problem=lambda said, numbers: problem(said, numbers, beside),
         )
-    except InvalidOutputError:
+    except InvalidOutputError, RequestRefusedError:
+        # Each is read alone, or noted: a check refused here leaves none of them waiting
+        held.unchecked = unchecked
         if len(letters) > 1:
             for each in letters:
                 await _read(held, account, [each], counted)

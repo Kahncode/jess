@@ -19,7 +19,7 @@ from jess.db.mail_models import EmailRow
 from jess.db.mail_sorting_models import MailCorrection, SortedEmail
 from jess.db.user import require_user
 
-# Looked at, the latest first; then given for each sender, given as the closest, and given in all
+# Looked at, the latest first; then given for each sender, given as the closest, and past which no closest is added
 _LATEST, _OF_A_SENDER, _CLOSEST, _MOST = 1_000, 5, 5, 40
 # A word that says something of a subject
 _LONG = 4
@@ -76,13 +76,13 @@ def _said(*, matters: bool) -> str:
 
 
 async def corrections_for(session: AsyncSession, emails: Sequence[EmailRow]) -> list[MailCorrection]:
-    """What the sorting of these is given: their senders' first."""
+    """What the sorting of these is given: their senders' first, all of them, then the closest while there is room."""
     query = select(MailCorrection).order_by(MailCorrection.id.desc()).limit(_LATEST)
     known = list((await session.execute(query)).scalars())
     senders = dict.fromkeys(each.sender.casefold() for each in emails if each.sender)
-    theirs = [each for one in senders for each in [every for every in known if _is(every, one)][:_OF_A_SENDER]]
+    given = [each for one in senders for each in [every for every in known if _is(every, one)][:_OF_A_SENDER]]
     close = [each for email in emails for each in _closest(email, known)]
-    return list(dict.fromkeys([*theirs, *close]))[:_MOST]
+    return list(dict.fromkeys([*given, *close]))[: max(_MOST, len(given))]
 
 
 def _is(correction: MailCorrection, sender: str) -> bool:

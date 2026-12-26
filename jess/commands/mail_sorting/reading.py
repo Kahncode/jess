@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 from jess.commands.captures.reading import Day, Name, Reading, What
 from jess.commands.items.common import Estimate
@@ -31,15 +31,20 @@ class _Said(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _storable(words: object) -> object:
+    """Without the one character PostgreSQL takes in no text."""
+    return words.replace("\0", "") if isinstance(words, str) else words
+
+
 class ToDo(_Said):
-    title: Name
-    notes: Annotated[str, StringConstraints(max_length=2_000)] = ""
+    title: Annotated[Name, BeforeValidator(_storable)]
+    notes: Annotated[str, StringConstraints(max_length=2_000), BeforeValidator(_storable)] = ""
     due: Day | None = None
     minutes: Estimate | None = None
 
     def reading(self, said: str) -> Reading:
         """`said`: the email it comes from, never its text."""
-        given = {"notes": self.notes.replace("\0", ""), "due": self.due, "estimate_min": self.minutes}
+        given = {"notes": self.notes, "due": self.due, "estimate_min": self.minutes}
         return Reading(said=said, what=What.TASK, title=self.title, **given)
 
 

@@ -17,12 +17,12 @@ Which emails need you, and what each calls for (features §14; tech §5.1, §1.3
 - **In a call:** up to 10 emails, each cut to the first 6,000 characters of its text, with who wrote it and its subject. A run reads 100 at most, the oldest first; the next one goes on. Each is checked for orders to Jess, as exactly what the model would read.
 - **Beside them:** the day, your language, how to work with you, the core facts, [what you corrected](#learning), and the names of your own labels when the account allows labelling.
 - **The answer** (`reading.py`), for each email: whether it needs you, what it calls for (`reply`, `task`, `meeting`, `arrived`, several, or none), the things to do with their day and length, and whether it could be archived or labelled. Code acts on nothing else.
-- **An answer that doesn't hold twice** has the emails read one by one. One that still fails is `unreadable`. One deleted or moved to Spam since is `gone`. An email you sent is never sorted.
+- **An answer that doesn't hold twice, or a request the model refuses** (too long, against its provider's rules), the check for orders included, has the emails read one by one. One that still fails alone is `unreadable`, and holds no other back. One deleted or moved to Spam since is `gone`. An email you sent is never sorted.
 - **Its text goes to no table.** What is kept is what came of it, the titles and notes of the tasks found included.
 
 ## Learning
 
-"It matters" and "It doesn't matter" (`learning.py`, the command `mail.correct`, table `mail_corrections`) are yours alone, and undone as any change. Saying again what Jess had said takes the correction back. The next sorting is given up to five of each sender's first, the latest first, then the closest: the same domain, then words both subjects have; 40 in all.
+"It matters" and "It doesn't matter" (`learning.py`, the command `mail.correct`, table `mail_corrections`) are yours alone, and undone as any change. Saying again what Jess had said takes the correction back. The next sorting is given up to five of each sender's first, the latest first, then the closest: the same domain, then words both subjects have. The closest stop at 40 in all; a sender's own are never cut.
 
 A correction keeps the sender and the subject. It goes with the account when you remove it, and comes back if you undo that.
 
@@ -41,15 +41,15 @@ They are proposed on one card for each thread (`proposing.py`, the command `mail
 `filing.py`: two [effects](effects.md), `mail.archive` and `mail.label`, only for an account where you turned labelling and archiving on. Without it, the model isn't told of any label, and nothing is kept to file.
 
 - **Asked** at most once between two evenings (17:00), all of an account's emails together, up to 100, with one card for archiving and one for each of three labels at most.
-- **Where a rule of yours allows it**, it is done as the emails are sorted.
-- **An email you said matters** is never archived. One is asked about once.
+- **Where a rule of yours allows it**, it is done as the emails are sorted. The other of the two, with no rule, is still asked: each has its own mark (`archive_asked_at`, `label_asked_at`).
+- **An email you said matters** is never archived, also when you say so after the card came: a yes leaves it out. Each of the two is asked once for an email.
 
 ## Orders to Jess
 
 An email that seems to give Jess orders is `held_back`: no other model reads it, and nothing is taken from it.
 
 - **From someone you know**, that is you wrote to them or confirmed their address, its [warning](outside-words.md) comes at once, on a card of its own.
-- **From anyone else**, all those of a day share one card, `injection.strangers` (`jess/commands/injection/strangers.py`). One that comes once you answered it is held back until the next day's card: never two in a day, and none dropped without a word.
+- **From anyone else**, all those of a day share one card, `injection.strangers` (`jess/commands/injection/strangers.py`). One that comes once you answered it is held back until the next day's card: never two in a day, and none dropped without a word. Two accounts sorted at once take turns at it.
 - **Read anyway**, all of them from the card, or one alone (`mail.read_anyway`), an email is sorted at the next run, still marked as someone else's words.
 
 ## API

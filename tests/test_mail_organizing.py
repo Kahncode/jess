@@ -12,7 +12,11 @@ from sqlalchemy import select
 from jess.commands import Actor, execute
 from jess.commands.decisions.answering import AnswerDecision
 from jess.commands.decisions.templates import ApproveAnswer
+from jess.commands.decisions.views import database_now
 from jess.commands.mail.organizing import acts_alone, organize, own_labels
+from jess.commands.mail_sorting.learning import CorrectSorting
+from jess.commands.mail_sorting.reading import EmailRead
+from jess.commands.mail_sorting.waiting import note_sorted
 from jess.db.database import Database
 from jess.db.mail_models import EmailRow
 from jess.db.models import ChangeSet
@@ -91,6 +95,19 @@ async def test_one_card_archives_several_emails_and_undo_puts_back_those_it_move
     undone = await desk.undo_move()
     assert undone.status_code == 200, undone.text
     assert [desk.places(each) for each in (sale, news, mine)] == [{"INBOX"}, {"TRASH"}, set()]
+
+
+async def test_an_email_you_say_matters_after_the_card_came_stays_in_the_inbox(desk: Organizing) -> None:
+    (sale, news), rows = await desk.receive("Sale", "News")
+    await desk.ask(archive=tuple(rows))
+    async with desk.mail.session() as session:
+        read = EmailRead(number=0, needs_user=False, archive=True)
+        await note_sorted(session, rows[0], await database_now(session), "sorted", read=read)
+        await execute(session, CorrectSorting(email_id=rows[0], matters=True), actor=Actor.YOU)
+
+    assert await desk.yes() == "done"
+
+    assert (desk.places(sale), desk.places(news)) == ({"INBOX"}, set())
 
 
 async def test_a_label_of_yours_goes_on_by_your_rule_without_a_card_and_comes_off_again(desk: Organizing) -> None:

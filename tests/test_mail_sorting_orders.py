@@ -1,14 +1,19 @@
 """Emails that give Jess orders (features §18, D148): what they reach, and the cards that warn you."""
 
+import asyncio
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from contextlib import suppress
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid7
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.beside import FoundIn
 from jess.commands.injection import strangers
 from jess.db.database import Database
+from jess.db.decision_models import Decision
 from jess.settings import JessSettings
 from tests.mail_sorting_desk import ADA, MALLORY, SortingMail, read, sorting_mail, to_do
 from tests.outside_desk import read_by_models
@@ -106,3 +111,30 @@ async def test_an_order_from_someone_you_wrote_to_is_warned_of_at_once_on_its_ow
     await desk.answer(card, option="read")
     await desk.wake(read(to_do("Send the forms")))
     assert next(each for each in await desk.sorted() if each["subject"] == "Forms")["calls_for"] == ["task"]
+
+
+async def test_two_accounts_that_find_the_first_orders_of_a_day_at_once_lose_neither(desk: SortingMail) -> None:
+    last, reads, both = strangers._last, [], asyncio.Event()  # noqa: SLF001 - the moment to hold
+
+    async def held(session: AsyncSession, day: date) -> Decision | None:
+        """Each looks for the day's card, then waits for the other to have looked, as long as nothing keeps it out."""
+        card = await last(session, day)
+        reads.append(card)
+        if len(reads) > 1:
+            both.set()
+        with suppress(TimeoutError):
+            await asyncio.wait_for(both.wait(), 0.3)
+        return card
+
+    desk.monkeypatch.setattr(strangers, "_last", held)
+
+    async def warn(name: str) -> None:
+        async with desk.session() as session:
+            found_in = FoundIn(place="email", id=uuid7(), name=name, who="mallory@example.org")
+            await strangers.warn_of_stranger(session, found_in, ORDER, f"{ORDER} {name}")
+
+    async with asyncio.timeout(10):
+        await asyncio.gather(warn("One"), warn("Two"))
+
+    (card,) = await desk.cards("injection.strangers")
+    assert {each["found_in"]["name"] for each in card["beside"]["found"]} == {"One", "Two"}
