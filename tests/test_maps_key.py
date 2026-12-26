@@ -18,7 +18,7 @@ from httpx2 import Response
 from structlog.testing import capture_logs
 
 from jess.commands.connections.broker import BrokerLink
-from jess.commands.places.lookup import Home
+from jess.commands.places.memory import PlaceMemory
 from jess.commands.travel.memory import RouteMemory
 from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.times import Travel, Trip, travel_time
@@ -124,7 +124,7 @@ async def test_the_key_reaches_only_the_maps_hosts_and_never_the_browser_or_a_lo
         maps.refusals = {PLACES_HOST: "BILLING_DISABLED"}
         await _found(jess, "garage")
         async with database.transaction(user_id=user_id) as session:
-            travel = Travel(session, jess.secrets, RouteMemory(), Home(), datetime.now(UTC))
+            travel = Travel(session, jess.secrets, RouteMemory(), PlaceMemory(), datetime.now(UTC))
             times = [await travel_time(travel, _TRIP, TravelMode.BIKE)]
             maps.refusals = {ROUTES_HOST: "BILLING_DISABLED"}
             times.append(await travel_time(travel, _TRIP, TravelMode.TAXI))

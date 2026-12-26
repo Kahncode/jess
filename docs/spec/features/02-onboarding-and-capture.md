@@ -26,7 +26,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - Jess sorts each item: next action, Jess's, together, waiting, scheduled, project, someday, reference, drop.
 - **What is clear is added at once** (D105), without your OK. Jess shows how it understood each item (what it is, mode, estimate), with Change on each and Undo all.
 - **What is unclear is never guessed.** Jess asks; until you answer, it isn't planned and waits in the Inbox, also after its decide-by time.
-- **A screenshot, a photo or anything shared from another app is outside material** (§5b, §18): what Jess finds in it is proposed, and one tap accepts it all.
+- **A screenshot, a photo or anything shared from another app is outside material** (§5b, §18): what Jess finds in it is proposed, and one tap accepts it all. What you allowed it to add without asking (§3, D134) is added.
 - **One review per dump**, however many questions it has: Jess asks only what it really can't tell, all together, and each can be skipped. A skipped one stays in the Inbox.
 - **Projects:** Jess uses the ones you have. It creates one only when you clearly name it; when something only looks like a project, it asks.
 - Jess adds labels you already have, and can suggest a new one (§4).

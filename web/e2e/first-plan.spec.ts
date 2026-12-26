@@ -15,7 +15,7 @@ const HOUR = 26;
 
 async function enterTasks(page: Page): Promise<void> {
   await page.goto("/projects");
-  await page.getByRole("button", { name: "Add" }).first().click();
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
   const form = page.getByRole("form", { name: "Add" });
   for (const { title, takes } of TASKS) {
     await form.getByRole("textbox", { name: "Name" }).fill(title);
@@ -52,6 +52,8 @@ test("you draw your hours and keep your first plan", async ({ page, google }) =>
   await page.goto("/setup/windows");
   await drawHours(page);
   await page.getByRole("button", { name: "Use this week" }).click();
+  await expect(page.getByRole("heading", { name: "Tell me what's on your mind" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now" }).click();
 
   await expect(page.getByRole("heading", { name: "Your first plan" })).toBeVisible();
   const keep = page.getByRole("button", { name: "Put it in my calendar" });

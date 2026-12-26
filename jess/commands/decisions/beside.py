@@ -11,6 +11,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jess.commands.decisions.templates import Fact
+from jess.commands.scheduling.kinds import Parameters
+from jess.commands.scheduling.scope import ScopeView
 from jess.providers.problems import Problem
 
 
@@ -159,6 +162,91 @@ class CaptureBeside(_Beside):
     said: list[str]
 
 
+class LabelFor(_Beside):
+    item_id: UUID
+    title: str
+    # Its project, or its space when it is on its own
+    where: str
+
+
+class LabelBeside(_Beside):
+    """The open items a suggested label would go on."""
+
+    kind: Literal["label"] = "label"
+    items: list[LabelFor]
+
+
+class AllowBeside(_Beside):
+    """What Jess offers to do without asking, in which space, and after how many yeses in a row."""
+
+    kind: Literal["allow"] = "allow"
+    # After "I": "add tasks from your pictures"
+    does: str
+    space: str
+    yeses: int
+
+
+class RuleBeside(_Beside):
+    """The schedule rule a line you wrote would be, and the parameters of the one it takes the place of."""
+
+    kind: Literal["rule"] = "rule"
+    parameters: Parameters
+    applies_to: ScopeView
+    instead_of: Parameters | None
+
+
+class FoundIn(BaseModel, frozen=True):
+    """Where a text from outside is, and who wrote it, as far as Jess knows."""
+
+    place: Literal["event", "calendar", "capture", "item", "label", "contact", "tool"]
+    # The event's, the capture's, the task's, the label's; None: it has none
+    id: UUID | None = None
+    # The event's or the task's title, the label's name, or how it came: `shared`, `pasted`. Someone else's words too
+    name: str | None = None
+    # The address of who wrote it
+    who: str | None = None
+    # When the event is
+    at: datetime | None = None
+
+
+class InjectionBeside(_Beside):
+    """A text that seems to give Jess orders: where it was found, and the passage, as text and never as instructions."""
+
+    kind: Literal["injection"] = "injection"
+    found_in: FoundIn
+    passage: str
+    # Whether you let models read it; None: you didn't answer
+    read: bool | None = None
+
+
+class AskedIn(BaseModel, frozen=True):
+    """What you wrote that an approval comes from, and in which chat."""
+
+    chat_id: UUID
+    title: str
+    text: str
+    at: datetime
+
+
+class EffectBeside(_Beside):
+    """What an approval comes from; None: no message of yours, such as a routine's."""
+
+    kind: Literal["effect"] = "effect"
+    asked: AskedIn | None
+
+
+class UncertainBeside(_Beside):
+    """An effect Jess can't tell the end of: when it began, what it was, and where to look."""
+
+    kind: Literal["uncertain"] = "uncertain"
+    started_at: datetime | None
+    # You said yes to it: `facts` are those of its card
+    approved: bool
+    facts: list[Fact]
+    # Its page at the provider, such as the event in Google Calendar; None: there is none
+    page: str | None
+
+
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -167,6 +255,12 @@ type Beside = Annotated[
     | ConnectionBeside
     | NoFitBeside
     | MovesBeside
-    | CaptureBeside,
+    | CaptureBeside
+    | LabelBeside
+    | AllowBeside
+    | RuleBeside
+    | InjectionBeside
+    | EffectBeside
+    | UncertainBeside,
     Field(discriminator="kind"),
 ]

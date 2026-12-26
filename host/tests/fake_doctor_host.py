@@ -1,5 +1,6 @@
 """A fake host for the doctor: plain data, set up as a safe server until a test changes it."""
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -40,6 +41,11 @@ class FakeHost:
 
     def list_files(self, folder: Path) -> list[Path]:
         return sorted(path for path in self.files if path.parent == folder)
+
+    def texts_with(self, path: Path, pattern: re.Pattern[bytes]) -> list[Path]:
+        return sorted(
+            each for each, text in self.files.items() if each.is_relative_to(path) and pattern.search(text.encode())
+        )
 
     def listeners(self) -> list[Listener]:
         return self.sockets
@@ -83,8 +89,14 @@ def safe_host() -> FakeHost:
                 "jess-api-1",
                 {"PATH": "/app/.venv/bin:/usr/bin", "CONFIG_YAML_PATH": "/app/jess/config/config.prod.yaml"},
                 (PublishedPort("127.0.0.1", 8080, "8080/tcp"), PublishedPort("127.0.0.1", 8081, "8081/tcp")),
+                (
+                    ROOT / "data",
+                    ROOT / "captures",
+                    ROOT / "backups" / "db",
+                    ROOT / "config" / "secrets" / "db_app_password",
+                ),
             ),
-            Container("jess-secrets-1"),
+            Container("jess-secrets-1", mounts=(VAULT,)),
             Container(
                 "jess-postgres-1", {"PGDATA": "/var/lib/postgresql/18/docker", "POSTGRES_HOST_AUTH_METHOD": "trust"}
             ),

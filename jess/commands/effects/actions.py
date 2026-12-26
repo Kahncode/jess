@@ -14,11 +14,13 @@ from typing import Any, ClassVar, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, model_validator
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.templates import Fact, PlainText
 from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
+from shared.calendar_contract import EventChange
 from shared.effect_contract import ActionName, Address, Claim, Level, Target
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
@@ -66,6 +68,17 @@ class TargetState(_Data):
     version: PlainText
     # By label: "When", "Thu 24 Dec, 10:00"
     facts: dict[PlainText, PlainText] = {}
+    # Who hears of a change to it: an event's guests
+    recipients: tuple[Recipient, ...] = ()
+
+
+class YourEvent(_Data):
+    """An event of yours an effect changes: whoever it reaches has it already. By the provider's ids."""
+
+    calendar_id: str
+    event_id: str
+    # As you named it, before the change; None: someone else may have
+    title: str | None
 
 
 class Declared(_Data):
@@ -74,11 +87,14 @@ class Declared(_Data):
     # What it acts on, or what it makes, by a name that stays when the same is worded again: a no is about it
     target: Target
     recipients: tuple[Recipient, ...] = ()
-    # Free text a run wrote that goes with it: what the confidentiality check reads (#229)
+    # Free text a run wrote that goes with it: the confidentiality check asks what that run had read
     text: str | None = None
+    changes: YourEvent | None = None
     # Also when code can't name whom, as for a public link
     reaches_others: bool
     undoable: bool
+    # To an event of yours: each value the request may write, which `secrets` compares with it
+    event: EventChange | None = None
 
     @model_validator(mode="after")
     def _recipients_are_others(self) -> Self:
@@ -123,6 +139,10 @@ class Effect(BaseModel, ABC):
         """Read what it acts on. None: it makes something new. `EffectFailedError`: it is gone."""
         return None
 
+    def for_target(self, target: TargetState | None) -> Effect:  # noqa: ARG002
+        """The same as its target is now, when that makes it another action: what you allow for one isn't for the other."""
+        return self
+
     @abstractmethod
     def declare(self, target: TargetState | None) -> Declared:
         """Whom it touches, from its arguments and its target."""
@@ -131,9 +151,25 @@ class Effect(BaseModel, ABC):
     def title(self) -> str:
         """What it does, in a few words: "Move Dentist to Thursday 10:00". Under 200 characters."""
 
+    def unsure(self) -> str:
+        """The title of the card when nobody can tell whether it was made. Under 120 characters."""
+        return f"I can't tell if this happened: {self.title()}"[:120]
+
+    async def page(self, session: AsyncSession) -> str | None:  # noqa: ARG002
+        """Where you see for yourself whether it was made: its page at the service. None: there is none."""
+        return None
+
     @abstractmethod
     def facts(self, target: TargetState | None) -> list[Fact]:
         """What its card says, from the action itself: the real values, every recipient included."""
+
+    @abstractmethod
+    def for_checker(self, target: TargetState | None) -> list[Fact]:
+        """
+        The same for the safety checker, which has the action, the space and the recipients already.
+
+        Exact values alone. Never words of a run or of someone else: say that there are some.
+        """
 
     yes_label: ClassVar[str]
     no_label: ClassVar[str]
@@ -159,6 +195,24 @@ def register_effect[E: Effect](effect: type[E]) -> type[E]:
         msg = f"Two effects are named {effect.action}"
         raise TypeError(msg)
     return effect
+
+
+@dataclass(frozen=True)
+class OwnAction:
+    """Something Jess does by itself in its own data, no effect: allowed in a space, never for a recipient."""
+
+    # After "Jess may": "add tasks from your pictures"
+    does: str
+    limit: Limit = Limit.NONE
+    provider: None = None
+
+
+OWN_ACTIONS: dict[str, OwnAction] = {}
+
+
+def allowable() -> dict[str, type[Effect] | OwnAction]:
+    """Everything a trust rule can be about, by its action."""
+    return {**EFFECTS, **OWN_ACTIONS}
 
 
 class EffectRef(_Data):
@@ -190,6 +244,7 @@ def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answe
         target=declared.target,
         version=version,
         digest=EffectRef.of(effect).digest(declared.target, version),
+        event=declared.event,
         recipients=tuple(sorted({each.address for each in declared.recipients})),
         reaches_others=declared.reaches_others,
         undoable=declared.undoable,

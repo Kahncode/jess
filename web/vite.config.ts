@@ -8,6 +8,8 @@ import type { Plugin, ProxyOptions } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
+import { PICTURE_TYPES } from "./src/lib/pictures.ts";
+
 const design = fileURLToPath(new URL("./design", import.meta.url));
 const icons = join(design, "icons");
 
@@ -24,6 +26,8 @@ interface Tokens {
 }
 const tokens = JSON.parse(readFileSync(join(design, "tokens.json"), "utf8")) as Tokens;
 const paper = tokens.color.paper?.light ?? "";
+
+const SHORTCUT_ICONS = [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }];
 
 // Jess's own manifest, built into the app as manifest.webmanifest. The API serves it at /api/manifest.webmanifest, with
 // the name and icon of a signed-in session's theme in Jess's place (jess/api/manifest.py), and the page links there
@@ -45,6 +49,22 @@ const MANIFEST = {
       type: "image/png",
       purpose: "maskable",
     },
+  ],
+  // Android (D113). The service worker takes a share and queues it (src/lib/shared-in.ts)
+  share_target: {
+    action: "/share",
+    method: "POST",
+    enctype: "multipart/form-data",
+    params: {
+      title: "title",
+      text: "text",
+      url: "url",
+      files: [{ name: "pictures", accept: PICTURE_TYPES }],
+    },
+  },
+  shortcuts: [
+    { name: "Add", url: "/today?add=typing", icons: SHORTCUT_ICONS },
+    { name: "Record", url: "/today?add=recording", icons: SHORTCUT_ICONS },
   ],
 };
 
@@ -112,32 +132,17 @@ export default defineConfig({
       registerType: "autoUpdate",
       // Not the plugin's: the API serves it, so the service worker never answers for it from its precache
       manifest: false,
-      workbox: {
-        // The app shell, and the live theme with it, the manifest that names its assistant included (tech §1.19). No
-        // other answer of the API is cached, and a navigation to an API address goes to the network
+      // Ours: it also queues what is shared and sends what waits
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
+      injectManifest: {
         globPatterns: ["**/*.{html,js,css,woff2,webp}", "icons/icon-32.png"],
-        runtimeCaching: [
-          {
-            // The newest from Jess while it answers, else the one fetched last. The device remembers the version it
-            // loaded last (src/lib/theme.ts), so offline it asks for the very address it has
-            urlPattern: /\/api\/(theme\/live\/|manifest\.webmanifest$)/,
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "jess-theme",
-              networkTimeoutSeconds: 3,
-              cacheableResponse: { statuses: [200] },
-              expiration: { maxEntries: 100 },
-            },
-          },
-        ],
-        navigateFallback: "index.html",
-        navigateFallbackDenylist: API_PATHS.map(
-          (path) => new RegExp(`^${path.replaceAll(".", "\\.")}(/|$)`),
-        ),
-        cleanupOutdatedCaches: true,
       },
     }),
   ],
+  // For the service worker, which never answers a navigation to the API's addresses
+  define: { __API_PATHS__: JSON.stringify(API_PATHS) },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

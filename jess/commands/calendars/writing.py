@@ -6,8 +6,8 @@ written one event after the other, each read back and compared, and recorded by 
 its change set, whose undo puts the events back (`undoing`). When anything fails, those written are taken back, and what
 couldn't be is named. A set cut short by a stop is still in the journal, and `settling` checks it.
 
-In a run, nothing is sent once its token isn't current, and only the Jess calendar is written to (D93): `YourCalendarError`
-otherwise. What a stopped run had written already is taken back by Jess itself, outside the run.
+In a run, nothing is sent once its token isn't current, and only the Jess calendar is written to: `YourCalendarError`
+otherwise. A run changes your own events by an effect alone (`jess.commands.own_events`). What a stopped run had written already is taken back by Jess itself, outside the run.
 
 No row is written before the provider has answered everything, so the live stream never waits for it.
 """
@@ -63,13 +63,13 @@ async def write_events[T](  # noqa: PLR0913 - what a command's run takes, and th
 
 
 class YourCalendarError(CommandError):
-    """A run asked for a write in a calendar of yours, which none may make."""
+    """A run asked for a write in a calendar of yours, which none makes beside the effects."""
 
     status = 403
     code = "your_calendar"
 
     def __init__(self) -> None:
-        super().__init__("Only you change the events of your own calendars")
+        super().__init__("Your own events change only as an effect, which is decided first")
 
 
 @dataclass
@@ -90,7 +90,7 @@ async def carry_out[T](
 ) -> T:
     """Write the events, then `finish`, which gives the change set that holds them. Taken back if either fails."""
     await refuse_while_read_only(session)
-    if fence_of(session) is not None and any(write.calendar.main for write in writes):
+    if fence_of(session) is not None and any(write.calendar.main or write.calendar.yours for write in writes):
         raise YourCalendarError
     await check_fence(session)
     await hold_syncs(session, {write.calendar.account_id for write in writes})

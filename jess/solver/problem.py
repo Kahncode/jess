@@ -57,6 +57,7 @@ class Problem:
     parts: tuple[Part, ...]
     # Meetings, other taken time and pinned blocks
     taken: Ranges
+    # The work among them, in order, and the blocks that stay when only some parts are planned again
     works: tuple[Work, ...]
     gaps: tuple[TaskGap, ...]
     lengths: tuple[TaskLength, ...]

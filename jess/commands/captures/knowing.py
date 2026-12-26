@@ -5,14 +5,17 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.interpreting import Known, Named
 from jess.commands.captures.matching import OpenItem, open_items, shortlist
+from jess.commands.injection.origins import label_is_outside
 from jess.commands.items.common import Preset
 from jess.commands.items.labels import LabelState
+from jess.commands.learning.areas import areas_named
+from jess.commands.learning.lengths import nearest_project, usual_lengths
 from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.scheduling.windows import list_windows
 from jess.commands.settings import read_settings
@@ -35,7 +38,7 @@ class Beside:
 
 async def known_for(session: AsyncSession, capture: Capture, also: Collection[UUID] = ()) -> Beside:
     """
-    Beside your own words, only what is yours: an item whose words came from outside is matched by code alone.
+    Beside your own words, only what is yours: an item whose words came from outside is matched by code alone, and such a label left out.
 
     Reading one would taint the run (tech §1.3), which could then add nothing. `also`: tasks close to what was found.
     """
@@ -46,8 +49,10 @@ async def known_for(session: AsyncSession, capture: Capture, also: Collection[UU
     tasks = [each for each in readable if each.preset != Preset.PROJECT]
     # A picture has no words yet: the newest
     near = list(dict.fromkeys([*(each for each in tasks if each.id in also), *shortlist(capture.text or "", tasks)]))
-    labels = select(Label.id, Label.name).where(Label.state == LabelState.IN_USE).order_by(Label.id)
-    named = [Named(*row) for row in await session.execute(labels.limit(_MOST_LABELS))]
+    labels = select(Label.id, Label.name, label_is_outside()).where(Label.state == LabelState.IN_USE)
+    if not capture.outside:
+        labels = labels.where(~label_is_outside())
+    named = [Named(*row) for row in await session.execute(labels.order_by(Label.id).limit(_MOST_LABELS))]
     zone, settings = await zone_or_utc(session), await read_settings(session)
     today = capture.created_at.astimezone(zone).date()
     known = Known(
@@ -56,6 +61,9 @@ async def known_for(session: AsyncSession, capture: Capture, also: Collection[UU
         labels=_refs("L", named),
         windows=_refs("W", [Named(each.id, each.name) for each in await list_windows(session)]),
         places=await _places(session),
+        areas=await areas_named(session),
+        usual=await usual_lengths(session),
+        typed_project=await nearest_project(session, capture.project_id),
         today=today,
         week_ends=await in_formats(session, today - _NEAR) + WEEK - timedelta(days=1),
         zone=zone.key,
@@ -66,7 +74,7 @@ async def known_for(session: AsyncSession, capture: Capture, also: Collection[UU
 
 
 def _named(items: Iterable[OpenItem]) -> list[Named]:
-    return [Named(each.id, " ".join(each.title.split())) for each in items]
+    return [Named(each.id, " ".join(each.title.split()), outside=each.tainted) for each in items]
 
 
 def _refs(letter: str, named: Iterable[Named]) -> dict[str, Named]:
@@ -74,5 +82,7 @@ def _refs(letter: str, named: Iterable[Named]) -> dict[str, Named]:
 
 
 async def _places(session: AsyncSession) -> dict[str, UUID]:
-    rows = (await session.execute(select(Place.name, Place.id).where(Place.name.is_not(None)).order_by(Place.id))).all()
-    return {" ".join(name.casefold().split()): place_id for name, place_id in rows if name}
+    """By a contact's name, or by the words you found it with on Google Maps."""
+    query = select(func.coalesce(Place.name, Place.address), Place.id).where(Place.source_ref.is_not(None))
+    rows = (await session.execute(query.order_by(Place.id))).all()
+    return {" ".join(name.casefold().split()): place_id for name, place_id in rows}

@@ -4,7 +4,15 @@
 
 import type { IconName } from "@/components/actions";
 import type { Formatter } from "@/lib/format";
-import { type Card, isBackupFailure, isEnded, isRestoreTest } from "@/routes/inbox/data";
+import {
+  type Card,
+  isBackupFailure,
+  isEnded,
+  isInjection,
+  isRestoreTest,
+  isUncertain,
+} from "@/routes/inbox/data";
+import { inFound } from "@/routes/inbox/effect-words";
 
 export const REMINDER = "reminders.due";
 export const MISSED = "runs.missed";
@@ -57,12 +65,24 @@ export function footOf(
       text: `No answer means I skip ${several ? "them" : "it"}, ${spokenAt(format, card.expires_at)}`,
     };
   }
+  if (besideOf(card, "rule")) return { text: "This is about one line of How to work with me." };
   const cleanup = besideOf(card, "cleanup");
   if (cleanup)
     return {
       text: `No answer means I keep everything and ask again at ${format.size(cleanup.ask_again_bytes)}.`,
     };
   return undefined;
+}
+
+/** How often you said yes to what Jess offers to do without asking. */
+export const inARow = (yeses: number) => `You said yes ${String(yeses)} times in a row`;
+
+/** What a card about what Jess learned is for. */
+function learnedGist(card: Card): string | undefined {
+  const allow = besideOf(card, "allow");
+  if (allow) return inARow(allow.yeses);
+  const count = besideOf(card, "label")?.items.length;
+  return count ? `${String(count)} ${count === 1 ? "task" : "tasks"} would get it` : undefined;
 }
 
 /** The line under a card's title in the list, for the kinds that have their own. */
@@ -80,19 +100,26 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
   const cleanup = besideOf(card, "cleanup");
   if (cleanup)
     return `${format.size(cleanup.size_bytes)} of ${format.size(cleanup.limit_gb * 1e9)}`;
+  const added = besideOf(card, "capture");
+  if (added) return added.outside ? "From outside. Nothing is added yet" : "From your note";
   const failure = besideOf(card, "failure");
   if (failure?.last_worked_at && isBackupFailure(card))
     return `Last one ${spokenWhen(format, failure.last_worked_at)}`;
   if (failure?.next_at) return `Next try ${spokenAt(format, failure.next_at)}`;
-  return undefined;
+  const injection = besideOf(card, "injection");
+  if (injection) return inFound(injection.found_in);
+  if (isUncertain(card)) return "I was cut off halfway";
+  return learnedGist(card);
 }
 
 /** The icon of a card in the list, for the kinds that have their own. */
 export function iconOf(card: Card): IconName | undefined {
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
-  if (PLAN.includes(card.kind)) return "cal";
+  if (PLAN.includes(card.kind) || besideOf(card, "rule")) return "cal";
+  if (besideOf(card, "label") ?? besideOf(card, "allow")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
+  if (isInjection(card) || isUncertain(card)) return "warn";
   return undefined;
 }
 

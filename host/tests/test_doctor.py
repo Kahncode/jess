@@ -176,21 +176,32 @@ def test_where_a_secret_is_mounted_is_not_a_secret() -> None:
     assert results["environment-secrets:jess-api-1"]["status"] == "pass"
 
 
-@pytest.mark.parametrize("credential", ["GOCSPX" + "-" + "a1B2" * 7, "ya29" + "." + "a0Ab" * 10, "1//0" + "3dEf" * 10])
-def test_a_google_credential_outside_the_vault_fails_and_is_not_repeated(credential: str) -> None:
+CREDENTIALS = {
+    "GOCSPX" + "-" + "a1B2" * 7: "google-credentials",
+    "ya29" + "." + "a0Ab" * 10: "google-credentials",
+    "1//0" + "3dEf" * 10: "google-credentials",
+    "AIza" + "Sy4_-" * 7: "google-credentials",
+    "sk-or" + "-v1-" + "0f1e" * 16: "model-credentials",
+}
+
+
+@pytest.mark.parametrize(("credential", "check"), CREDENTIALS.items())
+def test_a_credential_outside_the_vault_fails_and_is_not_repeated(credential: str, check: str) -> None:
     def place(host: FakeHost, where: str) -> None:
         if where == "environment":
             host.running[0] = replace(host.running[0], environment={"NOTE": credential})
         elif where == "log":
             host.logged["jess-api-1"] = f"GET /oauth?x={credential} 200"
-        else:
+        elif where == "notes.txt":
             host.files[ROOT / "config" / "notes.txt"] = f"google: {credential}"
+        else:
+            host.files[ROOT / "data" / "theme" / "live" / "theme.css"] = f"/* {credential} */"
 
-    for where in ("environment", "log", "notes.txt"):
+    for where in ("environment", "log", "notes.txt", "theme.css"):
         host = safe_host()
         place(host, where)
         code, results = run(host)
-        found = results["google-credentials"]
+        found = results[check]
         assert (code, found["status"], where in found["message"]) == (1, "failure", True)
         assert credential not in json.dumps(results)
 
@@ -236,6 +247,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "listeners": "failure",
         "environment-secrets": "failure",
         "google-credentials": "failure",
+        "model-credentials": "failure",
         "calendar-writes": "failure",
         "google-address": "failure",
         "address": "failure",

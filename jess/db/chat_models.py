@@ -16,6 +16,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    LargeBinary,
     Text,
     UniqueConstraint,
     Uuid,
@@ -64,6 +65,7 @@ class Message(Base):
         CheckConstraint("author IN ('you', 'jess')", name="author"),
         CheckConstraint(f"ended IN {ENDINGS} AND (author = 'jess') = (ended IS NOT NULL)", name="ended"),
         CheckConstraint("author = 'jess' OR (steps IS NULL AND over_limit IS NULL AND reason IS NULL)", name="reply"),
+        CheckConstraint("author = 'you' OR own_words IS NULL", name="own_words"),
         Index("ix_messages_chat_id_id", "chat_id", "id"),
         Index("ix_messages_run_id", "run_id"),
     )
@@ -73,6 +75,8 @@ class Message(Base):
     chat_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="CASCADE"))
     author: Mapped[str] = mapped_column(Text)
     text: Mapped[str] = mapped_column(Text)
+    # What of a message of yours you wrote, when Jess put your answer to a card in it. None: all of it
+    own_words: Mapped[str | None] = mapped_column(Text)
     # The turn that read it, or wrote it
     run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     # How the turn ended, and what stopped it: a code, and its words
@@ -83,6 +87,23 @@ class Message(Base):
     # All the turn exchanged with the model, for the next one's context. None once compacted
     # JSON, as it is sent again byte for byte: JSONB would reorder it
     steps: Mapped[list[Any] | None] = mapped_column(JSON(none_as_null=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class MessagePicture(Base):
+    """A picture sent with a message: outside material (tech §1.3). It goes with the message."""
+
+    __tablename__ = "message_pictures"
+    __table_args__ = (
+        CheckConstraint("media_type LIKE 'image/%'", name="media_type"),
+        Index("ix_message_pictures_message_id", "message_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    message_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("messages.id", ondelete="CASCADE"))
+    media_type: Mapped[str] = mapped_column(Text)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = created_at_column()
 
 

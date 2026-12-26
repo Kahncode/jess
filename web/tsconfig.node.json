@@ -18,5 +18,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["vite.config.ts", "tests", "e2e"]
+  "include": ["vite.config.ts", "src/lib/pictures.ts", "tests", "e2e"]
 }

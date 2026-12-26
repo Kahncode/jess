@@ -38,6 +38,24 @@ describe("the approval frame", () => {
     expect(users.map(name)).toEqual(["components/approval.tsx"]);
   });
 
+  // Neither a model's words nor someone else's have a way in: what fills the frame is the card's payload, which code
+  // writes from the real action. What is beside a card may hold a passage, or what you wrote
+  it("is filled by the Inbox's approvals alone, from nothing but the payload", () => {
+    const fillers = files(src).filter((path) =>
+      read(path).includes('from "@/components/approval"'),
+    );
+    expect(fillers.map(name).sort()).toEqual([
+      "gallery/data.ts",
+      "gallery/parts-decide.tsx",
+      "routes/inbox/approve-card.tsx",
+    ]);
+    const filler = code(read(join(src, "routes/inbox/approve-card.tsx")));
+    expect(filler).not.toMatch(/\bbeside(Of)?\b|passage|dangerouslySetInnerHTML/);
+    expect(code(read(join(src, "components/injection.tsx")))).not.toMatch(
+      /Markdown|ApprovalCard|dangerouslySetInnerHTML/,
+    );
+  });
+
   it("is styled in components.css only", () => {
     const styled = files(src).filter(
       (path) => path.endsWith(".css") && /\.approval(?![\w-])/.test(read(path)),
@@ -48,7 +66,9 @@ describe("the approval frame", () => {
 
 // The components' own code: not the gallery, whose invented data has a calendar's own colors
 const COMPONENTS = files(src).filter((path) =>
-  /^(components|pencil)\/|^styles\/(components|screens|plan|today|chats)\.css$/.test(name(path)),
+  /^(components|pencil)\/|^styles\/(components|screens|plan|today|chats|capture)\.css$/.test(
+    name(path),
+  ),
 );
 
 const RAW: [string, RegExp][] = [

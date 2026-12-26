@@ -65,7 +65,7 @@ async def note_yours(
     session: AsyncSession, change_set_id: UUID, writes: Sequence[tuple[Noted, str | None]], now: datetime
 ) -> None:
     """
-    Your own changes at the provider that a change set recorded, each with its version after it.
+    Changes made already that a change set recorded, each with its version after it: yours at the provider, or an effect's.
 
     Noted as done, so undoing the change set puts the events back as it does for Jess's own writes.
     """
@@ -87,6 +87,7 @@ def _row(write: Noted, user: UUID, set_id: UUID, position: int, now: datetime) -
         "account_id": write.calendar.account_id,
         "calendar_id": write.calendar.external_id,
         "main": write.calendar.main,
+        "yours": write.calendar.yours,
         "event_id": write.event_id,
         "before": _json(write.before),
         "after": _json(write.after),
@@ -178,7 +179,7 @@ async def check_later(session: AsyncSession, ids: Iterable[UUID], now: datetime)
 
 
 def noted(row: CalendarWrite) -> Noted:
-    calendar = WritableCalendar(row.account_id, row.calendar_id, row.main)
+    calendar = WritableCalendar(row.account_id, row.calendar_id, row.main, row.yours)
     return Noted(row.id, calendar, row.event_id, _content(row.before), _content(row.after), row.etag_before)
 
 

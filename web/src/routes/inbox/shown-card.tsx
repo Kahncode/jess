@@ -1,14 +1,28 @@
 // A card as it is shown to be answered, in the Inbox and in Today: the card itself, or why its answer came back.
 
-import { type Answering, InboxCard } from "@/routes/inbox/card";
+import type { Answering } from "@/routes/inbox/answering";
+import { InboxCard } from "@/routes/inbox/card";
 import type { Shown } from "@/routes/inbox/data";
 import { Refused } from "@/routes/inbox/parts";
+import { useLater } from "@/routes/inbox/use-later";
 import { useAnswers } from "@/shell/answers-context";
 
 /** The card, with why its answer came back, if it did. */
-export function ShownCard({ shown, ...on }: { shown: Shown } & Answering) {
+export function ShownCard({
+  shown,
+  across,
+  onLeft,
+  ...on
+}: {
+  shown: Shown;
+  /** Short answers beside each other. */
+  across?: boolean | undefined;
+  /** It was left for later. */
+  onLeft?: (() => void) | undefined;
+} & Answering) {
   const { forget } = useAnswers();
   const { card, refusal, closed } = shown;
+  const onLater = useLater(card, onLeft);
   const onClose = () => {
     forget(card.id);
   };
@@ -20,7 +34,13 @@ export function ShownCard({ shown, ...on }: { shown: Shown } & Answering) {
           <h3>{card.payload.title}</h3>
         </section>
       ) : (
-        <InboxCard card={card} soon={shown.group === "today"} {...on} />
+        <InboxCard
+          card={card}
+          soon={shown.group === "today"}
+          across={across}
+          onLater={onLater}
+          {...on}
+        />
       )}
     </div>
   );

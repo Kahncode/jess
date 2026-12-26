@@ -27,9 +27,13 @@ from jess.commands.effects.actions import (
     register_effect,
 )
 from jess.commands.effects.doing import Acted, act, make_approved
+from jess.commands.effects.trust import SetTrustRule
 from jess.commands.layer import ChangeSetRow, Executed, recording
+from jess.commands.models.prices import read_prices
+from jess.commands.models.roles import PickModels
 from jess.commands.runs.leases import HeldRun
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.recording import record_secret_events
 from jess.db.chat_models import Chat, Message
 from jess.db.effect_models import EffectRow
 from jess.db.time_models import Run
@@ -37,9 +41,11 @@ from jess.db.user import require_user
 from jess.jobs import Work
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
+from shared.effect_contract import Level
 from shared.forward_contract import ForwardRequest
 from shared.sign_in_contract import Provider
-from tests.agent_run import agent_run
+from tests.agent_run import Trigger, agent_run
+from tests.fake_openrouter import KEY, LARGE, SMALL, FakeOpenRouter, Reply, calls
 from tests.items import space
 from tests.secrets_service import HOST, client_of, details, service
 
@@ -88,6 +94,9 @@ class MoveThing(Effect):
 
     def facts(self, target: TargetState | None) -> list[Fact]:
         return [Fact(label="From", value=target.facts["When"] if target else "?"), Fact(label="To", value=self.to)]
+
+    def for_checker(self, target: TargetState | None) -> list[Fact]:
+        return [Fact(label="Thing", value=self.thing), *self.facts(target)]
 
     async def perform(self, doing: Doing) -> None:
         # The body a `Base64Bytes` field takes is encoded already
@@ -154,6 +163,8 @@ class EffectDesk:
     work: Work
     client: SecretsClient
     things: Things
+    # The safety checker's model: it says a clear yes, unless told otherwise
+    model: FakeOpenRouter
     space_id: UUID
     secret_id: UUID
 
@@ -162,9 +173,9 @@ class EffectDesk:
 
     @asynccontextmanager
     async def run(
-        self, trigger: Literal["chat", "background"] = "background", *, tainted: bool = False
+        self, trigger: Trigger = "background", *, tainted: bool = False, said: str = "Move it"
     ) -> AsyncIterator[HeldRun]:
-        """A chat's answers a message written now."""
+        """A chat's answers a message written now, `said`."""
         async with agent_run(self.work, self.client, trigger) as held:
             async with self.work.transaction() as session:
                 await session.execute(update(Run).where(Run.id == held.id).values(tainted=tainted))
@@ -172,9 +183,21 @@ class EffectDesk:
                     shared = {"user_id": await require_user(session)}
                     chat_id = uuid7()
                     await session.execute(insert(Chat).values(id=chat_id, title="Move it", **shared))
-                    message = {"id": uuid7(), "chat_id": chat_id, "author": "you", "text": "Move it"}
+                    await session.execute(update(Run).where(Run.id == held.id).values(chat_id=chat_id))
+                    message = {"id": uuid7(), "chat_id": chat_id, "author": "you", "text": said}
                     await session.execute(insert(Message).values(run_id=held.id, **message, **shared))
             yield held
+
+    async def allow(
+        self,
+        recipient: str | None = None,
+        level: Level = Level.TELL,
+        action: str = "tests.move",
+        connection: str = "jess",
+    ) -> None:
+        rule = {"connection": connection, "action": action, "space_id": self.space_id, "recipient": recipient}
+        async with self.work.transaction() as session:
+            await execute(session, SetTrustRule.model_validate(rule | {"level": level}), actor=Actor.YOU)
 
     async def want(self, held: HeldRun, effect: Effect) -> Acted:
         return await act(held.work(COMMAND), held.client, effect)
@@ -217,9 +240,28 @@ class EffectDesk:
             return [dict(row) for row in (await session.execute(query)).mappings()]
 
 
-async def effect_desk(work: Work, folder: Path) -> EffectDesk:
-    vault, things = Vault.open(folder / "vault.db", new_key()), Things()
+def verdict(*, as_asked: bool = True, probability: float = 0.98) -> Reply:
+    return calls("final_result", as_asked=as_asked, probability=probability)
+
+
+async def effect_desk(work: Work, folder: Path, *, with_model: bool = True) -> EffectDesk:
+    """Without a model of its own, for a desk that has one."""
+    vault, things, model = Vault.open(folder / "vault.db", new_key()), Things(), FakeOpenRouter()
+    model.answer = verdict()
+
+    def outside(request: httpx2.Request) -> httpx2.Response:
+        return model(request) if request.url.path.startswith("/api/v1/") else things(request)
+
     async with work.transaction() as session:
         user_id, space_id = await require_user(session), await space(session, "Work")
     secret_id = vault.store(user=user_id, details=details(OWN), value="sk-things")
-    return EffectDesk(work, client_of(service(vault, things), folder), things, space_id, secret_id)
+    if with_model:
+        vault.store(user=user_id, details=details(), value=KEY)
+    client = client_of(service(vault, outside), folder)
+    if not with_model:
+        return EffectDesk(work, client, things, model, space_id, secret_id)
+    async with work.transaction() as session:
+        await record_secret_events(session, client)
+        await read_prices(session, client)
+        await execute(session, PickModels(main=LARGE, cheap=SMALL), actor=Actor.YOU)
+    return EffectDesk(work, client, things, model, space_id, secret_id)

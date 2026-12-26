@@ -13,11 +13,19 @@ from uuid import UUID
 from sqlalchemy import exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.beside import UncertainBeside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
-from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
-from jess.commands.decisions.views import DecisionView
-from jess.commands.effects.actions import EFFECTS
+from jess.commands.decisions.templates import (
+    PAYLOAD,
+    ApprovePayload,
+    ConfirmAnswer,
+    ConfirmPayload,
+    Fact,
+    Template,
+)
+from jess.commands.decisions.views import DecisionView, get_decision
+from jess.commands.effects.actions import EFFECTS, Effect, EffectRef
 from jess.commands.effects.journal import EndEffect, StartEffect
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.db.database import Database
@@ -27,7 +35,7 @@ from jess.db.user import act_for_instance_user
 from shared.core.logging import get_logger
 
 _MATTER = "effect.uncertain:"
-_TITLE = 120
+_TITLE, _FACT = 120, 200
 _TRY_AGAIN_SECONDS = 5
 
 
@@ -80,15 +88,36 @@ class UncertainKind(DecisionKind):
         effect_id = UUID(card.matter_key.removeprefix(_MATTER))
         return SettleEffect(effect_id=effect_id, happened=isinstance(answer, ConfirmAnswer) and answer.confirmed)
 
+    async def beside(self, session: AsyncSession, card: DecisionView) -> UncertainBeside | None:
+        row = await session.get(EffectRow, UUID(card.matter_key.removeprefix(_MATTER)))
+        if row is None:
+            return None
+        facts = [Fact(label="What", value=row.title[:_FACT])]
+        if row.decision_id is not None:
+            asked = PAYLOAD.validate_python((await get_decision(session, row.decision_id)).payload)
+            facts = asked.facts if isinstance(asked, ApprovePayload) else facts
+        effect = _built(row)
+        return UncertainBeside(
+            started_at=row.started_at,
+            approved=row.decision_id is not None,
+            facts=facts,
+            page=None if effect is None else await effect.page(session),
+        )
+
 
 KIND = register_kind(UncertainKind())
 
 
+def _built(row: EffectRow) -> Effect | None:
+    """None: its action is no longer known."""
+    return EffectRef(action=row.action, arguments=row.arguments).build() if row.action in EFFECTS else None
+
+
 async def ask_what_happened(session: AsyncSession, row: EffectRow) -> None:
-    effect = EFFECTS.get(row.action)
+    effect = _built(row)
     payload = ConfirmPayload(
-        title=f"Check this: {row.title}"[:_TITLE],
-        line="I was cut off while doing it, so I can't tell whether it went through. I won't try again by myself.",
+        title=effect.unsure() if effect else f"I can't tell if this happened: {row.title}"[:_TITLE],
+        line="I was cut off while doing it. Check for yourself: I won't do it twice.",
         yes_label=effect.happened if effect else "It was done",
         no_label=effect.did_not if effect else "It wasn't",
     )

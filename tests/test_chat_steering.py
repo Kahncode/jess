@@ -11,6 +11,7 @@ import psycopg
 import pytest
 from psycopg import sql
 
+from jess.commands.effects.your_words import your_words
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.agent_run import rows
@@ -24,6 +25,7 @@ WHICH = {
     "title": "Which day?",
     "options": [{"key": "thu", "label": "Thursday"}, {"key": "fri", "label": "Friday"}],
 }
+FILL_IN = {"template": "fill_in", "title": "Which day?", "field": {"label": "Day", "kind": "text"}}
 
 
 @pytest.fixture
@@ -95,9 +97,11 @@ async def test_stop_ends_the_turn_and_its_next_write_never_happens(desk: ChatDes
     assert await rows(desk.work, "tool_calls", UUID(sent["run_id"])) == []
 
 
-async def _asked(desk: ChatDesk, chat_id: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+async def _asked(
+    desk: ChatDesk, chat_id: str | None = None, question: dict[str, Any] = WHICH
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """A chat whose turn asked which day, and its card."""
-    desk.outside.answers = [calls("ask_user", card=WHICH), says("Done")]
+    desk.outside.answers = [calls("ask_user", card=question), says("Done")]
     sent = await desk.say("Plan the plumber", chat_id)
     async with desk.follow(sent["run_id"]) as events:
         await until(events, "question")
@@ -130,17 +134,30 @@ async def test_writing_something_else_drops_the_question(desk: ChatDesk) -> None
     assert len(desk.outside.calls) == 2
 
 
-async def test_a_question_whose_turn_was_cut_with_its_process_starts_a_turn_with_your_answer(desk: ChatDesk) -> None:
-    sent, card = await _asked(desk)
+@pytest.mark.parametrize(
+    ("question", "given", "own_words"),
+    [
+        (WHICH, {"template": "choose", "option": "thu"}, ""),
+        (FILL_IN, {"template": "fill_in", "value": "Thursday"}, "Thursday"),
+    ],
+    ids=["choose", "fill in"],
+)
+async def test_a_question_whose_turn_was_cut_with_its_process_starts_a_turn_with_your_answer(
+    desk: ChatDesk, question: dict[str, Any], given: dict[str, Any], own_words: str
+) -> None:
+    """Of its message, only what you typed is your own words."""
+    sent, card = await _asked(desk, question=question)
     await asyncio.wait_for(desk.turns.close(), 10)
 
-    answer = {"version": card["version"], "answer": {"template": "choose", "option": "thu"}}
+    answer = {"version": card["version"], "answer": given}
     await desk.write("POST", f"/decisions/{card['id']}/answer", answer)
     await desk.replied()
 
     assert "Which day? Thursday" in said(desk.asked())
     chat = await desk.read(f"/chats/{sent['chat_id']}")
     assert [each["ended"] for each in chat["messages"]] == [None, "interrupted", None, "answer"]
+    async with desk.work.transaction() as session:
+        assert await your_words(session, UUID(chat["messages"][-1]["work"]["run_id"])) == [own_words]
 
 
 # Invented, in the format of real ones

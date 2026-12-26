@@ -7,7 +7,8 @@ An agent's job outside a chat (tech §1.8): a routine's, or Jess's own work.
         return await in_background(held, task)
 
 When it asks you something it ends, so it holds no worker, and your answer starts a run of the same job, which goes on
-from there. Its calls are never typed ones: at a limit, it stops (D99).
+from there, with the same stable part: what the task says, then how to work with you. Its calls
+are never typed ones: at a limit, it stops (D99).
 """
 
 from collections.abc import Callable
@@ -21,7 +22,9 @@ from jess.agents.history import restored, stored
 from jess.agents.loop import AgentLoop, Waiting
 from jess.ai.client import ModelCalls
 from jess.ai.failures import ModelCallError
+from jess.commands.agreement.texts import how_to_work
 from jess.commands.costs.ledger import Purpose
+from jess.commands.decisions.views import item_space
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.parking import Parked
@@ -31,7 +34,7 @@ from jess.commands.runs.registry import Outcome, RunResult
 @dataclass(frozen=True)
 class AgentTask[T: BaseModel]:
     role: Role
-    # The stable part of its prompt
+    # The stable part of its prompt, before how to work with you
     stable: str
     text: str
     output: type[T]
@@ -53,7 +56,8 @@ async def in_background[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> Outc
 async def _run[T: BaseModel](held: HeldRun, task: AgentTask[T], user_id: UUID) -> T | Parked:
     purpose = Purpose(task.role, item_id=held.item_id, routine=held.routine, run_id=held.id)
     model = await ModelCalls(held.record.database, held.client).model(user_id, purpose)
-    loop = AgentLoop(held, model, task.stable, task.output, clock=task.clock)
+    stable = await _stable(held, task.stable) if held.state is None else held.state["stable"]
+    loop = AgentLoop(held, model, stable, task.output, clock=task.clock)
     if held.state is None:
         ended = await loop.run(task.text)
     else:
@@ -61,4 +65,11 @@ async def _run[T: BaseModel](held: HeldRun, task: AgentTask[T], user_id: UUID) -
         ended = await loop.run(None, restored(held.state["history"]), asked.results(held.state["answer"]))
     if not isinstance(ended, Waiting):
         return ended
-    return Parked(ended.title, {"history": stored(loop.messages), "call_id": ended.call_id, "others": ended.others})
+    state = {"stable": stable, "history": stored(loop.messages), "call_id": ended.call_id, "others": ended.others}
+    return Parked(ended.title, state)
+
+
+async def _stable(held: HeldRun, told: str) -> str:
+    async with held.record.transaction() as session:
+        working = await how_to_work(session, await item_space(session, held.item_id))
+    return "\n\n".join(each for each in (told, working) if each)

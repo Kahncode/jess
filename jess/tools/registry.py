@@ -21,8 +21,8 @@ from jess.commands.runs.leases import HeldRun
 from jess.jobs import Work
 
 # Everything a run may do by itself: your items and labels, the blocks on the Jess calendar and replans; and ask you.
-# Your events, your scheduling rules, your settings and the spending cap change only on your tap (D93): never add a
-# command that writes one
+# Your scheduling rules, your settings and the spending cap change only on your tap (D93): never add a command that writes
+# one. Your own events change only by an effect
 RUN_COMMANDS = frozenset(
     {
         "items.create",
@@ -35,6 +35,9 @@ RUN_COMMANDS = frozenset(
         "items.bring_back",
         "items.set_aside",
         "items.wait",
+        # A big one's steps, and the area of one that no label fits
+        "items.split",
+        "items.note_area",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",
@@ -49,6 +52,9 @@ RUN_COMMANDS = frozenset(
         "decisions.raise_approval",
         # An effect outside Jess: the command itself decides whether it begins, or a card asks (`jess.commands.effects`)
         "effects.request",
+        # What an effect did to an event of yours, which the turn's undo puts back: the write itself is the effect's
+        "own_events.record",
+        "own_events.record_told",
     }
 )
 
@@ -100,6 +106,8 @@ class Call:
             return await execute(session, command, actor=Actor.JESS)
 
 
+# One type, or one of several
+type Answers = type[BaseModel] | tuple[type[BaseModel], ...]
 type ToolFunction[A: BaseModel] = Callable[[Call, A], Awaitable[Result]]
 
 
@@ -112,6 +120,9 @@ class Tool:
     function: ToolFunction[Any]
     given_to: frozenset[GivenTo]
     commands: frozenset[str]
+    # What it answers: whose words those types hold is declared in `jess.outside.sources`. None: nobody said, so all of
+    # it is someone else's
+    answers: Answers | None = None
     # It waits for you: the model gets your answer, not what the function returns
     waits: bool = False
 
@@ -128,11 +139,16 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
     description: str,
     arguments: type[A],
     *,
+    answers: Answers | None = None,
     given_to: frozenset[GivenTo] = EVERY_RUN,
     commands: Iterable[type[Command[Any]]] = (),
     waits: bool = False,
 ) -> Callable[[ToolFunction[A]], ToolFunction[A]]:
-    """Register the function as a tool. `name` is stored with each call. `commands`: those it runs, if it writes."""
+    """
+    Register the function as a tool. `name` is stored with each call. `commands`: those it runs, if it writes.
+
+    `answers`: the type of its content. A tool that doesn't say it answers with someone else's words.
+    """
     may_run = frozenset(each.command for each in commands)
     if beyond := may_run - RUN_COMMANDS:
         msg = f"No tool may run {', '.join(sorted(beyond))}: raise a card instead"
@@ -142,14 +158,19 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
         raise ValueError(msg)
 
     def register(function: ToolFunction[A]) -> ToolFunction[A]:
-        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, waits)
+        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, waits)
         return function
 
     return register
 
 
 def command_tool(
-    command: type[Command[Any]], name: str, description: str, *, given_to: frozenset[GivenTo] = EVERY_RUN
+    command: type[Command[Any]],
+    name: str,
+    description: str,
+    *,
+    answers: Answers | None = None,
+    given_to: frozenset[GivenTo] = EVERY_RUN,
 ) -> None:
     """A tool that is one command: its fields are the arguments. Only for a command whose every field a model may set."""
 
@@ -158,7 +179,7 @@ def command_tool(
         content = done.value if isinstance(done.value, BaseModel) else Nothing()
         return Result(done.summary or "Nothing to change", content)
 
-    tool(name, description, command, given_to=given_to, commands=(command,))(run)
+    tool(name, description, command, answers=answers, given_to=given_to, commands=(command,))(run)
 
 
 class Nothing(BaseModel):

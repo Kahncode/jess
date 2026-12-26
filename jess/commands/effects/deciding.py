@@ -2,7 +2,7 @@
 Whether Jess acts, asks or refuses (tech §1.5): the one place that decides, for every run and every effect.
 
 In this order: your no; your trust rule; the rule on tainted runs (D120); then the checks, which can only turn an effect
-into a card. With no rule, what touches only you and can be undone is done at once by a run that answers your message,
+into a card, and last the safety checker, for one that would reach someone else unseen (`checker`). With no rule, what touches only you and can be undone is done at once by a run that answers your message,
 and everything else asks (D119).
 """
 
@@ -81,9 +81,9 @@ def register_check(check: Check) -> Check:
     return check
 
 
-async def warning_of(session: AsyncSession, wanted: Wanted) -> str | None:
+async def warnings_of(session: AsyncSession, wanted: Wanted) -> tuple[str, ...]:
     found = [await check(session, wanted) for check in CHECKS]
-    return "\n\n".join(each for each in found if each) or None
+    return tuple(each for each in found if each)
 
 
 async def asker_of(session: AsyncSession) -> Asker:

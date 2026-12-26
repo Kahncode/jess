@@ -65,6 +65,7 @@ _REPLIES = {
 class When(BaseModel):
     day: date | None = Field(default=None, alias="date")
     at: AwareDatetime | None = Field(default=None, alias="dateTime")
+    zone: str | None = Field(default=None, alias="timeZone")
 
 
 class _Person(BaseModel):
@@ -78,7 +79,7 @@ class _Guest(BaseModel):
     )
 
 
-class _Properties(BaseModel):
+class Properties(BaseModel):
     private: dict[str, str] = {}
 
 
@@ -107,21 +108,7 @@ class _Event(BaseModel):
     organizer: _Person = _Person()
     guests_can_modify: bool = Field(default=False, alias="guestsCanModify")
     attendees: list[_Guest] = []
-    properties: _Properties = Field(default=_Properties(), alias="extendedProperties")
-
-
-class OneEvent(BaseModel):
-    """One event read by its id, a deleted one included: Google then may no longer say when it was."""
-
-    status: Literal["confirmed", "tentative", "cancelled"] = "confirmed"
-    etag: str
-    summary: str = ""
-    description: str = ""
-    location: str = ""
-    start: When | None = None
-    end: When | None = None
-    transparency: str = "opaque"
-    properties: _Properties = Field(default=_Properties(), alias="extendedProperties")
+    properties: Properties = Field(default=Properties(), alias="extendedProperties")
 
 
 class _Page(BaseModel):

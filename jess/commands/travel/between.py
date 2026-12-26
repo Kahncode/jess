@@ -81,7 +81,7 @@ class Around:
         said: list[Any] = [self.home, self.key, self.rules.model_dump_json(), between.during]
         for stop in (between.before, between.after):
             if stop is not None:
-                said += [stop.anchor, stop.address, stop.position, stop.goes_in]
+                said += [stop.anchor, stop.place, stop.goes_in]
         said += [between.before and between.before.ends_at.timestamp()]
         said += [between.after and between.after.starts_at.timestamp()]
         said += [asked.get(key) for key in between.keys]

@@ -62,7 +62,7 @@ it("shows the plan by day with what waits, and writes it on your yes", async () 
 
   press(PUT_IT);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/setup/backups");
+    expect(router.state.location.pathname).toBe("/setup/trust");
   });
   expect(jess.writes.at(-1)).toEqual(["POST /api/plan/first/one/keep", null]);
   expect(screen.getByRole("button", { name: /^Undo/ })).toBeInTheDocument();
@@ -91,7 +91,7 @@ it("shows the new plan when something changed since, and keeps that one", async 
 
   press(PUT_IT);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/setup/backups");
+    expect(router.state.location.pathname).toBe("/setup/trust");
   });
   expect(jess.writes.at(-1)).toEqual(["POST /api/plan/first/two/keep", null]);
 });
@@ -113,7 +113,7 @@ it("goes on when nothing has a time, or when it couldn't plan", async () => {
   expect(await screen.findByText(/Nothing has a time yet/)).toBeInTheDocument();
   press("Continue");
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/setup/backups");
+    expect(router.state.location.pathname).toBe("/setup/trust");
   });
   expect(jess.writes.at(-1)).toEqual(["POST /api/onboarding/skip", { key: "first-plan" }]);
 });

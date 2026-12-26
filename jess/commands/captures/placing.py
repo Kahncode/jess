@@ -15,7 +15,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.captures.details import as_said, choose, still, where_and_when
+from jess.commands.captures.details import as_said, choose, more_of, still, where_and_when
 from jess.commands.captures.matching import project_named, same_title
 from jess.commands.captures.reading import PROJECT, Reading, What, note_of
 from jess.commands.captures.views import Outcome
@@ -83,7 +83,20 @@ class Placing:
         item_id = await self._add(reading, project_id, candidate)
         await where_and_when(self.session, item_id, reading)
         await as_said(self.session, item_id, reading)
+        if not self.capture.outside:
+            await more_of(self.session, item_id, reading)
         return Placed(Outcome.ADDED, item_id)
+
+    async def is_new(self, reading: Reading) -> bool:
+        """Clear, in what there is, and nothing it may be or go into: adding it changes nothing else."""
+        if not reading.is_clear or reading.same_as is not None or reading.new_project is not None:
+            return False
+        return await self._there(reading, await self._project(reading), None) is None
+
+    async def space_of(self, reading: Reading) -> UUID:
+        """The space it goes in, its project's first. Raises `NoSpaceError` while you have none."""
+        project_id = await self._project(reading.model_copy(update={"new_project": None}))
+        return (await get_item(self.session, project_id)).space_id if project_id else await self._space()
 
     async def _ask_about(self, reading: Reading, candidate: UUID | None) -> UUID:
         """What is clear: its title, project, labels and due date. No length, so nothing can plan it."""

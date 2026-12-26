@@ -17,8 +17,10 @@ Give one thing for each separate thing said, in the order it was said. A correct
 - `owner`: `you` is the user. `jess` or `together` only when they say that {name} does it, or does it with them.
 - `project`: one of those given. A name that isn't given goes in `new_project`, and only when they name a project. Something that only sounds like one is unclear: ask.
 - `labels`: those given that fit, or none.
+- `area`: only when none of the labels given fits: the area of their life it belongs to, in one or two words, in the language of their labels, such as "Garden". Use one of the areas noted already when it is the same one. Null when no area is obvious.
 - `due`: the day it must be done by, worked out from the day it was said. No day said: null. `for_this_week`: only when they say it is for this week.
-- `minutes`: how long it takes, when anyone doing it would say about the same. `mode`: how it is done.
+- `minutes`: how long it takes: what they said; else what their tasks of its mode and project usually take, when that is given; else when anyone doing it would say about the same. Only what they said is `clear`. `mode`: how it is done.
+- `several_sessions`: only for work that clearly takes several sittings on different days, such as writing a thesis chapter or preparing a workshop. Not for what is only long, or only vague.
 - `place`: only where they say it happens. `windows`: those given that they ask for, or that it needs, such as a call to an office.
 - `same_as`: the task given that is this very thing, whatever its words. Another step of the same subject isn't the same thing.
 

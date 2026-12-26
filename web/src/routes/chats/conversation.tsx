@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/confirm";
 import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/segmented";
 import { useAssistant } from "@/lib/theme";
+import { useAnswers } from "@/shell/answers-context";
 import { useSay } from "@/shell/undo-context";
 import { Composer } from "./composer";
 import { type Chat, chatQuery } from "./data";
@@ -94,7 +95,8 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
   const reply = useReply(chat.id, chat.replying);
   const talk = useTalk({ chatId: chat.id });
   const back = `/chats?open=${encodeURIComponent(chat.id)}`;
-  const made = makes(chat);
+  const { refused } = useAnswers();
+  const made = makes(chat, refused);
   return (
     <div className="chat" data-side={made ? side : "chat"} data-panel={made ? "" : undefined}>
       <div className="talk">

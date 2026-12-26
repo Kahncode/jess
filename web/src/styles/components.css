@@ -56,6 +56,13 @@ button.line { font: inherit; color: inherit; text-align: left; width: 100%; back
 dialog.modal { margin: auto; color: var(--ink); max-width: min(480px, calc(100% - 32px)); }
 dialog.modal:not([open]) { display: none; }
 .outside { background: var(--paper-sunken); }
+/* A warning that takes the whole card: its title on amber. Never the approval's frame */
+.card.loud { padding: 0; gap: 0; overflow: hidden; }
+.card.loud > * { padding: 12px 16px; }
+.card.loud > .title { display: flex; gap: 8px; align-items: flex-start; padding-block: 14px; background: var(--status-soon); color: var(--on-soon); }
+.card.loud > .title h3 { color: inherit; }
+.card.loud > .title .icon { flex: none; margin-top: 4px; }
+.passage { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 8px; font-size: 14px; line-height: 20px; background: var(--paper-raised); white-space: nowrap; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--status-idle); flex: none; }
 .dot.soon { background: var(--status-soon); }
@@ -102,6 +109,8 @@ dialog.modal:not([open]) { display: none; }
 .approval dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .approval .warn { display: flex; gap: 10px; background: color-mix(in oklab, var(--status-soon) 15%, var(--paper-raised)); border-block: 1px solid color-mix(in oklab, var(--status-soon) 50%, transparent); }
 .approval .warn .icon { margin-top: 4px; }
+.approval .allow { display: flex; gap: 10px; align-items: center; min-height: var(--control); cursor: pointer; }
+.approval .allow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ink); }
 .approval .quoted { background: var(--paper-sunken); border-radius: var(--radius); padding: 8px 12px; white-space: pre-line; }
 .approval .opt, .approval .opt:active, .approval .btn, .approval .btn:active { transform: none; transition: none; }
 .approval .opt[aria-pressed="true"] i { border: 5px solid var(--accent); }
@@ -130,6 +139,7 @@ dialog.modal:not([open]) { display: none; }
 /* Pencil: strokes drawn by the pencil's code */
 .pencil { position: absolute; overflow: visible; pointer-events: none; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; filter: url(#graphite); }
 .pencil.in-flow { position: static; }
+.listening > .pencil { min-width: 0; }
 .dust { position: absolute; left: 0; top: 0; width: 3px; height: 3px; border-radius: 50%; background: var(--ink); pointer-events: none; z-index: 5; }
 .tally { position: relative; height: 24px; flex: none; }
 

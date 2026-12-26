@@ -1,49 +1,32 @@
 // One card of the Inbox, rendered by code from its typed payload (D48): choose, confirm and fill in as a question, and
-// approve in the approval frame alone (D44). A template this app doesn't know says so and takes no answer. Every text
+// approve in the approval frame alone (D44, approve-card.tsx). A template this app doesn't know says so and takes no answer. Every text
 // of a card is shown as text, or as Markdown made into elements: never as HTML.
 
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
 
 import type { Action } from "@/components/actions";
-import { ApprovalCard } from "@/components/approval";
 import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/decision";
 import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
 import { AccountCard } from "@/routes/inbox/account-card";
-import { ChangeKept } from "@/routes/inbox/backup-cards";
+import { ApproveCard } from "@/routes/inbox/approve-card";
+import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answering";
 import {
   type Card,
   isAccount,
-  isCleanup,
+  isInjection,
   isKit,
   isRestoreTest,
-  isUpdate,
+  isUncertain,
 } from "@/routes/inbox/data";
+import { InjectionWarning, Uncertain } from "@/routes/inbox/effect-cards";
 import { KitCard } from "@/routes/inbox/kit-card";
-import { FAILED, footOf } from "@/routes/inbox/time-words";
+import { besideOf, FAILED, footOf } from "@/routes/inbox/time-words";
+import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
-import { useShortcutKey } from "@/shell/shortcut-registry";
 import { useAssistant } from "@/lib/theme";
-
-type Answer = Card["answer"] & object;
-
-export interface Answering {
-  /** The answer, and what it is in words. */
-  onAnswer: (answer: Answer, label: string) => void;
-  onDone: () => void;
-  /** Whether a press counts now; see `ApprovalCard`. */
-  armed: () => boolean;
-}
-
-/** The keys of a question's answers, in order, and of an approval's: they never share one. */
-function useKeys() {
-  const question = [useShortcutKey("one"), useShortcutKey("two"), useShortcutKey("three")];
-  const change = useShortcutKey("change");
-  return { question, yes: useShortcutKey("yes"), change, no: useShortcutKey("no") };
-}
 
 function decideBy(card: Card, soon: boolean, format: Formatter) {
   const own = footOf(card, soon, format);
@@ -106,91 +89,52 @@ function answersOf(
   };
 }
 
-function Question({ card, soon, ...on }: { card: Card; soon: boolean } & Answering) {
-  const keys = useKeys();
+/** How a question is shown, beyond its card. */
+interface Asking {
+  soon: boolean;
+  /** Its answers beside each other, when all are short. */
+  across?: boolean | undefined;
+  /** Leave it for later. */
+  onLater?: (() => void) | undefined;
+}
+
+// The longest answer that fits beside two others
+const SHORT = 18;
+
+function beside(answers: Answers): Answers {
+  return answers.kind === "choose" && answers.options.every(({ label }) => label.length <= SHORT)
+    ? { ...answers, across: true }
+    : answers;
+}
+
+function Question({ card, soon, across, onLater, ...on }: { card: Card } & Asking & Answering) {
+  const keys = useCardKeys();
   const format = useFormat();
   const payload = card.payload;
   if (payload.template === "approve") return null;
   const { answers, meaning } = answersOf(payload, keys.question);
+  const rule = besideOf(card, "rule");
+  const line = payload.line && <Markdown className="muted" text={payload.line} />;
   return (
     <DecisionCard
       question={payload.title}
-      why={payload.line ? <Markdown className="muted" text={payload.line} /> : undefined}
-      decideBy={decideBy(card, soon, format)}
-      answers={answers}
+      why={
+        rule ? (
+          <div className="grid gap-3">
+            {line}
+            <OfferedRule beside={rule} />
+          </div>
+        ) : (
+          line
+        )
+      }
+      decideBy={{ ...decideBy(card, soon, format), onLater }}
+      answers={across ? beside(answers) : answers}
       onAnswer={(pressed) => {
         on.onAnswer(...meaning(pressed));
       }}
       onDone={on.onDone}
     />
-  );
-}
-
-/** What an approval's kind draws its own way. */
-interface Own {
-  yes: Action;
-  onChange: () => void;
-}
-
-function Approve({ card, own, ...on }: { card: Card; own?: Own } & Answering) {
-  const keys = useKeys();
-  const format = useFormat();
-  const payload = card.payload;
-  if (payload.template !== "approve") return null;
-  const answers: ButtonAnswer[] = [
-    { id: "yes", label: payload.yes_label, action: own?.yes ?? "confirm", shortcut: keys.yes },
-    ...(own
-      ? [
-          {
-            id: "change",
-            label: "Change it",
-            action: "edit" as const,
-            shortcut: keys.change,
-            onOpen: own.onChange,
-          },
-        ]
-      : []),
-    { id: "no", label: payload.no_label, action: "close", shortcut: keys.no },
-  ];
-  const foot = isUpdate(card)
-    ? "No answer means it waits. The next version asks again."
-    : card.expires_at
-      ? `Expires ${format.when(card.expires_at)}. No answer means no.`
-      : "Nothing happens without your yes.";
-  return (
-    <ApprovalCard
-      title={payload.title}
-      facts={payload.facts.map((fact) => ({ name: fact.label, value: fact.value }))}
-      warning={payload.warning ? <Markdown text={payload.warning} /> : undefined}
-      answers={answers}
-      foot={footOf(card, false, format)?.text ?? foot}
-      armed={on.armed}
-      onAnswer={(id) => {
-        const yes = id === "yes";
-        on.onAnswer(
-          { template: "approve", approved: yes },
-          yes ? payload.yes_label : payload.no_label,
-        );
-      }}
-      onDone={on.onDone}
-    />
-  );
-}
-
-/** Deleting old backups: Change it opens how much to keep, under the card. */
-function Cleanup({ card, ...on }: { card: Card } & Answering) {
-  const [changing, setChanging] = useState(false);
-  const own: Own = {
-    yes: "delete",
-    onChange: () => {
-      setChanging(true);
-    },
-  };
-  return (
-    <>
-      <Approve card={card} own={own} {...on} />
-      {changing && <ChangeKept card={card} />}
-    </>
   );
 }
 
@@ -210,7 +154,7 @@ const FAILURE_PAGES: Record<string, string> = {
 
 /** A routine that keeps failing, or a restore test that failed: its failed mark, what that means, and its answers as plain buttons. */
 function Failed({ card, ...on }: { card: Card } & Answering) {
-  const keys = useKeys();
+  const keys = useCardKeys();
   const router = useRouter();
   const payload = card.payload;
   if (payload.template !== "choose") return null;
@@ -245,16 +189,23 @@ function Account({ card, soon, ...on }: { card: Card; soon: boolean } & Answerin
 }
 
 /** A card as its template draws it. */
-export function InboxCard({ card, soon, ...on }: { card: Card; soon: boolean } & Answering) {
+export function InboxCard({
+  card,
+  soon,
+  across,
+  onLater,
+  ...on
+}: { card: Card } & Asking & Answering) {
   const template: string = card.payload.template;
   if (!KNOWN.includes(template)) {
     const title = (card.payload as { title?: unknown }).title;
     return <Unknown title={typeof title === "string" ? title : undefined} />;
   }
-  if (isCleanup(card)) return <Cleanup card={card} {...on} />;
-  if (template === "approve") return <Approve card={card} {...on} />;
+  if (template === "approve") return <ApproveCard card={card} {...on} />;
+  if (isInjection(card)) return <InjectionWarning card={card} {...on} />;
+  if (isUncertain(card)) return <Uncertain card={card} {...on} />;
   if (isKit(card)) return <KitCard card={card} />;
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
-  return <Question card={card} soon={soon} {...on} />;
+  return <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
 }

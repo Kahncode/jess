@@ -2,7 +2,7 @@ import { type ReactNode, useId, useState } from "react";
 
 import type { Action } from "@/components/actions";
 import { AnswerButtons } from "@/components/answer-buttons";
-import { Button } from "@/components/button";
+import { Button, LinkButton } from "@/components/button";
 import { Field } from "@/components/field";
 import { Dot } from "@/components/surfaces";
 import { useAnswer } from "@/components/use-answer";
@@ -48,13 +48,20 @@ export type Answers =
       date?: boolean;
     };
 
+export interface DecideByProps {
+  text: string;
+  soon?: boolean | undefined;
+  /** Beside it, Later: leave the question for later. */
+  onLater?: (() => void) | undefined;
+}
+
 export interface DecisionProps {
   question: string;
   /** One line of why: text, or Jess's Markdown already made into elements. */
   why?: ReactNode;
   answers: Answers;
   /** The decide-by time, already written; `soon` when it is close: amber, "look now". */
-  decideBy?: { text: string; soon?: boolean | undefined } | undefined;
+  decideBy?: DecideByProps | undefined;
   /** Runs on the press: the answer counts at once. A filled-in value is its text. */
   onAnswer: (answer: string) => void;
   /** Runs once the beat has played: the next question takes this one's place. */
@@ -105,11 +112,17 @@ export function Option({
   );
 }
 
-function DecideBy({ text, soon }: { text: string; soon?: boolean | undefined }) {
+function DecideBy({ text, soon, onLater }: DecideByProps) {
   return (
     <p className={soon ? "small flex items-center gap-2" : "small muted"}>
       {soon && <Dot status="soon" />}
       <span>{text}</span>
+      {onLater && (
+        <>
+          {" "}
+          <LinkButton onClick={onLater}>Later</LinkButton>
+        </>
+      )}
     </p>
   );
 }
@@ -204,7 +217,7 @@ export function DecisionCard(props: DecisionProps) {
       )}
       {answers.kind === "choose" && <Choices answers={answers} {...state} />}
       {answers.kind === "confirm" && <AnswerButtons answers={answers.buttons} {...state} />}
-      {decideBy && <DecideBy text={decideBy.text} soon={decideBy.soon} />}
+      {decideBy && <DecideBy {...decideBy} />}
     </section>
   );
 }

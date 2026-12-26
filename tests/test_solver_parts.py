@@ -3,8 +3,14 @@
 from typing import Any
 
 import pytest
+from ortools.sat.python import cp_model
 
 from jess.solver import solve
+from jess.solver.breaks_model import BreaksModel
+from jess.solver.model import WeekModel
+from jess.solver.neighbourhoods import Neighbourhood
+from jess.solver.problem import make_problem
+from jess.solver.score import score
 from jess.solver.types import (
     BreakPerHour,
     Exempt,
@@ -125,6 +131,57 @@ def test_breaks_come_after_two_hours_and_after_long_work() -> None:
         )
     )
     assert times(plan, "next") == [(at(0, 11), at(0, 11, 30))]
+
+
+@pytest.mark.parametrize("strength", [ALWAYS, WHEN_POSSIBLE])
+def test_parts_that_touch_are_one_block_for_the_hourly_break(strength: Strength) -> None:
+    hourly = BreakPerHour(id=named("hourly"), strength=strength, break_minutes=5)
+    plan = solve(week(task("a", 120, splittable=True), rules=(hourly,)))
+
+    assert times(plan, "a") == [(at(0, 9), at(0, 11))]
+    assert not plan.not_placed
+    assert not plan.relaxed
+
+
+def test_two_tasks_that_touch_are_two_blocks_for_the_hourly_break() -> None:
+    hourly = BreakPerHour(id=named("hourly"), strength=ALWAYS, break_minutes=5)
+    tasks = task("a", splittable=True), task("b", splittable=True)
+    assert solve(week(*tasks, rules=(hourly,))).not_placed
+
+    plan = solve(week(*tasks, rules=(hourly.model_copy(update={"strength": WHEN_POSSIBLE}),)))
+    assert not plan.not_placed
+    assert [each.rule_id for each in plan.relaxed] == [hourly.id]
+
+
+@pytest.mark.parametrize(
+    ("blocks", "kept"),
+    [
+        ([("a", 0), ("a", 12)], True),
+        ([("b", 0), ("a", 12), ("a", 24)], False),
+        ([("a", 0), ("a", 14), ("b", 27)], False),
+        ([("a", 0), ("b", 14)], True),
+    ],
+    ids=["its own part before", "another task before that", "too short a break", "a break"],
+)
+def test_the_last_block_planned_again_is_judged_as_the_whole_plan(blocks: list[tuple[str, int]], kept: bool) -> None:  # noqa: FBT001 - what is expected
+    """Blocks of an hour, by their first step from 9:00. The model plans the last one, around those that stay."""
+    names = [name for name, _ in blocks]
+    tasks = [task(n, 60 * names.count(n), splittable=True, allowed=daily([0], 9, 14)) for n in sorted({*names})]
+    hourly = BreakPerHour(id=named("hourly"), strength=ALWAYS, break_minutes=10)
+    current = tuple(block(name, 0, 9 + step / 12, 10 + step / 12) for name, step in blocks)
+    problem = make_problem(week(*tasks, rules=(hourly,), current=current))
+    starts = tuple(part.current for part in problem.parts)
+    last = max(start for start in starts if start is not None)
+    window = ((last, problem.hi),)
+    again = Neighbourhood(problem, starts, window, 0)
+    model = WeekModel(again.problem)
+    BreaksModel(model, window)
+    model.cp.add(model.placed[0] == 1)
+    model.cp.add(model.starts[0] == last)
+
+    assert len(again.indexes) == 1
+    assert (cp_model.CpSolver().solve(model.cp) == cp_model.OPTIMAL) == kept
+    assert (score(problem, starts).refused == 0) == kept
 
 
 def test_a_full_day_counts_meetings_and_the_breaks_work_earns() -> None:

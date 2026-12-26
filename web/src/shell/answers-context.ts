@@ -36,7 +36,7 @@ export interface Answers {
   refused: Readonly<Record<string, Refusal>>;
   /**
    * Answer a card: it counts at once, and goes now or as soon as Jess can be reached. `onPutBack` runs when Undo takes
-   * it out of the queue before it went.
+   * it back, whether or not it went.
    */
   answer: (card: Card, answer: Schemas["Answer"], label: string, onPutBack?: () => void) => void;
   /** Put a refused card's note away. */

@@ -15,6 +15,7 @@ export function calendar(
     main: true,
     last_read_at: "2026-12-16T07:12:00Z",
     problem: null,
+    untrusted: false,
     ...more,
   };
 }

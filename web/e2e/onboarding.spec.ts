@@ -27,9 +27,17 @@ test("you set Jess up, then sign in again with your passkey", async ({ page }) =
   await expect(page.getByRole("button", { name: /Undo/ })).toBeVisible();
   await page.getByRole("button", { name: "Use this week" }).click();
 
+  // Without a model there is nothing to sort a brain dump with: the step says so, and can wait
+  await expect(page.getByRole("heading", { name: "Tell me what's on your mind" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record" })).toBeHidden();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+
   // Without a calendar there is no plan to show, and the step goes on
   await expect(page.getByRole("heading", { name: "Your first plan" })).toBeVisible();
   await expect(page.getByText("I have no calendar to put a plan in yet")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("heading", { name: "I ask before I act for you" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "Keep a copy somewhere safe" })).toBeVisible();

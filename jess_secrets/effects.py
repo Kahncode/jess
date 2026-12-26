@@ -63,7 +63,7 @@ def _use(db: sqlite3.Connection, request: ForwardRequest, effect: Claim) -> bool
     grant, now = Grant.model_validate_json(found[0]), datetime.now(UTC)
     asked = (request.user, request.connection, effect.action, effect.digest, effect.target, effect.version)
     given = (grant.user, grant.connection, grant.action, grant.digest, grant.target, grant.version)
-    if asked != given or grant.expires_at <= now:
+    if (*asked, effect.event) != (*given, grant.event) or grant.expires_at <= now:
         return False
     db.execute("UPDATE grants SET used_at = ? WHERE id = ?", (_text(now), str(effect.grant)))
     return True

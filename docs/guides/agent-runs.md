@@ -18,11 +18,28 @@ await queue_run(session, compare, new)
 - **The loop is `AgentLoop`** (`jess/agents/loop.py`), for a chat's turn and, through `in_background`, for a job. Never call Pydantic AI's agents beside it, except `structured` (`jess/agents/structured.py`) for one typed answer without tools. A new prompt is a file in `jess/agents/prompts/`, in the words of the [voice guide](../brand/voice.md).
 - **A question ends a job's run:** `in_background` returns `Parked` when a tool asked you something, and your answer starts the same job again from there, so return it as it is. What a run does before it asks isn't done again ([as built](../as-built/chat.md#questions)).
 - **One change set for a turn:** each command a run executes adds to it, and its sub-runs' too. A command whose `apart` is true, which asks you something, has its own.
-- **A new tool** is a function under `jess/tools/` with `@tool(name, description, arguments, given_to=..., commands=...)`, or `command_tool(...)` when it is one command whose every field a model may set. Name every command it runs: the command layer refuses the others. `given_to` is every kind of run unless you narrow it. `waits=True` is for one that raises a card and answers with its `decision_id`: the loop ends there, and the model gets your answer as its result.
+- **A new tool** is a function under `jess/tools/` with `@tool(name, description, arguments, answers=..., given_to=..., commands=...)`, or `command_tool(...)` when it is one command whose every field a model may set. Name every command it runs: the command layer refuses the others. `given_to` is every kind of run unless you narrow it. `waits=True` is for one that raises a card and answers with its `decision_id`: the loop ends there, and the model gets your answer as its result.
 - **A tool that raises a card** gives the card's id as its `Result`'s `decision_id` too. It is kept with the call (`tool_calls.decision_id`), and is how a chat finds the approvals it asked for.
-- **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules, the spending cap or your own events never goes there (D93): propose it as an approval (`jess/commands/proposals/`).
+- **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules or the spending cap never goes there (D93): propose it as an approval (`jess/commands/proposals/`). Your own events change by an [effect](#effects) only.
 - **What a run does outside Jess** is an [effect](#effects), never a call of a provider from a tool.
-- **What a tool answers** is a Pydantic model. The items and events in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, and one that holds words someone else may have written has a field `untrusted`. A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
+- **What a tool answers** is a Pydantic model. The items and events in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, and [whose words it holds](#words-from-outside) is declared. A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
+- **The table of runs** (`tests/test_run_table.py`; [as built](../as-built/runs.md#the-table-of-runs)) says what each kind of run gets. A new trigger, agent job, tool, or command of a tool fails there until you write its row by hand.
+- **A table that only you may change** joins `YOURS` in `tests/test_run_grants.py`, which tries every command there is as a run and compares those tables before and after.
+
+## Words from outside
+
+Whatever someone else may have written is checked for orders to Jess and marked before a model reads it ([as built](../as-built/outside-words.md)). Code does it, from what each source declares; what declares nothing is taken as someone else's, and a test fails.
+
+- **A tool** names the type of its answer, `answers=`. Each type in it that holds text is declared with `declare(Type, Whose.X, *codes)` where the tool defines it, or in `DECLARED` (`jess/outside/sources.py`) for a view of a command. `codes` are its texts that are no words, such as a state or an id.
+  - `YOURS`: written by you or by code.
+  - `ITEM`: the item's it names in `id` or `item_id`.
+  - `LABEL`: a label's own name, outside once a tainted run wrote it.
+  - `ROW`: its own field `untrusted` says so. A new source stores that mark when it saves what it read.
+  - `PART`: those of what it is part of.
+  - `OUTSIDE`: always someone else's, or nobody can tell. When in doubt, this one.
+- **Words that reach a model another way**, as in a prompt that code writes, go through `Gate(held)` (`jess/outside/gate.py`): `titles` for items' titles and labels' names, `answer` for a typed view. Record the items with `record_sources` first, which taints the run when their words are someone else's. No transaction is open meanwhile: the gate may call the classifier.
+- **A new kind of material**, such as a mail or a page, is read by `read_outside` (`jess/outside/reader.py`) in a run of kind `model`, tainted and with no grant. It gives a typed report. Act on its typed fields only; its free text is still someone else's, so keep it marked with its source. `HeldBackError` and `UncheckedError` mean nothing was read: leave the material waiting. A new place gets its name in `FoundIn` (`jess/commands/decisions/beside.py`), for the card.
+- **Test** that the words reach a model only inside markers, with `unmarked_in` (`tests/outside_desk.py`).
 
 ## Effects
 
@@ -42,8 +59,12 @@ class MoveEvent(Effect):
 
     async def read_target(self, doing): ...  # its version now, and what a card says of it; None: it makes something new
     def declare(self, target): ...  # Declared: connection, space, target, recipients, text, reaches others, undoable
+    def for_target(self, target): ...  # optional: the class for it as it is now, as for an event with or without guests
     def title(self): ...
+    def unsure(self): ...  # optional: the title of the card when Jess can't tell, "I can't tell if … moved"
+    async def page(self, session): ...  # optional: where you check it yourself, linked beside that card
     def facts(self, target): ...  # the card's lines: the real values, every recipient included
+    def for_checker(self, target): ...  # the same for the safety checker, without a word of a run or of someone else
     async def perform(self, doing): ...
 
 
@@ -57,6 +78,8 @@ async def move(call: Call, given: Move) -> Result:
 - **Everything outside goes through `doing.client`:** it names the effect on each write, and `secrets` refuses one that neither your yes nor a rule allows. A yes lets one write out, so an effect is one write.
 - **`perform` runs once and is never tried again.** Raise `EffectFailedError` when the service said no; any other error, once a write may have arrived, makes it `uncertain` and asks you. Name `doing.version` in the write when the service can refuse another version, and `doing.key` when it takes an idempotency key.
 - **Undo of what was made** is the effect's own: what it writes in Jess goes through a command of its own. The journal's commands are `final`: they have no undo.
-- **A check** on what goes out (confidentiality, recipients, the checker) is a function given to `register_check` (`deciding.py`). It returns the warning its card shows, or None. It can't allow anything.
+- **`text` in `Declared`** is every free text a run wrote that someone else gets: the confidentiality check reads nothing else. `changes` names the event it is about.
+- **`for_checker` keeps outside words out:** ids, times, amounts and names you wrote yourself. Say that a text is there, never what it says. A message Jess writes for the user gives `add_message` the user's own words in it.
+- **A check** on what goes out (confidentiality, recipients) is a function given to `register_check` (`deciding.py`). It returns the warning its card shows, or None. It can't allow anything.
 - **No effect that spends** before the passkey for it is built (M19): a tap is all a card takes now.
-- **Tests:** `tests/effect_desk.py` has an effect with the real `secrets` service, and shows how to stand in for the service it changes.
+- **Tests:** `tests/effect_desk.py` has an effect with the real `secrets` service, and shows how to stand in for the service it changes. `jess/commands/own_events/` is a real one to follow.

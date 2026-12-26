@@ -110,7 +110,8 @@ export function useWeek(search: WeekSearch) {
   // What was read has a day more on each side of the week
   const hasBlock = entries.some((entry) => entry.kind === "jess" && isOn(entry, week, format));
   const empty = planned.planned && waiting && query.data !== undefined && !hasBlock;
-  const pane = chosen ? undefined : paneOf(search, empty, phone);
+  // On a phone what you open is over the day, which stays as it is
+  const pane = chosen && !phone ? undefined : paneOf(search, empty);
   // On a computer something is always open; on a phone, only what you open
   const opened = chosen ?? (phone || pane ? undefined : firstToOpen(entries, days, format, now));
   return {
@@ -122,8 +123,6 @@ export function useWeek(search: WeekSearch) {
     unread,
     opened,
     pane,
-    /** The week has no block, and tasks wait for one. */
-    empty,
     planned,
     moving,
     stopped: stoppedBy(unread),
@@ -139,12 +138,10 @@ export function useWeek(search: WeekSearch) {
   };
 }
 
-/** What is open that is no entry: what a replan did, what didn't fit, or that nothing is planned. */
-function paneOf(search: WeekSearch, empty: boolean, phone: boolean) {
+/** What is shown that is no entry: what a replan did, what didn't fit, or that the week has no block and tasks wait. */
+function paneOf(search: WeekSearch, empty: boolean) {
   if (search.open === PANES.plan || search.open === PANES.left) return search.open;
-  // On a phone it takes the day's place, until you go to a day
-  const here = !phone || (search.open === undefined && search.day === undefined);
-  return empty && here ? ("nothing" as const) : undefined;
+  return empty ? ("nothing" as const) : undefined;
 }
 
 export type WeekState = ReturnType<typeof useWeek>;

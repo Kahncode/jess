@@ -25,6 +25,11 @@ export default defineConfig({
     timezoneId: ZONE,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // A microphone that beeps: what the models hear in it, a journey says (models.hears)
+    permissions: ["microphone"],
+    launchOptions: {
+      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+    },
   },
   projects: [
     { name: "desktop", use: devices["Desktop Chrome"] },

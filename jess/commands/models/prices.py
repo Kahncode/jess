@@ -84,7 +84,7 @@ class ModelView(BaseModel):
 _ENTRY = TypeAdapter(Listed)
 
 
-def _entries(listed: list[Any]) -> list[Listed]:
+def entries_of(listed: list[Any]) -> list[Listed]:
     """The models of a list, but those it can't be sure of the price of."""
     found: dict[str, Listed] = {}
     for each in listed:
@@ -104,17 +104,18 @@ async def read_prices(session: AsyncSession, client: SecretsClient) -> int:
     if (secret_id := await models_key(session)) is None:
         raise SecretNotFoundError
     user = await require_user(session)
-    entries = _entries(await read_list(client, user, secret_id, "/models"))
+    entries = entries_of(await read_list(client, user, secret_id, "/models"))
     count = await read_speech_models(session, client, secret_id)
     await save_prices(session, entries)
     return len(entries) + count
 
 
 async def save_prices(session: AsyncSession, entries: Sequence[Listed]) -> None:
-    await keep_listed(session, ModelPrice, [_row(entry) for entry in entries])
+    await keep_listed(session, ModelPrice, [row_of(entry) for entry in entries])
 
 
-def _row(entry: Listed) -> dict[str, Any]:
+def row_of(entry: Listed) -> dict[str, Any]:
+    """As `ModelPrice` keeps it, at the dearest way to bill each token."""
     price = entry.pricing
     return {
         "model": entry.id,

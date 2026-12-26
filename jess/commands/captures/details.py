@@ -13,6 +13,7 @@ from jess.commands.captures.reading import Reading, What
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import get_item
 from jess.commands.items.waiting import SetAside, SetWaiting
+from jess.commands.learning.areas import note_area
 from jess.commands.objectives.commands import ChooseForWeek
 from jess.commands.objectives.weeks import in_formats
 from jess.commands.places.commands import NewPlace, SetPlace
@@ -65,3 +66,13 @@ async def as_said(session: AsyncSession, item_id: UUID, reading: Reading) -> Non
     elif reading.what is What.WAITING and reading.wait is not None:
         wait, chase_on = reading.wait, reading.wait.chase_on or (clock.now() + _CHASE).date()
         await SetWaiting(item_id=item_id, who=wait.who, what=wait.what, chase_on=chase_on).apply(session)
+
+
+async def more_of(session: AsyncSession, item_id: UUID, reading: Reading) -> None:
+    """What Jess does by itself with something of yours: note its area, and split it when it is several sessions."""
+    from jess.commands.learning.split_run import queue_split  # noqa: PLC0415 - it reads what is added
+
+    if reading.area is not None and reading.what is not What.NOTE:
+        await note_area(session, item_id, reading.area)
+    if reading.several_sessions and reading.what in {What.TASK, What.PROJECT}:
+        await queue_split(session, item_id)

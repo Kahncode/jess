@@ -15,15 +15,17 @@ import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
 import { type Chat, type Message, sortOut } from "./data";
 import { CaughtCard } from "./key-cards";
+import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
 import { answerWords, doing, endedWords, workSteps } from "./words";
 
 const REMOVED = "[key removed]";
 
 /** Yours, as you typed it, a key taken out marked as such. */
-export function Yours({ text }: { text: string }) {
+export function Yours({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <Bubble from="you">
+      {children}
       <span className="said">
         {text.split(REMOVED).map((part, i) => (
           <Fragment key={i}>
@@ -93,7 +95,9 @@ function useLines(chat: Chat): Line[] {
     key: message.id,
     shown:
       message.author === "you" ? (
-        <Yours text={message.text} />
+        <Yours text={message.text}>
+          <SentPictures chatId={chat.id} pictures={message.pictures} />
+        </Yours>
       ) : (
         <Replied message={message} last={message === last} />
       ),

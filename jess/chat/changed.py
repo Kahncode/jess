@@ -7,7 +7,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, TypeAdapter
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -42,10 +42,11 @@ def not_undone() -> Any:  # noqa: ANN401 - a condition
 
 
 def approvals_of(chat_id: UUID) -> Any:  # noqa: ANN401 - a query
-    """The approvals the chat's turns raised."""
+    """The approvals the chat's turns raised, and those asked again since, by the job that found their target changed."""
     raised = select(ToolCall.decision_id).join(Run, Run.id == ToolCall.run_id).where(Run.chat_id == chat_id)
     approve = Decision.payload["template"].astext == Template.APPROVE.value
-    return select(Decision.id).where(Decision.id.in_(raised), approve)
+    again = Decision.action["arguments"]["chat_id"].astext == str(chat_id)
+    return select(Decision.id).where(or_(Decision.id.in_(raised), again), approve)
 
 
 async def read_approvals(session: AsyncSession, chat_id: UUID) -> list[DecisionView]:

@@ -1,0 +1,52 @@
+name: Model benchmark
+
+# How well models do Jess's own jobs, and what it costs (scripts/model_benchmark.py, docs/guides/model-benchmark.md).
+# By hand only: Actions > Model benchmark > Run workflow. Never on a schedule, never required to merge (D122). The table
+# is in the run's summary.
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "OpenRouter's names of the models, with spaces between"
+        required: true
+        type: string
+      job:
+        description: "The job to run"
+        required: true
+        type: choice
+        default: all
+        options: [all, injection, checker, sorting, chat, drafting]
+      limit:
+        description: "The most to spend, in dollars"
+        required: true
+        type: string
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check that the key is there
+        env:
+          KEY: ${{ secrets.OPENROUTER_BENCHMARK_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::The secret OPENROUTER_BENCHMARK_KEY is missing: add an OpenRouter key under that name in Settings, Secrets and variables, Actions. Nothing was spent"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Run the benchmark
+        # Inputs only as environment variables: in the script itself, they could be code
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_BENCHMARK_KEY }}
+          MODELS: ${{ inputs.models }}
+          JOB: ${{ inputs.job }}
+          LIMIT: ${{ inputs.limit }}
+        run: uv run --locked scripts/model_benchmark.py --models="$MODELS" --job="$JOB" --limit="$LIMIT" >> "$GITHUB_STEP_SUMMARY"

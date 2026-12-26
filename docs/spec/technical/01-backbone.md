@@ -51,7 +51,7 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 
 - **Readers return typed schemas.** Enums, dates, amounts, validated addresses and IDs can be acted on by code. Free-text fields are tainted and shown to you or stored as "claimed by source X" [features §16].
 - **Taint spreads and only tightens.** Items from reader output keep origin = external. Any run that reads tainted text becomes tainted, and so does its chat. Learning from a tainted run (skill, script or fact changes) only produces drafts (§4.6).
-- **What a tainted run may do (D120).** It keeps its tools and what it may change in Jess with an undo. The one limit, in code: an effect that reaches someone runs without a card only when a trust rule names every recipient; any wider rule counts as "ask". Things to do found in the outside text itself are proposals. This is how the way out of "two of three" is closed for a chat: private data can only go, unseen, to someone you named.
+- **What a tainted run may do (D120).** It keeps its tools and what it may change in Jess with an undo. The one limit, in code: an effect that reaches someone runs without a card only when a trust rule names every recipient; any wider rule counts as "ask". Things to do found in the outside text itself are proposals, except new ones of a kind you allowed by your own answer (D134). This is how the way out of "two of three" is closed for a chat: private data can only go, unseen, to someone you named.
 - **Chat and the web:** chat doesn't read web pages itself. It delegates to a researcher sub-run and gets back a typed report, plus text shown to you. A reader's report, others' event titles and what you paste taint the chat.
 - **Untrusted sources, listed.** Every one of these is untrusted content, and reading it taints the run:
   - email bodies, subjects and attachments (except mail you wrote yourself);
@@ -254,7 +254,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
 ### 1.18 Security self-check
 - **`jess doctor --security`**, run by the host updater at every start and after every update, and in CI against the Compose file. It checks, among others:
   - each run kind's egress policy, and that no token or key sits in the environment of `jess`, `sandbox` or `brain`;
-  - no Google token or client secret outside `secrets`: in an environment, in `config/` or in a recent log;
+  - no Google token, client secret or key, nor a model's key, outside `secrets`: in an environment, in `config/`, in a file mounted in a container or in a recent log;
   - the broker's write rules for calendars, tried in the `secrets` container (§5.1);
   - no setting that can send Google sign-ins elsewhere than to Google, or the OpenRouter key elsewhere than to OpenRouter, which only the end-to-end tests have (§1.17);
   - the sandbox hardening and per-run isolation settings (§1.6);

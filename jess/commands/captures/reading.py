@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from jess.commands.decisions.templates import PlainText
 from jess.commands.decisions.templates import Title as Question
 from jess.commands.items.common import Body, Estimate, Mode, Owner
+from jess.commands.items.labels import LabelName
 from jess.commands.items.waiting import What as WaitedFor
 from jess.commands.items.waiting import Who
 from jess.commands.places.commands import Address
@@ -103,6 +104,10 @@ class Reading(_Kept):
     # The open item it is, or that a note is about
     same_as: UUID | None = None
     questions: tuple[Unclear, ...] = ()
+    # The area of life it is in, when none of your labels fits it
+    area: LabelName | None = None
+    # Clearly several sessions of work: it is split once it is added
+    several_sessions: bool = False
     # The fields you gave since, by an answer or a change: they win over what is there
     yours: tuple[str, ...] = ()
 

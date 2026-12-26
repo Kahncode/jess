@@ -16,6 +16,7 @@ export const STEPS = [
   "help",
   "calendar",
   "windows",
+  "brain-dump",
   "first-plan",
   "backups",
 ];
@@ -72,15 +73,8 @@ export async function read<T>(page: Page, path: string): Promise<T> {
   return (await page.evaluate(async (at) => (await fetch(at)).json() as unknown, path)) as T;
 }
 
-/** The Week's days, once it is open. On a phone, while nothing is planned, that is said in their place. */
-export async function showDays(jess: Page): Promise<void> {
-  if (test.info().project.name === "phone")
-    await jess.getByRole("button", { name: "This week", exact: true }).click();
-}
-
 export async function openWeek(jess: Page): Promise<void> {
   await jess.getByRole("link", { name: "Week" }).click();
-  await showDays(jess);
 }
 
 interface Journey {

@@ -30,6 +30,7 @@ from jess.db.pause import JessIsUpdatingError
 from jess.db.time_models import Run
 from jess.db.user import act_for_instance_user, require_user
 from jess.jobs import Work
+from jess.outside.markers import marked, new_mark
 from shared.core.logging import get_logger
 
 _TRY_AGAIN_SECONDS = 5
@@ -86,7 +87,10 @@ class Turns:
             chat = await lock_chat(session, about.chat_id)
             await close_lost(session, chat.id)
             title = PAYLOAD.validate_python(card.payload).title
-            await add_message(session, chat.id, f"{title} {answer.content['answer']}")
+            if chat.tainted:
+                # A question asked after someone else's words may hold them
+                title = marked(title, new_mark())
+            await add_message(session, chat.id, f"{title} {answer.content['answer']}", answer.own_words)
             run_id = at_work or await open_turn(session, chat)
             await use_answer(session, decision_id, run_id or about.run_id)
             await touch(session, chat.id)

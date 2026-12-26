@@ -97,3 +97,35 @@ def test_the_app_account_owns_nothing_and_cannot_change_the_schema(migrated_data
             except psycopg.errors.InsufficientPrivilege:
                 refused.append(statement)
     assert refused == statements
+
+
+def test_google_places_and_what_was_said_of_places_go_with_the_ids_only_migration(
+    empty_database: ScratchDatabase,
+) -> None:
+    """D103: what is stored of Google's places goes, both ways; a typed address stays without its position."""
+    migrate(empty_database.owner_url, "0050")
+    with empty_database.owner_connection() as connection:
+        [(user,)] = connection.execute("INSERT INTO users (id) VALUES (uuidv7()) RETURNING id").fetchall()
+        connection.execute("ALTER TABLE places DISABLE TRIGGER USER")
+        connection.execute(
+            "INSERT INTO places (id, user_id, source, name, address, latitude, longitude, source_ref, untrusted) VALUES"
+            " (uuidv7(), %(user)s, 'google', 'Zephyr', 'Quai 7', 50.87, 4.35, 'shop', true),"
+            " (uuidv7(), %(user)s, 'home', NULL, '12 Example Street', 50.85, 4.35, NULL, false)",
+            {"user": user},
+        )
+        connection.execute("ALTER TABLE places ENABLE TRIGGER USER")
+
+    migrate(empty_database.owner_url, "0051")
+
+    with empty_database.owner_connection() as connection:
+        assert connection.execute("SELECT source, address FROM places").fetchall() == [("home", "12 Example Street")]
+        connection.execute("ALTER TABLE places DISABLE TRIGGER USER")
+        connection.execute(
+            "INSERT INTO places (id, user_id, source, address, source_ref, untrusted)"
+            " VALUES (uuidv7(), %s, 'google', 'the shop', 'shop', false)",
+            [user],
+        )
+        connection.execute("ALTER TABLE places ENABLE TRIGGER USER")
+    migrate(empty_database.owner_url, "0050", down=True)
+    with empty_database.owner_connection() as connection:
+        assert connection.execute("SELECT source, latitude FROM places").fetchall() == [("home", None)]

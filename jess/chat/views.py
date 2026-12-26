@@ -6,10 +6,11 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Row, func, select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals, read_changed
+from jess.chat.pictures import PictureRef, picture_refs
 from jess.chat.sending import GuideContext
 from jess.chat.store import ChatNotFoundError, turn_at_work
 from jess.commands.costs.limits import Target
@@ -20,6 +21,7 @@ from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item
 from jess.db.run_models import ToolCall
 from jess.db.time_models import Run
+from jess.outside.markers import unmarked
 
 _GIST_LENGTH = 120
 
@@ -62,6 +64,8 @@ class MessageView(BaseModel):
     # Of a reply, as it was when the turn ended: its dates, times and amounts are markers (tech §4.2)
     text: str
     created_at: datetime
+    # Of yours: `GET /api/chats/{id}/pictures/{picture_id}`
+    pictures: list[PictureRef]
     # Yours: no turn read it yet, so it can be removed
     waits: bool
     # Of a reply: how its turn ended, and why when it isn't an answer
@@ -112,7 +116,7 @@ async def read_chats(session: AsyncSession, *, offset: int, limit: int) -> ChatP
 
 
 async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
-    last = select(func.left(Message.text, _GIST_LENGTH), Message.ended).where(Message.chat_id == chat.id)
+    last = select(Message.text, Message.ended).where(Message.chat_id == chat.id)
     gist, ended = (await session.execute(last.order_by(Message.id.desc()).limit(1))).first() or ("", None)
     if await open_question(session, chat.id) is not None:
         state = "question"
@@ -123,7 +127,13 @@ async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
     else:
         state = None if ended == "answer" else ended
     return ChatListed.model_validate(
-        {"id": chat.id, "title": chat.title, "state": state, "gist": gist, "updated_at": chat.updated_at}
+        {
+            "id": chat.id,
+            "title": chat.title,
+            "state": state,
+            "gist": unmarked(gist)[:_GIST_LENGTH],
+            "updated_at": chat.updated_at,
+        }
     )
 
 
@@ -155,14 +165,20 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     for call in (await session.execute(calls)).scalars():
         used = ToolUsed.model_validate({"tool": call.tool, "status": call.status, "said": call.result or call.refusal})
         tools.setdefault(call.run_id, []).append(used)
-    return [_message(row, tools) for row in rows]
+    pictures = await picture_refs(session, chat_id)
+    return [_message(row, tools, pictures) for row in rows]
 
 
-def _message(row: Row[Message, Run, bool], tools: dict[UUID, list[ToolUsed]]) -> MessageView:
+def _message(
+    row: Row[Message, Run, bool], tools: dict[UUID, list[ToolUsed]], pictures: dict[UUID, list[PictureRef]]
+) -> MessageView:
     message, run, changed = row
     said: dict[str, Any] = {
         name: getattr(message, name) for name in ("id", "author", "text", "created_at", "ended", "reason", "over_limit")
     }
+    # The marks around someone else's words are for models alone
+    said["text"] = unmarked(message.text)
+    said["pictures"] = pictures.get(message.id, [])
     work = None
     if message.author == "jess":
         work = ReplyWork(

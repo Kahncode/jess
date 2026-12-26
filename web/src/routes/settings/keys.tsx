@@ -16,6 +16,7 @@ import { useKeys } from "@/shell/shortcut-registry";
 
 // A title is text, not a string: the approval frame's class is a word no string may hold (web/tests/rules.test.ts)
 const GROUPS: [ReactNode, Partial<Record<ShortcutAction, string>>][] = [
+  ["Anywhere", { add: "Add something" }],
   ["In a list", { next: "Next", previous: "Previous", undo: "Undo" }],
   ["Answering a question", { one: "First option", two: "Second option", three: "Third option" }],
   [

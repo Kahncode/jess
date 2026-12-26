@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,10 @@ def test_containers_are_read_from_docker_inspect() -> None:
                     "9000/tcp": None,  # exposed, not published
                 }
             },
+            "Mounts": [
+                {"Type": "bind", "Source": "/srv/jess é/data", "Destination": "/srv/jess/data"},
+                {"Type": "volume", "Name": "jess_wal-g", "Source": "/var/lib/docker/volumes/jess_wal-g/_data"},
+            ],
         },
         {"Name": "/jess-migrate-1", "Config": {"Env": None}, "NetworkSettings": {"Ports": {}}},
     ]
@@ -41,6 +46,7 @@ def test_containers_are_read_from_docker_inspect() -> None:
     assert api.name == "jess-api-1"
     assert api.environment == {"PATH": "/usr/bin", "EMPTY": "", "WITH_EQUALS": "a=b"}
     assert api.ports == (PublishedPort("127.0.0.1", 8080, "8080/tcp"),)
+    assert api.mounts == (Path("/srv/jess é/data"),)
     assert migrate.environment == {}
     assert migrate.ports == ()
 
@@ -58,3 +64,20 @@ def test_a_file_that_isnt_text_is_a_fact_unavailable(tmp_path: Path) -> None:
     key.write_bytes(b"\xff\xfe")
     with pytest.raises(FactUnavailableError):
         SystemHost().read_text(key)
+
+
+def test_a_pattern_is_found_in_the_texts_of_a_folder_across_blocks_but_not_in_a_picture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("jess_host.doctor.system._BLOCK", 16)
+    folder = tmp_path / "data é"
+    (folder / "deep er").mkdir(parents=True)
+    split, picture = folder / "deep er" / "notes.md", folder / "picture.png"
+    split.write_bytes(b"." * 12 + b"the-token" + b"." * 40)
+    picture.write_bytes(b"\x89PNG\0 the-token")
+    (folder / "clean.txt").write_text("nothing", encoding="utf-8")
+    pattern = re.compile(rb"the-token")
+
+    assert SystemHost().texts_with(folder, pattern) == [split]
+    assert SystemHost().texts_with(split, pattern) == [split]
+    assert SystemHost().texts_with(tmp_path / "gone", pattern) == []

@@ -1,8 +1,9 @@
 """
 What a chat's model reads (tech §4.5), in one order, so that the provider's cache holds.
 
-1. The stable part: the prompt and your soul file, then the tools. Kept with the chat until it is compacted, so it is
-   byte for byte the same in every turn: a soul file saved meanwhile is read from then on.
+1. The stable part: the prompt, how to work with you, yours then that of the space of the chat's item, your soul file,
+   then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every turn: what you
+   save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
 3. What was said, then what is true now: the time, the chat's items, your scheduling rules, the guide you are on. Each
    is given again only once it changed, so nothing said before is rewritten.
@@ -23,13 +24,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.agents.history import restored, settled
 from jess.agents.prompts import prompt
+from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
+from jess.chat.pictures import with_pictures
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
+from jess.commands.agreement.texts import how_to_work
+from jess.commands.decisions.views import item_space
 from jess.commands.items.read import read_item
 from jess.commands.scheduling.rules import list_rules
 from jess.commands.settings import read_settings
 from jess.db.chat_models import Chat, Message
+from jess.jobs import Work
+from jess.outside.gate import Gate
+from jess.outside.markers import alike, cut
 from jess.tools.loaded import loaded_in, record_sources
 
 # The budget of what is true now: the first items of the chat, each cut at this many characters
@@ -40,41 +48,69 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None) -> s
     if chat.stable is not None:
         return chat.stable
     stable = prompt("chat", await assistant_name(session, data))
+    items = await linked_items(session, chat.id)
+    if working := await how_to_work(session, await item_space(session, items[0] if items else None)):
+        stable += f"\n\n{working}"
     if soul := (await read_soul(session)).body.strip():
         stable += f"\n\n# How the user wants you to talk\n\n{soul}"
     await touch(session, chat.id, stable=stable)
     return stable
 
 
-async def said_so_far(session: AsyncSession, chat: Chat) -> list[ModelMessage]:
-    """What the turns before exchanged, after what is left of those compacted."""
-    query = select(Message.steps).where(Message.chat_id == chat.id, Message.steps.is_not(None)).order_by(Message.id)
+async def said_so_far(session: AsyncSession, chat: Chat, *, sees: bool) -> list[ModelMessage]:
+    """
+    What the turns before exchanged, after what is left of those compacted. A model that `sees` has its pictures.
+
+    Once a request was refused, the pictures it had stay marks: any may be why, and would have every later one refused.
+    """
+    query = (
+        select(Message.steps, Message.reason)
+        .where(Message.chat_id == chat.id, Message.steps.is_not(None))
+        .order_by(Message.id)
+    )
     history: list[ModelMessage] = []
     if chat.summary:
         history.append(ModelRequest(parts=[UserPromptPart(content=_block("earlier in this chat", chat.summary))]))
-    for steps in (await session.execute(query)).scalars():
-        history += settled(restored(steps))
-    return history
+    refused = 0
+    for steps, reason in (await session.execute(query)).all():
+        history += settled(restored(steps or []))
+        if reason and reason["code"] == RequestRefusedError.code:
+            refused = len(history)
+    if not sees:
+        return history
+    return [*history[:refused], *await with_pictures(session, chat.id, history[refused:])]
 
 
 async def true_now(
-    session: AsyncSession, chat: Chat, run_id: UUID, history: Sequence[ModelMessage], now: datetime
+    session: AsyncSession, chat: Chat, items: str, history: Sequence[ModelMessage], now: datetime
 ) -> list[str]:
-    """What changed since it was last given, the time always. The items it holds are sources of the run."""
+    """What changed since it was last given, the time always. `items`: the block of the chat's own (`items_now`)."""
     zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
     given = [now.astimezone(zone).strftime(f"It is %A %Y-%m-%d %H:%M, {zone.key}.")]
-    blocks = [await _items(session, chat.id, run_id), _block("scheduling rules", _json(await list_rules(session)))]
+    blocks = [items, _block("scheduling rules", _json(await list_rules(session)))]
     if chat.guide is not None:
         blocks.append(_block("setup guide", json.dumps(chat.guide, ensure_ascii=False)))
-    return given + [each for each in blocks if _last_like(history, each) != each]
+    return given + [each for each in blocks if not alike(_last_like(history, each) or "", each)]
 
 
-async def _items(session: AsyncSession, chat_id: UUID, run_id: UUID) -> str:
-    items = [await read_item(session, each) for each in (await linked_items(session, chat_id))[:_MOST_ITEMS]]
+async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:
+    """
+    The items the chat is about, sources of its run, their words from outside checked and marked.
+
+    Before the turn's own transaction: a check calls a model.
+    """
+    async with work.transaction() as session:
+        items = [await read_item(session, each) for each in (await linked_items(session, chat_id))[:_MOST_ITEMS]]
+    said = []
     for item in items:
-        await record_sources(session, run_id, loaded_in(item))
-    said = [item.model_dump_json(exclude_none=True) for item in items]
-    return _block("items of this chat", "\n".join(each[:_ITEM_LENGTH] for each in said) or "None")
+        loaded = loaded_in(item)
+        shown = await gate.answer(item, loaded.items, loaded.whole)
+        loaded.untrusted |= shown.untrusted
+        async with work.transaction() as session:
+            await record_sources(session, gate.held.id, loaded)
+        kept = {name: each for name, each in shown.content.items() if each is not None}
+        said.append(cut(json.dumps(kept, ensure_ascii=False), _ITEM_LENGTH))
+    return _block("items of this chat", "\n".join(said) or "None")
 
 
 def _json(models: Iterable[BaseModel]) -> str:

@@ -43,6 +43,7 @@ export async function send<T>(
   call: (init: {
     headers: WriteHeaders;
   }) => Promise<{ data?: T; error?: unknown; response: Response }>,
+  key?: string,
 ): Promise<T> {
-  return dataOf(await withKey((headers) => call({ headers })));
+  return dataOf(await withKey((headers) => call({ headers }), key));
 }

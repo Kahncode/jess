@@ -6,10 +6,11 @@ such as `I3`, and takes back those names alone. Whatever the model isn't sure of
 again: code never fills in a guess.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Annotated
 from uuid import UUID
 
@@ -19,8 +20,10 @@ from jess.commands.captures.reading import Changes, Day, Name, Reading, ReadingC
 from jess.commands.decisions.templates import PlainText
 from jess.commands.decisions.templates import Title as Question
 from jess.commands.items.common import Estimate, Mode, Owner
+from jess.commands.items.labels import LabelName
 from jess.commands.items.waiting import What as WaitedFor
 from jess.commands.items.waiting import Who
+from jess.commands.learning.lengths import UsualLengths
 from jess.commands.places.commands import Address
 
 Ref = Annotated[str, StringConstraints(max_length=10)]
@@ -95,8 +98,10 @@ class ThingSaid(_Said):
     project: Ref | None = None
     new_project: Name | None = None
     labels: Annotated[list[Ref], Field(max_length=10)] = []
+    area: LabelName | None = None
     due: Day | None = None
     for_this_week: bool = False
+    several_sessions: bool = False
     minutes: Estimate | None = None
     mode: Mode | None = None
     place: PlaceSaid | None = None
@@ -115,6 +120,8 @@ class Found(_Said):
 class Named:
     id: UUID
     name: str
+    # Its name may be someone else's words
+    outside: bool = False
 
 
 @dataclass
@@ -127,26 +134,60 @@ class Known:
     windows: dict[str, Named] = field(default_factory=dict)
     # Never told to the model: their names may be someone else's words
     places: dict[str, UUID] = field(default_factory=dict)
+    # Areas of life noted before that no label covers
+    areas: list[str] = field(default_factory=list)
+    usual: UsualLengths = field(default_factory=UsualLengths)
+    # The project you set beside it, or the one that is in
+    typed_project: UUID | None = None
     # When it was said, where you are
     today: date = date.min
     week_ends: date = date.min
     zone: str = "UTC"
     language: str | None = None
 
-    def told(self) -> str:
+    def told(self, shown: Mapping[UUID, str] = MappingProxyType({})) -> str:
+        """`shown`: the names from outside, as a model may read them."""
         parts = [
             f"Said on {self.today:%A} {self.today.isoformat()}, {self.zone}. This week ends on {self.week_ends}.",
             f"The user's language: {self.language}." if self.language else "",
-            _listed("Projects", self.projects),
-            _listed("Labels", self.labels),
+            _listed("Projects", self.projects, shown),
+            _listed("Labels", self.labels, shown),
+            "Areas noted that no label covers: " + ", ".join(self.areas) if self.areas else "",
             _listed("Times of the week", self.windows),
-            _listed("Tasks there are", self.items),
+            _listed("Tasks there are", self.items, shown),
+            self._lengths(),
         ]
         return "\n\n".join(each for each in parts if each)
 
+    def _lengths(self) -> str:
+        """The usual ones, of the projects told and of none: how long, never what."""
+        refs = {None: "in no project", **{each.id: f"in {ref}" for ref, each in self.projects.items()}}
+        lines = [
+            f"- {mode} {refs[project]}: {minutes} min"
+            for (mode, project), minutes in self.usual.by_kind.items()
+            if project in refs
+        ]
+        return "What their tasks usually take:\n" + "\n".join(lines) if lines else ""
 
-def _listed(name: str, known: dict[str, Named]) -> str:
-    return f"{name}:\n" + ("\n".join(f"- {ref}: {each.name}" for ref, each in known.items()) or "None")
+    def minutes(self, thing: ThingSaid) -> int | None:
+        """How long it takes: as they said, else what such a task usually takes them, else as the model reads it."""
+        if thing.sure.minutes is Sure.UNCLEAR:
+            return None
+        said = thing.minutes is not None and thing.sure.minutes is Sure.CLEAR
+        if said or thing.what not in {What.TASK, What.WAITING}:
+            return thing.minutes
+        project = self.typed_project
+        if project is None:
+            # In a new project, or one still to settle, there is no history to go by: not even that of no project
+            if thing.sure.project is Sure.UNCLEAR or (thing.new_project and not thing.project):
+                return thing.minutes
+            project = self.projects[thing.project].id if thing.project else None
+        return self.usual.of(thing.mode, project) or thing.minutes
+
+
+def _listed(name: str, known: dict[str, Named], shown: Mapping[UUID, str] = MappingProxyType({})) -> str:
+    lines = [f"- {ref}: {shown[each.id] if each.outside else each.name}" for ref, each in known.items()]
+    return f"{name}:\n" + ("\n".join(lines) or "None")
 
 
 def problem(found: Found, known: Known, *, whole: bool) -> str | None:
@@ -203,7 +244,7 @@ def resolved(thing: ThingSaid, known: Known) -> Reading:
         label_ids=tuple(known.labels[each].id for each in thing.labels) if sure.labels is not Sure.UNCLEAR else (),
         due=thing.due if sure.due is not Sure.UNCLEAR else None,
         for_this_week=thing.for_this_week,
-        estimate_min=thing.minutes if sure.minutes is not Sure.UNCLEAR else None,
+        estimate_min=known.minutes(thing),
         mode=thing.mode,
         at_home=place is not None and place.home,
         address=place.address if place else None,
@@ -212,6 +253,8 @@ def resolved(thing: ThingSaid, known: Known) -> Reading:
         wait=ReadingWait(**thing.waiting.model_dump()) if thing.waiting else None,
         same_as=items[thing.same_as].id if thing.same_as and sure.same_as is not Sure.UNCLEAR else None,
         questions=tuple(_unclear(each, known) for each in thing.questions),
+        area=thing.area if not thing.labels else None,
+        several_sessions=thing.several_sessions,
     )
 
 

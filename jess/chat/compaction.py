@@ -32,6 +32,9 @@ from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item
 from jess.db.run_models import RunSource
 from jess.db.time_models import Run
+from jess.outside.gate import Gate
+from jess.outside.markers import cut, marked
+from jess.tools.loaded import Loaded, record_sources
 
 # A chat is compacted once what was said takes half the model's context, at three bytes a token, or this many bytes
 _MOST_BYTES, _BYTES_A_TOKEN = 300_000, 3
@@ -82,11 +85,15 @@ async def turns_said(session: AsyncSession, chat_id: UUID) -> list[tuple[UUID, l
     return [(row.id, row.steps or []) for row in (await session.execute(query.order_by(Message.id))).all()]
 
 
-async def compact(held: HeldRun, model: Model, chat: Chat, left_out: list[tuple[UUID, list[Any]]], name: str) -> None:
+async def compact(  # noqa: PLR0913 - what is distilled, and by what
+    held: HeldRun, model: Model, chat: Chat, left_out: list[tuple[UUID, list[Any]]], *, name: str, gate: Gate
+) -> None:
     """Distill these turns, save what they said, then leave them out. The stable part is made anew."""
     async with held.work().transaction() as session:
         items = {row.id: row.title for row in (await session.execute(_touched(chat.id))).all()}
         spaces = {space.id: space.name for space in await list_spaces(session)}
+        # Before the model reads their titles: one from outside taints the run, so what it writes too
+        await record_sources(session, held.id, Loaded(items=set(items)))
 
     def problem(answer: Distilled) -> str | None:
         unknown = [each.item_id for each in answer.notes if each.item_id not in items]
@@ -94,7 +101,7 @@ async def compact(held: HeldRun, model: Model, chat: Chat, left_out: list[tuple[
         return f"These ids aren't among those given: {', '.join(map(str, unknown))}" if unknown else None
 
     before = f"Said before, in short:\n{chat.summary}\n\n" if chat.summary else ""
-    known = "".join(f"- {key}: {value}\n" for key, value in items.items()) or "None\n"
+    known = "".join(f"- {key}: {value}\n" for key, value in (await gate.titles(items)).items()) or "None\n"
     where = "".join(f"- {key}: {value}\n" for key, value in spaces.items())
     said = "\n".join(_transcript(message) for _, steps in left_out for message in restored(steps))
     text = f"{before}Items:\n{known}\nSpaces:\n{where}\nMessages:\n{said}"
@@ -108,9 +115,12 @@ async def compact(held: HeldRun, model: Model, chat: Chat, left_out: list[tuple[
                 continue
             new = CreateItem(title=_clean(task.title), space_id=task.space_id, due=task.due, tainted=tainted)
             await link_items(session, chat.id, {(await execute(session, new, actor=Actor.JESS)).value.id})
+        # What a tainted run writes is someone else's words too, also for the turns to come
+        summary = _clean(distilled.summary)
+        summary = marked(summary, held.mark) if tainted else summary
         gone = [message_id for message_id, _ in left_out]
         await session.execute(update(Message).where(Message.id.in_(gone)).values(steps=None))
-        await touch(session, chat.id, summary=_clean(distilled.summary), stable=None)
+        await touch(session, chat.id, summary=summary, stable=None)
 
 
 def _touched(chat_id: UUID) -> Any:  # noqa: ANN401 - a select
@@ -137,5 +147,5 @@ def _transcript(message: ModelMessage) -> str:
         elif isinstance(part, ToolCallPart):
             lines.append(f"Tool {part.tool_name}: {part.args_as_json_str()}")
         elif isinstance(part, ToolReturnPart):
-            lines.append(f"Result of {part.tool_name}: {part.model_response_str()[:_RESULT_LENGTH]}")
+            lines.append(f"Result of {part.tool_name}: {cut(part.model_response_str(), _RESULT_LENGTH)}")
     return "\n".join(lines)

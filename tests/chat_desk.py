@@ -62,6 +62,10 @@ class ChatDesk:
         path = "/chats" if chat_id is None else f"/chats/{chat_id}/messages"
         return await self.write("POST", path, {"text": text, **more})
 
+    async def say_refused(self, status: int, **more: Any) -> str:  # noqa: ANN401
+        """The code of why nothing was said."""
+        return (await self.write("POST", "/chats", {"text": "I see this", **more}, status=status))["error"]
+
     async def replied(self) -> None:
         await asyncio.wait_for(self.turns.idle(), WAIT)
 

@@ -68,6 +68,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreement/working": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Working
+         * @description How to work with you: yours, which starts with what suits most people, and that of each space that ever had one.
+         */
+        get: operations["get_working_api_agreement_working_get"];
+        /**
+         * Save Working
+         * @description Save yours, or a space's. A space's with both texts empty is none.
+         */
+        put: operations["save_working_api_agreement_working_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automations": {
         parameters: {
             query?: never;
@@ -748,6 +772,26 @@ export interface paths {
         post?: never;
         /** Take Back */
         delete: operations["take_back_api_chats__chat_id__messages__message_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chats/{chat_id}/pictures/{picture_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Picture
+         * @description A picture you sent. It is anyone's: opened by itself, it is sandboxed and loads nothing.
+         */
+        get: operations["get_picture_api_chats__chat_id__pictures__picture_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1513,6 +1557,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split
+         * @description Have a model write its steps, which are then added under it. Refused with 409 `not_to_split`.
+         */
+        post: operations["split_api_items__item_id__split_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/split/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Split
+         * @description How that split goes: once done, what it added, with its change set, or why it added nothing.
+         */
+        get: operations["get_split_api_items__item_id__split__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/wait": {
         parameters: {
             query?: never;
@@ -2117,6 +2201,28 @@ export interface paths {
          *     `test`. One the vault lost comes back this way.
          */
         post: operations["open_maps_key_field_api_places_maps_key_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{place_id}/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Now
+         * @description What Google Maps calls a place of its own today, and its address: for the screen alone, never kept (D103).
+         *
+         *     None when it can't say, or the place isn't one of Google's: your words are shown then.
+         */
+        get: operations["get_place_now_api_places__place_id__now_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3367,6 +3473,23 @@ export interface components {
             /** @default follows_me */
             zone_mode: components["schemas"]["ZoneMode"];
         };
+        /**
+         * AllowBeside
+         * @description What Jess offers to do without asking, in which space, and after how many yeses in a row.
+         */
+        AllowBeside: {
+            /** Does */
+            does: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "allow";
+            /** Space */
+            space: string;
+            /** Yeses */
+            yeses: number;
+        };
         Answer: components["schemas"]["ChooseAnswer"] | components["schemas"]["ApproveAnswer"] | components["schemas"]["ConfirmAnswer"] | components["schemas"]["FillInAnswer"];
         /** AnswerIn */
         AnswerIn: {
@@ -3382,6 +3505,11 @@ export interface components {
          */
         Answered: {
             card: components["schemas"]["DecisionView"];
+            /**
+             * Held S
+             * @default 0
+             */
+            held_s: number;
             /** Summary */
             summary: string;
         };
@@ -3430,6 +3558,26 @@ export interface components {
             warning?: string | null;
             /** Yes Label */
             yes_label: string;
+        };
+        /**
+         * AskedIn
+         * @description What you wrote that an approval comes from, and in which chat.
+         */
+        AskedIn: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
         };
         /** AskedMode */
         AskedMode: {
@@ -3519,7 +3667,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["UncertainBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -3732,6 +3880,8 @@ export interface components {
             /** Name */
             name: string;
             problem: components["schemas"]["Problem"] | null;
+            /** Untrusted */
+            untrusted: boolean;
         };
         /** CalendarPeriod */
         CalendarPeriod: {
@@ -4735,6 +4885,18 @@ export interface components {
          */
         DoneKind: "finite" | "ongoing";
         /**
+         * EffectBeside
+         * @description What an approval comes from; None: no message of yours, such as a routine's.
+         */
+        EffectBeside: {
+            asked: components["schemas"]["AskedIn"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "effect";
+        };
+        /**
          * EffectEntry
          * @description What Jess did outside, and why it was allowed (features §9).
          */
@@ -4760,6 +4922,8 @@ export interface components {
             message_id: string | null;
             /** Problem */
             problem: string | null;
+            /** Reasons */
+            reasons: string[];
             /** Rule Id */
             rule_id: string | null;
             /**
@@ -4809,6 +4973,7 @@ export interface components {
             undo: components["schemas"]["UndoState"];
             /** Undoes */
             undoes: string | null;
+            why?: components["schemas"]["WhyCould"] | null;
         };
         /**
          * EventChanges
@@ -5007,6 +5172,25 @@ export interface components {
             /** Kept */
             kept: boolean;
         };
+        /**
+         * FoundIn
+         * @description Where a text from outside is, and who wrote it, as far as Jess knows.
+         */
+        FoundIn: {
+            /** At */
+            at?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "tool";
+            /** Who */
+            who?: string | null;
+        };
         /** FoundItem */
         FoundItem: {
             /** Chosen */
@@ -5106,15 +5290,11 @@ export interface components {
          * @description A suggestion of `GET /api/places/found`, with the `lookup` it came from, which this ends.
          */
         GooglePlace: {
-            /** Address */
-            address: string;
             /**
              * Lookup
              * Format: uuid
              */
             lookup: string;
-            /** Name */
-            name: string;
             /** Ref */
             ref: string;
             /**
@@ -5122,6 +5302,8 @@ export interface components {
              * @enum {string}
              */
             source: "google";
+            /** Typed */
+            typed: string;
         };
         /**
          * Group
@@ -5343,6 +5525,22 @@ export interface components {
             this_week: components["schemas"]["DecisionView"][];
             /** Today */
             today: components["schemas"]["DecisionView"][];
+        };
+        /**
+         * InjectionBeside
+         * @description A text that seems to give Jess orders: where it was found, and the passage, as text and never as instructions.
+         */
+        InjectionBeside: {
+            found_in: components["schemas"]["FoundIn"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "injection";
+            /** Passage */
+            passage: string;
+            /** Read */
+            read?: boolean | null;
         };
         /**
          * ItemChanges
@@ -5702,6 +5900,31 @@ export interface components {
          * @enum {string}
          */
         "Kind-Input": "oauth_token" | "api_key" | "website_login" | "card" | "bot_token" | "bucket_key" | "maps_key" | "oauth_client";
+        /**
+         * LabelBeside
+         * @description The open items a suggested label would go on.
+         */
+        LabelBeside: {
+            /** Items */
+            items: components["schemas"]["LabelFor"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "label";
+        };
+        /** LabelFor */
+        LabelFor: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Title */
+            title: string;
+            /** Where */
+            where: string;
+        };
         /** LabelListed */
         LabelListed: {
             /**
@@ -5995,6 +6218,8 @@ export interface components {
              */
             id: string;
             over_limit: components["schemas"]["OverLimit"] | null;
+            /** Pictures */
+            pictures: components["schemas"]["PictureRef"][];
             reason: components["schemas"]["EndReason"] | null;
             /** Text */
             text: string;
@@ -6150,6 +6375,11 @@ export interface components {
             /** Model */
             model?: string | null;
             /**
+             * Pictures
+             * @default []
+             */
+            pictures: components["schemas"]["NewPicture"][];
+            /**
              * Send Anyway
              * @default false
              */
@@ -6201,6 +6431,11 @@ export interface components {
         /** NewMessage */
         NewMessage: {
             /**
+             * Pictures
+             * @default []
+             */
+            pictures: components["schemas"]["NewPicture"][];
+            /**
              * Send Anyway
              * @default false
              */
@@ -6213,6 +6448,16 @@ export interface components {
             hours: components["schemas"]["Hours"];
             /** Time Zone */
             time_zone: string;
+        };
+        /** NewPicture */
+        NewPicture: {
+            /**
+             * Content
+             * @description In base64, 5 MB at most
+             */
+            content: string;
+            /** Media Type */
+            media_type: string;
         };
         /** NewRule */
         NewRule: {
@@ -6578,6 +6823,16 @@ export interface components {
             /** Main */
             main?: string | null;
         };
+        /** PictureRef */
+        PictureRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Media Type */
+            media_type: string;
+        };
         /**
          * PingProblem
          * @description What the setup's test ping found wrong with an address. The app's guide names the step that fixes each.
@@ -6606,6 +6861,16 @@ export interface components {
             starts_at: string;
             /** Title */
             title: string;
+        };
+        /**
+         * PlaceNow
+         * @description Google's words, to show with "Google Maps" beside them. Either may be empty.
+         */
+        PlaceNow: {
+            /** Address */
+            address: string;
+            /** Name */
+            name: string;
         };
         /**
          * PlaceSource
@@ -6907,6 +7172,8 @@ export interface components {
         Reading: {
             /** Address */
             address?: string | null;
+            /** Area */
+            area?: string | null;
             /**
              * At Home
              * @default false
@@ -6949,6 +7216,11 @@ export interface components {
             said: string;
             /** Same As */
             same_as?: string | null;
+            /**
+             * Several Sessions
+             * @default false
+             */
+            several_sessions: boolean;
             /** Title */
             title: string;
             wait?: components["schemas"]["ReadingWait"] | null;
@@ -7231,6 +7503,22 @@ export interface components {
             role: components["schemas"]["jess__commands__models__roles__Role"];
         };
         /**
+         * RuleBeside
+         * @description The schedule rule a line you wrote would be, and the parameters of the one it takes the place of.
+         */
+        RuleBeside: {
+            applies_to: components["schemas"]["ScopeView"];
+            /** Instead Of */
+            instead_of: (components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"]) | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rule";
+            /** Parameters */
+            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
+        };
+        /**
          * RuleChanges
          * @description The parameters, all of them and of the same kind, how strict it is, or both.
          */
@@ -7301,6 +7589,20 @@ export interface components {
             base_revision_id: string | null;
             /** Body */
             body: string;
+        };
+        /**
+         * SaveWorking
+         * @description Save your page, or a space's, started from `base_revision_id`: None when it was never saved.
+         */
+        SaveWorking: {
+            /** Base Revision Id */
+            base_revision_id: string | null;
+            /** Judging */
+            judging: string;
+            /** Space Id */
+            space_id?: string | null;
+            /** Together */
+            together: string;
         };
         /**
          * Scope
@@ -7666,6 +7968,26 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SpaceWorking */
+        SpaceWorking: {
+            /**
+             * Judging
+             * @default
+             */
+            judging: string;
+            /** Revision Id */
+            revision_id?: string | null;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /**
+             * Together
+             * @default
+             */
+            together: string;
+        };
         /**
          * SpeechModelView
          * @description A model that transcribes, with about what an hour of sound costs, in dollars.
@@ -7677,6 +7999,26 @@ export interface components {
             name: string;
             /** Per Hour */
             per_hour: number;
+        };
+        /**
+         * SplitProgress
+         * @description A split under way, or how it ended.
+         */
+        SplitProgress: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Done */
+            done: boolean;
+            /** Said */
+            said: string | null;
+        };
+        /** SplitStarted */
+        SplitStarted: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
         };
         /**
          * Status
@@ -7914,6 +8256,8 @@ export interface components {
             block_id: string | null;
             /** Destination */
             destination: string | null;
+            /** Destination Place Id */
+            destination_place_id: string | null;
             /** Ends At */
             ends_at: string | null;
             /** Event Id */
@@ -7929,6 +8273,8 @@ export interface components {
             mode: components["schemas"]["TravelMode"] | null;
             /** Origin */
             origin: string | null;
+            /** Origin Place Id */
+            origin_place_id: string | null;
             reason: components["schemas"]["ModeReason"] | null;
             /** Starts At */
             starts_at: string | null;
@@ -7973,6 +8319,25 @@ export interface components {
              * @enum {string}
              */
             source: "typed";
+        };
+        /**
+         * UncertainBeside
+         * @description An effect Jess can't tell the end of: when it began, what it was, and where to look.
+         */
+        UncertainBeside: {
+            /** Approved */
+            approved: boolean;
+            /** Facts */
+            facts: components["schemas"]["Fact"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "uncertain";
+            /** Page */
+            page: string | null;
+            /** Started At */
+            started_at: string | null;
         };
         /**
          * Unclear
@@ -8231,6 +8596,28 @@ export interface components {
          * @enum {string}
          */
         WhyAsk: "name" | "another_jess";
+        /** WhyCould */
+        WhyCould: {
+            /** At */
+            at?: string | null;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "message" | "rule" | "approval" | "capture" | "routine" | "itself";
+            /** Chat Id */
+            chat_id?: string | null;
+            /** Does */
+            does?: string | null;
+            /** Recipient */
+            recipient?: string | null;
+            /** Routine */
+            routine?: string | null;
+            /** Rule Id */
+            rule_id?: string | null;
+            /** Space */
+            space?: string | null;
+        };
         /**
          * WhyNot
          * @enum {string}
@@ -8279,6 +8666,32 @@ export interface components {
             strength: components["schemas"]["Strength"] | null;
             /** Windows */
             windows: components["schemas"]["NamedWindow"][];
+        };
+        /** WorkingText */
+        WorkingText: {
+            /**
+             * Judging
+             * @default
+             */
+            judging: string;
+            /** Revision Id */
+            revision_id?: string | null;
+            /**
+             * Together
+             * @default
+             */
+            together: string;
+        };
+        /** WorkingView */
+        WorkingView: {
+            /**
+             * Cap
+             * @default 4000
+             */
+            cap: number;
+            /** Spaces */
+            spaces: components["schemas"]["SpaceWorking"][];
+            yours: components["schemas"]["WorkingText"];
         };
         /** WriteCheck */
         WriteCheck: {
@@ -8582,6 +8995,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["WindowView"];
         };
+        /** Written[WorkingView] */
+        Written_WorkingView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["WorkingView"];
+        };
         /** Written[WritesTest] */
         Written_WritesTest_: {
             /** Change Set Id */
@@ -8842,6 +9263,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_SoulView_"];
+                };
+            };
+            /** @description `body_changed`: saved elsewhere since, with both versions */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_working_api_agreement_working_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingView"];
+                };
+            };
+        };
+    };
+    save_working_api_agreement_working_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWorking"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WorkingView_"];
                 };
             };
             /** @description `body_changed`: saved elsewhere since, with both versions */
@@ -10283,8 +10762,22 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway` */
+            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway`. `no_vision`: the chat's model can't see the pictures */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_large`: a picture over the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `wrong_type`: not a JPEG, PNG, WebP or GIF, or not what it says */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10450,8 +10943,22 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway` */
+            /** @description `might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway`. `no_vision`: the chat's model can't see the pictures */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_large`: a picture over the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `wrong_type`: not a JPEG, PNG, WebP or GIF, or not what it says */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10498,6 +11005,45 @@ export interface operations {
             };
             /** @description `already_read`: a turn read it */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_picture_api_chats__chat_id__pictures__picture_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+                picture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12470,6 +13016,97 @@ export interface operations {
             };
         };
     };
+    split_api_items__item_id__split_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitStarted"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_split_api_items__item_id__split__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitProgress"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     wait_api_items__item_id__wait_post: {
         parameters: {
             query?: never;
@@ -13760,6 +14397,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_place_now_api_places__place_id__now_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceNow"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

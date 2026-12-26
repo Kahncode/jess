@@ -4,6 +4,7 @@
 
 import { AboutYouStep } from "@/routes/setup/about-you-step";
 import { BackupsStep } from "@/routes/setup/backups-step";
+import { BrainDumpStep } from "@/routes/setup/brain-dump-step";
 import { CalendarStep } from "@/routes/setup/calendar-step";
 import { FirstPlanStep } from "@/routes/setup/first-plan-step";
 import { firstPlanQuery } from "@/routes/setup/first-plan/data";
@@ -13,6 +14,7 @@ import { ModelsStep } from "@/routes/setup/models-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
 import { onboardingQuery } from "@/routes/setup/progress";
 import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
+import { TrustStep } from "@/routes/setup/trust-step";
 import { WindowsStep } from "@/routes/setup/windows-step";
 import { connectionsQuery, isConnected } from "@/routes/connect/data";
 import { choicesQuery, isPicked } from "@/routes/models/data";
@@ -98,6 +100,19 @@ export const SETUP_STEPS: SetupStep[] = [
     wide: true,
   },
   {
+    id: "brain-dump",
+    order: 70,
+    title: "Brain dump",
+    // What you say here is a note like any other, so only going on from it says that this is done
+    done: doneWhen(onboardingQuery, (progress) => progress.marks["brain-dump"] === "confirmed"),
+    skip: {},
+    screen: BrainDumpStep,
+    news: {
+      title: "What is on your mind?",
+      line: "Say it or type it, in any order. I sort it and show you what I understood.",
+    },
+  },
+  {
     id: "first-plan",
     order: 80,
     title: "First plan",
@@ -107,6 +122,19 @@ export const SETUP_STEPS: SetupStep[] = [
     news: {
       title: "Shall I plan the rest of your week?",
       line: "You see it before anything goes in your calendar.",
+    },
+  },
+  {
+    id: "trust",
+    order: 100,
+    title: "Trust",
+    // Nothing to choose here: going on says you read it
+    done: doneWhen(onboardingQuery, (progress) => progress.marks.trust === "confirmed"),
+    skip: {},
+    screen: TrustStep,
+    news: {
+      title: "When do I ask you first?",
+      line: "What I do by myself, and what waits for you.",
     },
   },
   {

@@ -17,9 +17,10 @@ from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.views import DecisionView, database_now
 from jess.commands.effects.actions import Doing, Effect, EffectFailedError, TargetState
 from jess.commands.effects.approving import ApproveEffect, ask, asked_of
-from jess.commands.effects.deciding import Wanted, rules_of
+from jess.commands.effects.checker import look
+from jess.commands.effects.deciding import Wanted, rules_of, warnings_of
 from jess.commands.effects.journal import EndEffect, NotWaitingError, StartEffect, read_effect
-from jess.commands.effects.requesting import RequestEffect
+from jess.commands.effects.requesting import Requested, RequestEffect
 from jess.commands.effects.uncertain import ask_what_happened
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.secrets.calling import Sent
@@ -53,8 +54,11 @@ async def act(work: Work, client: SecretsClient, effect: Effect) -> Acted:
     """
     user_id = _user(work)
     target = await effect.read_target(Doing(work, client, user_id, ""))
-    async with work.transaction() as session:
-        asked = (await execute(session, RequestEffect.of(effect, target), actor=Actor.JESS)).value
+    effect = effect.for_target(target)
+    asked = await _request(work, RequestEffect.of(effect, target))
+    if asked.question is not None:
+        opinion = await look(work, client, asked.question)
+        asked = await _request(work, RequestEffect.of(effect, target, opinion))
     if asked.already is not None:
         return Acted(asked.already, effect.title())
     if asked.effect_id is None or asked.claim is None:
@@ -62,6 +66,11 @@ async def act(work: Work, client: SecretsClient, effect: Effect) -> Acted:
     doing = Doing(work, client, user_id, str(asked.effect_id), asked.claim.version)
     state, problem = await _make(effect, doing, asked.effect_id, asked.claim, None)
     return Acted(state, effect.title(), problem)
+
+
+async def _request(work: Work, request: RequestEffect) -> Requested:
+    async with work.transaction() as session:
+        return (await execute(session, request, actor=Actor.JESS)).value
 
 
 async def _make(
@@ -137,7 +146,8 @@ async def make_approved(work: Work, client: SecretsClient, effect_id: UUID) -> N
             await defer_at(session, row.not_before, carry_out, effect_id=str(effect_id))
             return
         asked = await asked_of(session, row.decision_id)
-        grant = _as_grant(await session.get_one(ApprovalGrant, row.grant_id))
+        claim = asked.wanted().claim.model_copy(update={"grant": row.grant_id})
+        grant = _as_grant(await session.get_one(ApprovalGrant, row.grant_id), claim)
     user_id = _user(work)
     try:
         effect = asked.effect.build()
@@ -154,7 +164,6 @@ async def make_approved(work: Work, client: SecretsClient, effect_id: UUID) -> N
             await execute(session, StartEffect(effect_id=effect_id), actor=Actor.JESS)
     except NotWaitingError:
         return  # taken back meanwhile
-    claim = asked.wanted().claim.model_copy(update={"grant": grant.id})
     doing = Doing(work, client, user_id, str(effect_id), grant.version)
     await _make(effect, doing, effect_id, claim, grant)
 
@@ -174,8 +183,10 @@ class AskAgain(Command[DecisionView | None]):
             raise NotWaitingError
         await EndEffect(effect_id=row.id, state="asked_again", problem=_WHY).apply(session)
         asked = await asked_of(session, row.decision_id)
-        wanted = Wanted.by(asked.wanted().asker, asked.effect.build(), self.target)
-        raised = await ask(session, wanted, warning=asked.warning, changed=_changed(asked, self.target))
+        wanted = Wanted.by(asked.wanted().asker, asked.effect.build().for_target(self.target), self.target)
+        # Also of what it reaches only now, as an event that has guests since
+        warnings, changed = await warnings_of(session, wanted), _changed(asked, self.target)
+        raised = await ask(session, wanted, warnings=warnings, doubt=asked.doubt, changed=changed)
         return Done(f"Not done, I ask again: {row.title}", raised.value, space_id=row.space_id)
 
     @classmethod
@@ -208,7 +219,7 @@ def _version(target: TargetState | None) -> str | None:
     return target.version if target else None
 
 
-def _as_grant(row: ApprovalGrant) -> Grant:
+def _as_grant(row: ApprovalGrant, claim: Claim) -> Grant:
     return Grant(
         id=row.id,
         user=row.user_id,
@@ -217,6 +228,7 @@ def _as_grant(row: ApprovalGrant) -> Grant:
         digest=row.digest,
         target=row.target,
         version=row.target_version,
+        event=claim.event,
         expires_at=row.expires_at,
     )
 

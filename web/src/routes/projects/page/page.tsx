@@ -29,6 +29,7 @@ import { PlacePanel } from "./place-panel";
 import { RemindPanel } from "./remind-panel";
 import { RepeatPanel } from "./repeat-panel";
 import { MoveOnePanel, TimesPart } from "./times";
+import { type Split, useSplit } from "./split";
 import { ProgressPart, TasksPart } from "./tasks";
 import { WhenPanel } from "./when-panel";
 
@@ -100,7 +101,14 @@ function Head({ item, mode, onOpen, onBack }: { item: Detail } & Omit<PageProps,
   );
 }
 
-function Actions({ item, more, finish }: { item: Detail; more: More; finish: Finish }) {
+interface OpenedProps {
+  item: Detail;
+  more: More;
+  finish: Finish;
+  split: Split;
+}
+
+function Actions({ item, more, finish, split }: OpenedProps) {
   const open = OPEN.includes(item.status);
   const week = useThisWeek(item);
   let main = null;
@@ -129,13 +137,14 @@ function Actions({ item, more, finish }: { item: Detail; more: More; finish: Fin
         ariaLabel="More"
         className="btn p-square"
         content={<Icon name="more" />}
-        entries={moreEntries(item, more, finish, week)}
+        entries={moreEntries(item, more, finish, week, split)}
       />
     </div>
   );
 }
 
-function Opened({ item, more, finish }: { item: Detail; more: More; finish: Finish }) {
+function Opened({ item, more, finish, split }: OpenedProps) {
+  const failed = more.failed ?? finish.failed ?? split.failed;
   const asking = finish.asking?.id === item.id ? finish.asking : null;
   return (
     <>
@@ -152,7 +161,12 @@ function Opened({ item, more, finish }: { item: Detail; more: More; finish: Fini
       )}
       {more.panel === "labels" && <LabelsPanel item={item} more={more} />}
       {more.panel === "move" && <MovePanel item={item} more={more} />}
-      {(more.failed ?? finish.failed) && <Warning>{more.failed ?? finish.failed}</Warning>}
+      {split.busy && (
+        <p className="small muted" role="status">
+          Splitting it…
+        </p>
+      )}
+      {failed && <Warning>{failed}</Warning>}
     </>
   );
 }
@@ -180,11 +194,12 @@ function Middle(props: { item: Detail; more: More; finish: Finish; onOpen: (id: 
 
 function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<PageProps, "id">) {
   const more = useMore();
+  const split = useSplit();
   const top = (
     <>
       <Head item={item} mode={mode} onOpen={onOpen} onBack={onBack} />
-      <Actions item={item} more={more} finish={finish} />
-      <Opened item={item} more={more} finish={finish} />
+      <Actions item={item} more={more} finish={finish} split={split} />
+      <Opened item={item} more={more} finish={finish} split={split} />
     </>
   );
   const middle = <Middle item={item} more={more} finish={finish} onOpen={onOpen} />;

@@ -26,7 +26,7 @@ jess/
 ├── compose.dev.yaml       PostgreSQL 18 for development
 ├── deploy/                the production Compose file and PostgreSQL's first-start files, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
-├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Release workflow, secret scan rules, Dependabot
+├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Model benchmark workflow (by hand), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, the agents' tools, database, migrations, config, Dockerfile
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings and their service, in the image; never imports `jess`
@@ -34,7 +34,7 @@ jess/
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter and the end-to-end stack's Compose override (`e2e/`)
 ├── dev/postgres/          the database accounts and database, for development and tests
-├── scripts/               Python development scripts and their tests
+├── scripts/               Python development scripts and their tests; `benchmark/` is the model benchmark's parts and cases
 ├── brand/pencil/          the generated pencil images, sources of their masks (scripts/pencil_masks.py); never shipped
 ├── web/                   the web app (React PWA), served by the API in the image
 │   ├── src/components/    the component library; its look is src/styles/components.css, its pencil src/pencil/
@@ -140,6 +140,10 @@ Every command runs from the repository root. The API, the worker and the migrati
 **End to end** (Linux or macOS, Docker; CI runs it each night, not in `ci-ok`)
 
 - `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the image, start a new production stack of its own against a fake Google and a fake OpenRouter, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/frontend.md](docs/guides/frontend.md#end-to-end-journeys).
+
+**Model benchmark** (by hand only; it spends money)
+
+- `uv run scripts/model_benchmark.py --models "vendor/one vendor/two" [--job JOB] [--limit DOLLARS]`: how well models do Jess's own jobs, and what it costs, as a Markdown table. Needs `OPENROUTER_API_KEY`; never run it without being asked. How to run it and add a case: [docs/guides/model-benchmark.md](docs/guides/model-benchmark.md).
 
 **Release** (the owner only, from GitHub: [docs/guides/releasing.md](docs/guides/releasing.md))
 

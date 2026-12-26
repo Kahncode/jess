@@ -10,8 +10,10 @@ model = await calls.model(user_id, Purpose(Role.CLASSIFIER, item_id=item_id, run
 answer = await structured(model, prompt("sort", "Jess"), text, Sorted)
 ```
 
-- **One typed answer** is `structured` (`jess/agents/structured.py`): one that doesn't fit its type, or your own check (`problem`), is asked again once, then it is an `InvalidOutputError`. An agent with tools goes through [the loop](agent-runs.md).
-- **Never build a model another way:** the transport under it (`jess/ai/transport.py`) is what reserves each request in the ledger before it leaves, sends it through `secrets`, and settles it. No model's name is in the code: a job names its `Role`.
+- **One typed answer** is `structured` (`jess/agents/structured.py`): one that doesn't fit its type, or your own check (`problem`), is asked again once, then it is an `InvalidOutputError`. `settings` bounds what it writes, or turns reasoning off. An agent with tools goes through [the loop](agent-runs.md).
+- **A new kind of run** reads [how to work with you](../as-built/agreement.md): add `how_to_work(session, space_id)` (`jess/commands/agreement/texts.py`) to its instructions, read once for the run. `in_background` does it itself.
+- **Never build a model another way:** the transport under it (`jess/ai/transport.py`) is what reserves each request in the ledger before it leaves, sends it through `secrets`, and settles it. No model's name is in the code: a job names its `Role`. Only the [model benchmark](model-benchmark.md), outside Jess, puts a transport of its own under the same model (`model_over`).
+- **Someone else's words** never go in a prompt as they are: they go through the gate or the reader ([Words from outside](agent-runs.md#words-from-outside)).
 - **The purpose** says what the cost is charged to. An item gives its space and its projects; a routine's call names the routine, or its limit doesn't hold it.
 - **A run's calls** go through its `held.client` ([runs](agent-runs.md)), whose lease `secrets` checks before it sends one. A call of a stopped run raises `RunStoppedError` and costs nothing: let it through. Outside a run, give the process's own client.
 - **Background or typed (D99):** a call is a background run's, and refused at a limit (`OverLimitError`), unless it is given a `TypedTurn` (`jess/ai/typed.py`). import-linter lets only the client, `jess/ai/speech.py`, the chat's turn (`jess/chat/turn.py`) and the transcription of your recordings (`jess/commands/captures/transcribing.py`) import that module, and nothing else ever is added.

@@ -16,4 +16,6 @@ if (typeof Element !== "undefined") Element.prototype.scrollIntoView = () => und
 
 afterEach(() => {
   cleanup();
+  // The undo line outlives a reload, not a test
+  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
 });

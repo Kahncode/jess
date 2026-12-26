@@ -49,6 +49,12 @@ YOURS = (
     "trust_rules",
     "approval_grants",
     "declines",
+    "proposal_answers",
+    # How to work with you, and the soul file
+    "agreement_docs",
+    "agreement_revisions",
+    # What runs by itself, and when
+    "routines",
 )
 ALL_TOOLS = frozenset().union(*(each.commands for each in TOOLS.values()))
 

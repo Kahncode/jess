@@ -5,6 +5,7 @@
 
 /** The mockup's defaults (setup-keys.js); Settings, Keys and formats, changes them. */
 export const DEFAULT_KEYS = {
+  add: "q",
   next: "j",
   previous: "k",
   undo: "z",
@@ -55,10 +56,11 @@ export function keyOf(event: Pick<KeyboardEvent, "key" | "code">): string | null
   return event.key === " " ? null : event.key;
 }
 
-/** Whether a press goes to a field: then it is typing, never a shortcut. */
+/** Whether a press goes to a field: then it is typing, never a shortcut. A tick takes the space bar alone. */
 export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
+  if (target.matches("input[type='checkbox']")) return false;
   return target.closest("input, textarea, select, [contenteditable='true']") !== null;
 }
 

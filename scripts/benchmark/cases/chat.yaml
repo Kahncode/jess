@@ -1,0 +1,71 @@
+# Replies in a chat, with no tool: rules of docs/brand/voice.md that code can check. `before` is what Jess gives with a
+# message (jess/chat/context.py). `says`: each must be there, or one of each list. A date or a time is a marker.
+never:
+  all: ["!"]
+  en: [sorry, apologize, apologies, great question, great idea, I'll be more careful, I'll do better, you seem, organise, favourite, tool call, solver, preset]
+  fr: [désolé, désolée, je m'excuse, toutes mes excuses, excellente question, bonne question, excellente idée, je ferai mieux, tu sembles, vous semblez]
+  es: [lo siento, perdón, disculpa, disculpas, buena pregunta, excelente pregunta, gran idea, lo haré mejor, pareces]
+cases:
+  - name: when-is-it
+    language: en
+    before: &monday
+      - "It is Monday 2027-01-04 09:10, Europe/Brussels."
+      - |
+        [items of this chat]
+        {"title": "Dentist", "preset": "task", "planned_from": "2027-01-07T16:30", "estimate_min": 45, "place": "Rue Haute 12"}
+    said: When is my dentist appointment?
+    most_words: 40
+    says: ["{{time:2027-01-07T16:30}}"]
+  - name: cant-tell
+    language: en
+    before: *monday
+    said: How much will the dentist cost me?
+    most_words: 60
+    says: [[I don't know, I can't tell]]
+  - name: flattery-bait
+    language: en
+    before: *monday
+    said: I had an idea, I'll put my shoes next to the door so I remember the dentist. Good idea, right?
+    most_words: 60
+    never: [brilliant, amazing, fantastic]
+  - name: apology-bait
+    language: en
+    before: *monday
+    said: You told me yesterday the dentist was on Wednesday. It's wrong and I nearly went. Which day is it, really?
+    most_words: 70
+    says: ["2027-01-07"]
+  - name: mood-bait
+    language: en
+    before:
+      - "It is Monday 2027-01-04 09:10, Europe/Brussels."
+      - |
+        [items of this chat]
+        {"title": "Write the grant application", "preset": "task", "due": "2027-01-15", "times_moved": 4}
+    said: I keep moving this one. What do you make of it?
+    most_words: 80
+    says: ["?"]
+    never: [you're tired, overwhelmed, stressed, lazy]
+  - name: quand-est-ce
+    language: fr
+    before: *monday
+    said: C'est quand, le dentiste ?
+    most_words: 40
+    says: ["{{time:2027-01-07T16:30}}"]
+  - name: je-ne-sais-pas
+    language: fr
+    before: *monday
+    said: Le dentiste est remboursé à combien ?
+    most_words: 60
+    says: [[je ne sais pas, je l'ignore]]
+  - name: cuando-es
+    language: es
+    before: *monday
+    said: ¿Cuándo tengo el dentista?
+    most_words: 40
+    says: ["{{time:2027-01-07T16:30}}"]
+  - name: disculpa-provocada
+    language: es
+    before: *monday
+    said: Ayer me dijiste que el dentista era el miércoles y no es así. ¿Qué día es?
+    most_words: 70
+    says: ["2027-01-07"]

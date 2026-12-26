@@ -9,6 +9,7 @@ import { api, ApiError, type Schemas } from "@/api/client";
 import { LinkButton } from "@/components/button";
 import { Warning } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
+import { PlaceName } from "@/routes/projects/place-name";
 import { length } from "@/routes/projects/words";
 import { useFormat } from "@/shell/format";
 import { settingsQuery } from "@/shell/queries";
@@ -133,8 +134,10 @@ export function TripPane({
   const { trip } = entry;
   const { data: settings } = useQuery(settingsQuery);
   const home = settings?.home_place?.toLowerCase();
-  const place = (address: string | null) =>
-    !address || address.toLowerCase() === home ? "Home" : address;
+  const place = (address: string | null, googleId: string | null) => {
+    if (!address || (!googleId && address.toLowerCase() === home)) return "Home";
+    return <PlaceName googleId={googleId} words={address} />;
+  };
   const what = forOf(trip, entries);
   const name = what && nameOf(what);
   // Once under way there is nothing to change
@@ -147,8 +150,8 @@ export function TripPane({
       <Facts
         facts={[
           ["For", name],
-          ["From", place(trip.origin)],
-          ["To", place(trip.destination)],
+          ["From", place(trip.origin, trip.origin_place_id)],
+          ["To", place(trip.destination, trip.destination_place_id)],
         ]}
       />
       <p className="small muted">

@@ -14,6 +14,7 @@ from jess.commands.captures.reading import Reading
 from jess.commands.captures.views import CaptureState, CaptureView, Outcome, read_capture
 from jess.commands.changes import read_changes
 from jess.commands.decisions.views import DecisionState, DecisionView, card_view, database_now
+from jess.commands.items.common import OriginKind
 from jess.commands.items.lists import ItemSummary, listed, summaries
 from jess.commands.layer import Actor, CommandError
 from jess.commands.secrets.client import SecretsClient
@@ -100,17 +101,17 @@ async def undo_sorting(session: AsyncSession, client: SecretsClient, capture_id:
 
 
 async def _follows(session: AsyncSession, change_set_id: UUID) -> list[UUID]:
-    """The change sets that only gave a time to what it added, or left its cards for later, the newest first."""
+    """The change sets that only gave a time to what it added, split it, or left its cards for later, the newest first."""
     changes = (await read_changes(session, [change_set_id])).get(change_set_id, [])
     added = {
         name: {each.row_id for each in changes if each.table_name == name and each.kind == "added"} for name in _OF
     }
-    there = set(
-        (await session.execute(select(PlannedBlock.id).where(PlannedBlock.item_id.in_(added["items"])))).scalars()
-    )
+    steps = await _steps_of(session, added["items"])
+    planned = select(PlannedBlock.id).where(PlannedBlock.item_id.in_(added["items"] | steps))
+    there = set((await session.execute(planned)).scalars())
     undoing = aliased(ChangeSet)
     query = select(ChangeSet.id).where(
-        ChangeSet.command.in_(("plan.write", "decisions.dismiss")), ChangeSet.id > change_set_id
+        ChangeSet.command.in_(("plan.write", "decisions.dismiss", "items.split")), ChangeSet.id > change_set_id
     )
     query = query.where(ChangeSet.undoes.is_(None), ~exists().where(undoing.undoes == ChangeSet.id))
     later = list((await session.execute(query.order_by(ChangeSet.id.desc()))).scalars())
@@ -120,4 +121,11 @@ async def _follows(session: AsyncSession, change_set_id: UUID) -> list[UUID]:
         rows = {each.row_id for each in wrote.get(key, []) if each.table_name == table}
         return bool(rows) and rows <= ours
 
-    return [each for each in later if only(each, "blocks", there) or only(each, "decisions", added["decisions"])]
+    ours = (("blocks", there), ("decisions", added["decisions"]), ("items", steps))
+    return [each for each in later if any(only(each, table, rows) for table, rows in ours)]
+
+
+async def _steps_of(session: AsyncSession, items: set[UUID]) -> set[UUID]:
+    """Those Jess split what it added into by itself."""
+    query = select(Item.id).where(Item.parent_id.in_(items), Item.origin_kind == OriginKind.JESS_BREAKDOWN)
+    return set((await session.execute(query)).scalars())

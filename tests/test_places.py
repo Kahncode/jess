@@ -162,17 +162,17 @@ async def test_with_a_key_places_are_suggested_and_picked_in_one_session(
     }
     maps.sessions.clear()
     await _found(jess, "garage example", lookup)
-    chosen = {name: first[name] for name in ("ref", "name", "address")}
-    done = await _set(jess, item, source="google", lookup=str(lookup), **chosen)
+    done = await _set(jess, item, source="google", ref=first["ref"], typed="garage ex", lookup=str(lookup))
     # Home was located once, in a session of its own
     assert maps.sessions == [str(lookup)] * 2
-    assert maps.requests[-1].url.params["fields"] == "formattedAddress,location"
+    assert maps.requests[-1].url.params["fields"] == "displayName,formattedAddress"
 
     place = await _place(jess, item)
     assert place is not None
-    assert (place["address"], place["untrusted"]) == ("Rue Haute 12, 1000 Exampleton", True)
-    (row,) = await _rows(database, user_id, "SELECT latitude, longitude, source_ref FROM places")
-    assert row == {"latitude": 50.85, "longitude": 4.35, "source_ref": "garage-1"}
+    # Your words, which are what is stored
+    assert (place["name"], place["address"], place["untrusted"]) == (None, "garage ex", False)
+    (row,) = await _rows(database, user_id, "SELECT name, address, source_ref FROM places")
+    assert row == {"name": None, "address": "garage ex", "source_ref": "garage-1"}
     assert (await _undo(jess, done)).status_code == 200
     assert (await _place(jess, item), await _rows(database, user_id, "SELECT id FROM places")) == (None, [])
 
@@ -186,13 +186,11 @@ async def test_a_lookup_that_fails_says_so_and_stops_no_choice(jess: ConnectedJe
     maps.unreachable = True
     assert (await _found(jess, "garage"))["state"] == "no_answer"
 
-    # Suggested just before: what the suggestion said is kept
-    await _set(
-        jess, item, source="google", ref="garage-1", name="Garage", address="Rue Haute 12", lookup=str(uuid.uuid4())
-    )
+    # Suggested just before
+    await _set(jess, item, source="google", ref="garage-1", typed="garage", lookup=str(uuid.uuid4()))
     place = await _place(jess, item)
     assert place is not None
-    assert (place["name"], place["address"]) == ("Garage", "Rue Haute 12")
+    assert place["address"] == "garage"
 
 
 async def test_of_your_contacts_only_the_one_you_pick_is_kept(

@@ -55,8 +55,8 @@ class Stretch(NamedTuple):
     start: int
     end: int
     units: tuple[int, ...]
-    # A single block, and nothing else
-    alone: bool
+    # The parts of a task that touch are one
+    blocks: int
 
 
 def pauses_of(week: Week, loads: list[Load]) -> tuple[Pause, ...]:
@@ -91,27 +91,30 @@ def pauses_of(week: Week, loads: list[Load]) -> tuple[Pause, ...]:
 
 def stretches(pause: Pause, works: Sequence[Work]) -> Iterator[Stretch]:
     """The works, in order, as stretches with no real break in them."""
-    start = end = worked = count = 0
+    start = end = worked = blocks = 0
     units: list[int] = []
+    before: Work | None = None
     for work in works:
-        if count and work.start - end >= pause.break_after(worked):
-            yield Stretch(start, end, tuple(units), count == 1)
-            count, units = 0, []
-        if not count:
+        if blocks and work.start - end >= pause.break_after(worked):
+            yield Stretch(start, end, tuple(units), blocks)
+            blocks, units = 0, []
+        if not blocks:
             start = end = work.start
             worked = 0
         worked += max(0, work.end - max(end, work.start))
         end = max(end, work.end)
-        count += 1
+        goes_on = before is not None and work.unit is not None and before[1:] == (work.start, work.unit)
+        blocks += not goes_on
+        before = work
         if work.unit is not None:
             units.append(work.unit)
-    if count:
-        yield Stretch(start, end, tuple(units), count == 1)
+    if blocks:
+        yield Stretch(start, end, tuple(units), blocks)
 
 
 def too_long(pause: Pause, works: Sequence[Work]) -> Iterator[Stretch]:
     """The stretches that break the rule."""
     for stretch in stretches(pause, works):
-        whole = pause.long_blocks and stretch.alone
+        whole = pause.long_blocks and stretch.blocks == 1
         if stretch.end - stretch.start > pause.longest and not whole and not pause.units.isdisjoint(stretch.units):
             yield stretch

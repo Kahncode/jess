@@ -16,22 +16,39 @@ const always = () => true;
 /** A card to answer here; gone once it is, and back with the reason when the answer is refused. */
 export function ChatCard({ card, back, foot }: { card: Card; back: string; foot?: ReactNode }) {
   const answerCard = useAnswerCard(back);
-  const { queued, refused } = useAnswers();
+  const { queued, refused, forget } = useAnswers();
   const [answered, setAnswered] = useState(false);
   const refusal = refused[card.id];
   const waits = queued.some(({ decisionId }) => decisionId === card.id);
   if ((answered || waits) && !refusal) return null;
+  // A refusal says what the card is now, which this chat may not have read yet
+  const now = refusal?.card && refusal.card.version > card.version ? refusal.card : card;
+  if (now.state !== "open" && !refusal) return null;
+  if (now.state !== "open" && refusal)
+    return (
+      <div className="grid gap-2">
+        <Refused
+          because={refusal.because}
+          onClose={() => {
+            forget(card.id);
+          }}
+        />
+        <section className="card">
+          <h3>{now.payload.title}</h3>
+        </section>
+      </div>
+    );
   return (
     <KeysContext value={NO_KEYS}>
       <div className="grid gap-2">
         {refusal && <Refused because={refusal.because} />}
         <InboxCard
-          key={card.version}
-          card={card}
+          key={now.version}
+          card={now}
           soon={false}
           armed={always}
           onAnswer={(value, label) => {
-            answerCard(card, value, label, () => {
+            answerCard(now, value, label, () => {
               setAnswered(false);
             });
           }}
