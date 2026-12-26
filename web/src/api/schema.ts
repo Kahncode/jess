@@ -666,6 +666,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brain/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Pages
+         * @description The pages that answer it, the best first, each with a passage, and which way found them.
+         */
+        get: operations["search_pages_api_brain_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calendar/ahead": {
         parameters: {
             query?: never;
@@ -2085,6 +2105,26 @@ export interface paths {
          * @description The models to pick from, by name, with their prices. Empty until the key was tested.
          */
         get: operations["get_models_api_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/embeddings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Embedding Models
+         * @description The models that find pages of the brain by their meaning and keep nothing of it, the cheapest first.
+         */
+        get: operations["get_embedding_models_api_models_embeddings_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5552,6 +5592,18 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * EmbeddingModelView
+         * @description A model that finds by meaning, with its price in dollars for a million tokens read.
+         */
+        EmbeddingModelView: {
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Read Per Million */
+            read_per_million: number;
+        };
         /** EndReason */
         EndReason: {
             /** Code */
@@ -5865,6 +5917,18 @@ export interface components {
             name: string;
             /** Start */
             start: number;
+        };
+        /** FoundPage */
+        FoundPage: {
+            kind: components["schemas"]["PageKind"];
+            /** Name */
+            name: string;
+            /** Passage */
+            passage: string;
+            /** Path */
+            path: string;
+            /** Score */
+            score: number;
         };
         /** FreeRange */
         FreeRange: {
@@ -8364,7 +8428,7 @@ export interface components {
          * Role
          * @enum {string}
          */
-        "Role-Input": "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text";
+        "Role-Input": "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text" | "embeddings";
         /** RoleModel */
         RoleModel: {
             /** Model */
@@ -8372,7 +8436,7 @@ export interface components {
         };
         /** RoleView */
         RoleView: {
-            follows: components["schemas"]["Slot"];
+            follows: components["schemas"]["Slot"] | null;
             /** Own */
             own: string | null;
             role: components["schemas"]["jess__commands__models__roles__Role"];
@@ -8524,6 +8588,18 @@ export interface components {
             /** Space Id */
             space_id?: string | null;
         };
+        /** SearchView */
+        SearchView: {
+            /** Results */
+            results: components["schemas"]["FoundPage"][];
+            way: components["schemas"]["SearchWay"];
+        };
+        /**
+         * SearchWay
+         * @description How the pages were found.
+         * @enum {string}
+         */
+        SearchWay: "meaning" | "words" | "files";
         /**
          * SecretDetails
          * @description Everything the inventory holds of a secret but its value and its dates (tech §6.1).
@@ -10048,7 +10124,7 @@ export interface components {
          * Role
          * @enum {string}
          */
-        jess__commands__models__roles__Role: "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text";
+        jess__commands__models__roles__Role: "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text" | "embeddings";
         /**
          * Kind
          * @enum {string}
@@ -11579,6 +11655,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_pages_api_brain_search_get: {
+        parameters: {
+            query: {
+                /** @description Words, or a question */
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchView"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -15341,6 +15450,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelView"][];
+                };
+            };
+        };
+    };
+    get_embedding_models_api_models_embeddings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbeddingModelView"][];
                 };
             };
         };

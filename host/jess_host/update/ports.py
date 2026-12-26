@@ -97,7 +97,11 @@ class Instance(Protocol):
         ...
 
     def stage(self, target: Release) -> None:
-        """Copy the Compose file out of the verified image, and install its host tools in their own folder."""
+        """
+        Copy the Compose file out of the verified image, and install its host tools in their own folder.
+
+        The brain's image, which that file names by digest, is verified and pulled too.
+        """
         ...
 
     def disk(self) -> Disk: ...
@@ -191,6 +195,10 @@ class Instance(Protocol):
 
     # Cleanup
     def images(self, repository: str) -> list[LocalImage]: ...
+
+    def unused_brain_images(self, kept: list[Release]) -> list[str]:
+        """The references of the brain's images that none of these releases names."""
+        ...
 
     def remove_image(self, reference: str) -> None: ...
 

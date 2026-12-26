@@ -3,6 +3,12 @@
 from dataclasses import dataclass, field
 
 REPOSITORY = "ghcr.io/kahncode/jess"
+# The self-check of a server as it should be
+PASSING = {"shared-folders:data": "pass", "listeners": "pass"}
+
+
+def key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
 
 
 @dataclass
@@ -14,6 +20,7 @@ class Image:
     breaks_previous: bool = False  # its migration leaves a database the previous image can't start on
     doctor_failures: tuple[str, ...] = ()
     layout: dict[str, int] = field(default_factory=lambda: {"data": 0o2770})  # the folders it needs, with their modes
+    brain: str | None = None  # the brain's image its Compose file names
     build: int = 0  # another build of the same version: the tag now points to another image
 
     @property

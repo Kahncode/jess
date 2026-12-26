@@ -4,8 +4,8 @@ The credentials of your accounts and your models stay in the vault (tech §1.5, 
 None is outside `secrets`: not in an environment, a setting, a file mounted in a container, or a recent log. They are
 known by the form their service gives them, so one is found under any name. The message says where, never what.
 
-In the files, only text is searched. Not in `vault/`, whose values are encrypted, nor in `db/` and `backups/`, which are
-PostgreSQL's own and compressed.
+In the files, only text is searched. Not in `vault/`, whose values are encrypted, nor in `db/`, `index/` and `backups/`,
+which are databases' own and compressed: what `index/` holds is in `data/` too.
 """
 
 import re
@@ -16,7 +16,7 @@ from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Context
 
 _CONFIG = ("config", "config/secrets")
-_NOT_SEARCHED = ("vault", "db", "backups")
+_NOT_SEARCHED = ("vault", "db", "index", "backups")
 
 
 @dataclass(frozen=True)

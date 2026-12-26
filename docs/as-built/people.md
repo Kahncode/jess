@@ -1,6 +1,6 @@
 # People and companies
 
-Who is around you, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140; migration 0061). Part of the [backend](backend.md); in the API only: there is no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/api/people.py`.
+Who is around you, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140; migration 0062). Part of the [backend](backend.md); in the API only: there is no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/api/people.py`.
 
 ## One for each page
 
@@ -11,7 +11,7 @@ Who is around you, where and when they can be reached ([features §16c](../spec/
 - **Deleting** a person's page deletes their addresses, their hours and who items are with; a company's leaves its people with no company. Undo brings it all back.
 - **The same name** is allowed, in two folders: they are two people, told apart by their id everywhere.
 
-A page from before migration 0061 gets its row when it next changes, by a command or by hand.
+A page from before migration 0062 gets its row when it next changes, by a command or by hand.
 
 ## Known or claimed
 

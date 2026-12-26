@@ -4,11 +4,12 @@ name: Release
 #
 # 1. plan: on main only, for a commit whose CI passed, computes the version and the notes (scripts/release.py) and
 #    shows them in the run's summary.
-# 2. publish: waits for the owner's approval in the `release` environment, then builds the image for amd64 and arm64,
-#    pushes it to GHCR, signs it keylessly with this workflow's identity, and last creates the version tag and the
-#    GitHub release, so a release always has its signed image.
+# 2. publish: waits for the owner's approval in the `release` environment, then builds two images for amd64 and arm64:
+#    the brain's, then Jess's, whose Compose file names the brain's by digest. It pushes each to GHCR, signs it
+#    keylessly with this workflow's identity, and last creates the version tag and the GitHub release, so a release
+#    always has its signed images.
 #
-# The image's signature names this file on refs/heads/main: the host tools accept no other (jess_host.image_signature).
+# The images' signatures name this file on refs/heads/main: the host tools accept no other (jess_host.image_signature).
 # The tag is created with the workflow's own GITHUB_TOKEN, after the approval: servers never trust a tag, only the
 # signed image (D60).
 
@@ -35,6 +36,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/kahncode/jess
+  BRAIN_IMAGE: ghcr.io/kahncode/jess-brain
 
 jobs:
   plan:
@@ -107,7 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the version tag and the GitHub release
-      packages: write # push the image to GHCR
+      packages: write # push the images to GHCR
       id-token: write # the workflow's identity, for the keyless signature
     env:
       SHA: ${{ needs.plan.outputs.sha }}
@@ -149,12 +151,14 @@ jobs:
         name: Image tags
         run: |
           {
-            echo "list<<EOF"
-            echo "$IMAGE:$VERSION"
-            echo "$IMAGE:$SHA"
-            # A pre-release never moves latest
-            if [ "$PRERELEASE" = false ]; then echo "$IMAGE:latest"; fi
-            echo "EOF"
+            for image in "$IMAGE" "$BRAIN_IMAGE"; do
+              echo "${image##*/}<<EOF"
+              echo "$image:$VERSION"
+              echo "$image:$SHA"
+              # A pre-release never moves latest
+              if [ "$PRERELEASE" = false ]; then echo "$image:latest"; fi
+              echo "EOF"
+            done
           } >> "$GITHUB_OUTPUT"
       # The notes go inside the image too, where the updater reads them from the verified digest (jess/Dockerfile)
       - name: Notes for the image
@@ -164,6 +168,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release-notes"
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes/notes.md"
       # No cache: a release is built from its sources alone
+      # Before Jess's image, whose Compose file names it by digest: a server that verified the one knows the other
+      - id: brain
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_brain/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          no-cache: true
+          pull: true
+          tags: ${{ steps.tags.outputs.jess-brain }}
+          build-args: |
+            VERSION=${{ needs.plan.outputs.version }}
+            COMMIT=${{ needs.plan.outputs.sha }}
       - id: build
         uses: docker/build-push-action@v7
         with:
@@ -173,38 +191,45 @@ jobs:
           push: true
           no-cache: true
           pull: true
-          tags: ${{ steps.tags.outputs.list }}
+          tags: ${{ steps.tags.outputs.jess }}
           build-contexts: release-notes=${{ runner.temp }}/release-notes
           build-args: |
             VERSION=${{ needs.plan.outputs.version }}
             COMMIT=${{ needs.plan.outputs.sha }}
+            BRAIN_IMAGE=${{ env.BRAIN_IMAGE }}@${{ steps.brain.outputs.digest }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.7
-      - name: Sign the image, keylessly
+      - name: Sign both images, keylessly
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
+          BRAIN_DIGEST: ${{ steps.brain.outputs.digest }}
         run: |
+          # The brain's first: Jess's, which names it, is installed only once signed.
           # The index and each platform's image, by digest: tags can move, digests can't
-          cosign sign --yes --recursive "$IMAGE@$DIGEST"
-          cosign verify "$IMAGE@$DIGEST" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yaml@refs/heads/main" \
-            --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
-            --certificate-github-workflow-ref refs/heads/main \
-            --certificate-github-workflow-trigger workflow_dispatch > /dev/null
+          for image in "$BRAIN_IMAGE@$BRAIN_DIGEST" "$IMAGE@$DIGEST"; do
+            cosign sign --yes --recursive "$image"
+            cosign verify "$image" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yaml@refs/heads/main" \
+              --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
+              --certificate-github-workflow-ref refs/heads/main \
+              --certificate-github-workflow-trigger workflow_dispatch > /dev/null
+          done
       - name: Tag and release
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ needs.plan.outputs.notes }}
           DIGEST: ${{ steps.build.outputs.digest }}
+          BRAIN_DIGEST: ${{ steps.brain.outputs.digest }}
         run: |
           {
             printf '%s\n' "$NOTES"
             echo "## Image"
             echo
             echo "\`$IMAGE@$DIGEST\` for amd64 and arm64, also tagged \`$VERSION\` and \`$SHA\`."
-            echo "Signed by this repository's release workflow: the host tools install only that signature."
+            echo "The brain container's, which it names: \`$BRAIN_IMAGE@$BRAIN_DIGEST\`, with the same tags."
+            echo "Both are signed by this repository's release workflow: the host tools install only that signature."
           } > "$RUNNER_TEMP/notes.md"
           args=(--repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md")
           if [ "$PRERELEASE" = true ]; then args+=(--prerelease --latest=false); fi

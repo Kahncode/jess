@@ -12,6 +12,7 @@ from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.backups.first import try_first
+from jess.commands.models.embeddings import EmbeddingModelView, list_embedding_models
 from jess.commands.models.key import check_credit, open_key_field, try_key
 from jess.commands.models.prices import ROUTINE, ModelView, list_models, read_prices
 from jess.commands.models.roles import ChoicesView, PickModels, Role, SetRoleModel, read_choices
@@ -38,7 +39,7 @@ _UNLISTED: dict[int | str, dict[str, Any]] = {
 
 
 class RoleModel(BaseModel):
-    # None: the main or the cheap one again, as the role follows
+    # None: the one the role follows again; for the brain's search, no model
     model: str | None
 
 
@@ -56,6 +57,12 @@ async def get_models(session: Session) -> list[ModelView]:
 async def get_speech_models(session: Session) -> list[SpeechModelView]:
     """The models that turn a recording into text and keep nothing of it, the cheapest first."""
     return await list_speech_models(session)
+
+
+@router.get("/embeddings")
+async def get_embedding_models(session: Session) -> list[EmbeddingModelView]:
+    """The models that find pages of the brain by their meaning and keep nothing of it, the cheapest first."""
+    return await list_embedding_models(session)
 
 
 @router.post("/key/fields", responses=_VAULT)

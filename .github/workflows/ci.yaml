@@ -200,7 +200,8 @@ jobs:
     # The production Compose file (deploy/compose.yaml) on the image built here: a failed migration keeps the API and
     # the worker stopped; then the stack starts healthy, serves the web app, owns its files as configured, keeps
     # PostgreSQL to `jess` and the passwords out of every environment, restores its database to a moment seconds before a
-    # change, and passes the security self-check
+    # change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
+    # reaches Jess alone, and makes its index again
     runs-on: ubuntu-latest
     env:
       JESS_ROOT: ${{ github.workspace }}/.tmp/jess
@@ -224,6 +225,14 @@ jobs:
             COMMIT=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_brain/Dockerfile
+          tags: jess-brain:local
+          load: true
+          cache-from: type=gha,scope=brain
+          cache-to: type=gha,scope=brain,mode=max,ignore-error=true
       - name: The image holds no fake Google, nor any other file of the tests
         run: |
           found=$(docker run --rm --network none --entrypoint find jess:ci /app -not -path '/app/.venv/*' \
@@ -361,8 +370,89 @@ jobs:
             if probe "$network" "$address"; then echo "PostgreSQL is reachable from $network" >&2; exit 1; fi
             echo "Not reachable from $network, as expected"
           done
+      - name: A page of the brain is found by its words within 10 seconds, then changed, then deleted
+        run: |
+          mkdir -p "$JESS_ROOT/data/brain/notes"
+          page="$JESS_ROOT/data/brain/notes/ci-lighthouse.md"
+          commit() {
+            git -C "$JESS_ROOT/data" add --all brain
+            git -C "$JESS_ROOT/data" -c user.name=CI -c user.email=ci@example.com commit --quiet --message "$1"
+          }
+          # Jess makes the repository with its first page: here, the job does
+          [ -e "$JESS_ROOT/data/.git" ] || git -C "$JESS_ROOT/data" init --quiet --initial-branch main
+          # `found` or `gone`: whether the brain container, and not the search of the files, answers the page for the words
+          search() {
+            local answer
+            answer=$($COMPOSE exec -T api python -m jess brain-search "$1") || return 1
+            echo "$answer" >&2
+            jq -r 'if .way == "files" then "files" elif any(.results[]; .path | endswith("ci-lighthouse.md")) then "found" else "gone" end' <<<"$answer"
+          }
+          within() {
+            local end=$((SECONDS + $1))
+            until [ "$(search "$2")" = "$3" ]; do
+              [ "$SECONDS" -lt "$end" ] || { echo "\"$2\": not $3 within $1 seconds" >&2; return 1; }
+              sleep 0.5
+            done
+          }
+          printf '# Lighthouse\n\nThe keeper stores marmalade in the lantern room.\n' > "$page"
+          commit "Add a page"
+          # The first answer waits for the container's first index
+          within 90 marmalade found
+          printf '# Lighthouse\n\nThe keeper stores periwinkles in the lantern room.\n' > "$page"
+          commit "Change it"
+          within 10 periwinkles found
+          within 10 marmalade gone
+          rm "$page"
+          commit "Delete it"
+          within 10 periwinkles gone
+          printf '# Lighthouse\n\nThe keeper polishes astrolabes.\n' > "$page"
+          commit "Add it back"
+          within 10 astrolabes found
+          # Its folder deleted, the start alone makes the index again from the pages, also in a new container
+          $COMPOSE rm --stop --force brain
+          rm -rf "$JESS_ROOT/index"
+          $COMPOSE up --detach --wait brain
+          [ "$(stat --format '%u:%g %a' "$JESS_ROOT/index")" = "$(id -u):$(id -g) 700" ]
+          within 90 astrolabes found
+      - name: The brain container can't write a page, holds one secret, and reaches Jess alone
+        run: |
+          if $COMPOSE exec -T brain touch /srv/jess/data/brain/written; then echo "data/ is writable" >&2; exit 1; fi
+          [ "$($COMPOSE exec -T brain ls /run/secrets)" = brain_token ]
+          address() { docker inspect --format '{{range .NetworkSettings.Networks}}{{println .IPAddress}}{{end}}' "$($COMPOSE ps --quiet "$1")" | grep .; }
+          gateways() { docker network inspect --format '{{range .IPAM.Config}}{{println .Gateway}}{{end}}' bridge jess_brain jess_app | grep .; }
+          # The runner's own SSH server and Jess's published ports: what the host listens on, by each of its addresses
+          targets=(postgres:5432 secrets:8082 github.com:443 1.1.1.1:443 8.8.8.8:53)
+          for ip in $(address postgres); do targets+=("$ip:5432"); done
+          for ip in $(address secrets); do targets+=("$ip:8082"); done
+          for ip in $(gateways) $(hostname -I | tr ' ' '\n' | grep -v :); do targets+=("$ip:22" "$ip:8080"); done
+          $COMPOSE exec -T brain python - "${targets[@]}" <<'EOF'
+          import socket, sys
+
+          def reached(target):
+              host, _, port = target.rpartition(":")
+              try:
+                  socket.create_connection((host, int(port)), timeout=3).close()
+              except ConnectionRefusedError:
+                  return True  # something is there to refuse
+              except OSError:
+                  return False
+              return True
+
+          assert reached("embeddings:8083"), "Jess isn't reachable: the probe proves nothing"
+          open_ones = [target for target in sys.argv[1:] if reached(target)]
+          assert not open_ones, f"reachable from the brain container: {open_ones}"
+          EOF
       - name: The security self-check passes
         run: uv run jess doctor --security --root "$JESS_ROOT"
+      - name: The security self-check fails with the brain container on another network
+        run: |
+          brain=$($COMPOSE ps --quiet brain)
+          docker network connect jess_app "$brain"
+          if uv run jess doctor --security --root "$JESS_ROOT" --json > "$RUNNER_TEMP/doctor.json"; then
+            echo "The self-check passed with the brain container on another network" >&2; exit 1
+          fi
+          jq -e '.results[] | select(.id == "brain" and .status == "failure")' "$RUNNER_TEMP/doctor.json"
+          docker network disconnect jess_app "$brain"
       - name: The security self-check fails on a Google token or a model's key where the app can read it
         run: |
           # Invented, and written in two parts, so that no secret scan takes them for real ones
@@ -436,6 +526,14 @@ jobs:
             COMMIT=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_brain/Dockerfile
+          tags: jess-brain:local
+          load: true
+          cache-from: type=gha,scope=brain
+          cache-to: type=gha,scope=brain,mode=max,ignore-error=true
       - name: Publish the image to an unrelated container, a registry, as a release would be
         run: |
           # Compose waits on the registry's healthcheck, so the push runs once it answers
@@ -509,17 +607,19 @@ jobs:
             "$JESS_ROOT/config/secrets/db_owner_password 0:0 444"
             "$JESS_ROOT/config/secrets/updater_token $jess 400"
             "$JESS_ROOT/config/secrets/secrets_token $jess 400"
+            "$JESS_ROOT/config/secrets/brain_token $jess 400"
             "$JESS_ROOT/config/vault-key $jess 700"
             "$JESS_ROOT/config/vault-key/master.key $jess 400"
             "$JESS_ROOT/data $jess 2770"
             "$JESS_ROOT/db 999:999 700"
+            "$JESS_ROOT/index $jess 700"
             "$JESS_ROOT/vault $jess 700"
             "$JESS_ROOT/workspaces $jess 2770"
           )
           diff <(printf '%s\n' "${expected[@]}") \
             <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,backups/db,backups/vault,backups/data,config,config/secrets} \
-            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token} \
-            "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,vault,workspaces})
+            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token} \
+            "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,index,vault,workspaces})
           # The user who ran sudo joined the group
           grep -qw jess <<<"$(id -nG "$USER")"
           sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
@@ -593,7 +693,7 @@ jobs:
         run: |
           snapshot() {
             # Root's folders: the runner can't list them, so the files are named
-            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token} \
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token} \
               "$JESS_ROOT"/config/{.env,compose.yaml,vault-key/master.key}
             docker ps --all --no-trunc --format '{{.ID}} {{.Names}} {{.CreatedAt}} {{.State}}' | sort
           }
@@ -701,6 +801,15 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
       - uses: docker/setup-buildx-action@v4
+      # The Compose file of a build from the sources names it by this local tag, so the updater has nothing to fetch
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_brain/Dockerfile
+          tags: jess-brain:local
+          load: true
+          cache-from: type=gha,scope=brain
+          cache-to: type=gha,scope=brain,mode=max,ignore-error=true
       - name: A local registry, an unrelated container, and the fakes of Tailscale and cosign
         run: |
           docker compose --project-name unrelated -f - up --detach --wait --wait-timeout 60 <<'EOF'
@@ -742,7 +851,7 @@ jobs:
         run: |
           secrets() {
             # Root's folder: the runner can't list it, so the files are named
-            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token} \
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token} \
               "$JESS_ROOT/config/vault-key/master.key"
           }
           secrets > "$RUNNER_TEMP/secrets"
@@ -804,7 +913,7 @@ jobs:
           sudo journalctl -t jess-update --no-pager | tee "$RUNNER_TEMP/journal.log" > /dev/null
           grep -qF "Rolled back to 0.2.0" "$RUNNER_TEMP/journal.log"
           grep -qF "Updated from 0.2.0 to 0.5.0" "$RUNNER_TEMP/journal.log"
-          for name in db_owner_password db_app_password updater_token secrets_token ci_first; do
+          for name in db_owner_password db_app_password updater_token secrets_token brain_token ci_first; do
             secret=$(sudo cat "$JESS_ROOT/config/secrets/$name")
             for file in "$RUNNER_TEMP/status.log" "$RUNNER_TEMP/journal.log" "$JESS_ROOT/status.json" "$JESS_ROOT/updates/state.json"; do
               if sudo grep -qF -- "$secret" "$file"; then echo "$name is in $file" >&2; exit 1; fi

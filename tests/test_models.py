@@ -17,7 +17,20 @@ from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
 from tests.conftest import ADDRESS, signed_in_token, write_headers
 from tests.connected_jess import VALUE_HEADERS
-from tests.fake_openrouter import KEY, LARGE, LISTENER, SMALL, WHISPERER, FakeOpenRouter, listed, offer, speech
+from tests.fake_openrouter import (
+    FINDER,
+    KEY,
+    LARGE,
+    LISTENER,
+    SEEKER,
+    SMALL,
+    WHISPERER,
+    FakeOpenRouter,
+    embedder,
+    listed,
+    offer,
+    speech,
+)
 from tests.secrets_service import client_of, service
 
 
@@ -118,6 +131,7 @@ async def test_roles_follow_the_two_models_unless_one_has_its_own(jess: AsyncCli
         "classifier": ("cheap", None),
         "summaries": ("cheap", None),
         "speech_to_text": ("cheapest_speech", None),
+        "embeddings": (None, None),
     }
     unused = await jess.put("/api/models/roles/research", json={"model": SMALL}, headers=write_headers())
     assert (unused.status_code, unused.json()["error"]) == (422, "role_not_offered")
@@ -152,4 +166,22 @@ async def test_speech_to_text_takes_the_cheapest_that_keeps_nothing_until_you_pi
     path = "/api/models/roles/speech_to_text"
     assert (await jess.put(path, json={"model": LARGE}, headers=write_headers())).status_code == 404
     choices = (await jess.put(path, json={"model": LISTENER}, headers=write_headers())).json()["value"]
-    assert (choices["roles"][-1]["own"], choices["gone"]) == (LISTENER, [])
+    assert {each["role"]: each["own"] for each in choices["roles"]}["speech_to_text"] == LISTENER
+    assert choices["gone"] == []
+
+
+async def test_no_model_finds_by_meaning_until_you_pick_one_that_keeps_nothing(
+    jess: AsyncClient, outside: FakeOpenRouter
+) -> None:
+    outside.embedders.append(embedder("cedar/keeper", "0"))  # nobody offers it without keeping what it reads
+    await _give_key(jess)
+
+    listed_ = (await jess.get("/api/models/embeddings")).json()
+    assert [(each["model"], round(each["read_per_million"], 4)) for each in listed_] == [(FINDER, 0.02), (SEEKER, 0.1)]
+
+    path = "/api/models/roles/embeddings"
+    for refused in (LARGE, "cedar/keeper"):
+        assert (await jess.put(path, json={"model": refused}, headers=write_headers())).status_code == 404
+    for picked in (FINDER, None):
+        choices = (await jess.put(path, json={"model": picked}, headers=write_headers())).json()["value"]
+        assert {each["role"]: each["own"] for each in choices["roles"]}["embeddings"] == picked

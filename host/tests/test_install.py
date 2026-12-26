@@ -12,7 +12,7 @@ from jess_host.install.run import Options, Session, install
 
 ROOT = Path("/srv/jess é")
 VERSION = "0.2.0"
-SECRETS = ("db_owner_password", "db_app_password", "updater_token", "secrets_token")
+SECRETS = ("db_owner_password", "db_app_password", "updater_token", "secrets_token", "brain_token")
 
 
 @dataclass
@@ -91,6 +91,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
             "backups/data",
             "captures",
             "workspaces",
+            "index",
             "vault",
             "db",
             "config",
@@ -107,6 +108,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "backups/data": (jess, jess, 0o2770),
         "captures": (jess, jess, 0o2770),
         "workspaces": (jess, jess, 0o2770),
+        "index": (jess, jess, 0o700),
         "vault": (jess, jess, 0o700),
         "db": (999, 999, 0o700),
         "config": (0, jess, 0o750),
@@ -120,6 +122,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "db_app_password": (0, 0o444),
         "updater_token": (jess, 0o400),
         "secrets_token": (jess, 0o400),
+        "brain_token": (jess, 0o400),
     }
     assert all(len(file.content) >= 16 for file in secrets.values())
     env = parse_env_file(machine.files[ROOT / "config" / ".env"].content.decode())

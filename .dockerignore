@@ -1,5 +1,5 @@
-# The image needs pyproject.toml, uv.lock, README.md, shared/, jess/ and web/ (to build the app), and carries deploy/,
-# host/ and .python-version for the installer: everything else stays out
+# Jess's image needs pyproject.toml, uv.lock, README.md, shared/, jess/ and web/ (to build the app), and carries deploy/,
+# host/ and .python-version for the installer; the brain's needs jess_brain/: everything else stays out
 **/__pycache__
 **/*.py[cod]
 **/.pytest_cache
@@ -31,3 +31,4 @@ web/design/*.html
 compose*.yaml
 conftest.py
 jess/Dockerfile
+jess_brain/Dockerfile

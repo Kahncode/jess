@@ -9,7 +9,9 @@ How the owner publishes a release: one button, one approval. The target design i
    - **Version** empty: the next version is computed from the commits since the last release (below). Fill it in only to choose another, such as `1.0.0`.
    - **Pre-release** ticked: a release candidate, `-rc.N` of the next version. It doesn't move the image's `latest` tag.
 3. When the run waits, open it. Its **plan** job's summary shows the version, the commit and the release notes. If they are right, choose **Review deployments**, tick `release` and approve. Reject, or cancel the run, otherwise: nothing has been published yet.
-4. The **publish** job builds the image, pushes it, signs it, and last creates the tag and the release. Check the version in [Releases](https://github.com/Kahncode/jess/releases): its notes end with the image's digest.
+4. The **publish** job builds and pushes the two images, the brain's then Jess's, signs them, and last creates the tag and the release. Check the version in [Releases](https://github.com/Kahncode/jess/releases): its notes end with the images' digests.
+
+The first release with the brain's image creates its package on GitHub, private at first. Servers pull without an account, so make it public before they update: [jess-brain's settings](https://github.com/users/Kahncode/packages/container/jess-brain/settings), **Change visibility**, **Public**.
 
 A run that fails before the tag is made left no tag and no release: fix the cause and run it again. An image it pushed under the same version tag is replaced, but a server may already have installed it: then give the next run a higher **Version**.
 
@@ -40,10 +42,11 @@ uv run --no-project scripts/release.py --prerelease --version 1.0.0-rc.1
 | --- | --- |
 | The tag `vX.Y.Z` on the commit, and the GitHub release with the notes | [Releases](https://github.com/Kahncode/jess/releases) |
 | One image for `linux/amd64` and `linux/arm64`, under one digest | `ghcr.io/kahncode/jess` |
-| Its tags: the version (`X.Y.Z`), the full commit, and `latest` unless it is a pre-release | the same |
-| The version and commit, as labels (`org.opencontainers.image.version`, `.revision`) and in `GET /health` | in the image |
-| The release notes, which the updater shows on the update card and in the history (the build context `release-notes`) | in the image, `/app/release-notes.md` |
-| A keyless cosign signature of the image and of each platform's image | next to the image, and in Sigstore's transparency log |
+| The image of the `brain` container, for the same platforms. Jess's image names it by digest in its Compose file (the build argument `BRAIN_IMAGE`) | `ghcr.io/kahncode/jess-brain` |
+| Their tags: the version (`X.Y.Z`), the full commit, and `latest` unless it is a pre-release | both |
+| The version and commit, as labels (`org.opencontainers.image.version`, `.revision`) and, for Jess's, in `GET /health` | in each image |
+| The release notes, which the updater shows on the update card and in the history (the build context `release-notes`) | in Jess's image, `/app/release-notes.md` |
+| A keyless cosign signature of each image and of each platform's image | next to the image, and in Sigstore's transparency log |
 
 ## Who does what
 
@@ -51,7 +54,7 @@ uv run --no-project scripts/release.py --prerelease --version 1.0.0-rc.1
 | --- | --- | --- |
 | Check the branch and CI, plan the version | the workflow's `GITHUB_TOKEN` | `contents: read`, `actions: read` |
 | Approve | the owner, the required reviewer of the `release` environment | |
-| Build, push and sign the image | the workflow's `GITHUB_TOKEN`, and its OIDC identity for the signature | `packages: write`, `id-token: write` |
+| Build, push and sign the images | the workflow's `GITHUB_TOKEN`, and its OIDC identity for the signature | `packages: write`, `id-token: write` |
 | Create the tag and the release | the workflow's `GITHUB_TOKEN`, in the approved run | `contents: write` |
 
 GitHub never lets a `GITHUB_TOKEN` tag a commit whose files under `.github/workflows/` differ from `main`'s, unless a branch or tag already points at that commit ([GitHub's rule](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release)). So the **publish** job first points a branch, `release/vX.Y.Z`, at the commit it releases, and deletes it at the end.
@@ -62,7 +65,7 @@ The tag is created with the workflow's own `GITHUB_TOKEN`, with no app, key or s
 
 ## The signature
 
-The image is signed with [cosign](https://docs.sigstore.dev/cosign/signing/overview/), keyless: the certificate is issued to the workflow's GitHub identity for that run only. The host tools, for the installer and the updater, accept an image only when cosign verifies a signature of its digest by `https://github.com/Kahncode/jess/.github/workflows/release.yaml@refs/heads/main`, issued by GitHub Actions for a `workflow_dispatch` run of this repository (`jess_host.image_signature.verify_image`). Anything else, including a failure to check, refuses the image. They need cosign 3 on the server.
+Both images are signed with [cosign](https://docs.sigstore.dev/cosign/signing/overview/), keyless: the certificate is issued to the workflow's GitHub identity for that run only. The host tools, for the installer and the updater, accept an image only when cosign verifies a signature of its digest by `https://github.com/Kahncode/jess/.github/workflows/release.yaml@refs/heads/main`, issued by GitHub Actions for a `workflow_dispatch` run of this repository (`jess_host.image_signature.verify_image`). Anything else, including a failure to check, refuses the image. They need cosign 3 on the server.
 
 To check a release by hand, with its digest from the release notes:
 

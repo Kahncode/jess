@@ -110,6 +110,18 @@ class SecretsSettings(Section):
     token_file: Path | None = None
 
 
+class BrainSettings(Section):
+    """The `brain` container (tech §6.2). Without its address, the brain is searched by the words in its files."""
+
+    # GBrain, over MCP
+    url: HttpUrl | None = None
+    # The file holding the token both sides present: Jess to search, `brain` for its model's calls. None: no `brain`
+    token_file: Path | None = None
+    # Where Jess answers `brain`: its own address on their network alone. 0: a port the OS picks, as in tests
+    relay_host: str = "127.0.0.1"
+    relay_port: int = Field(default=8083, ge=0, le=65535)
+
+
 class TracingSettings(Section):
     """Traces of the agents' runs, to an OpenTelemetry collector of yours (tech §4.7). Off unless it has an address."""
 
@@ -130,6 +142,7 @@ class JessSettings(Settings):
     captures: CapturesSettings = CapturesSettings()
     backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
+    brain: BrainSettings = BrainSettings()
     tracing: TracingSettings = TracingSettings()
 
 

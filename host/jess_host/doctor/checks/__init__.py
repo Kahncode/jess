@@ -2,6 +2,7 @@
 
 from jess_host.doctor.checks import (
     access,
+    brain,
     calendar_writes,
     credentials,
     environment,
@@ -14,6 +15,7 @@ from jess_host.doctor.checks import (
 
 __all__ = [
     "access",
+    "brain",
     "calendar_writes",
     "credentials",
     "environment",

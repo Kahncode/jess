@@ -1,5 +1,5 @@
-# Jess in production: PostgreSQL, its backups, the migrations, the API, the worker and `secrets` (tech §1.2, §1.8, §1.13,
-# §1.14, §2.8).
+# Jess in production: PostgreSQL, its backups, the migrations, the API, the worker, `secrets` and `brain` (tech §1.2,
+# §1.8, §1.13, §1.14, §2.8, §6.2).
 #
 # Its variables come from config/.env, which the installer writes:
 #   JESS_ROOT   the instance's folder (default /srv/jess); development and CI use another one
@@ -7,9 +7,11 @@
 #   JESS_GID
 #   JESS_IMAGE  the image of the API, the worker and the migrations
 #   JESS_ADDRESS  Jess's address, https://<server>.<tailnet>.ts.net: passkeys are bound to it (tech §1.9)
+#   JESS_BRAIN_IMAGE  optional, the image of `brain`: a release's Compose file names its own, by digest
 #   JESS_BACKUP_EVERY_MINUTES  optional, how often backups go to your bucket, 15 to 1440 (default 60)
 #   JESS_APP_PORT, JESS_ADMIN_PORT  optional, the host ports on 127.0.0.1 (default 8080 and 8081)
-# and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token, secrets_token.
+# and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token, secrets_token,
+# brain_token.
 # The vault's master key is in config/vault-key/, which only `secrets` and its one-shots `secrets-key` and
 # `secrets-rotate` mount.
 #
@@ -237,8 +239,8 @@ services:
       # The worker's, for Settings to say it
       BACKUPS__OFF_SITE_EVERY_MINUTES: ${JESS_BACKUP_EVERY_MINUTES:-60}
     # The updater token authenticates the host updater on the admin port (tech §1.10); the service credential, Jess
-    # to `secrets`
-    secrets: [db_app_password, updater_token, secrets_token]
+    # to `secrets`; the brain token, Jess and `brain` to each other
+    secrets: [db_app_password, updater_token, secrets_token, brain_token]
     volumes:
       - &data
         type: bind
@@ -261,7 +263,14 @@ services:
     ports:
       - "127.0.0.1:${JESS_APP_PORT:-8080}:8080"
       - "127.0.0.1:${JESS_ADMIN_PORT:-8081}:8081"
-    networks: &jess-networks [app, database, secrets, jess-sandbox, brain]
+    networks:
+      app: {}
+      database: {}
+      secrets: {}
+      jess-sandbox: {}
+      brain:
+        # Where `brain` calls for its embeddings (tech §6.2)
+        aliases: [embeddings]
     depends_on: &after-migrations
       postgres: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
@@ -282,7 +291,7 @@ services:
     environment:
       # How often what changed is copied to your bucket, from 15 minutes to a day (1440)
       BACKUPS__OFF_SITE_EVERY_MINUTES: ${JESS_BACKUP_EVERY_MINUTES:-60}
-    secrets: [db_app_password, secrets_token]
+    secrets: [db_app_password, secrets_token, brain_token]
     volumes:
       - *data
       - *captures
@@ -292,7 +301,7 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/backups/data
         target: /srv/jess/backups/data
         bind: {create_host_path: false}
-    networks: *jess-networks
+    networks: [app, database, secrets, jess-sandbox, brain]
     depends_on: *after-migrations
     healthcheck:
       # The worker touches its heartbeat file after each tick it records in the database
@@ -429,10 +438,74 @@ services:
         limits: {cpus: "0.5", memory: 256M}
     restart: unless-stopped
 
+  # Before the brain's search, at every start: index/ made again if it was deleted, as the installer makes it. As root,
+  # since Docker creates a missing folder as root's, with only what giving it to `jess` takes, and no network
+  brain-index:
+    <<: *jess
+    entrypoint:
+      - install
+      - --directory
+      - --owner=${JESS_UID:?set JESS_UID in config/.env}
+      - --group=${JESS_GID:?set JESS_GID in config/.env}
+      - --mode=700
+      - /srv/jess/index
+    user: "0:0"
+    cap_add: [CHOWN, FOWNER]
+    volumes:
+      - &index
+        type: bind
+        source: ${JESS_ROOT:-/srv/jess}/index
+        target: /srv/jess/index
+        # Also on `brain`: its container may be created before this one starts
+        bind: {create_host_path: true}
+    network_mode: none
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 64M}
+    restart: "no"
+
+  # The brain's search: GBrain over `data/`, read-only (jess_brain, tech §6.2). It reaches Jess and nothing else, and has
+  # no key but the token they call each other with. Nothing waits for it: without it, Jess searches the files
+  brain:
+    image: ${JESS_BRAIN_IMAGE:-jess-brain:local}
+    user: "${JESS_UID:?set JESS_UID in config/.env}:${JESS_GID:?set JESS_GID in config/.env}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    secrets: [brain_token]
+    volumes:
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/data
+        target: /srv/jess/data
+        read_only: true
+        bind: {create_host_path: false}
+      # Made again when it is missing: in no backup
+      - *index
+    networks: [brain]
+    depends_on:
+      brain-index: {condition: service_completed_successfully}
+    healthcheck:
+      # Healthy while it runs, its index ready or not: the first one takes minutes
+      test: ["CMD", "python", "-m", "jess_brain", "healthcheck"]
+      interval: 10s
+      timeout: 30s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 2G}
+    restart: unless-stopped
+    logging: *logging
+
 # Each network joins only the containers that table §1.2 lets talk. Docker networks go both ways, so each pair that
 # talks gets its own network, and a container on several never forwards between them. `internal` networks have no
-# way out of the host. The containers after `jess`, `postgres` and `secrets` come in later milestones (`sandbox` and
-# `egress` M11b, `brain` M9) and join these networks unchanged; Compose creates a network once a container uses it.
+# way out of the host. `sandbox` and `egress` come in a later milestone (M11b) and join these networks
+# unchanged; Compose creates a network once a container uses it.
 networks:
   # jess ↔ postgres. Postgres is on no other network, so nothing else reaches it
   database:
@@ -453,10 +526,13 @@ networks:
   # jess → sandbox: tool runs
   jess-sandbox:
     internal: true
-  # jess → brain: the search index, which reaches nothing else
+  # jess ↔ brain: the search index, which reaches nothing else. The host has no address on it either, so what listens
+  # there is out of reach too
   brain:
     internal: true
-  # The published ports, and later the host's Syncthing API. No masquerading: replies to the published ports still
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+  # The published ports. No masquerading: replies to the published ports still
   # flow, but a container here can't open connections to the internet through the host
   app:
     driver_opts:
@@ -478,3 +554,6 @@ secrets:
   # Jess's credential to `secrets`: the API, the worker and `secrets` itself, nothing else
   secrets_token:
     file: ${JESS_ROOT:-/srv/jess}/config/secrets/secrets_token
+  # Jess's and `brain`'s to each other: the API, the worker and `brain`, nothing else
+  brain_token:
+    file: ${JESS_ROOT:-/srv/jess}/config/secrets/brain_token

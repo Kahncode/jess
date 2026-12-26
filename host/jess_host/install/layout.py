@@ -24,6 +24,10 @@ VAULT_KEY_FOLDER = "config/vault-key"
 DATABASE_BACKUPS, VAULT_BACKUPS, DATA_BACKUPS = "backups/db", "backups/vault", "backups/data"
 
 
+# The brain's search index, made again from data/ when it is missing: in no backup and no snapshot (tech §6.2)
+INDEX = "index"
+
+
 @dataclass(frozen=True)
 class Spec:
     """What a path should be. `create_only`: created when missing, left as it is otherwise."""
@@ -51,6 +55,7 @@ FOLDERS = (
     Spec("captures", USER, GROUP, 0o2770),
     Spec("workspaces", USER, GROUP, 0o2770),
     Spec("vault", USER, GROUP, 0o700),
+    Spec(INDEX, USER, GROUP, 0o700),
     Spec("db", POSTGRES_ID, POSTGRES_ID, 0o700, create_only=True),
     Spec("config", ROOT, GROUP, 0o750),
     Spec(VAULT_KEY_FOLDER, USER, GROUP, 0o700),
@@ -60,12 +65,13 @@ FOLDERS = (
 # Compose mounts each secret file into the containers that need it, with the file's own owner and mode. PostgreSQL
 # reads both passwords as its own user, the migrations and the API as jess: the folder above closes them to everyone
 # else on the server. The updater token is read by the API alone; the service credential by the API, the worker and
-# `secrets`
+# `secrets`; the brain token by the API, the worker and `brain`
 SECRETS = (
     Spec("config/secrets/db_owner_password", ROOT, ROOT, 0o444),
     Spec("config/secrets/db_app_password", ROOT, ROOT, 0o444),
     Spec("config/secrets/updater_token", USER, GROUP, 0o400),
     Spec("config/secrets/secrets_token", USER, GROUP, 0o400),
+    Spec("config/secrets/brain_token", USER, GROUP, 0o400),
 )
 ENV_FILE = "config/.env"
 ENV_MODE = 0o640

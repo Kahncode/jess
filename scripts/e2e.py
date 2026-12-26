@@ -1,7 +1,7 @@
 """
 The end-to-end journeys: the production stack against a fake Google and a fake OpenRouter, driven in a browser. Linux or macOS, Docker.
 
-    uv run scripts/e2e.py                          # build the image, start a new stack, run every journey, remove it
+    uv run scripts/e2e.py                          # build the images, start a new stack, run every journey, remove it
     uv run scripts/e2e.py -- --project phone task  # only the journeys of web/e2e/task.spec.ts, on the phone
     uv run scripts/e2e.py --keep                   # leave the stack running, to look at it or run a journey again
 
@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--image", default=stack.DEFAULT_IMAGE, help="the image's tag (default: %(default)s)")
-    parser.add_argument("--no-build", action="store_true", help="use the image as it is, without building it")
+    parser.add_argument("--no-build", action="store_true", help="use the images as they are, without building them")
     parser.add_argument("--keep", action="store_true", help="leave the stack running at the end")
     parser.add_argument("playwright", nargs="*", help="after `--`: what Playwright's `test` command takes")
     args = parser.parse_args(argv)

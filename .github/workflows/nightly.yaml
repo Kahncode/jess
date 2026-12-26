@@ -47,6 +47,13 @@ jobs:
           tags: jess:e2e
           load: true
           cache-from: type=gha
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_brain/Dockerfile
+          tags: jess-brain:local
+          load: true
+          cache-from: type=gha,scope=brain
       - run: uv run --no-project scripts/e2e.py --no-build --image jess:e2e
       - uses: actions/upload-artifact@v7
         if: failure()

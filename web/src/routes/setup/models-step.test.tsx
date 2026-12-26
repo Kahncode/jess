@@ -76,6 +76,8 @@ it("takes the key, then two models with their prices and the limit, and goes on"
     await screen.findByRole("button", { name: "Spending limit: $12.50 a month" }),
   ).toBeInTheDocument();
 
+  // Left out, which doesn't hold you back
+  expect(screen.getByRole("button", { name: "Pick: Brain search" })).toBeInTheDocument();
   press("Continue");
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/setup/help");

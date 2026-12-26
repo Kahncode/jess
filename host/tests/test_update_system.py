@@ -13,8 +13,9 @@ from jess_host.install import layout
 from jess_host.install.machine import Completed, InstallError
 from jess_host.update import api, registry, timer
 from jess_host.update.folders import repair
+from jess_host.update.images import parse_images
 from jess_host.update.ports import Answer, Mode, Pause, Release, UpdateError
-from jess_host.update.system import SystemInstance, parse_images
+from jess_host.update.system import SystemInstance
 
 TOKEN = "an-updater-token-of-the-test"  # noqa: S105 - invented
 PULL_TOKEN = "a-pull-token"  # noqa: S105 - invented

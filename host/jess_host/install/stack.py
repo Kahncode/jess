@@ -6,7 +6,7 @@ from pathlib import Path
 from jess_host.install.actions import Action, File, Run
 from jess_host.install.machine import Machine
 
-SERVICES = ("postgres", "api", "worker", "secrets", "backups")
+SERVICES = ("postgres", "api", "worker", "secrets", "backups", "brain")
 WAIT_SECONDS = 300
 
 

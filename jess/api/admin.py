@@ -17,24 +17,19 @@ token; without a configured token, every request is refused.
 Each is harmless to repeat, and only `resume` loosens the pause: Jess never lifts it on its own, at startup neither.
 """
 
-import asyncio
 import contextlib
-import hashlib
-import hmac
-from collections.abc import AsyncIterator, Generator
+from collections.abc import AsyncIterator
 from datetime import datetime
 from http import HTTPStatus
-from pathlib import Path
 from typing import Annotated
 
-import uvicorn
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api.admin_updates import going_back_router, restore_tests_router
 from jess.api.admin_updates import router as updates_router
+from jess.api.beside import require_token, serve_beside, token_digest
 from jess.api.errors import command_refused
 from jess.commands import CommandError
 from jess.db.database import Database
@@ -43,20 +38,6 @@ from jess.settings import JessSettings
 from shared.core.catch_exception_middleware import CatchExceptionMiddleware
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
 from shared.core.request_context import RequestContextMiddleware
-
-_bearer = HTTPBearer(auto_error=False)
-
-
-async def _require_updater_token(
-    request: Request, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
-) -> None:
-    expected: bytes | None = request.app.state.updater_token_digest
-    presented = hashlib.sha256(credentials.credentials.encode() if credentials else b"").digest()
-    # Digests of equal length, compared in constant time: neither the token's content nor its length leaks
-    if expected is None or not hmac.compare_digest(presented, expected):
-        raise HTTPException(
-            HTTPStatus.UNAUTHORIZED, "The updater's token is required", headers={"WWW-Authenticate": "Bearer"}
-        )
 
 
 async def _admin_transaction(request: Request) -> AsyncIterator[AsyncSession]:
@@ -118,21 +99,6 @@ async def resume(session: AdminSession) -> DrainStatus:
     return await _status(session)
 
 
-def _token_digest(path: Path | None) -> bytes | None:
-    """The token's SHA-256, or None when no token is configured: then every request is refused."""
-    try:
-        token = path.read_text(encoding="utf-8").strip() if path else ""
-    except OSError as error:
-        get_logger().warning(
-            "The updater's token can't be read: the admin API refuses every request", error=repr(error)
-        )
-        return None
-    if not token:
-        get_logger().warning("No updater token is configured: the admin API refuses every request")
-        return None
-    return hashlib.sha256(token.encode()).digest()
-
-
 def create_admin_app(settings: JessSettings, database: Database) -> FastAPI:
     app = FastAPI(
         title=f"{settings.app_name} admin",
@@ -140,10 +106,9 @@ def create_admin_app(settings: JessSettings, database: Database) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
-        dependencies=[Depends(_require_updater_token)],
+        dependencies=[Depends(require_token(token_digest(settings.admin.token_file, of="The updater's")))],
     )
     app.state.database = database
-    app.state.updater_token_digest = _token_digest(settings.admin.token_file)
     app.add_middleware(CatchExceptionMiddleware, show_errors=settings.is_dev_environment())
     app.add_middleware(RequestIDLoggerMiddleware)
     app.add_middleware(RequestContextMiddleware)
@@ -155,47 +120,9 @@ def create_admin_app(settings: JessSettings, database: Database) -> FastAPI:
     return app
 
 
-class _AdminServer(uvicorn.Server):
-    """uvicorn's server, which leaves the stop signals to the app's: the app's lifespan stops this one."""
-
-    def __init__(self, config: uvicorn.Config) -> None:
-        super().__init__(config)
-        self.ready = asyncio.Event()
-
-    @contextlib.contextmanager
-    def capture_signals(self) -> Generator[None]:
-        yield
-
-    async def startup(self, sockets: list | None = None) -> None:  # pyright: ignore[reportMissingTypeArgument]
-        await super().startup(sockets)
-        self.ready.set()
-
-
-async def _serve(server: _AdminServer) -> None:
-    try:
-        await server.serve()
-    except SystemExit as error:  # uvicorn exits when it can't listen, such as on a port already taken
-        msg = "The admin API could not start"
-        raise RuntimeError(msg) from error
-
-
 @contextlib.asynccontextmanager
 async def serve_admin_api(settings: JessSettings, database: Database) -> AsyncIterator[tuple[str, int]]:
     """Serve the admin API until the block ends, and give the address it listens on. Raise if it can't listen."""
-    app = create_admin_app(settings, database)
-    config = uvicorn.Config(app, host=settings.admin.host, port=settings.admin.port, lifespan="off", log_config=None)
-    server = _AdminServer(config)
-    serving = asyncio.create_task(_serve(server))
-    ready = asyncio.create_task(server.ready.wait())
-    await asyncio.wait({serving, ready}, return_when=asyncio.FIRST_COMPLETED)
-    if not server.ready.is_set():
-        ready.cancel()
-        await serving  # raises why it stopped
-        msg = "The admin API stopped before it started"
-        raise RuntimeError(msg)
-    try:
-        host, port = server.servers[0].sockets[0].getsockname()[:2]
-        yield host, port
-    finally:
-        server.should_exit = True
-        await serving
+    app, admin = create_admin_app(settings, database), settings.admin
+    async with serve_beside(app, admin.host, admin.port, name="The admin API") as address:
+        yield address

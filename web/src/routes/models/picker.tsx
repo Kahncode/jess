@@ -10,8 +10,8 @@ import { Field } from "@/components/field";
 import { Line, Warning } from "@/components/surfaces";
 import { refusalText } from "@/routes/settings/data";
 import { useFormat } from "@/shell/format";
-import { modelsQuery, speechQuery } from "./data";
-import { hourWords, priceWords } from "./words";
+import { embeddingsQuery, modelsQuery, speechQuery } from "./data";
+import { hourWords, priceWords, readWords } from "./words";
 
 const SHOWN = 20;
 
@@ -24,14 +24,23 @@ interface Offered {
   tools: boolean;
 }
 
-/** The provider's list, for speech or for the rest; undefined until it is here. */
-function useOffered(speech: boolean): Offered[] | undefined {
+/** What a model gives: text, a recording's words, or what a text means. The provider lists each apart. */
+type Kind = "text" | "speech" | "embeddings";
+
+/** The provider's list of a kind; undefined until it is here. */
+function useOffered(kind: Kind): Offered[] | undefined {
   const format = useFormat();
-  const { data: models } = useQuery({ ...modelsQuery, enabled: !speech });
-  const { data: speaking } = useQuery({ ...speechQuery, enabled: speech });
-  return speech
-    ? speaking?.map((each) => ({ ...each, price: hourWords(format, each), tools: false }))
-    : models?.map((each) => ({ ...each, price: priceWords(format, each) }));
+  const { data: models } = useQuery({ ...modelsQuery, enabled: kind === "text" });
+  const { data: speaking } = useQuery({ ...speechQuery, enabled: kind === "speech" });
+  const { data: finding } = useQuery({ ...embeddingsQuery, enabled: kind === "embeddings" });
+  switch (kind) {
+    case "text":
+      return models?.map((each) => ({ ...each, price: priceWords(format, each) }));
+    case "speech":
+      return speaking?.map((each) => ({ ...each, price: hourWords(format, each), tools: false }));
+    case "embeddings":
+      return finding?.map((each) => ({ ...each, price: readWords(format, each), tools: false }));
+  }
 }
 
 /** Those whose name or maker holds every word typed. */
@@ -107,13 +116,15 @@ function Picker({ title, models, chosen, onPick, end, onClose }: PickerProps) {
 export interface ModelLineProps {
   title: string;
   /** What it does, before its price. */
-  does?: string;
+  does?: string | undefined;
+  /** For one that can be left out: what the line says until one is picked. */
+  without?: string;
   /** The one in use; null while none is picked. */
   model: string | null;
   /** Only models that can call Jess's functions. */
   tools?: boolean;
-  /** Only models that turn speech into text. */
-  speech?: boolean;
+  /** The kind of model it needs: one that writes text, unless said. */
+  kind?: Kind;
   /** At its end, before the button: what it cost. */
   cost?: ReactNode;
   onPick: (model: string) => Promise<void>;
@@ -139,12 +150,13 @@ function noteOf(
 }
 
 export function ModelLine(props: ModelLineProps) {
-  const { title, does, model, tools = false, speech = false, cost, onPick, reset } = props;
-  const offered = useOffered(speech);
+  const { title, does, without, model, tools = false, kind = "text", cost, onPick, reset } = props;
+  const offered = useOffered(kind);
   const models = offered ?? [];
   const [open, setOpen] = useState(false);
   const [refused, setRefused] = useState("");
-  const note = noteOf(offered, model, does);
+  const note = !model && without ? without : noteOf(offered, model, does);
+  const press = model ? "Change" : "Pick";
   const send = (write: Promise<void>) => {
     setRefused("");
     write
@@ -168,12 +180,12 @@ export function ModelLine(props: ModelLineProps) {
               small
               action={model ? "edit" : "add"}
               aria-expanded={open}
-              aria-label={`${model ? "Change" : "Pick"}: ${title}`}
+              aria-label={`${press}: ${title}`}
               onClick={() => {
                 setOpen(!open);
               }}
             >
-              {model ? "Change" : "Pick"}
+              {!model && without ? "Pick one" : press}
             </Button>
           </>
         }
