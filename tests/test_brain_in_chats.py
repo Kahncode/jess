@@ -82,7 +82,7 @@ async def test_a_page_that_holds_a_claim_is_marked_and_taints(desk: ChatDesk, da
     assert "Moves in March" not in unmarked_in(desk.outside.calls)
     assert [each for texts in desk.outside.checks for each in texts if "Moves in March" in each]
     assert await tainted(desk.work, chat["id"])
-    assert await page_sources(desk, chat) == {CONTOSO: (["projects/Website.md"], [], True)}
+    assert await page_sources(desk, chat) == {CONTOSO: (["projects/Website.md"], [CONTOSO], True)}
 
 
 async def test_the_core_facts_stay_the_same_in_the_stable_part_and_an_edit_is_read_by_the_next_turn(

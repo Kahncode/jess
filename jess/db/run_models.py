@@ -90,7 +90,8 @@ class RunSource(Base):
     # The provider's ids
     calendar_id: Mapped[str | None] = mapped_column(Text)
     event_id: Mapped[str | None] = mapped_column(Text)
-    # The path of a page of the brain, and those of the projects and people it is about: itself, and what it links to
+    # The path of a page of the brain, and those of the projects, and of the people and companies, it is
+    # about: itself, and what it links to
     page: Mapped[str | None] = mapped_column(Text)
     projects: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     people: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
