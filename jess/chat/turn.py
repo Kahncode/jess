@@ -31,7 +31,7 @@ from jess.ai.failures import InvalidOutputError, ModelCallError
 from jess.ai.typed import TypedTurn
 from jess.assistant import assistant_name
 from jess.chat.compaction import compact, to_leave_out, turns_said
-from jess.chat.context import items_now, said_so_far, stable_part, true_now
+from jess.chat.context import items_now, page_now, said_so_far, stable_part, true_now
 from jess.chat.pictures import Unread, can_see
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.costs.ledger import Purpose, limit_reached
@@ -99,6 +99,7 @@ class Turn(Watcher):
         gate = Gate(self.held, partial(self._call, Role.CLASSIFIER))
         await self._compact(chat, model, context_tokens, gate)
         items = await items_now(self.held.work(), gate, chat.id)
+        page = await page_now(self.held.work(), gate, chat.page)
         async with self._transaction() as session:
             chat = await lock_chat(session, self.chat_id)
             unread = await read_unread(session, chat.id, self.held.id)
@@ -106,7 +107,7 @@ class Turn(Watcher):
                 return  # taken back before it was read
             stable = await stable_part(session, chat, self.data)
             history = await said_so_far(session, chat, sees=self._sees)
-            now = await true_now(session, chat, items, history, self.clock())
+            now = await true_now(session, chat, [items, *page], history, self.clock())
             await touch(session, chat.id)
             prompt = [*now, *self._read(unread)]
             await self._keep(session, [ModelRequest(parts=[UserPromptPart(content=prompt)])])

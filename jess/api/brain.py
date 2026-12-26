@@ -12,9 +12,10 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from jess.api.dependencies import Session
-from jess.api.guard import unlogged
+from jess.api.guard import USER_STATE, unlogged
 from jess.api.written import Written
 from jess.commands import Actor, execute
+from jess.commands.brain.answer import MOST_PAGES, AnswerView, answer_from
 from jess.commands.brain.facts import ConfirmFact, CorrectFact, FactText, ForgetFact, RememberFact
 from jess.commands.brain.known import Confidence
 from jess.commands.brain.pages import CreatePage, DeletePage, LinkPages, PagePath, RenamePage, SavePage, page_view
@@ -22,6 +23,7 @@ from jess.commands.brain.paths import page_path
 from jess.commands.brain.read import BrainView, PageCommit, PageView, read_brain, read_history
 from jess.commands.brain.recorded import brain_files, files_in, in_files
 from jess.commands.brain.search import QUERY_MAX_LENGTH, SearchView, search_brain
+from jess.jobs import Work
 
 router = APIRouter(prefix="/brain", tags=["brain"])
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {
@@ -65,6 +67,27 @@ async def search_pages(
     # No session: GBrain takes its time to answer
     state = request.app.state
     return await search_brain(files_in(state.settings.data.root), state.brain_index, q, limit)
+
+
+@router.get(
+    "/answer",
+    responses={
+        HTTPStatus.CONFLICT: {"description": "`over_limit`, `no_model`, `no_model_key` or `model_gone`"},
+        HTTPStatus.BAD_GATEWAY: {"description": "Why the model gave no answer, such as `model_down`"},
+    },
+)
+@unlogged
+async def get_answer(
+    request: Request,
+    q: Annotated[str, Query(min_length=1, max_length=QUERY_MAX_LENGTH, description="What you want to know")],
+) -> AnswerView:
+    """What the pages found say of it, in one call of a model, which costs money: only when you ask."""
+    # No session: none is held while a model answers
+    state = request.app.state
+    files = files_in(state.settings.data.root)
+    found = await search_brain(files, state.brain_index, q, MOST_PAGES)
+    work = Work(state.database, getattr(request.state, USER_STATE))
+    return await answer_from(work, state.secrets, files, [page.path for page in found.results], q)
 
 
 @router.post("/pages", responses=_CONFLICT)

@@ -46,6 +46,8 @@ class Chat(Base):
     model: Mapped[str | None] = mapped_column(Text)
     # The setup guide it was opened on: its steps, the one you are at, and what its last test found
     guide: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The page of the brain it was opened on, by its path
+    page: Mapped[str | None] = mapped_column(Text)
     # The stable part of its prompt, as every turn sends it until the chat is compacted (tech §4.5)
     stable: Mapped[str | None] = mapped_column(Text)
     # What the messages compacted so far said
