@@ -1,0 +1,139 @@
+"""
+When a ritual runs (features §10, tech §3.13): it follows your hours, or a time and days you set.
+
+Pure: from your windows as they are, each time asked. A day without a window has no first window and no end of work, and
+a week without one has no end: the ritual then waits for the next that has.
+"""
+
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from enum import StrEnum
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from jess.commands.scheduling.hours import Hours, TimeOfDay
+from jess.commands.scheduling.kinds import Days
+from jess.commands.scheduling.spans import MIDNIGHT, Span
+from jess.commands.series.rules import comes_at
+
+BEFORE_THE_WEEK_ENDS = timedelta(hours=2)
+_DAY = timedelta(days=1)
+# How far ahead it looks for a day with a window, or a day of a month
+_LOOKS_AHEAD = 400
+
+
+class Follows(StrEnum):
+    """Stored: never rename one."""
+
+    # The start of the day's first window
+    FIRST_WINDOW = "first_window"
+    # The end of work, or of the last window of a day without work
+    WORK_END = "work_end"
+    # Two hours before the last work window of the week ends
+    WORK_WEEK_END = "work_week_end"
+
+
+class _Schedule(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class FollowsHours(_Schedule):
+    kind: Literal["follows_hours"] = "follows_hours"
+    follows: Follows
+
+
+class AtTime(_Schedule):
+    """A time you set, on days of the week (0 is Monday), or on the first of them in each month."""
+
+    kind: Literal["at_time"] = "at_time"
+    at: TimeOfDay
+    days: Days
+    monthly: bool = False
+
+
+type Schedule = Annotated[FollowsHours | AtTime, Field(discriminator="kind")]
+
+
+@dataclass(frozen=True)
+class NamedHours:
+    """A window's hours, in its time zone."""
+
+    hours: Hours
+    zone: ZoneInfo
+    work: bool
+
+
+@dataclass(frozen=True)
+class YourHours:
+    """Your windows now, and where you are."""
+
+    zone: ZoneInfo
+    windows: tuple[NamedHours, ...]
+
+    def on(self, day: date) -> list[tuple[Span, bool]]:
+        """The windows that start on this day where you are, in order, and whether each is for work."""
+        found = []
+        for window in self.windows:
+            # Its own day may be the one before or after yours
+            for its_day in (day - _DAY, day, day + _DAY):
+                for starts, ends in window.hours.on(its_day):
+                    starts_at = comes_at(its_day, starts, window.zone)
+                    ends_at = comes_at(its_day + _DAY if ends == MIDNIGHT else its_day, ends, window.zone)
+                    if starts_at < ends_at and starts_at.astimezone(self.zone).date() == day:
+                        found.append((Span(starts_at, ends_at), window.work))
+        return sorted(found)
+
+    def next_time(self, schedule: Schedule, after: datetime) -> datetime | None:
+        """The first time after this moment. None: nothing in more than a year has one."""
+        times = self._set_times(schedule, after) if isinstance(schedule, AtTime) else self._followed(schedule, after)
+        return next((at for at in times if at > after), None)
+
+    def once_per(self, schedule: Schedule, ran_at: datetime) -> datetime:
+        """The end of the day, or of the week, that a run stands for: moved hours never bring a second one in it."""
+        day = ran_at.astimezone(self.zone).date()
+        weekly = isinstance(schedule, FollowsHours) and schedule.follows is Follows.WORK_WEEK_END
+        last = _monday(day) + 6 * _DAY if weekly else day
+        return comes_at(last + _DAY, None, self.zone) - timedelta(microseconds=1)
+
+    def _days(self, after: datetime) -> Iterator[date]:
+        # From the day before: work that ends past midnight belongs to the day it started
+        first = after.astimezone(self.zone).date() - _DAY
+        return (first + number * _DAY for number in range(_LOOKS_AHEAD))
+
+    def _set_times(self, schedule: AtTime, after: datetime) -> Iterator[datetime]:
+        for day in self._days(after):
+            if day.weekday() in schedule.days and not (schedule.monthly and _earlier_in_month(day, schedule.days)):
+                yield comes_at(day, schedule.at, self.zone)
+
+    def _followed(self, schedule: FollowsHours, after: datetime) -> Iterator[datetime]:
+        if schedule.follows is Follows.WORK_WEEK_END:
+            monday = _monday(after.astimezone(self.zone).date()) - 7 * _DAY
+            for week in range(_LOOKS_AHEAD // 7):
+                days = [self.on(monday + (7 * week + day) * _DAY) for day in range(7)]
+                if (ends_at := _work_ends([each for day in days for each in day])) is not None:
+                    yield ends_at - BEFORE_THE_WEEK_ENDS
+            return
+        for day in self._days(after):
+            windows = self.on(day)
+            if schedule.follows is Follows.FIRST_WINDOW and windows:
+                yield windows[0][0].starts_at
+            elif (ends_at := _work_ends(windows)) is not None:
+                yield ends_at
+
+
+def _work_ends(windows: Sequence[tuple[Span, bool]]) -> datetime | None:
+    """When the last work window ends, or the last of any when none is for work."""
+    work = [span.ends_at for span, is_work in windows if is_work]
+    return max(work or [span.ends_at for span, _ in windows], default=None)
+
+
+def _monday(day: date) -> date:
+    return day - day.weekday() * _DAY
+
+
+def _earlier_in_month(day: date, days: Days) -> bool:
+    """Whether one of these days came earlier in its month."""
+    return any((day - back * _DAY).weekday() in days for back in range(1, day.day))

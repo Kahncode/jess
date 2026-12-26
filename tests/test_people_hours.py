@@ -88,7 +88,9 @@ def test_a_call_with_two_people_is_only_where_both_and_you_can(
 ) -> None:
     starts_at = datetime.combine(monday, time(), ZoneInfo(you.zone)).astimezone(UTC)
     ends_at = datetime.combine(monday + timedelta(days=7), time(), ZoneInfo(you.zone)).astimezone(UTC)
-    window = WindowView(id=uuid7(), name="Day", zone_mode=ZoneMode.FOLLOWS_ME, time_zone=None, hours=you.hours)
+    window = WindowView(
+        id=uuid7(), name="Day", zone_mode=ZoneMode.FOLLOWS_ME, time_zone=None, hours=you.hours, work=False
+    )
     people = tuple(NamedPerson(id=uuid7(), name="Someone") for _ in two)
     nothing: dict[str, Any] = {"place_id": None, "item_id": None, "mode": None}
     openings = [

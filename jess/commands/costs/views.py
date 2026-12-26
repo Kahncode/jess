@@ -18,12 +18,12 @@ from jess.commands.costs.limits import (
     limit_names,
     month_start,
     next_month,
-    routine_name,
     used_since,
 )
 from jess.commands.items.common import Preset, get_item, subtree
 from jess.commands.money import Dollars
 from jess.commands.runs.cards import home_zone
+from jess.commands.runs.registry import label_of
 from jess.db.model_models import CostEntry, ModelPrice, SpeechModel
 from jess.db.models import Item, Space
 
@@ -137,7 +137,7 @@ async def read_breakdown(session: AsyncSession, month: date | None = None) -> Br
     names = await _named(session, select(Space.id, Space.name).where(Space.id.in_(_ids(spaces, "space"))))
     listed = await _named(session, select(ModelPrice.model, ModelPrice.name))
     listed |= await _named(session, select(SpeechModel.model, SpeechModel.name))
-    routines = {line.key: routine_name(line.key) for line in uses if line.kind == "routine" and line.key}
+    routines = {line.key: await label_of(session, line.key) for line in uses if line.kind == "routine" and line.key}
     return Breakdown(
         month=since.date(),
         total=sum((line.cost for line in models), Decimal(0)),

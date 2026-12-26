@@ -43,6 +43,7 @@ READS = dict.fromkeys(
         "labels_list",
         "people_find",
         "plan_read",
+        "rituals_read",
         "rules_read",
         "settings_read",
         "spaces_list",
@@ -93,13 +94,18 @@ PLAN = {
 }
 # When a person can be reached, asked with a card: only what you say in a chat proposes it
 PERSON_HOURS = {"people_propose_hours": {"decisions.raise_approval"}}
+# What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
+CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
+KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | PERSON_HOURS,
+    "chat": UNWATCHED | PLAN | PERSON_HOURS | CHANGE_RITUALS,
+    # A part of your own in a ritual, by itself or as a chat
+    "ritual": UNWATCHED | PLAN | PERSON_HOURS | KEEP_IN_RITUAL,
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,

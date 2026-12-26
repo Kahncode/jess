@@ -94,7 +94,9 @@ async def asker_of(session: AsyncSession) -> Asker:
     asker = Asker(fence.run_id, fence.token, run.chat_id, run.tainted)
     if run.trigger != "chat":
         return asker
-    written = select(Message.id, Message.created_at).where(Message.run_id == fence.run_id, Message.author == "you")
+    # One without a word of yours in it, as opens a part of a ritual, asks for nothing
+    yours = Message.author == "you", Message.own_words.is_distinct_from("")
+    written = select(Message.id, Message.created_at).where(Message.run_id == fence.run_id, *yours)
     last = (await session.execute(written.order_by(Message.created_at.desc(), Message.id.desc()).limit(1))).first()
     return (
         asker if last is None else Asker(fence.run_id, fence.token, run.chat_id, run.tainted, last.id, last.created_at)

@@ -15,7 +15,15 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, NotFoundError, execute, record_entry
-from jess.commands.runs.registry import ROUTINES, Outcome, Routine, RoutineName, RunResult, register_routine
+from jess.commands.runs.registry import (
+    Outcome,
+    Routine,
+    RoutineName,
+    RunResult,
+    label_of,
+    register_routine,
+    routine_named,
+)
 from jess.db.time_models import Routine as RoutineRow
 from jess.db.time_models import Run, Wake
 from jess.db.user import require_user
@@ -47,15 +55,14 @@ class RoutineOffError(CommandError):
         super().__init__(f"The routine {name} is off")
 
 
-def label(name: str, *, capital: bool = True) -> str:
+async def label(session: AsyncSession, name: str, *, capital: bool = True) -> str:
     """The routine's name in plain words, as its cards say it: "The invoice check", or "the invoice check"."""
-    routine = ROUTINES.get(name)
-    words = routine.label if routine else name
+    words = await label_of(session, name)
     return words[:1].upper() + words[1:] if capital else words
 
 
-def registered(name: str) -> Routine:
-    if (routine := ROUTINES.get(name)) is None:
+async def registered(session: AsyncSession, name: str) -> Routine:
+    if (routine := await routine_named(session, name)) is None:
         raise RoutineNotFoundError(name)
     return routine
 
@@ -97,7 +104,7 @@ class TurnOnRoutine(Command[UUID]):
     run_id: UUID
 
     async def apply(self, session: AsyncSession) -> Done[UUID]:
-        routine = registered(self.name)
+        routine = await registered(session, self.name)
         if await is_on(session, self.name):
             raise RoutineAlreadyOnError(self.name)
         if not await _tested_by(session, self.name, self.run_id):
@@ -145,7 +152,7 @@ class RunRoutineNow(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         if not await run_now(session, self.name):
             raise RoutineOffError(self.name)
-        return Done(f"{label(self.name)} runs now", None)
+        return Done(f"{await label(session, self.name)} runs now", None)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -165,7 +172,7 @@ async def run_or_try(session: AsyncSession, name: str) -> Executed[None]:
     from jess.commands.runs.starting import try_routine  # noqa: PLC0415 - starting runs routines
 
     await try_routine(session, name)
-    summary = f"Trying {label(name, capital=False)} once. It goes on if it works"
+    summary = f"Trying {await label(session, name, capital=False)} once. It goes on if it works"
     await record_entry(session, actor=Actor.YOU, summary=summary)
     return Executed(change_set_id=None, value=None, summary=summary)
 
@@ -196,7 +203,7 @@ class SetLateLimit(Command[None]):
         statement = update(RoutineRow).where(RoutineRow.name == self.name).values(**values).returning(RoutineRow.id)
         if (await session.execute(statement)).first() is None:
             raise RoutineOffError(self.name)
-        return Done(f"{label(self.name)} {said}", None)
+        return Done(f"{await label(session, self.name)} {said}", None)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

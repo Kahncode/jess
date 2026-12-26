@@ -19,7 +19,7 @@ from jess.commands.proposals.people import PersonHoursWanted, propose_person_hou
 from jess.commands.scheduling.parts import NamedPerson
 from jess.outside.sources import Whose, declare
 from jess.tools.asking import Asked, asked
-from jess.tools.registry import CHAT_ONLY, Call, Result, tool
+from jess.tools.registry import CHATS, Call, Result, tool
 
 PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
@@ -128,7 +128,7 @@ async def set_people(call: Call, wanted: ItemPeopleWanted) -> Result:
     "Ask the user, with a card, to set when a person can be reached, in that person's own time zone and in place of the"
     " hours there are. Nothing changes until they tap yes.",
     PersonHoursWanted,
-    given_to=CHAT_ONLY,
+    given_to=CHATS,
     answers=Asked,
     commands=(RaiseApproval,),
 )

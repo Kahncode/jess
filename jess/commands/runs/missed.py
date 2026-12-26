@@ -68,7 +68,7 @@ class RunMissed(Command[int]):
             for name in sorted(filter(None, (await session.execute(statement)).scalars()))
             if await run_now(session, name)
         ]
-        names = [label(name, capital=False) for name in ran]
+        names = [await label(session, name, capital=False) for name in ran]
         said = " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
         return Done(f"Running {said}" if ran else "Nothing missed is on any more", len(ran))
 
@@ -108,7 +108,7 @@ class MissedCard(DecisionKind):
     async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:
         statement = select(Run.routine, Run.late_for).where(Run.decision_id == card.id).order_by(Run.late_for)
         things = [
-            MissedThing(name=label(routine), due_at=late_for)
+            MissedThing(name=await label(session, routine), due_at=late_for)
             for routine, late_for in await session.execute(statement)
             if routine is not None and late_for is not None
         ]
@@ -130,7 +130,9 @@ async def _payload(session: AsyncSession, things: list[tuple[str, datetime]]) ->
     things = sorted(things, key=lambda thing: thing[1])
     if len(things) == 1:
         routine, at = things[0]
-        title = f"Missed while I was offline: {label(routine, capital=False)} at {await when(session, at)}."
+        title = (
+            f"Missed while I was offline: {await label(session, routine, capital=False)} at {await when(session, at)}."
+        )
         options = [Option(key=RUN_NOW, label="Run it now"), Option(key=SKIP, label="Skip it")]
         return ChoosePayload(title=title, options=options)
     first, last = await when(session, things[0][1]), await when(session, things[-1][1])

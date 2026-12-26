@@ -56,6 +56,8 @@ YOURS = (
     "agreement_revisions",
     # What runs by itself, and when
     "routines",
+    "rituals",
+    "ritual_parts",
 )
 ALL_TOOLS = frozenset().union(*(each.commands for each in TOOLS.values()))
 

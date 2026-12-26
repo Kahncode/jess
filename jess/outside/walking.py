@@ -13,6 +13,7 @@ from jess.commands.brain.paths import SUFFIX
 from jess.commands.calendars.views import CalendarEventView, CalendarHealth
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.items.labels import LabelView
+from jess.commands.rituals.kinds import PartRow
 from jess.outside.sources import DECLARED, Whose, words_of
 
 # What holds words from outside, and its words
@@ -95,6 +96,10 @@ def _row(value: BaseModel) -> FoundIn:
         return FoundIn(place="calendar", id=value.id, name=value.name or None)
     if isinstance(value, LoadedPage | LinkedPage):
         return FoundIn(place="page", name=value.path.removesuffix(SUFFIX))
+    if isinstance(value, PartRow):
+        # Each by itself: one that seems to give orders doesn't hold back the others
+        place = value.link.to if value.link and value.link.to in {"item", "event"} else "tool"
+        return FoundIn.model_validate({"place": place, "name": value.text})
     if isinstance(value, LabelView):
         return FoundIn(place="label", id=value.id, name=value.name)
     return FoundIn(place="contact", id=getattr(value, "id", None), name=getattr(value, "name", None))

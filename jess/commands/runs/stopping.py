@@ -19,7 +19,7 @@ from sqlalchemy.orm import aliased
 
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.runs.events import add_event
-from jess.commands.runs.registry import ROUTINES
+from jess.commands.runs.registry import routine_named
 from jess.commands.runs.running import move_wake
 from jess.commands.secrets.client import SecretsClient
 from jess.db.pause import refuse_while_read_only
@@ -89,4 +89,4 @@ async def _stop(session: AsyncSession, run_id: UUID) -> None:
     if run.job_id is not None:
         await session.execute(_CANCEL, {"job_id": run.job_id})
     if run.wake_id is not None and run.routine is not None:
-        await move_wake(session, run, ROUTINES.get(run.routine))
+        await move_wake(session, run, await routine_named(session, run.routine))

@@ -3079,6 +3079,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rituals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rituals
+         * @description The oldest first.
+         */
+        get: operations["get_rituals_api_rituals_get"];
+        put?: never;
+        /** Add Ritual */
+        post: operations["add_ritual_api_rituals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Built In Parts */
+        get: operations["get_built_in_parts_api_rituals_parts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ritual Run
+         * @description What one run showed, as it was then.
+         */
+        get: operations["get_ritual_run_api_rituals_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/runs/{run_id}/parts/{part_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Part Chat
+         * @description The chat of a part of your own, where you left it. The first time, Jess starts it.
+         */
+        post: operations["open_part_chat_api_rituals_runs__run_id__parts__part_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/{ritual_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One Ritual */
+        get: operations["get_one_ritual_api_rituals__ritual_id__get"];
+        /**
+         * Change Ritual
+         * @description The ritual as it is from now on. A part with its `id` stays, one without is new, one left out goes.
+         */
+        put: operations["change_ritual_api_rituals__ritual_id__put"];
+        post?: never;
+        /** Remove Ritual */
+        delete: operations["remove_ritual_api_rituals__ritual_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/{ritual_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ritual Runs
+         * @description What its last runs showed, the latest first.
+         */
+        get: operations["get_ritual_runs_api_rituals__ritual_id__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rules": {
         parameters: {
             query?: never;
@@ -4215,6 +4335,29 @@ export interface components {
              */
             kind: "at";
         };
+        /**
+         * AtTime
+         * @description A time you set, on days of the week (0 is Monday), or on the first of them in each month.
+         */
+        AtTime: {
+            /**
+             * At
+             * Format: time
+             */
+            at: string;
+            /** Days */
+            days: number[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "at_time";
+            /**
+             * Monthly
+             * @default false
+             */
+            monthly: boolean;
+        };
         /** AutomationView */
         AutomationView: {
             account?: components["schemas"]["BrokenAccount"] | null;
@@ -4436,6 +4579,37 @@ export interface components {
             since: string | null;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** BuiltInPart */
+        BuiltInPart: {
+            /** Kind */
+            kind: string;
+            /**
+             * Settings
+             * @default {}
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "built_in";
+        };
+        /**
+         * BuiltInPartView
+         * @description A part Jess builds in. `settings`: what it takes, as JSON Schema.
+         */
+        BuiltInPartView: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Settings */
+            settings: {
+                [key: string]: unknown;
+            };
         };
         /** CalendarEventView */
         CalendarEventView: {
@@ -5956,6 +6130,21 @@ export interface components {
             path: string;
         };
         /**
+         * Follows
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        Follows: "first_window" | "work_end" | "work_week_end";
+        /** FollowsHours */
+        FollowsHours: {
+            follows: components["schemas"]["Follows"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "follows_hours";
+        };
+        /**
          * ForgetFact
          * @description Delete a fact's line, and any entry of the page's history that says the same.
          */
@@ -6700,6 +6889,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * KeptOn
+         * @description The brain page a part of your own keeps what came out of it on.
+         *
+         *     With `new`, the page is a template: each time, or each week, gets a copy of its own.
+         */
+        KeptOn: {
+            /** New */
+            new?: ("each_time" | "each_week") | null;
+            /** Page */
+            page: string;
+        };
         /** KeptView */
         KeptView: {
             /** Files */
@@ -7403,6 +7604,11 @@ export interface components {
             name: string;
             /** Time Zone */
             time_zone?: string | null;
+            /**
+             * Work
+             * @default false
+             */
+            work: boolean;
             /** @default follows_me */
             zone_mode: components["schemas"]["ZoneMode"];
         };
@@ -7669,6 +7875,22 @@ export interface components {
             used: string;
         };
         /**
+         * OwnPart
+         * @description A part of your own: a name, and what you want in your words.
+         */
+        OwnPart: {
+            kept_on?: components["schemas"]["KeptOn"] | null;
+            /** Name */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "own";
+            /** Words */
+            words: string;
+        };
+        /**
          * Owner
          * @enum {string}
          */
@@ -7737,6 +7959,32 @@ export interface components {
             /** Parent Id */
             parent_id: string | null;
         };
+        /** PartChat */
+        PartChat: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /** Run Id */
+            run_id: string | null;
+        };
+        /**
+         * PartRow
+         * @description One thing a part shows, whole without any model.
+         */
+        PartRow: {
+            /** At */
+            at?: string | null;
+            link?: components["schemas"]["RowLink"] | null;
+            /** Text */
+            text: string;
+            /** Untrusted */
+            untrusted: boolean;
+        };
+        PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"];
+        /** @enum {string} */
+        PartState: "shown" | "nothing" | "failed" | "working" | "waiting" | "stopped" | "chat";
         /**
          * PasskeyView
          * @description A passkey: never its key. `multi_device`: synced by a password manager; `aaguid` names its maker.
@@ -8532,6 +8780,94 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RitualPartSpec */
+        RitualPartSpec: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Is On
+             * @default true
+             */
+            is_on: boolean;
+            part: components["schemas"]["PartSpec"];
+        };
+        /** RitualPartView */
+        RitualPartView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Page Gone */
+            page_gone: boolean;
+            part: components["schemas"]["PartSpec"];
+        };
+        /** RitualRunView */
+        RitualRunView: {
+            /** Lines */
+            lines: string[] | null;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["ShownPart"][];
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /**
+             * Ritual Id
+             * Format: uuid
+             */
+            ritual_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /**
+         * RitualSpec
+         * @description The ritual as it is from now on: its parts are these, in this order.
+         */
+        RitualSpec: {
+            /**
+             * Answered
+             * @default false
+             */
+            answered: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: components["schemas"]["RitualPartSpec"][];
+            schedule: components["schemas"]["Schedule"];
+        };
+        /** RitualView */
+        RitualView: {
+            /** Answered */
+            answered: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["RitualPartView"][];
+            /** Routine */
+            routine: string;
+            schedule: components["schemas"]["Schedule"];
+        };
         /**
          * Role
          * @enum {string}
@@ -8548,6 +8884,19 @@ export interface components {
             /** Own */
             own: string | null;
             role: components["schemas"]["jess__commands__models__roles__Role"];
+        };
+        /**
+         * RowLink
+         * @description What a row opens.
+         */
+        RowLink: {
+            /** Id */
+            id: string;
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "item" | "event" | "decision" | "chat" | "page";
         };
         /**
          * RuleBeside
@@ -8672,6 +9021,7 @@ export interface components {
             /** Together */
             together: string;
         };
+        Schedule: components["schemas"]["FollowsHours"] | components["schemas"]["AtTime"];
         /**
          * Scope
          * @description At most one of the three: everything when none is given.
@@ -8941,6 +9291,27 @@ export interface components {
         SetupState: {
             /** Fresh */
             fresh: boolean;
+        };
+        /** ShownPart */
+        ShownPart: {
+            /** Chat Id */
+            chat_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+            /** Problem */
+            problem: string | null;
+            /** Rows */
+            rows: components["schemas"]["PartRow"][];
+            state: components["schemas"]["PartState"];
+            /** Text */
+            text: string | null;
         };
         /**
          * Side
@@ -9816,6 +10187,8 @@ export interface components {
             name: string;
             /** Time Zone */
             time_zone: string | null;
+            /** Work */
+            work: boolean;
             zone_mode: components["schemas"]["ZoneMode"];
         };
         /** WindowsPart */
@@ -10083,6 +10456,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["ReviewView"];
+        };
+        /** Written[RitualView] */
+        Written_RitualView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["RitualView"];
         };
         /** Written[RuleView] */
         Written_RuleView_: {
@@ -17752,6 +18133,324 @@ export interface operations {
             };
             /** @description Refused: `error` says why */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rituals_api_rituals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitualView"][];
+                };
+            };
+        };
+    };
+    add_ritual_api_rituals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RitualSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_RitualView_"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unknown_part`, `part_settings`, or `no_place_marked`: the template has no part marked for Jess */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_built_in_parts_api_rituals_parts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuiltInPartView"][];
+                };
+            };
+        };
+    };
+    get_ritual_run_api_rituals_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitualRunView"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_part_chat_api_rituals_runs__run_id__parts__part_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartChat"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_chat`: Jess does this part by itself */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_one_ritual_api_rituals__ritual_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ritual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitualView"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_ritual_api_rituals__ritual_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ritual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RitualSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_RitualView_"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unknown_part`, `part_settings`, or `no_place_marked`: the template has no part marked for Jess */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_ritual_api_rituals__ritual_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ritual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ritual_runs_api_rituals__ritual_id__runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                ritual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitualRunView"][];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

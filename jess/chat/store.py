@@ -22,6 +22,7 @@ from jess.commands.runs.parking import carry_sources
 from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item
 from jess.db.models import Change
+from jess.db.ritual_models import RitualRunPart
 from jess.db.run_models import RunEvent
 from jess.db.time_models import Run
 from jess.db.user import require_user
@@ -104,7 +105,8 @@ async def open_turn(session: AsyncSession, chat: Chat) -> UUID | None:
     items = await linked_items(session, chat.id)
     before = select(Run.id).where(Run.chat_id == chat.id).order_by(Run.id.desc()).limit(1)
     last = (await session.execute(before)).scalar_one_or_none()
-    grants = grants_for(RunKind.AGENT, "chat")
+    of_ritual = select(exists().where(RitualRunPart.chat_id == chat.id))
+    grants = grants_for(RunKind.AGENT, "ritual" if (await session.execute(of_ritual)).scalar_one() else "chat")
     new = NewRun(
         RunKind.AGENT, "chat", grants=grants, item_id=items[0] if items else None, chat_id=chat.id, tainted=chat.tainted
     )

@@ -3,9 +3,12 @@ Routines, as code registers them: a name, the script it runs, and how its next t
 
 A routine registered here is off until a test-fire of it worked (`jess.commands.runs.routines`): only then is it in
 the database, with its wake. Register each routine once, at import, from a module the worker imports (`jess.commands`).
+
+Routines you make yourself, your rituals, are rows: `register_kept` says where they are read. Look one up with
+`routine_named`, which finds both.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -106,6 +109,48 @@ class Routine:
 
 
 ROUTINES: dict[str, Routine] = {}
+
+
+@dataclass(frozen=True)
+class Kept:
+    """Routines kept in the database, under names of one prefix: read each time, as you may change them."""
+
+    prefix: str
+    read: Callable[[AsyncSession], Awaitable[Mapping[str, Routine]]]
+    # What one that is no longer there is called
+    gone: str
+
+
+_KEPT: dict[str, Kept] = {}
+
+
+def register_kept(kept: Kept) -> None:
+    _KEPT[kept.prefix] = kept
+
+
+def _kept(name: str) -> Kept | None:
+    return next((each for each in _KEPT.values() if name.startswith(each.prefix)), None)
+
+
+async def routine_named(session: AsyncSession, name: str) -> Routine | None:
+    if (routine := ROUTINES.get(name)) is not None or (kept := _kept(name)) is None:
+        return routine
+    return (await kept.read(session)).get(name)
+
+
+async def every_routine(session: AsyncSession) -> dict[str, Routine]:
+    found = dict(ROUTINES)
+    for kept in _KEPT.values():
+        found |= await kept.read(session)
+    return found
+
+
+async def label_of(session: AsyncSession, name: str) -> str:
+    """What it is, in plain words, as its cards say it: "the invoice check"."""
+    if (routine := await routine_named(session, name)) is not None:
+        return routine.label
+    kept = _kept(name)
+    return name if kept is None else kept.gone
 
 
 class RoutineNameError(ValueError):

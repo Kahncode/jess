@@ -19,7 +19,7 @@ from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.pauses import pause_covers
-from jess.commands.runs.registry import ROUTINES, Routine
+from jess.commands.runs.registry import Routine, routine_named
 from jess.db.models import Space
 from jess.db.time_models import Routine as RoutineRow
 from jess.db.time_models import Wake
@@ -151,7 +151,7 @@ async def pass_held_routines(session: AsyncSession, now: datetime, limit: int) -
     )
     for row in (await session.execute(statement)).all():
         wake_id, due_at, name, *columns = tuple(row)
-        routine = ROUTINES.get(name)
+        routine = await routine_named(session, name)
         holds = _holds(tuple(columns))
         if routine is None or not holds.held(due_at):
             continue  # its run says what is missing; a pause that ended lets it run

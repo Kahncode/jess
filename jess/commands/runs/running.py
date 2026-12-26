@@ -29,7 +29,7 @@ from jess.commands.runs.policy import (
     sources_digest,
     unchanged_since_it_worked,
 )
-from jess.commands.runs.registry import ROUTINES, Outcome, Routine, RunResult
+from jess.commands.runs.registry import Outcome, Routine, RunResult, routine_named
 from jess.commands.runs.routines import TurnOnRoutine, is_on
 from jess.db.fencing import Fence, RunStoppedError, fenced
 from jess.db.time_models import OUTPUT_LENGTH, Run, Wake
@@ -129,7 +129,7 @@ async def run_routine(session: AsyncSession, run_id: str) -> None:
     run = (await session.execute(select(Run).where(Run.id == UUID(run_id)))).scalar_one_or_none()
     if run is None or run.status != "running":
         return  # marked interrupted already: its wake is due again
-    routine = ROUTINES.get(run.of_routine)
+    routine = await routine_named(session, run.of_routine)
     run, missing = await _run(session, run, routine)
     if run.trigger == "wake":
         due_at = await move_wake(session, run, routine)
