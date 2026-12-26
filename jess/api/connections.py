@@ -117,7 +117,7 @@ async def try_now(request: Request, session: Session, connection_id: UUID) -> Wr
     problem = await try_connection(session, _client(request), connection_id)
     whole = problem is not None and problem.problem in OF_THE_SIGN_IN
     contacts = problem if whole else await try_contacts(session, _client(request), connection_id)
-    mail = await try_mail(session, _client(request), connection_id)
+    mail = await try_mail(session, _client(request), connection_id, drafts=True)
     view = await read_connection(session, connection_id)
     tried = TriedConnection(connection=view, problem=problem, contacts=contacts, mail=mail)
     return Written(change_set_id=None, value=tried)

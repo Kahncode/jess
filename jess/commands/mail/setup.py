@@ -4,6 +4,7 @@ What a mailbox needs once (tech §5.1, §1.5): Jess's labels, and to know whethe
 Done after each sign-in and at the setup's test; the polling does what is still left, such as when Gmail was switched off.
 """
 
+import contextlib
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -23,21 +24,32 @@ from jess.commands.secrets.client import SecretsClient
 from jess.db.connection_models import Connection
 from jess.db.mail_models import Mailbox, MailLabelRow
 from jess.db.user import require_user
+from jess.providers.mail import DraftChangedError, DraftContent
 from jess.providers.problems import PermissionMissingError, ProviderError
 from shared.core.logging import get_logger
 from shared.mail_contract import CanSend, MailLabel
 from shared.sign_in_contract import MAIL, Permission
 
+_TEST_DRAFT = DraftContent(
+    subject="A test of Jess's", text="Written to see that drafts work. If it is still here, you can delete it."
+)
+
 
 class MailTest(BaseModel):
-    # What is wrong with the mail alone, None once it was read and has its labels
+    # What is wrong with the mail alone, None once it was read, has its labels and a draft was written and removed
     problem: ProblemView | None
     # Whether the sign-in could send mail (tech §1.5). Whatever it says, nothing is sent without your yes or a rule
     can_send: CanSend
 
 
-async def try_mail(session: AsyncSession, client: SecretsClient, connection_id: UUID) -> MailTest | None:
-    """Set the mailbox up and look at it once. None: you left mail out."""
+async def try_mail(
+    session: AsyncSession, client: SecretsClient, connection_id: UUID, *, drafts: bool = False
+) -> MailTest | None:
+    """
+    Set the mailbox up and look at it once. None: you left mail out.
+
+    `drafts`: write a draft and remove it too, as the setup's test does.
+    """
     row = await read_row(session, connection_id)
     if not row.mail:
         return None
@@ -45,6 +57,8 @@ async def try_mail(session: AsyncSession, client: SecretsClient, connection_id: 
     problem: ProblemView | None = None
     try:
         await (await open_mail(session, client, connection_id)).position()
+        if drafts:
+            await _try_draft(session, client, connection_id)
         await ready_labels(session, client, connection_id)
         await _check_granted(session, client, row)
     except ProviderError as error:
@@ -100,6 +114,14 @@ async def _check_granted(session: AsyncSession, client: SecretsClient, row: Conn
     asked = (each for each in mail_choice(row).permissions() if each in MAIL)
     if (missing := next((each for each in asked if each not in granted), None)) is not None:
         raise PermissionMissingError(missing)
+
+
+async def _try_draft(session: AsyncSession, client: SecretsClient, connection_id: UUID) -> None:
+    mail = await open_mail(session, client, connection_id, Permission.MAIL_DRAFTS)
+    made = await mail.create_draft(_TEST_DRAFT)
+    # Changed or deleted by you in the moment between: it is yours
+    with contextlib.suppress(DraftChangedError):
+        await mail.delete_draft(made.external_id, made.version)
 
 
 async def save_mailbox(session: AsyncSession, connection_id: UUID, values: dict[str, Any]) -> None:

@@ -124,6 +124,23 @@ async def test_a_permission_left_out_at_the_sign_in_is_said_and_the_calendars_st
     assert tried["mail"]["can_send"] == "no"
 
 
+async def test_the_setup_test_writes_a_draft_and_leaves_none(desk: MailDesk) -> None:
+    before = len(desk.jess.google.requests)
+
+    tested = await desk.test()
+
+    assert (tested["problem"], desk.box.drafts, desk.box.sent) == (None, {}, [])
+    drafts = [each for each in desk.jess.google.requests[before:] if "/drafts" in each.url.path]
+    assert {"POST", "DELETE"} <= {each.method for each in drafts if not each.url.path.endswith("/send")}
+
+
+async def test_once_mail_was_chosen_its_card_has_nothing_to_ask(desk: MailDesk) -> None:
+    await desk.jess.write("/api/onboarding/finish", {"keys": []})
+    news = {"news": [{"key": "feature:mail", "title": "Connect your mail too?"}]}
+
+    assert (await desk.jess.write("/api/onboarding/news", news)).json()["value"] == 0
+
+
 async def test_sending_without_mail_is_refused(desk: MailDesk) -> None:
     path = f"/api/connections/{desk.account}/mail"
 
