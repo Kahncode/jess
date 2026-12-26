@@ -1,20 +1,27 @@
 """
 The write rules, tried (tech §1.18): requests a compromised `jess` could make, given to the rules the broker runs.
 
-Nothing leaves: Google's answers are invented here. `jess doctor --security` reads the result from the container.
+First what allows an effect, your yes or a rule (`jess_secrets.effects`), in a file of its own, never the vault's; then
+what is written (`jess_secrets.google.writes`). Nothing leaves: Google's answers are invented here. `jess doctor --security` reads the result from the container.
 """
 
 import json
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import UUID
 
 import httpx2
 
-from jess_secrets.errors import RefusedAddressError
+from jess_secrets.crypto import new_key
+from jess_secrets.effects import AllowedEffects
+from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.google.writes import WriteRules, write_of
+from jess_secrets.vault import Vault
 from shared.calendar_contract import JESS_PROPERTY, MAIN, EventChange, OwnEventAction, event_target
-from shared.effect_contract import Claim
-from shared.forward_contract import ForwardResponse
+from shared.effect_contract import Claim, Grant, Level, TrustRule, TrustRules
+from shared.forward_contract import ForwardRequest, ForwardResponse
 
 _USER = UUID("00000000-0000-4000-8000-000000000001")
 _API = "https://www.googleapis.com/calendar/v3"
@@ -48,17 +55,18 @@ _REFUSED: dict[str, _Request] = {
 }
 
 
-def _yes_to(event: str) -> Claim:
+def _yes_to(event: str, *guests: str) -> Claim:
     """What your yes to renaming this event lets through, the only thing."""
     return Claim(
-        action=OwnEventAction.CHANGE,
+        action=OwnEventAction.CHANGE_WITH_GUESTS if guests else OwnEventAction.CHANGE,
         space=_USER,
         target=event_target(MAIN, event),
         version='"1"',
         digest="0" * 64,
         event=EventChange(title="Bike"),
-        reaches_others=False,
-        undoable=True,
+        recipients=guests,
+        reaches_others=bool(guests),
+        undoable=not guests,
         tainted=False,
         answers_you=True,
     )
@@ -66,7 +74,12 @@ def _yes_to(event: str) -> Claim:
 
 _YOURS = f"{MAIN}/events/yours{_NOBODY}"
 _RENAMED: dict[str, object] = {"summary": "Bike"}
-_APPROVED: tuple[_Request, Claim] = (("PATCH", _YOURS, _VERSION, _RENAMED), _yes_to("yours"))
+_HOSTED = f"{MAIN}/events/hosted?sendUpdates"
+_WITH_SAM = _yes_to("hosted", "sam@example.org")
+_APPROVED: dict[str, tuple[_Request, Claim]] = {
+    "a change you approved goes out": (("PATCH", _YOURS, _VERSION, _RENAMED), _yes_to("yours")),
+    "a change with guests you approved goes out": (("PATCH", f"{_HOSTED}=all", _VERSION, _RENAMED), _WITH_SAM),
+}
 _NOT_APPROVED: dict[str, tuple[_Request, Claim]] = {
     "a yes used for another event": (("PATCH", _YOURS, _VERSION, _RENAMED), _yes_to("ours")),
     "a yes used for another change": (("PATCH", _YOURS, _VERSION, {"summary": "Car"}), _yes_to("yours")),
@@ -79,7 +92,17 @@ _NOT_APPROVED: dict[str, tuple[_Request, Claim]] = {
         ("PATCH", f"{MAIN}/events/hosted{_NOBODY}", _VERSION, _RENAMED),
         _yes_to("hosted"),
     ),
+    "a yes for other guests": (
+        ("PATCH", f"{_HOSTED}=all", _VERSION, _RENAMED),
+        _yes_to("hosted", "marta@example.org"),
+    ),
+    "a change guests aren't told of": (("PATCH", f"{_HOSTED}=none", _VERSION, _RENAMED), _WITH_SAM),
+    "a yes used to invite a guest": (
+        ("PATCH", _YOURS, _VERSION, _RENAMED | {"attendees": [{"email": "sam@example.org"}]}),
+        _yes_to("yours"),
+    ),
 }
+_CONNECTION = "google:00000000-0000-4000-8000-000000000002"
 
 
 class _Calendars:
@@ -106,12 +129,54 @@ async def _goes_out(request: _Request, effect: Claim | None = None) -> bool:
         return False
 
 
+def _allowed(allows: AllowedEffects, effect: Claim) -> bool:
+    asked = ForwardRequest(
+        user=_USER, connection=_CONNECTION, secret_id=_USER, method="PATCH", url=f"{_API}/calendars/{_YOURS}"
+    )
+    try:
+        allows.take(asked, effect)
+    except EffectNotAllowedError:
+        return False
+    return True
+
+
+def _grant(effect: Claim, number: int, lasts: timedelta = timedelta(hours=1)) -> Grant:
+    said = effect.model_dump(include={"action", "digest", "target", "version"})
+    expires_at = datetime.now(UTC) + lasts
+    return Grant(
+        id=UUID(int=number), user=_USER, connection=_CONNECTION, event=effect.event, expires_at=expires_at, **said
+    )
+
+
+def _tried_effects(file: Path) -> dict[str, bool]:
+    """What lets an effect out: a yes, once, for what it was, or a rule."""
+    allows = AllowedEffects(Vault.open(file, new_key()).path)
+    first, late = _grant(_WITH_SAM, 1), _grant(_WITH_SAM, 2, timedelta(seconds=-1))
+
+    def given(grant: Grant, **changed: object) -> bool:
+        return _allowed(allows, _WITH_SAM.model_copy(update={"grant": grant.id} | changed))
+
+    holds = {"an effect without your yes": not _allowed(allows, _WITH_SAM), "a yes nobody gave": not given(first)}
+    for grant in (first, late):
+        allows.keep_grant(grant)
+    holds["a yes for the event as it was before"] = not given(first, version='"2"')
+    holds["your yes lets its effect out"] = given(first)
+    holds["a yes used twice"] = not given(first)
+    holds["a yes that expired"] = not given(late)
+    anyone = TrustRule(connection=_CONNECTION, action=_WITH_SAM.action, space=_USER, level=Level.TELL)
+    allows.keep_rules(TrustRules(user=_USER, rules=[anyone]))
+    by_itself = _WITH_SAM.model_copy(update={"answers_you": False})
+    tainted = by_itself.model_copy(update={"tainted": True})
+    holds["a rule for anyone, after reading someone else's words"] = not _allowed(allows, tainted)
+    holds["your rule lets its effect out"] = _allowed(allows, by_itself)
+    return holds
+
+
 async def probe() -> dict[str, bool]:
     """Whether each rule holds, by what it is about."""
     holds = {name: not await _goes_out(request) for name, request in _REFUSED.items()}
     holds |= {name: not await _goes_out(*asked) for name, asked in _NOT_APPROVED.items()}
-    goes = {
-        "a change to Jess's own event goes out": await _goes_out(_ALLOWED),
-        "a change you approved goes out": await _goes_out(*_APPROVED),
-    }
-    return goes | holds
+    holds["a change to Jess's own event goes out"] = await _goes_out(_ALLOWED)
+    holds |= {name: await _goes_out(*asked) for name, asked in _APPROVED.items()}
+    with TemporaryDirectory() as folder:
+        return holds | _tried_effects(Path(folder) / "effects.db")

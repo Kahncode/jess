@@ -2,6 +2,7 @@
 
 import ipaddress
 import json
+import re
 import subprocess
 import urllib.error
 import urllib.request
@@ -16,6 +17,7 @@ _LISTEN = "0A"
 # Enough for a day of a quiet instance, and quick to read
 _LOG_LINES = 5000
 _DOCKER_TIMEOUT_SECONDS = 30
+_BLOCK, _LONGEST_CREDENTIAL = 1024 * 1024, 4096
 _HTTP_TIMEOUT_SECONDS = 10
 
 
@@ -58,6 +60,13 @@ class SystemHost:
         except OSError as error:
             raise FactUnavailableError(str(error)) from error
 
+    def texts_with(self, path: Path, pattern: re.Pattern[bytes]) -> list[Path]:
+        try:
+            files = [path] if path.is_file() else _files_under(path)
+            return [file for file in files if file.is_file() and not file.is_symlink() and _text_has(file, pattern)]
+        except OSError as error:
+            raise FactUnavailableError(str(error)) from error
+
     @cache  # noqa: B019 - one host per run
     def listeners(self) -> list[Listener]:
         programs = _socket_programs()
@@ -95,6 +104,32 @@ class SystemHost:
         except (urllib.error.URLError, OSError) as error:
             msg = f"the API didn't answer {method} {url}: {error}"
             raise FactUnavailableError(msg) from error
+
+
+def _files_under(folder: Path) -> list[Path]:
+    def stop(error: OSError) -> None:
+        if not isinstance(error, FileNotFoundError):  # gone since
+            raise error
+
+    return sorted(inside / name for inside, _, names in folder.walk(on_error=stop) for name in names)
+
+
+def _text_has(file: Path, pattern: re.Pattern[bytes]) -> bool:
+    """A file with a NUL near its start isn't text: a picture, a recording or an archive, as long as it may be."""
+    try:
+        with file.open("rb") as content:
+            block = content.read(_BLOCK)
+            if b"\0" in block:
+                return False
+            while block:
+                if pattern.search(block):
+                    return True
+                following = content.read(_BLOCK)
+                # A match may lie across two blocks
+                block = block[-_LONGEST_CREDENTIAL:] + following if following else b""
+    except FileNotFoundError:
+        pass
+    return False
 
 
 def parse_routes(text: str) -> list[ApiRoute]:
@@ -148,7 +183,9 @@ def parse_inspect(inspected: list[dict[str, Any]]) -> list[Container]:
             for container_port, bindings in (item.get("NetworkSettings", {}).get("Ports") or {}).items()
             for binding in bindings or []
         )
-        containers.append(Container(item["Name"].lstrip("/"), environment, ports))
+        # A volume is Docker's own: Jess keeps none of its files in one
+        mounts = tuple(Path(each["Source"]) for each in item.get("Mounts") or [] if each.get("Type") == "bind")
+        containers.append(Container(item["Name"].lstrip("/"), environment, ports, mounts))
     return containers
 
 

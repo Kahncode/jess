@@ -363,6 +363,19 @@ jobs:
           done
       - name: The security self-check passes
         run: uv run jess doctor --security --root "$JESS_ROOT"
+      - name: The security self-check fails on a Google token or a model's key where the app can read it
+        run: |
+          # Invented, and written in two parts, so that no secret scan takes them for real ones
+          letters=$(printf 'invented%.0s' 1 2 3 4 5 6 7 8)
+          planted="$JESS_ROOT/data/planted.txt"
+          printf 'ya29.%s\nsk-or-v1-%s\n' "$letters" "$letters" | sudo tee "$planted" > /dev/null
+          if uv run jess doctor --security --root "$JESS_ROOT" --json > "$RUNNER_TEMP/doctor.json"; then
+            echo "The self-check passed with credentials in a mounted file" >&2; exit 1
+          fi
+          for check in google-credentials model-credentials; do
+            jq -e --arg check "$check" '.results[] | select(.id == $check and .status == "failure")' "$RUNNER_TEMP/doctor.json"
+          done
+          sudo rm "$planted"
       - name: The security self-check fails on a Jess port published on all interfaces
         run: |
           printf 'services:\n  api:\n    ports: ["0.0.0.0:8090:8080"]\n' > "$RUNNER_TEMP/public-port.yaml"
