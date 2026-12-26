@@ -6,7 +6,7 @@ import pytest
 from fake_releases import Image
 from install_fakes import IMAGE_FILES, FakeMachine
 from jess_host.image_signature import UntrustedImageError
-from jess_host.install import brain_image, layout, stack
+from jess_host.install import brain_image
 from jess_host.install.machine import InstallError
 from jess_host.update.images import unused_brains
 from jess_host.update.ports import LocalImage, Release
@@ -86,9 +86,3 @@ def test_after_updates_only_the_current_and_the_previous_brains_stay(tmp_path: P
         update(instance)
     assert instance.configured == "0.4.0"
     assert instance.brains == {SECOND, THIRD}
-
-
-def test_the_index_is_a_folder_of_jess_and_the_brain_a_service() -> None:
-    [index] = [spec for spec in layout.FOLDERS if spec.relative == layout.INDEX]
-    assert (index.user, index.mode) == (layout.USER, 0o700)
-    assert "brain" in stack.SERVICES

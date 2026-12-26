@@ -16,7 +16,7 @@ from enum import StrEnum
 from pydantic import BaseModel
 
 from jess.commands.brain.files import BrainFiles
-from jess.commands.brain.index import BrainIndex, IndexRow, IndexUnavailableError
+from jess.commands.brain.index import BrainIndex, IndexAnswer, IndexRow, IndexUnavailableError
 from jess.commands.brain.paths import SUFFIX
 from jess.commands.brain.read import PageName, named
 from jess.commands.brain.recorded import in_files
@@ -54,9 +54,16 @@ async def search_brain(files: BrainFiles, index: BrainIndex, query: str, limit: 
     try:
         answer = await index.search(query, limit)
     except IndexUnavailableError:
-        pages = await in_files(lambda: _texts(files))
+        answer = None
+    # Every page is read and looked through: in the thread, so the API goes on answering meanwhile
+    return await in_files(lambda: _search_files(files, answer, query, limit))
+
+
+def _search_files(files: BrainFiles, answer: IndexAnswer | None, query: str, limit: int) -> SearchView:
+    """GBrain's answer checked against the files; without one, the words in the files alone. Blocking."""
+    pages = {path: content.decode(errors="replace") for path, content in files.pages().items()}
+    if answer is None:
         return SearchView(way=SearchWay.FILES, results=_by_words(query, pages)[:limit])
-    pages = await in_files(lambda: _texts(files))
     found = _checked(answer.rows, pages)
     last = min((page.score for page in found), default=1.0)
     there = {page.path for page in found}
@@ -69,10 +76,6 @@ async def search_brain(files: BrainFiles, index: BrainIndex, query: str, limit: 
     room = max(limit - len(missed), math.ceil(limit / 2))
     way = SearchWay.MEANING if answer.by_meaning else SearchWay.WORDS
     return SearchView(way=way, results=[*found[:room], *missed][:limit])
-
-
-def _texts(files: BrainFiles) -> dict[str, str]:
-    return {path: content.decode(errors="replace") for path, content in files.pages().items()}
 
 
 def _checked(rows: Iterable[IndexRow], pages: Mapping[str, str]) -> list[FoundPage]:

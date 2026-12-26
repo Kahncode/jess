@@ -132,6 +132,10 @@ def test_the_brain_reads_the_pages_writes_its_index_and_reaches_jess_alone(
             "worker",
             "brain",
         }
+    # What makes its folder again runs as root: on that folder alone, and with no network
+    maker = services["brain-index"]
+    assert [mount["source"].rsplit("}/", 1)[1] for mount in maker["volumes"]] == ["index"]
+    assert (maker["network_mode"], maker["cap_drop"], maker["read_only"]) == ("none", ["ALL"], True)
     # Embeddings are asked of the API alone, and no container waits for the brain
     assert services["api"]["networks"]["brain"] == {"aliases": ["embeddings"]}
     assert not [name for name, service in services.items() if "brain" in service.get("depends_on", {})]

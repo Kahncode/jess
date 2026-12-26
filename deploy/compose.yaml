@@ -438,6 +438,34 @@ services:
         limits: {cpus: "0.5", memory: 256M}
     restart: unless-stopped
 
+  # Before the brain's search, at every start: index/ made again if it was deleted, as the installer makes it. As root,
+  # since Docker creates a missing folder as root's, with only what giving it to `jess` takes, and no network
+  brain-index:
+    <<: *jess
+    entrypoint:
+      - install
+      - --directory
+      - --owner=${JESS_UID:?set JESS_UID in config/.env}
+      - --group=${JESS_GID:?set JESS_GID in config/.env}
+      - --mode=700
+      - /srv/jess/index
+    user: "0:0"
+    cap_add: [CHOWN, FOWNER]
+    volumes:
+      - &index
+        type: bind
+        source: ${JESS_ROOT:-/srv/jess}/index
+        target: /srv/jess/index
+        # Also on `brain`: its container may be created before this one starts
+        bind: {create_host_path: true}
+    network_mode: none
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 64M}
+    restart: "no"
+
   # The brain's search: GBrain over `data/`, read-only (jess_brain, tech §6.2). It reaches Jess and nothing else, and has
   # no key but the token they call each other with. Nothing waits for it: without it, Jess searches the files
   brain:
@@ -457,11 +485,10 @@ services:
         read_only: true
         bind: {create_host_path: false}
       # Made again when it is missing: in no backup
-      - type: bind
-        source: ${JESS_ROOT:-/srv/jess}/index
-        target: /srv/jess/index
-        bind: {create_host_path: false}
+      - *index
     networks: [brain]
+    depends_on:
+      brain-index: {condition: service_completed_successfully}
     healthcheck:
       # Healthy while it runs, its index ready or not: the first one takes minutes
       test: ["CMD", "python", "-m", "jess_brain", "healthcheck"]

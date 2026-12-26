@@ -408,11 +408,11 @@ jobs:
           printf '# Lighthouse\n\nThe keeper polishes astrolabes.\n' > "$page"
           commit "Add it back"
           within 10 astrolabes found
-          # The index is made again from the pages
-          $COMPOSE stop brain
+          # Its folder deleted, the start alone makes the index again from the pages, also in a new container
+          $COMPOSE rm --stop --force brain
           rm -rf "$JESS_ROOT/index"
-          uv run scripts/stack.py prepare --root "$JESS_ROOT" --image jess:ci --address https://jess-ci.example.ts.net
           $COMPOSE up --detach --wait brain
+          [ "$(stat --format '%u:%g %a' "$JESS_ROOT/index")" = "$(id -u):$(id -g) 700" ]
           within 90 astrolabes found
       - name: The brain container can't write a page, holds one secret, and reaches Jess alone
         run: |
