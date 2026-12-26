@@ -23,5 +23,5 @@ def calendar_writes(context: Context) -> list[Result]:
     if broken := [name for name, holds in rules.items() if not holds]:
         message = f"The broker's rules for writing to your calendars don't hold: {', '.join(broken)}."
         return [Result("calendar-writes", Status.FAILURE, message, _FIX)]
-    message = f"Jess can write only its own events, without guests: {len(rules)} rules tried."
+    message = f"By itself, Jess can write only its own events, without guests, and yours only as you allowed: {len(rules)} rules tried."
     return [Result("calendar-writes", Status.PASS, message)]

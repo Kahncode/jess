@@ -39,7 +39,7 @@ from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSe
 from jess.db.backup_models import BackupCleanup, RestoreTest
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
-from jess.db.calendar_write_models import CalendarWrite, JessCalendarRow
+from jess.db.calendar_write_models import CalendarWrite, EventChangeRow, JessCalendarRow
 from jess.db.capture_models import Capture, CaptureThing
 from jess.db.change_models import Change, ChangeSet
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
@@ -82,6 +82,7 @@ __all__ = [
     "Decline",
     "EffectRow",
     "Event",
+    "EventChangeRow",
     "GoBack",
     "IdempotencyKey",
     "Item",

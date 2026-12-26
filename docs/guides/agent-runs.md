@@ -20,7 +20,7 @@ await queue_run(session, compare, new)
 - **One change set for a turn:** each command a run executes adds to it, and its sub-runs' too. A command whose `apart` is true, which asks you something, has its own.
 - **A new tool** is a function under `jess/tools/` with `@tool(name, description, arguments, answers=..., given_to=..., commands=...)`, or `command_tool(...)` when it is one command whose every field a model may set. Name every command it runs: the command layer refuses the others. `given_to` is every kind of run unless you narrow it. `waits=True` is for one that raises a card and answers with its `decision_id`: the loop ends there, and the model gets your answer as its result.
 - **A tool that raises a card** gives the card's id as its `Result`'s `decision_id` too. It is kept with the call (`tool_calls.decision_id`), and is how a chat finds the approvals it asked for.
-- **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules, the spending cap or your own events never goes there (D93): propose it as an approval (`jess/commands/proposals/`).
+- **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules or the spending cap never goes there (D93): propose it as an approval (`jess/commands/proposals/`). Your own events change by an [effect](#effects) only.
 - **What a run does outside Jess** is an [effect](#effects), never a call of a provider from a tool.
 - **What a tool answers** is a Pydantic model. The items and events in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, and [whose words it holds](#words-from-outside) is declared. A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
 
@@ -57,6 +57,7 @@ class MoveEvent(Effect):
 
     async def read_target(self, doing): ...  # its version now, and what a card says of it; None: it makes something new
     def declare(self, target): ...  # Declared: connection, space, target, recipients, text, reaches others, undoable
+    def for_target(self, target): ...  # optional: the class for it as it is now, as for an event with or without guests
     def title(self): ...
     def facts(self, target): ...  # the card's lines: the real values, every recipient included
     async def perform(self, doing): ...
@@ -74,4 +75,4 @@ async def move(call: Call, given: Move) -> Result:
 - **Undo of what was made** is the effect's own: what it writes in Jess goes through a command of its own. The journal's commands are `final`: they have no undo.
 - **A check** on what goes out (confidentiality, recipients, the checker) is a function given to `register_check` (`deciding.py`). It returns the warning its card shows, or None. It can't allow anything.
 - **No effect that spends** before the passkey for it is built (M19): a tap is all a card takes now.
-- **Tests:** `tests/effect_desk.py` has an effect with the real `secrets` service, and shows how to stand in for the service it changes.
+- **Tests:** `tests/effect_desk.py` has an effect with the real `secrets` service, and shows how to stand in for the service it changes. `jess/commands/own_events/` is a real one to follow.

@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.calendars.putting_back import YourAccount
 from jess.commands.calendars.writes import EventWrite, Left, Noted, WritableCalendar
 from jess.commands.connections.broker import calendars_through
 from jess.commands.connections.reading import signed_in
@@ -44,20 +45,24 @@ class Providers:
     """The way to each account the writes go through."""
 
     by_account: dict[str, CalendarProvider]
+    # The same accounts, to put your own events back through
+    yours: dict[str, YourAccount]
 
     @classmethod
     async def of(cls, session: AsyncSession, client: SecretsClient, accounts: set[str]) -> Providers:
         """Raises a `ProviderError` when one can't be used: `NotSignedInError` for one that isn't connected."""
-        found = {}
+        found, yours = {}, {}
         for account_id in sorted(accounts):
             query = select(Connection).where(Connection.account_id == account_id)
             if (row := (await session.execute(query)).scalar_one_or_none()) is None:
                 raise NotSignedInError
             try:
-                found[account_id] = calendars_through(client, await signed_in(session, client, row))
+                account = await signed_in(session, client, row)
+                found[account_id] = calendars_through(client, account)
+                yours[account_id] = YourAccount(client, account, row.space_id)
             except SecretsUnavailableError, VaultCannotOpenError:
                 raise UnreachableError from None
-        return cls(found)
+        return cls(found, yours)
 
     async def read(self, calendar: WritableCalendar, event_id: str) -> KeptEvent | None:
         return await self.by_account[calendar.account_id].read_event(calendar.ref, event_id)
@@ -73,6 +78,10 @@ class Providers:
         """
         provider = self.by_account[calendar.account_id]
         try:
+            if calendar.yours:
+                if kept is None:
+                    raise EventChangedError
+                return Sent(etag=await self.yours[calendar.account_id].put_back(calendar.ref, event_id, kept, to))
             if kept is None and to is not None:
                 await provider.create_event(calendar.ref, event_id, to)
             elif kept is not None and to is not None:

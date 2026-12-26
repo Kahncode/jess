@@ -12,12 +12,11 @@ from jess.commands.settings import ChangeSettings
 from jess.db.database import Database
 from jess.providers.events import Period
 from tests.connected_jess import ConnectedJess
-from tests.fake_calendar import ME
+from tests.fake_calendar import ME, SAM
 
 NOW = datetime(2026, 12, 24, 10, tzinfo=UTC)
 FAMILY = "family0123456789@group.calendar.google.com"
 HOLIDAYS = "en.be#holiday@group.v.calendar.google.com"
-SAM = "sam@example.org"
 CALENDARS = [ME, FAMILY, HOLIDAYS, SAM]
 
 

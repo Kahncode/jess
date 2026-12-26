@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.views import CalendarEventView
-from jess.commands.injection.origins import outside_items
+from jess.commands.injection.origins import event_is_outside, outside_items
 from jess.commands.items.common import ItemFields, QuotesItemError
 from jess.commands.items.read import ItemRef
 from jess.commands.layer import CommandError
@@ -89,8 +89,9 @@ async def record_sources(session: AsyncSession, run_id: UUID, loaded: Loaded) ->
         for item_id in sorted(loaded.items)
     ]
     event = CalendarEventRow
+    ids = CalendarRow.external_id.label("calendar_id"), event.external_id.label("event_id")
     events = (
-        select(CalendarRow.external_id.label("calendar_id"), event.external_id.label("event_id"), event.untrusted)
+        select(*ids, event_is_outside().label("untrusted"))
         .join(CalendarRow, CalendarRow.id == event.calendar_id)
         .where(event.id.in_(loaded.events))
     )

@@ -1,19 +1,28 @@
 """
-Which items and labels hold words that may be someone else's (tech §1.3).
+Which items, labels and events hold words that may be someone else's (tech §1.3).
 
 Those that came from outside (`items.tainted`), and those a tainted run wrote in since: its title, its notes, whom it
 waits on, or its log. A label is one whose name a tainted run wrote. Taint only spreads, so rewriting them yourself doesn't clear one.
+An event is one its calendar says so of, or one of yours whose words a tainted run wrote.
 """
 
 from collections.abc import Collection
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.db.calendar_models import CalendarEventRow
+from jess.db.calendar_write_models import EventChangeRow
+from jess.db.connection_models import CalendarRow
+from jess.db.effect_models import EffectRow
 from jess.db.models import Change, Item, ItemEvent, Label, WaitingOn
 from jess.db.time_models import Run
+from shared.calendar_contract import OwnEventAction
+
+# What writes an event's words, not its time alone
+_WRITES_WORDS = (OwnEventAction.CREATE, OwnEventAction.CHANGE, OwnEventAction.CHANGE_WITH_GUESTS)
 
 
 def _changed(table: str, *columns: str) -> Any:  # noqa: ANN401 - a query of ids
@@ -31,6 +40,19 @@ def title_is_outside() -> ColumnElement[bool]:
 def label_is_outside() -> ColumnElement[bool]:
     """A condition on `labels`."""
     return Label.id.in_(_changed("labels", "name"))
+
+
+def event_is_outside() -> ColumnElement[bool]:
+    """A condition on `calendar_events`, joined with `calendars`. Undoing what the run wrote clears the event."""
+    event, change = CalendarEventRow, EventChangeRow
+    wrote = (
+        exists()
+        .where(change.calendar_id == CalendarRow.external_id)
+        .where(or_(change.event_id == event.external_id, change.event_id == event.series_id))
+        .where(EffectRow.id == change.effect_id, EffectRow.tainted, EffectRow.action.in_(_WRITES_WORDS))
+        .correlate(event, CalendarRow)
+    )
+    return or_(event.untrusted, wrote)
 
 
 def _whole_is_outside() -> ColumnElement[bool]:

@@ -25,6 +25,11 @@ def _page(event_id: str, calendar_id: str) -> str:
     return f"https://www.google.com/calendar/event?eid={ids}"
 
 
+def _seen_from(calendar_id: str, person: dict[str, Any]) -> dict[str, Any]:
+    """Google says who is the calendar the event is read in."""
+    return person | {"self": True} if person.get("email") == calendar_id else person
+
+
 @dataclass
 class Account:
     calendars: Synced = field(default_factory=Synced)
@@ -68,9 +73,11 @@ class Account:
             "htmlLink": _page(event_id, calendar["id"]),
             "organizer": {"email": calendar["id"], "self": True},
         }
-        return events.put(
-            event_id, given | content | {"id": event_id, "created": held.get("created", now), "updated": now}
-        )
+        whole = given | content | {"id": event_id, "created": held.get("created", now), "updated": now}
+        whole["organizer"] = _seen_from(calendar["id"], whole["organizer"])
+        if "attendees" in whole:
+            whole["attendees"] = [_seen_from(calendar["id"], each) for each in whole["attendees"]]
+        return events.put(event_id, whole)
 
     def delete_event(self, calendar_id: str, event_id: str) -> None:
         """

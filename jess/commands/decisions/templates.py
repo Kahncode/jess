@@ -108,7 +108,8 @@ class ApprovePayload(_Data):
 
     template: Literal[Template.APPROVE] = Template.APPROVE
     title: PlainText
-    facts: Annotated[list[Fact], Field(max_length=12)] = []
+    # Twelve of the action, and eight of what changed when Jess asks again
+    facts: Annotated[list[Fact], Field(max_length=20)] = []
     warning: Markdown | None = None
     # What ticking "Don't ask again" allows, in its exact words; None: it isn't offered
     tick: PlainText | None = None

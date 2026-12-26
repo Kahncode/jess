@@ -39,7 +39,7 @@ from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
 from shared.forward_contract import ForwardRequest
 from shared.sign_in_contract import Provider
-from tests.agent_run import agent_run
+from tests.agent_run import Trigger, agent_run
 from tests.items import space
 from tests.secrets_service import HOST, client_of, details, service
 
@@ -161,9 +161,7 @@ class EffectDesk:
         return kind(space_id=self.space_id, secret_id=self.secret_id, **given)
 
     @asynccontextmanager
-    async def run(
-        self, trigger: Literal["chat", "background"] = "background", *, tainted: bool = False
-    ) -> AsyncIterator[HeldRun]:
+    async def run(self, trigger: Trigger = "background", *, tainted: bool = False) -> AsyncIterator[HeldRun]:
         """A chat's answers a message written now."""
         async with agent_run(self.work, self.client, trigger) as held:
             async with self.work.transaction() as session:

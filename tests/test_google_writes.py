@@ -1,7 +1,8 @@
 """
 Where the broker lets Jess write (tech §5.1, D39), whatever `jess` asks: the security tests of the write rules.
 
-Its own calendar, and its own events in your main one. Never guests, and never an email.
+Its own calendar, and its own events in your main one, never with guests nor an email. Your own events, only as the effect
+you allowed: `tests/test_own_event_writes.py`.
 """
 
 import base64

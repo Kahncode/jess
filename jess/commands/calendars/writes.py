@@ -23,11 +23,13 @@ from jess.providers.writing import (
 
 @dataclass(frozen=True)
 class WritableCalendar:
-    """A calendar Jess may write to, by the provider's ids: the Jess calendar, or an account's main one."""
+    """A calendar Jess may write to, by the provider's ids: the Jess calendar, an account's main one, or another of yours."""
 
     account_id: str
     external_id: str
     main: bool
+    # What is written there is an event of yours, not one of Jess's own
+    yours: bool = False
 
     @property
     def ref(self) -> CalendarRef:

@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from jess.commands.effects.actions import Effect
 from jess.commands.effects.doing import act
+from jess.outside.sources import Whose, declare
 from jess.tools.registry import Call, Result
 
 
@@ -26,6 +27,9 @@ class EffectResult(BaseModel):
     problem: str | None = None
     decision_id: UUID | None = None
 
+
+# `problem` is in code's own words: an effect never puts its target's in one
+declare(EffectResult, Whose.YOURS)
 
 _SAID = {
     "done": "Done",
