@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.files import version_of
 from jess.commands.brain.page import Page
 from jess.commands.brain.paths import CORE_FACTS, PageKind, link_to, name_of, new_path, page_path, resolve, same_name
-from jess.commands.brain.read import PageNotFoundError, PageView, read_page
+from jess.commands.brain.read import PageNotFoundError, PageView, given_back, read_page
 from jess.commands.brain.recorded import brain_files, in_files, is_current, known_by_writing, settle, write_page
 from jess.commands.items.common import Body
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
@@ -117,7 +117,8 @@ class SavePage(BrainCommand[PageView]):
         current = None if content is None else Page.read(content)
         if not is_current(session, self.path, self.base_version, content):
             raise PageChangedError(self.text, current)
-        page = Page.of(self.text).with_new_facts_known(current or Page.of(""), await known_by_writing(session))
+        before = current or Page.of("")
+        page = given_back(self.text, before).with_new_facts_known(before, await known_by_writing(session))
         summary = f'Changed the page "{name_of(self.path)}"'
         await write_page(session, self.path, content, page, summary)
         return Done(summary, await page_view(session, self.path))

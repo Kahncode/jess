@@ -1,5 +1,6 @@
 """The brain as the app reads it: its folders, a page with its facts typed and its links both ways, and its history."""
 
+from collections import defaultdict, deque
 from datetime import date, datetime
 
 from pydantic import BaseModel
@@ -88,6 +89,23 @@ def named(path: str) -> PageName:
 def _shown(text: str) -> str:
     """As the API can send it: bytes that aren't UTF-8 are shown as `�`."""
     return text.encode("utf-8", errors="surrogateescape").decode("utf-8", errors="replace")
+
+
+def given_back(text: str, before: Page) -> Page:
+    """
+    The page a save gives back, started from `before` as it was shown.
+
+    A line left as it was shown is the line `before` has, with its bytes that aren't UTF-8.
+    """
+    were: defaultdict[str, deque[str]] = defaultdict(deque)
+    for line in before.lines:
+        were[_shown(line).rstrip()].append(line.rstrip())
+    lines: list[str] = []
+    for line in Page.of(text).lines:
+        said = line.rstrip()
+        same = were.get(said)
+        lines.append((same.popleft() if same else said) + line[len(said) :])
+    return Page(tuple(lines))
 
 
 def read_brain(files: BrainFiles) -> BrainView:

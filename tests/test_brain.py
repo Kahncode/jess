@@ -1,10 +1,7 @@
-"""The brain through the API and the command layer: files, commits, undo and Activity kept together, never outside `brain/`."""
+"""The brain through the API and the command layer: files, commits, undo and Activity kept together."""
 
 import asyncio
-import os
-import subprocess
 from pathlib import Path
-from typing import Any
 from uuid import UUID
 
 import pytest
@@ -12,36 +9,20 @@ from httpx2 import AsyncClient
 
 from jess.commands import COMMANDS, Actor, execute, undo
 from jess.commands.brain.facts import ForgetFact, RememberFact
-from jess.commands.brain.files import BrainFiles, BrainUnavailableError
 from jess.commands.brain.known import Confidence
 from jess.commands.brain.pages import BrainCommand, PageChangedError, SavePage
-from jess.commands.brain.paths import CORE_FACTS, BadPathError
+from jess.commands.brain.paths import CORE_FACTS
 from jess.commands.brain.recorded import CORE_FACTS_CAP, CoreFactsFullError, settle
-from jess.commands.layer import CommandError
 from jess.commands.undo import ChangedSinceError
-from jess.data_repo import Area, DataRepo
 from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
+from tests.brain_desk import CONTOSO, TEXT, contoso_page, data_folder, edit, files, log, ok, text_of, write
 from tests.conftest import ScratchDatabase, write_headers
-
-CONTOSO = "companies/Contoso.md"
-TEXT = """---
-type: company
----
-A client.
-
-## Facts
-- Pays late (worked out, 4 invoices, 2026-12-01)
-- Moves in March (claimed by an email, 2026-12-10)
-"""
 
 
 @pytest.fixture
 def data(tmp_path: Path) -> Path:
-    folder = tmp_path / "srv jess é" / "data"
-    folder.mkdir(parents=True)
-    DataRepo(folder).create()
-    return folder
+    return data_folder(tmp_path)
 
 
 @pytest.fixture
@@ -51,38 +32,7 @@ def settings(migrated_database: ScratchDatabase, data: Path) -> JessSettings:
 
 @pytest.fixture
 def contoso(data: Path) -> Path:
-    """A page Jess wrote, committed."""
-    path = data / "brain" / CONTOSO
-    path.parent.mkdir()
-    path.write_bytes(TEXT.encode())
-    DataRepo(data).commit(Area.BRAIN, "as it was")
-    return path
-
-
-def text_of(path: Path) -> str:
-    return path.read_bytes().decode()
-
-
-def edit(path: Path, text: str) -> None:
-    path.write_bytes(text.encode())
-
-
-def log(data: Path) -> list[str]:
-    command = ["git", "-C", str(data), "log", "--format=%s"]
-    return subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout.splitlines()  # noqa: S603
-
-
-def files(data: Path) -> dict[str, bytes]:
-    return BrainFiles(DataRepo(data)).pages()
-
-
-def ok(answer: Any) -> Any:  # noqa: ANN401
-    assert answer.status_code == 200, answer.text
-    return answer.json()
-
-
-async def write(api: AsyncClient, method: str, route: str, **body: Any) -> Any:  # noqa: ANN401
-    return await api.request(method, f"/api/brain{route}", json=body, headers=write_headers())
+    return contoso_page(data)
 
 
 async def test_a_page_is_created_read_edited_and_undone_in_the_app(api: AsyncClient, data: Path) -> None:
@@ -146,6 +96,20 @@ async def test_a_save_marks_only_your_lines_and_is_refused_over_a_newer_one(
     ]
 
 
+async def test_a_save_keeps_the_bytes_that_are_not_utf_8_of_the_lines_you_left(api: AsyncClient, data: Path) -> None:
+    # Two that are shown the same, one of them with a real U+FFFD
+    claims = "- Moves in March (claimed by Ren\ufffd, 2026-12-10)\n".encode()
+    claims += b"- Moves in March (claimed by Ren\xe9, 2026-12-10)\n"
+    written = TEXT.encode() + claims + b"\n## History\n- Caf\xe9\n"
+    contoso_page(data, written)
+
+    page = ok(await api.get("/api/brain/page", params={"path": CONTOSO}))
+    mine = page["text"].replace("A client.", "A good client.")
+    ok(await write(api, "PUT", "/page", path=CONTOSO, text=mine, base_version=page["version"]))
+
+    assert files(data)[CONTOSO] == written.replace(b"A client.", b"A good client.")
+
+
 @pytest.mark.parametrize("name", sorted(name for name, each in COMMANDS.items() if issubclass(each, BrainCommand)))
 async def test_each_command_and_its_undo_are_one_commit_each(
     database: Database, user_id: UUID, data: Path, name: str
@@ -191,38 +155,6 @@ async def test_what_you_changed_by_hand_is_committed_as_yours_before_a_write_of_
     assert [entry["actor"] for entry in entries[:2]] == ["jess", "you"]
 
 
-async def test_a_file_changed_while_jess_writes_is_read_again(
-    database: Database, user_id: UUID, contoso: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    write_file, edits = BrainFiles.write, iter([b"- By hand\n"])
-
-    def edited_first(self: BrainFiles, path: str, content: bytes | None, *, was: bytes | None) -> None:
-        if (edit := next(edits, None)) is not None:
-            contoso.write_bytes(contoso.read_bytes() + edit)
-        write_file(self, path, content, was=was)
-
-    async with database.transaction(user_id=user_id) as session:
-        await settle(session)
-        monkeypatch.setattr(BrainFiles, "write", edited_first)
-        fact = RememberFact(path=CONTOSO, text="Likes PDFs", confidence=Confidence.INFERRED)
-        done = await execute(session, fact, actor=Actor.JESS)
-
-    assert [fact.text for fact in done.value.facts][2:] == ["By hand", "Likes PDFs"]
-
-
-async def test_a_transaction_that_fails_takes_its_file_back(database: Database, user_id: UUID, contoso: Path) -> None:
-    async def cancelled() -> None:
-        async with database.transaction(user_id=user_id) as session:
-            await execute(session, ForgetFact(path=CONTOSO, text="Pays late"), actor=Actor.JESS)
-            assert text_of(contoso) != TEXT
-            raise asyncio.CancelledError
-
-    with pytest.raises(asyncio.CancelledError):
-        await cancelled()
-
-    assert text_of(contoso) == TEXT
-
-
 @pytest.mark.parametrize("actor", [Actor.YOU, Actor.JESS])
 async def test_the_core_facts_never_grow_over_their_cap(
     database: Database, user_id: UUID, data: Path, actor: Actor
@@ -256,74 +188,3 @@ async def test_a_page_deleted_meanwhile_refuses_a_save_with_its_text(
         with pytest.raises(PageChangedError) as refused:
             await execute(session, SavePage(path=CONTOSO, text="Mine", base_version="0" * 40), actor=Actor.YOU)
     assert refused.value.details() == {"yours": "Mine", "current": {"text": None, "version": None}}
-
-
-OUTSIDE = ["../secret.md", "notes/../../secret.md", "/etc/secret.md", "notes/.hidden.md", "people\\..\\secret.md"]
-
-
-@pytest.mark.parametrize("path", OUTSIDE)
-async def test_no_path_reaches_outside_the_brain(api: AsyncClient, data: Path, path: str) -> None:
-    secret = data / "secret.md"
-    edit(secret, "SECRET")
-    query = {"path": path}
-    answers = [
-        await api.get("/api/brain/page", params=query),
-        await api.get("/api/brain/page/history", params=query),
-        await api.delete("/api/brain/page", params=query, headers=write_headers()),
-        await write(api, "PUT", "/page", path=path, text="Mine", base_version=None),
-        await write(api, "POST", "/pages", kind="note", name=path.removesuffix(".md"), text="Mine"),
-        await write(api, "POST", "/page/facts", path=path, text="Mine"),
-        await write(api, "POST", "/page/links", path=CORE_FACTS, to=path),
-    ]
-    assert {answer.status_code for answer in answers} == {422}
-    assert "SECRET" not in "".join(answer.text for answer in answers)
-    assert text_of(secret) == "SECRET"
-
-
-def link_outside(brain: Path, outside: Path, linked: str) -> None:
-    (outside / "notes").mkdir(parents=True)
-    edit(outside / "notes" / "Secret.md", "## Facts\n- SECRET\n")
-    if linked == "brain":
-        brain.rmdir()
-        brain.symlink_to(outside)
-    elif linked == "folder":
-        (brain / "notes").symlink_to(outside / "notes")
-    else:
-        (brain / "notes").mkdir()
-        (brain / "notes" / "Secret.md").symlink_to(outside / "notes" / "Secret.md")
-
-
-def everything_in(folder: Path) -> dict[str, str]:
-    return {at.relative_to(folder).as_posix(): text_of(at) for at in folder.rglob("*") if at.is_file()}
-
-
-@pytest.mark.skipif(os.name == "nt", reason="Windows needs a right to make links")
-@pytest.mark.parametrize("linked", ["file", "folder", "brain"])
-async def test_no_link_on_the_disk_is_followed(
-    database: Database, user_id: UUID, data: Path, tmp_path: Path, linked: str
-) -> None:
-    outside, path = tmp_path / "outside", "notes/Secret.md"
-    link_outside(data / "brain", outside, linked)
-
-    store = BrainFiles(DataRepo(data))
-    with pytest.raises(BrainUnavailableError):
-        store.read(path)
-    with pytest.raises(BrainUnavailableError):
-        store.write(path, b"Mine", was=None)
-    if linked != "brain":
-        assert store.pages() == {}
-    for command in (
-        SavePage(path=path, text="Mine", base_version=None),
-        ForgetFact(path=path, text="SECRET"),
-        *([SavePage(path="notes/New.md", text="Mine", base_version="0" * 40)] if linked != "file" else []),
-    ):
-        async with database.transaction(user_id=user_id) as session:
-            with pytest.raises(CommandError):
-                await execute(session, command, actor=Actor.YOU)
-
-    assert everything_in(outside) == {path: "## Facts\n- SECRET\n"}
-
-
-def test_a_path_is_refused_before_the_disk_is_looked_at(tmp_path: Path) -> None:
-    with pytest.raises(BadPathError):
-        BrainFiles(DataRepo(tmp_path)).write("../x.md", b"Mine", was=None)

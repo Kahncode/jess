@@ -7,6 +7,7 @@ is read-only, every transaction is, and a write raises `JessIsUpdatingError`.
 """
 
 import asyncio
+import contextvars
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -56,12 +57,38 @@ def on_failure(session: AsyncSession, take_back: Callable[[], None]) -> None:
     session.info.setdefault(_ON_FAILURE, []).append(take_back)
 
 
-async def _take_back(session: AsyncSession) -> None:
-    for take_back in reversed(session.info.pop(_ON_FAILURE, ())):
+async def in_thread_to_its_end[T](work: Callable[[], T]) -> T:
+    """
+    Do it in a thread, and wait for its end even when cancelled meanwhile: only then is the cancellation raised.
+
+    For what changes files. `asyncio.to_thread` raises at once, while its thread goes on after the transaction ended.
+    """
+    # The thread's own future, not a task: nothing that cancels every task ends the wait before the thread
+    doing = asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, work)
+    cancelled: asyncio.CancelledError | None = None
+    while not doing.done():
         try:
-            await asyncio.to_thread(take_back)
-        except Exception as error:  # noqa: BLE001 - what made the transaction fail is what is raised
-            get_logger().error("What a failed transaction did in files could not be taken back", error=repr(error))
+            await asyncio.wait([doing])
+        except asyncio.CancelledError as error:
+            cancelled = error
+    if cancelled is not None:
+        doing.exception()  # looked at, so asyncio doesn't report it as lost
+        raise cancelled
+    return doing.result()
+
+
+async def _take_back(session: AsyncSession) -> None:
+    given: list[Callable[[], None]] = session.info.pop(_ON_FAILURE, [])
+
+    def all_back() -> None:
+        for take_back in reversed(given):
+            try:
+                take_back()
+            except Exception as error:  # noqa: BLE001 - what made the transaction fail is what is raised
+                get_logger().error("What a failed transaction did in files could not be taken back", error=repr(error))
+
+    if given:
+        await in_thread_to_its_end(all_back)
 
 
 def data_root(session: AsyncSession) -> Path | None:

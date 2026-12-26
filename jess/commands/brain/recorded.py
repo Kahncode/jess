@@ -9,7 +9,6 @@ The brain's files and the rows that record them, kept together (tech §6.2).
 One transaction at a time changes the brain: each holds its lock until it ends.
 """
 
-import asyncio
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
@@ -28,7 +27,7 @@ from jess.commands.layer import ACTOR_SETTING, Actor, ChangeSetRow, CommandError
 from jess.commands.settings import read_settings
 from jess.data_repo import Area, DataRepo
 from jess.db.brain_models import BrainPage
-from jess.db.database import data_root, on_failure
+from jess.db.database import data_root, in_thread_to_its_end, on_failure
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user
 
@@ -64,9 +63,9 @@ def brain_files(session: AsyncSession) -> BrainFiles:
 
 
 async def in_files[T](work: Callable[[], T]) -> T:
-    """Read or write the files, in a thread. What stops it is said, and refuses the command."""
+    """Read or write the files, in a thread, to its end. What stops it is said, and refuses the command."""
     try:
-        return await asyncio.to_thread(work)
+        return await in_thread_to_its_end(work)
     except FILES_FAILED as error:
         msg = f"The brain's files can't be read or written: {error}"
         raise BrainUnavailableError(msg) from error
@@ -181,8 +180,12 @@ async def _change_file(
         with suppress(ReadAgainError):
             files.change(path, was, was=content, summary="take back what was not kept")
 
-    await in_files(lambda: files.change(path, content, was=was, summary=summary))
-    on_failure(session, take_back)
+    def change() -> None:
+        files.change(path, content, was=was, summary=summary)
+        # Here, not after the wait: a cancellation meanwhile is raised by it, and the file has changed
+        on_failure(session, take_back)
+
+    await in_files(change)
 
 
 def wrote_pages(changes: Sequence[RecordedChange]) -> bool:
