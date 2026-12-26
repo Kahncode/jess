@@ -41,7 +41,9 @@ _HELD: dict[int | str, dict[str, Any]] = {
         "`no_vision`: the chat's model can't see the pictures"
     },
     HTTPStatus.REQUEST_ENTITY_TOO_LARGE: {"description": "`too_large`: a picture over the limit"},
-    HTTPStatus.UNSUPPORTED_MEDIA_TYPE: {"description": "`wrong_type`: not a picture, or not what it says"},
+    HTTPStatus.UNSUPPORTED_MEDIA_TYPE: {
+        "description": "`wrong_type`: not a JPEG, PNG, WebP or GIF, or not what it says"
+    },
 }
 
 _PICTURE_HEADERS = {

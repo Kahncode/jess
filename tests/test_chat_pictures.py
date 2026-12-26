@@ -77,10 +77,26 @@ async def test_a_picture_sent_while_it_replies_taints_the_turn_that_reads_it(des
     assert await found(desk, tainted) == [(True, True)]
 
 
+async def test_a_picture_the_model_refuses_does_not_block_the_chat(desk: ChatDesk) -> None:
+    desk.outside.answers = [says("I see"), 400, says("Go on"), 503, says("Now I see it")]
+    chat = await desk.talk("I see this", pictures=[WHAT_I_SEE])
+    refused = await desk.talk("And this", chat["id"], pictures=[WHAT_I_SEE])
+    assert refused["messages"][-1]["reason"]["code"] == "request_refused"
+
+    await desk.talk("And now?", chat["id"])
+    # One that failed for another reason is sent again
+    await desk.talk("This one", chat["id"], pictures=[WHAT_I_SEE])
+    await desk.talk("Try again", chat["id"])
+
+    assert [len(seen(desk.asked(number))) for number in range(5)] == [1, 2, 0, 1, 1]
+
+
 async def test_what_no_model_here_can_see_is_refused_and_leaves_nothing(desk: ChatDesk) -> None:
     recording = {"media_type": "audio/webm", "content": base64.b64encode(SHORT).decode()}
     fake = {"media_type": "image/png", "content": base64.b64encode(b"<svg/>").decode()}
-    for given in (recording, fake):
+    # Models read no HEIC: the request would be refused
+    photo = {"media_type": "image/heic", "content": base64.b64encode(b"\0\0\0\x18ftypheic\0\0\0\0").decode()}
+    for given in (recording, fake, photo):
         assert (await desk.say_refused(415, pictures=[given])) == "wrong_type"
     # The small one reads text alone
     assert (await desk.say_refused(409, pictures=[WHAT_I_SEE], model="cedar/small")) == "no_vision"

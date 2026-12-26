@@ -2,7 +2,7 @@
 
 import { type ClipboardEvent, type DragEvent, useState } from "react";
 
-import { MOST_SAID, MOST_SAID_BYTES, pictureType } from "@/lib/pictures";
+import { MOST_SAID, MOST_SAID_BYTES, SAID_TYPES } from "@/lib/pictures";
 import type { Talk } from "./use-talk";
 
 export interface Attaching {
@@ -14,8 +14,8 @@ export interface Attaching {
 }
 
 function problem(files: readonly File[], total: number): string | null {
-  if (files.some((file) => !pictureType(file)))
-    return "I can only take pictures: JPEG, PNG, WebP, GIF or HEIC.";
+  if (files.some((file) => !SAID_TYPES.includes(file.type)))
+    return "I can only take pictures: JPEG, PNG, WebP or GIF.";
   if (files.some((file) => file.size > MOST_SAID_BYTES))
     return "This picture is over 5 MB. Send a smaller one.";
   return total > MOST_SAID ? `${String(MOST_SAID)} pictures at most in one message.` : null;

@@ -133,8 +133,12 @@ it("sends a pasted screenshot to the chat of the guide, and keeps it when it cou
   const field = help.getByRole("textbox", { name: "What do you see?" });
   const paste = (file: File) =>
     fireEvent.paste(field, { clipboardData: { files: [file], getData: () => "" } });
-  paste(new File(["%PDF"], "page.pdf", { type: "application/pdf" }));
-  expect(help.getByText(/I can only take pictures/)).toBeVisible();
+  // No model reads an iPhone's own format
+  for (const type of ["application/pdf", "image/heic"]) {
+    paste(new File(["no"], "page", { type }));
+    expect(help.getByText(/I can only take pictures/)).toBeVisible();
+    expect(help.queryByText("page")).toBeNull();
+  }
   paste(new File(["seen"], "page.png", { type: "image/png" }));
   expect(help.getByText("page.png")).toBeVisible();
 

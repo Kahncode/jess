@@ -10,7 +10,8 @@ export const PICTURE_TYPES = [
 ];
 export const MOST_BYTES = 20 * 1024 * 1024;
 
-/** With one message of a chat (jess/chat/pictures.py): how many, and how large each. */
+/** With one message of a chat (jess/chat/pictures.py): which, how many, and how large each. Most models read no HEIC. */
+export const SAID_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 export const MOST_SAID = 4;
 export const MOST_SAID_BYTES = 5 * 1024 * 1024;
 

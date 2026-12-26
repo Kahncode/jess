@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.agents.history import restored, settled
 from jess.agents.prompts import prompt
+from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
 from jess.chat.pictures import with_pictures
 from jess.chat.store import linked_items, touch
@@ -48,14 +49,27 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None) -> s
 
 
 async def said_so_far(session: AsyncSession, chat: Chat, *, sees: bool) -> list[ModelMessage]:
-    """What the turns before exchanged, after what is left of those compacted. A model that `sees` has its pictures."""
-    query = select(Message.steps).where(Message.chat_id == chat.id, Message.steps.is_not(None)).order_by(Message.id)
+    """
+    What the turns before exchanged, after what is left of those compacted. A model that `sees` has its pictures.
+
+    Once a request was refused, the pictures it had stay marks: any may be why, and would have every later one refused.
+    """
+    query = (
+        select(Message.steps, Message.reason)
+        .where(Message.chat_id == chat.id, Message.steps.is_not(None))
+        .order_by(Message.id)
+    )
     history: list[ModelMessage] = []
     if chat.summary:
         history.append(ModelRequest(parts=[UserPromptPart(content=_block("earlier in this chat", chat.summary))]))
-    for steps in (await session.execute(query)).scalars():
-        history += settled(restored(steps))
-    return await with_pictures(session, chat.id, history) if sees else history
+    refused = 0
+    for steps, reason in (await session.execute(query)).all():
+        history += settled(restored(steps or []))
+        if reason and reason["code"] == RequestRefusedError.code:
+            refused = len(history)
+    if not sees:
+        return history
+    return [*history[:refused], *await with_pictures(session, chat.id, history[refused:])]
 
 
 async def true_now(

@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 
 import { api, ApiError, type Schemas, send } from "@/api/client";
-import { base64Of, pictureType } from "@/lib/pictures";
+import { base64Of } from "@/lib/pictures";
 import {
   type CaughtKey,
   ChatsContext,
@@ -28,7 +28,7 @@ const FAILED = "I couldn't get this. Try again.";
 const toSend = (pictures: readonly File[]) =>
   Promise.all(
     pictures.map(async (file) => ({
-      media_type: pictureType(file) ?? file.type,
+      media_type: file.type,
       content: await base64Of(file),
     })),
   );

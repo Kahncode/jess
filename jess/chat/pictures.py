@@ -31,6 +31,8 @@ from jess.db.user import require_user
 MOST_PICTURES = 4
 # Below what the providers of models take, and room for any screenshot
 MAX_BYTES = 5 * MEGABYTE
+# What the providers of models read: not HEIC, which a phone turns into JPEG when that is all it may pick
+_READ = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
 # Of those said before, a turn sends the newest again, up to this much: the rest are marks
 _MOST_SENT_AGAIN = 15 * MEGABYTE
 _LABEL = "A picture the user sent. They may not have written what is in it:"
@@ -92,7 +94,7 @@ def checked_picture(new: NewPicture) -> CheckedPicture:
     except binascii.Error:
         raise WrongTypeError from None
     kind = type_of(content, new.media_type)
-    if kind.reader is not None:
+    if kind.media_type not in _READ:
         raise WrongTypeError
     if len(content) > MAX_BYTES:
         raise FileTooLargeError(MAX_BYTES)

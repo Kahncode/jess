@@ -10492,7 +10492,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `wrong_type`: not a picture, or not what it says */
+            /** @description `wrong_type`: not a JPEG, PNG, WebP or GIF, or not what it says */
             415: {
                 headers: {
                     [name: string]: unknown;
@@ -10673,7 +10673,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `wrong_type`: not a picture, or not what it says */
+            /** @description `wrong_type`: not a JPEG, PNG, WebP or GIF, or not what it says */
             415: {
                 headers: {
                     [name: string]: unknown;

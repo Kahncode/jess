@@ -7,7 +7,7 @@ import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Warning } from "@/components/surfaces";
-import { PICTURE_TYPES } from "@/lib/pictures";
+import { SAID_TYPES } from "@/lib/pictures";
 import type { Attaching } from "./attaching";
 
 /** Under the field: what goes with the message, and Attach. */
@@ -42,7 +42,7 @@ export function Attached({ pictures, refused, take, remove }: Attaching) {
         type="file"
         hidden
         multiple
-        accept={PICTURE_TYPES.join(",")}
+        accept={SAID_TYPES.join(",")}
         aria-label="Pictures of what you see"
         onChange={({ target }) => {
           take([...(target.files ?? [])]);
@@ -56,7 +56,7 @@ export function Attached({ pictures, refused, take, remove }: Attaching) {
   );
 }
 
-/** One you sent; its name in its place where the browser can't show its kind, as an iPhone's photo. */
+/** One you sent; its name in its place where the browser can't show it, as a damaged one. */
 function Sent({ address }: { address: string }) {
   const [shown, setShown] = useState(true);
   return shown ? (
