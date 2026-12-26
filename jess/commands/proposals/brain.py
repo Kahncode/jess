@@ -13,10 +13,13 @@ from pydantic import model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.facts import CorrectFact, FactNotFoundError, FactText, ForgetFact, RememberFact
-from jess.commands.brain.known import Confidence
-from jess.commands.brain.pages import BrainCommand, PagePath, example_page
+from jess.commands.brain.known import Confidence, Known
+from jess.commands.brain.known import Fact as KnownFact
+from jess.commands.brain.page import Page
+from jess.commands.brain.pages import BrainCommand, PagePath, example_page, read_content
 from jess.commands.brain.paths import CORE_FACTS, name_of
 from jess.commands.brain.read import PageNotFoundError
+from jess.commands.brain.recorded import refuse_over_cap, today
 from jess.commands.decisions.kinds import ApprovalKind, register_kind
 from jess.commands.decisions.templates import ApprovePayload, Fact
 from jess.commands.decisions.views import DecisionView
@@ -95,7 +98,18 @@ FACT = register_kind(FactKind())
 
 
 async def propose_fact(session: AsyncSession, path: str, was: str | None, to: str | None) -> DecisionView | None:
-    """Ask for this change. None: you said no to it."""
+    """Ask for this change. None: you said no to it. One the core facts have no room for is refused, never asked."""
     action = ApprovedFact(path=path, was=was, to=to)
+    if path == CORE_FACTS and action.to is not None:
+        await _refuse_without_room(session, action.was, action.to)
     matter = json.dumps([path, was if was is not None else to, action.to is None])
     return await propose(session, FACT, action, hashlib.sha256(matter.encode()).hexdigest())
+
+
+async def _refuse_without_room(session: AsyncSession, was: str | None, to: str) -> None:
+    """`CoreFactsFullError`, with the size a yes would make."""
+    page = Page.read(await read_content(session, CORE_FACTS) or b"")
+    fact = KnownFact(to, Known(Confidence.STATED, on=await today(session)))
+    after = page.with_fact(fact) if was is None else page.correcting(was, fact)
+    if after is not None and after != page:
+        refuse_over_cap(CORE_FACTS, after)

@@ -88,7 +88,7 @@ async def run_at_work(session: AsyncSession) -> RunAtWork | None:
 
 async def find_said(session: AsyncSession, run: RunAtWork, words: str) -> Said | None:
     """The latest message of yours in the run's chat that has these words. None: you didn't write them there."""
-    if run.chat_id is None or not (wanted := _plain(words)):
+    if run.chat_id is None or not (wanted := plain(words)):
         return None
     query = (
         select(Message.id, Message.text, Message.own_words)
@@ -125,23 +125,23 @@ async def check_fact(
     return run, found.message_id
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     """Without what a model changes when it copies: case, the kind of quotes and spaces."""
     return one_line(unicodedata.normalize("NFKC", text).translate(_QUOTES)).casefold()
 
 
 def _same_sentences(one: str, other: str) -> bool:
-    return _plain(one).rstrip(".! ") == _plain(other).rstrip(".! ")
+    return plain(one).rstrip(".! ") == plain(other).rstrip(".! ")
 
 
 def _sentences_with(wanted: str, text: str) -> str | None:
     """The fewest whole sentences in a row of the text that hold the words."""
     sentences = [each for part in _SENTENCE.split(text) if (each := _BULLET.sub("", part.strip()))]
     holds = re.compile(rf"(?<!\w){re.escape(wanted)}(?!\w)")
-    plain = [_plain(each) for each in sentences]
-    if not holds.search(" ".join(plain)):
+    said = [plain(each) for each in sentences]
+    if not holds.search(" ".join(said)):
         return None
     # The first end that holds them, then the last start that still does
-    end = next(n for n in range(1, len(plain) + 1) if holds.search(" ".join(plain[:n])))
-    start = next(n for n in range(end - 1, -1, -1) if holds.search(" ".join(plain[n:end])))
+    end = next(n for n in range(1, len(said) + 1) if holds.search(" ".join(said[:n])))
+    start = next(n for n in range(end - 1, -1, -1) if holds.search(" ".join(said[n:end])))
     return " ".join(sentences[start:end])

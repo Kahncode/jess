@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.facts import RememberFact
 from jess.commands.brain.files import BrainUnavailableError
 from jess.commands.brain.in_runs import run_at_work
-from jess.commands.brain.keeping import NewFact, keep_fact
+from jess.commands.brain.keeping import NewFact, keep_fact, names_core_facts
 from jess.commands.brain.loaded import PageRead, pages_now
 from jess.commands.brain.pages import CreatePage
 from jess.commands.brain.paths import CORE_FACTS, PageKind, is_name
@@ -57,7 +57,7 @@ def _outside(page: PageRead) -> bool:
 
 def cant_keep(facts: Sequence[NewFact]) -> str | None:
     """What is wrong with them, for the model."""
-    if any(each.kind is PageKind.CORE for each in facts):
+    if any(each.kind is PageKind.CORE or names_core_facts(each.name) for each in facts):
         return "Facts go on the page of a person, a company, a project or a note, never in the core facts"
     wrong = [each.name for each in facts if not is_name(each.name)]
     return f"These can't be names of pages: {', '.join(wrong)}" if wrong else None

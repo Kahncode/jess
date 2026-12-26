@@ -99,7 +99,8 @@ def core_facts_changed(stable: str, core_facts: str | None, history: Sequence[Mo
     block = _block("core facts, which replace those above", core_facts or "None")
     if (last := _last_like(history, block)) is not None:
         return [] if last == block else [block]
-    same = core_facts in stable if core_facts else core.HEADING not in stable
+    # The last thing in it, whole: without its last fact, the page is still a part of what it was
+    same = stable.endswith(core_facts) if core_facts else core.HEADING not in stable
     return [] if same else [block]
 
 

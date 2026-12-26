@@ -6,7 +6,6 @@ said it when your words are found in the chat; else it was worked out, or, once 
 their claim.
 """
 
-import re
 from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Annotated
@@ -15,16 +14,27 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.facts import FactFrom, FactText, RememberFact, SaidWords
-from jess.commands.brain.in_runs import RunAtWork, Said, find_said
+from jess.commands.brain.in_runs import RunAtWork, Said, find_said, plain
 from jess.commands.brain.known import Confidence, Fact
 from jess.commands.brain.loaded import pages_now
 from jess.commands.brain.pages import CreatePage
-from jess.commands.brain.paths import CORE_FACTS, FOLDERS, NAME_MAX_LENGTH, PageKind, folder_of, new_path, resolve
+from jess.commands.brain.paths import (
+    CORE_FACTS,
+    FOLDERS,
+    NAME_MAX_LENGTH,
+    BadPathError,
+    PageKind,
+    folder_of,
+    new_path,
+    resolve,
+)
 from jess.commands.layer import Actor, execute
 
 # Whose claim it is when the run doesn't say
 _SOMEONE = "something I read"
-_WORD = re.compile(r"\w+")
+# What may stand around a word without changing what it says. Any other sign does: "€500", "C#", "-5", ".5"
+_BEFORE_WORDS = "\"'«»(["
+_AFTER_WORDS = "\"'«»)].,;:!?"
 # As a fact's text
 _LONGEST = 1_000
 
@@ -89,18 +99,28 @@ async def keep_fact(session: AsyncSession, run: RunAtWork, new: NewFact) -> Kept
     return Kept(path, known.confidence, new=done.change_set_id is not None)
 
 
+def names_core_facts(name: str) -> bool:
+    return resolve(name, "", (CORE_FACTS,)) is not None
+
+
 def _page_of(kind: PageKind, name: str, pages: Collection[str]) -> str | None:
-    """The page there is, in its kind's folder or one you made. None: a new one, whose name is checked."""
+    """
+    The page there is, in its kind's folder or one you made. None: a new one, whose name is checked.
+
+    Never the core facts, which only their own kind writes.
+    """
     if (path := name if name in pages else resolve(name, new_path(kind, "x"), pages)) is None:
         new_path(kind, name)
         return None
+    if path == CORE_FACTS:
+        raise BadPathError(name)
     # A project and a person may share a name
     others = {folder for each, folder in FOLDERS.items() if each is not kind}
     return None if name not in pages and folder_of(path) in others else path
 
 
 def _alike(text: str, name: str, facts: list[Fact]) -> Fact | None:
-    """The fact that says the same but for the name of its page, capitals and punctuation: "Marta prefers email"."""
+    """The fact that says the same but for the name of its page, capitals and the punctuation around words: "Marta prefers email"."""
     of = set(_words(name))
 
     def bare(said: str) -> list[str]:
@@ -111,4 +131,5 @@ def _alike(text: str, name: str, facts: list[Fact]) -> Fact | None:
 
 
 def _words(text: str) -> list[str]:
-    return _WORD.findall(text.casefold())
+    words = (word.lstrip(_BEFORE_WORDS).rstrip(_AFTER_WORDS) for word in plain(text).split())
+    return [word for word in words if word]

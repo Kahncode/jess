@@ -106,6 +106,18 @@ async def test_the_core_facts_stay_the_same_in_the_stable_part_and_an_edit_is_re
     assert said == [[], ["Porto"], [], ["Lisbon"]]
 
 
+async def test_the_last_core_fact_forgotten_is_read_by_the_next_turn(desk: ChatDesk, data: Path) -> None:
+    core = data / "brain" / "Core facts.md"
+    edit(core, "Lives in Lisbon\nMarried to Paul\n")
+    chat = await desk.talk("Hello")
+    edit(core, "Lives in Lisbon\n")
+    await desk.talk("Who am I?", chat["id"])
+
+    said = words_of(desk.asked(1)["messages"][-1])
+    assert "Lives in Lisbon" in said
+    assert "Paul" not in said
+
+
 async def test_a_chat_shortened_twice_leaves_each_fact_once(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, data: Path
 ) -> None:

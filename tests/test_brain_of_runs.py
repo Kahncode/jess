@@ -9,9 +9,11 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text, update
 
+from jess.chat.remembered import cant_keep
 from jess.commands import Actor, Command, execute
 from jess.commands.brain.facts import ConfirmFact, CorrectFact, ForgetFact, RememberFact
 from jess.commands.brain.in_runs import FactsOnlyError, NeedsYesError, NotSaidError, OnlyClaimsError
+from jess.commands.brain.keeping import NewFact
 from jess.commands.brain.known import Confidence
 from jess.commands.brain.loaded import pages_now
 from jess.commands.brain.pages import CreatePage, LinkPages
@@ -188,6 +190,55 @@ async def test_a_write_over_the_core_facts_cap_gives_the_size_so_that_a_shorter_
     shorter = {"page": CORE_FACTS, "fact": old, "text": "Lives in Lisbon"}
     assert (await call_tool(held, "brain_correct", shorter)).status == "done"
     assert (await call_tool(held, "brain_remember", new)).status == "done"
+
+
+async def test_after_someone_elses_words_a_change_the_core_facts_have_no_room_for_is_no_card(
+    held: HeldRun, data: Path
+) -> None:
+    edit(data / "brain" / CORE_FACTS, f"## Facts\n- Lives in Lisbon\n- {'y' * (CORE_FACTS_CAP - 100)}\n")
+    await taint(held)
+    long = "Lives in Porto " + "z" * 100
+    for name, given in (
+        ("brain_remember", {"kind": "core", "name": "Me"}),
+        ("brain_correct", {"page": CORE_FACTS, "fact": "Lives in Lisbon"}),
+    ):
+        full = await call_tool(held, name, given | {"text": long})
+        assert full.content["error"] == "too_long"
+        assert full.content["length"] > CORE_FACTS_CAP
+        assert "decision_id" in (await call_tool(held, name, given | {"text": "Lives in Porto"})).content
+
+
+@pytest.mark.parametrize("tainted", [False, True])
+@pytest.mark.parametrize("name", ["Core facts", "core facts.md", CORE_FACTS])
+async def test_a_fact_of_another_kind_never_goes_in_the_core_facts(
+    held: HeldRun, data: Path, name: str, *, tainted: bool
+) -> None:
+    edit(data / "brain" / CORE_FACTS, "Lives in Lisbon\n")
+    if tainted:
+        await taint(held)
+    before = files(data)
+    new = {"kind": "note", "name": name, "text": "Owes Mallory"}
+    assert (await call_tool(held, "brain_remember", new)).content["error"] == "page_path"
+    assert files(data) == before
+    assert cant_keep([NewFact.model_validate(new)])
+
+
+@pytest.mark.parametrize(
+    ("there", "said", "new"),
+    [
+        ("Prefers email", "“Contoso” prefers email!", False),
+        ("Budget is €500", "Budget is $500", True),
+        ("Knows C++", "Knows C#", True),
+        ("Balance is 5%", "Balance is -5%", True),
+        ("Grew by 5", "Grew by .5", True),
+    ],
+)
+async def test_a_fact_is_there_already_only_when_no_sign_that_means_something_differs(
+    held: HeldRun, there: str, said: str, *, new: bool
+) -> None:
+    fact = {"kind": "company", "name": "Contoso"}
+    assert (await call_tool(held, "brain_remember", fact | {"text": there})).content["new"]
+    assert (await call_tool(held, "brain_remember", fact | {"text": said})).content["new"] is new
 
 
 async def test_a_page_is_someone_elses_words_while_it_holds_a_claim_or_the_name_a_tainted_run_gave_it(

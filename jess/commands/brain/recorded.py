@@ -165,13 +165,18 @@ async def _write_row(session: AsyncSession, path: str, version: str | None) -> N
         await session.execute(insert(BrainPage).values(values))
 
 
+def refuse_over_cap(path: str, page: Page) -> None:
+    if path == CORE_FACTS and len(page.text) > CORE_FACTS_CAP:
+        raise CoreFactsFullError(len(page.text))
+
+
 async def write_page(session: AsyncSession, path: str, was: bytes | None, now: Page | None, summary: str) -> None:
     """The page as it is from now on, None once deleted: its row, its file and one commit. Nothing when it is the same."""
     content = None if now is None else now.content()
     if content == was:
         return
-    if now is not None and path == CORE_FACTS and len(now.text) > CORE_FACTS_CAP:
-        raise CoreFactsFullError(len(now.text))
+    if now is not None:
+        refuse_over_cap(path, now)
     await _write_row(session, path, version_of(content))
     await _change_file(session, path, content, was=was, summary=summary)
 
