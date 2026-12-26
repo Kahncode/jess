@@ -1,6 +1,6 @@
 # Chat
 
-Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046, 0048 and 0054). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
+Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046, 0048, 0054 and 0057). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
 
 ## The agent loop
 

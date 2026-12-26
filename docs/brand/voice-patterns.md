@@ -83,6 +83,7 @@ Right after a yes that leaves Jess, the line counts down: "Sending to Marta in 1
 | Asks although you allowed the action | "You allowed this, but I've read someone else's words in this chat, and you haven't allowed **files@upload.example** by name." |
 | The safety checker has a doubt | "You allowed this, but I'm not sure it is what you asked for." |
 | The safety checker didn't answer | "You allowed this, but I couldn't check that it is what you asked for." |
+| Something changed while the safety checker looked | "You allowed this, but something changed while I checked that it is what you asked for." |
 | Only fits in time off | "This only fits during your time off: Fri 18/12 15:00." |
 
 | After | Text |
