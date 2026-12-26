@@ -246,6 +246,7 @@ def _as_grant(row: ApprovalGrant, claim: Claim) -> Grant:
         target=row.target,
         version=row.target_version,
         event=claim.event,
+        mail=claim.mail,
         expires_at=row.expires_at,
     )
 

@@ -1,6 +1,6 @@
 # Mail
 
-Reading a connected account's mail and writing drafts in it, with only what you allowed (tech §5.1, features §14, D141, D142; migration 0060), in the API. The settings and the setup guide have no screens yet, nothing is sorted, and nothing is sent.
+Reading a connected account's mail and writing drafts in it, with only what you allowed (tech §5.1, features §14, D141, D142; migration 0060), in the API. The settings and the setup guide have no screens yet, and nothing is sent. What Jess makes of each email: [Sorting new mail](mail-sorting.md).
 
 ## What you allow
 
@@ -22,9 +22,10 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 [`jess_secrets/google/mail.py`](../../jess_secrets/google/mail.py) lists every request to Gmail. Gmail's host is allowed only for a sign-in with mail.
 
 - **Reads:** the mailbox's place in its history, the history, a search, a thread, an email, an attachment, the labels and a draft. The parameter that includes Spam and the trash is in none.
-- **Writes:** a label with one of Jess's three names, a new draft, and a change or deletion of a draft that names its version. A body is written again from what was checked.
+- **Writes:** a label with one of Jess's three names, a new draft, a change or deletion of a draft that names its version, and a change to where emails are. A body is written again from what was checked.
+- **Where emails are** changes only through `messages/batchModify`, with the permission to label and archive, and only by the very change your yes or your rule allowed: out of the inbox, one label of yours on, or the exact reverse for an undo ([effects](effects.md#archiving-and-labelling-emails)).
 - **Sending is always refused** (`effect_not_allowed`), whatever the token allows and whatever the request claims: nothing compares an email with an approval yet.
-- **Everything else is refused**, so no email is deleted or moved to the trash, no label is put on one, and Gmail's settings are neither read nor changed.
+- **Everything else is refused**, so no email is deleted or moved to the trash or to Spam, and Gmail's settings are neither read nor changed.
 
 **The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could send. It is `yes` at once when Google granted a permission that sends, asked for or not. Otherwise it calls Gmail's two ways to send with nothing in them, so nothing can leave. A refusal for lack of permission to both is `no`; Google complaining of the empty request is `yes`; any other answer is `not_verified`. It runs once an account is connected, with each test, and for [`jess doctor --security`](stack.md#jess-doctor---security), through `python -m jess send-probe`.
 
@@ -34,7 +35,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 - **New mail** is looked for every 90 seconds in a job per account, `mail.read` ([`jess/commands/mail/polling.py`](../../jess/commands/mail/polling.py)), from the history id where the last complete read ended. That id moves only once everything up to it is kept, and an email is one row by its id: what arrived while Jess was down is found once. When Google no longer knows the id, the emails are listed by date from a day before the last complete read. A new mailbox starts with the last 14 days. One read keeps some 200 emails, and the next goes on at once.
 - **A failure** is the mailbox's own problem, in `mail.problem` of the connection, and each one in a row waits longer.
 - **Spam and the trash** are never read. Gmail gives them to whoever asks by id, so each email is first asked for its labels alone, and nothing more of one that is there. One you take out of them is found as new.
-- **The change marker** `MAIL_CHANGES` ([`markers.py`](../../jess/commands/mail/markers.py)) is every mailbox's history id, for the routines that will read mail.
+- **The change marker** `MAIL_CHANGES` ([`markers.py`](../../jess/commands/mail/markers.py)) is every mailbox's history id, for the routines that read mail. The sorting has its own marker, which says whether an email waits.
 
 ## What is kept
 
@@ -53,6 +54,10 @@ An email is someone else's words ([Other people's words](outside-words.md)), exc
 ## Drafts
 
 [`jess/commands/mail/drafts.py`](../../jess/commands/mail/drafts.py) writes, reads, changes and deletes a draft of Jess's. Its version is the id of the message Gmail keeps in it, which each change replaces. A change or deletion names the version Jess wrote last; Gmail has no such check, so `secrets` reads the draft again just before and refuses when it is another: `DraftChangedError`, and your text stays. An edit made in the moment between the two requests can't be seen. To go on from your edit, read the draft and pass its version as `seen`.
+
+## Archiving and labelling
+
+[`organizing.py`](../../jess/commands/mail/organizing.py) archives emails and puts your own labels on them, up to 100 at once on one card, only where you turned it on. Those already archived, labelled, gone, in Spam or in the trash are left out. What was moved is kept in `mail_moves`, so Undo in Activity puts back those still as Jess left them. The rest is in [effects](effects.md#archiving-and-labelling-emails).
 
 ## Limits
 

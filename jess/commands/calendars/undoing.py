@@ -18,6 +18,7 @@ from jess.commands.calendars.writes import CalendarWriteFailedError, EventWrite,
 from jess.commands.calendars.writing import carry_out, hold_syncs
 from jess.commands.changes import ChangedSince
 from jess.commands.layer import Actor
+from jess.commands.mail.moves import moved_by, put_back
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.undo import ChangedSinceError, check_undo, lock_undo, undo
 from jess.db.calendar_write_models import CalendarWrite
@@ -50,9 +51,13 @@ def _by_event(rows: Sequence[CalendarWrite]) -> list[_Written]:
 async def undo_change_set(
     session: AsyncSession, client: SecretsClient, change_set_id: UUID, *, actor: Actor, now: datetime
 ) -> UUID:
-    """Undo a change set, its events included, and return the undo's. For whatever undoes on your word."""
+    """Undo a change set, its events and the emails it moved included, and return the undo's. For whatever undoes on your word."""
     # The events of what a finished task freed are written after its change set (`jess.commands.planning.freeing`)
     await lock_undo(session, change_set_id)
+    if moves := await moved_by(session, change_set_id):
+        await check_undo(session, change_set_id)
+        for move in moves:
+            await put_back(session, client, move)
     rows = await journal.written_by(session, change_set_id)
     written = _by_event(rows)
     if not written:

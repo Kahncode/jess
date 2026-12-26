@@ -35,11 +35,12 @@ class Capture(Base):
 
     __tablename__ = "captures"
     __table_args__ = (
-        CheckConstraint("source IN ('typed', 'voice', 'pasted', 'picture', 'shared')", name="source"),
+        CheckConstraint("source IN ('typed', 'voice', 'pasted', 'picture', 'shared', 'mail')", name="source"),
         # What isn't your own words is outside material, whatever the device says (tech §1.3)
         CheckConstraint("outside OR source IN ('typed', 'voice')", name="outside"),
         CheckConstraint("state IN ('waiting', 'failed', 'to_read', 'to_sort', 'sorted')", name="state"),
-        CheckConstraint("text IS NOT NULL OR media_type IS NOT NULL", name="content"),
+        # An email's text is never kept: what is found in it is (tech §5.1)
+        CheckConstraint("text IS NOT NULL OR media_type IS NOT NULL OR source = 'mail'", name="content"),
         CheckConstraint("state NOT IN ('waiting', 'failed') OR media_type IS NOT NULL", name="kept"),
         CheckConstraint(
             "(state <> 'failed' OR failure IS NOT NULL) AND (failure IS NULL OR state IN ('failed', 'to_sort'))"

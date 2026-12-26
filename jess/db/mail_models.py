@@ -73,6 +73,8 @@ class Mailbox(Base):
     problem: Mapped[str | None] = mapped_column(Text)
     # What the send probe found (tech §1.5), None until it ran
     can_send: Mapped[str | None] = mapped_column(Text)
+    # The last run that sorted its emails: one at a time
+    sorting_run_id: Mapped[UUID | None] = mapped_column(Uuid)
 
 
 class MailLabelRow(Base):

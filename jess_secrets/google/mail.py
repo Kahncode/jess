@@ -4,7 +4,9 @@ The only requests the broker sends to Gmail (tech §5.1, D141, D142), checked he
 - reading: new mail, a search, a thread, an email, an attachment, the labels, a draft. Never with Spam and Trash;
 - making one of Jess's labels, by its name;
 - a new draft, and a change or the deletion of one, which names the version it is of (`If-Match`). Gmail has no such
-  check: the draft is read just before, here, and refused as Google would when it is another version.
+  check: the draft is read just before, here, and refused as Google would when it is another version;
+- emails archived, or given one label of yours, in one request, only as the very effect that your yes or a rule allows
+  (`jess_secrets.effects`), for a sign-in with that permission; and the reverse, only as your undo.
 
 Sending is refused, whatever the token allows: nothing here can compare an email with what you allowed yet. No other
 request is listed, so an email is never deleted or moved to the trash, and Gmail's settings are never read or changed.
@@ -22,9 +24,11 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints, Valida
 
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.google.allowlist import GMAIL_HOST, Address
+from shared.effect_contract import Claim
 from shared.forward_contract import ForwardResponse
-from shared.mail_contract import LABEL_NAMES
+from shared.mail_contract import INBOX, LABEL_NAMES, OWN_LABEL, MailAction, MailChange
 from shared.secrets_contract import Data
+from shared.sign_in_contract import Permission
 
 _ME = ("gmail", "v1", "users", "me")
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
@@ -52,6 +56,7 @@ _READS = (
 _NEW_LABEL = _address("labels")
 _NEW_DRAFT = _address("drafts")
 _DRAFT = _address("drafts", _ID)
+_ORGANIZE = _address("messages", "batchModify")
 _SENDS = (_address("messages", "send"), _address("drafts", "send"))
 _API = f"https://{GMAIL_HOST}/{'/'.join(_ME)}"
 
@@ -79,6 +84,12 @@ class _DraftBody(Data):
     message: _DraftMessage
 
 
+class _Organized(Data):
+    ids: tuple[str, ...]
+    add: Annotated[tuple[str, ...], Field(alias="addLabelIds")] = ()
+    remove: Annotated[tuple[str, ...], Field(alias="removeLabelIds")] = ()
+
+
 class _KeptMessage(BaseModel):
     id: str
 
@@ -89,12 +100,17 @@ class _KeptDraft(BaseModel):
 
 @dataclass(frozen=True)
 class MailRequest:
-    """A request that may go out. `draft` and `version`: the draft it changes, only while this is its version."""
+    """
+    A request that may go out.
+
+    `draft` and `version`: the draft it changes, only while this is its version. `needs`: what the sign-in must allow.
+    """
 
     method: Literal["GET", "POST", "PUT", "DELETE"]
     body: bytes = b""
     draft: str | None = None
     version: str | None = None
+    needs: Permission | None = None
 
     @property
     def headers(self) -> dict[str, str]:
@@ -105,8 +121,10 @@ def is_mail(url: httpx2.URL) -> bool:
     return url.host == GMAIL_HOST
 
 
-def mail_request(method: str, url: httpx2.URL, headers: Mapping[str, str], body: bytes) -> MailRequest:
-    """Raises `EffectNotAllowedError` for one that sends, `RefusedAddressError` for any other that isn't listed."""
+def mail_request(
+    method: str, url: httpx2.URL, headers: Mapping[str, str], body: bytes, effect: Claim | None = None
+) -> MailRequest:
+    """`effect`: the one it is for, already found allowed. Raises `EffectNotAllowedError` for one that sends, `RefusedAddressError` for any other that isn't listed."""
     if any(send.host == url.host and url.path == f"/{'/'.join(map(str, send.path))}" for send in _SENDS):
         raise EffectNotAllowedError
     given = {name.lower(): value for name, value in headers.items()}
@@ -116,6 +134,8 @@ def mail_request(method: str, url: httpx2.URL, headers: Mapping[str, str], body:
         if body or not given.keys() <= _READ_HEADERS or not any(read.allows(url) for read in _READS):
             raise RefusedAddressError
         return MailRequest("GET")
+    if method == "POST" and _ORGANIZE.allows(url) and given.keys() <= {"accept", "content-type"}:
+        return MailRequest("POST", _organized(body, effect), needs=Permission.MAIL_ORGANIZE)
     return _write(method, url, given, body)
 
 
@@ -135,6 +155,39 @@ def _write(method: str, url: httpx2.URL, given: Mapping[str, str], body: bytes) 
         if method == "DELETE" and not body:
             return MailRequest("DELETE", b"", draft, version)
     raise RefusedAddressError
+
+
+def _organized(body: bytes, effect: Claim | None) -> bytes:
+    """The request is the effect: these emails, archived or labelled so. Raises `RefusedAddressError`."""
+    checked = _checked(_Organized, body)
+    asked = _Organized.model_validate_json(checked)
+    change = None if effect is None else effect.mail
+    if (
+        effect is None
+        or change is None
+        or (asked.ids, asked.add, asked.remove) != (change.ids, change.add, change.remove)
+    ):
+        raise RefusedAddressError
+    if effect.target != change.target or effect.reaches_others or not _is_its_shape(effect, change):
+        raise RefusedAddressError
+    return checked
+
+
+def _is_its_shape(effect: Claim, change: MailChange) -> bool:
+    """What each action may do, so that allowing one never allows another."""
+    archives = (change.add, change.remove) == ((), (INBOX,))
+    labels = not change.remove and _is_own_label(change.add)
+    if effect.action == MailAction.ARCHIVE:
+        return archives
+    if effect.action == MailAction.LABEL:
+        return labels
+    if effect.action != MailAction.PUT_BACK or effect.grant is None:
+        return False
+    return (change.add, change.remove) == ((INBOX,), ()) or (not change.add and _is_own_label(change.remove))
+
+
+def _is_own_label(places: tuple[str, ...]) -> bool:
+    return len(places) == 1 and OWN_LABEL.fullmatch(places[0]) is not None
 
 
 def _checked(form: type[Data], body: bytes) -> bytes:

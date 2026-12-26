@@ -27,6 +27,7 @@ from jess.tools.registry import TOOLS
 from tests.capture_desk import Capturing, capture_desk
 from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
+from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
 
@@ -121,6 +122,8 @@ MODEL_RUNS = {
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
     ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
+    # The reader again: what it files away is decided by the trust rules
+    ("mail.sort_run", "shared"): ModelRun(frozenset({"mail.propose", "effects.request"}), tainted=True),
 }
 
 
@@ -178,10 +181,9 @@ def _steps() -> Reply:
     return calls("final_result", steps=[{"title": each, "estimate_min": 60, "after": []} for each in titles])
 
 
-@pytest.mark.parametrize(("job", "words"), MODEL_RUNS)
-async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
-    desk: Capturing, monkeypatch: pytest.MonkeyPatch, job: str, words: str
-) -> None:
+@pytest.fixture
+def asked(monkeypatch: pytest.MonkeyPatch) -> list[frozenset[str]]:
+    """The commands each transaction of a run asked for."""
     asked, work = [], HeldRun.work
 
     def noted(held: HeldRun, commands: frozenset[str] = frozenset()) -> Work:
@@ -189,15 +191,41 @@ async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
         return work(held, commands)
 
     monkeypatch.setattr(HeldRun, "work", noted)
-    await _start(desk, job, words)
+    return asked
 
-    row = MODEL_RUNS[job, words]
+
+async def _held_to(row: ModelRun, desk: Capturing | SortingMail, asked: list[frozenset[str]]) -> None:
     assert frozenset().union(*asked) == row.commands
     runs = (await desk.run("SELECT kind, grants, tainted, result FROM runs WHERE kind <> 'script'")).all()
     assert [tuple(each) for each in runs] == [("model", [], row.tainted, runs[0].result)]
     assert runs[0].result != "failed"
-    for request in desk.desk.outside.calls:
+    models = desk.models if isinstance(desk, SortingMail) else desk.desk.outside
+    for request in models.calls:
         assert _offered(request.content) == ["final_result"]
+
+
+@pytest.mark.parametrize(("job", "words"), [each for each in MODEL_RUNS if each[0] != "mail.sort_run"])
+async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
+    desk: Capturing, asked: list[frozenset[str]], job: str, words: str
+) -> None:
+    await _start(desk, job, words)
+    await _held_to(MODEL_RUNS[job, words], desk, asked)
+
+
+@pytest.fixture
+async def mail(
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[SortingMail]:
+    async with sorting_mail(settings, database, user_id, tmp_path, monkeypatch, organize=True) as desk:
+        yield desk
+
+
+async def test_so_does_the_sorting_of_mail(mail: SortingMail, asked: list[frozenset[str]]) -> None:
+    await mail.receive("The move")
+    await mail.receive("Spring sale")
+    await mail.wake(read(to_do("Book the van"), {"archive": True}))
+    assert len(await mail.cards("effects.approve")) == 1
+    await _held_to(MODEL_RUNS["mail.sort_run", "shared"], mail, asked)
 
 
 def _offered(content: bytes) -> list[str]:

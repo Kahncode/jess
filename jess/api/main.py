@@ -32,6 +32,7 @@ from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
+from jess.api.mail import router as mail_router
 from jess.api.manifest import router as manifest_router
 from jess.api.models import router as models_router
 from jess.api.oauth import router as oauth_router
@@ -120,6 +121,7 @@ def add_routes(app: FastAPI) -> None:
         agreement_router,
         brain_router,
         connections_router,
+        mail_router,
         people_router,
         places_router,
         plan_router,
