@@ -5,6 +5,9 @@ Starting one gives Google's address, with a state and a PKCE challenge. The stat
 only for the connection it was made for; they live in memory, so a restart forgets them and the page starts again. The
 redirect brings it back with a code, which is exchanged here. The account must be the connection's own, and no other
 connection's: a sign-in with another one is refused, and its tokens are forgotten.
+
+One more permission is asked for alone, and Google adds all that was ever granted to the project. So that is done only
+when none of it is off, and a sign-in that still comes back with more is refused (D141).
 """
 
 import hashlib
@@ -24,6 +27,7 @@ from jess_secrets.google.access import AccessTokens, SignIn, read_client
 from jess_secrets.google.allowlist import CALENDAR_HOST, GMAIL_HOST, PEOPLE_HOST, is_google
 from jess_secrets.google.oauth import Exchanged, SignInError
 from jess_secrets.google.permissions import SCOPES
+from jess_secrets.google.permissions import asked as scopes_asked
 from jess_secrets.vault import Vault
 from shared.secrets_contract import Access, Kind, SecretDetails
 from shared.sign_in_contract import (
@@ -74,6 +78,8 @@ class SignIns:
         # its own thread, and nothing else stores a token
         self._saving = threading.Lock()
         self._removals: Counter[str] = Counter()
+        # What the sign-ins refused for having more brought, by connection. After a restart, one more may be refused
+        self._too_much: dict[str, frozenset[str]] = {}
 
     def save_client(self, account: AccountRef, value: str, lost_id: UUID | None) -> UUID:
         """Save the app's client ID and secret, in place of the ones there were. Their secret's id."""
@@ -97,6 +103,8 @@ class SignIns:
         secret_id, client = await run_in_threadpool(read_client, self._vault, account.user, account.connection)
         if self._redirect is None:
             raise SignInError(SignInRefusal.NO_ADDRESS, account.connection)
+        if asked.adds and not await run_in_threadpool(self._can_add, asked):
+            asked = asked.model_copy(update={"adds": ()})
         now, state, verifier = self._clock(), secrets.token_urlsafe(32), secrets.token_urlsafe(64)
         kept = [(key, each) for key, each in self._started.items() if each.until > now]
         self._started = dict(kept[-(_MAX_OPEN - 1) :])
@@ -134,11 +142,25 @@ class SignIns:
     def account(self, user: UUID, connection: str) -> SignedInAccount:
         """The account the vault holds a sign-in of, whether or not it still works. SecretNotFoundError: none."""
         check_connection(connection)
+        held = self._held(user, connection)
+        if held is None:
+            raise SecretNotFoundError
+        return _view(user, connection, *held)
+
+    def _held(self, user: UUID, connection: str) -> tuple[UUID, SignIn] | None:
         secret_id = self._vault.find(user=user, connection=connection, kind=Kind.OAUTH_TOKEN)
         if secret_id is None:
-            raise SecretNotFoundError
-        sign_in = SignIn.of(self._vault.use(secret_id, user=user, connection=connection).value)
-        return _view(user, connection, secret_id, sign_in)
+            return None
+        return secret_id, SignIn.of(self._vault.use(secret_id, user=user, connection=connection).value)
+
+    def _can_add(self, asked: StartSignIn) -> bool:
+        """Whether nothing that is off was ever granted, as far as is known here: Google would add it too."""
+        connection = asked.account.connection
+        held = self._held(asked.account.user, connection)
+        return held is not None and self._ever(connection, held[1]) <= _scopes(asked)
+
+    def _ever(self, connection: str, held: SignIn | None) -> frozenset[str]:
+        return (held.ever_granted if held else frozenset()) | self._too_much.get(connection, frozenset())
 
     def _save_alone(self, started: _Started, exchanged: Exchanged) -> SignedInAccount:
         with self._saving:
@@ -160,16 +182,16 @@ class SignIns:
     def _save(self, started: _Started, exchanged: Exchanged) -> SignedInAccount:
         asked, account = started.asked, started.asked.account
         user, connection = account.user, account.connection
-        try:
-            held = self.account(user, connection)
-        except SecretNotFoundError:
-            held = None
+        secret_id, held = self._held(user, connection) or (None, None)
         own = {each for each in (asked.expected, held.account_id if held else None) if each is not None}
         if own - {exchanged.account_id}:
             raise SignInError(SignInRefusal.OTHER_ACCOUNT)
         # `others` is as old as the start of this sign-in: another one may have finished since
         if exchanged.account_id in asked.others or self._held_elsewhere(user, connection, exchanged.account_id):
             raise SignInError(SignInRefusal.ACCOUNT_CONNECTED)
+        if asked.adds and not exchanged.scopes <= _scopes(asked):
+            self._too_much[connection] = self._ever(connection, None) | exchanged.scopes
+            raise SignInError(SignInRefusal.MORE_THAN_ON)
         lasts = exchanged.lasts_seconds
         sign_in = SignIn(
             client_id=started.client.client_id,
@@ -177,11 +199,11 @@ class SignIns:
             account_id=exchanged.account_id,
             granted=exchanged.granted,
             lets_send=exchanged.lets_send,
+            ever_granted=self._ever(connection, held) | exchanged.scopes,
             expires_at=self._clock() + timedelta(seconds=lasts) if lasts else None,
         )
         value = sign_in.model_dump_json()
-        if held is not None:
-            secret_id = held.secret_id
+        if secret_id is not None:
             self._vault.replace(
                 secret_id, value, user=user, expires_at=sign_in.expires_at, access=_access(sign_in.granted)
             )
@@ -201,6 +223,11 @@ class SignIns:
 def check_connection(connection: str) -> None:
     if not is_google(connection):
         raise WrongConnectionError
+
+
+def _scopes(asked: StartSignIn) -> frozenset[str]:
+    """All that is on, in Google's names."""
+    return frozenset(scopes_asked(asked.asked).split())
 
 
 def _hashed(state: str) -> bytes:

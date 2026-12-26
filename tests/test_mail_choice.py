@@ -76,6 +76,40 @@ async def test_what_is_turned_off_stops_at_once_and_the_next_sign_in_asks_withou
             await open_mail(session, desk.jess.secrets, desk.account)
 
 
+async def test_a_permission_turned_off_never_comes_back_with_another(desk: MailDesk) -> None:
+    await desk.choose(on=True, send=True)
+    await desk.sign_in()
+    await desk.choose(on=True)
+    await desk.sign_in()
+    await desk.choose(on=True, organize=True)
+
+    assert "include_granted_scopes" not in await asked(desk)
+    await desk.sign_in()
+
+    connection = await view(desk)
+    assert (connection["missing"], "mail_send" in connection["granted"]) == ([], False)
+    assert (await desk.test())["can_send"] == "no"
+
+
+async def test_a_sign_in_that_comes_back_with_more_than_is_on_is_not_kept(desk: MailDesk) -> None:
+    await desk.choose(on=True, send=True)
+    await desk.sign_in()
+    # Google remembers what the account allowed, and Jess no longer does
+    await desk.jess.remove(str(desk.account))
+    desk.account = UUID(await desk.jess.add())
+    await desk.choose(on=True)
+    await desk.sign_in()
+    await desk.choose(on=True, organize=True)
+
+    assert (await desk.sign_in())["sign_in"] == "more_than_on"
+    assert (await view(desk))["missing"] == ["mail_organize"]
+    assert (await desk.test())["can_send"] == "no"
+
+    await desk.sign_in()
+    assert (await view(desk))["missing"] == []
+    assert (await desk.test())["can_send"] == "no"
+
+
 async def test_a_permission_left_out_at_the_sign_in_is_said_and_the_calendars_still_work(desk: MailDesk) -> None:
     await desk.choose(on=False)
     await desk.choose(on=True, organize=True)

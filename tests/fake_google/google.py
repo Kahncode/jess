@@ -76,6 +76,8 @@ class FakeGoogle:
     # Every token and code there ever was
     given: list[str] = field(default_factory=list)
     refreshes: int = 0
+    # All that each account ever allowed the app's project, until its access is removed
+    _allowed: defaultdict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
     # The access and refresh tokens that still work
     _access: dict[str, _Grant] = field(default_factory=dict)
     _refresh: dict[str, _Grant] = field(default_factory=dict)
@@ -95,10 +97,9 @@ class FakeGoogle:
         asked = dict(httpx2.URL(address).params)
         scope = " ".join(each for each in asked["scope"].split() if not without or not each.endswith(without))
         if asked.get("include_granted_scopes") == "true":
-            # What the account's last sign-in that still works has
-            last = next((each for each in reversed(self._refresh.values()) if each.account == account), None)
-            before = set(last.scope.split()) if last else set()
-            scope = " ".join([scope, *sorted(before - set(scope.split()))])
+            # All that was ever allowed, not the last sign-in's alone
+            scope = " ".join([scope, *sorted(self._allowed[account] - set(scope.split()))])
+        self._allowed[account] |= set(scope.split())
         code = self._new("code")
         self._codes[code] = _Code(_Grant(account, scope), asked)
         return {"state": asked["state"], "code": code, "scope": scope}
@@ -109,6 +110,7 @@ class FakeGoogle:
 
     def end_sign_in(self, account: str) -> None:
         """The account's sign-ins stop working, as when you remove Jess's access at Google."""
+        self._allowed.pop(account, None)
         for tokens in (self._access, self._refresh):
             for token in [token for token, grant in tokens.items() if grant.account == account]:
                 del tokens[token]

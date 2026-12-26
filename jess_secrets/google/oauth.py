@@ -66,6 +66,8 @@ class Exchanged:
     access: Access
     account_id: str
     granted: list[Permission]
+    # All of it, in Google's own names
+    scopes: frozenset[str]
     # A permission that sends mail is among them, asked for or not
     lets_send: bool
     # How long the sign-in lasts, for access given for a time only
@@ -86,7 +88,7 @@ def sign_in_address(  # noqa: PLR0913 - what the address carries
         "client_id": client.client_id,
         "redirect_uri": redirect,
         "response_type": "code",
-        "scope": permissions.asked(asked.asked),
+        "scope": permissions.asked(asked.adds or asked.asked),
         "access_type": "offline",
         "prompt": "consent" if account_id else "consent select_account",
         "state": state,
@@ -94,7 +96,7 @@ def sign_in_address(  # noqa: PLR0913 - what the address carries
         "code_challenge_method": "S256",
     }
     if asked.adds:
-        # The new sign-in also has what was granted before, without asking for it again
+        # The new sign-in also has all that was ever granted to the project, without asking for it again
         parameters["include_granted_scopes"] = "true"
     if account_id:
         parameters["login_hint"] = account_id
@@ -114,7 +116,7 @@ async def exchange(http: httpx2.AsyncClient, client: OAuthClient, brought: Code,
         if error.refusal is SignInRefusal.ENDED:  # of a code: used, too old, or another sign-in's
             raise SignInError(SignInRefusal.SIGN_IN_REFUSED) from None
         raise
-    lasts, scope = answer.get("refresh_token_expires_in"), str(answer.get("scope", ""))
+    lasts, scopes = answer.get("refresh_token_expires_in"), frozenset(str(answer.get("scope", "")).split())
     refresh_token = answer.get("refresh_token")
     if not isinstance(refresh_token, str) or not refresh_token:
         raise SignInError(SignInRefusal.SIGN_IN_REFUSED)
@@ -122,8 +124,9 @@ async def exchange(http: httpx2.AsyncClient, client: OAuthClient, brought: Code,
         refresh_token=refresh_token,
         access=_access(answer),
         account_id=_account_id(answer.get("id_token"), client, now),
-        granted=permissions.granted(scope),
-        lets_send=permissions.lets_send(scope),
+        granted=permissions.granted(scopes),
+        scopes=scopes,
+        lets_send=permissions.lets_send(scopes),
         lasts_seconds=lasts if isinstance(lasts, int) and lasts > 0 else None,
     )
 

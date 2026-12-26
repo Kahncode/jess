@@ -109,6 +109,8 @@ const SIGN_IN: Readonly<Record<string, string>> = {
   other_account:
     "You signed in with another account than this one's. Sign in again with the right one.",
   account_connected: "That account is connected already. Sign in with another one.",
+  more_than_on:
+    "Google gave back a permission you turned off, so I didn't keep that sign-in. Sign in again: I'll ask only for what is on.",
   refused_by_organization: "Your organization doesn't allow it yet.",
   no_address: "I don't know my own address, so Google can't send you back. Set it on your server.",
   no_answer: "Google didn't answer. Sign in again in a moment.",

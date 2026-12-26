@@ -45,6 +45,8 @@ async def test_contacts_are_tested_apart_and_the_calendars_work_without_them(jes
     }
 
     jess.google.switched_off = set()
+    # Google forgets what you allowed before, which it would add back
+    jess.google.end_sign_in("1001")
     await jess.sign_in(connection_id, "1001", without="contacts.readonly")
     # A box left unticked: the setup goes on with the next sign-in
     assert await jess.sign_in(connection_id, "1001", without="contacts.readonly") == {"connected": connection_id}

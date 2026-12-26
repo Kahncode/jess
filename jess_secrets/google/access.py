@@ -37,6 +37,8 @@ class SignIn(Data):
     granted: list[Permission]
     # Google granted a permission that sends mail, asked for or not
     lets_send: bool = False
+    # All that Google ever granted this connection, in its own names: adding to a sign-in brings all of it back
+    ever_granted: frozenset[str] = frozenset()
     expires_at: AwareDatetime | None
 
     @classmethod

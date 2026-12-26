@@ -40,11 +40,10 @@ async def start_sign_in(session: AsyncSession, client: SecretsClient, connection
     )
     others = [each for each in (await session.execute(query)).scalars() if each is not None]
     token_id = await _lost(session, row, Kind.OAUTH_TOKEN)
-    permissions, adds = _to_ask(row, lost=token_id is not None)
     asked = StartSignIn(
         account=await _account(session, row),
-        asked=permissions,
-        adds=adds,
+        asked=mail_choice(row).permissions(),
+        adds=_to_add(row, lost=token_id is not None),
         expected=row.account_id,
         others=tuple(others),
         token_id=token_id,
@@ -54,18 +53,11 @@ async def start_sign_in(session: AsyncSession, client: SecretsClient, connection
     return started
 
 
-def _to_ask(row: Connection, *, lost: bool) -> tuple[tuple[Permission, ...], bool]:
-    """
-    What to ask for: all that is on, or what is missing alone, added to a sign-in that works (D141).
-
-    A sign-in that allows something you turned off is replaced whole, by one without it.
-    """
-    on = mail_choice(row).permissions()
-    missing = tuple(each for each in on if each not in row.granted)
-    works = row.account_id is not None and row.problem not in OF_THE_SIGN_IN and not lost
-    if works and row.granted and missing and set(row.granted) <= set(on):
-        return missing, True
-    return on, False
+def _to_add(row: Connection, *, lost: bool) -> tuple[Permission, ...]:
+    """What is missing, to ask for alone and add to a sign-in that works (D141). None: ask for all that is on."""
+    if row.account_id is None or row.problem in OF_THE_SIGN_IN or lost or not row.granted:
+        return ()
+    return tuple(each for each in mail_choice(row).permissions() if each not in row.granted)
 
 
 async def change_account(session: AsyncSession, client: SecretsClient, change: ChangeAccount) -> None:

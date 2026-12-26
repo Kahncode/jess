@@ -36,11 +36,10 @@ def asked(permissions: Iterable[Permission]) -> str:
     return " ".join([_IDENTITY, *(SCOPES[each] for each in permissions)])
 
 
-def granted(scope: str) -> list[Permission]:
+def granted(scopes: frozenset[str]) -> list[Permission]:
     """The permissions in what Google says it granted: some may have been unticked."""
-    given = set(scope.split())
-    return [permission for permission, name in SCOPES.items() if name in given]
+    return [permission for permission, name in SCOPES.items() if name in scopes]
 
 
-def lets_send(scope: str) -> bool:
-    return not _SENDING.isdisjoint(scope.split())
+def lets_send(scopes: frozenset[str]) -> bool:
+    return not _SENDING.isdisjoint(scopes)

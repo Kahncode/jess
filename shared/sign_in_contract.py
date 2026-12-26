@@ -131,14 +131,15 @@ class OpenClient(Data):
 
 class StartSignIn(Data):
     """
-    `asked`: what to ask for, and nothing else.
+    `asked`: all that is on. The sign-in may have nothing else.
 
-    `adds`: to what the account allowed before, which stays (D141). Otherwise the sign-in has only what is asked for.
+    `adds`: what of it to ask for alone, added to what the account allowed before (D141). `secrets` asks for all of
+    `asked` instead when that would bring back something that is off.
     """
 
     account: AccountRef
     asked: Annotated[tuple[Permission, ...], Field(min_length=1)]
-    adds: bool = False
+    adds: tuple[Permission, ...] = ()
     # The account it must be, None for a connection that never signed in
     expected: AccountId | None = None
     # The accounts of the other connections: it can't be one of them
@@ -195,6 +196,8 @@ class SignInRefusal(StrEnum):
     CLIENT_REFUSED = "client_refused"
     # The provider refused the exchange, or left out what Jess needs
     SIGN_IN_REFUSED = "sign_in_refused"
+    # The provider added a permission that is off, granted some other time. The next sign-in asks for all that is on
+    MORE_THAN_ON = "more_than_on"
     ORGANIZATION = "refused_by_organization"
     # The sign-in ended: revoked, expired, or its password changed
     ENDED = "sign_in_ended"
