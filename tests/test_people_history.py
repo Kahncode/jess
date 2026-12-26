@@ -158,7 +158,7 @@ async def test_a_follow_up_comes_once_when_due_and_a_contact_moves_it(
     assert len(await at(DUE + timedelta(days=90))) == 1
 
 
-async def test_a_follow_up_you_closed_yourself_counts_as_being_in_touch(
+async def test_only_a_follow_up_you_closed_yourself_counts_as_being_in_touch(
     api: AsyncClient, database: Database, user_id: UUID
 ) -> None:
     """You may have called them. By the real clock, as the database writes when it was closed."""
@@ -171,10 +171,21 @@ async def test_a_follow_up_you_closed_yourself_counts_as_being_in_touch(
         await note_mail(session, "1001", [spoke])
     await write(api, "PUT", f"/people/{marta}/keep-in-touch", every_days=30)
 
-    async def follow_up() -> str | None:
+    async def rhythm() -> dict[str, Any]:
         async with database.transaction(user_id=user_id) as session:
             await catch_up(session, datetime.now(UTC))
-        return ok(await api.get(f"/api/people/{marta}"))["keep_in_touch"]["item_id"]
+        return ok(await api.get(f"/api/people/{marta}"))["keep_in_touch"]
+
+    async def follow_up() -> str | None:
+        return (await rhythm())["item_id"]
+
+    # Jess closes it when a longer rhythm makes it needless: still counted from the last contact
+    assert await follow_up() is not None
+    changed = await write(api, "PUT", f"/people/{marta}/keep-in-touch", every_days=60)
+    longer = await rhythm()
+    assert longer == changed["value"]["keep_in_touch"] | {"item_id": None}
+    assert longer["next_on"] == (now + timedelta(days=20)).date().isoformat()
+    await write(api, "PUT", f"/people/{marta}/keep-in-touch", every_days=30)
 
     first = await follow_up()
     assert first is not None

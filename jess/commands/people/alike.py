@@ -62,6 +62,17 @@ class Known:
                 self._domains[each].add(domain)
         self._at[domain].add(address)
 
+    def discard(self, address: str) -> None:
+        """No longer known, nor is its domain when nobody else is there."""
+        name, _, domain = address.rpartition("@")
+        for each in _without_one(folded(f"{name}@{_domain(domain)}")):
+            self._whole[each].discard(address)
+        self._at[domain].discard(address)
+        if not self._at[domain]:
+            del self._at[domain]
+            for each in _without_one(folded(_domain(domain))):
+                self._domains[each].discard(domain)
+
     def near(self, address: str) -> set[str]:
         """
         The known ones this may be taken for, itself left out.

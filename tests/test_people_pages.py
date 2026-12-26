@@ -1,5 +1,6 @@
 """A person's page (features §16c, D146): made with the first thing to say, theirs alone, and one page once joined."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid7
@@ -11,6 +12,9 @@ from jess.commands.brain.in_runs import RunAtWork
 from jess.commands.brain.keeping import NewFact, keep_fact
 from jess.commands.brain.pages import SeveralPeopleError
 from jess.commands.brain.paths import PageKind
+from jess.commands.injection.origins import outside_page_names, outside_people
+from jess.commands.layer import Actor, execute
+from jess.commands.people.from_mail import AddWritten, Written
 from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder, files, ok
@@ -80,3 +84,23 @@ async def test_joining_two_with_a_page_keeps_what_both_say_on_one(api: AsyncClie
 
     await write(api, "POST", f"/activity/{joined['change_set_id']}/undo")
     assert (files(data), ok(await api.get("/api/people"))) == (before, people)
+
+
+async def test_joining_keeps_a_name_from_an_email_someone_elses_words(
+    api: AsyncClient, database: Database, user_id: UUID
+) -> None:
+    """Security: the page of the other comes with a name you never gave (tech §1.3)."""
+    async with database.transaction(user_id=user_id) as session:
+        written = Written(
+            address="marta@contoso.example", name="Named in a header", at=datetime(2026, 11, 3, tzinfo=UTC)
+        )
+        await execute(session, AddWritten(people=(written,)), actor=Actor.JESS)
+    (other,) = [each["id"] for each in ok(await api.get("/api/people"))]
+    await write(api, "POST", f"/people/{other}/page")
+    marta = await _add(api, "Marta")
+
+    await write(api, "POST", f"/people/{marta}/join", other_id=other)
+
+    async with database.transaction(user_id=user_id) as session:
+        assert await outside_people(session) == {UUID(marta)}
+        assert await outside_page_names(session) == {"people/Named in a header.md"}

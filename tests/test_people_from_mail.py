@@ -165,6 +165,39 @@ async def test_an_address_one_letter_from_a_known_one_waits_for_you(
     assert ok(await desk.jess.api.get(f"/api/people/{fake['id']}"))["last_contact"] is not None
 
 
+async def test_the_one_you_wrote_to_first_is_known_however_the_emails_are_split(
+    desk: MailDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Security: Marta, known already, is found again further back, in the same job as the one that looks like her."""
+    monkeypatch.setattr(looking_back, "AT_ONCE", 4)
+    for days_ago, address in ((5, MARTA), (6, "a@northwind.example"), (7, "b@fabrikam.example"), (8, "c@home.example")):
+        write_to(desk, address, days_ago)
+    write_to(desk, FAKE, 20)
+    write_to(desk, MARTA, 40)
+
+    await look(desk, "year")
+
+    known = dict(address for addresses in (await people(desk)).values() for address in addresses)
+    assert (known[MARTA], known[FAKE]) == (True, False)
+
+
+async def test_a_doubted_address_makes_nobody_else_at_its_domain_known(
+    desk: MailDesk, database: Database, user_id: UUID
+) -> None:
+    """Security: its domain is no longer one where you know someone."""
+    write_to(desk, "eve@contos0.example", 5)
+    await look(desk, "year")
+    at = datetime.now(UTC) - timedelta(days=30)
+    older = Written(address=MARTA, at=at)
+    between = Written(address="robert@contos0.example", at=at + timedelta(days=10))
+
+    async with database.transaction(user_id=user_id) as session:
+        await execute(session, AddWritten(people=(older, between)), actor=Actor.JESS)
+
+    known = dict(address for addresses in (await people(desk)).values() for address in addresses)
+    assert known == {MARTA: True, "eve@contos0.example": False, between.address: False}
+
+
 async def test_writing_to_a_claimed_address_never_makes_it_that_persons(desk: MailDesk) -> None:
     """Security: someone said it is Marta's, you answered them, and it still isn't hers."""
     marta = (await write(desk, "POST", "/people", name="Marta"))["value"]["id"]

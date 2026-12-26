@@ -17,6 +17,7 @@ from jess.commands.brain.page import Page
 from jess.commands.brain.pages import BrainCommand, linking_to
 from jess.commands.brain.paths import name_of
 from jess.commands.brain.recorded import brain_files, in_files, write_page
+from jess.commands.injection.origins import outside_people
 from jess.commands.layer import CommandError, Done
 from jess.commands.people.views import PersonView, example_person, get_person, page_of_person, read_person
 from jess.db.contact_models import KeepInTouch
@@ -93,7 +94,9 @@ class JoinPeople(BrainCommand[PersonView]):
         if mine is None:
             page_id = (await session.execute(select(Person.page_id).where(Person.id == self.other_id))).scalar_one()
             await session.execute(update(Person).where(Person.id == self.other_id).values(page_id=None))
-            taken = {"page_id": page_id, "name": name_of(theirs), "name_untrusted": False}
+            # Whoever gave the name, joining doesn't make it yours
+            outside = self.other_id in await outside_people(session)
+            taken = {"page_id": page_id, "name": name_of(theirs), "name_untrusted": outside}
             await session.execute(update(Person).where(Person.id == self.person_id).values(**taken))
             return
         # Its row goes with it, so it is nobody's page first

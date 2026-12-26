@@ -114,5 +114,5 @@ class KeepInTouch(Base):
     every_days: Mapped[int] = mapped_column(Integer)
     # When you chose it: counted from then for someone you were never in touch with
     since: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # The last follow-up it gave
+    # The last follow-up it gave, unless Jess closed it
     item_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id"), index=True)

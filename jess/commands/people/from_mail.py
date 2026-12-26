@@ -139,7 +139,8 @@ class _Book:
     def __init__(self, rows: Iterable[_Row], own: Iterable[str], first: dict[str, datetime]) -> None:
         self.rows: dict[str, list[_Row]] = {}
         # When you first wrote to those only your mail made known. The others you said yourself, or are yours
-        self._first, self._known = first, Known(own)
+        self._own = frozenset(own)
+        self._first, self._known = first, Known(self._own)
         for each in rows:
             self.add(each)
 
@@ -147,6 +148,15 @@ class _Book:
         self.rows.setdefault(row.address.lower(), []).append(row)
         if row.claimed_by is None:
             self._known.add(row.address.lower())
+
+    def doubt(self, address: str, claimed_by: str) -> list[UUID]:
+        """It is a claim from now on. The rows that were known."""
+        rows = [each for each in self.rows.get(address, []) if each.claimed_by is None]
+        for row in rows:
+            row.claimed_by, row.by_mail = claimed_by, False
+        if address not in self._own:
+            self._known.discard(address)
+        return [each.id for each in rows]
 
     def is_known(self, address: str) -> bool:
         return any(each.claimed_by is None for each in self.rows.get(address, []))
@@ -216,10 +226,10 @@ class AddWritten(Command[int]):
 
     async def _doubt(self, session: AsyncSession, book: _Book, near: set[str], older: str) -> None:
         """Known only since you wrote to them, and later than to the one they look like."""
-        for row in [each for address in near for each in book.rows[address] if each.claimed_by is None]:
-            row.claimed_by, row.by_mail = f"{_NEARLY} {older}"[:300], False
-            values = {"claimed_by": row.claimed_by, "by_mail": False}
-            await session.execute(update(ContactAddress).where(ContactAddress.id == row.id).values(**values))
+        claimed_by = f"{_NEARLY} {older}"[:300]
+        ids = [each for address in near for each in book.doubt(address, claimed_by)]
+        values = {"claimed_by": claimed_by, "by_mail": False}
+        await session.execute(update(ContactAddress).where(ContactAddress.id.in_(ids)).values(**values))
 
     async def _make_known(self, session: AsyncSession, book: _Book, address: str) -> None:
         """What it looked like isn't known any more, and you wrote to it again."""
@@ -251,6 +261,9 @@ async def add_people(
     """Write what `people_written` found, and that you were in touch. How many people were added."""
     added = 0
     if written:
+        await lock_people(session)
+        # First with those already there: whom you wrote to before whom counts these emails too
+        await note_mail(session, account_id, found)
         command = AddWritten(people=written, own=await own_addresses(session, found))
         added = (await execute(session, command, actor=Actor.JESS)).value
     await note_mail(session, account_id, found)

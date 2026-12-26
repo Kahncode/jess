@@ -23,7 +23,7 @@ Everyone you wrote to is added, from the headers of what you sent: no model is c
 - **Left out:** your own addresses, also those you send from; no-reply addresses by their name; mailing lists, and whoever sent you only automatic emails (`List-Unsubscribe` or `Auto-Submitted`). Only `To` and `Cc` count, not `Bcc`.
 - **The address is known**, `by_mail`. One nearly the same as a known one, or as yours, is a claim until you confirm it (`alike.py`): one sign added, left out, changed or moved, in the address or its domain, once look-alike characters are read as one. Of two known only by mail, the one you wrote to first stays known, in whatever order they are found. Writing to an address someone claimed is a person's doesn't make it theirs: whoever it is comes beside them.
 - **The same person at two addresses** is one only when a contact of your account has both, or when you say so: `POST /api/people/{id}/join` moves the other's addresses, tasks and history, and hours, company and rhythm where this one has none. Two pages become one, and the links follow. Undo parts them again. The same name never joins two people.
-- **The name** is as your contacts have it, or as the email's header says, so it counts as [someone else's words](outside-words.md) until you rename them.
+- **The name** is as your contacts have it, or as the email's header says, so it counts as [someone else's words](outside-words.md) until you rename them. Joining two people keeps that with the name.
 
 ## When you last spoke
 
@@ -39,7 +39,7 @@ Everyone you wrote to is added, from the headers of what you sent: no model is c
 `people.keep_in_touch` gives a person a rhythm, in days (`keep_in_touch`, one each; `in_touch.py`). It counts from the last contact, or from the day you chose it, and is due at 9:00 where you are.
 
 - **When it is due**, the routine `people.in_touch`, every 15 minutes and skipped when there is nothing to do, makes a follow-up with its reminder: "You were last in touch on 02/01/2027." It is in the space of their last task, else of the account you last spoke through, else your first.
-- **Once:** nothing more comes while it is open. A contact closes it, with its card, and the next is counted from there. Closing it yourself counts as being in touch, as you may have called them.
+- **Once:** nothing more comes while it is open. A contact closes it, with its card, and the next is counted from there. Closing it yourself counts as being in touch, as you may have called them. One Jess closes because you chose a longer rhythm doesn't: the next is still counted from the last contact.
 
 ## Known or claimed
 

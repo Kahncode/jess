@@ -158,7 +158,11 @@ class AskInTouch(Command[None]):
 
 
 class BeenInTouch(Command[None]):
-    """You were in touch since their follow-up came, or it isn't due any more: it is finished."""
+    """
+    You were in touch since their follow-up came, or it isn't due any more: it is finished.
+
+    It is forgotten too, as only one you close yourself counts as being in touch.
+    """
 
     command = "people.been_in_touch"
     person_id: UUID
@@ -168,6 +172,7 @@ class BeenInTouch(Command[None]):
         for each in await read_rows(session, [person.id]):
             if each.is_open and each.item_id is not None:
                 await _close(session, each.item_id)
+        await session.execute(update(KeepInTouch).where(KeepInTouch.person_id == person.id).values(item_id=None))
         return Done(f'No need to get in touch with "{person.name}" now', None)
 
     @classmethod
