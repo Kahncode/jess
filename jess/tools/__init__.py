@@ -8,6 +8,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `brain`: what Jess knows, searched, read, and kept.
 - `effects`: what a tool with an effect outside Jess calls. `own_events`: your own events, created, moved, changed and
   canceled so.
+- `rituals`: your rituals, asked to change by a card, and what comes out of their parts.
 - `questions`: asks you something, and waits for the answer.
 """
 
@@ -25,6 +26,7 @@ from jess.tools import (
     plans,
     questions,
     registry,
+    rituals,
 )
 
 __all__ = [
@@ -41,4 +43,5 @@ __all__ = [
     "plans",
     "questions",
     "registry",
+    "rituals",
 ]

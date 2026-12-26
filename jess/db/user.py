@@ -46,6 +46,8 @@ BOOKKEEPING_TABLES = frozenset(
         "wakes",
         "condition_states",
         "runs",
+        "ritual_runs",
+        "ritual_run_parts",
         "run_events",
         "tool_calls",
         "run_sources",

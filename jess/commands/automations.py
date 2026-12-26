@@ -27,7 +27,7 @@ from jess.commands.money import Dollars
 from jess.commands.pauses import PauseView
 from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
 from jess.commands.runs.read import RunView, last_runs
-from jess.commands.runs.registry import ROUTINES, RunResult
+from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.runs.routines import label
 from jess.commands.secrets.accounts import account_label
 from jess.commands.series import clock
@@ -151,9 +151,11 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
     rows = {row.name: row for row in (await session.execute(query.outerjoin(Wake, Wake.routine_id == RoutineRow.id)))}
     holds, runs, broken = await routine_holds(session), await last_runs(session), await _broken_accounts(session)
     costs, views = await routine_costs(session), []
-    for name, routine in sorted(ROUTINES.items()):
+    for name, routine in sorted((await every_routine(session)).items()):
         row, its_runs = rows.get(name), runs.get(name, [])
-        view = AutomationView(kind=Kind.ROUTINE, group=Group.LATER, name=label(name), routine=name, runs=its_runs)
+        view = AutomationView(
+            kind=Kind.ROUTINE, group=Group.LATER, name=await label(session, name), routine=name, runs=its_runs
+        )
         view.last_result, view.cost = _last_result(its_runs), costs.get(name, Decimal(0))
         if row is not None:
             held = holds.get(row.id, Holds())

@@ -38,22 +38,22 @@ from jess.db.time_models import Wake
 class NoNextTimeError(CommandError):
     code = "no_next_time"
 
-    def __init__(self, name: str) -> None:
-        super().__init__(f"{label(name)} has no next time")
+    def __init__(self, label: str) -> None:
+        super().__init__(f"{label} has no next time")
 
 
 class RoutineRunningError(CommandError):
     code = "routine_running"
 
-    def __init__(self, name: str) -> None:
-        super().__init__(f"{label(name)} is running now: its next time is known once it ends")
+    def __init__(self, label: str) -> None:
+        super().__init__(f"{label} is running now: its next time is known once it ends")
 
 
 class AlreadySkippedError(CommandError):
     code = "already_skipped"
 
-    def __init__(self, name: str, when: str) -> None:
-        super().__init__(f"{label(name)} skips {when} already")
+    def __init__(self, label: str, when: str) -> None:
+        super().__init__(f"{label} skips {when} already")
 
 
 class MoveRefusedError(CommandError):
@@ -62,7 +62,7 @@ class MoveRefusedError(CommandError):
 
 async def on_routine(session: AsyncSession, name: str) -> RoutineRow:
     """The routine's row, locked; refused while it is off."""
-    registered(name)
+    await registered(session, name)
     query = select(RoutineRow).where(RoutineRow.name == name).with_for_update()
     row = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
     if row is None:
@@ -74,11 +74,11 @@ async def _next(session: AsyncSession, row: RoutineRow) -> tuple[datetime, Wake,
     """The routine's next time, past what holds it, with its wake and what holds it."""
     wake = (await session.execute(select(Wake).where(Wake.routine_id == row.id))).scalar_one_or_none()
     if wake is not None and wake.run_id is not None:
-        raise RoutineRunningError(row.name)
+        raise RoutineRunningError(await label(session, row.name))
     holds = await holds_of(session, row.id)
-    upcoming = None if wake is None else holds.next_shown(registered(row.name), wake.due_at)
+    upcoming = None if wake is None else holds.next_shown(await registered(session, row.name), wake.due_at)
     if wake is None or upcoming is None:
-        raise NoNextTimeError(row.name)
+        raise NoNextTimeError(await label(session, row.name))
     return upcoming, wake, holds
 
 
@@ -97,11 +97,11 @@ class SkipNextRoutine(Command[datetime | None]):
         row = await on_routine(session, self.name)
         skipped, wake, _ = await _next(session, row)
         if row.skipped_at is not None and row.skipped_at >= wake.due_at:
-            raise AlreadySkippedError(self.name, await day(session, row.skipped_at))
+            raise AlreadySkippedError(await label(session, self.name), await day(session, row.skipped_at))
         await session.execute(update(RoutineRow).where(RoutineRow.id == row.id).values(skipped_at=skipped))
-        after = (await holds_of(session, row.id)).next_shown(registered(self.name), wake.due_at)
+        after = (await holds_of(session, row.id)).next_shown(await registered(session, self.name), wake.due_at)
         then = f"Next: {await day(session, after)}" if after else "It has no time after"
-        summary = f"Skipped {label(self.name, capital=False)} on {await day(session, skipped)}. {then}"
+        summary = f"Skipped {await label(session, self.name, capital=False)} on {await day(session, skipped)}. {then}"
         return Done(summary, after, space_id=row.space_id)
 
     @classmethod
@@ -121,7 +121,7 @@ class MoveNextRoutine(Command[None]):
         row = await on_routine(session, self.name)
         upcoming, _, holds = await _next(session, row)
         moved_from = holds.natural(upcoming)
-        following = registered(self.name).next_time(moved_from)
+        following = (await registered(session, self.name)).next_time(moved_from)
         if self.to <= clock.now():
             msg = "It can only move to a time to come"
             raise MoveRefusedError(msg)
@@ -134,7 +134,11 @@ class MoveNextRoutine(Command[None]):
         values = {"moved_from": moved_from, "moved_to": self.to}
         await session.execute(update(RoutineRow).where(RoutineRow.id == row.id).values(**values))
         when = await day_and_time(session, self.to)
-        return Done(f"Moved the next {label(self.name, capital=False)} to {when}. The others stay", None, row.space_id)
+        return Done(
+            f"Moved the next {await label(session, self.name, capital=False)} to {when}. The others stay",
+            None,
+            row.space_id,
+        )
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -158,7 +162,9 @@ class PauseRoutine(Command[None]):
         await session.execute(update(RoutineRow).where(RoutineRow.id == row.id).values(**values))
         words = await until_words(session, values["paused_until"])  # pyright: ignore[reportArgumentType]
         meanwhile = "meanwhile" if self.until is None else "until then"
-        summary = f"{label(self.name)} is paused {words}. What it would have done {meanwhile} is skipped."
+        summary = (
+            f"{await label(session, self.name)} is paused {words}. What it would have done {meanwhile} is skipped."
+        )
         return Done(summary, None, space_id=row.space_id)
 
     @classmethod
@@ -176,9 +182,9 @@ class ResumeRoutine(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         row = await on_routine(session, self.name)
         if not is_paused(row.paused, row.paused_until):
-            raise NotPausedError(label(self.name, capital=False))
+            raise NotPausedError(await label(session, self.name, capital=False))
         await session.execute(update(RoutineRow).where(RoutineRow.id == row.id).values(**RESUMED))
-        return Done(f"Resumed {label(self.name, capital=False)}", None, space_id=row.space_id)
+        return Done(f"Resumed {await label(session, self.name, capital=False)}", None, space_id=row.space_id)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -203,7 +209,7 @@ class SetRoutineSpace(Command[None]):
                 raise SpaceNotFoundError
             words = name
         await session.execute(update(RoutineRow).where(RoutineRow.id == row.id).values(space_id=self.space_id))
-        return Done(f"{label(self.name)} works for {words} now", None, space_id=self.space_id)
+        return Done(f"{await label(session, self.name)} works for {words} now", None, space_id=self.space_id)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

@@ -61,7 +61,7 @@ async def _of_run(session: AsyncSession, entry: ChangeSet) -> WhyCould:
     if run is not None and run.chat_id is not None:
         return WhyCould(by="message", chat_id=run.chat_id)
     routine = None if run is None else run.routine
-    return WhyCould(by="itself") if routine is None else WhyCould(by="routine", routine=label(routine))
+    return WhyCould(by="itself") if routine is None else WhyCould(by="routine", routine=await label(session, routine))
 
 
 async def _of_effect(session: AsyncSession, effect: EffectRow) -> WhyCould:

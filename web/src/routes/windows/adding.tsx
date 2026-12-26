@@ -32,7 +32,8 @@ export function AddWindow({
     else {
       setWrong("");
       const weekly = days.map((day) => ({ day, ...hoursOf(range) }));
-      onAdd({ name: name.trim(), hours: { weekly, dates: [] }, zone_mode: "follows_me" });
+      const hours = { weekly, dates: [] };
+      onAdd({ name: name.trim(), hours, zone_mode: "follows_me", work: false });
     }
   };
   return (

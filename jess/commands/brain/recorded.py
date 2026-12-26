@@ -22,7 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, Changes, version_of
 from jess.commands.brain.identity import id_of
+from jess.commands.brain.in_runs import run_at_work
 from jess.commands.brain.known import UNMARKED, Confidence, Fact, Known
+from jess.commands.brain.marks import OutsideMarksError, keeps_the_rest
 from jess.commands.brain.named import follow
 from jess.commands.brain.outside import Recorded, look
 from jess.commands.brain.page import Page
@@ -187,6 +189,8 @@ async def write_page(session: AsyncSession, path: str, was: bytes | None, now: P
     content = None if now is None else now.content()
     if content == was:
         return
+    if was is not None and not keeps_the_rest(was, now) and await run_at_work(session) is not None:
+        raise OutsideMarksError
     if now is not None:
         refuse_over_cap(path, now)
     await _write_row(session, path, version_of(content), None if now is None else id_of(now))

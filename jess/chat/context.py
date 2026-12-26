@@ -28,6 +28,7 @@ from jess.agents.prompts import prompt
 from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
 from jess.chat.pictures import with_pictures
+from jess.chat.rituals import ritual_part
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
 from jess.commands.agreement.texts import how_to_work
@@ -49,7 +50,10 @@ _MOST_ITEMS, _ITEM_LENGTH = 5, 12_000
 async def stable_part(session: AsyncSession, chat: Chat, data: Path | None, core_facts: str | None) -> str:
     if chat.stable is not None:
         return chat.stable
-    stable = prompt("chat", await assistant_name(session, data))
+    name = await assistant_name(session, data)
+    stable = prompt("chat", name)
+    if part := await ritual_part(session, chat.id, name):
+        stable += f"\n\n{part}"
     items = await linked_items(session, chat.id)
     if working := await how_to_work(session, await item_space(session, items[0] if items else None)):
         stable += f"\n\n{working}"

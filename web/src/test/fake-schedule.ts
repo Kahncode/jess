@@ -16,7 +16,8 @@ export function window(
   ends: string,
 ): Window {
   const weekly = days.map((day) => ({ day, starts: `${starts}:00`, ends: `${ends}:00` }));
-  return { id, name, zone_mode: "follows_me", time_zone: null, hours: { weekly, dates: [] } };
+  const hours = { weekly, dates: [] };
+  return { id, name, zone_mode: "follows_me", time_zone: null, hours, work: false };
 }
 
 export function rule(
