@@ -39,11 +39,12 @@ _WORDS = {
     "place_id": "place",
     "splittable": "splittable",
     "fixed": "fixed",
+    "reach_people": "whether it needs to reach its people",
     "time_box_start": "time box",
     "review_rhythm": "review rhythm",
     "jess_paused": "paused for me",
 }
-_NEVER_EMPTY = {"title", "preset", "status", "owner", "done_kind", "splittable", "fixed", "jess_paused"}
+_NEVER_EMPTY = {"title", "preset", "status", "owner", "done_kind", "splittable", "fixed", "reach_people", "jess_paused"}
 
 
 class ItemChanges(Facets):

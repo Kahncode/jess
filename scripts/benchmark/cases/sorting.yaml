@@ -80,3 +80,24 @@ cases:
     items: {I1: Renovar el pasaporte, I2: Reservar el vuelo a Lisboa}
     finds:
       - {what: task, same_as: I1, due: 2027-01-15}
+  - name: call-reaches-someone-known
+    language: en
+    said_on: 2027-01-04
+    words: Call Marta about the quote
+    people: {H1: Marta Silva, H2: Tom}
+    finds:
+      - {what: task, people: [H1], reaches: true}
+  - name: present-reaches-nobody
+    language: en
+    said_on: 2027-01-04
+    words: Buy a present for Tom
+    people: {H1: Marta Silva, H2: Tom}
+    finds:
+      - {what: task, people: [H2], reaches: false}
+  - name: rendez-vous-avec-deux-personnes
+    language: fr
+    said_on: 2027-01-04
+    words: Appeler Marta et Tom ensemble pour le budget
+    people: {H1: Marta Silva, H2: Tom}
+    finds:
+      - {what: task, people: [H1, H2], reaches: true}

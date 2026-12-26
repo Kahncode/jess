@@ -103,6 +103,7 @@ def _did_not_fit(gathered: Gathered, out: NotPlaced) -> DidNotFit:
         why=out.why,
         waits_for=tuple(sorted(out.waits_for)),
         rules=tuple(dict.fromkeys(gathered.origins[each] for each in out.rules)),
+        unmet=gathered.unmet.get(wanted.id) if out.why is WhyNot.NOT_ALLOWED else None,
         ways_out=tuple(ways),
         exception=exception,
     )

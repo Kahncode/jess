@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.calendars.syncing import UnreadCalendar
 from jess.commands.calendars.writes import LeftEvent
+from jess.commands.scheduling.parts import Unmet
 from jess.solver.types import Why, WhyNot
 
 
@@ -81,6 +82,8 @@ class DidNotFit(_Kept):
     waits_for: tuple[UUID, ...] = ()
     # `rules`: those that leave no place
     rules: tuple[UUID, ...] = ()
+    # `not_allowed`: whose hours don't meet in the weeks planned. None: they do, but not for long enough
+    unmet: Unmet | None = None
     # Only those that exist
     ways_out: tuple[WayOutKind, ...]
     exception: OfferedException | None = None

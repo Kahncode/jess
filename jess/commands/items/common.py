@@ -97,6 +97,7 @@ FACETS = (
     "place_id",
     "splittable",
     "fixed",
+    "reach_people",
     "time_box_start",
     "time_box_end",
     "review_rhythm",
@@ -123,6 +124,8 @@ class ItemFields(BaseModel):
     place_id: UUID | None
     splittable: bool
     fixed: bool
+    # Planned only when all of its people can be reached
+    reach_people: bool
     time_box_start: date | None
     time_box_end: date | None
     review_rhythm: ReviewRhythm | None

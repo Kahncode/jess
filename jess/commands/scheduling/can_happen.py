@@ -2,21 +2,20 @@
 When an item can happen (features §7, tech §3.6): the one place the solver and the screens read it from.
 
 It is where your side and theirs meet: the item's windows and days (`jess.commands.scheduling.inheritance`), and the
-opening hours of its place, or its own while its place has none, and those of its mode. The other rules, a no-go time included, are the solver's to weigh by their
-strength. The line on the item's page is given in typed parts, never as a sentence: the app words it.
+opening hours of its place, or its own while its place has none, those of its mode, and those of each person it needs to
+reach (D140). The other rules, a no-go time included, are the solver's to weigh by their strength. The line on the item's
+page is given in typed parts (`parts`), never as a sentence: the app words it.
 """
 
 from collections import defaultdict
 from collections.abc import Collection
-from dataclasses import replace
-from datetime import datetime, time, timedelta
-from enum import StrEnum
+from dataclasses import dataclass, replace
+from datetime import timedelta
 from functools import cached_property
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.items.common import Mode
@@ -24,7 +23,21 @@ from jess.commands.scheduling.hours import Hours
 from jess.commands.scheduling.inheritance import HoursRules, Placed, read_hours_rules, read_placed
 from jess.commands.scheduling.item_hours import ItemHours
 from jess.commands.scheduling.kinds import HoursRule, Strength
-from jess.commands.scheduling.opening import OpeningView, list_opening_hours
+from jess.commands.scheduling.opening import KnownOpening, list_opening_hours
+from jess.commands.scheduling.parts import (
+    Above,
+    CanHappen,
+    DaysPart,
+    FreeRange,
+    NamedPerson,
+    NamedWindow,
+    ReachedPerson,
+    Side,
+    TheirHours,
+    Unmet,
+    UsualHours,
+    WindowsPart,
+)
 from jess.commands.scheduling.rules import RuleView
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.scheduling.spans import MIDNIGHT, LocalRange, Span, local_ranges, meeting, merged, spans_of
@@ -34,115 +47,42 @@ from jess.commands.series.rules import comes_at
 from jess.providers.events import Period
 
 
-class Side(StrEnum):
-    """What says when an item can happen: your windows and days, then their hours."""
+@dataclass(frozen=True)
+class _Reached:
+    """A side with its moments; `person`: who it is, when it is someone."""
 
-    WINDOWS = "windows"
-    DAYS = "days"
-    PLACE = "place"
-    ITEM = "item"
-    MODE = "mode"
-
-
-class _Part(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    side: Side
+    spans: tuple[Span, ...]
+    person: ReachedPerson | None = None
 
 
-class NamedWindow(_Part):
-    id: UUID
-    name: str
-
-
-class WindowsPart(_Part):
-    windows: tuple[NamedWindow, ...]
-    # Where it comes from and how strict it is; None when nothing speaks for the item: any of your windows
-    said_by: ScopeView | None
-    strength: Strength | None
-
-
-class DaysPart(_Part):
-    days: tuple[int, ...]
-    said_by: ScopeView
-    strength: Strength
-
-
-class Above(_Part):
-    """What it would have if it said nothing itself."""
-
-    windows: WindowsPart
-    days: DaysPart | None
-
-
-class TheirHours(_Part):
-    """The opening hours of the item's place, of itself or of its mode, in their time zone."""
-
-    place_id: UUID | None
-    item_id: UUID | None
-    mode: Mode | None
-    time_zone: str
-    hours: Hours
-
-
-class UsualHours(_Part):
-    """In your time zone, the same hours on each of these days (0 is Monday). An end at 00:00 is the day's end."""
-
-    days: tuple[int, ...]
-    starts: time
-    ends: time
-
-
-class Unmet(_Part):
-    """
-    The sides that don't meet in the period: `one` and `other`.
-
-    `one` is empty when `other` has no time of its own then, and has several sides when they meet each other, but
-    never at a time `other` has too.
-    """
-
-    one: tuple[Side, ...]
-    other: Side
-
-
-class FreeRange(_Part):
-    starts_at: datetime
-    ends_at: datetime
-
-
-class CanHappen(_Part):
-    # In the period, in order, never touching: empty when it can't happen then, and `unmet` says why
-    ranges: tuple[FreeRange, ...]
-    unmet: Unmet | None
-    windows: WindowsPart
-    # None: on any day
-    days: DaysPart | None
-    above: Above
-    theirs: tuple[TheirHours, ...]
-    # The week the period starts in, without the exceptions on dates: "weekdays, 09:00 to 16:00"
-    usual: tuple[UsualHours, ...]
-
-
-type _Sides = list[tuple[Side, tuple[Span, ...]]]
+type _Sides = list[_Reached]
 
 
 def _unmet(sides: _Sides) -> Unmet | None:
     """Which two sides don't meet: a side with no time, then a pair, then one against all those before it."""
-    for side, spans in sides:
-        if not spans:
-            return Unmet(one=(), other=side)
-    for index, (side, spans) in enumerate(sides):
-        for before, theirs in sides[:index]:
-            if not meeting(theirs, spans):
-                return Unmet(one=(before,), other=side)
-    together = sides[0][1]
-    for index, (side, spans) in enumerate(sides[1:], start=1):
-        together = meeting(together, spans)
+    for each in sides:
+        if not each.spans:
+            return _said([], each)
+    for index, each in enumerate(sides):
+        for before in sides[:index]:
+            if not meeting(before.spans, each.spans):
+                return _said([before], each)
+    together = sides[0].spans
+    for index, each in enumerate(sides[1:], start=1):
+        together = meeting(together, each.spans)
         if not together:
-            return Unmet(one=tuple(before for before, _ in sides[:index]), other=side)
+            return _said(sides[:index], each)
     return None
 
 
-def _key(opening: OpeningView) -> UUID | Mode | None:
-    return opening.place_id or opening.item_id or opening.mode
+def _said(one: _Sides, other: _Reached) -> Unmet:
+    people = tuple(each.person for each in (*one, other) if each.person is not None)
+    return Unmet(one=tuple(dict.fromkeys(each.side for each in one)), other=other.side, people=people)
+
+
+def _key(opening: KnownOpening) -> UUID | Mode | None:
+    return opening.place_id or opening.item_id or opening.mode or opening.person_id
 
 
 class _Week:
@@ -174,13 +114,21 @@ class _Week:
         return self._known[days]
 
     def sides(self, item: Placed) -> _Sides:
-        found: _Sides = [(Side.WINDOWS, self.windows(self._book.windows_of(item)[1]))]
+        found: _Sides = [_Reached(Side.WINDOWS, self.windows(self._book.windows_of(item)[1]))]
         if days := self._book.rules.days_of(item):
-            found.append((Side.DAYS, self.days(days[1])))
-        for opening in self._book.theirs(item):
+            found.append(_Reached(Side.DAYS, self.days(days[1])))
+        return found + self.theirs(item)
+
+    def theirs(self, item: Placed) -> _Sides:
+        found: _Sides = []
+        for opening, person in self._book.theirs(item):
             side = Side.PLACE if opening.place_id else Side.ITEM if opening.item_id else Side.MODE
-            key = _key(opening)
-            found.append((side, self._hours(key, opening.hours, ZoneInfo(opening.time_zone))))
+            spans = self._hours(_key(opening), opening.hours, ZoneInfo(opening.time_zone))
+            if person is None:
+                found.append(_Reached(side, spans))
+            else:
+                hours = {"time_zone": opening.time_zone, "hours": opening.hours}
+                found.append(_Reached(Side.PERSON, spans, ReachedPerson(**dict(person), **hours)))
         return found
 
 
@@ -188,7 +136,7 @@ class Book:
     """Every window, rule and opening hours, read once for all the items asked about."""
 
     def __init__(
-        self, zone: ZoneInfo, windows: list[WindowView], rules: HoursRules, openings: list[OpeningView], within: Span
+        self, zone: ZoneInfo, windows: list[WindowView], rules: HoursRules, openings: list[KnownOpening], within: Span
     ) -> None:
         self.zone, self.rules = zone, rules
         self.windows = {window.id: window for window in windows}
@@ -217,10 +165,17 @@ class Book:
         rule, days = said
         return DaysPart(days=days, said_by=rule.applies_to, strength=rule.strength)
 
-    def theirs(self, item: Placed) -> list[OpeningView]:
+    def theirs(self, item: Placed) -> list[tuple[KnownOpening, NamedPerson | None]]:
+        """The hours it depends on, and whose they are when they are someone's. A person without any limits nothing."""
         reached = self._openings.get(item.place_id) or self._openings.get(item.id)
-        found = (reached, self._openings.get(item.mode))
-        return [opening for opening in found if opening is not None]
+        found = [(reached, None), (self._openings.get(item.mode), None)]
+        found += [(self._openings.get(person.id), person) for person in item.people]
+        return [(opening, person) for opening, person in found if opening is not None]
+
+    def never_reached(self, item: Placed, within: Span) -> Unmet | None:
+        """Why no window of yours meets the hours it depends on then, whatever its rules. None: some time does."""
+        sides = [_Reached(Side.WINDOWS, self.asked.windows(self.every_window)), *self.asked.theirs(item)]
+        return _unmet([replace(each, spans=meeting(each.spans, (within,))) for each in sides])
 
     def _usual_hours(self, item: Placed) -> tuple[UsualHours, ...]:
         days: dict[LocalRange, set[int]] = defaultdict(set)
@@ -239,15 +194,15 @@ class Book:
             windows=self.windows_of(item)[0],
             days=self._days_part(item),
             above=Above(windows=self.windows_of(item, above=True)[0], days=self._days_part(item, above=True)),
-            theirs=tuple(TheirHours(**dict(opening)) for opening in self.theirs(item)),
+            theirs=tuple(TheirHours(**dict(opening), person=person) for opening, person in self.theirs(item)),
             usual=self._usual_hours(item),
         )
 
 
 def _together(sides: _Sides) -> tuple[Span, ...]:
-    (_, spans), *others = sides
-    for _, each in others:
-        spans = meeting(spans, each)
+    spans = sides[0].spans
+    for each in sides[1:]:
+        spans = meeting(spans, each.spans)
     return spans
 
 
@@ -263,7 +218,7 @@ async def when_it_can_happen(
     return {item.id: book.can_happen(item) for item in await read_placed(session, item_ids)}
 
 
-async def read_book(session: AsyncSession, period: Period, rules: HoursRules, openings: list[OpeningView]) -> Book:
+async def read_book(session: AsyncSession, period: Period, rules: HoursRules, openings: list[KnownOpening]) -> Book:
     within = Span(period.starts_at, period.ends_at)
     return Book(await home_zone(session), await list_windows(session), rules, openings, within)
 
@@ -283,8 +238,8 @@ async def if_it_said(session: AsyncSession, item_id: UUID, hours: ItemHours, per
     if hours.theirs is not None:
         openings = [each for each in openings if _key(each) not in (item.place_id, item_id)]
         if (given := hours.theirs.opening) is not None:
-            of = {"place_id": item.place_id, "item_id": None if item.place_id else item_id, "mode": None}
-            openings.append(OpeningView(**of, **dict(given)))
+            of = {"place_id": item.place_id, "item_id": None if item.place_id else item_id}
+            openings.append(KnownOpening(mode=None, person_id=None, **of, **dict(given)))
     if not set(hours.windows) <= {window.id for window in await list_windows(session)}:
         raise WindowNotFoundError
     return (await read_book(session, period, replace(rules, items=items), openings)).can_happen(item)

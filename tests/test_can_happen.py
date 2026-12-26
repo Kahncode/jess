@@ -15,10 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.common import Mode, Preset
 from jess.commands.places.commands import NewPlace, SetPlace
 from jess.commands.places.views import PlaceSource
-from jess.commands.scheduling.can_happen import CanHappen, Side, Unmet, UsualHours, if_it_said, when_it_can_happen
+from jess.commands.scheduling.can_happen import if_it_said, when_it_can_happen
 from jess.commands.scheduling.item_hours import ItemHours, SetItemHours, TheirOpening
 from jess.commands.scheduling.kinds import HoursRule, LimitWeekRule, Strength
 from jess.commands.scheduling.opening import NewOpening, SetOpeningHours
+from jess.commands.scheduling.parts import CanHappen, Side, Unmet, UsualHours
 from jess.commands.scheduling.rules import AddRule
 from jess.commands.scheduling.scope import Scope
 from jess.commands.scheduling.windows import AddWindow

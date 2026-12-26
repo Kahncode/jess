@@ -22,6 +22,7 @@ from jess.commands.planning.taken import avoided_times, taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.planning.trips import Places, read_places
 from jess.commands.scheduling import spans
+from jess.commands.scheduling.parts import Unmet
 from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
 from jess.commands.settings import read_settings
@@ -88,6 +89,8 @@ class Gathered:
     staying: tuple[BlockNow, ...]
     # The solver's rules by id: the rule of yours each one comes from
     origins: dict[UUID, UUID]
+    # Those with no time in common with who they need in these weeks: whose hours don't meet
+    unmet: dict[UUID, Unmet]
     # Where all of it is: the week has no travel yet (`trips.with_travel`)
     places: Places
     # What your calendars have, never a trip Jess worked out: the week's taken time has those too, once it has travel
@@ -138,7 +141,9 @@ async def gather(
     titles = await read_titles(session, {*ids, *(each.item_id for each in movable)})
     left = tuple(task(*each) for each in further.items())
     places = await read_places(session, week, {each.id: each.item_id for each in movable})
-    return Gathered(horizon, week, left, every, titles, movable, staying_blocks, hours.origins, places, week.busy)
+    return Gathered(
+        horizon, week, left, every, titles, movable, staying_blocks, hours.origins, hours.unmet, places, week.busy
+    )
 
 
 def _later(wanted: Wanted, horizon: Horizon) -> bool:

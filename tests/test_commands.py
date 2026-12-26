@@ -46,7 +46,8 @@ async def test_every_command_is_recorded_then_undone_to_the_start(database: Data
         command = await COMMANDS[name].example(session)
         start = await snapshot(session)
 
-        done = await execute(session, command, actor=Actor.JESS)
+        actor = Actor.YOU if COMMANDS[name].only_yours else Actor.JESS
+        done = await execute(session, command, actor=actor)
         assert done.change_set_id is not None
         assert rows(await snapshot(session)) != rows(start)
 

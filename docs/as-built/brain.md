@@ -1,6 +1,6 @@
 # Brain
 
-Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migration 0059). Part of the [backend](backend.md); in the API only: there is no screen or tool for runs yet. `jess/commands/brain/`.
+Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migration 0059). Part of the [backend](backend.md); in the API only: there is no screen or tool for runs yet. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
 
 ## A page
 
@@ -24,7 +24,7 @@ A client since October, waiting for a revised quote.
 - First quote sent, 2026-10-20
 ```
 
-- **The format** is read and written by one module (`page.py`; a fact's line in `known.py`). A page is its lines: a change touches those it is about, and every other byte stays, line breaks and bytes that aren't UTF-8 included. A page by hand may have any shape.
+- **The format** is read and written by one module (`page.py`; a fact's line in `known.py`). A page is its lines: a change touches those it is about, and every other byte stays, line breaks and bytes that aren't UTF-8 included. A page by hand may have any shape. A person's or a company's also holds its row's id in the frontmatter, `jess_id` ([People](people.md#one-for-each-page)).
 - **A fact** is an entry of the list under `Facts`, with the indented lines after it. It ends with how Jess knows it: `stated` (`you said`), `inferred` (`worked out`, and from what) or `claimed` (`claimed by`, and whose claim). Only the last parentheses count, and what Jess writes is put on one line, so a claim can't be worded to pass for something you said. A line with no such ending was written by hand: you said it.
 - **Links** are `[[Marta]]`, or `[[people/Marta]]` where two pages share a name; of two, the one in the same folder comes first. A link to a page that doesn't exist leads nowhere (`path: null`).
 - **Names:** no hidden name, and none of `\ / : * ? " < > | [ ] # ^`, on 100 characters at most. A file put there by hand under another name, or that isn't `.md`, is committed but is no page.
@@ -35,6 +35,7 @@ A client since October, waiting for a revised quote.
 | --- | --- | --- |
 | `brain.create_page` | `POST /pages` | a page in its kind's folder; `409 page_exists`, whatever the case of the name |
 | `brain.save_page` | `PUT /page` | the whole text, started from `base_version` |
+| `brain.rename_page` | `POST /page/rename` | another name in the same folder, and the links to it follow; a person or company stays [the same one](people.md) |
 | `brain.delete_page` | `DELETE /page?path=` | links to it stay |
 | `brain.link` | `POST /page/links` | a link under `Links`, once |
 | `brain.remember` | `POST /page/facts` | a fact; one that is there already changes only for a stronger word: yours, then worked out, then a claim |
@@ -55,7 +56,7 @@ A client since October, waiting for a revised quote.
 
 - **One commit per change**, at once, with Activity's summary as its message. The row, the file and the commit are written in the command's transaction, under a lock on the brain that it holds until its end. Should the transaction fail after that, the file goes back, with a commit that says so. One cancelled while the file is written waits for that to end, then takes it back.
 - **Undo** puts the row back, then the file its version names, from git's history, in one commit. A page changed since, by hand included, refuses it (`changed_since`), as any row would.
-- **Outside edits:** before each command, before an undo, and each night just before the [backup](backend.md#local-backups), what differs from the last commit in `brain/` is committed as "outside edit" and recorded as one change of yours, which can be undone. Its new and changed fact lines become something you said. A process that dies between the commit and the end of its transaction leaves a page newer than its row: it is recorded the same way, and nothing is lost.
+- **Outside edits:** before each command, before an undo, and each night just before the [backup](backend.md#local-backups), what differs from the last commit in `brain/` is committed as "outside edit" and recorded as one change of yours, which can be undone. Its new and changed fact lines become something you said. A file you renamed keeps its row when it is surely the same page (`named.py`, `outside.py`). After a [restore](updater.md), the files may be older than the rows: a row whose file is gone goes too, unless a file holds its id. A process that dies between the commit and the end of its transaction leaves a page newer than its row: it is recorded the same way, and nothing is lost.
 - **Never outside `brain/`** (`files.py`): a path is plain names only (`422 page_path`), and a link on the disk is never followed, whether it is the file, a folder on the way or `brain/` itself (`503 brain_unavailable`, as when the files or git fail).
 
 ## Search

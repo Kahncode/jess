@@ -17,7 +17,7 @@ from jess.api.items import REFUSED, run
 from jess.api.written import Written
 from jess.commands import CommandError
 from jess.commands.items.common import Mode
-from jess.commands.scheduling.can_happen import CanHappen, if_it_said, when_it_can_happen
+from jess.commands.scheduling.can_happen import if_it_said, when_it_can_happen
 from jess.commands.scheduling.item_hours import ItemHours, SetItemHours
 from jess.commands.scheduling.kinds import Parameters, Strength
 from jess.commands.scheduling.opening import (
@@ -27,6 +27,7 @@ from jess.commands.scheduling.opening import (
     SetOpeningHours,
     list_opening_hours,
 )
+from jess.commands.scheduling.parts import CanHappen
 from jess.commands.scheduling.rules import AddRule, ChangeRule, NewRule, RemoveRule, RuleView, list_rules
 from jess.commands.scheduling.windows import (
     AddWindow,
@@ -104,8 +105,8 @@ async def remove_window(session: Session, window_id: UUID) -> Written[None]:
 
 @router.get("/opening-hours")
 async def get_opening_hours(session: Session) -> list[OpeningView]:
-    """The opening hours of every place, item and mode that has some."""
-    return await list_opening_hours(session)
+    """The opening hours of every place, item and mode that has some. A person's are with the person."""
+    return [each for each in await list_opening_hours(session) if each.person_id is None]
 
 
 @router.put("/places/{place_id}/opening-hours", responses=_REFUSED)
