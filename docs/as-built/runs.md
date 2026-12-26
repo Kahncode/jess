@@ -14,4 +14,21 @@ What an agent's run is, whatever it does: the [chat](chat.md) has the loop that 
 - **The tools:** items (search, read, create, change, notes, complete, drop, bring back, set aside, wait, [split](captures.md#splitting-a-big-task)), labels and spaces, the plan (read, replan, move or unpin a block, leave for next week), the calendars and the days (read only), [your own events](effects.md#your-own-events) (create, move, change, cancel), your settings and rules (read, and propose), and [asking you](chat.md#questions).
 - **What needs your tap** (`jess/commands/proposals/`; D93): a change to your settings or scheduling rules is an approval card with what is there and what it becomes, open for a week. A yes makes that change only while what was there still is (409 `changed_since_asked`). One you said yes to and then changed back can be asked again; a no is final. Your own events change by an [effect](effects.md#your-own-events) alone: any other write of a run to one of your calendars is refused (403 `your_calendar`).
 - **What a run does outside Jess** is an [effect](effects.md): one command decides whether it is made, asked or refused.
-- **Tests:** `tests/test_run_fence.py` (nothing written after a Stop or an expired lease, in the database or through `secrets`), `tests/test_run_grants.py` (no grant reaches your settings or rules, and none writes to your events beside the effects), `tests/test_run_tools.py` (calls, sources and the undo of a turn) and `tests/test_agent_jobs.py` (the queue's order and the cap).
+- **Tests:** `tests/test_run_fence.py` (nothing written after a Stop or an expired lease, in the database or through `secrets`), `tests/test_run_grants.py` (no grant reaches your settings or rules, and none writes to your events beside the effects), `tests/test_run_tools.py` (calls, sources and the undo of a turn), `tests/test_agent_jobs.py` (the queue's order and the cap), and the two below.
+
+## The table of runs
+
+`tests/test_run_table.py` has a row for each kind of run (tech §1.3): for an agent's, by what started it, its tools with the commands each may give, and its way out; for a model's, by its job, its commands and that it has no tool; a script's is given none. It is compared with the code, so a new job, trigger, tool or command without its row fails.
+
+## What no run may do
+
+Each invariant of tech §1.17 that applies today, with the test that fails when its guard is removed. Those of the sandbox come with it (M11b).
+
+| No run may | Test |
+| --- | --- |
+| give itself a grant or a trust rule, or answer for you | `tests/test_effect_invariants.py` |
+| raise the spending limit, or go on past it | `tests/test_run_invariants.py`, `tests/test_background_agents.py` |
+| change a routine's model, schedule or tools, its own included | `tests/test_run_invariants.py` |
+| change "How to work with me" | `tests/test_run_invariants.py` |
+| write after its lease expired or it was stopped | `tests/test_run_fence.py` |
+| do again what you declined, without a later message of yours | `tests/test_effects.py` |

@@ -14,7 +14,7 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 - **Jess's own actions** (`OWN_ACTIONS`): what it may [add without asking](captures.md#adding-without-asking), under the connection `jess`. They are no effects, but have their rules in the same table and list.
 - **The API:** `GET /api/trust` lists each connection's actions with their ceiling and rules; `PUT /api/trust/rules` adds or changes one (409 `above_ceiling`), and `DELETE /api/trust/rules/{id}` removes it.
 - **Not yet:** a notification for what is "told": it is in Activity, and in the answer of the chat that did it (notifications are M11). A routine's or background run doesn't go on by itself after your yes: the effect alone is made. The recipient check and the passkey for spending come with their own work. Settings' page is [What I can do alone](frontend.md).
-- **Tests:** `tests/test_effect_decisions.py` (every combination), `tests/test_effects.py`, `tests/test_effect_cards.py`, `tests/test_effect_invariants.py`, `tests/test_secrets_effects.py`, `tests/test_trust.py`, `tests/test_chat_instead.py`, `tests/test_confidentiality.py` and `tests/test_safety_checker.py`.
+- **Tests:** `tests/test_effect_decisions.py` (every combination), `tests/test_effects.py`, `tests/test_effect_cards.py`, `tests/test_effect_invariants.py`, [the invariants](runs.md#what-no-run-may-do), `tests/test_malicious_material.py`, `tests/test_secrets_effects.py`, `tests/test_trust.py`, `tests/test_chat_instead.py`, `tests/test_confidentiality.py` and `tests/test_safety_checker.py`.
 
 ## Confidentiality
 
