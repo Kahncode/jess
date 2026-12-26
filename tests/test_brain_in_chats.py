@@ -8,6 +8,8 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from jess.commands.layer import Actor, execute
+from jess.commands.people.persons import AddPerson
 from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
 from tests.agent_run import rows
@@ -130,6 +132,11 @@ async def test_a_chat_shortened_twice_leaves_each_fact_once(
             facts = [MARTA | {"text": words, "said": said}]
             if number:
                 facts.append({"kind": "person", "name": "Marta", "text": "Is busy", "source": "2 late replies"})
+                # Which of two it is about can't be told: it is left out, and the rest goes on
+                async with database.transaction(user_id=user_id) as session:
+                    for _ in range(2):
+                        await execute(session, AddPerson(name="Ana"), actor=Actor.YOU)
+                facts.append({"kind": "person", "name": "Ana", "text": "Is away", "source": "a late reply"})
             distilled = calls("final_result", notes=[], tasks=[], facts=facts, summary="Tiles")
             desk.outside.answers = [distilled, says("Yes")]
             await desk.talk(f"More tiles. {long}", chat["id"])

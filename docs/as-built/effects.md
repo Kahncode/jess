@@ -31,7 +31,7 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 
 `page_sources.py`. Each [page](brain.md#in-runs) a search or a read gave the run, but the core facts.
 
-- **Who a recipient is** is told by the email addresses you confirmed alone. One nobody confirmed, claimed ones included, matches no one, so no page may go there. An address several people share must fit them all.
+- **Who a recipient is** is told by the email addresses you confirmed or [wrote to](people.md#those-you-wrote-to) alone. Any other, claimed ones included, matches no one, so no page may go there. An address several people share must fit them all.
 - **A page may go** to the person or company it is about, to people of the same company, and to those of its projects: whom a project's page links to, and whose own page links to it. A project's page may also go where the event's title, in your words, names it.
 - **What a page is about:** a person's or a company's is about them alone, whoever else it names. A note is about all the people and companies it links to: outside its projects, it goes only to someone all of them are with. One that links to nobody and no project is a warning for anyone.
 - **A link counts** only on a page no tainted run ever wrote in, since someone else's words may have put it there. When the brain can't be read, nobody is known to be in a project; the links a page had when the run read it still count.

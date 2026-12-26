@@ -108,16 +108,18 @@ async def keep_fact(session: AsyncSession, run: RunAtWork, new: NewFact) -> Kept
 
 
 async def _path_of(session: AsyncSession, new: NewFact, pages: Collection[str]) -> str | None:
-    """None: there is no page yet. Refused when it may be about several people of one name."""
+    """None: there is no page yet. Refused, before anything is written, when several people have the name."""
     if new.kind is PageKind.CORE:
         return CORE_FACTS
     if new.kind is PageKind.PERSON and new.person_id is not None:
         return await page_of_person(session, new.person_id)
     path = _page_of(new.kind, new.name, pages)
     if new.kind is PageKind.PERSON and new.name not in pages:
-        others = await without_page(session, new.name)
-        if others and path is not None and kind_of(path) is PageKind.PERSON:
-            raise SeveralPeopleError(new.name, [await at_page(session, Person, path), *others])
+        people = await without_page(session, new.name)
+        if people and path is not None and kind_of(path) is PageKind.PERSON:
+            people.append(await at_page(session, Person, path))
+        if len(people) > 1:
+            raise SeveralPeopleError(new.name, people)
     return path
 
 
