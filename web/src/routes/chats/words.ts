@@ -5,6 +5,7 @@ import type { Status } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
 import { plainText } from "@/lib/markdown";
 import { written } from "@/lib/markers";
+import type { Answers } from "@/shell/answers-context";
 import type { Changed, Chat, Listed, Message, Work } from "./data";
 
 export const STATES: Record<NonNullable<Listed["state"]>, { word: string; dot: Status }> = {
@@ -78,9 +79,16 @@ export function answerWords(format: Formatter, card: Approval): string | null {
   return `You said ${yes ? "yes" : "no"}: ${title}${time}`;
 }
 
+type Refused = Answers["refused"];
+
+/** The approvals to show beside a chat: those that wait, and those whose answer came back, until you close them. */
+export const forYourYes = ({ approvals }: Pick<Chat, "approvals">, refused: Refused) =>
+  approvals.filter(({ id, state }) => state === "open" || refused[id]);
+
 /** What the chat makes, beside it: the name of the panel. null: nothing yet. */
-export function makes({ approvals, changed, items }: Chat): string | null {
-  if (approvals.some((card) => card.state === "open")) return "For your yes";
+export function makes(chat: Chat, refused: Refused): string | null {
+  const { changed, items } = chat;
+  if (forYourYes(chat, refused).length) return "For your yes";
   if (changed.length) return "The changes";
   return items.length ? "About" : null;
 }

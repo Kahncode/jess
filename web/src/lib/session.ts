@@ -6,6 +6,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { Schemas } from "@/api/client";
 import { clearOffline } from "@/lib/offline";
 import { forgetTheme } from "@/lib/theme";
+import { keepLine } from "@/lib/undo-line-kept";
 
 export const SESSION_QUERY_KEY = ["session"] as const;
 
@@ -38,6 +39,7 @@ export async function fetchFresh(): Promise<boolean> {
  */
 export async function sessionEnded(queryClient: QueryClient): Promise<void> {
   queryClient.setQueryData(SESSION_QUERY_KEY, false);
+  keepLine(null);
   queryClient.removeQueries({ queryKey: ["inbox"] });
   queryClient.removeQueries({ queryKey: ["day"] });
   await Promise.all([clearOffline(), forgetTheme()]).catch(() => undefined);

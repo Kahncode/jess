@@ -10,14 +10,23 @@ import { noteAnswer } from "@/lib/updating";
 type Card = Schemas["DecisionView"];
 
 /**
- * Why an answer was refused: the card changed, expired or was closed, the answer no longer fits it, or a
- * calendar it needs can't be read.
+ * Why an answer was refused: the card changed, expired or was closed, the answer no longer fits it or holds a key, or
+ * a calendar it needs can't be read.
  */
-export type RefusedBecause = "changed" | "expired" | "answered" | "dismissed" | "unfit" | "unread";
+export type RefusedBecause =
+  "changed" | "expired" | "answered" | "dismissed" | "unfit" | "unread" | "key";
 
 export type Delivered =
   /** `open`: it came too late to be done, and the card asks again with what is there now. */
-  | { kind: "sent"; changeSetId: string | null; summary: string; open: boolean }
+  | {
+      kind: "sent";
+      changeSetId: string | null;
+      summary: string;
+      open: boolean;
+      title: string;
+      /** What leaves Jess waits until then, in ms since the epoch; null when nothing waits. */
+      heldUntil: number | null;
+    }
   | { kind: "refused"; because: RefusedBecause; card: Card | null }
   /** The card no longer exists. */
   | { kind: "gone" }
@@ -40,6 +49,7 @@ function refused(status: number, body: Stale | undefined): Delivered {
     return { kind: "refused", because: body.reason as RefusedBecause, card: body.current ?? null };
   if (status === 409 && body?.error === "calendar_unread")
     return { kind: "refused", because: "unread", card: null };
+  if (body?.error === "key_in_answer") return { kind: "refused", because: "key", card: null };
   if (status === 409 || status === 422) return { kind: "refused", because: "unfit", card: null };
   // 503 while updating, or anything else on the server's side: it may go through later
   return { kind: "wait" };
@@ -47,6 +57,8 @@ function refused(status: number, body: Stale | undefined): Delivered {
 
 /** Send one answer. Never throws: a network failure is `wait`. */
 export async function deliver(entry: QueuedAnswer): Promise<Delivered> {
+  // Counted from before it went, so the app never offers Undo longer than Jess waits
+  const from = Date.now();
   try {
     const { data, error, response } = await api.POST("/api/decisions/{decision_id}/answer", {
       params: { path: { decision_id: entry.decisionId } },
@@ -60,6 +72,8 @@ export async function deliver(entry: QueuedAnswer): Promise<Delivered> {
         changeSetId: data.change_set_id,
         open: data.value.card.state === "open",
         summary: data.summary ?? data.value.summary,
+        title: data.value.card.payload.title,
+        heldUntil: data.value.held_s ? from + data.value.held_s * 1000 : null,
       };
     return refused(response.status, error);
   } catch {

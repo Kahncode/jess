@@ -2,7 +2,7 @@
 
 import { useRouter } from "@tanstack/react-router";
 
-import type { Answering } from "@/routes/inbox/card";
+import type { Answering } from "@/routes/inbox/answering";
 import type { Card } from "@/routes/inbox/data";
 import { opensSecret } from "@/routes/settings/connections-data";
 import { opensStep, stepAddress } from "@/routes/setup/data";

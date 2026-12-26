@@ -12,6 +12,7 @@ import { KitAside } from "@/routes/inbox/kit-card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop } from "@/routes/inbox/parts";
 import { CleanupAside } from "@/routes/inbox/backup-cards";
+import { EffectAside } from "@/routes/inbox/effect-cards";
 import { LearningAside } from "@/routes/inbox/learning-cards";
 import { PlanAside } from "@/routes/inbox/plan-cards";
 import { TimeAside } from "@/routes/inbox/beside";
@@ -172,6 +173,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <AddedAside card={card} />}
       {!closed && <CleanupAside card={card} />}
       {!closed && <AccountAside card={card} />}
+      {!closed && <EffectAside card={card} />}
     </div>
   );
 }

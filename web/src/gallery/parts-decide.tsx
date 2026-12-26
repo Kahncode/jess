@@ -9,12 +9,13 @@ import { FailureCard } from "@/components/failure";
 import { Field, JessBar, SecretField, SecretInput } from "@/components/field";
 import { Icon } from "@/components/icon";
 import { GuideResults, SetupGuide } from "@/components/guide";
+import { InjectionCard } from "@/components/injection";
 import { Markdown } from "@/components/markdown";
 import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
 import { BUCKET_GUIDES } from "@/guides/bucket";
 import { Answerable, Part } from "@/gallery/frame";
-import { DENTIST, EMAIL, FAILED, GIFT, LISBON, WEEKLY } from "@/gallery/data";
+import { DENTIST, EMAIL, FAILED, GIFT, INJECTION, LISBON, MOVE, WEEKLY } from "@/gallery/data";
 
 const ignore = () => undefined;
 const ACTIONS = Object.keys(ACTION_ICONS) as Action[];
@@ -167,6 +168,16 @@ export function Approvals() {
           render={(onDone) => <ApprovalCard {...EMAIL} onAnswer={ignore} onDone={onDone} />}
         />
       </Part>
+      <Part name="Approval you can allow: no key sets the tick">
+        <Answerable
+          render={(onDone) => <ApprovalCard {...MOVE} onAnswer={ignore} onDone={onDone} />}
+        />
+      </Part>
+      <Part name="Prompt injection: someone else's words, as text, never in the frame">
+        <Answerable
+          render={(onDone) => <InjectionCard {...INJECTION} onAnswer={ignore} onDone={onDone} />}
+        />
+      </Part>
       <Part name="Approval with a warning">
         <Answerable
           render={(onDone) => (
@@ -193,6 +204,14 @@ export function Around() {
     <>
       <Part name="Undo line">
         <UndoAfter />
+      </Part>
+      <Part name="Undo line of what still waits">
+        <UndoLine
+          text="Moving the event"
+          seconds={8}
+          after="Next time I'll just tell you."
+          onUndo={ignore}
+        />
       </Part>
       <Part name="Jess's text, as Markdown: a tag in it is only text">
         <div className="card">

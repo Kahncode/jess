@@ -112,6 +112,7 @@ const REFUSED: Record<RefusedBecause, string> = {
   answered: "This was answered somewhere else before your answer reached me.",
   dismissed: "This was dismissed before your answer reached me.",
   unread: "I can't read your calendars right now, so I changed nothing. Answer again in a while.",
+  key: "That looks like a key, and I never read keys, so I didn't use your answer.",
   unfit: "Your answer no longer fits this, so I didn't use it.",
 };
 

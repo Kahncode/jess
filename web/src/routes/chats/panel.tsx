@@ -8,11 +8,12 @@ import type { Schemas } from "@/api/client";
 import { itemQuery } from "@/routes/projects/data";
 import { KIND_WORD } from "@/routes/projects/page/more";
 import { dueDay } from "@/routes/projects/words";
+import { useAnswers } from "@/shell/answers-context";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { ChatCard } from "./chat-card";
 import type { Chat } from "./data";
-import { changeWords } from "./words";
+import { changeWords, forYourYes } from "./words";
 
 // The first ones: a chat that went over a whole project is about more than a panel shows
 const MOST_ITEMS = 5;
@@ -56,14 +57,13 @@ function About({ item }: { item: Schemas["ItemRef"] }) {
 
 export function Panel({ chat, back }: { chat: Chat; back: string }) {
   const format = useFormat();
-  const { approvals, changed, items } = chat;
+  const { changed, items } = chat;
+  const { refused } = useAnswers();
   return (
     <>
-      {approvals
-        .filter(({ state }) => state === "open")
-        .map((card) => (
-          <ChatCard key={card.id} card={card} back={back} />
-        ))}
+      {forYourYes(chat, refused).map((card) => (
+        <ChatCard key={card.id} card={card} back={back} />
+      ))}
       {changed.length > 0 && (
         <section className="sec">
           <h3>Changed tasks</h3>

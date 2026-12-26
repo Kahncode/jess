@@ -48,6 +48,21 @@ export function isAccount(card: Card): boolean {
   return isEnded(card) || card.beside?.kind === "connection";
 }
 
+/** The card asking your yes to something Jess would do outside (jess/commands/effects/approving.py). */
+export function isEffect(card: Card): boolean {
+  return card.kind === "effects.approve";
+}
+
+/** The card of a text that seems to give Jess orders (jess/commands/injection/warning.py). */
+export function isInjection(card: Card): boolean {
+  return card.beside?.kind === "injection";
+}
+
+/** The card of an effect Jess can't tell the end of (jess/commands/effects/uncertain.py). */
+export function isUncertain(card: Card): boolean {
+  return card.kind === "effects.uncertain";
+}
+
 /** A card about what you added (jess/commands/captures/asking.py): Later leaves it in the Inbox, under No rush. */
 export function isCapture(card: Card): boolean {
   return card.beside?.kind === "capture" || card.kind.startsWith("captures.");

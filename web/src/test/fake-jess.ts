@@ -40,6 +40,8 @@ interface State {
   refuse: Record<string, { reason: string; current: Card }>;
   /** Cards whose answers come too late: they stay open, as they are given here, and Jess says this. */
   late: Record<string, { current: Card; summary: string }>;
+  /** Cards whose yes waits, by how many seconds: what they allow leaves Jess. */
+  held: Record<string, number>;
 }
 
 export interface Posted {
@@ -79,7 +81,7 @@ function answering(state: State, reach: () => void) {
     return Response.json({
       change_set_id: `cs-${id}`,
       summary,
-      value: { card: answered, summary },
+      value: { card: answered, summary, held_s: state.held[id] ?? 0 },
     });
   };
 }
@@ -100,6 +102,7 @@ export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
     slowRead: null,
     refuse: {},
     late: {},
+    held: {},
   };
   const reach = () => {
     if (state.offline) throw new TypeError("Failed to fetch");
