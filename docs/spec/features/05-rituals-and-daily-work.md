@@ -26,12 +26,13 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 ## 12. Following what you do
 
 - Shared comment thread per item; both of you write.
-- Completion detected from signals where possible (email sent, event finished, status change elsewhere), otherwise one-tap "did this happen?" in the wrap.
+- Completion detected from signals. Jess closes a task by itself only when code is certain, such as a task to answer a thread that you have answered, and tells you, with Undo; otherwise one-tap "did this happen?" in the wrap.
 - Slipped items get reschedule proposals by priority.
 
 ## 13. Follow-ups and the send list
 
 - Follow-ups are items with conditions ("chase if no reply by Friday").
+- **An email you send that asks for something is followed without a label** (D143). It adds no task: Jess only watches the thread, and says nothing if the answer comes in time.
 - **What you're waiting on stays quiet until it has waited too long:** past its nudge date, or past the time that person usually takes (a week if Jess doesn't know). Then it is one question, with the follow-up already written: send it, change it, or wait longer. Until then it is a view, not something on Today.
 - When Jess can't act itself, it prepares and hands off: e.g. with no WhatsApp connection (§22), a message drafted, one tap opens it ready to send.
 - Hand-offs are batched into a **send list** delivered at a time you choose.
@@ -40,9 +41,16 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 - **Jess reads all your mail** (no tagging needed): inbox triage that learns what matters, suggested actions, drafted replies in your voice and the sender's language.
 - Mail is drafts-only by default, enforced in code by the credential broker and the narrowest scopes available, not by prompt [user-c §9: an unapproved send happened because the token could send]. You can allow sending; every send still goes through the trust ladder.
-- Proposes meeting times; preps you before meetings.
+- **What Jess may do in your mailbox is up to you, per account** (D141): read and write drafts, always; send, and label and archive, each only if you turn it on. Google is asked only for what you turned on. Jess never deletes mail.
+- **A draft is on its card and in Gmail, and it is one draft** (D142). Jess changes that same draft when you ask for a correction, and your own edits in Gmail show on the card. Jess never writes over an edit of yours it hasn't read. Sent from Gmail, its card closes.
+- **Everything but Spam and Trash is read**, Gmail's Social and Promotions included: a message or a job offer from LinkedIn lands there.
+- **Sorting learns from you** (D144). While it learns, one card a day shows how the day's mail was sorted, to correct with a tap. After 5 days with nothing to correct, it stops. The list stays in Automations, under Sort new mail: each email, what came of it, "It matters" or "It doesn't matter". There is no mail screen.
+- **What Jess does with an email follows the trust ladder** (§9), each kind on its own: writing a reply, adding a task, labelling, archiving. Each starts at "ask me".
+- **Replies sound like you** (D145), from the page "How you write": a part for everywhere, then one for each place and audience, since you write differently to a client, a colleague and a friend, and by email, on WhatsApp or on LinkedIn. You add and remove parts. Jess fills it from emails you sent and an **interview**, a chat you can start again at any time, which also shows two ways to say the same thing and asks which you would send. When you correct drafts, it offers a line for the page; only you add it. The page holds how you write, never what about.
+- **Meeting times:** Jess finds three free times within your hours and the other person's, and writes them in the reply. Nothing is held in your calendar; if one is taken before they answer, Jess tells you.
+- **Notes before a meeting** with other people are on the event in Jess's Week, ready that morning: who they are, your last contact, what is open between you. They are never written in the Google event, where the guests would read them. No card and no notification.
 - **A meeting agreed but not in the calendar** is a suggested action: when a thread settles a time and no event matches, Jess prepares the event and its invitation, on one card.
-- **Labels are for delegation:** "Jess: manage" (Jess handles the thread, drafting replies) and "Jess: follow" (watch for replies, chase when due). Sending still follows the trust ladder, default ask.
+- **Labels are for delegation:** "Jess: manage" (Jess drafts every reply and keeps the thread moving; it sends without asking only to someone you allowed by name, D120) and "Jess: follow" (watch for replies, chase when due). Sending still follows the trust ladder, default ask.
 - **Inviting people:** Jess can add guests to an event for you, such as booking a call with a client. Invitations reach other people, so they follow the trust ladder and ask by default, even when mail is drafts only.
 
 ## 15. Shared work and files

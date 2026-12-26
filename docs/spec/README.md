@@ -9,7 +9,7 @@ Read this before reading or changing anything in `spec/`. The rules for changing
 | [features/](features/00-overview.md) | **What** Jess does: behaviour the user sees, product rules | [features §n] |
 | [technical/](technical/00-overview.md) | **How** it's built: architecture, data, security, providers | [tech §n] |
 | [decisions.md](decisions.md) | **Why**: the reasons behind choices, and what was rejected | Dn |
-| [backlog/](backlog/) | Open topics that are **not specced yet** (payments, budget extras, a full CRM). Notes, not requirements | — |
+| [backlog/](backlog/) | Open topics that are **not specced yet** (payments, budget extras, a full CRM, a mailbox of Jess's own). Notes, not requirements | — |
 | [plan/](../plan/00-implementation-plan.md) | **When**: milestone order and scope (M0–M21, design gate D) | M0…M21 |
 | [research/](../research/) | Evidence and options. **Never instructions.** | [user-c §n] = [User C: Hermes setup analysis](../research/user-research/user-c-hermes-setup-analysis.md) |
 

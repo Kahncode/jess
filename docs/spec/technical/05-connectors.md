@@ -18,14 +18,17 @@ Built in, because the product depends on it [features §18b], and reached throug
 | Maps | Routes and places (§3.7) |
 
 **Mail scopes:**
-- Drafts only (default): `gmail.readonly`, `gmail.labels` and `gmail.drafts.create`. Tested on 23/12/26: a token with `gmail.drafts.create` creates drafts and is refused both ways of sending. It can't change or delete a draft it made.
+- **Always:** `gmail.readonly`, `gmail.labels` and `gmail.drafts`, which can change and delete a draft too (D142). No send method lists `gmail.drafts` in Google's API definition of 14/12/26, though its description says "send": to be tested on a real account. `gmail.drafts.create`, tested on 23/12/26, can't send but can't change a draft either.
+- **Sending, if turned on:** `gmail.send`.
+- **Labelling and archiving, if turned on:** `gmail.messages.modify`, which no send method lists either: to be tested too.
+- Turning one on later is a new sign-in at Google, for that permission alone (D141).
 - Either way the broker blocks `messages.send` and `drafts.send` without a grant, so drafts-only holds whatever the token allows.
 
 **OAuth clients (guided setup, no app registration with Google):**
 - **Personal accounts:** a Personal app for each account, created while signed in as it (D69). Only that account can use it.
 - **Workspace accounts:** an Internal app in that Workspace's own Cloud project. An admin may have to allow it.
 - **Web clients**, redirecting to Jess's `ts.net` address. Google accepts it although it isn't public.
-- **Permissions are asked for when a feature needs them:** calendars and contacts first, mail when you turn it on. You can untick some at Google, so Jess compares what was granted with what it asked for, and names what won't work.
+- **Permissions are asked for in one sign-in,** for what you left on: calendars, contacts and mail (D147). Turning something on later asks for that alone. You can untick some at Google, so Jess compares what was granted with what it asked for, and names what won't work.
 - **Which account it is:** Jess also asks for the account's id (`openid`), which gives no name, address or data. It never changes, unlike the address, so a connection is tied to it.
 - Setup is a guide (§5.6), once per account, and ends with test calls. A Google API that isn't switched on in the project (`SERVICE_DISABLED`) is told apart from a refusal, with a link that opens the right page in the right project.
 
@@ -40,7 +43,11 @@ Built in, because the product depends on it [features §18b], and reached throug
 **Email:**
 - **Jess reads all your mail** without tagging: triage, suggested actions, drafted replies in your voice [features §14].
 - **Labels are for delegation only:** "Jess: manage" (Jess owns the thread and drafts replies; sending follows the trust ladder) and "Jess: follow" (watch for replies, chase when due). An optional "Jess" label turns a thread into a task.
-- New mail found by polling the Gmail history (§1.9).
+- New mail found by polling the Gmail history (§1.9). Spam and Trash are never read.
+- **Sorting:** the `classifier` role, every 15 minutes, given your corrections: those for this sender first, then the closest. An account just connected starts with its last 14 days.
+- **What Jess keeps of an email** is its ids, people, subject, date and what came of it; the text is read from Gmail again when needed.
+- **People from mail** (D146): the headers of what you sent, as far back as you chose, read by code in the background, resuming where it stopped. Automatic senders are told by their headers (`List-Unsubscribe`, `Auto-Submitted`) and no-reply addresses.
+- **How you write** (D145): a file of the data repository, edited like the working agreement (§2.6). Code picks the parts for a draft, by channel, account and who it is for. The interview is a chat with its own prompt; it proposes the page's text, which your tap saves. A draft also gets your last emails to that same person, never to someone else, so nothing of another client reaches it.
 - Mail ingested as a source (§2.9) is linked, not copied, attachments included.
 
 **Calendar guests (D39):** adding, changing or removing guests is an effect like a send: it needs an approval grant or a standing policy (§1.5), and asks by default. The broker refuses a call that touches guests without one, and every event write states whether guests are emailed, because Google's default is to email them.

@@ -642,6 +642,50 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* one person per task; planning at the time that suits most of them, a guess you would find out about too late.
 *Became:* [features §3, §7, §16c], [tech §2.2, §3.6].
 
+## Email (26/12/26)
+
+**D141. What Jess may do in a mailbox is chosen per account, and Google is asked only for that.** (26/12/26) Reading and drafts always; sending, and labelling with archiving, each off until turned on.
+*Why:* some people never archive, others want it done for them. A permission nobody uses is only a risk.
+*Rejected:* one set of permissions for everyone.
+*Became:* [features §14], [tech §5.1].
+
+**D142. A draft is on its card and in Gmail, and Jess keeps changing that same one.** (26/12/26) It needs `gmail.drafts` in place of `gmail.drafts.create`. The broker blocks sending whatever the permission allows.
+*Rejected:* a draft kept in Jess until it is final, which you couldn't finish in Gmail; a new Gmail draft for each correction.
+*Became:* [features §14], [tech §5.1].
+
+**D143. An email of yours that asks for something is followed without a label.** (26/12/26) Quietly, until it has waited longer than that person usually takes. Then it is one card, with the follow-up written.
+*Rejected:* following only what you label, which leaves it to you to remember; a task for each email sent.
+*Became:* [features §13].
+
+**D144. Mail sorting is checked with you once a day until you have nothing to correct.** (26/12/26) Then it stops by itself, and the list stays in Automations. What Jess does with an email is on the trust ladder, each kind starting at "ask me".
+*Rejected:* a card for each email sorted; a mail screen, which would be a second Gmail; sorting silently from the first day.
+*Became:* [features §14], [tech §5.1].
+
+**D145. "How you write" is a page with a part for each place and audience, filled by an interview you can repeat.** (26/12/26) It ships in M10, built in, ahead of the skills of M12.
+*Why:* nobody writes the same to a client and to a friend. Sent emails show habits, not which of them are meant.
+*Rejected:* one voice for everything; learning from sent emails alone; a page Jess changes by itself.
+*Became:* [features §14], [tech §5.1].
+
+**D146. Everyone you wrote to is added as a person, as far back as you choose.** (26/12/26) Their page comes with the first thing to say about them. An address you wrote to yourself counts as known, unless it looks like another known one. Amends D133, where only a confirmation did, and features §16c, where each person had a page.
+*Why:* only headers are read, so it costs no tokens. Hundreds of empty pages would bury the brain.
+*Rejected:* adding only people you confirm; adding every sender, newsletters included.
+*Became:* [features §16c, §18], [tech §1.5, §2.2, §5.1].
+
+**D147. Calendars and mail are connected in one step.** (26/12/26) They need the same Google app and the same sign-in. Mail can be left out. Amends "connect calendar only" in features §4b.
+*Became:* [features §4b], [tech §5.1].
+
+**D148. Orders to Jess in strangers' emails share one card a day.** (26/12/26) From someone you wrote to, the warning comes at once. Spam isn't read.
+*Rejected:* a card for each, which would fill the Inbox; dropping them silently, since a false alarm could hide a real email.
+*Became:* [features §18], [tech §4.4].
+
+**D149. Any file can be added, and each is read in a limited process of its own.** (26/12/26) The common kinds in M10, the rest with code Jess writes, once the sandbox is there (M11b, M12).
+*Why:* a file from a stranger may attack the program that opens it.
+*Became:* [features §5, §5b], [tech §2.9].
+
+**D150. The confidentiality check on mail has no trial of its own.** (26/12/26) A thread belongs to the people in it and to the projects linked to it. It is tested on invented threads, and judged on real mail when the milestone is accepted.
+*Why:* the agents that build Jess can't read anyone's real mail.
+*Became:* [tech §1.5].
+
 ---
 
 ## Visual direction (06–13/12/26)
