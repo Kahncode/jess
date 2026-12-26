@@ -1,6 +1,6 @@
 // Onboarding, Brain dump and What I understood (setup-onboarding-2.js).
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
@@ -53,6 +53,8 @@ function fakeStep(picked = true) {
 it("sorts what you type, shows what it understood, then goes on to the first plan", async () => {
   const jess = fakeStep();
   const { router } = renderAt(STEP);
+  // The app's first render, the slow part, is over before the wait for the step's own data starts
+  await act(() => router.load());
   await screen.findByRole("heading", { name: "Tell me what's on your mind" });
   press("Sort it");
   expect(await screen.findByText(/Say or type something first/)).toBeVisible();
@@ -81,6 +83,26 @@ it("takes what you say, in the step itself", async () => {
   press("Send");
   expect(await screen.findByRole("heading", { name: "2 things from your note" })).toBeVisible();
   expect(jess.captures.at(-1)).toMatchObject({ source: "voice" });
+});
+
+it("keeps what you typed when you send a recording, and sorts both", async () => {
+  const jess = fakeStep();
+  const mic = fakeMicrophone();
+  renderAt(STEP);
+  const field = await screen.findByRole("textbox", { name: "Type it" });
+  fireEvent.change(field, { target: { value: "Call the bank" } });
+  press("Record");
+  await screen.findByRole("button", { name: "Send" });
+  mic.speak("Book the train");
+  press("Send");
+  expect(await screen.findByText(/I have your recording/)).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Type it" })).toHaveValue("Call the bank");
+
+  press("Sort it");
+  await waitFor(() => {
+    expect(screen.getAllByRole("heading", { name: "2 things from your note" })).toHaveLength(2);
+  });
+  expect(jess.captures.at(-1)).toMatchObject({ source: "typed", text: "Call the bank" });
 });
 
 it("says it needs a model, and comes back once there is one", async () => {

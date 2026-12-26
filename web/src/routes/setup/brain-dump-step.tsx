@@ -77,12 +77,28 @@ function useCloseOnLeaving() {
   );
 }
 
-function Dump({ some, onSorted }: { some: boolean; onSorted: () => void }) {
+interface Typed {
+  text: string;
+  /** Some of it was pasted: it may be anyone's words, so it goes as outside material. */
+  pasted: boolean;
+}
+
+const NOTHING: Typed = { text: "", pasted: false };
+
+interface DumpProps {
+  typed: Typed;
+  onType: (change: (typed: Typed) => Typed) => void;
+  /** Something was given already. */
+  some: boolean;
+  /** A recording was sent while text was still in the field. */
+  recorded: boolean;
+  onSorted: () => void;
+}
+
+function Dump({ typed: { text, pasted }, onType, some, recorded, onSorted }: DumpProps) {
   const { view, addText } = useAdding();
-  const [text, setText] = useState("");
-  // Some of it was pasted: it may be anyone's words, so it goes as outside material
-  const [pasted, setPasted] = useState(false);
   const [refused, setRefused] = useState("");
+  const [saving, setSaving] = useState(false);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const said = text.trim();
@@ -92,10 +108,12 @@ function Dump({ some, onSorted }: { some: boolean; onSorted: () => void }) {
       return;
     }
     setRefused("");
+    setSaving(true);
     addText(said, pasted ? "pasted" : "typed", NOTHING_BESIDE)
       .then(onSorted)
       .catch(() => {
         setRefused("I couldn't save this on your device. Try again.");
+        setSaving(false);
       });
   };
   const speaking = SPEAKING.includes(view?.name);
@@ -124,16 +142,21 @@ function Dump({ some, onSorted }: { some: boolean; onSorted: () => void }) {
               placeholder="Book the train, call the bank, something about the boiler"
               value={text}
               onChange={({ target }) => {
-                setText(target.value);
-                if (!target.value) setPasted(false);
+                const { value } = target;
+                onType((was) => (value ? { ...was, text: value } : NOTHING));
               }}
               onPaste={() => {
-                setPasted(true);
+                onType((was) => ({ ...was, pasted: true }));
               }}
             />
           </Card>
+          {recorded && !saving && (
+            <p className="small muted" role="status">
+              I have your recording. Sort it adds what you typed too.
+            </p>
+          )}
           {refused && <Warning>{refused}</Warning>}
-          <StepEnd go="Sort it" action="sort" />
+          <StepEnd go="Sort it" action="sort" busy={saving} />
         </form>
       )}
     </>
@@ -207,11 +230,14 @@ export function BrainDumpStep() {
   const ids = useGiven();
   // How many there were when you went back to add more: the next one shows the review again
   const [more, setMore] = useState<number | null>(null);
+  // Kept here: a recording sent, or a save that fails, never takes what you typed with it
+  const [typed, setTyped] = useState(NOTHING);
   useCloseOnLeaving();
   if (!choices) return null;
   if (!isPicked(choices)) return <NoModel />;
   const speaking = SPEAKING.includes(view?.name);
-  if (ids.length > (more ?? 0) && !speaking)
+  const given = ids.length > (more ?? 0);
+  if (given && !speaking && !typed.text.trim())
     return (
       <Understood
         ids={ids}
@@ -222,8 +248,17 @@ export function BrainDumpStep() {
     );
   return (
     <Dump
+      typed={typed}
+      onType={(change) => {
+        const next = change(typed);
+        setTyped(change);
+        // Emptied by hand, you may be about to write something else: the review doesn't take the field away
+        if (!next.text) setMore(ids.length);
+      }}
       some={ids.length > 0}
+      recorded={given}
       onSorted={() => {
+        setTyped(NOTHING);
         setMore(null);
       }}
     />
