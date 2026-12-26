@@ -7,6 +7,8 @@ What `secrets` knows of Google (tech §1.5, §5.1): signing in, the tokens, and 
 - `access`: access tokens, refreshed before they end, in memory alone.
 - `allowlist`: the only reads the broker sends with one.
 - `writes`: the only writes, and what is checked at Google before each.
+- `mail`: the only requests to Gmail, reads and writes.
+- `send_probe`: whether a token could send mail.
 - `jess_calendar`: which calendar is Jess's own.
 
 What the answers mean is the adapter's, in `jess` (`jess.providers.google`).

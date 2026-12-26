@@ -1,0 +1,16 @@
+{
+  "about": "One attachment",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/18f1/attachments/ANGjdJ8-budget?fields=data"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "data": "JVBERi0xLjcg__77CiA"
+    }
+  }
+}

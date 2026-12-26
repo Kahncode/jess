@@ -1,0 +1,134 @@
+{
+  "about": "An email whole: its text twice, and two attachments",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/18f1?format=full&fields=id%2CthreadId%2ClabelIds%2CinternalDate%2Cpayload"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "id": "18f1",
+      "threadId": "18f1",
+      "labelIds": [
+        "IMPORTANT",
+        "INBOX",
+        "Label_7"
+      ],
+      "internalDate": "1798102800000",
+      "payload": {
+        "partId": "",
+        "mimeType": "multipart/mixed",
+        "filename": "",
+        "headers": [
+          {
+            "name": "Delivered-To",
+            "value": "alex.example@gmail.com"
+          },
+          {
+            "name": "Date",
+            "value": "Thu, 24 Dec 2026 10:00:00 +0100"
+          },
+          {
+            "name": "From",
+            "value": "=?UTF-8?Q?Marta_=C3=89xample?= <Marta@example.com>"
+          },
+          {
+            "name": "To",
+            "value": "Alex Example <alex.example@gmail.com>, \"Sample, Marc\" <marc@example.org>"
+          },
+          {
+            "name": "Cc",
+            "value": "team@example.com"
+          },
+          {
+            "name": "Subject",
+            "value": "=?UTF-8?B?QnVkZ2V0IDIwMjcg4oCTIGRyYWZ0?="
+          },
+          {
+            "name": "Message-ID",
+            "value": "<budget-1@example.com>"
+          }
+        ],
+        "body": {
+          "size": 0
+        },
+        "parts": [
+          {
+            "partId": "0",
+            "mimeType": "multipart/alternative",
+            "filename": "",
+            "headers": [],
+            "body": {
+              "size": 0
+            },
+            "parts": [
+              {
+                "partId": "0.0",
+                "mimeType": "text/plain",
+                "filename": "",
+                "headers": [
+                  {
+                    "name": "Content-Type",
+                    "value": "text/plain; charset=\"UTF-8\""
+                  }
+                ],
+                "body": {
+                  "size": 51,
+                  "data": "VGhlIGRyYWZ0IGlzIGF0dGFjaGVkLg0KQ2FuIHlvdSBhbnN3ZXIgYnkgTW9uZGF5Pw0K"
+                }
+              },
+              {
+                "partId": "0.1",
+                "mimeType": "text/html",
+                "filename": "",
+                "headers": [
+                  {
+                    "name": "Content-Type",
+                    "value": "text/html; charset=\"UTF-8\""
+                  }
+                ],
+                "body": {
+                  "size": 62,
+                  "data": "PGRpdj5UaGUgZHJhZnQgaXMgYXR0YWNoZWQuPGJyPkNhbiB5b3UgYW5zd2VyIGJ5IE1vbmRheT88L2Rpdj4"
+                }
+              }
+            ]
+          },
+          {
+            "partId": "1",
+            "mimeType": "application/pdf",
+            "filename": "budget 2027.pdf",
+            "headers": [
+              {
+                "name": "Content-Disposition",
+                "value": "attachment; filename=\"budget 2027.pdf\""
+              }
+            ],
+            "body": {
+              "attachmentId": "ANGjdJ8-budget",
+              "size": 14
+            }
+          },
+          {
+            "partId": "2",
+            "mimeType": "application/zip",
+            "filename": "everything.zip",
+            "headers": [
+              {
+                "name": "Content-Disposition",
+                "value": "attachment; filename=\"everything.zip\""
+              }
+            ],
+            "body": {
+              "attachmentId": "ANGjdJ8-zip",
+              "size": 20000000
+            }
+          }
+        ]
+      }
+    }
+  }
+}

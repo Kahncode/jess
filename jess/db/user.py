@@ -27,7 +27,7 @@ USER_SETTING = "jess.user_id"
 # which follows the provider (`jess.db.calendar_models`), the journal of what Jess writes there (`jess.db.calendar_write_models`), the planner's runs and
 # what it hasn't looked at yet or has already, the provider's models with their prices and what each call cost
 # (`jess.db.model_models`), what you add until it is sorted, whose recording is gone once its text is there
-# (`jess.db.capture_models`), and what sign-in and
+# (`jess.db.capture_models`), what Jess keeps of your mail, which follows the provider (`jess.db.mail_models`), and what sign-in and
 # idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
 # `user_id` is recorded, as tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
@@ -68,6 +68,10 @@ BOOKKEEPING_TABLES = frozenset(
         "captures",
         "cost_entries",
         "checked_texts",
+        "mailboxes",
+        "mail_labels",
+        "emails",
+        "mail_drafts",
     }
 )
 
@@ -103,7 +107,7 @@ async def require_user(session: AsyncSession) -> UUID:
 
 async def act_for_instance_user(session: AsyncSession) -> UUID | None:
     """
-    Act for the instance's one user, for the admin API and the worker's loop over wakes alone.
+    Act for the instance's one user, for the admin API, the worker's loops and the send probe of the self-check alone.
 
     None before the user exists, with the first passkey.
     """

@@ -15,11 +15,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict
 
 from tests.fake_google.accounts import Account, recorded_calendars
-from tests.fake_google.google import CALENDAR_HOST, PEOPLE_HOST, TOKEN_HOST, FakeGoogle
+from tests.fake_google.google import CALENDAR_HOST, GMAIL_HOST, PEOPLE_HOST, TOKEN_HOST, FakeGoogle
 from tests.fake_google.maps_api import PLACES_HOST, ROUTES_HOST
 from tests.fake_google.synced import Item
 
-GOOGLE_HOSTS = frozenset({TOKEN_HOST, CALENDAR_HOST, PEOPLE_HOST, PLACES_HOST, ROUTES_HOST})
+GOOGLE_HOSTS = frozenset({TOKEN_HOST, CALENDAR_HOST, PEOPLE_HOST, GMAIL_HOST, PLACES_HOST, ROUTES_HOST})
 SIGN_IN_PATH = "/o/oauth2/v2/auth"
 # The recorded account, there from the start
 FIRST_ACCOUNT = "1001"
@@ -31,7 +31,7 @@ class Switches(BaseModel):
     """What doesn't work at Google. Each one replaces what it was; one left out stays."""
 
     model_config = ConfigDict(extra="forbid")
-    # The APIs switched off in the app's project: `calendar`, `people`
+    # The APIs switched off in the app's project: `calendar`, `people`, `gmail`
     switched_off: set[str] | None = None
     # The calendars whose events don't answer, by id
     unreachable: set[str] | None = None
@@ -44,6 +44,15 @@ class NewAccount(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     calendars: list[Item] | None = None
+
+
+class NewEmail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    subject: str
+    text: str
+    sender: str = "Marta Example <marta@example.com>"
+    labels: tuple[str, ...] = ("INBOX", "UNREAD")
+    thread: str | None = None
 
 
 class NewPlace(BaseModel):
@@ -172,6 +181,18 @@ def put_contact(request: Request, account: str, contact: str, body: Item) -> Non
 @controls.delete("/accounts/{account}/contacts/{contact}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_contact(request: Request, account: str, contact: str) -> None:
     _google(request).accounts[account].delete_contact(contact)
+
+
+@controls.post("/accounts/{account}/emails")
+def receive_email(request: Request, account: str, body: NewEmail) -> str:
+    """An email arrives, or with the label `SENT`, you sent it. Its id."""
+    return _google(request).accounts[account].mail.receive(**body.model_dump())
+
+
+@controls.get("/accounts/{account}/drafts")
+def list_drafts(request: Request, account: str) -> list[Item]:
+    mail = _google(request).accounts[account].mail
+    return [{"id": draft, "message": mail.messages[message]} for draft, message in mail.drafts.items()]
 
 
 @controls.put("/places/{place}", status_code=status.HTTP_204_NO_CONTENT)

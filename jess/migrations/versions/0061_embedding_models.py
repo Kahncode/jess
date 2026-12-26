@@ -1,8 +1,8 @@
 """
 The models that find pages of the brain by their meaning, and their role
 
-Revision ID: 0060
-Revises: 0059
+Revision ID: 0061
+Revises: 0060
 Create Date: 2026-12-26
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0060"
-down_revision: str | None = "0059"
+revision: str = "0061"
+down_revision: str | None = "0060"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

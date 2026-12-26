@@ -9,6 +9,7 @@ from jess_host.doctor.checks import (
     folders,
     google,
     listeners,
+    mail_sending,
     vault,
 )
 
@@ -21,5 +22,6 @@ __all__ = [
     "folders",
     "google",
     "listeners",
+    "mail_sending",
     "vault",
 ]

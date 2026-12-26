@@ -15,6 +15,7 @@ from tests.fake_calendar_writes import FakeWrites
 from tests.fake_google.accounts import Account, recorded_calendars
 from tests.fake_google.answers import answer, recording
 from tests.fake_google.calendar_api import answer_calendar
+from tests.fake_google.gmail_api import GMAIL_HOST, answer_gmail
 from tests.fake_google.maps_api import PLACES_HOST, ROUTES_HOST, FakeMaps
 from tests.fake_google.people_api import answer_people
 
@@ -25,7 +26,11 @@ CLIENT = json.dumps({"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET})
 CALENDAR_LIST = "https://www.googleapis.com/calendar/v3/users/me/calendarList"
 TOKEN_HOST, CALENDAR_HOST, PEOPLE_HOST = "oauth2.googleapis.com", "www.googleapis.com", "people.googleapis.com"
 FAR = 4_000_000_000
-_APIS = {CALENDAR_HOST: ("calendar", answer_calendar), PEOPLE_HOST: ("people", answer_people)}
+_APIS = {
+    CALENDAR_HOST: ("calendar", answer_calendar),
+    PEOPLE_HOST: ("people", answer_people),
+    GMAIL_HOST: ("gmail", lambda request, account, granted: answer_gmail(request, account.mail, granted)),
+}
 
 
 @dataclass(frozen=True)
@@ -51,7 +56,7 @@ class FakeGoogle:
     accounts: defaultdict[str, Account] = field(
         default_factory=lambda: defaultdict(lambda: Account.of(recorded_calendars()))
     )
-    # The APIs not switched on in the app's project: `calendar`, `people`
+    # The APIs not switched on in the app's project: `calendar`, `people`, `gmail`
     switched_off: set[str] = field(default_factory=set)
     # The calendars whose events don't answer, by id
     unreachable: set[str] = field(default_factory=set)
@@ -71,6 +76,8 @@ class FakeGoogle:
     # Every token and code there ever was
     given: list[str] = field(default_factory=list)
     refreshes: int = 0
+    # All that each account ever allowed the app's project, until its access is removed
+    _allowed: defaultdict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
     # The access and refresh tokens that still work
     _access: dict[str, _Grant] = field(default_factory=dict)
     _refresh: dict[str, _Grant] = field(default_factory=dict)
@@ -88,7 +95,11 @@ class FakeGoogle:
     def consent(self, address: str, account: str, *, without: str | tuple[str, ...] = ()) -> dict[str, str]:
         """You sign in at this address, as this account: what the redirect brings. `without`: permissions unticked."""
         asked = dict(httpx2.URL(address).params)
-        scope = " ".join(each for each in asked["scope"].split() if not each.endswith(without))
+        scope = " ".join(each for each in asked["scope"].split() if not without or not each.endswith(without))
+        if asked.get("include_granted_scopes") == "true":
+            # All that was ever allowed, not the last sign-in's alone
+            scope = " ".join([scope, *sorted(self._allowed[account] - set(scope.split()))])
+        self._allowed[account] |= set(scope.split())
         code = self._new("code")
         self._codes[code] = _Code(_Grant(account, scope), asked)
         return {"state": asked["state"], "code": code, "scope": scope}
@@ -99,6 +110,7 @@ class FakeGoogle:
 
     def end_sign_in(self, account: str) -> None:
         """The account's sign-ins stop working, as when you remove Jess's access at Google."""
+        self._allowed.pop(account, None)
         for tokens in (self._access, self._refresh):
             for token in [token for token, grant in tokens.items() if grant.account == account]:
                 del tokens[token]
@@ -125,7 +137,7 @@ class FakeGoogle:
         if refusal := self.events.refusal(request):
             return refusal
         account, permissions = self.accounts[grant.account], grant.permissions()
-        if request.method != "GET":
+        if request.method != "GET" and api != "gmail":
             return self.writes.through(request, lambda: answer_api(request, account, permissions))
         answered = answer_api(request, account, permissions)
         self.events.note(request, answered)
@@ -160,6 +172,6 @@ class FakeGoogle:
 
 def _switched_off(host: str) -> httpx2.Response:
     recorded = recording("api_switched_off")["response"]
-    service = host if host == PEOPLE_HOST else "calendar-json.googleapis.com"
+    service = host if host in {PEOPLE_HOST, GMAIL_HOST} else "calendar-json.googleapis.com"
     recorded["body"]["error"]["details"][0]["metadata"]["service"] = service
     return httpx2.Response(recorded["status"], headers=recorded["headers"], json=recorded["body"])

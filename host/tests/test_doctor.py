@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from fake_doctor_host import ADDRESS, GID, KEY_FILE, MASTER_KEY, ROOT, SECRET, UID, VAULT, FakeHost, safe_host
-from jess_host.doctor.facts import ApiRoute, Container, Listener, PathInfo, PublishedPort
+from jess_host.doctor.facts import ApiRoute, Container, Listener, PathInfo, PublishedPort, SendProbe
 from jess_host.doctor.run import doctor
 
 
@@ -216,6 +216,28 @@ def test_a_broken_rule_for_writing_to_the_calendars_fails_and_is_named() -> None
 
 
 @pytest.mark.parametrize(
+    ("chosen", "can_send", "status"),
+    [
+        (False, "no", "pass"),
+        (False, "yes", "warning"),
+        (False, "not_verified", "warning"),
+        (True, "yes", "pass"),
+    ],
+)
+def test_a_sign_in_that_could_send_without_your_choice_is_named_and_undoes_no_update(
+    chosen: bool,  # noqa: FBT001
+    can_send: str,
+    status: str,
+) -> None:
+    host = safe_host()
+    host.probes = [SendProbe("Google, personal account", chosen, can_send)]
+    code, results = run(host)
+    found = results["mail-sending"]
+    assert (code, found["status"]) == (0, status)
+    assert ("Google, personal account" in found["message"]) == (status == "warning")
+
+
+@pytest.mark.parametrize(
     "setting",
     [
         {"GOOGLE__ADDRESS": "http://elsewhere.example"},
@@ -250,6 +272,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "model-credentials": "failure",
         "brain": "failure",
         "calendar-writes": "failure",
+        "mail-sending": "failure",
         "google-address": "failure",
         "address": "failure",
         "api-sessions": "failure",

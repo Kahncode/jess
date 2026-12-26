@@ -17,6 +17,7 @@ from jess.commands import CommandError
 from jess.commands.accounts.new_home import ask_new_home
 from jess.commands.connections.reading import read_account, save_account
 from jess.commands.connections.views import read_connection
+from jess.commands.mail.setup import try_mail
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SignInFailedError
 from jess.db.database import Database
@@ -55,6 +56,7 @@ async def signed_in(request: Request) -> RedirectResponse:
             await read_account(session, client, connection_id, account)
             # The Jess calendar's account may be back, or this one may hold a new one
             await ask_new_home(session)
+            await try_mail(session, client, connection_id)
     except CommandError as error:
         get_logger().warning("An account just signed in to wasn't read", error=error.code)
     return _back(**{"reconnected" if again else "connected": str(connection_id)})

@@ -20,7 +20,7 @@ class Link(Protocol):
 
     async def send(
         self,
-        method: Literal["POST", "PATCH", "DELETE"],
+        method: Literal["POST", "PUT", "PATCH", "DELETE"],
         address: str,
         parameters: Mapping[str, str],
         body: Mapping[str, Any] | None,

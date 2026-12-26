@@ -121,10 +121,18 @@ class Added(Data):
     secret: SecretDetails
 
 
+class Access(Data):
+    """What a secret may do and where it may go, once a new value changed that: you allowed an account more, or less."""
+
+    scopes: list[Line]
+    allowed_hosts: Annotated[list[Host], Field(max_length=50)]
+    purpose: Line
+
+
 class Replaced(Data):
     what: Literal["replaced"] = "replaced"
     expires_at: Expiry | None
-    scopes: list[Line] | None = None  # None: as they were
+    access: Access | None = None  # None: as it was
 
 
 class Removed(Data):

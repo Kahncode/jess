@@ -8,6 +8,7 @@
 - `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
 - `brain-search QUERY`: the pages that answer it as JSON, as the app finds them (`jess.commands.brain.command`).
+- `send-probe`: whether each mailbox's sign-in could send mail, for `jess doctor --security` (`jess.send_probe`).
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
 - `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|write-rules]`: the `secrets`
@@ -82,6 +83,7 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("setup-code", help="print a new setup code, which creates a passkey; it replaces the last one")
     search = commands.add_parser("brain-search", help="find pages of the brain, as JSON")
     search.add_argument("query")
+    commands.add_parser("send-probe", help="say whether each mailbox's sign-in could send mail; nothing is sent")
     data = commands.add_parser("data", help="the data repository while Jess is stopped, for the host tools")
     data.add_argument("action", choices=["save", "go-back", "return-to", "restore"])
     data.add_argument("given", nargs="?", help="the time, the commit or the bundle")
@@ -107,6 +109,10 @@ def _told(args: argparse.Namespace) -> int:
             from jess.access.command import print_setup_code  # noqa: PLC0415
 
             return print_setup_code(get_settings(), sys.stdout, sys.stderr)
+        case "send-probe":
+            from jess.send_probe import print_send_probe  # noqa: PLC0415
+
+            return print_send_probe(get_settings(), sys.stdout)
         case "brain-search":
             from jess.commands.brain.command import print_search  # noqa: PLC0415
 
@@ -130,7 +136,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             from jess.settings import get_settings  # noqa: PLC0415
 
             sys.exit(healthcheck_main(args.process, get_settings()))
-        case "routes" | "setup-code" | "brain-search" | "data":
+        case "routes" | "setup-code" | "send-probe" | "brain-search" | "data":
             sys.exit(_told(args))
         case "secrets":
             from jess_secrets.main import main as secrets_main  # noqa: PLC0415

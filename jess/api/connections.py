@@ -21,8 +21,11 @@ from jess.commands.connections.reading import ProblemView, try_connection, try_c
 from jess.commands.connections.setup import ChangeAccount
 from jess.commands.connections.signing_in import change_account, open_client_field, start_sign_in
 from jess.commands.connections.views import AccountKind, ConnectionView, list_connections, read_connection
+from jess.commands.mail.choosing import ChooseMail
+from jess.commands.mail.setup import MailTest, try_mail
 from jess.commands.secrets.client import SecretsClient
 from jess.providers.problems import OF_THE_SIGN_IN
+from shared.sign_in_contract import MailChoice
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -47,6 +50,8 @@ class TriedConnection(BaseModel):
     problem: ProblemView | None
     # What is wrong with its contacts alone, None once one request worked. The connection works without them
     contacts: ProblemView | None
+    # What its mail's test found, None when mail is off. The connection works without it
+    mail: MailTest | None
 
 
 class ChangedAccount(BaseModel):
@@ -85,6 +90,14 @@ async def change_connection(
     return Written(change_set_id=None, value=await read_connection(session, connection_id))
 
 
+@router.put("/{connection_id}/mail", responses={HTTPStatus.NOT_FOUND: _REFUSED[HTTPStatus.NOT_FOUND]})
+async def choose_mail(session: Session, connection_id: UUID, body: MailChoice) -> Written[ConnectionView]:
+    """What Jess may do in the mailbox. What is turned on is then in `missing`, until a sign-in asks for it."""
+    done = await execute(session, ChooseMail(connection_id=connection_id, choice=body), actor=Actor.YOU)
+    view = await read_connection(session, connection_id)
+    return Written(change_set_id=done.change_set_id, summary=done.summary, value=view)
+
+
 @router.post("/{connection_id}/client/fields", responses=_REFUSED)
 async def open_client(request: Request, session: Session, connection_id: UUID) -> SecureField:
     """Open a secure field for the app's client ID and secret, as the JSON `{"client_id": …, "client_secret": …}`."""
@@ -104,8 +117,10 @@ async def try_now(request: Request, session: Session, connection_id: UUID) -> Wr
     problem = await try_connection(session, _client(request), connection_id)
     whole = problem is not None and problem.problem in OF_THE_SIGN_IN
     contacts = problem if whole else await try_contacts(session, _client(request), connection_id)
+    mail = await try_mail(session, _client(request), connection_id)
     view = await read_connection(session, connection_id)
-    return Written(change_set_id=None, value=TriedConnection(connection=view, problem=problem, contacts=contacts))
+    tried = TriedConnection(connection=view, problem=problem, contacts=contacts, mail=mail)
+    return Written(change_set_id=None, value=tried)
 
 
 @router.post("/{connection_id}/catch-up", responses=_REFUSED)

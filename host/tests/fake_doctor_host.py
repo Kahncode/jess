@@ -5,7 +5,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from jess_host.doctor.checks.access import PUBLIC_ROUTES
-from jess_host.doctor.facts import ApiRoute, Container, Listener, Network, PathInfo, PublishedPort
+from jess_host.doctor.facts import (
+    ApiRoute,
+    Container,
+    Listener,
+    Network,
+    PathInfo,
+    PublishedPort,
+    SendProbe,
+)
 
 ROOT = Path("/srv/jess é")
 UID, GID = 1001, 1002
@@ -33,6 +41,9 @@ class FakeHost:
     networks: dict[str, Network] = field(default_factory=dict)
     logged: dict[str, str] = field(default_factory=dict)
     rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
+    probes: list[SendProbe] = field(
+        default_factory=lambda: [SendProbe("Google, work account", chosen=False, can_send="no")]
+    )
 
     def path_info(self, path: Path) -> PathInfo | None:
         return self.paths.get(path)
@@ -67,6 +78,10 @@ class FakeHost:
     def write_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-secrets-1"
         return self.rules
+
+    def send_probes(self, container: str) -> list[SendProbe]:
+        assert container == "jess-api-1"
+        return self.probes
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:  # noqa: ARG002
         self.asked.append((method, url, headers))

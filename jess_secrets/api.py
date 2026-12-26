@@ -43,7 +43,7 @@ from jess_secrets.fields import Fields, NewClient, NewSecret, NewSetup, NewValue
 from jess_secrets.google import oauth
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.maps import save_key
-from jess_secrets.google.routes import add_sign_ins
+from jess_secrets.google.routes import add_send_probe, add_sign_ins
 from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.heartbeat import FILE as HEARTBEAT_FILE
 from jess_secrets.heartbeat import Heartbeats
@@ -117,6 +117,7 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     _add_field_routes(app, fields, _Setups(client, sign_ins))
     _add_setup_fields(app, fields)
     add_sign_ins(app, sign_ins, fields)
+    add_send_probe(app, vault, tokens)
     _add_bucket(app, off_site)
     add_cleanup(app, cleaner)
     _add_heartbeat(app, heartbeats)

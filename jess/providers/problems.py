@@ -41,6 +41,7 @@ class Api(StrEnum):
 
     CALENDARS = "calendars"
     CONTACTS = "contacts"
+    MAIL = "mail"
 
 
 class ProviderError(Exception):

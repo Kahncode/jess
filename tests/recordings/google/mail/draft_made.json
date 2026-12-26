@@ -1,0 +1,23 @@
+{
+  "about": "A draft made",
+  "request": {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "id": "r-501",
+      "message": {
+        "id": "18fa",
+        "threadId": "18f1",
+        "labelIds": [
+          "DRAFT"
+        ]
+      }
+    }
+  }
+}

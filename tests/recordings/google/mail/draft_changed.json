@@ -1,0 +1,23 @@
+{
+  "about": "A draft changed: another message is in its place",
+  "request": {
+    "method": "PUT",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/r-501"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "id": "r-501",
+      "message": {
+        "id": "18fb",
+        "threadId": "18f1",
+        "labelIds": [
+          "DRAFT"
+        ]
+      }
+    }
+  }
+}

@@ -16,6 +16,7 @@ from jess.commands.secrets.accounts import account_label
 from jess.commands.spaces import CreateSpace, SpaceNotFoundError
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.effect_models import TrustRuleRow
+from jess.db.models import Space
 from jess.db.user import require_user
 from jess.providers.calendars import AccountCalendars, Calendar, Role
 from jess.providers.problems import LASTING, Problem
@@ -93,8 +94,12 @@ class AddConnection(Command[UUID]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
-        space = await execute(session, CreateSpace(name=f"Accounts {uuid.uuid4()}"), actor=Actor.YOU)
-        return cls(provider=Provider.GOOGLE, kind=AccountKind.PERSONAL, space_id=space.value.id)
+        # One there is already will do: many examples start from an account
+        space_id = (await session.execute(select(Space.id).limit(1))).scalar_one_or_none()
+        if space_id is None:
+            made = await execute(session, CreateSpace(name=f"Accounts {uuid.uuid4()}"), actor=Actor.YOU)
+            space_id = made.value.id
+        return cls(provider=Provider.GOOGLE, kind=AccountKind.PERSONAL, space_id=space_id)
 
 
 async def _example_connection(session: AsyncSession) -> UUID:

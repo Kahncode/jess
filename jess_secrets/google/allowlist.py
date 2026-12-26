@@ -1,7 +1,7 @@
 """
 The only reads the broker sends with a Google token (tech §1.5): the calendar list, events and contacts.
 
-The few writes it sends are in `jess_secrets.google.writes`.
+The few writes it sends are in `jess_secrets.google.writes`, and all that goes to Gmail in `jess_secrets.google.mail`.
 
 Each is a method, a host and a path, with the parameters it may carry. The path is matched as it will be sent, after
 the address was normalized: a fixed part must be written exactly so, and a variable one must decode, once, to what an id
@@ -19,6 +19,7 @@ from shared.sign_in_contract import Provider
 
 CALENDAR_HOST = "www.googleapis.com"
 PEOPLE_HOST = "people.googleapis.com"
+GMAIL_HOST = "gmail.googleapis.com"
 # What a request may say of itself. Google obeys `X-HTTP-Method-Override`, which would make a read a write
 _HEADERS = frozenset({"accept", "if-none-match"})
 # A calendar's id is an address, or `en.usa#holiday@group.v.calendar.google.com`. Never `.` or `..`
