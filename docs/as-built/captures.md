@@ -48,7 +48,7 @@ A picture, and anything shared or pasted, is read by a tainted run that may use 
 
 ### Usual lengths
 
-`jess/commands/learning/lengths.py`: the median length of the last 20 tasks done of one mode in one project (the nearest above, or none), once there are three. The model is told them, and code uses them wherever you didn't say the length, in a capture, in a chat and for the steps of a split. With fewer, the model's own estimate stays. A task already there keeps its length.
+`jess/commands/learning/lengths.py`: the median length of the last 20 tasks done of one mode in one project (the nearest above, or none), once there are three. The model is told them, and code uses them wherever you didn't say the length, in a capture, in a chat and for the steps of a split. With fewer, or in a project that is new or still unclear, the model's own estimate stays. A task already there keeps its length.
 
 ### Adding without asking
 

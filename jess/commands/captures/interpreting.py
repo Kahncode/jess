@@ -172,8 +172,13 @@ class Known:
         said = thing.minutes is not None and thing.sure.minutes is Sure.CLEAR
         if said or thing.what not in {What.TASK, What.WAITING}:
             return thing.minutes
-        named = self.projects[thing.project].id if thing.project and thing.sure.project is not Sure.UNCLEAR else None
-        return self.usual.of(thing.mode, self.typed_project or named) or thing.minutes
+        project = self.typed_project
+        if project is None:
+            # In a new project, or one still to settle, there is no history to go by: not even that of no project
+            if thing.sure.project is Sure.UNCLEAR or (thing.new_project and not thing.project):
+                return thing.minutes
+            project = self.projects[thing.project].id if thing.project else None
+        return self.usual.of(thing.mode, project) or thing.minutes
 
 
 def _listed(name: str, known: dict[str, Named]) -> str:

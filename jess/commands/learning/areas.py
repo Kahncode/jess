@@ -9,7 +9,7 @@ material, whose words would then be in Jess's card and in what it reads beside y
 from typing import Any, Self, override
 from uuid import UUID, uuid4, uuid7
 
-from sqlalchemy import exists, func, insert, select, update
+from sqlalchemy import exists, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +59,11 @@ async def _sharing(session: AsyncSession, name: str) -> list[Item]:
 
 @job(name="labels.suggest")
 async def suggest_label(session: AsyncSession, name: str) -> None:
+    # Until the transaction ends: one capture queues a job for each of its things, and those of one area take turns
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"{KIND}:{await require_user(session)}:{name.lower()}"},
+    )
     there = select(Label.id).where(func.lower(Label.name) == name.lower())
     if (await session.execute(there)).first() is None and len(await _sharing(session, name)) >= _ENOUGH:
         await execute(session, SuggestLabel(name=name), actor=Actor.JESS)

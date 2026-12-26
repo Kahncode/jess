@@ -1,21 +1,26 @@
 """What Jess learns from what you keep and change (features §3, §4; tech §3.8), and splitting a big task."""
 
+import asyncio
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, execute
 from jess.commands.items.lifecycle import Complete
+from jess.commands.learning import areas
 from jess.db.database import Database
+from jess.db.models import Item
 from jess.settings import JessSettings
 from tests.capture_desk import Capturing, capture_desk
 from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
 from tests.sorting_desk import MARC, add, asked, inbox, items, review, there, write
-from tests.sorting_model import found, thing
+from tests.sorting_model import asks, found, option, thing
 
 
 @pytest.fixture
@@ -26,14 +31,15 @@ async def desk(
         yield capturing
 
 
-async def done(desk: Capturing, number: int, project: str, *lengths: int) -> None:
+async def done(desk: Capturing, number: int, project: str | None, *lengths: int) -> None:
     for each in range(number):
         minutes = lengths[each % len(lengths)]
-        item = await there(desk, f"Done {each}", parent_id=UUID(project), mode="call", estimate_min=minutes)
+        item = await there(desk, f"Done {each}", parent_id=project and UUID(project), mode="call", estimate_min=minutes)
         async with desk.desk.database.transaction(user_id=desk.desk.user) as session:
             await execute(session, Complete(item_id=UUID(item)), actor=Actor.YOU)
 
 
+WHERE = asks("Where does it go?", option("House", project="P1"), option("Boat", new_project="Boat"))
 LIKELY = thing("")["sure"] | {"minutes": "likely"}
 
 
@@ -46,6 +52,10 @@ LIKELY = thing("")["sure"] | {"minutes": "likely"}
         (5, {"minutes": 90}, 90),
         # Another kind of work
         (5, {"minutes": 60, "sure": LIKELY, "mode": "email"}, 60),
+        # In no project, and in a new or unclear one, whose tasks those of no project say nothing about
+        (5, {"minutes": 60, "sure": LIKELY, "project": None}, 30),
+        (5, {"minutes": 60, "sure": LIKELY, "project": None, "new_project": "Boat"}, 60),
+        (5, {"minutes": 60, "sure": LIKELY | {"project": "unclear"}, "project": None, "questions": [WHERE]}, 60),
     ],
 )
 async def test_a_new_task_takes_the_usual_length_of_its_kind_and_project(
@@ -53,9 +63,13 @@ async def test_a_new_task_takes_the_usual_length_of_its_kind_and_project(
 ) -> None:
     project = await there(desk, "House", preset="project")
     await done(desk, number, project, 20, 15, 200, 20, 25)
+    await done(desk, number, None, 30)
 
     reading: dict[str, Any] = {"mode": "call", "project": "P1"} | read
     await add(desk, "Call the plumber", found(thing("Call the plumber", **reading)))
+    for card in await inbox(desk):
+        body = {"version": card["version"], "answer": {"template": "choose", "option": "1"}}
+        await write(desk, "POST", f"/decisions/{card['id']}/answer", body)
 
     assert (await items(desk))["Call the plumber"]["estimate_min"] == expected
     assert ("- call in P1: 20 min" in asked(desk)) is (number == 5)
@@ -162,6 +176,20 @@ async def test_undo_after_a_split_removes_every_step_and_nothing_else(desk: Capt
     assert await items(desk) == before
 
 
+async def test_the_steps_of_a_project_take_its_own_usual_lengths(desk: Capturing) -> None:
+    project = await there(desk, "House", preset="project")
+    await done(desk, 5, project, 20)
+    await done(desk, 5, None, 45)
+    call = {"title": "Call the plumber", "mode": "call", "estimate_min": 60}
+    desk.desk.outside.answers = [calls("final_result", steps=[call, call | {"title": "Call the painter"}])]
+
+    assert (await desk.api.post(f"/api/items/{project}/split", headers=write_headers())).is_success
+    await desk.work()
+
+    assert "- call: 20 min" in asked(desk)
+    assert (await items(desk))["Call the painter"]["estimate_min"] == 20
+
+
 async def test_what_you_added_that_needs_several_sessions_is_split_and_undone_with_it(desk: Capturing) -> None:
     big = found(thing("Write the thesis", several_sessions=True), thing("Buy paint"))
     capture_id = await add(desk, "Write the thesis\nBuy paint", big, steps("Read the papers", "Write chapter 1"))
@@ -201,3 +229,37 @@ async def test_a_label_is_suggested_once_three_open_items_share_an_area(desk: Ca
     )
     await add(desk, "Tree", found(thing("Prune the tree", area="Garden")))
     assert [each["kind"] for each in await inbox(desk)] == ["captures.question"]
+
+
+GARDEN = found(*(thing(each, area="Garden") for each in ("Order seeds", "Fix the gate", "Trim the hedge")))
+
+
+async def test_things_of_one_area_added_together_suggest_its_label_once(
+    desk: Capturing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both, sharing = asyncio.Barrier(2), areas._sharing  # noqa: SLF001  # pyright: ignore[reportPrivateUsage]
+
+    async def meeting(session: AsyncSession, name: str) -> list[Item]:
+        """Holds a job that found no label until another did too, which taking turns prevents."""
+        with suppress(TimeoutError):
+            await asyncio.wait_for(both.wait(), 0.3)
+        return await sharing(session, name)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(areas, "_sharing", meeting)
+        await add(desk, "Seeds, gate, hedge", GARDEN)
+
+    assert [each["kind"] for each in await inbox(desk)] == ["labels.suggest"]
+    assert (await desk.run("SELECT count(*) FROM procrastinate_jobs WHERE status = 'failed'")).scalar_one() == 0
+
+
+async def test_making_the_suggested_label_yourself_closes_its_card(desk: Capturing) -> None:
+    await add(desk, "Seeds, gate, hedge", GARDEN)
+    assert len(await inbox(desk)) == 1
+
+    await write(desk, "POST", "/labels", {"name": "garden"})
+
+    assert await inbox(desk) == []
+    assert [(each["name"], each["state"]) for each in (await desk.api.get("/api/labels")).json()] == [
+        ("Garden", "in_use")
+    ]

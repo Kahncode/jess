@@ -110,7 +110,7 @@ async def _ask(session: AsyncSession, held: HeldRun) -> _Asked:
     await record_sources(
         session, held.id, Loaded(items={item.id, *(each.id for each in there)}, untrusted=item.tainted)
     )
-    language, project_id = (await read_settings(session)).locale, await nearest_project(session, item.parent_id)
+    language, project_id = (await read_settings(session)).locale, await nearest_project(session, item.id)
     told = [
         f"The task: {item.title}",
         f"Its notes:\n{item.body}" if item.body else "",

@@ -70,10 +70,11 @@ async def get_label(session: AsyncSession, label_id: UUID) -> Label:
 
 
 async def label_named(session: AsyncSession, name: str) -> Label:
-    """The label of that name, whatever its case, taken into use; a new one if there is none."""
+    """The label of that name, whatever its case, taken into use, its suggestion closed; a new one if there is none."""
     found = select(Label).where(func.lower(Label.name) == name.lower()).execution_options(populate_existing=True)
     if (label := (await session.execute(found)).scalar_one_or_none()) is not None:
         if label.state != LabelState.IN_USE:
+            await _close_card(session, label.id)
             await session.execute(update(Label).where(Label.id == label.id).values(state=LabelState.IN_USE))
             label = await get_label(session, label.id)
         return label
@@ -81,19 +82,24 @@ async def label_named(session: AsyncSession, name: str) -> Label:
     return (await session.execute(insert(Label).values(**values).returning(Label))).scalar_one()
 
 
-async def close_suggestion(session: AsyncSession, name: str) -> None:
-    """Forget the label of that name that isn't in use, with the card that asks about it."""
+async def _close_card(session: AsyncSession, label_id: UUID) -> None:
+    """Close the card that asks about a suggested label, if it is open."""
     from jess.commands.decisions.effects import close  # noqa: PLC0415 - decisions use the items' commands
     from jess.commands.decisions.views import DecisionState  # noqa: PLC0415
     from jess.db.models import Decision  # noqa: PLC0415
 
+    query = select(Decision).where(
+        Decision.matter_key == f"labels.suggest:{label_id}", Decision.state == DecisionState.OPEN
+    )
+    for row in (await session.execute(query.with_for_update())).scalars().all():
+        await close(session, row, DecisionState.DISMISSED, None)
+
+
+async def close_suggestion(session: AsyncSession, name: str) -> None:
+    """Forget the label of that name that isn't in use, with the card that asks about it."""
     unused = delete(Label).where(func.lower(Label.name) == name.lower(), Label.state != LabelState.IN_USE)
     for label_id in (await session.execute(unused.returning(Label.id))).scalars().all():
-        query = select(Decision).where(
-            Decision.matter_key == f"labels.suggest:{label_id}", Decision.state == DecisionState.OPEN
-        )
-        for row in (await session.execute(query.with_for_update())).scalars().all():
-            await close(session, row, DecisionState.DISMISSED, None)
+        await _close_card(session, label_id)
 
 
 async def list_labels(session: AsyncSession) -> list[LabelListed]:
