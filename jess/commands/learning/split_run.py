@@ -13,6 +13,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.assistant import assistant_name
+from jess.commands.agreement.texts import how_to_work
 from jess.commands.costs.ledger import Purpose
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.layer import Actor, CommandError, NotFoundError, execute
@@ -48,6 +49,8 @@ class _Asked:
     usual: UsualLengths
     told: str
     assistant: str
+    # How to work with you, for its prompt
+    working: str
 
 
 async def start_split(session: AsyncSession, item_id: UUID, *, asked: bool = True) -> UUID:
@@ -121,7 +124,8 @@ async def _ask(session: AsyncSession, held: HeldRun) -> _Asked:
     ]
     name = await assistant_name(session, get_settings().data.root)
     text = "\n\n".join(each for each in told if each)
-    return _Asked(await require_user(session), item, project_id, usual, text, name)
+    working = await how_to_work(session, item.space_id)
+    return _Asked(await require_user(session), item, project_id, usual, text, name, working)
 
 
 def _lengths_told(usual: UsualLengths, project_id: UUID | None) -> str:
@@ -145,7 +149,7 @@ async def _steps(held: HeldRun, asked: _Asked, *, asked_for: bool) -> tuple[Step
     )
     model = await ModelCalls(held.record.database, held.client).model(asked.user, purpose)
     parts = ("split",) if asked_for else ("split", "split-maybe")
-    instructions = "\n\n".join(prompt(each, asked.assistant) for each in parts)
+    instructions = "\n\n".join([*(prompt(each, asked.assistant) for each in parts), *filter(None, [asked.working])])
     answer = await structured(model, instructions, asked.told, _Split, wrong)
     # What such work took before says more than the model does
     return tuple(

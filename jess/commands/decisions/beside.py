@@ -11,6 +11,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jess.commands.scheduling.kinds import Parameters
+from jess.commands.scheduling.scope import ScopeView
 from jess.providers.problems import Problem
 
 
@@ -183,6 +185,15 @@ class AllowBeside(_Beside):
     yeses: int
 
 
+class RuleBeside(_Beside):
+    """The schedule rule a line you wrote would be, and the parameters of the one it takes the place of."""
+
+    kind: Literal["rule"] = "rule"
+    parameters: Parameters
+    applies_to: ScopeView
+    instead_of: Parameters | None
+
+
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -193,6 +204,7 @@ type Beside = Annotated[
     | MovesBeside
     | CaptureBeside
     | LabelBeside
-    | AllowBeside,
+    | AllowBeside
+    | RuleBeside,
     Field(discriminator="kind"),
 ]
