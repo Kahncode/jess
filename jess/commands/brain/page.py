@@ -180,6 +180,12 @@ class Page:
         lines = [*self.lines[1 : self._body], *self._prose.values()]
         return list(dict.fromkeys(name.strip() for line in lines for name in _LINK.findall(line) if name.strip()))
 
+    @property
+    def holds_claim(self) -> bool:
+        """Whether a line, wherever it is, says that someone else claims it: their words are in the page."""
+        known = (split_fact(line)[1] for line in self.lines)
+        return any(each is not None and each.confidence is Confidence.CLAIMED for each in known)
+
     # What changes it
 
     def with_new_facts_known(self, before: Page, known: Callable[[Fact], Known]) -> Page:

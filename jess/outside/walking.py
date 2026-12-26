@@ -1,4 +1,4 @@
-"""Going through an answer, to its words from outside: each with the event, the item or the contact it is in."""
+"""Going through an answer, to its words from outside: each with the event, the item, the page or the contact it is in."""
 
 from collections.abc import Callable, Collection
 from datetime import datetime
@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from jess.commands.brain.loaded import LinkedPage, LoadedPage
+from jess.commands.brain.paths import SUFFIX
 from jess.commands.calendars.views import CalendarEventView, CalendarHealth
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.items.labels import LabelView
@@ -91,6 +93,8 @@ def _row(value: BaseModel) -> FoundIn:
         return FoundIn(place="event", id=value.id, name=value.title or None, who=value.author, at=starts_at)
     if isinstance(value, CalendarHealth):
         return FoundIn(place="calendar", id=value.id, name=value.name or None)
+    if isinstance(value, LoadedPage | LinkedPage):
+        return FoundIn(place="page", name=value.path.removesuffix(SUFFIX))
     if isinstance(value, LabelView):
         return FoundIn(place="label", id=value.id, name=value.name)
     return FoundIn(place="contact", id=getattr(value, "id", None), name=getattr(value, "name", None))

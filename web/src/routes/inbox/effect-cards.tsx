@@ -142,6 +142,7 @@ function Approving({ asked, ticks }: { asked: BesideOf<"effect">["asked"]; ticks
 const KEPT: Partial<Record<BesideOf<"injection">["found_in"]["place"], string>> = {
   event: "The event stays in your calendar. I don't use this text",
   capture: "What you added stays. I don't use this text",
+  page: "The page stays in the Brain. I don't use this text",
 };
 
 function Warned({ found_in }: BesideOf<"injection">) {

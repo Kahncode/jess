@@ -31,9 +31,10 @@ from jess.ai.failures import InvalidOutputError, ModelCallError
 from jess.ai.typed import TypedTurn
 from jess.assistant import assistant_name
 from jess.chat.compaction import compact, to_leave_out, turns_said
-from jess.chat.context import items_now, said_so_far, stable_part, true_now
+from jess.chat.context import core_facts_changed, core_facts_now, items_now, said_so_far, stable_part, true_now
 from jess.chat.pictures import Unread, can_see
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
+from jess.commands.brain.files import BrainUnavailableError
 from jess.commands.costs.ledger import Purpose, limit_reached
 from jess.commands.decisions.views import DecisionState, get_decision
 from jess.commands.models.roles import Role, model_for
@@ -55,6 +56,7 @@ _FLUSH_SECONDS = 0.1
 # How long a turn waits for your answer before it looks by itself: it is woken at once otherwise
 _LOOK_SECONDS = 15
 _UNREAD = "I couldn't check some text from outside for orders to me, so I didn't read it. I'll try again next time."
+_UNSEARCHED = "I couldn't search what I know in the Brain, so something may be missing here."
 _NO_ANSWER = {"answer": None, "detail": "They closed the question, or wrote something else instead"}
 
 
@@ -104,9 +106,11 @@ class Turn(Watcher):
             unread = await read_unread(session, chat.id, self.held.id)
             if not unread:
                 return  # taken back before it was read
-            stable = await stable_part(session, chat, self.data)
+            core_facts = await core_facts_now(session, self.held.id)
+            stable = await stable_part(session, chat, self.data, core_facts)
             history = await said_so_far(session, chat, sees=self._sees)
             now = await true_now(session, chat, items, history, self.clock())
+            now += core_facts_changed(stable, core_facts, history)
             await touch(session, chat.id)
             prompt = [*now, *self._read(unread)]
             await self._keep(session, [ModelRequest(parts=[UserPromptPart(content=prompt)])])
@@ -115,10 +119,11 @@ class Turn(Watcher):
         while isinstance(ended, Waiting):
             results = ended.results(await self._wait(ended.decision_id))
             ended = await loop.run(None, loop.messages, results)
-        if self.held.unchecked:
-            # Said by code: the model may not
-            await self.said(_UNREAD)
-            await self.wrote()
+        for missed, words in ((self.held.unchecked, _UNREAD), (self.held.unsearched, _UNSEARCHED)):
+            if missed:
+                # Said by code: the model may not
+                await self.said(words)
+                await self.wrote()
 
     async def _model(self) -> tuple[Chat, Model, int | None]:
         async with self._transaction() as session:
@@ -148,6 +153,10 @@ class Turn(Watcher):
                 await compact(self.held, each, chat, left_out, name=name, gate=gate)
             except ModelCallError as error:
                 get_logger().warning("A chat could not be compacted", chat=str(chat.id), error=error.code)
+            except BrainUnavailableError as error:
+                # Its facts have nowhere to go: it goes on whole
+                get_logger().warning("A chat could not be compacted", chat=str(chat.id), error=error.code)
+                return
             else:
                 return
 

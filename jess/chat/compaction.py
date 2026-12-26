@@ -1,8 +1,8 @@
 """
-Compacting a long chat (tech §4.5, D98): its start is distilled into the items it is about, then left out.
+Compacting a long chat (tech §4.5, D98): its start is distilled into its items and the brain, then left out.
 
-A typed answer says what to note on which item, which tasks to add, and a summary. The notes, the tasks and the summary
-are one transaction, so nothing leaves the context before what it said is kept. When that fails, the chat goes on whole.
+A typed answer says what to note on which item, which tasks to add, which facts to keep, and a summary. All of it is one
+transaction, so nothing leaves the context before what it said is kept. When that fails, the chat goes on whole.
 """
 
 import json
@@ -20,7 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.agents.history import restored
 from jess.agents.prompts import prompt
 from jess.agents.structured import structured
+from jess.chat.remembered import KEEPS, cant_keep, keep_facts, pages_of_chat
 from jess.chat.store import link_items, touch
+from jess.commands.brain.keeping import NewFact
 from jess.commands.captures.matching import same_title
 from jess.commands.items.create import CreateItem
 from jess.commands.items.log import EntryKind, write_to_log
@@ -59,6 +61,7 @@ class Distilled(BaseModel):
     model_config = ConfigDict(extra="forbid")
     notes: Annotated[list[ItemNote], Field(max_length=30)] = []
     tasks: Annotated[list[TaskSaid], Field(max_length=30)] = []
+    facts: Annotated[list[NewFact], Field(max_length=30)] = []
     summary: Text
 
 
@@ -98,15 +101,18 @@ async def compact(  # noqa: PLR0913 - what is distilled, and by what
     def problem(answer: Distilled) -> str | None:
         unknown = [each.item_id for each in answer.notes if each.item_id not in items]
         unknown += [each.space_id for each in answer.tasks if each.space_id not in spaces]
-        return f"These ids aren't among those given: {', '.join(map(str, unknown))}" if unknown else None
+        if unknown:
+            return f"These ids aren't among those given: {', '.join(map(str, unknown))}"
+        return cant_keep(answer.facts)
 
     before = f"Said before, in short:\n{chat.summary}\n\n" if chat.summary else ""
     known = "".join(f"- {key}: {value}\n" for key, value in (await gate.titles(items)).items()) or "None\n"
     where = "".join(f"- {key}: {value}\n" for key, value in spaces.items())
+    pages = await pages_of_chat(gate, chat.id) or "None"
     said = "\n".join(_transcript(message) for _, steps in left_out for message in restored(steps))
-    text = f"{before}Items:\n{known}\nSpaces:\n{where}\nMessages:\n{said}"
+    text = f"{before}Items:\n{known}\nSpaces:\n{where}\nPages:\n{pages}\n\nMessages:\n{said}"
     distilled = await structured(model, prompt("distill", name), text, Distilled, problem)
-    async with held.work(frozenset({CreateItem.command})).transaction() as session:
+    async with held.work(KEEPS | {CreateItem.command}).transaction() as session:
         tainted = (await session.execute(select(Run.tainted).where(Run.id == held.id))).scalar_one()
         for note in distilled.notes:
             await write_to_log(session, note.item_id, EntryKind.NOTE, _clean(note.note), actor=Actor.JESS)
@@ -115,6 +121,7 @@ async def compact(  # noqa: PLR0913 - what is distilled, and by what
                 continue
             new = CreateItem(title=_clean(task.title), space_id=task.space_id, due=task.due, tainted=tainted)
             await link_items(session, chat.id, {(await execute(session, new, actor=Actor.JESS)).value.id})
+        await keep_facts(session, [each.model_copy(update={"text": _clean(each.text)}) for each in distilled.facts])
         # What a tainted run writes is someone else's words too, also for the turns to come
         summary = _clean(distilled.summary)
         summary = marked(summary, held.mark) if tainted else summary

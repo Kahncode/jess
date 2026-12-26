@@ -37,7 +37,7 @@ class Asked(BaseModel):
     decision_id: UUID | None
 
 
-def _asked(card: DecisionView | None) -> Result:
+def asked(card: DecisionView | None) -> Result:
     said = "Nothing to ask" if card is None else f"Asked: {card.payload.title}"
     raised = card.id if card else None
     return Result(said, Asked(decision_id=raised), raised)
@@ -67,7 +67,7 @@ async def read_rules(call: Call, _: NoArguments) -> Result:
 )
 async def settings(call: Call, wanted: SettingsWanted) -> Result:
     async with call.transaction() as session:
-        return _asked(await propose_settings(session, wanted))
+        return asked(await propose_settings(session, wanted))
 
 
 @tool(
@@ -80,7 +80,7 @@ async def settings(call: Call, wanted: SettingsWanted) -> Result:
 )
 async def add_rule(call: Call, new: NewRule) -> Result:
     async with call.transaction() as session:
-        return _asked(await propose_new_rule(session, new))
+        return asked(await propose_new_rule(session, new))
 
 
 @tool(
@@ -93,7 +93,7 @@ async def add_rule(call: Call, new: NewRule) -> Result:
 )
 async def change_rule(call: Call, change: RuleChange) -> Result:
     async with call.transaction() as session:
-        return _asked(await propose_rule_change(session, change))
+        return asked(await propose_rule_change(session, change))
 
 
 @tool(
@@ -106,4 +106,4 @@ async def change_rule(call: Call, change: RuleChange) -> Result:
 )
 async def remove_rule(call: Call, rule: RuleToRemove) -> Result:
     async with call.transaction() as session:
-        return _asked(await propose_no_rule(session, rule))
+        return asked(await propose_no_rule(session, rule))

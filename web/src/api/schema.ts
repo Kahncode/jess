@@ -5499,7 +5499,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "tool";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool";
             /** Who */
             who?: string | null;
         };

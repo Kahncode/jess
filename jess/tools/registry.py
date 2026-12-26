@@ -20,7 +20,7 @@ from jess.commands.layer import Actor, Command, Executed, execute
 from jess.commands.runs.leases import HeldRun
 from jess.jobs import Work
 
-# Everything a run may do by itself: your items and labels, the blocks on the Jess calendar and replans; and ask you.
+# Everything a run may do by itself: your items and labels, the brain, the blocks on the Jess calendar and replans; and ask you.
 # Your scheduling rules, your settings and the spending cap change only on your tap (D93): never add a command that writes
 # one. Your own events change only by an effect
 RUN_COMMANDS = frozenset(
@@ -38,6 +38,12 @@ RUN_COMMANDS = frozenset(
         # A big one's steps, and the area of one that no label fits
         "items.split",
         "items.note_area",
+        # What Jess knows: the commands themselves hold what a run may say, and what waits for your yes (D136)
+        "brain.create_page",
+        "brain.link",
+        "brain.remember",
+        "brain.correct",
+        "brain.forget",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",

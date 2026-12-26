@@ -1,9 +1,10 @@
 """
-Which items, labels and events hold words that may be someone else's (tech §1.3).
+Which items, labels, events and pages' names hold words that may be someone else's (tech §1.3).
 
 Those that came from outside (`items.tainted`), and those a tainted run wrote in since: its title, its notes, whom it
 waits on, or its log. A label is one whose name a tainted run wrote. Taint only spreads, so rewriting them yourself doesn't clear one.
 An event is one its calendar says so of, or one of yours whose words a tainted run wrote.
+A page's name is one a tainted run gave; the words in a page say themselves whose they are (`jess.commands.brain.loaded`).
 """
 
 from collections.abc import Collection
@@ -13,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.db.brain_models import BrainPage
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.calendar_write_models import EventChangeRow
 from jess.db.connection_models import CalendarRow
@@ -75,3 +77,9 @@ async def outside_items(session: AsyncSession, titles: Collection[UUID], whole: 
 async def outside_labels(session: AsyncSession) -> set[UUID]:
     """Of all your labels: they are few."""
     return set((await session.execute(select(Label.id).where(label_is_outside()))).scalars())
+
+
+async def outside_page_names(session: AsyncSession) -> set[str]:
+    """The paths of the brain's pages that a tainted run named, as it made them."""
+    named = select(BrainPage.path).where(BrainPage.id.in_(_changed("brain_pages", "path")))
+    return set((await session.execute(named)).scalars())
