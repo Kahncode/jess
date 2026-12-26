@@ -7,6 +7,7 @@
 - `healthcheck api|worker`: the container's health check, see `jess.healthcheck`.
 - `routes`: the API's routes under /api as JSON, with whether each is public, for `jess doctor --security`.
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
+- `send-probe`: whether each mailbox's sign-in could send mail, for `jess doctor --security` (`jess.send_probe`).
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
 - `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|write-rules]`: the `secrets`
@@ -69,6 +70,20 @@ def _worker() -> None:
     run(run_worker(settings))
 
 
+def _printed(command: str) -> int:
+    """The commands that print one answer, for the host tools."""
+    from jess.access.command import print_setup_code  # noqa: PLC0415
+    from jess.api.listing import print_routes  # noqa: PLC0415
+    from jess.send_probe import print_send_probe  # noqa: PLC0415
+    from jess.settings import get_settings  # noqa: PLC0415
+
+    if command == "routes":
+        return print_routes(sys.stdout)
+    if command == "send-probe":
+        return print_send_probe(get_settings(), sys.stdout)
+    return print_setup_code(get_settings(), sys.stdout, sys.stderr)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m jess", description="Run a Jess process.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -79,6 +94,7 @@ def _parser() -> argparse.ArgumentParser:
     healthcheck.add_argument("process", choices=["api", "worker"])
     commands.add_parser("routes", help="list the API's routes under /api as JSON, for the security self-check")
     commands.add_parser("setup-code", help="print a new setup code, which creates a passkey; it replaces the last one")
+    commands.add_parser("send-probe", help="say whether each mailbox's sign-in could send mail; nothing is sent")
     data = commands.add_parser("data", help="the data repository while Jess is stopped, for the host tools")
     data.add_argument("action", choices=["save", "go-back", "return-to", "restore"])
     data.add_argument("given", nargs="?", help="the time, the commit or the bundle")
@@ -104,15 +120,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             from jess.settings import get_settings  # noqa: PLC0415
 
             sys.exit(healthcheck_main(args.process, get_settings()))
-        case "routes":
-            from jess.api.listing import print_routes  # noqa: PLC0415
-
-            sys.exit(print_routes(sys.stdout))
-        case "setup-code":
-            from jess.access.command import print_setup_code  # noqa: PLC0415
-            from jess.settings import get_settings  # noqa: PLC0415
-
-            sys.exit(print_setup_code(get_settings(), sys.stdout, sys.stderr))
+        case "routes" | "setup-code" | "send-probe":
+            sys.exit(_printed(args.command))
         case "data":
             from jess.data_command import main as data_main  # noqa: PLC0415
             from jess.settings import get_settings  # noqa: PLC0415

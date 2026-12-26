@@ -16,6 +16,7 @@ from shared.forward_contract import ForwardRequest
 from shared.sign_in_contract import (
     AccountRef,
     FinishSignIn,
+    MailChoice,
     Provider,
     SignedInAccount,
     StartSignIn,
@@ -30,6 +31,8 @@ USER = UUID("01900000-0000-7000-8000-000000000001")
 class Bench:
     vault: Vault
     google: FakeGoogle = field(default_factory=FakeGoogle)
+    # What is on for the accounts that sign in
+    choice: MailChoice = field(default_factory=MailChoice)
     now: datetime = datetime(2026, 12, 24, 9, tzinfo=UTC)
 
     def __post_init__(self) -> None:
@@ -43,7 +46,9 @@ class Bench:
         connection = connection_name(Provider.GOOGLE, uuid.uuid7())
         account = AccountRef(user=USER, connection=connection, label="Google, personal account")
         self.sign_ins.save_client(account, CLIENT, None)
-        return connection, (await self.sign_ins.start(StartSignIn(account=account))).address
+        return connection, (
+            await self.sign_ins.start(StartSignIn(account=account, asked=self.choice.permissions()))
+        ).address
 
     async def signed_in(self, account: str) -> SignedInAccount:
         _, address = await self.start()

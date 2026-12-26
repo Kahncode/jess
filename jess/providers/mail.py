@@ -1,0 +1,211 @@
+"""
+The interface for mail (tech §5.1): what any provider gives, in Jess's own types.
+
+Nothing in Spam or in the trash is ever read: it is as if it weren't there. What an email says is never stored nor
+logged: ids, people, subject and date are all that is kept of it (`jess.commands.mail`).
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Annotated, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from jess.providers.writing import WriteError
+from shared.mail_contract import MailLabel
+
+SUBJECT_LENGTH = 1000
+ADDRESS_LENGTH = 320
+PERSON_LENGTH = 200
+# Of an email read whole, its quoted parts included
+TEXT_LENGTH = 200_000
+# The most that comes through the broker, encoded
+ATTACHMENT_BYTES = 7 * 1024 * 1024
+_LINE = r"^[^\x00-\x1f\x7f-\x9f]*$"
+
+
+class PositionForgottenError(Exception):
+    """The provider no longer knows what changed since then: look for the emails by their date."""
+
+
+class DraftChangedError(WriteError):
+    """You changed the draft since Jess wrote it, or sent or deleted it: nothing was written."""
+
+
+class AttachmentTooLargeError(Exception):
+    """More than `ATTACHMENT_BYTES`: nothing was read."""
+
+
+@dataclass(frozen=True)
+class EmailRef:
+    external_id: str
+    thread_id: str
+
+
+@dataclass(frozen=True)
+class NewMail:
+    # The oldest first. One may come twice, in two reads: only its id says that it is the same
+    found: tuple[EmailRef, ...]
+    # Where the next read starts from
+    position: str
+
+
+@dataclass(frozen=True)
+class Person:
+    address: str
+    # As the sender wrote it
+    name: str = ""
+
+
+@dataclass(frozen=True)
+class Headers:
+    """All of an email but its text."""
+
+    ref: EmailRef
+    at: datetime
+    # None: it names nobody, or nobody that can be read
+    sender: Person | None
+    to: tuple[Person, ...]
+    cc: tuple[Person, ...]
+    subject: str
+    # From this account, as the provider says: never by the address, which anyone can write
+    sent: bool
+    # An answer to another email, or one passed on: its subject repeats someone else's words
+    follows: bool
+    # A newsletter or a machine's
+    automatic: bool
+    # What a reply names it by, with what it itself replied to
+    message_id: str = ""
+    references: str = ""
+    labels: frozenset[MailLabel] = frozenset()
+
+    @property
+    def your_subject(self) -> bool:
+        """You wrote it, and nobody else (tech §1.3)."""
+        return self.sent and not self.follows
+
+
+@dataclass(frozen=True)
+class Passage:
+    """Part of an email's text. `yours`: you wrote it. A part you quote is someone else's."""
+
+    text: str
+    yours: bool
+
+
+@dataclass(frozen=True)
+class Attachment:
+    # Good for a while: the provider gives another at each read
+    external_id: str
+    name: str
+    # Its type as the sender wrote it, such as `application/pdf`
+    kind: str
+    # In bytes
+    size: int
+
+
+@dataclass(frozen=True)
+class Email:
+    headers: Headers
+    text: tuple[Passage, ...]
+    attachments: tuple[Attachment, ...]
+
+
+@dataclass(frozen=True)
+class Thread:
+    external_id: str
+    # The oldest first, without drafts
+    emails: tuple[Email, ...]
+    # Those any of its emails has
+    labels: frozenset[MailLabel]
+
+
+Address = Annotated[
+    str,
+    StringConstraints(
+        max_length=ADDRESS_LENGTH, pattern=r"^[^\s\x00-\x1f\x7f-\x9f,;<>\"]+@[^\s\x00-\x1f\x7f-\x9f,;<>\"@]+$"
+    ),
+]
+_Reference = Annotated[str, StringConstraints(max_length=8000, pattern=_LINE)]
+
+
+class DraftContent(BaseModel):
+    """All a draft says, as plain text."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    to: Annotated[tuple[Address, ...], Field(max_length=100)] = ()
+    cc: Annotated[tuple[Address, ...], Field(max_length=100)] = ()
+    bcc: Annotated[tuple[Address, ...], Field(max_length=100)] = ()
+    subject: Annotated[str, StringConstraints(max_length=SUBJECT_LENGTH, pattern=_LINE)] = ""
+    text: Annotated[str, StringConstraints(max_length=TEXT_LENGTH)] = ""
+    # The thread it answers, with the `message_id` of the email it replies to and that one's references
+    thread_id: str | None = None
+    in_reply_to: _Reference = ""
+    references: _Reference = ""
+
+
+@dataclass(frozen=True)
+class DraftRef:
+    external_id: str
+    thread_id: str
+    # Another one after any change
+    version: str
+
+
+@dataclass(frozen=True)
+class Draft:
+    ref: DraftRef
+    # None: it holds what Jess couldn't write again as it is, such as an address of another form
+    content: DraftContent | None
+
+
+class MailProvider(Protocol):
+    async def position(self) -> str:
+        """Where the mailbox is now, to read what is new from there on. Every method raises a `ProviderError`."""
+        ...
+
+    async def read_new(self, position: str) -> NewMail:
+        """What arrived or was sent since. Raises `PositionForgottenError` too."""
+        ...
+
+    async def list_since(self, at: datetime) -> tuple[EmailRef, ...]:
+        """Every email that arrived or was sent since, the oldest first."""
+        ...
+
+    async def search(self, text: str, at_most: int) -> tuple[Headers, ...]:
+        """What the provider's own search finds, the newest first."""
+        ...
+
+    # None below: there is no such email, or it is in Spam or in the trash
+
+    async def read_headers(self, email_id: str) -> Headers | None: ...
+
+    async def read_email(self, email_id: str) -> Email | None: ...
+
+    async def read_thread(self, thread_id: str) -> Thread | None: ...
+
+    async def read_attachment(self, email_id: str, attachment: Attachment) -> bytes | None:
+        """Raises `AttachmentTooLargeError` too."""
+        ...
+
+    async def ready_labels(self, known: Mapping[MailLabel, str]) -> dict[MailLabel, str]:
+        """The id of each of Jess's labels: the one known, if it is still there, or one of its name, or a new one."""
+        ...
+
+    async def read_draft(self, draft_id: str) -> Draft | None:
+        """None: you sent or deleted it."""
+        ...
+
+    async def create_draft(self, content: DraftContent) -> DraftRef:
+        """After an `UnreachableError` it may have been made all the same."""
+        ...
+
+    async def change_draft(self, draft_id: str, version: str, content: DraftContent) -> DraftRef:
+        """Give it this content, if this is still its version. Raises a `WriteError` otherwise."""
+        ...
+
+    async def delete_draft(self, draft_id: str, version: str) -> None:
+        """Delete it, if this is still its version. Raises a `WriteError` otherwise."""
+        ...

@@ -17,7 +17,7 @@ import httpx2
 from jess_secrets.errors import NoAnswerError, VaultError
 from jess_secrets.google import permissions
 from shared.core.logging import get_logger
-from shared.sign_in_contract import OAuthClient, Permission, SignInRefusal
+from shared.sign_in_contract import OAuthClient, Permission, SignInRefusal, StartSignIn
 
 ADDRESS = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_HOST = "oauth2.googleapis.com"  # noqa: S105 - a host
@@ -66,6 +66,8 @@ class Exchanged:
     access: Access
     account_id: str
     granted: list[Permission]
+    # A permission that sends mail is among them, asked for or not
+    lets_send: bool
     # How long the sign-in lasts, for access given for a time only
     lasts_seconds: int | None
 
@@ -75,21 +77,25 @@ def refusal_of(error: str) -> SignInRefusal:
 
 
 def sign_in_address(  # noqa: PLR0913 - what the address carries
-    client: OAuthClient, *, redirect: str, state: str, verifier: str, account_id: str | None, at: str = ADDRESS
+    client: OAuthClient, asked: StartSignIn, *, redirect: str, state: str, verifier: str, at: str = ADDRESS
 ) -> httpx2.URL:
     """Where the browser goes: `at`, Google's own page. `consent` each time: Google gives a refresh token only when it asks."""
+    account_id = asked.expected
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     parameters = {
         "client_id": client.client_id,
         "redirect_uri": redirect,
         "response_type": "code",
-        "scope": permissions.asked(),
+        "scope": permissions.asked(asked.asked),
         "access_type": "offline",
         "prompt": "consent" if account_id else "consent select_account",
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
     }
+    if asked.adds:
+        # The new sign-in also has what was granted before, without asking for it again
+        parameters["include_granted_scopes"] = "true"
     if account_id:
         parameters["login_hint"] = account_id
     return httpx2.URL(at, params=parameters)
@@ -108,7 +114,7 @@ async def exchange(http: httpx2.AsyncClient, client: OAuthClient, brought: Code,
         if error.refusal is SignInRefusal.ENDED:  # of a code: used, too old, or another sign-in's
             raise SignInError(SignInRefusal.SIGN_IN_REFUSED) from None
         raise
-    lasts = answer.get("refresh_token_expires_in")
+    lasts, scope = answer.get("refresh_token_expires_in"), str(answer.get("scope", ""))
     refresh_token = answer.get("refresh_token")
     if not isinstance(refresh_token, str) or not refresh_token:
         raise SignInError(SignInRefusal.SIGN_IN_REFUSED)
@@ -116,7 +122,8 @@ async def exchange(http: httpx2.AsyncClient, client: OAuthClient, brought: Code,
         refresh_token=refresh_token,
         access=_access(answer),
         account_id=_account_id(answer.get("id_token"), client, now),
-        granted=permissions.granted(str(answer.get("scope", ""))),
+        granted=permissions.granted(scope),
+        lets_send=permissions.lets_send(scope),
         lasts_seconds=lasts if isinstance(lasts, int) and lasts > 0 else None,
     )
 

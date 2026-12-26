@@ -21,6 +21,7 @@ from jess.commands.secrets.refusals import (
 from jess.providers.calendars import CalendarProvider
 from jess.providers.contacts import ContactsProvider
 from jess.providers.link import Answer
+from jess.providers.mail import MailProvider
 from jess.providers.problems import (
     ClientRefusedError,
     NotSignedInError,
@@ -29,9 +30,10 @@ from jess.providers.problems import (
     SignInEndedError,
     UnreachableError,
 )
-from jess.providers.registry import calendars_of, contacts_of
+from jess.providers.registry import calendars_of, contacts_of, mail_of
 from jess.providers.writing import WriteRefusedError
 from shared.forward_contract import ForwardRequest, ForwardResponse
+from shared.mail_contract import MailLabel
 from shared.sign_in_contract import Provider, SignedInAccount, SignInRefusal
 
 _REFUSED: dict[SignInRefusal, type[ProviderError]] = {
@@ -58,7 +60,7 @@ class BrokerLink:
 
     async def send(
         self,
-        method: Literal["POST", "PATCH", "DELETE"],
+        method: Literal["POST", "PUT", "PATCH", "DELETE"],
         address: str,
         parameters: Mapping[str, str],
         body: Mapping[str, Any] | None,
@@ -74,7 +76,7 @@ class BrokerLink:
 
     async def _forward(
         self,
-        method: Literal["GET", "POST", "PATCH", "DELETE"],
+        method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"],
         address: str,
         parameters: Mapping[str, str],
         headers: Mapping[str, str] | None = None,
@@ -116,6 +118,13 @@ def calendars_through(client: SecretsClient, account: SignedInAccount) -> Calend
 
 def contacts_through(client: SecretsClient, account: SignedInAccount) -> ContactsProvider:
     return contacts_of(_provider(account), _link(client, account), account.project)
+
+
+def mail_through(
+    client: SecretsClient, account: SignedInAccount, labels: Mapping[MailLabel, str] | None = None
+) -> MailProvider:
+    """`labels`: the id of each of Jess's labels, to say which an email has."""
+    return mail_of(_provider(account), _link(client, account), account.project, labels or {})
 
 
 def _provider(account: SignedInAccount) -> Provider:

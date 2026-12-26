@@ -35,6 +35,8 @@ class SignIn(Data):
     refresh_token: Annotated[str, Field(repr=False)]
     account_id: AccountId
     granted: list[Permission]
+    # Google granted a permission that sends mail, asked for or not
+    lets_send: bool = False
     expires_at: AwareDatetime | None
 
     @classmethod

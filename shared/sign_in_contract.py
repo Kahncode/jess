@@ -9,10 +9,10 @@ Nothing here is Google's own: what each permission is called there is in `jess_s
 """
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, StringConstraints
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from shared.secrets_contract import Connection, Data, KeyText, Line
 
@@ -37,6 +37,46 @@ class Permission(StrEnum):
     # Travel time on the main calendar. The provider's permission is wider: the broker narrows it (D39)
     OWN_EVENTS_WRITE = "own_events_write"
     CONTACTS_READ = "contacts_read"
+    # All mail, with its labels. Then the labels Jess makes, and its drafts
+    MAIL_READ = "mail_read"
+    MAIL_LABELS = "mail_labels"
+    MAIL_DRAFTS = "mail_drafts"
+    MAIL_SEND = "mail_send"
+    # Put labels on an email, and archive it
+    MAIL_ORGANIZE = "mail_organize"
+
+
+# Always asked for: calendars and contacts
+_ALWAYS = (
+    Permission.CALENDARS_LIST,
+    Permission.EVENTS_READ,
+    Permission.JESS_CALENDAR,
+    Permission.OWN_EVENTS_WRITE,
+    Permission.CONTACTS_READ,
+)
+_WITH_MAIL = (Permission.MAIL_READ, Permission.MAIL_LABELS, Permission.MAIL_DRAFTS)
+MAIL = frozenset({*_WITH_MAIL, Permission.MAIL_SEND, Permission.MAIL_ORGANIZE})
+
+
+class MailChoice(Data):
+    """What Jess may do in an account's mailbox (D141): nothing, or read and write drafts, and only then the rest."""
+
+    on: bool = False
+    send: bool = False
+    organize: bool = False
+
+    @model_validator(mode="after")
+    def _only_with_mail(self) -> Self:
+        if not self.on and (self.send or self.organize):
+            msg = "Sending and labelling need mail to be on"
+            raise ValueError(msg)
+        return self
+
+    def permissions(self) -> tuple[Permission, ...]:
+        """Everything the account is asked for with this choice, calendars and contacts included."""
+        send = (Permission.MAIL_SEND,) if self.send else ()
+        organize = (Permission.MAIL_ORGANIZE,) if self.organize else ()
+        return (*_ALWAYS, *(_WITH_MAIL if self.on else ()), *send, *organize)
 
 
 # The account's stable id at its provider, never an address, which can change
@@ -90,7 +130,15 @@ class OpenClient(Data):
 
 
 class StartSignIn(Data):
+    """
+    `asked`: what to ask for, and nothing else.
+
+    `adds`: to what the account allowed before, which stays (D141). Otherwise the sign-in has only what is asked for.
+    """
+
     account: AccountRef
+    asked: Annotated[tuple[Permission, ...], Field(min_length=1)]
+    adds: bool = False
     # The account it must be, None for a connection that never signed in
     expected: AccountId | None = None
     # The accounts of the other connections: it can't be one of them

@@ -12,13 +12,13 @@ from collections.abc import Iterable
 import httpx2
 from pydantic import HttpUrl
 
-from jess_secrets.google.allowlist import CALENDAR_HOST, PEOPLE_HOST
+from jess_secrets.google.allowlist import CALENDAR_HOST, GMAIL_HOST, PEOPLE_HOST
 from jess_secrets.google.oauth import TOKEN_HOST
 from jess_secrets.settings import GoogleSettings, OpenRouterSettings
 from shared.maps_contract import PLACES_HOST, ROUTES_HOST
 from shared.models_contract import MODELS_HOST
 
-_GOOGLE_HOSTS = (CALENDAR_HOST, PEOPLE_HOST, TOKEN_HOST, PLACES_HOST, ROUTES_HOST)
+_GOOGLE_HOSTS = (CALENDAR_HOST, PEOPLE_HOST, GMAIL_HOST, TOKEN_HOST, PLACES_HOST, ROUTES_HOST)
 
 
 class _Elsewhere(httpx2.AsyncHTTPTransport):

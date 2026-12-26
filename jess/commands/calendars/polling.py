@@ -8,7 +8,7 @@ queues those that are due; a failure makes the account's next read wait longer (
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import or_, select, text, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.syncing import INTERVAL, sync_accounts, try_lock
@@ -16,15 +16,10 @@ from jess.commands.connections.reading import save_reading
 from jess.commands.secrets.client import SecretsClient
 from jess.db.connection_models import Connection, ConnectionRead
 from jess.jobs import defer, job
+from jess.jobs.repeated import forget_ended, queued_values
 from jess.settings import get_settings
 
 _JOB = "calendars.sync"
-# A thousand jobs a day for each account: an ended one is of no use, and what it found is with the account
-_FORGET = text(
-    "DELETE FROM procrastinate_jobs"
-    " WHERE task_name = :task AND status IN ('succeeded', 'failed', 'cancelled', 'aborted')"
-)
-_QUEUED = text("SELECT args->>'connection_id' FROM procrastinate_jobs WHERE task_name = :task AND status = 'todo'")
 
 
 @job(name=_JOB)
@@ -53,8 +48,8 @@ async def poll_account(session: AsyncSession, client: SecretsClient, connection_
 
 async def queue_due(session: AsyncSession, now: datetime) -> list[UUID]:
     """Queue a job for each account that is due, unless its last one still waits. The accounts."""
-    await session.execute(_FORGET, {"task": _JOB})
-    queued = set((await session.execute(_QUEUED, {"task": _JOB})).scalars())
+    await forget_ended(session, _JOB)
+    queued = await queued_values(session, _JOB, "connection_id")
     query = (
         select(Connection.id)
         .outerjoin(ConnectionRead, ConnectionRead.connection_id == Connection.id)

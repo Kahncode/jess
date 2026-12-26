@@ -32,13 +32,18 @@ _PROBLEMS = (
     "('not_signed_in', 'sign_in_ended', 'client_refused', 'permission_missing', 'api_switched_off',"
     " 'refused_by_organization')"
 )
-_PERMISSIONS = "ARRAY['calendars_list', 'events_read', 'jess_calendar', 'own_events_write', 'contacts_read']"
+READ_PROBLEMS = f"problem IN {_PROBLEMS[:-1]}, 'rate_limited', 'unreachable', 'calendar_closed')"
+_PERMISSIONS = (
+    "ARRAY['calendars_list', 'events_read', 'jess_calendar', 'own_events_write', 'contacts_read',"
+    " 'mail_read', 'mail_labels', 'mail_drafts', 'mail_send', 'mail_organize']"
+)
 CONNECTION_CHECKS = {
     "provider": "provider IN ('google')",
     "kind": "kind IN ('personal', 'work')",
     "name": "length(name) BETWEEN 1 AND 320",
     "account": "length(account_id) BETWEEN 1 AND 255 AND (account_id IS NULL) = (project IS NULL)",
     "granted": f"granted <@ {_PERMISSIONS}",
+    "mail": "mail OR NOT (mail_send OR mail_organize)",
     "health": "health IN ('working', 'broken') AND (health = 'broken') = (problem IS NOT NULL)",
     "problem": f"problem IN {_PROBLEMS}",
     "broken_since": "broken_since IS NULL OR health = 'broken'",
@@ -53,7 +58,7 @@ CALENDAR_CHECKS = {
 READ_CHECKS = {
     "failures": "failures >= 0",
     "changed": "changed >= 0",
-    "problem": f"problem IN {_PROBLEMS[:-1]}, 'rate_limited', 'unreachable', 'calendar_closed')",
+    "problem": READ_PROBLEMS,
 }
 
 
@@ -76,6 +81,10 @@ class Connection(Base):
     name: Mapped[str] = mapped_column(Text)
     # What you allowed at the last sign-in, in Jess's terms (`Permission`)
     granted: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    # What Jess may do in its mailbox (`MailChoice`): what you chose, whatever the last sign-in allowed
+    mail: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    mail_send: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    mail_organize: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # The number of the provider's project its app belongs to
     project: Mapped[str | None] = mapped_column(Text)
     # The app of the last sign-in started, None before one. Its secret is in the vault alone

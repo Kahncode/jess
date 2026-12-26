@@ -18,6 +18,7 @@ from jess.commands.connections.commands import RecordProblem, RemoveConnection
 from jess.commands.connections.incidents import close_cards
 from jess.commands.connections.views import read_row, vault_name
 from jess.commands.layer import Actor, execute
+from jess.commands.mail.polling import wait_for_mail
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.recording import record_secret_events
 from jess.db.pause import refuse_while_read_only
@@ -37,6 +38,7 @@ async def remove_account(session: AsyncSession, client: SecretsClient, connectio
     await refuse_while_read_only(session)
     # A sync under way would write its calendars back
     await wait_for_syncs(session, [connection_id])
+    await wait_for_mail(session, connection_id)
     row = await read_row(session, connection_id)
     held, name = await holds_jess_calendar(session, connection_id), vault_name(row)
     await client.forget_account(await require_user(session), name)

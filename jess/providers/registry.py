@@ -1,5 +1,6 @@
 """The adapter of each provider: the only module that imports one."""
 
+from collections.abc import Mapping
 from datetime import date
 
 from jess.providers.calendars import CalendarProvider
@@ -7,11 +8,14 @@ from jess.providers.contacts import ContactsProvider
 from jess.providers.google.calendars import GoogleCalendars
 from jess.providers.google.contacts import GoogleContacts
 from jess.providers.google.events import page_for
+from jess.providers.google.mail import GoogleMail
 from jess.providers.google.places import GooglePlaces
 from jess.providers.google.routes import GoogleRoutes
 from jess.providers.link import Link
+from jess.providers.mail import MailProvider
 from jess.providers.places import PlacesProvider
 from jess.providers.routes import RoutesProvider
+from shared.mail_contract import MailLabel
 from shared.sign_in_contract import Provider
 
 
@@ -26,6 +30,13 @@ def contacts_of(provider: Provider, link: Link, project: str) -> ContactsProvide
     match provider:
         case Provider.GOOGLE:
             return GoogleContacts(link, project)
+
+
+def mail_of(provider: Provider, link: Link, project: str, labels: Mapping[MailLabel, str]) -> MailProvider:
+    """`labels`: the provider's id of each of Jess's labels, as `ready_labels` gave them."""
+    match provider:
+        case Provider.GOOGLE:
+            return GoogleMail(link, project, labels)
 
 
 def places_of(link: Link) -> PlacesProvider:

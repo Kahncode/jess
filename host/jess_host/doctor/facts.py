@@ -50,6 +50,15 @@ class Container:
 
 
 @dataclass(frozen=True)
+class SendProbe:
+    """What `python -m jess send-probe` found of one mailbox."""
+
+    account: str  # "Google, personal account"
+    chosen: bool  # you let it send
+    can_send: str  # "yes", "no" or "not_verified"
+
+
+@dataclass(frozen=True)
 class ApiRoute:
     """A route of Jess's API under /api, as the app lists it (`python -m jess routes`)."""
 
@@ -93,6 +102,10 @@ class Host(Protocol):
 
     def write_rules(self, container: str) -> dict[str, bool]:
         """Whether each of the broker's rules for writing to your calendars holds, from the app in this container."""
+        ...
+
+    def send_probes(self, container: str) -> list[SendProbe]:
+        """Whether each mailbox's sign-in could send mail, from the app in this container. Nothing is sent."""
         ...
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:

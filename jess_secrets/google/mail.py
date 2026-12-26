@@ -1,0 +1,166 @@
+"""
+The only requests the broker sends to Gmail (tech §5.1, D141, D142), checked here whatever `jess` says.
+
+- reading: new mail, a search, a thread, an email, an attachment, the labels, a draft. Never with Spam and Trash;
+- making one of Jess's labels, by its name;
+- a new draft, and a change or the deletion of one, which names the version it is of (`If-Match`). Gmail has no such
+  check: the draft is read just before, here, and refused as Google would when it is another version.
+
+Sending is refused, whatever the token allows: nothing here can compare an email with what you allowed yet. No other
+request is listed, so an email is never deleted or moved to the trash, and Gmail's settings are never read or changed.
+"""
+
+import re
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from http import HTTPStatus
+from typing import Annotated, Literal
+from urllib.parse import unquote
+
+import httpx2
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, ValidationError
+
+from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
+from jess_secrets.google.allowlist import GMAIL_HOST, Address
+from shared.forward_contract import ForwardResponse
+from shared.mail_contract import LABEL_NAMES
+from shared.secrets_contract import Data
+
+_ME = ("gmail", "v1", "users", "me")
+_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+# Google gives an attachment another, long id at each read
+_ATTACHMENT_ID = re.compile(r"[A-Za-z0-9_-]{1,2048}")
+_READ_HEADERS = frozenset({"accept"})
+_WRITE_HEADERS = frozenset({"accept", "content-type", "if-match"})
+
+
+def _address(*path: str | re.Pattern[str], parameters: frozenset[str] = frozenset()) -> Address:
+    return Address(GMAIL_HOST, (*_ME, *path), parameters)
+
+
+# `includeSpamTrash` is in none
+_READS = (
+    _address("profile", parameters=frozenset({"fields"})),
+    _address("history", parameters=frozenset({"fields", "maxResults", "pageToken", "startHistoryId"})),
+    _address("messages", parameters=frozenset({"fields", "maxResults", "pageToken", "q"})),
+    _address("messages", _ID, parameters=frozenset({"fields", "format"})),
+    _address("messages", _ID, "attachments", _ATTACHMENT_ID, parameters=frozenset({"fields"})),
+    _address("threads", _ID, parameters=frozenset({"fields", "format"})),
+    _address("labels", parameters=frozenset({"fields"})),
+    _address("drafts", _ID, parameters=frozenset({"fields", "format"})),
+)
+_NEW_LABEL = _address("labels")
+_NEW_DRAFT = _address("drafts")
+_DRAFT = _address("drafts", _ID)
+_SENDS = (_address("messages", "send"), _address("drafts", "send"))
+_API = f"https://{GMAIL_HOST}/{'/'.join(_ME)}"
+
+
+def _known(name: str) -> str:
+    if name not in LABEL_NAMES.values():
+        msg = "not one of Jess's labels"
+        raise ValueError(msg)
+    return name
+
+
+class _NewLabel(Data):
+    name: Annotated[str, AfterValidator(_known)]
+
+
+class _DraftMessage(Data):
+    # The whole email, as it would be sent
+    raw: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+={0,2}$")]
+    thread_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,128}$")] | None = Field(
+        default=None, alias="threadId"
+    )
+
+
+class _DraftBody(Data):
+    message: _DraftMessage
+
+
+class _KeptMessage(BaseModel):
+    id: str
+
+
+class _KeptDraft(BaseModel):
+    message: _KeptMessage
+
+
+@dataclass(frozen=True)
+class MailRequest:
+    """A request that may go out. `draft` and `version`: the draft it changes, only while this is its version."""
+
+    method: Literal["GET", "POST", "PUT", "DELETE"]
+    body: bytes = b""
+    draft: str | None = None
+    version: str | None = None
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"Content-Type": "application/json"} if self.body else {}
+
+
+def is_mail(url: httpx2.URL) -> bool:
+    return url.host == GMAIL_HOST
+
+
+def mail_request(method: str, url: httpx2.URL, headers: Mapping[str, str], body: bytes) -> MailRequest:
+    """Raises `EffectNotAllowedError` for one that sends, `RefusedAddressError` for any other that isn't listed."""
+    if any(send.host == url.host and url.path == f"/{'/'.join(map(str, send.path))}" for send in _SENDS):
+        raise EffectNotAllowedError
+    given = {name.lower(): value for name, value in headers.items()}
+    if len(given) != len(headers):
+        raise RefusedAddressError
+    if method == "GET":
+        if body or not given.keys() <= _READ_HEADERS or not any(read.allows(url) for read in _READS):
+            raise RefusedAddressError
+        return MailRequest("GET")
+    return _write(method, url, given, body)
+
+
+def _write(method: str, url: httpx2.URL, given: Mapping[str, str], body: bytes) -> MailRequest:
+    if not given.keys() <= _WRITE_HEADERS:
+        raise RefusedAddressError
+    version = given.get("if-match")
+    if method == "POST" and version is None:
+        if _NEW_LABEL.allows(url):
+            return MailRequest("POST", _checked(_NewLabel, body))
+        if _NEW_DRAFT.allows(url):
+            return MailRequest("POST", _checked(_DraftBody, body))
+    if version is not None and _ID.fullmatch(version) and _DRAFT.allows(url):
+        draft = unquote(url.path.rpartition("/")[2])
+        if method == "PUT":
+            return MailRequest("PUT", _checked(_DraftBody, body), draft, version)
+        if method == "DELETE" and not body:
+            return MailRequest("DELETE", b"", draft, version)
+    raise RefusedAddressError
+
+
+def _checked(form: type[Data], body: bytes) -> bytes:
+    """Written again from what was checked, so nothing is read one way here and another way at Google."""
+    try:
+        return form.model_validate_json(body).model_dump_json(exclude_none=True, by_alias=True).encode()
+    except ValidationError:
+        # Without its cause, which quotes the email
+        raise RefusedAddressError from None
+
+
+async def stops(request: MailRequest, ask: Callable[[str], Awaitable[ForwardResponse]]) -> ForwardResponse | None:
+    """
+    The answer that ends a change to a draft before it is sent, None when it may go.
+
+    What you write between this read and the change would be lost: Gmail offers nothing to close that moment.
+    """
+    if request.draft is None:
+        return None
+    answer = await ask(f"{_API}/drafts/{request.draft}?format=minimal&fields=message(id)")
+    if answer.status != HTTPStatus.OK:
+        return answer
+    try:
+        kept = _KeptDraft.model_validate_json(answer.body)
+    except ValidationError:
+        raise RefusedAddressError from None
+    if kept.message.id != request.version:
+        return ForwardResponse.model_construct(status=HTTPStatus.PRECONDITION_FAILED, headers=[], body=b"")
+    return None

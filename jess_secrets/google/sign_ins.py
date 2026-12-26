@@ -21,16 +21,18 @@ from starlette.concurrency import run_in_threadpool
 from jess_secrets.errors import InvalidValueError, SecretNotFoundError, WrongConnectionError
 from jess_secrets.google import oauth
 from jess_secrets.google.access import AccessTokens, SignIn, read_client
-from jess_secrets.google.allowlist import CALENDAR_HOST, PEOPLE_HOST, is_google
+from jess_secrets.google.allowlist import CALENDAR_HOST, GMAIL_HOST, PEOPLE_HOST, is_google
 from jess_secrets.google.oauth import Exchanged, SignInError
 from jess_secrets.google.permissions import SCOPES
 from jess_secrets.vault import Vault
-from shared.secrets_contract import Kind, SecretDetails
+from shared.secrets_contract import Access, Kind, SecretDetails
 from shared.sign_in_contract import (
+    MAIL,
     REDIRECT_PATH,
     AccountRef,
     FinishSignIn,
     OAuthClient,
+    Permission,
     SignedInAccount,
     SignInRefusal,
     StartedSignIn,
@@ -100,7 +102,7 @@ class SignIns:
         self._started = dict(kept[-(_MAX_OPEN - 1) :])
         self._started[_hashed(state)] = _Started(asked, secret_id, client, verifier, now + VALID_FOR, removals)
         address = oauth.sign_in_address(
-            client, redirect=self._redirect, state=state, verifier=verifier, account_id=asked.expected, at=self._page
+            client, asked, redirect=self._redirect, state=state, verifier=verifier, at=self._page
         )
         seconds = int(VALID_FOR.total_seconds())
         return StartedSignIn(address=str(address), seconds=seconds, client_id=client.client_id)
@@ -174,14 +176,18 @@ class SignIns:
             refresh_token=exchanged.refresh_token,
             account_id=exchanged.account_id,
             granted=exchanged.granted,
+            lets_send=exchanged.lets_send,
             expires_at=self._clock() + timedelta(seconds=lasts) if lasts else None,
         )
-        value, scopes = sign_in.model_dump_json(), [SCOPES[each] for each in sign_in.granted]
+        value = sign_in.model_dump_json()
         if held is not None:
             secret_id = held.secret_id
-            self._vault.replace(secret_id, value, user=user, expires_at=sign_in.expires_at, scopes=scopes)
+            self._vault.replace(
+                secret_id, value, user=user, expires_at=sign_in.expires_at, access=_access(sign_in.granted)
+            )
         else:
-            details = _details(account, Kind.OAUTH_TOKEN, scopes=scopes, expires_at=sign_in.expires_at)
+            access = _access(sign_in.granted)
+            details = _details(account, Kind.OAUTH_TOKEN, access=access, expires_at=sign_in.expires_at)
             secret_id = self._vault.store(user=user, details=details, value=value, secret_id=asked.token_id)
         self._tokens.keep(secret_id, exchanged.refresh_token, exchanged.access)
         return _view(user, connection, secret_id, sign_in)
@@ -213,22 +219,31 @@ def _view(user: UUID, connection: str, secret_id: UUID, sign_in: SignIn) -> Sign
     )
 
 
+def _access(granted: list[Permission]) -> Access:
+    """What the sign-in may do, and where it may go: to Gmail only once you allowed mail."""
+    mail = [GMAIL_HOST] if any(each in MAIL for each in granted) else []
+    return Access(
+        scopes=[SCOPES[each] for each in granted],
+        allowed_hosts=[CALENDAR_HOST, PEOPLE_HOST, *mail, oauth.TOKEN_HOST],
+        purpose=f"To read your {'mail, ' if mail else ''}calendars and contacts, and write "
+        f"{'drafts and ' if mail else ''}the Jess calendar",
+    )
+
+
 def _details(
-    account: AccountRef, kind: Kind, *, scopes: list[str] | None = None, expires_at: datetime | None = None
+    account: AccountRef, kind: Kind, *, access: Access | None = None, expires_at: datetime | None = None
 ) -> SecretDetails:
-    client = kind is Kind.OAUTH_CLIENT
-    hosts = [oauth.TOKEN_HOST] if client else [CALENDAR_HOST, PEOPLE_HOST, oauth.TOKEN_HOST]
+    given = access or Access(scopes=[], allowed_hosts=[oauth.TOKEN_HOST], purpose="To sign in to your Google account")
+    client = access is None
     return SecretDetails(
         name=f"{account.label}, app" if client else account.label,
-        purpose="To sign in to your Google account"
-        if client
-        else "To read your calendars and contacts, and write the Jess calendar",
+        purpose=given.purpose,
         kind=kind,
         connection=account.connection,
         standalone=False,
         space_id=account.space_id,
-        scopes=scopes or [],
-        allowed_hosts=hosts,
+        scopes=given.scopes,
+        allowed_hosts=given.allowed_hosts,
         expires_at=expires_at,
         get_again="Google Cloud, Clients, a new secret for your app" if client else "Sign in again at Google",
     )
