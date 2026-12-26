@@ -9,19 +9,22 @@ from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.messages import AgentStreamEvent, UserContent
 from pydantic_ai.models import Model
+from pydantic_ai.settings import ModelSettings
 
 from jess.ai.failures import InvalidOutputError
 from jess.outside.markers import has_marks, unmarked
 
 
-async def structured[T: BaseModel](
+async def structured[T: BaseModel](  # noqa: PLR0913 - a call's parts
     model: Model,
     instructions: str,
     text: str | Sequence[UserContent],
     output: type[T],
     problem: Callable[[T], str | None] = lambda _: None,
+    *,
+    settings: ModelSettings | None = None,
 ) -> T:
-    """`problem`: what is wrong with one that fits the type, in words for the model; None: nothing is."""
+    """`problem`: what is wrong with one that fits the type, in words for the model; None: nothing is. `settings`: beside the model's own."""
 
     def check(answer: T) -> T:
         answer = _without_marks(answer)
@@ -29,7 +32,7 @@ async def structured[T: BaseModel](
             raise ModelRetry(wrong)
         return answer
 
-    agent = Agent(model, output_type=output, instructions=instructions, retries={"output": 1})
+    agent = Agent(model, output_type=output, instructions=instructions, retries={"output": 1}, model_settings=settings)
     agent.output_validator(check)
     try:
         # Not `run_stream`, which ends at the first answer and never asks again

@@ -60,6 +60,7 @@ class MoveEvent(Effect):
     def for_target(self, target): ...  # optional: the class for it as it is now, as for an event with or without guests
     def title(self): ...
     def facts(self, target): ...  # the card's lines: the real values, every recipient included
+    def for_checker(self, target): ...  # the same for the safety checker, without a word of a run or of someone else
     async def perform(self, doing): ...
 
 
@@ -73,6 +74,8 @@ async def move(call: Call, given: Move) -> Result:
 - **Everything outside goes through `doing.client`:** it names the effect on each write, and `secrets` refuses one that neither your yes nor a rule allows. A yes lets one write out, so an effect is one write.
 - **`perform` runs once and is never tried again.** Raise `EffectFailedError` when the service said no; any other error, once a write may have arrived, makes it `uncertain` and asks you. Name `doing.version` in the write when the service can refuse another version, and `doing.key` when it takes an idempotency key.
 - **Undo of what was made** is the effect's own: what it writes in Jess goes through a command of its own. The journal's commands are `final`: they have no undo.
-- **A check** on what goes out (confidentiality, recipients, the checker) is a function given to `register_check` (`deciding.py`). It returns the warning its card shows, or None. It can't allow anything.
+- **`text` in `Declared`** is every free text a run wrote that someone else gets: the confidentiality check reads nothing else. `changes` names the event it is about.
+- **`for_checker` keeps outside words out:** ids, times, amounts and names you wrote yourself. Say that a text is there, never what it says. A message Jess writes for the user gives `add_message` the user's own words in it.
+- **A check** on what goes out (confidentiality, recipients) is a function given to `register_check` (`deciding.py`). It returns the warning its card shows, or None. It can't allow anything.
 - **No effect that spends** before the passkey for it is built (M19): a tap is all a card takes now.
 - **Tests:** `tests/effect_desk.py` has an effect with the real `secrets` service, and shows how to stand in for the service it changes. `jess/commands/own_events/` is a real one to follow.

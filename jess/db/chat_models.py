@@ -65,6 +65,7 @@ class Message(Base):
         CheckConstraint("author IN ('you', 'jess')", name="author"),
         CheckConstraint(f"ended IN {ENDINGS} AND (author = 'jess') = (ended IS NOT NULL)", name="ended"),
         CheckConstraint("author = 'jess' OR (steps IS NULL AND over_limit IS NULL AND reason IS NULL)", name="reply"),
+        CheckConstraint("author = 'you' OR own_words IS NULL", name="own_words"),
         Index("ix_messages_chat_id_id", "chat_id", "id"),
         Index("ix_messages_run_id", "run_id"),
     )
@@ -74,6 +75,8 @@ class Message(Base):
     chat_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="CASCADE"))
     author: Mapped[str] = mapped_column(Text)
     text: Mapped[str] = mapped_column(Text)
+    # What of a message of yours you wrote, when Jess put your answer to a card in it. None: all of it
+    own_words: Mapped[str | None] = mapped_column(Text)
     # The turn that read it, or wrote it
     run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     # How the turn ended, and what stopped it: a code, and its words

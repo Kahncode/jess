@@ -4885,6 +4885,8 @@ export interface components {
             message_id: string | null;
             /** Problem */
             problem: string | null;
+            /** Reasons */
+            reasons: string[];
             /** Rule Id */
             rule_id: string | null;
             /**

@@ -50,6 +50,8 @@ class EffectEntry(BaseModel):
     decision_id: UUID | None
     # Whether you are told of it: `silent` is only here
     level: Literal["ask", "tell", "silent"]
+    # What the checks said of it
+    reasons: list[str]
 
 
 @dataclass(frozen=True)

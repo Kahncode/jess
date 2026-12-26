@@ -57,7 +57,10 @@ class ApproveEffect(Command[UUID]):
     space_id: UUID
     # None: it was removed since
     space_name: str | None
-    warning: str | None = None
+    # What the checks said, but the safety checker's
+    warnings: tuple[str, ...] = ()
+    # Why the safety checker had it asked
+    doubt: str | None = None
     # What isn't as you approved it, when Jess asks again: "When: Thu 10:00 → Thu 11:00"
     changed: tuple[Fact, ...] = ()
     # Of the answer
@@ -67,6 +70,10 @@ class ApproveEffect(Command[UUID]):
     def wanted(self) -> Wanted:
         asker = Asker(run_id=self.run_id, chat_id=self.chat_id, tainted=self.tainted)
         return Wanted.by(asker, self.effect.build(), self.target)
+
+    @property
+    def reasons(self) -> tuple[str, ...]:
+        return self.warnings if self.doubt is None else (*self.warnings, self.doubt)
 
     async def apply(self, session: AsyncSession) -> Done[UUID]:
         from jess.commands.effects.doing import carry_out  # noqa: PLC0415 - which asks again with this module
@@ -89,7 +96,7 @@ class ApproveEffect(Command[UUID]):
         session.add(grant)
         await session.flush()
         hold = HOLD if declared.reaches_others else timedelta()
-        effect_id = await wait(session, wanted, grant=grant, hold=hold)
+        effect_id = await wait(session, wanted, grant=grant, hold=hold, reasons=self.reasons)
         await defer_at(session, now + hold, carry_out, effect_id=str(effect_id))
         said = wanted.effect.title()
         if self.dont_ask_again and tick_of(self) is not None:
@@ -154,7 +161,7 @@ def tick_of(asked: ApproveEffect) -> str | None:
     """What "Don't ask again" allows, whole; None: it isn't offered."""
     wanted = asked.wanted()
     effect, recipients = wanted.effect, wanted.declared.recipients
-    if asked.warning is not None or asked.space_name is None or effect.limit is Limit.MONEY:
+    if asked.reasons or asked.space_name is None or effect.limit is Limit.MONEY:
         return None
     if effect.does_for is not None and recipients:
         said = f"Don't ask again to {effect.does_for} {' and '.join(str(each) for each in recipients)}"
@@ -176,7 +183,7 @@ class EffectKind(ApprovalKind):
         return ApprovePayload(
             title=effect.title(),
             facts=[*action.changed[:_MOST_CHANGES], *effect.facts(action.target)[:_MOST_FACTS]],
-            warning=action.warning,
+            warning="\n\n".join(action.reasons) or None,
             tick=tick_of(action),
             yes_label=effect.yes_label,
             no_label=effect.no_label,
@@ -220,7 +227,12 @@ async def close_cards_of(session: AsyncSession, space_id: UUID) -> None:
 
 
 async def ask(
-    session: AsyncSession, wanted: Wanted, *, warning: str | None, changed: tuple[Fact, ...] = ()
+    session: AsyncSession,
+    wanted: Wanted,
+    *,
+    warnings: tuple[str, ...],
+    doubt: str | None = None,
+    changed: tuple[Fact, ...] = (),
 ) -> Done[DecisionView | None]:
     """Raise its card, inside a command. One open for this very effect stays as it is."""
     declared, asker = wanted.declared, wanted.asker
@@ -233,7 +245,8 @@ async def ask(
         tainted=asker.tainted,
         space_id=declared.space_id,
         space_name=name,
-        warning=warning,
+        warnings=warnings,
+        doubt=doubt,
         changed=changed,
     )
     card = Card(
@@ -242,7 +255,7 @@ async def ask(
         KIND.describe(action).model_dump(mode="json"),
         ActionRef.of(action).model_dump(mode="json"),
         matter_of(wanted),
-        hashlib.sha256(f"{wanted.claim.digest}{warning or ''}".encode()).hexdigest(),
+        hashlib.sha256(f"{wanted.claim.digest}{'|'.join(action.reasons)}".encode()).hexdigest(),
         None,
         None,
         await database_now(session) + _OPEN_FOR,

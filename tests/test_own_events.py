@@ -14,13 +14,10 @@ from jess.db.calendar_write_models import CalendarWrite
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
 from jess.db.effect_models import EffectRow
-from jess.jobs import Work
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
-from tests.calendar_desk import calendar_desk
-from tests.effect_desk import EffectDesk, Things
 from tests.fake_calendar import ME, SAM
-from tests.own_events_desk import Yours, january
+from tests.own_events_desk import Yours, january, own_events_desk
 
 ANNA = "anna@example.org"
 GUESTS: dict[str, Any] = {"attendees": [{"email": ME}, {"email": SAM}]}
@@ -29,9 +26,8 @@ BY_SAM: dict[str, Any] = {"organizer": {"email": SAM}, "creator": {"email": SAM}
 
 @pytest.fixture
 async def yours(settings: JessSettings, database: Database, user_id: uuid.UUID, tmp_path: Path) -> AsyncIterator[Yours]:
-    async with calendar_desk(settings, database, user_id, tmp_path, tells_guests=True) as desk:
-        work = Work(database, user_id)
-        yield Yours(desk, EffectDesk(work, desk.copy.jess.secrets, Things(), uuid.uuid7(), uuid.uuid7()))
+    async with own_events_desk(settings, database, user_id, tmp_path) as desk:
+        yield desk
 
 
 async def test_what_you_ask_of_an_event_without_guests_is_done_at_once_and_undone(yours: Yours) -> None:
