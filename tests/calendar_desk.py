@@ -106,9 +106,12 @@ class _Plan(LinkBlocks):
 
 
 @asynccontextmanager
-async def calendar_desk(settings: JessSettings, database: Database, user_id: UUID, folder: Path) -> AsyncIterator[Desk]:
+async def calendar_desk(
+    settings: JessSettings, database: Database, user_id: UUID, folder: Path, *, tells_guests: bool = False
+) -> AsyncIterator[Desk]:
     async with connected_jess(settings, database, user_id, folder) as jess:
         yield Desk(await Copy.connect(jess, database, user_id), "")
-        # Google's default is to email the guests
+        # Google's default is to email the guests. A test of a change they are told of looks at it itself
         written = [each.url for each in jess.google.requests if each.method != "GET" and "/events" in each.url.path]
-        assert all(dict(url.params) == {"sendUpdates": "none"} for url in written)
+        said = [dict(url.params).get("sendUpdates") for url in written]
+        assert all(each == "none" or (tells_guests and each == "all") for each in said)

@@ -53,6 +53,7 @@ async def act(work: Work, client: SecretsClient, effect: Effect) -> Acted:
     """
     user_id = _user(work)
     target = await effect.read_target(Doing(work, client, user_id, ""))
+    effect = effect.for_target(target)
     async with work.transaction() as session:
         asked = (await execute(session, RequestEffect.of(effect, target), actor=Actor.JESS)).value
     if asked.already is not None:
@@ -137,7 +138,8 @@ async def make_approved(work: Work, client: SecretsClient, effect_id: UUID) -> N
             await defer_at(session, row.not_before, carry_out, effect_id=str(effect_id))
             return
         asked = await asked_of(session, row.decision_id)
-        grant = _as_grant(await session.get_one(ApprovalGrant, row.grant_id))
+        claim = asked.wanted().claim.model_copy(update={"grant": row.grant_id})
+        grant = _as_grant(await session.get_one(ApprovalGrant, row.grant_id), claim)
     user_id = _user(work)
     try:
         effect = asked.effect.build()
@@ -154,7 +156,6 @@ async def make_approved(work: Work, client: SecretsClient, effect_id: UUID) -> N
             await execute(session, StartEffect(effect_id=effect_id), actor=Actor.JESS)
     except NotWaitingError:
         return  # taken back meanwhile
-    claim = asked.wanted().claim.model_copy(update={"grant": grant.id})
     doing = Doing(work, client, user_id, str(effect_id), grant.version)
     await _make(effect, doing, effect_id, claim, grant)
 
@@ -174,7 +175,7 @@ class AskAgain(Command[DecisionView | None]):
             raise NotWaitingError
         await EndEffect(effect_id=row.id, state="asked_again", problem=_WHY).apply(session)
         asked = await asked_of(session, row.decision_id)
-        wanted = Wanted.by(asked.wanted().asker, asked.effect.build(), self.target)
+        wanted = Wanted.by(asked.wanted().asker, asked.effect.build().for_target(self.target), self.target)
         raised = await ask(session, wanted, warning=asked.warning, changed=_changed(asked, self.target))
         return Done(f"Not done, I ask again: {row.title}", raised.value, space_id=row.space_id)
 
@@ -208,7 +209,7 @@ def _version(target: TargetState | None) -> str | None:
     return target.version if target else None
 
 
-def _as_grant(row: ApprovalGrant) -> Grant:
+def _as_grant(row: ApprovalGrant, claim: Claim) -> Grant:
     return Grant(
         id=row.id,
         user=row.user_id,
@@ -217,6 +218,7 @@ def _as_grant(row: ApprovalGrant) -> Grant:
         digest=row.digest,
         target=row.target,
         version=row.target_version,
+        event=claim.event,
         expires_at=row.expires_at,
     )
 

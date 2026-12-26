@@ -1,4 +1,4 @@
-"""The tools that read your calendars and your days. None writes there: only you change your own events (D93)."""
+"""The tools that read your calendars and your days. None writes there: `own_events` does, as effects."""
 
 from datetime import date, timedelta
 from typing import Self

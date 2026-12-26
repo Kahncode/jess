@@ -5,6 +5,7 @@ What Jess writes in your calendars (tech §3.6, §5.1).
   account's connection: removed and connected again, the same calendar is found.
 - `calendar_writes`: each write, noted before it is made, so one that was cut short is found and checked. Written once a
   change set holds it, it is also what its undo puts back. Its own history: no command writes it (D79).
+- `event_changes`: what Jess did to your own events, one row each, written by commands: gone once undone.
 """
 
 from datetime import datetime
@@ -78,6 +79,8 @@ class CalendarWrite(Base):
     account_id: Mapped[str] = mapped_column(Text)
     calendar_id: Mapped[str] = mapped_column(Text)
     main: Mapped[bool] = mapped_column(Boolean)
+    # An event of yours, not one Jess created: only your yes, a rule or your undo changes it (D119)
+    yours: Mapped[bool] = mapped_column(Boolean, server_default="false")
     event_id: Mapped[str] = mapped_column(Text)
     # What the event said (`EventContent`), to put back as it is; None: it wasn't there, or was deleted
     before: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
@@ -88,4 +91,17 @@ class CalendarWrite(Base):
     # While open: when to check it against the provider, should whoever writes it be gone. Taken back or left: as long
     # after that, so a copy of the calendar read before it isn't relied on
     check_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class EventChangeRow(Base):
+    __tablename__ = "event_changes"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    # A plain tag: the effect's line in the journal
+    effect_id: Mapped[UUID] = mapped_column(Uuid)
+    # The provider's ids
+    calendar_id: Mapped[str] = mapped_column(Text)
+    event_id: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_column()

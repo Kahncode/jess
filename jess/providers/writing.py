@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints, model_validator
 
 from jess.providers.events import DESCRIPTION_LENGTH, PLACE_LENGTH, TITLE_LENGTH
+from shared.calendar_contract import MAIN, EventChange, EventTime
 
 # Lines and tabs are the only control characters a provider keeps, so what is read back is what was written
 _TEXT = r"^[^\x00-\x08\x0b-\x1f\x7f-\x9f]*$"
@@ -19,6 +20,11 @@ class CalendarRef:
 
     external_id: str
     main: bool
+
+    @property
+    def name(self) -> str:
+        """As a request names it, and an effect's target."""
+        return MAIN if self.main else self.external_id
 
 
 class EventContent(BaseModel):
@@ -61,6 +67,39 @@ class KeptEvent(BaseModel):
     deleted: bool
     # None when the provider no longer says it, or says more than Jess could write
     content: EventContent | None
+    # You run it, on the calendar it was read in
+    yours: bool = False
+    made_by_jess: bool = False
+    # Whom else it invites, by address. None: the provider didn't name them all
+    guests: tuple[str, ...] | None = ()
+    # A whole series, by its first date
+    repeats: bool = False
+    # Of a series: its times follow this time zone's clocks
+    zone: str | None = None
+
+
+def change_to(kept: EventContent | None, to: EventContent | None, *, brings_back: bool = False) -> EventChange:
+    """Only what differs, so that whatever else the event says stays as the provider has it."""
+    if to is None:
+        return EventChange(deletes=True)
+    same = kept is not None and _times(kept) == _times(to)
+    starts, ends = (None, None) if same else _times(to)
+    return EventChange(
+        title=to.title if kept is None or kept.title != to.title else None,
+        description=to.description if kept is None or kept.description != to.description else None,
+        place=to.place if kept is None or kept.place != to.place else None,
+        starts=starts,
+        ends=ends,
+        busy=to.busy if kept is None or kept.busy != to.busy else None,
+        brings_back=brings_back,
+    )
+
+
+def _times(content: EventContent) -> tuple[EventTime, EventTime]:
+    return (
+        EventTime(at=content.starts_at, on=content.starts_on),
+        EventTime(at=content.ends_at, on=content.ends_on),
+    )
 
 
 class WriteError(Exception):
@@ -72,7 +111,7 @@ class EventChangedError(WriteError):
 
 
 class WriteRefusedError(WriteError):
-    """The broker's rules don't let Jess write there (`jess_secrets.google.writes`)."""
+    """The broker's rules don't let Jess write there (`jess_secrets.google.writes`), or the provider won't have it."""
 
 
 class NotAsWrittenError(WriteError):

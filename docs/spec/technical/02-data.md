@@ -52,7 +52,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 - Also refreshed by polling (every minute or two) so views and conflict checks stay current.
 - **Fails closed:** if any calendar can't be read, the solver doesn't run and says why [user-c §3.5].
 - **Whose words:** an event's title, description and place are marked untrusted when stored, unless everything says you wrote it: you are its author, you or your own calendar run it, and no guest may rewrite it (§1.3). An event Google made from a mail is untrusted, though you are its author.
-- Google stays the source of truth. Jess writes only its own blocks (Jess calendar) and travel blocks (main calendar). `jess_calendars` keeps which calendar is its own, and `calendar_writes` what each write replaced (D79).
+- Google stays the source of truth. Jess writes its own blocks (Jess calendar) and travel blocks (main calendar), and changes your own events only as an effect (§5.1, D119). `jess_calendars` keeps which calendar is its own, and `calendar_writes` what each write replaced (D79).
 
 ### 2.4 Runs, effects and decisions
 

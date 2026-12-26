@@ -131,8 +131,9 @@ class Broker:
     async def _write(self, request: ForwardRequest, url: httpx2.URL, host: str, sign_in: str) -> ForwardResponse:
         write = write_of(request.method, url, request.headers, request.body, request.user)
         _check_header(request)
-        if (answer := await self._writes.stops(write, request.user, self._reader(request))) is not None:
-            return answer
+        stopped = await self._writes.stops(write, request.user, self._reader(request), request.effect)
+        if stopped is not None:
+            return stopped
         checked = request.model_copy(update={"headers": write.headers, "body": write.body})
         return await self._send_with_access(checked, url, host, sign_in)
 

@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from tests.fake_google.accounts import Account
 
 ME = "alex.example@gmail.com"
+SAM = "sam@example.org"
 _EVENTS = re.compile(r"/calendar/v3/calendars/([^/]+)/events")
 
 
