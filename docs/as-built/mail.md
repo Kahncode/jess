@@ -26,7 +26,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 - **Sending is always refused** (`effect_not_allowed`), whatever the token allows and whatever the request claims: nothing compares an email with an approval yet.
 - **Everything else is refused**, so no email is deleted or moved to the trash, no label is put on one, and Gmail's settings are neither read nor changed.
 
-**The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could send: it calls Gmail's two ways to send with nothing in them, so nothing can leave. A refusal for lack of permission to both is `no`; Google complaining of the empty request is `yes`; any other answer is `not_verified`. It runs once an account is connected, with each test, and for [`jess doctor --security`](stack.md#jess-doctor---security), through `python -m jess send-probe`.
+**The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could send. It is `yes` at once when Google granted a permission that sends, asked for or not. Otherwise it calls Gmail's two ways to send with nothing in them, so nothing can leave. A refusal for lack of permission to both is `no`; Google complaining of the empty request is `yes`; any other answer is `not_verified`. It runs once an account is connected, with each test, and for [`jess doctor --security`](stack.md#jess-doctor---security), through `python -m jess send-probe`.
 
 ## Reading
 
@@ -40,7 +40,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 An address header nested too deep to be read names nobody: the email is kept without it, and those beside it are found.
 
-`emails` holds an email's ids, people, subject and date, whether you sent it, and whether its subject may hold someone else's words. Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids and version. No command writes them, so Activity and undo leave them alone.
+`emails` holds an email's ids, people, subject and date, whether you sent it, and whether its subject may hold someone else's words. Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids and version. No command writes them, so Activity and undo leave them alone. They go with the account when you remove it.
 
 ## Whose words
 
