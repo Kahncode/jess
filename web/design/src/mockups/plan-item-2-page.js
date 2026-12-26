@@ -93,8 +93,8 @@
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote' };
-  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen', 'Who it is with': 'people', 'No time in common': 'people-never' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -106,6 +106,7 @@
       if (state === 'Jess paused') store[PAGES[state]].jess.paused = true;
       const it = Plan.find(PAGES[state], store);
       it.more = MORE[state];
+      if (state === 'No time in common') it.facts = it.facts.map(f => (f[0] === 'Can happen' ? ['Can happen', 'Never: no time in common'] : f));
       it.conflict = state === 'Notes changed elsewhere';
       Plan.pages(root, store);
     },

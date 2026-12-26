@@ -613,6 +613,35 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* adding by itself after enough yeses, since outside material could earn its own way in; adding without asking what changes something already there.
 *Became:* features §3, §9, tech §2.6.
 
+## Brain (26/12/26)
+
+**D135. You choose the embeddings model too.** (26/12/26) It is a third pick beside the main and the cheap model (D100), at setup and in Settings, from the live list with prices, and it can be left out: the brain is then searched by words alone. The list holds only models offered with zero data retention, since every request of Jess's refuses the others (D115). Changing it rebuilds the brain's index.
+*Why:* it is a model like any other, and it reads every page.
+*Rejected:* Jess picking the cheapest, as for speech (D107): nothing on the list says which languages a model reads; a test of each model with translated sentences, flaky and more to build than the choice it saves.
+*Became:* [features §4b], [tech §4.3].
+
+**D136. What someone else claims is kept at once as their claim, without a card.** (26/12/26) A run that read outside words may add "claimed by X". It can't correct or delete a fact, or change the core facts, without your yes. What you typed yourself in such a chat is kept in your exact words. Amends tech §4.1, where every write of such a run was a proposal.
+*Why:* a card for each fact in an invitation is more than anyone answers, and a claim is never taken for something you said.
+*Became:* [features §16], [tech §4.1].
+
+**D137. GBrain finds pages, reading the brain's folder as it is meant to, and Jess writes the files.** (26/12/26) Supersedes D34. A stable release, pinned, on its built-in database. It reads the data repository, read-only, and picks up each commit by itself. Its embedding calls go through Jess, so your model, key and limit apply. The index can be thrown away and rebuilt.
+*Why:* search is the heart of the brain, and GBrain is tested and used by many. In our trial it put the right page first for 29 questions of 34, against 23 for a plain Postgres search, and a commit was found in under two seconds ([gbrain-trial.md](../research/gbrain-trial.md)). Jess writes the files, so that undo, Activity, how sure Jess is of a fact and what outside words may change hold for the brain as for everything else.
+*Rejected:* our own search in Postgres, which nobody else has tested; Jess's Postgres for GBrain, whose functions are pinned to the `public` schema; GBrain writing facts itself, in tables of ten columns or more, where a forgotten fact stays, struck through, when a correction here is a deletion.
+*Became:* [tech §1.2, §6.2].
+
+**D138. No copy of the brain on your laptop.** (26/12/26) Syncthing and Laptop sync are dropped from the plan. The app shows and edits every file.
+*Why:* a program to install, pair, update and secure on the server, for what the app already does.
+*Became:* [features §16], [tech §1.2, §6.2].
+
+**D139. Your core facts aren't sent to others, and only what is sent is checked.** (26/12/26) Having read them is no cause for a warning, since every run does. A text for someone else is compared with them, and one that gives away something you didn't ask to share is a warning that names it.
+*Why:* with the page as a source, every message would carry a warning, which would soon be ignored.
+*Became:* [features §16b], [tech §1.5].
+
+**D140. A task can be with several people, and is planned when all of them can be reached.** (26/12/26) Jess marks whether a task needs to reach its people, and you can switch that off: "Call Marta" does, "Buy a present for Tom" doesn't. Someone whose hours nobody gave limits nothing. When the people have no time in common, the task isn't placed and says why.
+*Why:* a call at a time when one of them is away is no plan.
+*Rejected:* one person per task; planning at the time that suits most of them, a guess you would find out about too late.
+*Became:* [features §3, §7, §16c], [tech §2.2, §3.6].
+
 ---
 
 ## Visual direction (06–13/12/26)

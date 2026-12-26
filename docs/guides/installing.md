@@ -189,7 +189,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `updates/restore-test/` | `root:root` | `700` | the backup being tested, only while the [restore test](#the-monthly-restore-test) runs |
 | `/etc/systemd/system/jess-restore-test.service`, `jess-restore-test.timer` | `root:root` | `644` | the monthly restore test |
 
-Backups also go to a bucket you own once you set it up in Settings, Backups, every hour; `JESS_BACKUP_EVERY_MINUTES` in `config/.env` changes that, from 15 to 1440 minutes. Syncthing comes later.
+Backups also go to a bucket you own once you set it up in Settings, Backups, every hour; `JESS_BACKUP_EVERY_MINUTES` in `config/.env` changes that, from 15 to 1440 minutes.
 
 ## Running it again
 

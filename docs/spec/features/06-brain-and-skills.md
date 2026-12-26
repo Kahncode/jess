@@ -6,18 +6,20 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 - Three separate stores: **work state** (items, Jess's database), **knowledge** (people, companies, projects, decisions, notes: the brain), **working agreement** (rules and preferences).
 - **One brain** for everything, behind an interface (remember, recall, link, correct, forget) so the engine can change. GBrain indexes it.
-- Browsable and editable: the brain is a folder of linked Markdown files (wikilinks, frontmatter). Jess's app has a file browser: every folder and file, with search, editing, history and links, and skills, scripts and project files in the same tree. A live two-way sync also opens the brain in Obsidian on your laptop (graph, backlinks for free). Your edits are picked up and never overwritten. Files written by Jess are always readable and editable by you (no file-ownership surprises).
+- Browsable and editable: the brain is a folder of linked Markdown files (wikilinks, frontmatter). Jess's app has a file browser: every folder and file, with search, editing, history and links, and skills, scripts and project files in the same tree. Your edits are picked up and never overwritten. Files written by Jess are always readable and editable by you (no file-ownership surprises).
+- **Search** shows the matching files as you type. Enter asks Jess for an answer, which names the files it was read from and says when none has it.
 - Every page type has a fixed shape: a short summary Jess keeps rewritten, key facts, then collapsed history. People mostly ask Jess; browsing is for checking and correcting.
+- **A fact is a line of plain text** you can read and edit: "Prefers email over calls (you said, 03/11/26)". A line you write or change is something you said. What Jess worked out has Confirm and Delete on its page, and never raises a card.
 - **Every fact says how Jess knows it**, and Jess acts on that: **you said it** (strong); **Jess inferred it** (weaker: stays tentative until you confirm it or it comes up again, and is never stated to others as fact); **someone else claims it** (an email, a document, a website: never treated as something you said). Nobody is expected to check sources back; the confidence is what gets used.
 - Sources are stored as metadata, not shown or loaded by default; used for conflicts, to keep outside claims separate from what you said, and for the confidentiality check (§18).
 - Each fact has one owner system; Jess links instead of copying (e.g. CRM owns contacts). Raw outside sources follow §5b: linked when the provider keeps them, copied into the source store otherwise, never into the brain.
-- Facts from outside content are stored as "claimed by source X", never as something you said.
+- Facts from outside content are stored at once as "claimed by source X", never as something you said. After reading outside content, Jess asks before it corrects or deletes a fact or changes the core facts (D136).
 - Correction means deletion, not a "this is wrong" note [user-c §6].
 
 ### 16b. Always-on context
 Search only finds what something asks for, so a few things are in Jess's mind in every conversation. Two parts, each with a size cap:
 - **Your part:** the working agreement ("how to work with me", which holds the method) and the optional soul file. You write and edit them in Settings → How to work with me; Jess can propose changes.
-- **Jess's part: a core facts page.** A short page (about half a page) of the most important facts about you, kept by Jess, visible and editable by you. When it's full, Jess tidies it (merges, drops what's stale) instead of letting it grow.
+- **Jess's part: a core facts page.** A short page (about half a page) of the most important facts about you, kept by Jess, visible and editable by you. When it's full, Jess tidies it (merges, drops what's stale) instead of letting it grow. It is at the top of the Brain, and nowhere else. It is private: Jess doesn't send what it says to others unless you ask, and warns you when a text would (D139).
 - **What goes where:**
   - **Core facts:** who you are, true across all kinds of work, needed by most conversations (name, languages, close people, role and companies, home city and time zone, how you like to be addressed).
   - **Structured rules:** anything the planner or another part of Jess acts on (windows, working hours, travel modes, trust rules). These live in code-readable settings, not in prose.
@@ -29,6 +31,7 @@ Search only finds what something asks for, so a few things are in Jess's mind in
 ### 16c. People
 Jess keeps track of the people and companies around you, as a light CRM (D128).
 - **A page each**, in the brain: who they are, what you know, what is open between you.
+- **When they can be reached:** hours you give on their page or in a chat, in their time zone. Hours read in an email are a claim, and count once you confirm them.
 - **One history across channels:** mail, meetings, messages and what you tell Jess.
 - **Last contact** is worked out by code from that history, never guessed.
 - **Keep in touch:** a rhythm you choose for a person ("every 6 weeks"), counted from the last contact. When it is due, it is a follow-up like any other (§13).

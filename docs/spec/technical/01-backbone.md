@@ -15,17 +15,16 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 
 | Container | Holds | Can reach |
 |---|---|---|
-| `jess` | API and worker (two processes, one image). Chat turns, agent loops, time engine, solver, checker, readers | `postgres`, `secrets`, `sandbox`, `brain`, the host's Syncthing API |
+| `jess` | API and worker (two processes, one image). Chat turns, agent loops, time engine, solver, checker, readers | `postgres`, `secrets`, `sandbox`, `brain` |
 | `postgres` | The database engine | Only `jess` |
 | `backups` | wal-g: the database's nightly full backup (§2.8, D72) | Nothing: no network, `postgres` through its socket |
 | `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the APIs you connect (§5.8), `whatsapp-bridge`, the heartbeat service |
 | `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (internal policy and placeholder resolution) or the open web (external policy) |
 | `sandbox` | All tool execution: bash, git, downloads, Jess-written scripts, Playwright | Only `egress` |
-| `brain` | GBrain: search index and links over the brain folder (§6.2) | Nothing outside; reached only by `jess` |
+| `brain` | GBrain: the search index of the brain, over `data/`, read-only (§6.2) | Only `jess`, for embeddings; reached only by `jess` |
 
 **On the host, outside Docker:**
 - the **host updater** (Python script on a systemd timer, §1.10), which also runs restores (§2.8), permission checks (§1.14) and the security self-check (§1.18);
-- **Syncthing**, as a systemd service running as the `jess` user, sharing only `data/brain/` with your laptop over the tailnet (§6.2).
 
 Optional: `home-exit`, a Tailscale container that sends home-route browser traffic out through your home computer, reached only by `egress` (§5.5). Optional later: `claude-bridge` / `codex-bridge` containers (§4.3). `whatsapp-bridge`, the WhatsApp connection on your own server, reached only by `secrets` (§5.7).
 
@@ -93,6 +92,7 @@ Granted per run, checked three times:
   - **Provenance:** every run records which items, brain pages, mail threads and files were loaded into its context (`run_sources`). A draft or outgoing payload carries the sources of the run that produced it.
   - **Allowed for a recipient:** what you wrote for this message; the thread it answers; items, notes and files belonging to the same project, the same person or organisation (via the brain's links); public information.
   - **Anything else** (another client's project, personal notes in a work email, a different person's thread) is **flagged on the approval card** ("Uses notes from Project A, a different client") and the effect **requires your yes, whatever its trust level**.
+  - **Core facts** (§4.5) are no cause for a warning by having been read, as every run reads them (D139). The text itself is compared with them by the `classifier` role: one that gives away something from them you didn't ask to share is a warning that names it. No answer is a warning too.
   - **It checks free text a run wrote that reaches someone else.** An action with only dates, times or choices carries no text and isn't checked.
   - Applies to every outbound channel: email, Slack, shared documents, forms filled by the browser, and web search queries (a researcher's question is written by core and checked the same way).
   - The sending account follows the item's space (personal items from personal Gmail).
@@ -161,7 +161,7 @@ Granted per run, checked three times:
 - **AI:** Pydantic AI (v2) as the agent library under Jess's own harness; OpenRouter for models by default, through `secrets` (§4).
 - **Solver:** Google OR-Tools CP-SAT (§3.6).
 - **Sound:** PyAV, which reads and cuts the recordings (§6.3, D114).
-- **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2). **File sync to your laptop:** Syncthing (§6.2).
+- **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2).
 - **Sandbox isolation:** bubblewrap (or nsjail) inside the `sandbox` container (§1.6).
 - **Database access:** plain SQLAlchemy sessions with one transaction per request or job, and psycopg as the only driver. Two accounts: the owner, used only by migrations, and a restricted one for the app, so row-level security applies to it (§2.1). Migrations run as their own step before the app starts.
 - **Repository layout:** `jess/` (API and worker), `shared/` (settings and logging), `host/` (host tools), `web/` (the PWA), and one folder per later container. `secrets` never imports `jess`.
@@ -187,7 +187,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `db/` | Postgres data: items, plans, decisions, Activity, ledger, purchases, trust rules, settings, and the **secret inventory** (§6.1) | Point-in-time via WAL (§2.8) | Yes |
 | `vault/` | The vault's encrypted store: tokens, keys, website logins. Beside it, the heartbeat's addresses (§1.15) | Nightly snapshots | Yes, the store still encrypted with the vault master key |
 | `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]) and `theme/` (the user's theme, §1.19) | Git | Yes |
-| `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain, not synced to the laptop | None needed: files never change, new ones are added | Yes |
+| `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain | None needed: files never change, new ones are added | Yes |
 | `captures/` | The recordings and pictures you add, until they are read (§1.16) | None | No (temporary) |
 | `workspaces/` | Temporary per-task working folders | None | No (temporary) |
 | `index/` | GBrain's search index | None | No (rebuilt from `brain/`) |
@@ -204,11 +204,10 @@ Containers can be replaced at any time; these folders are the instance. All unde
 Problem seen with Hermes: files written by a container appear owned by the container's internal user ID, so the person who owns the folder can't read or edit them.
 
 - **One host user, `jess`, owns `/srv/jess/`.** The install script creates it and writes its UID and GID to `config/.env`.
-- **Everything that writes shared folders runs as that UID:GID:** the `jess`, `secrets` and `brain` containers (`user:` in Compose, from `.env`), and Syncthing on the host (§1.2). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
+- **Everything that writes shared folders runs as that UID:GID:** the `jess` and `secrets` containers, and `brain` for its index (`user:` in Compose, from `.env`). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
 - **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
-- **Sandbox per-run users never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders, and for the database, `postgres` and `backups` (§2.8).
+- **Sandbox per-run users never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders (`brain`: `index/`, and `data/` read-only), and for the database, `postgres` and `backups` (§2.8).
 - **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`. `backups/db/` is written by that user too (wal-g), and read by the `jess` group.
-- **On your laptop** the issue doesn't arise: Syncthing writes the synced brain as your own user.
 - **Checks:** the host updater verifies owner, group and mode of the shared folders at every start and repairs them, logging a warning in Activity when it had to. CI has a test that writes a file from each container and asserts it comes out owned by `jess` and group-readable (§1.17).
 
 ### 1.15 Outside heartbeat
@@ -260,7 +259,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - the sandbox hardening and per-run isolation settings (§1.6);
   - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);
   - the send probe: a drafts-only Gmail token can't send (§1.5);
-  - that Syncthing shares only `brain/` (§6.2), and that the tailnet is the only listener (§1.9): Jess listening publicly is a failure, another program or SSH doing so is a warning;
+  - that the tailnet is the only listener (§1.9): Jess listening publicly is a failure, another program or SSH doing so is a warning;
   - when the home route is on: `home-exit` reachable only from `egress`, no other tailnet address reachable through it, and its public IP different from the VPS's (§5.5).
 - Failures go to Activity and notify as "a failure of something you depend on" [features §22].
 - **No insecure defaults** [features §2]: every security setting ships in its safe position; a setting that weakens protection must be turned on explicitly, and the self-check reports it while it's on.

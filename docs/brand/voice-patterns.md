@@ -77,6 +77,7 @@ Right after a yes that leaves Jess, the line counts down: "Sending to Marta in 1
 | Warning | Text |
 | --- | --- |
 | Uses another client's material | "The text uses notes from **Northwind**, and this goes to **Contoso**." |
+| Gives away a core fact | "This says you're away from 03/02 to 10/02. You didn't ask to share that." |
 | Uses something personal | "The text uses a note from **Personal**, and this goes to **Contoso**." |
 | Asked for by outside content | "This started from an email by **Marta**, not from you." |
 | New recipient, nothing wrong | "You've never written to this address.", a plain line under the address, not a warning |
