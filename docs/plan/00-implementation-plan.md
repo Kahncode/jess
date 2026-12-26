@@ -263,24 +263,24 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Done when:** the security suite and the invariant tests pass; a run fed a malicious document can't make any effect; an approval for one event can't be replayed for another; an approved calendar move is refused and asked again after the event is edited in Google.
 
 ## M9 — Brain
-**Goal:** one knowledge base Jess reads and writes, that the user browses and edits in Obsidian.
+**Goal:** one knowledge base Jess reads and writes, that the user browses and edits in the app.
 **Depends on:** M8.
-**Spikes first:** brain spike: import the Hermes Obsidian vault; compare GBrain's answers with expectations **and with a plain Postgres baseline** (full-text plus pgvector); try GBrain on Jess's Postgres (own schema); Syncthing round trip with Obsidian. Keep GBrain unless the baseline is close [tech §6.2, Backlog].
+**Spikes first:** done on 26/12/26, GBrain kept ([gbrain-trial.md](../research/gbrain-trial.md), D137).
 **Scope:**
-- `brain` container running GBrain over MCP, pinned to a version, on Jess's Postgres if the spike confirms it (else index in `index/`), only its index and links used (no GBrain skills or crons) [tech §6.2].
+- `brain` container running GBrain over MCP, pinned to a stable release, on its built-in database in `index/`, reading `data/` read-only and picking up each commit, its embeddings through Jess; no GBrain skills or crons [tech §6.2; D137].
 - Brain interface: remember, recall, link, correct, forget; page types with fixed shape (summary, key facts, collapsed history); sources in frontmatter; outside claims kept as "claimed by source X"; correction means deletion; one owner per fact, link instead of copy [features §16].
-- **Fact confidence:** every fact written carries `stated` (with the message it came from), `inferred` (tentative until confirmed or repeated) or `claimed` (with its source and the writing run's taint); writes from tainted runs are proposals only; inferred facts never stated to others as fact [features §16; tech §4.1, §6.2].
+- **Fact confidence:** every fact written carries `stated` (with the message it came from), `inferred` (tentative until confirmed or repeated) or `claimed` (with its source and the writing run's taint); a tainted run adds claims alone, and its other writes are proposals (D136); inferred facts never stated to others as fact [features §16; tech §4.1, §6.2].
 - **Core facts page:** an ordinary brain page with a size cap, loaded into the stable part of every run's context; writes over the cap fail and Jess consolidates in the same step; visible and editable in the app [features §16b; tech §4.5].
-- Outside edits safe: file watcher commits "outside edit" and re-indexes; write only if unchanged since read; conflict files merged or asked [tech §6.2].
-- **Syncthing** on the host as the `jess` user, sharing only `brain/`, configured through its API; pairing in Settings → Laptop sync (QR or device ID) over the tailnet [tech §6.2, §1.14].
-- App: brain search, page view, core facts page, confidence markers, "ask Jess to fix this" [features §16].
-- Brain tools in the harness; recall in context assembly with provenance; chat distillation (before compaction and at chat end) into the brain [tech §4.1, §4.5].
-- **When a person can be reached:** reachability windows on people, used by the solver [tech §3.6].
-- Confidentiality check extended with brain links (same person or organisation) [tech §1.5].
-- Security self-check extended: Syncthing shares only `brain/` [tech §1.18].
+- Write only if unchanged since read; changes made on the server by hand committed as "outside edit" [tech §6.2].
+- App: the Brain screen, with search and its answers, page view, editing, new page, history, core facts page, confidence markers, "ask Jess to fix this" [features §16].
+- Brain tools in the harness; recall in context assembly with provenance; chat distillation (before compaction) into the brain [tech §4.1, §4.5].
+- **People and companies:** `people` and `organisations`, with their addresses, each confirmed or claimed, and their brain page [features §16c; tech §2.2]. Their history, last contact and keep in touch come in M10.
+- **When a person can be reached:** reachability windows on people, set on their page; a task with one or several people, planned when all of them can be reached (D140) [features §7, §16c; tech §2.2, §3.6].
+- Confidentiality check extended with brain links (same person or organisation), and what is sent compared with the core facts (D139) [tech §1.5].
+- Security self-check extended: `brain` holds no key, reaches only `jess` and can't write the data repository [tech §1.18].
 
-**Onboarding and settings:** Settings → Laptop sync, Settings → Core facts. (No wizard step: optional.)
-**Done when:** an edit in Obsidian on the laptop is recalled by Jess in chat within a minute; Jess's write to the same page never overwrites it; a fact Jess inferred shows as tentative until confirmed; the core facts page stays under its cap.
+**Onboarding and settings:** the brain search model, an optional third pick in the models step and in Settings → Tools and models (D135). A Jess set up before M9 offers it on the Brain screen.
+**Done when:** a page edited in the app is recalled by Jess in chat within seconds; a write of Jess's to the same page never overwrites it; a fact Jess inferred shows as tentative until confirmed; the core facts page stays under its cap.
 
 ## M10 — Email, follow-ups and the send list
 **Goal:** Jess reads all mail, triages it, drafts replies in the user's voice, and chases what needs chasing.
@@ -301,7 +301,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Upload of documents and photos of paper documents, stored as snapshot sources [features §5].
 - **A meeting agreed in a thread with no event** becomes a suggested action, with the event and its invitation prepared [features §14].
 - **Recipient check on mail and guests** against people's confirmed addresses, and for unknown ones from the address and domain, with the approval card's large warning, mocked up and signed off first [features §18; tech §1.5; D133].
-- **People:** `people`, `organisations` and `contacts_made`; last contact from mail and meetings; keep in touch as a follow-up [features §16c; tech §2.2].
+- **People's history:** `contacts_made`, on the people and companies of M9; last contact from mail and meetings; keep in touch as a follow-up [features §16c; tech §2.2].
 
 **Onboarding and settings:** connect mail step (scope choice, send probe result). Settings → Connections (Gmail scope and probe), Settings → Send list time.
 **Done when:** a week of real mail is triaged with drafts in the right language; a draft that quotes another client's notes is flagged on its card; a "Jess: follow" thread is chased on time; an email thread touching three projects becomes one review card that updates the existing items, and "what did they say about X?" finds the passage.

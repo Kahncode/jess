@@ -1,7 +1,7 @@
 // Plan: what opens on a page. The More menu, waiting on someone, notes that changed elsewhere, finishing a project.
 (() => {
   const MENU = {
-    task: [['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['bell', 'Remind me', 'remind'], ['cal', 'Do it this week', 'this-week'], ['sliders', 'When it can happen', 'can-happen'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
+    task: [['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['bell', 'Remind me', 'remind'], ['cal', 'Do it this week', 'this-week'], ['sliders', 'When it can happen', 'can-happen'], ['user', 'Who it is with', 'people'], ['plus', 'Add a subtask'], ['folder', 'Move to another project'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
     project: [['check', 'Finish the project', 'finish'], ['cal', 'Do it this week', 'this-week'], ['sliders', 'When it can happen', 'can-happen'], ['clock', 'Wait for someone', 'wait'], ['repeat', 'Repeat', 'repeat'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
     goal: [['check', 'Finish the goal'], ['folder', 'Move to another space'], ['list', 'Labels', 'labels'], ['pause', 'Set aside'], null, ['trash', 'Drop it', 'drop']],
   };

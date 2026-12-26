@@ -22,6 +22,7 @@ Two conventions are deliberate here: reasons live in one log, [spec/decisions.md
 | [code-critique.md](research/code-critique.md) | Jess's spec compared with the code of nod, Hermes and OpenClaw |
 | [themes.md](research/themes.md)               | Patterns across products and published research                |
 | [nod.md](research/nod.md)                     | nod (n8n), including a source-code review                      |
+| [gbrain-trial.md](research/gbrain-trial.md)   | GBrain tried beside a plain Postgres search, for the brain     |
 | [hermes.md](research/hermes.md)               | Hermes Agent (Nous Research), including a source-code review   |
 | [openclaw.md](research/openclaw.md)           | OpenClaw, including a source-code review                       |
 | [dots.md](research/dots.md)                   | Dots (OpenAI)                                                  |

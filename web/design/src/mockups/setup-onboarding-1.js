@@ -29,7 +29,7 @@
   const pick = {
     html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
       + J.section('The key works', '<div><a class="link" href="#onboarding" data-go="onboarding:Models">Use another key</a></div>')
-      + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. About $4 per million words read, $20 written', '<button class="btn sm">Cedar Large</button>'), J.line('Cheap model', 'Sorts and sums up. About $0.30 per million words read, $1.40 written', '<button class="btn sm">Cedar Small</button>'), J.line('Spending limit', 'For my models and searches. What I do by myself stops when it is reached.', '<button class="btn sm num">$20 a month</button>')])}</div>`,
+      + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. About $4 per million words read, $20 written', '<button class="btn sm">Cedar Large</button>'), J.line('Cheap model', 'Sorts and sums up. About $0.30 per million words read, $1.40 written', '<button class="btn sm">Cedar Small</button>'), J.line('Brain search', 'Finds your notes by what they mean. Without it, by the words in them', '<button class="btn sm">Pick one</button>'), J.line('Spending limit', 'For my models and searches. What I do by myself stops when it is reached.', '<button class="btn sm num">$20 a month</button>')])}</div>`,
     go: 'Continue', to: 'What to help with', back: 'Models', skipNote: "Until then I can't talk, or sort what you tell me.",
   };
   const help = {

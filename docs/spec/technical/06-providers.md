@@ -30,21 +30,17 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - Trade-off accepted: root on the VPS can decrypt the vault, but root on the VPS can already read everything.
 
 ### 6.2 Brain: our repo as the record, GBrain as the index
-- **One brain**: plain Markdown in the data repo's `brain/` folder (§1.13), with wikilinks and frontmatter. The repo is the record; GBrain is only the retrieval layer (hybrid keyword and vector search, typed links built from wikilinks and frontmatter). Pages carry a project/person in frontmatter, which the confidentiality check uses, and each fact carries its confidence (`stated`, `inferred`, `claimed`) and source in metadata [features §16].
+- **One brain**: plain Markdown in the data repo's `brain/` folder (§1.13), with wikilinks and frontmatter. The repo is the record; GBrain is only the retrieval layer (hybrid keyword and vector search). Pages carry a project/person in frontmatter, which the confidentiality check uses, and each fact carries its confidence (`stated`, `inferred`, `claimed`) and source in metadata [features §16].
 - **The core facts page** (§4.5) is an ordinary brain page with a size cap, loaded into every run.
-- **GBrain runs in its own `brain` container** (it's a TypeScript/Bun app), pinned to a version. It mounts `brain/` to index it and is reached only by `jess`, over MCP. GBrain is built on Postgres with pgvector: point it at Jess's Postgres (its own schema) if its setup allows, instead of a separate store; otherwise it keeps its index in `index/`.
-- **We use GBrain's index and links, not its skills or crons.** GBrain ships dozens of agent skills (ingest, enrichment, a daily task manager, a cron scheduler…) that overlap Jess's task model, time engine and trust rules. Jess writes through its own brain interface (remember, recall, link, correct, forget), with sources and confidence in frontmatter, then asks GBrain to re-index.
-- **Opening the brain on your laptop (Obsidian):**
-  - **One-time pairing:** install Syncthing on your laptop and pair it with your Jess server (a QR code or device ID in Settings → Laptop sync), over the tailnet. On the server, Syncthing runs on the host as the `jess` user (§1.2, §1.14) and shares only `brain/`; `jess` configures it through Syncthing's API.
-  - Open the synced folder in Obsidian; edits flow both ways within seconds. Also works with Obsidian on Android (iOS is harder).
-  - The Jess app has its own file browser, with search, editing and history [features §16], so Obsidian is optional.
-- **Outside edits are safe:**
-  - A file watcher on the server notices any change that didn't come from Jess, commits it as "outside edit", and re-indexes. Git history keeps every version.
-  - Jess never blindly overwrites: before writing a page it checks the file hasn't changed since it read it; if it has, it re-reads and re-applies its change.
-  - If the same page was edited on both sides between syncs, Syncthing keeps both versions as a conflict file; Jess merges them or asks you with a card.
-  - Edits arriving through sync are treated as yours. The brain folder should not be shared with other people; if it ever is, its content is marked untrusted, so it taints the runs that read it.
-- **How you use the synced copy on your laptop otherwise is up to you.**
-- **Spike:** import the Hermes Obsidian vault and compare GBrain's answers with expectations **and with a plain Postgres baseline** (full-text plus pgvector, as OpenClaw's ~300-line hybrid search: vector 0.7 / keyword 0.3, diversity re-ranking, recency decay). Keep GBrain unless the baseline is close; dropping it would remove a container and a runtime.
+- **GBrain runs in its own `brain` container** (it's a TypeScript/Bun app), pinned to a stable release, on its built-in database in `index/` (D137). It is reached only by `jess`, over MCP, with a token that reads.
+  - **It reads `data/`, mounted read-only,** with `brain/` as its source, and picks up each commit within seconds, deletions included. Jess commits each change to the brain at once. The index is disposable: Jess has it rebuilt when it is missing or its embeddings model changed.
+  - **Its embedding calls go to `jess`**, which makes them through `secrets` with the `embeddings` role's model, in the ledger. It has no key and no other way out.
+  - **Only its typed results are read:** GBrain's notices and instructions for agents never reach a model.
+  - When it doesn't answer, search falls back to the words in the files, and says so.
+- **We use GBrain's search, not its skills or crons.** GBrain ships dozens of agent skills (ingest, enrichment, a daily task manager, a cron scheduler…) that overlap Jess's task model, time engine and trust rules. Jess writes through its own brain interface (remember, recall, link, correct, forget), with sources and confidence.
+- **Never overwritten blindly:** before writing a page, Jess checks the file hasn't changed since it read it; if it has, it reads it again and applies its change again. A save of yours over a newer version shows both.
+- **A change made on the server by hand** is committed as "outside edit" before Jess next writes to the brain, and each night. It counts as yours.
+- **Trial:** [gbrain-trial.md](../../research/gbrain-trial.md), 26/12/26.
 
 ### 6.3 Speech to text: cloud model role, self-hosted Whisper as an option
 - **Default: a cloud model behind the `speech_to_text` role**, through OpenRouter's transcription endpoint. When you pick your models at onboarding, Jess takes the cheapest one on the live list that transcribes, without a question; Settings changes it (D107). Only models offered with zero data retention count, compared by what a second of sound costs (D115), and each request asks for it. Best quality, costs cents per hour of audio. Multilingual dictation (EN/FR/ES) is part of the role's evals.

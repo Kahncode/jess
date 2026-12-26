@@ -18,6 +18,7 @@ Everything is an **item**. Items connect by **contains** (parent/child), **block
 | recurrence / wake condition | repeats on a schedule or some time after it was last done, or wakes when something happens |
 | reminder | a time, or a condition, at which Jess reminds you of it |
 | place | where it happens, if somewhere physical; drives travel time |
+| people | who it is with, one or several, and whether it needs to reach them (D140) |
 | mode | what kind of slot it needs: deep, quick, call, email, errand, admin, social… |
 | flags | splittable, fixed (never moved by the solver), time window (e.g. mornings only) |
 | measure | KPI with target and current value, and how it's measured |

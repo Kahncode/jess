@@ -6,7 +6,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 1. Diff fact's FastAPI backend against the owner's FastAPI template; backport the good parts into the template.
 2. Create the `jess` repo from the updated template.
 3. Onboard the repo into fact, including the CI pipeline (§1.17).
-4. Set up the host with the Python install script: Tailscale, Docker Compose, the `jess` host user and folder permissions (§1.14), Syncthing as a service, the updater timer, the `/srv/jess/` folder layout.
+4. Set up the host with the Python install script: Tailscale, Docker Compose, the `jess` host user and folder permissions (§1.14), the updater timer, the `/srv/jess/` folder layout.
 5. Create the backup bucket (R2) with its lock rule and the outside heartbeat checks, and save the recovery kit.
 
 ## Backlog and spikes
@@ -16,7 +16,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Sandbox isolation spike:** bubblewrap vs nsjail inside the hardened `sandbox` container; Playwright under per-run namespaces.
 - **Claude adapter spike:** one role (drafting) through `claude-bridge`; measure latency and reliability.
 - **Codex adapter:** same pattern, after the Claude spike (stretch).
-- **Brain spike:** import the Hermes Obsidian vault into the brain; GBrain answer quality against a plain Postgres baseline; GBrain on Jess's Postgres; Syncthing round trip with Obsidian.
+- **Brain spike:** done on 26/12/26: GBrain kept ([gbrain-trial.md](../../research/gbrain-trial.md), D137).
 - **Confidentiality check spike** (M10): provenance tracking on real drafts; tune what counts as "belonging to the same project or person" so flags are useful, not noisy.
 - **Script library architecture:** package layout, shared modules, conventions; how the code curator proposes and applies refactors.
 - **CI:** adapt §1.17 to what fact already provides.
