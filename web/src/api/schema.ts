@@ -68,6 +68,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreement/working": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Working
+         * @description How to work with you: yours, which starts with what suits most people, and that of each space that ever had one.
+         */
+        get: operations["get_working_api_agreement_working_get"];
+        /**
+         * Save Working
+         * @description Save yours, or a space's. A space's with both texts empty is none.
+         */
+        put: operations["save_working_api_agreement_working_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automations": {
         parameters: {
             query?: never;
@@ -3618,7 +3642,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -7402,6 +7426,22 @@ export interface components {
             role: components["schemas"]["jess__commands__models__roles__Role"];
         };
         /**
+         * RuleBeside
+         * @description The schedule rule a line you wrote would be, and the parameters of the one it takes the place of.
+         */
+        RuleBeside: {
+            applies_to: components["schemas"]["ScopeView"];
+            /** Instead Of */
+            instead_of: (components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"]) | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rule";
+            /** Parameters */
+            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
+        };
+        /**
          * RuleChanges
          * @description The parameters, all of them and of the same kind, how strict it is, or both.
          */
@@ -7472,6 +7512,20 @@ export interface components {
             base_revision_id: string | null;
             /** Body */
             body: string;
+        };
+        /**
+         * SaveWorking
+         * @description Save your page, or a space's, started from `base_revision_id`: None when it was never saved.
+         */
+        SaveWorking: {
+            /** Base Revision Id */
+            base_revision_id: string | null;
+            /** Judging */
+            judging: string;
+            /** Space Id */
+            space_id?: string | null;
+            /** Together */
+            together: string;
         };
         /**
          * Scope
@@ -7836,6 +7890,26 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** SpaceWorking */
+        SpaceWorking: {
+            /**
+             * Judging
+             * @default
+             */
+            judging: string;
+            /** Revision Id */
+            revision_id?: string | null;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /**
+             * Together
+             * @default
+             */
+            together: string;
         };
         /**
          * SpeechModelView
@@ -8475,6 +8549,32 @@ export interface components {
             /** Windows */
             windows: components["schemas"]["NamedWindow"][];
         };
+        /** WorkingText */
+        WorkingText: {
+            /**
+             * Judging
+             * @default
+             */
+            judging: string;
+            /** Revision Id */
+            revision_id?: string | null;
+            /**
+             * Together
+             * @default
+             */
+            together: string;
+        };
+        /** WorkingView */
+        WorkingView: {
+            /**
+             * Cap
+             * @default 4000
+             */
+            cap: number;
+            /** Spaces */
+            spaces: components["schemas"]["SpaceWorking"][];
+            yours: components["schemas"]["WorkingText"];
+        };
         /** WriteCheck */
         WriteCheck: {
             /**
@@ -8777,6 +8877,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["WindowView"];
         };
+        /** Written[WorkingView] */
+        Written_WorkingView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["WorkingView"];
+        };
         /** Written[WritesTest] */
         Written_WritesTest_: {
             /** Change Set Id */
@@ -9037,6 +9145,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_SoulView_"];
+                };
+            };
+            /** @description `body_changed`: saved elsewhere since, with both versions */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_working_api_agreement_working_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingView"];
+                };
+            };
+        };
+    };
+    save_working_api_agreement_working_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWorking"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WorkingView_"];
                 };
             };
             /** @description `body_changed`: saved elsewhere since, with both versions */

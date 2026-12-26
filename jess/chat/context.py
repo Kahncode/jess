@@ -1,8 +1,9 @@
 """
 What a chat's model reads (tech §4.5), in one order, so that the provider's cache holds.
 
-1. The stable part: the prompt and your soul file, then the tools. Kept with the chat until it is compacted, so it is
-   byte for byte the same in every turn: a soul file saved meanwhile is read from then on.
+1. The stable part: the prompt, how to work with you, yours then that of the space of the chat's item, your soul file,
+   then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every turn: what you
+   save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
 3. What was said, then what is true now: the time, the chat's items, your scheduling rules, the guide you are on. Each
    is given again only once it changed, so nothing said before is rewritten.
@@ -28,6 +29,8 @@ from jess.assistant import assistant_name
 from jess.chat.pictures import with_pictures
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
+from jess.commands.agreement.texts import how_to_work
+from jess.commands.decisions.views import item_space
 from jess.commands.items.read import read_item
 from jess.commands.scheduling.rules import list_rules
 from jess.commands.settings import read_settings
@@ -42,6 +45,9 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None) -> s
     if chat.stable is not None:
         return chat.stable
     stable = prompt("chat", await assistant_name(session, data))
+    items = await linked_items(session, chat.id)
+    if working := await how_to_work(session, await item_space(session, items[0] if items else None)):
+        stable += f"\n\n{working}"
     if soul := (await read_soul(session)).body.strip():
         stable += f"\n\n# How the user wants you to talk\n\n{soul}"
     await touch(session, chat.id, stable=stable)

@@ -57,6 +57,7 @@ export function footOf(
       text: `No answer means I skip ${several ? "them" : "it"}, ${spokenAt(format, card.expires_at)}`,
     };
   }
+  if (besideOf(card, "rule")) return { text: "This is about one line of How to work with me." };
   const cleanup = besideOf(card, "cleanup");
   if (cleanup)
     return {
@@ -104,7 +105,7 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
 export function iconOf(card: Card): IconName | undefined {
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
-  if (PLAN.includes(card.kind)) return "cal";
+  if (PLAN.includes(card.kind) || besideOf(card, "rule")) return "cal";
   if (besideOf(card, "label") ?? besideOf(card, "allow")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   return undefined;

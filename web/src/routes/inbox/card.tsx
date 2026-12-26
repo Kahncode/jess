@@ -22,7 +22,8 @@ import {
   isUpdate,
 } from "@/routes/inbox/data";
 import { KitCard } from "@/routes/inbox/kit-card";
-import { FAILED, footOf } from "@/routes/inbox/time-words";
+import { besideOf, FAILED, footOf } from "@/routes/inbox/time-words";
+import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
@@ -130,10 +131,21 @@ function Question({ card, soon, across, onLater, ...on }: { card: Card } & Askin
   const payload = card.payload;
   if (payload.template === "approve") return null;
   const { answers, meaning } = answersOf(payload, keys.question);
+  const rule = besideOf(card, "rule");
+  const line = payload.line && <Markdown className="muted" text={payload.line} />;
   return (
     <DecisionCard
       question={payload.title}
-      why={payload.line ? <Markdown className="muted" text={payload.line} /> : undefined}
+      why={
+        rule ? (
+          <div className="grid gap-3">
+            {line}
+            <OfferedRule beside={rule} />
+          </div>
+        ) : (
+          line
+        )
+      }
       decideBy={{ ...decideBy(card, soon, format), onLater }}
       answers={across ? beside(answers) : answers}
       onAnswer={(pressed) => {

@@ -1,8 +1,8 @@
 """
 Pictures in a chat, kept with the message they came with
 
-Revision ID: 0053
-Revises: 0052
+Revision ID: 0054
+Revises: 0053
 Create Date: 2026-12-26
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import created_at_column, protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0053"
-down_revision: str | None = "0052"
+revision: str = "0054"
+down_revision: str | None = "0053"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

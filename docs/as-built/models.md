@@ -1,6 +1,6 @@
-# Models, their costs and the soul file
+# Models and their costs
 
-Calling a model through `secrets`, which holds the key, paid from a budget code enforces (tech §2.5, §4.3, §4.7; D95, D99, D100; migrations 0043 and 0050), and the soul file. Part of the [backend](backend.md); how to call a model: [the guide](../guides/calling-models.md).
+Calling a model through `secrets`, which holds the key, paid from a budget code enforces (tech §2.5, §4.3, §4.7; D95, D99, D100; migrations 0043 and 0050). Part of the [backend](backend.md); how to call a model: [the guide](../guides/calling-models.md).
 
 ## Models and costs
 
@@ -14,7 +14,3 @@ Calling a model through `secrets`, which holds the key, paid from a budget code 
 - **Limits** (`jess/commands/costs/limits.py`, table `allowances`): $20 a month for everything until you change it, and one for a space, a project (with the projects inside it) or a routine. The month is that of your home time zone. A background call needs room in each that applies; a typed one is never refused, and counts. Removing a space removes its limit; its calls stay in the ledger.
 - **The card** (`costs.limit`, `warnings.py`): at 80% of any limit, then at it, once each a month, with Raise to half more. Both count settled calls only. A background call refused before the limit is reached, as it needs more than is left, raises another card, once a month too. A change of the limit closes it, and so does the month's end.
 - **The views** (`views.py`): `GET /api/costs` is the meter; the breakdown puts each call under its routine, or else its project, or else its role, then by space and by model. `GET /api/costs/items/{item_id}` is what a task or a project cost, this month and in all; an automation shows its month, and each of its runs its own. The screens: [the front end](frontend.md). `tests/test_costs.py`.
-
-## The soul file
-
-`GET`/`PUT /api/agreement/soul` (`jess/commands/agreement/soul.py`, tables `agreement_docs` and `agreement_revisions`): up to 2,000 characters; a longer save answers `422 too_long`, with its `length` and the `cap`. A save names the revision it started from, and is refused with both versions when it isn't the current one, as an item's notes are. It is written in Settings, How to work with me, and the [chat](chat.md#chats-and-turns) gives it to the model. `tests/test_soul.py`.
