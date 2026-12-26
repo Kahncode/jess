@@ -33,8 +33,8 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 
 - **Who a recipient is** is told by the email addresses you confirmed alone. One nobody confirmed, claimed ones included, matches no one, so no page may go there. An address several people share must fit them all.
 - **A page may go** to the person or company it is about, to people of the same company, and to those of its projects: whom a project's page links to, and whose own page links to it. A project's page may also go where the event's title, in your words, names it.
-- **What a page is about:** a person's or a company's is about them alone, whoever else it names. A note is about all the people and companies it links to, so it goes only to someone all of them are with. One that links to nobody and no project is a warning for anyone.
-- **A link counts** only on a page no tainted run ever wrote in, since someone else's words may have put it there. When the brain can't be read, no link counts.
+- **What a page is about:** a person's or a company's is about them alone, whoever else it names. A note is about all the people and companies it links to: outside its projects, it goes only to someone all of them are with. One that links to nobody and no project is a warning for anyone.
+- **A link counts** only on a page no tainted run ever wrote in, since someone else's words may have put it there. When the brain can't be read, nobody is known to be in a project; the links a page had when the run read it still count.
 - **The warning** names the pages, and the recipients they aren't for: by company, by person when they have none, or by address. Your message naming the page doesn't lift it.
 
 ### The core facts
@@ -51,7 +51,7 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 
 `checker.py` (D121, tech §4.4): one typed answer of the `classifier` role, by the prompt `check.md`, with reasoning off, 200 tokens and 20 seconds at most.
 
-- **When:** only once all else would let the effect begin, and only if it reaches someone else. `effects.request` then begins nothing and gives back the question; `doing.py` asks it outside any transaction and requests again with the opinion. The second request decides everything anew.
+- **When:** only once all else would let the effect begin, and only if it reaches someone else. `effects.request` then begins nothing and gives back the question; `doing.py` asks it outside any transaction and requests again with the opinion. Each request decides everything anew.
 - **What it is sent** is written by code: your messages the run answers, the rule, the action's name, space and addresses, and the values each effect gives in `for_checker`. An address that isn't of the usual form, which may hold a sentence, is only said to be there. A text the run wrote is only said to be there, and an event's title is given only when you wrote it, neither someone else nor a run (`your_words.py`). Of a message Jess wrote around your answer to a card, only what you typed is given (`messages.own_words`): the reason of a no, or the value you filled in. A choice is only said to be there, as a run wrote its words.
 - **What it says** becomes an `Opinion`: a doubt or none. Only a yes with a probability of 0.9 or more is none. A no, a lower one, an empty or invalid answer (asked again once), a failure, a spending limit or no answer in time are a card, with a reason in code's words. So is an opinion on another question than the one that stands now, as when you wrote again meanwhile.
 - **It can't approve:** an opinion is read only where the decision says "act", and can only make it ask.
