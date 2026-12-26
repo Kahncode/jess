@@ -23,7 +23,6 @@ await queue_run(session, compare, new)
 - **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules or the spending cap never goes there (D93): propose it as an approval (`jess/commands/proposals/`). Your own events change by an [effect](#effects) only.
 - **What a run does outside Jess** is an [effect](#effects), never a call of a provider from a tool.
 - **What a tool answers** is a Pydantic model. The items and events in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, and [whose words it holds](#words-from-outside) is declared. A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
-
 - **The table of runs** (`tests/test_run_table.py`; [as built](../as-built/runs.md#the-table-of-runs)) says what each kind of run gets. A new trigger, agent job, tool, or command of a tool fails there until you write its row by hand.
 - **A table that only you may change** joins `YOURS` in `tests/test_run_grants.py`, which tries every command there is as a run and compares those tables before and after.
 
