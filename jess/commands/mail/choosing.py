@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.connections.commands import AddConnection
 from jess.commands.connections.views import mail_choice, read_row
 from jess.commands.layer import Actor, Command, Done, execute
-from jess.commands.mail.polling import wait_for_mail
+from jess.commands.mail.opening import wait_for_mail
 from jess.commands.onboarding.progress import MarkState, mark
 from jess.db.connection_models import Connection
 from jess.db.mail_models import Mailbox

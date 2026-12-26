@@ -18,7 +18,7 @@ from jess.commands.connections.commands import RecordProblem, RemoveConnection
 from jess.commands.connections.incidents import close_cards
 from jess.commands.connections.views import read_row, vault_name
 from jess.commands.layer import Actor, execute
-from jess.commands.mail.polling import wait_for_mail
+from jess.commands.mail.opening import wait_for_mail
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.recording import record_secret_events
 from jess.db.pause import refuse_while_read_only

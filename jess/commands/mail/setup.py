@@ -19,7 +19,7 @@ from jess.commands.connections.reading import ProblemView, signed_in
 from jess.commands.connections.views import mail_choice, read_row, vault_name
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
-from jess.commands.mail.opening import known_labels, open_mail, signed_in_for
+from jess.commands.mail.opening import known_labels, open_mail, signed_in_for, wait_for_mail
 from jess.commands.secrets.client import SecretsClient
 from jess.db.connection_models import Connection
 from jess.db.mail_models import Mailbox, MailLabelRow
@@ -48,8 +48,10 @@ async def try_mail(
     """
     Set the mailbox up and look at it once. None: you left mail out.
 
-    `drafts`: write a draft and remove it too, as the setup's test does.
+    `drafts`: write a draft and remove it too, as the setup's test does. A caller that writes the account first calls
+    `wait_for_mail` before that.
     """
+    await wait_for_mail(session, connection_id)
     row = await read_row(session, connection_id)
     if not row.mail:
         return None

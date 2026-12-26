@@ -17,7 +17,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 - **Asked and granted:** a connection's `missing` lists what is on and wasn't granted. A permission of the mail left out never breaks the connection: the calendars work without it.
 - **Turned off,** mail is no longer read at once, whatever the sign-in still allows: turning it off waits for a read under way, so nothing is kept after it. What was found stays; turned on again, the mailbox starts as a new one.
 
-- **The setup's test** (`POST /api/connections/{id}/test`) reads the mailbox, writes a draft and removes it, and finds or makes the labels. The one after each sign-in writes no draft.
+- **The setup's test** (`POST /api/connections/{id}/test`) reads the mailbox, writes a draft and removes it, and finds or makes the labels. The one after each sign-in writes no draft. Both wait for a read under way before they write anything of the account, as each writes the same rows.
 
 ## What the broker lets out
 

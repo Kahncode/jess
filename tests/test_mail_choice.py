@@ -1,5 +1,6 @@
 """What Jess may do in a mailbox (D141): the sign-in asks for exactly what is on, and the send probe says what it could."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -7,8 +8,10 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
-from jess.commands.mail.opening import open_mail
+from jess.commands.mail.opening import hold_mail, open_mail
+from jess.commands.mail.setup import ready_labels, save_mailbox
 from jess.db.database import Database
 from jess.providers.problems import PermissionMissingError
 from jess.send_probe import probe_mailboxes
@@ -132,6 +135,24 @@ async def test_the_setup_test_writes_a_draft_and_leaves_none(desk: MailDesk) -> 
     assert (tested["problem"], desk.box.drafts, desk.box.sent) == (None, {}, [])
     drafts = [each for each in desk.jess.google.requests[before:] if "/drafts" in each.url.path]
     assert {"POST", "DELETE"} <= {each.method for each in drafts if not each.url.path.endswith("/send")}
+
+
+@pytest.mark.parametrize("looking", [MailDesk.test, MailDesk.sign_in])
+async def test_looking_at_a_mailbox_waits_for_a_read_under_way(desk: MailDesk, looking: Any) -> None:  # noqa: ANN401
+    async with desk.session() as reading:
+        assert await hold_mail(reading, desk.account)
+        await save_mailbox(reading, desk.account, {"next_read_at": NOW})
+        under_way = asyncio.create_task(looking(desk))
+        await _until_one_waits(desk)
+        # What the read writes next: had the other written it already, each would wait for the other
+        await ready_labels(reading, desk.jess.secrets, desk.account)
+    await under_way
+
+
+async def _until_one_waits(desk: MailDesk) -> None:
+    async with asyncio.timeout(10), desk.session() as session:
+        while not (await session.execute(text("SELECT count(*) FROM pg_locks WHERE NOT granted"))).scalar_one():
+            pass  # Each question gives the other its turn
 
 
 async def test_once_mail_was_chosen_its_card_has_nothing_to_ask(desk: MailDesk) -> None:
