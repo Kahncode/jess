@@ -608,6 +608,11 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* leaving it to a model alone, since comparing addresses is exact work and a model can be misled; a large warning for every new address, which would soon be ignored.
 *Became:* [features §18], [tech §1.5, §4.4], [DESIGN.md](../design/DESIGN.md).
 
+**D134. Jess offers once to add a kind of thing without asking, after five yeses in a row.** (26/12/26) For things to add found in outside material: one kind, from one source, in one space. Code counts, and only your answer to the card allows it. A no, or dismissing it, is final; Settings can still allow it. Amends D117, whose tick stays the only way on an approval card for an effect.
+*Why:* adding a task touches only you and can be undone, and its card has no exact action a tick could name.
+*Rejected:* adding by itself after enough yeses, since outside material could earn its own way in; adding without asking what changes something already there.
+*Became:* features §3, §9, tech §2.6.
+
 ---
 
 ## Visual direction (06–13/12/26)
