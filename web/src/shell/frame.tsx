@@ -16,6 +16,8 @@ import { useAssistant } from "@/lib/theme";
 import { useUpdating } from "@/lib/updating";
 import { useSetupNews } from "@/routes/setup/news";
 import { NAVIGATION, useTabCounts } from "@/screens";
+import { AddPanel } from "@/shell/adding/panel";
+import { AddingProvider } from "@/shell/adding/provider";
 import { AnswersProvider } from "@/shell/answers";
 import { ChatsProvider } from "@/shell/chats";
 import { useDeviceNameReport, useDeviceReport } from "@/shell/device";
@@ -120,6 +122,7 @@ function Frame({ keysShown }: { keysShown: boolean }) {
         </div>
       )}
       {tabs.length > 0 && <PhoneNav tabs={tabs} current={current} />}
+      <AddPanel />
       <ThemePreview />
     </div>
   );
@@ -145,7 +148,9 @@ export function AppFrame() {
         <UndoProvider>
           <AnswersProvider onSignedOut={signedOut}>
             <ChatsProvider>
-              <Frame keysShown={settings?.keys_shown ?? true} />
+              <AddingProvider onSignedOut={signedOut}>
+                <Frame keysShown={settings?.keys_shown ?? true} />
+              </AddingProvider>
             </ChatsProvider>
           </AnswersProvider>
         </UndoProvider>

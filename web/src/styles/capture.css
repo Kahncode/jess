@@ -1,0 +1,256 @@
+/*
+ * Adding things, from the mockups' daily.css (.d-sheet, .d-add, .d-picks, .d-wave, .d-hold): the + and the mic, the
+ * panel on a computer and the sheet on a phone. Plain CSS in readable classes, in the components layer (index.css);
+ * only tokens (web/tests/rules.test.ts).
+ */
+
+/* The + beside the Jess bar, and the mic */
+.jess-bar,
+.add-beside {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.header .top .jess-bar {
+  --control: 36px;
+}
+.jess-bar > .field,
+.add-beside > form {
+  flex: 1;
+  min-width: 0;
+}
+.add-button {
+  position: relative;
+  flex: none;
+}
+.add-button > .count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  pointer-events: none;
+}
+.mic {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.field > .mic {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-mark);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.field > .mic:hover {
+  color: var(--ink);
+}
+
+/* The panel */
+.add-panel {
+  position: fixed;
+  z-index: var(--layer-dropdown);
+  top: 60px;
+  right: 96px;
+  width: min(500px, calc(100% - 32px));
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 16px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+}
+.add-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.add-panel[data-view="typing"] > .add-close {
+  display: none;
+}
+.add-panel .grow {
+  flex: 1;
+}
+.adding,
+.add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.adding {
+  gap: 12px;
+}
+.add-row,
+.add-under,
+.add-ends,
+.add-why {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.add-row > .field {
+  flex: 1;
+}
+.add-why .icon {
+  color: var(--ink-muted);
+}
+.add-ends {
+  flex-wrap: wrap;
+}
+.add-picks {
+  display: grid;
+}
+.add-picks:empty {
+  display: none;
+}
+.add-pick {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: var(--control-small);
+  padding: 0 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.add-pick[aria-selected="true"],
+.add-pick:hover {
+  background: var(--accent-soft);
+}
+.add-note {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.write {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  width: 100%;
+  resize: vertical;
+  min-height: 128px;
+}
+
+/* What was just added, and what waits */
+.added {
+  display: grid;
+}
+.added:empty {
+  display: none;
+}
+.added-line {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 10px 0;
+  min-height: var(--control);
+}
+.added > .added-line + .added-line,
+.waiting-note + .waiting-note {
+  border-top: 1px solid var(--line);
+}
+.added-line > .icon {
+  color: var(--ink-muted);
+  align-self: start;
+  margin-top: 4px;
+}
+.added-line > .text {
+  display: grid;
+  min-width: 0;
+}
+.added-line .clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waiting-notes {
+  display: grid;
+}
+.waiting-note {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+
+/* While you speak */
+.voice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.voice > .field {
+  flex: 1;
+}
+.held {
+  display: grid;
+  gap: 12px;
+}
+.held .icon {
+  vertical-align: -3px;
+}
+.held-up {
+  justify-self: end;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.held-mic {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* On a phone: a sheet, the field right above the keyboard, and what was added last right above the field */
+@media (max-width: 760px) {
+  .field > .mic {
+    width: 36px;
+    height: 36px;
+  }
+  .add-panel {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 100dvh;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .add-pick {
+    min-height: var(--control);
+  }
+  .add-panel .wide {
+    display: none;
+  }
+  .add-panel[data-view="typing"] > .add-close {
+    display: block;
+    position: static;
+    justify-self: end;
+  }
+  .adding,
+  .add-form {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .adding > *,
+  .add-form > * {
+    width: 100%;
+  }
+  .added {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+}

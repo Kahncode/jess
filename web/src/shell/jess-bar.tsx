@@ -6,6 +6,7 @@ import { type SubmitEvent, useState } from "react";
 
 import { JessBar } from "@/components/field";
 import { useAssistant } from "@/lib/theme";
+import { AddButton, MicButton } from "@/shell/adding/mic";
 import { useChats } from "@/shell/chats-context";
 import { useSay } from "@/shell/undo-context";
 
@@ -35,14 +36,26 @@ export function AskBar() {
     if (text.trim() && !sending) void ask();
   };
   return (
-    <form className="jess-bar" onSubmit={submit}>
-      <JessBar
-        label={`Ask ${name}`}
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-      />
-    </form>
+    <div className="jess-bar">
+      <form className="contents" onSubmit={submit}>
+        <JessBar
+          mic={
+            <MicButton
+              inField
+              chat={() => {
+                const itemId = onScreen();
+                return { chatId: null, itemIds: itemId ? [itemId] : [] };
+              }}
+            />
+          }
+          label={`Ask ${name}`}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+        />
+      </form>
+      <AddButton />
+    </div>
   );
 }

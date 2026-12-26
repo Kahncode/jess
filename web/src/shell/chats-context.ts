@@ -39,7 +39,8 @@ export interface CaughtKey {
 export type Said = { chatId: string } | { held: true } | { refused: string };
 
 export interface Chats {
-  say: (place: Place, text: string, sendAnyway?: boolean) => Promise<Said>;
+  /** `key`: the idempotency key of a message that may have been sent already. */
+  say: (place: Place, text: string, sendAnyway?: boolean, key?: string) => Promise<Said>;
   held: readonly HeldBack[];
   /** It was sent anyway, or goes back to its field. */
   release: (held: HeldBack) => void;
