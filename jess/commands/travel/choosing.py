@@ -80,7 +80,7 @@ async def _usual(asked: Asking, distance: float) -> tuple[TravelMode, ModeReason
     address = (await read_settings(travel.session)).home_place
     if address is None:
         return Unknown(WhyUnknown.NO_HOME)
-    home = await locate_home(travel.session, travel.client, travel.home, address)
+    home = await locate_home(travel.session, travel.client, travel.places, address, travel.now)
     if home is None:
         return Unknown(WhyUnknown.HOME_NOT_FOUND)
     ends = (asked.journey.origin, asked.journey.destination)

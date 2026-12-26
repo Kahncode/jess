@@ -10,7 +10,6 @@ from jess.commands.secrets.client import SecretsClient
 from jess.commands.travel.between import Way
 from jess.commands.travel.changing import FoundTrip, find_trip
 from jess.commands.travel.rules import TravelMode, read_travel_rules
-from jess.commands.travel.stops import PlaceOf
 from jess.commands.travel.times import Trip, Unknown, WhyUnknown, travel_time
 from jess.commands.travel.working_out import Ways, rounded
 from jess.commands.travel.writing import Known, ways_of
@@ -52,9 +51,9 @@ async def _trip(ways: Ways, found: FoundTrip) -> Trip | Unknown:
         return Unknown(WhyUnknown.DURING_ANOTHER)
     if stop.goes_in is None:
         return Unknown(WhyUnknown.NOT_ALLOWED)
-    there = await ways.position(PlaceOf(stop.address, stop.position))
+    there = await ways.position(stop.place)
     before = found.from_before
-    other = await ways.position(PlaceOf(before.address, before.position)) if before else await ways.at_home()
+    other = await ways.position(before.place) if before else await ways.at_home()
     if not isinstance(there, Position):
         return there
     if not isinstance(other, Position):

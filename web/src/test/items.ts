@@ -53,7 +53,8 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
 }
 
 const OPEN = new Set(["not_started", "planned", "in_progress", "waiting", "paused"]);
-type Named = Pick<Schemas["PlaceView"], "source"> & Partial<Schemas["PlaceView"]>;
+type Named = Pick<Schemas["PlaceView"], "source"> &
+  Partial<Schemas["PlaceView"]> & { typed?: string };
 
 export class FakeItems {
   readonly items = new Map<string, Stored>();
@@ -140,8 +141,9 @@ export class FakeItems {
       this.saveBody(id, answer.body.body as string);
     }
     if (method === "PUT" && action === "place") {
-      const { source, name = null, address = "12 Example Street" } = answer.body as Named;
-      stored.place = { id: "p-new", source, name, address, untrusted: source !== "typed" };
+      const { source, name = null, typed, address = "12 Example Street" } = answer.body as Named;
+      const words = typed ?? address;
+      stored.place = { id: "p-new", source, name, address: words, untrusted: source === "contact" };
     }
     if (method === "PATCH" && action === "") Object.assign(stored, answer.body);
     if (method === "PATCH" && "place_id" in answer.body) stored.place = null;

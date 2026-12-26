@@ -1,5 +1,6 @@
 // Where an item happens (features §3): what there is to choose from as you type, and its words. A contact's and Google's
-// names and addresses are someone else's words: shown as text, and stored only once picked.
+// names and addresses are someone else's words: shown as text. A contact's is stored once picked; of Google's, only the
+// place's ID and what you typed, so what it is called is asked again each time it is shown (D103).
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -21,9 +22,26 @@ const named = (name: string, address: string) =>
     ? address || name
     : `${name}, ${address}`;
 
+/** As Jess keeps it: for a place from Google Maps, the words you typed. */
 export function placeText({ source, name, address }: Place): string {
   if (source === "home") return "Home";
   return name ? named(name, address) : address;
+}
+
+/** What Google Maps calls a place of its own, by its id in Jess. Null when it can't say, or `id` is null. */
+export function useGoogleText(id: string | null): string | null {
+  const { data } = useQuery({
+    queryKey: ["place-now", id],
+    queryFn: async () =>
+      dataOf(
+        await api.GET("/api/places/{place_id}/now", { params: { path: { place_id: id ?? "" } } }),
+      ),
+    enabled: id !== null,
+    // Never kept longer than it is shown
+    gcTime: 0,
+    retry: false,
+  });
+  return data ? named(data.name, data.address) : null;
 }
 
 export const suggestedText = ({ name, address }: Suggested) => named(name, address);
@@ -80,6 +98,7 @@ export function usePlaces(value: string, lookup: string) {
     retry: false,
   });
   return {
+    typed,
     yours: yours.data,
     contacts: q ? (contacts.data?.found ?? []) : [],
     contactsUnread: contacts.isError || contacts.data?.unread === true,

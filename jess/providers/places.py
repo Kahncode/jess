@@ -1,7 +1,7 @@
 """
-The interface for looking places up (tech §5.1): suggestions as you type, then the one you pick.
+The interface for looking places up (tech §5.1): suggestions as you type, then a place by its ID.
 
-Both belong to one session, which the provider bills once: a new one for each place chosen. Every name and address is
+The suggestions and the one you pick belong to one session, which the provider bills once: a new one for each place chosen. Every name and address is
 someone else's words, to show as text (tech §1.3).
 """
 
@@ -31,8 +31,10 @@ class Suggestion:
 
 @dataclass(frozen=True)
 class FoundPlace:
+    """Either may be empty, never both."""
+
+    name: str
     address: str
-    position: Position
 
 
 class PlacesProvider(Protocol):
@@ -49,10 +51,12 @@ class PlacesProvider(Protocol):
         """The best first. `near`: what is around it comes before the rest, with how far it is."""
         ...
 
-    async def find(self, external_id: str, session: UUID, *, language: str | None = None) -> FoundPlace:
-        """The address and position of a suggestion. It ends the session."""
+    async def find(
+        self, external_id: str, session: UUID | None = None, *, language: str | None = None
+    ) -> FoundPlace | None:
+        """Its name and address now, None when the provider no longer knows it. It ends the session, if there is one."""
         ...
 
-    async def locate(self, external_id: str, session: UUID) -> Position:
-        """Its position alone. It ends the session."""
+    async def locate(self, external_id: str, session: UUID | None = None) -> Position | None:
+        """Its position alone, as `find`."""
         ...

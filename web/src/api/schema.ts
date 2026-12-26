@@ -2163,6 +2163,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{place_id}/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Now
+         * @description What Google Maps calls a place of its own today, and its address: for the screen alone, never kept (D103).
+         *
+         *     None when it can't say, or the place isn't one of Google's: your words are shown then.
+         */
+        get: operations["get_place_now_api_places__place_id__now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{place_id}/opening-hours": {
         parameters: {
             query?: never;
@@ -5163,15 +5185,11 @@ export interface components {
          * @description A suggestion of `GET /api/places/found`, with the `lookup` it came from, which this ends.
          */
         GooglePlace: {
-            /** Address */
-            address: string;
             /**
              * Lookup
              * Format: uuid
              */
             lookup: string;
-            /** Name */
-            name: string;
             /** Ref */
             ref: string;
             /**
@@ -5179,6 +5197,8 @@ export interface components {
              * @enum {string}
              */
             source: "google";
+            /** Typed */
+            typed: string;
         };
         /**
          * Group
@@ -6690,6 +6710,16 @@ export interface components {
             title: string;
         };
         /**
+         * PlaceNow
+         * @description Google's words, to show with "Google Maps" beside them. Either may be empty.
+         */
+        PlaceNow: {
+            /** Address */
+            address: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * PlaceSource
          * @description Where a place came from. Stored: never rename one.
          * @enum {string}
@@ -8023,6 +8053,8 @@ export interface components {
             block_id: string | null;
             /** Destination */
             destination: string | null;
+            /** Destination Place Id */
+            destination_place_id: string | null;
             /** Ends At */
             ends_at: string | null;
             /** Event Id */
@@ -8038,6 +8070,8 @@ export interface components {
             mode: components["schemas"]["TravelMode"] | null;
             /** Origin */
             origin: string | null;
+            /** Origin Place Id */
+            origin_place_id: string | null;
             reason: components["schemas"]["ModeReason"] | null;
             /** Starts At */
             starts_at: string | null;
@@ -13960,6 +13994,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_place_now_api_places__place_id__now_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceNow"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

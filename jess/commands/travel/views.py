@@ -29,6 +29,9 @@ class TripView(BaseModel):
     # Addresses, None for home when it isn't set. They may be someone else's words
     origin: str | None
     destination: str | None
+    # Of a place from Google Maps, whose words above are yours: `/api/places/{id}/now` says what it is called
+    origin_place_id: UUID | None
+    destination_place_id: UUID | None
     mode: TravelMode | None
     # None for a mode you asked for
     reason: ModeReason | None

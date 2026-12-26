@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
@@ -79,5 +79,7 @@ def _refs(letter: str, named: Iterable[Named]) -> dict[str, Named]:
 
 
 async def _places(session: AsyncSession) -> dict[str, UUID]:
-    rows = (await session.execute(select(Place.name, Place.id).where(Place.name.is_not(None)).order_by(Place.id))).all()
-    return {" ".join(name.casefold().split()): place_id for name, place_id in rows if name}
+    """By a contact's name, or by the words you found it with on Google Maps."""
+    query = select(func.coalesce(Place.name, Place.address), Place.id).where(Place.source_ref.is_not(None))
+    rows = (await session.execute(query.order_by(Place.id))).all()
+    return {" ".join(name.casefold().split()): place_id for name, place_id in rows}
