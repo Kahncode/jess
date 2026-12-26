@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { MAPS_SETUP } from "@/routes/settings/connections-data";
 import { renderAt } from "@/test/app";
-import { fakeChats, type FakeChats } from "@/test/fake-chats";
+import { chat, fakeChats, type FakeChats, you } from "@/test/fake-chats";
 import {
   CLIENT_ID,
   connection,
@@ -123,6 +123,47 @@ it("helps with a setup guide, knowing the step and what its last test found", as
   // The step that fixes it
   expect(told.step).toBe(1);
   expect(JSON.stringify(jess.writes)).not.toContain("maps-typed-7c2e");
+});
+
+it("sends a pasted screenshot to the chat of the guide, and keeps it when it couldn't go", async () => {
+  const jess = fakeChats({}, KEYS);
+  renderAt(MAPS_SETUP);
+  fireEvent.click(await screen.findByRole("button", { name: "Help me with this" }));
+  const help = within(screen.getByRole("region", { name: "Help with this" }));
+  const field = help.getByRole("textbox", { name: "What do you see?" });
+  const paste = (file: File) =>
+    fireEvent.paste(field, { clipboardData: { files: [file], getData: () => "" } });
+  // No model reads an iPhone's own format
+  for (const type of ["application/pdf", "image/heic"]) {
+    paste(new File(["no"], "page", { type }));
+    expect(help.getByText(/I can only take pictures/)).toBeVisible();
+    expect(help.queryByText("page")).toBeNull();
+  }
+  paste(new File(["seen"], "page.png", { type: "image/png" }));
+  expect(help.getByText("page.png")).toBeVisible();
+
+  jess.sending.push(Response.json({ error: "no_vision" }, { status: 409 }));
+  fireEvent.click(help.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText(/can't see pictures/)).toBeVisible();
+  expect(help.getByText("page.png")).toBeVisible();
+
+  jess.chats.started = chat("started", {
+    messages: [you("m", "", { pictures: [{ id: "p", media_type: "image/png" }] })],
+  });
+  fireEvent.click(help.getByRole("button", { name: "Send" }));
+  expect(await help.findByRole("img", { name: "What you sent" })).toHaveAttribute(
+    "src",
+    "/api/chats/started/pictures/p",
+  );
+  expect(help.queryByText("page.png")).toBeNull();
+  expect(jess.writes[1]).toEqual([
+    "POST /api/chats",
+    expect.objectContaining({
+      text: "This is what I see.",
+      guide: expect.objectContaining({ step: 1 }) as unknown,
+      pictures: [{ media_type: "image/png", content: btoa("seen") }],
+    }),
+  ]);
 });
 
 const CONTACTS_OFF = {

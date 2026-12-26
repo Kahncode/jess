@@ -1,0 +1,47 @@
+/*
+ * What Jess made of a note: its page, and the source beside it (After a note, Shared from Android). In the components
+ * layer (index.css); only tokens (web/tests/rules.test.ts).
+ */
+
+.captured {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 0;
+  min-height: var(--control);
+}
+.captured + .captured {
+  border-top: 1px solid var(--line);
+}
+.captured > .text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.captured[data-skipped] .name {
+  color: var(--ink-muted);
+}
+.captured > .others {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.added-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-content: start;
+}
+.note-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .captured .btn.sm {
+    min-height: 44px;
+  }
+}

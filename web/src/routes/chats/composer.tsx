@@ -14,6 +14,8 @@ import { modelWords } from "@/routes/models/words";
 import { AddButton, MicButton } from "@/shell/adding/mic";
 import { useFormat } from "@/shell/format";
 import { useSay } from "@/shell/undo-context";
+import { Attached } from "./attached";
+import { type Attaching, pasted } from "./attaching";
 import { type Chat, chatQuery, costOf, type Message, sortOut, usualModel } from "./data";
 
 function useRefetch(chatId: string) {
@@ -41,6 +43,7 @@ function Waiting({ chatId, message }: { chatId: string; message: Message }) {
     <div className="queued small">
       <span className="grow">
         {message.text}
+        {message.pictures.length > 0 && <span className="muted"> · with a picture</span>}
         <br />
         <span className="muted">{name} reads this after the current step</span>
       </span>
@@ -122,9 +125,11 @@ export interface ComposerProps {
   onSend: (text: string) => void;
   /** Without the model and the cost, beside a guide. */
   bare?: boolean | undefined;
+  /** Pictures go with it, beside a guide. */
+  attaching?: Attaching | undefined;
 }
 
-export function Composer({ chat, label, draft, onDraft, onSend, bare }: ComposerProps) {
+export function Composer({ chat, label, draft, onDraft, onSend, bare, attaching }: ComposerProps) {
   const format = useFormat();
   const say = useSay();
   // In the place of the Jess bar, which has the + elsewhere
@@ -132,9 +137,10 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare }: Composer
   const sentAt = useRef(0);
   const queryClient = useQueryClient();
   const replying = chat?.replying ?? null;
+  const empty = !draft.trim() && !attaching?.pictures.length;
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (!draft.trim()) return;
+    if (empty) return;
     sentAt.current = Date.now();
     onSend(draft);
   };
@@ -149,7 +155,7 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare }: Composer
       .then(() => queryClient.invalidateQueries({ queryKey: ["chat"] }));
   };
   const onStop =
-    replying !== null && !draft.trim()
+    replying !== null && empty
       ? () => {
           stop(replying);
         }
@@ -174,10 +180,12 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare }: Composer
               onDraft(event.target.value);
             }}
             onStop={onStop}
+            onPaste={attaching && pasted(attaching)}
           />
         </form>
         {phone && !bare && <AddButton />}
       </div>
+      {attaching && <Attached {...attaching} />}
       {chat && !bare && (
         <div className="under small muted">
           <ModelPicker chat={chat} />

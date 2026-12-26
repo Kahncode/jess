@@ -10,6 +10,7 @@ from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals, read_changed
+from jess.chat.pictures import PictureRef, picture_refs
 from jess.chat.sending import GuideContext
 from jess.chat.store import ChatNotFoundError, turn_at_work
 from jess.commands.costs.limits import Target
@@ -62,6 +63,8 @@ class MessageView(BaseModel):
     # Of a reply, as it was when the turn ended: its dates, times and amounts are markers (tech §4.2)
     text: str
     created_at: datetime
+    # Of yours: `GET /api/chats/{id}/pictures/{picture_id}`
+    pictures: list[PictureRef]
     # Yours: no turn read it yet, so it can be removed
     waits: bool
     # Of a reply: how its turn ended, and why when it isn't an answer
@@ -155,14 +158,18 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     for call in (await session.execute(calls)).scalars():
         used = ToolUsed.model_validate({"tool": call.tool, "status": call.status, "said": call.result or call.refusal})
         tools.setdefault(call.run_id, []).append(used)
-    return [_message(row, tools) for row in rows]
+    pictures = await picture_refs(session, chat_id)
+    return [_message(row, tools, pictures) for row in rows]
 
 
-def _message(row: Row[Message, Run, bool], tools: dict[UUID, list[ToolUsed]]) -> MessageView:
+def _message(
+    row: Row[Message, Run, bool], tools: dict[UUID, list[ToolUsed]], pictures: dict[UUID, list[PictureRef]]
+) -> MessageView:
     message, run, changed = row
     said: dict[str, Any] = {
         name: getattr(message, name) for name in ("id", "author", "text", "created_at", "ended", "reason", "over_limit")
     }
+    said["pictures"] = pictures.get(message.id, [])
     work = None
     if message.author == "jess":
         work = ReplyWork(

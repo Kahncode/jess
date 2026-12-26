@@ -24,6 +24,8 @@ export class Models {
   reset = () => this.tell("reset");
   /** What the next calls answer, in order. A call with nothing left to say fails. */
   next = (...replies: Reply[]) => this.tell("replies", replies);
+  /** What is said in the next recordings, in order. One with nothing left to hear fails. */
+  hears = (...said: string[]) => this.tell("said", said);
   /** The replies held end. */
   release = () => this.tell("release");
   /** The key saved and tested, then the main and the cheap model picked. */

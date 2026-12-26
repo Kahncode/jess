@@ -41,7 +41,7 @@ async function inUse(jess: Page, google: Google) {
   await google.putEvent("primary", "dentist1", { summary: "Dentist", ...times });
   const account = await connected(jess, "created");
   await openProjects(jess);
-  await jess.getByRole("button", { name: "Add" }).first().click();
+  await jess.getByRole("button", { name: "Add", exact: true }).first().click();
   await jess.getByRole("textbox", { name: "Name" }).fill("Call the plumber");
   await jess.getByRole("textbox", { name: "Name" }).press("Enter");
   await expect(task(jess)).toBeVisible();

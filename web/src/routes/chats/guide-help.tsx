@@ -10,6 +10,7 @@ import { SetupGuide, type SetupGuideProps } from "@/components/guide";
 import type { Guide } from "@/guides/guide";
 import { choicesQuery } from "@/routes/models/data";
 import type { GuideContext } from "@/shell/chats-context";
+import { dropped, useAttaching } from "./attaching";
 import { Composer } from "./composer";
 import { type Chat, chatQuery, usualModel } from "./data";
 import { type Found, foundBy, type TestResults } from "./guide-found";
@@ -45,8 +46,16 @@ function HelpChat({ context, onClose }: { context: GuideContext; onClose: () => 
   const { data: chat } = useQuery({ ...chatQuery(chatId ?? ""), enabled: chatId !== null });
   const before = useKeepTold(chatId, context);
   const talk = useTalk({ chatId, guide: context }, { onStarted: setChatId, before });
+  const attaching = useAttaching(talk);
   return (
-    <section className="guide-chat" aria-label="Help with this">
+    <section
+      className="guide-chat"
+      aria-label="Help with this"
+      onDragOver={(event) => {
+        event.preventDefault();
+      }}
+      onDrop={dropped(attaching)}
+    >
       <div className="flex items-center gap-2">
         <h3 className="grow">Help with this</h3>
         <LinkButton onClick={onClose}>Close</LinkButton>
@@ -61,8 +70,11 @@ function HelpChat({ context, onClose }: { context: GuideContext; onClose: () => 
         draft={talk.draft}
         onDraft={talk.setDraft}
         onSend={talk.send}
+        attaching={attaching}
       />
-      <p className="small muted">Keys go in the guide&apos;s own fields, never here.</p>
+      <p className="small muted">
+        Keys go in the guide&apos;s own fields, never here. Hide any key before you send a picture.
+      </p>
     </section>
   );
 }

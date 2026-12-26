@@ -48,6 +48,11 @@ export function isAccount(card: Card): boolean {
   return isEnded(card) || card.beside?.kind === "connection";
 }
 
+/** A card about what you added (jess/commands/captures/asking.py): Later leaves it in the Inbox, under No rush. */
+export function isCapture(card: Card): boolean {
+  return card.beside?.kind === "capture" || card.kind.startsWith("captures.");
+}
+
 export const GROUPS: readonly { id: Group; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "this_week", label: "This week" },
@@ -96,11 +101,17 @@ export interface Shown {
   closed?: boolean | undefined;
 }
 
+/** Whether a card was answered on this device since the read it is in began: `read` is that read's number. */
+export function isAnswered(card: Card, read: number, answers: ReturnType<typeof useAnswers>) {
+  return (
+    answers.queued.some((entry) => entry.decisionId === card.id) ||
+    (answers.sentAt[card.id] ?? -1) >= read
+  );
+}
+
 /** The cards to show, in order, in their groups. */
 function shownCards(read: InboxRead | undefined, answers: ReturnType<typeof useAnswers>): Shown[] {
-  const waiting = new Set(answers.queued.map((entry) => entry.decisionId));
-  const hidden = (card: Card) =>
-    waiting.has(card.id) || (answers.sentAt[card.id] ?? -1) >= (read?.read ?? 0);
+  const hidden = (card: Card) => isAnswered(card, read?.read ?? 0, answers);
   const open = GROUPS.flatMap(({ id }) =>
     (read?.inbox[id] ?? []).map((card): Shown => ({ card, group: id })),
   );

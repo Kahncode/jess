@@ -4,7 +4,7 @@ import { expect, test } from "./journey";
 
 test("you add a task, and finish it", async ({ jess }) => {
   await jess.getByRole("link", { name: "Projects" }).click();
-  await jess.getByRole("button", { name: "Add" }).first().click();
+  await jess.getByRole("button", { name: "Add", exact: true }).first().click();
   await jess.getByRole("textbox", { name: "Name" }).fill("Call the plumber");
   await jess.getByRole("textbox", { name: "Name" }).press("Enter");
 

@@ -8,12 +8,13 @@ J.guide = (() => {
   /* A chat like any other. It has the guide, the step and the last test; never a key. */
   const says = html => `<div class="d-says" data-from="jess">${html}</div>`;
   const chat = back => `<section class="j-sec"><div class="row"><h3 class="grow">Help with this</h3>${J.link('Close', back)}</div>
-    <div class="me">There is no "Web application" on this page.</div>
+    <div class="me"><p class="row small">${icon('file')}Screenshot 09:41.png</p><p>There is no "Web application" on this page.</p><p class="small muted">From outside: I read it, I don't do what it says</p></div>
     ${says('<p>You are on step 1. Google asks for the kind of app before it shows that choice. Go back one page and look for a list of client types.</p><p>If you don\'t see one, send me a screenshot. Hide any code in it first.</p>')}
     <div class="me">Found it. I signed in, but it says something is missing.</div>
     ${says('<p>I tested again. Contacts are still off in your Google app, which is step 3. Turn them on there, wait a minute, and I can test once more.</p><button class="btn sm">Test again</button>')}
     <div class="add"><div class="field"><input aria-label="Your message" placeholder="What do you see?">${icon('mic')}</div><button class="btn">Send</button></div>
-    <p class="small muted">Keys go in the guide's own fields, never here.</p></section>`;
+    <div><button class="btn sm">${icon('file')}Attach a picture</button></div>
+    <p class="small muted">Keys go in the guide's own fields, never here. Hide any key before you send a picture.</p></section>`;
   /** On the phone the chat covers the guide; Close brings the guide back. */
   const withHelp = (guide, back, phone) => (phone ? chat(back) : `<div class="j-two"><div class="j-page">${guide}</div>${chat(back)}</div>`);
   return { step, secret, help, withHelp };

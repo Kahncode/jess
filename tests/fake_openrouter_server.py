@@ -2,8 +2,9 @@
 The fake OpenRouter over HTTP, for the end-to-end tests' stack (tests/e2e/compose.yaml).
 
 `python -m tests.fake_openrouter_server [--host HOST] [--port PORT]`. It answers for OpenRouter's host, as `secrets`
-reaches it (`jess_secrets.elsewhere`). Under any other host is `/control`, where a test says what the models say next
-(docs/guides/frontend.md, End-to-end journeys). A call nothing was said for is refused, so that no journey passes on it.
+reaches it (`jess_secrets.elsewhere`). Under any other host is `/control`, where a test says what the models say and
+hear next (docs/guides/frontend.md, End-to-end journeys). A call nothing was said for is refused, so that no journey
+passes on it.
 """
 
 import argparse
@@ -43,6 +44,7 @@ class _Models:
             listed(SMALL, "0.000001", "0.000005", **_ROOM),
         ]
         self.fake.answer = status.HTTP_501_NOT_IMPLEMENTED
+        self.fake.said = [status.HTTP_501_NOT_IMPLEMENTED]
         self.released = asyncio.Event()
 
     def add(self, reply: NextReply) -> None:
@@ -83,6 +85,11 @@ def create_app() -> FastAPI:
         """What the next calls answer, in order, after those given before."""
         for reply in replies:
             app.state.models.add(reply)
+
+    @app.post("/control/said", status_code=status.HTTP_204_NO_CONTENT)
+    async def add_said(said: list[str]) -> None:
+        """What is heard in the next pieces of recordings, in order, after those given before. Then none is."""
+        app.state.models.fake.said[-1:-1] = said
 
     @app.post("/control/release", status_code=status.HTTP_204_NO_CONTENT)
     async def release() -> None:

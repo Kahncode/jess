@@ -18,6 +18,7 @@
 @import "./today.css" layer(components);
 @import "./chats.css" layer(components);
 @import "./capture.css" layer(components);
+@import "./added.css" layer(components);
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
 
 @font-face {

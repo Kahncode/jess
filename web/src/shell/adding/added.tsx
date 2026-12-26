@@ -1,5 +1,5 @@
 // What was just added, the newest first (daily-5-capture.js): each line at once, "Saved here" until Jess has it, then
-// "Sorting", then what it became, with Change.
+// "Sorting", then what it became, with Change, or See for all that came of it.
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -8,14 +8,11 @@ import type { IconName } from "@/components/actions";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import type { KeptCapture } from "@/lib/captures-kept";
-import { itemsQuery } from "@/routes/projects/data";
-import { weekOf, weekQuery } from "@/routes/week/data";
 import { type Added, useAdding } from "@/shell/adding/context";
 import { useTryNow } from "@/shell/adding/notes";
-import { type Capture, capturesQuery, reviewQuery } from "@/shell/adding/queries";
+import { addedAt, type Capture, capturesQuery, reviewQuery } from "@/shell/adding/queries";
+import { useAround } from "@/shell/adding/use-around";
 import { type Became, became, refusedWords } from "@/shell/adding/words";
-import { useFormat } from "@/shell/format";
-import { spacesQuery } from "@/shell/queries";
 
 // The rest is in the Inbox, or sorted
 const MOST = 20;
@@ -45,32 +42,23 @@ function Line({
   );
 }
 
-/** The line of what is planned this week, for its time. */
-function usePlanned() {
-  const format = useFormat();
-  const [first = ""] = weekOf(format.dayKey(new Date()), format.firstDayOfWeek());
-  const { data: week } = useQuery(weekQuery(first));
-  return (itemId: string) =>
-    week?.blocks.find((block) => block.item_id === itemId)?.starts_at ?? undefined;
-}
-
-function Sorted({ name, result }: { name: string; result: Became }) {
+function Sorted({ id, name, result }: { id: string; name: string; result: Became }) {
   const router = useRouter();
   const { show } = useAdding();
-  const { itemId, inbox } = result;
+  const { itemId, review } = result;
   const go = (to: string) => {
     show(null);
     void router.navigate({ href: to });
   };
   return (
-    <Line name={name} note={result.words} icon={inbox ? "inbox" : "check"}>
-      {inbox ? (
+    <Line name={name} note={result.words} icon={review === "needs-you" ? "inbox" : "check"}>
+      {review ? (
         <Button
           action="show"
           small
-          aria-label={`See ${name} in your Inbox`}
+          aria-label={`See ${name}`}
           onClick={() => {
-            go(inbox.card ? `/inbox?open=${encodeURIComponent(inbox.card)}` : "/inbox");
+            go(addedAt(id));
           }}
         >
           See
@@ -101,16 +89,13 @@ const DOING: Partial<Record<Capture["state"], string>> = {
 
 /** One that Jess has. */
 function Sent({ id, name }: { id: string; name: string }) {
-  const format = useFormat();
+  const around = useAround();
   const tryNow = useTryNow();
   const { data: review } = useQuery(reviewQuery(id));
-  const { data: items = [] } = useQuery(itemsQuery(false));
-  const { data: spaces = [] } = useQuery(spacesQuery);
-  const plannedAt = usePlanned();
   const capture = review?.capture;
   const words = capture?.text ?? name;
   if (review && capture?.state === "sorted")
-    return <Sorted name={words} result={became(review, { format, items, spaces, plannedAt })} />;
+    return <Sorted id={id} name={words} result={became(review, around)} />;
   if (capture?.failure)
     return (
       <Line name={words} note={capture.why ?? "I couldn't sort this yet."} icon="warn">

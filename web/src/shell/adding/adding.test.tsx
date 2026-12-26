@@ -1,5 +1,6 @@
 // Adding by typing (daily-5-capture.js: Adding, Adding offline), and what another app shared.
 
+import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -16,6 +17,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  // It listens to the browser only while an app is open: one closed offline would leave the next tests so
+  onlineManager.setOnline(true);
 });
 
 const field = () => screen.getByRole("combobox", { name: "Add something" });
@@ -180,4 +183,26 @@ it("keeps what was shared while signed out, and only queues it once signed in: n
   });
   expect(signedIn.router.state.location.href).toBe("/today");
   expect(jess.writes.filter(([what]) => /chats|decisions/.test(what))).toEqual([]);
+});
+
+it("leads from a note's line to all that came of it", async () => {
+  const jess = fakeCaptures();
+  const { router } = await openPanel();
+  add("Renew my passport. Call the bank.");
+  expect(await lines().findByText("Sorting")).toBeInTheDocument();
+  const [note] = jess.captures;
+  if (!note) throw new Error("Jess has no line");
+  note.state = "sorted";
+  jess.things[note.id] = [
+    added({ id: "passport", space_id: "personal", parent_id: null, estimate_min: 30, due: null }),
+    added({ id: "bank", space_id: "personal", parent_id: null, estimate_min: 5, due: null }),
+  ];
+  act(() => {
+    FakeEventSource.latest().emit("changed", { tables: ["captures"] });
+  });
+  expect(await lines().findByText("2 things added")).toBeInTheDocument();
+  fireEvent.click(lines().getByRole("button", { name: "See Renew my passport. Call the bank." }));
+  expect(await screen.findByRole("heading", { name: "2 things from your note" })).toBeVisible();
+  expect(router.state.location.pathname).toBe(`/added/${note.id}`);
+  expect(screen.queryByRole("dialog", { name: "Add" })).toBeNull();
 });

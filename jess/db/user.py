@@ -51,6 +51,7 @@ BOOKKEEPING_TABLES = frozenset(
         "run_sources",
         "chats",
         "messages",
+        "message_pictures",
         "chat_items",
         "secrets",
         "secret_uses",
