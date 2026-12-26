@@ -27,6 +27,20 @@ async def yours(settings: JessSettings, database: Database, user_id: UUID, tmp_p
         yield desk
 
 
+async def opens_part(yours: Yours) -> None:
+    """The run's message is then the name of a part, which code wrote."""
+    # The chat's is the only message there is
+    run = (
+        "INSERT INTO ritual_runs (run_id, user_id, ritual_id, name) SELECT run_id, user_id, id, 'Review' FROM messages"
+    )
+    part = (
+        "INSERT INTO ritual_run_parts (id, user_id, run_id, part_id, position, name, state, rows, words, chat_id)"
+        " SELECT id, user_id, run_id, id, 0, 'Check-in', 'yours', '[]', 'Ask me', chat_id FROM messages"
+    )
+    for each in (run, part, "UPDATE messages SET own_words = ''"):
+        await yours.effects.write(each)
+
+
 # By itself, and as the chat of a ritual you answer, before you wrote a word
 @pytest.mark.parametrize("trigger", ["ritual", "chat"])
 @pytest.mark.parametrize(
@@ -42,7 +56,8 @@ async def test_a_part_that_read_someone_elses_words_reaches_nobody_without_a_car
 ) -> None:
     event_id = await yours.id_of()
     async with yours.turn(trigger) as held:
-        await yours.effects.write("UPDATE messages SET own_words = ''")
+        if trigger == "chat":
+            await opens_part(yours)
         await call_tool(held, "calendar_read", WEEK)
         asked = await call_tool(held, tool, {"event_id": event_id, **given})
 
@@ -50,12 +65,14 @@ async def test_a_part_that_read_someone_elses_words_reaches_nobody_without_a_car
     assert len(await yours.effects.open_cards()) == 1
 
 
-async def test_the_name_a_parts_chat_opens_with_isnt_your_word_to_act(yours: Yours) -> None:
-    """Without anything from outside, what you ask in a chat is done at once: here you asked for nothing."""
+@pytest.mark.parametrize(("opens", "state"), [(True, "asked"), (False, "done")])
+async def test_the_name_a_parts_chat_opens_with_isnt_your_word_to_act(yours: Yours, opens: bool, state: str) -> None:  # noqa: FBT001
+    """Nothing here is from outside: what you ask in a chat is done at once, but by a part you asked for nothing yet."""
     yours.put("run", 5)
     event_id = await yours.id_of("run")
     async with yours.turn("chat") as held:
-        await yours.effects.write("UPDATE messages SET own_words = ''")
-        asked = await call_tool(held, "event_cancel", {"event_id": event_id})
+        if opens:
+            await opens_part(yours)
+        asked = await call_tool(held, "event_move", {"event_id": event_id, "starts_at": january(5, 16)})
 
-    assert (asked.content["state"], yours.sent) == ("asked", []), asked.content
+    assert (asked.content["state"], len(yours.sent)) == (state, int(not opens)), asked.content

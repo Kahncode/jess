@@ -146,16 +146,20 @@ async def test_each_week_has_a_page_of_its_own(desk: RitualDesk, data: Path, mon
 
 
 @pytest.mark.parametrize(
-    ("page", "error"),
-    [("journal/Gone.md", "page_not_found"), (CORE_FACTS, "bad_path"), ("people/Marta.md", "no_place_marked")],
+    ("page", "status", "error"),
+    [
+        ("journal/Gone.md", 404, "page_not_found"),
+        (CORE_FACTS, 422, "page_path"),
+        ("people/Marta.md", 422, "no_place_marked"),
+    ],
 )
-async def test_a_template_jess_couldnt_write_in_is_refused(desk: RitualDesk, page: str, error: str) -> None:
+async def test_a_template_jess_couldnt_write_in_is_refused(
+    desk: RitualDesk, page: str, status: int, error: str
+) -> None:
     async with agent_run(desk.chats.work, desk.chats.models.secrets) as held:
         await attempt(held, CreatePage(kind=PageKind.PERSON, name="Marta"))
-    refused = ritual(own("Check-in", "Ask me", page, "each_time"))
-    assert (await desk.chats.write("POST", "/rituals", refused, 422 if error != "page_not_found" else 404))[
-        "error"
-    ] == error
+    body = ritual(own("Check-in", "Ask me", page, "each_time"))
+    assert (await desk.chats.write("POST", "/rituals", body, status))["error"] == error
 
 
 FACT = "I run on Sundays"

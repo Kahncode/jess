@@ -2,7 +2,7 @@
 A part of your own in a ritual you answer (features §10): a chat, opened when you come to it, and gone on with later.
 
 It opens with the part's name, as if you had said it, so a turn answers. Those aren't words you wrote now: no fact is
-"you said" by them, and nothing is allowed by them (`own_words` is empty). Your words for the part are in the stable
+"you said" by them (`own_words` is empty), and nothing is allowed by them (`jess.commands.effects.deciding`). Your words for the part are in the stable
 part of the prompt.
 """
 

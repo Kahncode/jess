@@ -12,13 +12,15 @@ from datetime import datetime
 from typing import Literal, Self
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.commands.effects.actions import Declared, Effect, TargetState, claim_of
 from jess.db.chat_models import Message
 from jess.db.effect_models import Decline, TrustRuleRow
 from jess.db.fencing import fence_of
+from jess.db.ritual_models import RitualRunPart
 from jess.db.time_models import Run
 from shared.effect_contract import Claim, Level, TrustRule, goes_unseen, rule_for
 
@@ -94,8 +96,11 @@ async def asker_of(session: AsyncSession) -> Asker:
     asker = Asker(fence.run_id, fence.token, run.chat_id, run.tainted)
     if run.trigger != "chat":
         return asker
-    # One without a word of yours in it, as opens a part of a ritual, asks for nothing
-    yours = Message.author == "you", Message.own_words.is_distinct_from("")
+    # The first of a part of a ritual is its name, by code: it asks for nothing
+    before = aliased(Message)
+    first = ~exists().where(before.chat_id == Message.chat_id, before.id < Message.id)
+    opens_part = first & exists().where(RitualRunPart.chat_id == Message.chat_id)
+    yours = Message.author == "you", ~opens_part
     written = select(Message.id, Message.created_at).where(Message.run_id == fence.run_id, *yours)
     last = (await session.execute(written.order_by(Message.created_at.desc(), Message.id.desc()).limit(1))).first()
     return (
