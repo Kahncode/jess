@@ -67,9 +67,9 @@ class Yours:
             return await call_tool(held, tool, given)
 
     @asynccontextmanager
-    async def turn(self, trigger: Trigger = "chat") -> AsyncIterator[HeldRun]:
+    async def turn(self, trigger: Trigger = "chat", *, tainted: bool = False) -> AsyncIterator[HeldRun]:
         """A run of its own, finished after: a chat's answers a message you wrote now."""
-        async with self.effects.run(trigger) as held:
+        async with self.effects.run(trigger, tainted=tainted) as held:
             yield held
             await finish(held, Outcome(result=RunResult.SILENT, output="Done"))
 

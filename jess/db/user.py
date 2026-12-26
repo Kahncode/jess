@@ -66,6 +66,7 @@ BOOKKEEPING_TABLES = frozenset(
         "speech_models",
         "captures",
         "cost_entries",
+        "checked_texts",
     }
 )
 

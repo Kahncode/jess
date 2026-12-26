@@ -15,6 +15,7 @@ from jess.commands.decisions.templates import ANSWER, PAYLOAD, ApproveAnswer
 from jess.commands.effects.approving import KIND, asked_of
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
+from jess.outside.markers import marked, new_mark
 
 _TITLE_LENGTH = 200
 
@@ -32,6 +33,8 @@ async def instruction_in(session: AsyncSession, card: Decision) -> UUID | None:
         await touch(session, chat_id, title=title[:_TITLE_LENGTH], tainted=asked.tainted)
     chat = await lock_chat(session, chat_id)
     await close_lost(session, chat_id)
-    await add_message(session, chat_id, f'No to "{title}". {answer.reason}')
+    # The card's words may be someone else's, and what you say isn't: they stay marked in it
+    shown = marked(title, new_mark()) if asked.tainted or chat.tainted else title
+    await add_message(session, chat_id, f'No to "{shown}". {answer.reason}')
     await touch(session, chat_id)
     return None if await turn_at_work(session, chat.id) else await open_turn(session, chat)

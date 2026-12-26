@@ -6,7 +6,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Row, func, select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals, read_changed
@@ -21,6 +21,7 @@ from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item
 from jess.db.run_models import ToolCall
 from jess.db.time_models import Run
+from jess.outside.markers import unmarked
 
 _GIST_LENGTH = 120
 
@@ -115,7 +116,7 @@ async def read_chats(session: AsyncSession, *, offset: int, limit: int) -> ChatP
 
 
 async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
-    last = select(func.left(Message.text, _GIST_LENGTH), Message.ended).where(Message.chat_id == chat.id)
+    last = select(Message.text, Message.ended).where(Message.chat_id == chat.id)
     gist, ended = (await session.execute(last.order_by(Message.id.desc()).limit(1))).first() or ("", None)
     if await open_question(session, chat.id) is not None:
         state = "question"
@@ -126,7 +127,13 @@ async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
     else:
         state = None if ended == "answer" else ended
     return ChatListed.model_validate(
-        {"id": chat.id, "title": chat.title, "state": state, "gist": gist, "updated_at": chat.updated_at}
+        {
+            "id": chat.id,
+            "title": chat.title,
+            "state": state,
+            "gist": unmarked(gist)[:_GIST_LENGTH],
+            "updated_at": chat.updated_at,
+        }
     )
 
 
@@ -169,6 +176,8 @@ def _message(
     said: dict[str, Any] = {
         name: getattr(message, name) for name in ("id", "author", "text", "created_at", "ended", "reason", "over_limit")
     }
+    # The marks around someone else's words are for models alone
+    said["text"] = unmarked(message.text)
     said["pictures"] = pictures.get(message.id, [])
     work = None
     if message.author == "jess":

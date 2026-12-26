@@ -1,15 +1,17 @@
 """One typed answer of a model, with no tools (tech §4.2, Structured): checked, asked again once, then a typed failure."""
 
+import json
 from collections.abc import AsyncIterable, Callable, Sequence
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.messages import AgentStreamEvent, UserContent
 from pydantic_ai.models import Model
 
 from jess.ai.failures import InvalidOutputError
+from jess.outside.markers import has_marks, unmarked
 
 
 async def structured[T: BaseModel](
@@ -22,6 +24,7 @@ async def structured[T: BaseModel](
     """`problem`: what is wrong with one that fits the type, in words for the model; None: nothing is."""
 
     def check(answer: T) -> T:
+        answer = _without_marks(answer)
         if (wrong := problem(answer)) is not None:
             raise ModelRetry(wrong)
         return answer
@@ -33,6 +36,17 @@ async def structured[T: BaseModel](
         return (await agent.run(text, event_stream_handler=_streamed)).output
     except UnexpectedModelBehavior:
         raise InvalidOutputError from None
+
+
+def _without_marks[T: BaseModel](answer: T) -> T:
+    """The marks around someone else's words are for models alone: one that copies them doesn't keep them."""
+    if not has_marks(written := answer.model_dump_json()):
+        return answer
+    try:
+        return type(answer).model_validate(unmarked(json.loads(written)))
+    except ValidationError:
+        msg = "Leave out the marks around the texts, such as <<outside …>>, and give your answer again"
+        raise ModelRetry(msg) from None
 
 
 async def _streamed(_: RunContext[Any], events: AsyncIterable[AgentStreamEvent]) -> None:

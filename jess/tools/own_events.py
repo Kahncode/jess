@@ -20,7 +20,7 @@ from jess.commands.own_events.finding import Found, Part, find_calendar, find_ev
 from jess.commands.own_events.making import read_yours
 from jess.commands.own_events.recording import RecordEventChange, RecordToldChange
 from jess.db.user import require_user
-from jess.tools.effects import run_effect
+from jess.tools.effects import EffectResult, run_effect
 from jess.tools.registry import NOT_SUB_RUNS, Call, Result, tool
 from shared.calendar_contract import EventTime
 
@@ -131,6 +131,7 @@ class NeedsEndError(CommandError):
     "Create an event without guests in one of the user's own calendars, with the calendar's id from calendar_read."
     " For something they attend: time to work on a task is planned, never an event.",
     NewEvent,
+    answers=EffectResult,
     given_to=NOT_SUB_RUNS,
     commands=_COMMANDS,
 )
@@ -147,6 +148,7 @@ async def create(call: Call, new: NewEvent) -> Result:
     "Move one of the user's own events to another time. Done at once, or asked with a card, as when it has guests:"
     " the answer says which. For a date of a whole series, only its time of day can change.",
     EventMoved,
+    answers=EffectResult,
     given_to=NOT_SUB_RUNS,
     commands=_COMMANDS,
 )
@@ -161,6 +163,7 @@ async def move(call: Call, to: EventMoved) -> Result:
     "Change the title, the description or the place of one of the user's own events, and its time with them. Done at"
     " once, or asked with a card, as when it has guests. It can't add or remove guests.",
     EventChanged,
+    answers=EffectResult,
     given_to=NOT_SUB_RUNS,
     commands=_COMMANDS,
 )
@@ -176,6 +179,7 @@ async def change(call: Call, to: EventChanged) -> Result:
     "Cancel one of the user's own events: it leaves the calendar. Done at once, or asked with a card, as when it has"
     " guests.",
     EventNamed,
+    answers=EffectResult,
     given_to=NOT_SUB_RUNS,
     commands=_COMMANDS,
 )

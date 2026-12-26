@@ -23,6 +23,7 @@ from jess.commands.planning.starting import replan_in_run
 from jess.commands.planning.view import read_plan
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.planning.writing import WritePlan
+from jess.outside.sources import Whose, declare
 from jess.tools.registry import CHAT_ONLY, Call, Nothing, Result, command_tool, tool
 
 
@@ -40,6 +41,10 @@ class PlanNow(BaseModel):
     titles: dict[UUID, str]
     # How many tasks with a length have no time yet
     to_plan: int
+
+
+# Its titles are by the ids of their items, which say whose they are
+declare(PlanNow, Whose.YOURS)
 
 
 class Replanned(BaseModel):
@@ -68,7 +73,12 @@ class ItemLater(BaseModel):
     item_id: UUID
 
 
-@tool("plan_read", "Read what the last replan left out and why, and how many tasks have no time yet.", NoArguments)
+@tool(
+    "plan_read",
+    "Read what the last replan left out and why, and how many tasks have no time yet.",
+    NoArguments,
+    answers=PlanNow,
+)
 async def read(call: Call, _: NoArguments) -> Result:
     async with call.transaction() as session:
         now = await read_plan(session, call.clock())
@@ -88,6 +98,7 @@ async def read(call: Call, _: NoArguments) -> Result:
     " blocks are written to the Jess calendar.",
     NoArguments,
     given_to=CHAT_ONLY,
+    answers=Replanned,
     commands=(WritePlan, ClosePlanCards, RaiseDecision),
 )
 async def replan(call: Call, _: NoArguments) -> Result:
@@ -106,6 +117,7 @@ async def replan(call: Call, _: NoArguments) -> Result:
     "Move a planned block to another time, with its event. It is then pinned: a replan leaves it there.",
     BlockMoved,
     given_to=CHAT_ONLY,
+    answers=Nothing,
     commands=(MoveBlock,),
 )
 async def move(call: Call, to: BlockMoved) -> Result:
@@ -121,6 +133,7 @@ async def move(call: Call, to: BlockMoved) -> Result:
     "Leave a task for the first week after those planned.",
     ItemLater,
     given_to=CHAT_ONLY,
+    answers=ItemView,
     commands=(MoveToNextWeek,),
 )
 async def leave_for_later(call: Call, wanted: ItemLater) -> Result:
@@ -132,4 +145,6 @@ async def leave_for_later(call: Call, wanted: ItemLater) -> Result:
     return Result(done.summary or "It is for then already", content)
 
 
-command_tool(UnpinBlock, "blocks_unpin", "Let the next replan move a pinned block again.", given_to=CHAT_ONLY)
+command_tool(
+    UnpinBlock, "blocks_unpin", "Let the next replan move a pinned block again.", answers=Nothing, given_to=CHAT_ONLY
+)

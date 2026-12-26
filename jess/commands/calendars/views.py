@@ -9,12 +9,14 @@ from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import times_of, touches, zone_or_utc
+from jess.commands.injection.origins import event_is_outside
 from jess.commands.items.common import Status
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.item_models import Item
 from jess.db.planning_models import PlannedBlock, TravelBlock
+from jess.providers.calendars import Role
 from jess.providers.events import EventKind, EventStatus, Period, Reply
 from jess.providers.problems import Problem
 from jess.providers.registry import event_page
@@ -73,6 +75,8 @@ class CalendarHealth(BaseModel):
     last_read_at: datetime | None
     # Why the last read failed, None when it worked
     problem: Problem | None
+    # Its name may be someone else's words: the calendar isn't yours
+    untrusted: bool
 
 
 class CalendarPeriod(BaseModel):
@@ -93,19 +97,20 @@ async def read_period(session: AsyncSession, period: Period) -> CalendarPeriod:
         CalendarEventRow.made_by_jess, TravelBlock.google_event_id == CalendarEventRow.external_id
     )
     query = (
-        select(CalendarEventRow, Connection.provider, Connection.name)
+        select(CalendarEventRow, Connection.provider, Connection.name, event_is_outside())
         .join(CalendarRow, CalendarRow.id == CalendarEventRow.calendar_id)
         .join(Connection, Connection.id == CalendarRow.connection_id)
         .where(touches(period, zone), ~of_block, ~of_travel)
         .execution_options(populate_existing=True)
     )
     events = []
-    for row, provider, address in (await session.execute(query)).all():
+    for row, provider, address, untrusted in (await session.execute(query)).all():
         starts_at, ends_at = times_of(row, zone)
         worked_out = {
             "starts_at": starts_at,
             "ends_at": ends_at,
             "link": event_page(Provider(provider), row.link, address) if row.link else None,
+            "untrusted": untrusted,
         }
         shared = {name: getattr(row, name) for name in CalendarEventView.model_fields if name not in worked_out}
         events.append(CalendarEventView(**shared, **worked_out))
@@ -177,6 +182,7 @@ async def read_health(session: AsyncSession) -> list[CalendarHealth]:
             CalendarRow.name,
             CalendarRow.color,
             CalendarRow.main,
+            (CalendarRow.role != Role.OWNER).label("untrusted"),
             CalendarSync.last_read_at,
             func.coalesce(Connection.problem, ConnectionRead.problem, CalendarSync.problem).label("problem"),
         )

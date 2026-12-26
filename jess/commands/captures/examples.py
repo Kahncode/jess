@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.captures.adding import NewText, add_text
 from jess.commands.captures.asking import things_of
+from jess.commands.captures.queueing import HELD_BACK, cant_sort
 from jess.commands.captures.reading import Changes, Reading, ReadingChoice, ReadingWait, Unclear, What
 from jess.commands.captures.sorting import ProposeThings, SortCapture
 from jess.commands.captures.views import Outcome, Source
@@ -80,3 +81,10 @@ async def example_asked(session: AsyncSession) -> UUID:
     reading = Reading(said="Marc", what=What.TASK, title="Marc", questions=(_ASKED,))
     await execute(session, SortCapture(capture_id=capture_id, readings=(reading,)), actor=Actor.JESS)
     return (await things_of(session, capture_id, Outcome.ASKED))[0].id
+
+
+async def example_held(session: AsyncSession, words: str) -> UUID:
+    """Something shared that seems to give orders, so it isn't sorted."""
+    capture_id = await _capture(session, words, Source.SHARED)
+    await cant_sort(session, capture_id, HELD_BACK)
+    return capture_id

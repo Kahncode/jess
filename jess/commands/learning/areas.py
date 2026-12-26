@@ -18,6 +18,7 @@ from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
 from jess.commands.decisions.views import DecisionView
+from jess.commands.injection.origins import label_is_outside
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.items.create import example_item
 from jess.commands.items.labels import LabelName, LabelState, get_label
@@ -40,10 +41,10 @@ async def note_area(session: AsyncSession, item_id: UUID, area: str) -> None:
 
 
 async def areas_named(session: AsyncSession) -> list[str]:
-    """Those noted or declined, for the model to name the same one alike. Not those that are labels in use."""
+    """Those noted or declined, for the model to name the same one alike. Not those that are labels in use, nor a name from outside."""
     in_use = select(func.lower(Label.name)).where(Label.state == LabelState.IN_USE)
     noted = select(ItemArea.name).where(func.lower(ItemArea.name).not_in(in_use))
-    known = select(Label.name).where(Label.state != LabelState.IN_USE)
+    known = select(Label.name).where(Label.state != LabelState.IN_USE, ~label_is_outside())
     return sorted((await session.execute(noted.union(known))).scalars())
 
 

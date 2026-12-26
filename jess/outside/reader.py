@@ -1,0 +1,84 @@
+"""
+The reader (tech §1.3): the run that turns a text from outside into a typed report, with no tools and no way out.
+
+It reads private data and someone else's words, so all it can do is answer. Code acts on its typed fields; its free
+text stays someone else's: whoever keeps it marks it as from outside, with its source.
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from pydantic import BaseModel
+from pydantic_ai.messages import BinaryContent, UserContent
+from pydantic_ai.models import Model
+from sqlalchemy import select
+
+from jess.agents.structured import structured
+from jess.commands.decisions.beside import FoundIn
+from jess.commands.injection.checked import Verdict
+from jess.commands.layer import CommandError
+from jess.commands.runs.leases import HeldRun, RunKind
+from jess.db.time_models import Run
+from jess.outside.gate import Gate
+
+
+class HeldBackError(CommandError):
+    """It seems to give Jess orders: no model but the classifier read it, and a card shows it."""
+
+    code = "held_back"
+
+    def __init__(self) -> None:
+        super().__init__("This text seems to give me orders. I took nothing from it")
+
+
+class UncheckedError(CommandError):
+    code = "unchecked"
+
+    def __init__(self) -> None:
+        super().__init__("I couldn't check this text for orders to me, so I haven't read it")
+
+
+class NotAReaderError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("Only a tainted run of one model call, with no tools, reads a text from outside")
+
+
+@dataclass(frozen=True)
+class Material:
+    """A text, or a picture. Nothing can look for orders in a picture before a model sees it: its words taint alone."""
+
+    found_in: FoundIn
+    # What it is, for the model: "What they shared"
+    label: str
+    content: str | BinaryContent
+
+
+async def read_outside[T: BaseModel](  # noqa: PLR0913 - what a model is asked
+    held: HeldRun,
+    model: Model,
+    instructions: str,
+    material: Material,
+    output: type[T],
+    *,
+    beside: str,
+    problem: Callable[[T], str | None] = lambda _: None,
+) -> T:
+    """`beside`: what the model is told of yours, already marked where it is someone else's."""
+    await _check_reader(held)
+    said: Sequence[UserContent]
+    if isinstance(material.content, str):
+        gate = Gate(held)
+        verdict = (await gate.verdicts({material.found_in: [material.content]}))[material.found_in]
+        if verdict is not Verdict.CLEAR:
+            raise HeldBackError if verdict is Verdict.HELD else UncheckedError
+        said = [beside, f"{material.label}:\n{gate.say(material.content, verdict)}"]
+    else:
+        said = [beside, f"{material.label}:", material.content]
+    return await structured(model, instructions, said, output, problem)
+
+
+async def _check_reader(held: HeldRun) -> None:
+    async with held.record.transaction() as session:
+        tainted = (await session.execute(select(Run.tainted).where(Run.id == held.id))).scalar_one()
+    if held.kind is not RunKind.MODEL or held.grants or not tainted:
+        raise NotAReaderError

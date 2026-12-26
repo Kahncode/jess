@@ -32,6 +32,9 @@ class Failure:
 
 
 _STOPPED = Failure("stopped", "You stopped me before I sorted this", again=False)
+# A card shows it, and your answer says what becomes of it (`jess.commands.captures.held`)
+HELD_BACK = Failure("held_back", "This text seems to give me orders. I took nothing from it", again=False)
+UNCHECKED = Failure("unchecked", "I couldn't check this text for orders to me, so I haven't read it")
 
 
 async def queue_sorting(session: AsyncSession, capture_id: UUID) -> None:
