@@ -6,6 +6,7 @@ or `asked_again` (its target changed since your yes, or the yes got too old).
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any, Literal, Self
 from uuid import UUID
@@ -54,7 +55,9 @@ def _values(wanted: Wanted) -> dict[str, Any]:
     }
 
 
-async def begin(session: AsyncSession, wanted: Wanted, *, rule_id: UUID | None, level: Level | None) -> UUID:
+async def begin(
+    session: AsyncSession, wanted: Wanted, *, rule_id: UUID | None, level: Level | None, reasons: Sequence[str]
+) -> UUID:
     """The line of an effect its run makes at once: by your rule, or because it answers your message."""
     effect_id, asker = uuid.uuid7(), wanted.asker
     # The same again in one run is one effect
@@ -69,6 +72,7 @@ async def begin(session: AsyncSession, wanted: Wanted, *, rule_id: UUID | None, 
             message_id=asker.message_id if rule_id is None else None,
             rule_id=rule_id,
             level=(level or Level.TELL).value,
+            reasons=list(reasons),
             fence_token=asker.fence_token,
             not_before=func.now(),
             started_at=func.now(),
@@ -78,7 +82,9 @@ async def begin(session: AsyncSession, wanted: Wanted, *, rule_id: UUID | None, 
     return effect_id
 
 
-async def wait(session: AsyncSession, wanted: Wanted, *, grant: ApprovalGrant, hold: timedelta) -> UUID:
+async def wait(
+    session: AsyncSession, wanted: Wanted, *, grant: ApprovalGrant, hold: timedelta, reasons: Sequence[str]
+) -> UUID:
     """The line of an effect you said yes to, until it is made."""
     effect_id = uuid.uuid7()
     await session.execute(
@@ -91,6 +97,7 @@ async def wait(session: AsyncSession, wanted: Wanted, *, grant: ApprovalGrant, h
             decision_id=grant.decision_id,
             grant_id=grant.id,
             level=Level.TELL.value,
+            reasons=list(reasons),
             not_before=func.now() + hold,
             **_values(wanted),
         )

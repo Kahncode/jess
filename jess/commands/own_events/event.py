@@ -22,10 +22,11 @@ from jess.commands.effects.actions import (
     Effect,
     EffectFailedError,
     TargetState,
+    YourEvent,
 )
 from jess.commands.own_events.finding import Part
 from jess.commands.own_events.making import Written, read_yours, record, write_once
-from jess.commands.own_events.saying import guest_facts, named, state_of
+from jess.commands.own_events.saying import guest_facts, named, span, state_of
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
 from jess.db.models import Connection as ConnectionRow
@@ -68,6 +69,17 @@ class OwnEvent(Effect):
     def _done(self) -> str:
         """For Activity: "Moved "Dentist" to Thu 24/12, 16:00"."""
 
+    def for_checker(self, target: TargetState | None) -> list[Fact]:  # noqa: ARG002
+        change, found = self.change(), list[Fact]()
+        if change.deletes:
+            found.append(Fact(label="Deleted", value="The whole event"))
+        if change.starts is not None and change.ends is not None:
+            found.append(Fact(label="New time", value=span(change.starts, change.ends, self._zone)))
+        for label, new in (("title", change.title), ("place", change.place), ("description", change.description)):
+            if new is not None:
+                found.append(Fact(label=f"New {label}", value="Written by the assistant" if new else "None"))
+        return found
+
     def _text(self) -> str | None:
         """The words a run wrote that its guests get."""
         change = self.change()
@@ -78,6 +90,8 @@ class ExistingEvent(OwnEvent):
     event_id: str
     # Of a repeating one
     part: Part | None = None
+    # Its title is your own words, no run's and no one else's
+    named_by_you: bool = False
 
     async def page(self, session: AsyncSession) -> str | None:
         """From the calendar's copy, which may not have the event any more."""
@@ -120,6 +134,11 @@ class ExistingEvent(OwnEvent):
             target=event_target(self.calendar.ref.name, self.event_id),
             recipients=guests,
             text=self._text() if guests else None,
+            changes=YourEvent(
+                calendar_id=self.calendar.external_id,
+                event_id=self.event_id,
+                title=self.name if self.named_by_you else None,
+            ),
             reaches_others=bool(guests),
             undoable=not guests,
             event=self.change(),
@@ -132,6 +151,15 @@ class ExistingEvent(OwnEvent):
             found.append(Fact(label="Repeats", value=_PARTS[self.part]))
         guests = target.recipients if target else ()
         return [*found, *guest_facts(guests, _MOST_FACTS - len(found) - 1)]
+
+    def for_checker(self, target: TargetState | None) -> list[Fact]:
+        event = named(self.name) if self.named_by_you else "Its title may be someone else's words"
+        found = [Fact(label="Event", value=event)]
+        if target is not None and "When" in target.facts:
+            found.append(Fact(label="When it is now", value=target.facts["When"]))
+        if self.part is not None:
+            found.append(Fact(label="Repeats", value=_PARTS[self.part]))
+        return [*found, *super().for_checker(target)]
 
     @abstractmethod
     def _news(self, said: dict[str, str]) -> list[Fact]:

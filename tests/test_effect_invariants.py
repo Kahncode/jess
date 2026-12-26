@@ -11,8 +11,11 @@ from jess.commands.decisions.answering import AnswerDecision
 from jess.commands.decisions.raising import GuardedKindError, approval
 from jess.commands.decisions.templates import ApproveAnswer
 from jess.commands.decisions.views import database_now
+from jess.commands.effects.actions import TargetState
 from jess.commands.effects.approving import KIND, ApproveEffect, DeclineEffect, asked_of
+from jess.commands.effects.checker import Opinion
 from jess.commands.effects.journal import StartEffect
+from jess.commands.effects.requesting import RequestEffect
 from jess.commands.effects.trust import SetTrustRule
 from jess.commands.layer import Command, NotForRunsError
 from jess.db.database import Database
@@ -21,7 +24,7 @@ from jess.jobs import Work
 from jess.tools.registry import RUN_COMMANDS
 from shared.effect_contract import Level, TrustRules
 from tests.agent_run import expire
-from tests.effect_desk import DeleteThing, EffectDesk, effect_desk
+from tests.effect_desk import COMMAND, DeleteThing, EffectDesk, effect_desk
 
 MARTA, ANNA = "marta@example.com", "anna@example.com"
 
@@ -70,3 +73,41 @@ async def test_no_run_answers_for_you(desk: EffectDesk) -> None:
                 await execute(session, past, actor=Actor.JESS)
         with pytest.raises(NotForRunsError):
             await held.client.keep_rules(TrustRules(user=held.id, rules=[]))
+
+
+@pytest.mark.parametrize(("allowed", "tainted"), [(None, False), (Level.ASK, False), (Level.TELL, True)])
+async def test_no_answer_of_the_safety_checker_turns_a_card_into_an_act(
+    desk: EffectDesk,
+    allowed: Level | None,
+    tainted: bool,  # noqa: FBT001
+) -> None:
+    """Even one that says yes to the very question, given without being asked."""
+    effect = desk.move(guests=(MARTA,))
+    target = TargetState(version="1", facts={"When": "Monday"})
+    async with desk.run("chat", tainted=tainted) as held:
+        # Allowed by name, it would be asked of the checker: this is its question
+        await desk.allow(MARTA)
+        async with held.work(COMMAND).transaction() as session:
+            would = (await execute(session, RequestEffect.of(effect, target), actor=Actor.JESS)).value
+        assert would.question is not None
+        assert (would.effect_id, would.card) == (None, None)
+        await desk.write("DELETE FROM trust_rules")
+        if allowed is not None:
+            await desk.allow(level=allowed)
+        yes = Opinion(about=would.question.digest, doubt=None)
+        async with held.work(COMMAND).transaction() as session:
+            asked = (await execute(session, RequestEffect.of(effect, target, yes), actor=Actor.JESS)).value
+
+    assert asked.card is not None
+    assert (asked.effect_id, await desk.effects(), desk.things.moves) == (None, [], [])
+
+
+async def test_a_yes_to_another_question_is_a_doubt(desk: EffectDesk) -> None:
+    await desk.allow(MARTA)
+    yes = Opinion(about="0" * 64, doubt=None)
+    async with desk.run("chat") as held, held.work(COMMAND).transaction() as session:
+        request = RequestEffect.of(desk.move(guests=(MARTA,)), TargetState(version="1", facts={"When": "Monday"}), yes)
+        asked = (await execute(session, request, actor=Actor.JESS)).value
+
+    assert asked.card is not None
+    assert await desk.effects() == []

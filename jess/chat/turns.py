@@ -90,7 +90,7 @@ class Turns:
             if chat.tainted:
                 # A question asked after someone else's words may hold them
                 title = marked(title, new_mark())
-            await add_message(session, chat.id, f"{title} {answer.content['answer']}")
+            await add_message(session, chat.id, f"{title} {answer.content['answer']}", answer.own_words)
             run_id = at_work or await open_turn(session, chat)
             await use_answer(session, decision_id, run_id or about.run_id)
             await touch(session, chat.id)

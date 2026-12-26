@@ -18,12 +18,10 @@ from jess.commands.effects import deciding
 from jess.commands.effects.doing import make_approved
 from jess.commands.effects.journal import StartEffect
 from jess.commands.effects.requesting import DeclinedError
-from jess.commands.effects.trust import SetTrustRule
 from jess.commands.effects.uncertain import settle
 from jess.commands.undo import ChangedSinceError
 from jess.db.database import Database
 from jess.jobs import Work
-from shared.effect_contract import Level
 from tests.effect_desk import EffectDesk, PayThing, RenameThing, Things, effect_desk
 
 MARTA, ANNA = "marta@example.com", "anna@example.com"
@@ -33,14 +31,6 @@ WORDS = "no answer"
 @pytest.fixture
 async def desk(database: Database, user_id: UUID, tmp_path: Path) -> EffectDesk:
     return await effect_desk(Work(database, user_id), tmp_path)
-
-
-async def allow(desk: EffectDesk, recipient: str | None = None, level: Level = Level.TELL) -> None:
-    rule = SetTrustRule(
-        connection="jess", action="tests.move", space_id=desk.space_id, recipient=recipient, level=level
-    )
-    async with desk.work.transaction() as session:
-        await execute(session, rule, actor=Actor.YOU)
 
 
 async def test_what_you_ask_for_in_a_chat_and_can_undo_is_done_at_once_and_only_once(desk: EffectDesk) -> None:
@@ -279,7 +269,7 @@ async def test_no_tick_for_money_nor_beside_a_warning(desk: EffectDesk, monkeypa
 
     money = await desk.asked(desk.move(PayThing))
     monkeypatch.setattr(deciding, "CHECKS", [wary])
-    await allow(desk)
+    await desk.allow()
     warned = await desk.asked(desk.move())  # asked though a rule allows it
 
     for card in (money, warned):
@@ -290,9 +280,9 @@ async def test_no_tick_for_money_nor_beside_a_warning(desk: EffectDesk, monkeypa
 
 
 async def test_a_tainted_run_reaches_only_those_a_rule_names_without_a_card(desk: EffectDesk) -> None:
-    await allow(desk)
+    await desk.allow()
     async with desk.run("chat", tainted=True) as held:
         assert (await desk.want(held, desk.move(guests=(MARTA,)))).state == "asked"
         assert (await desk.want(held, desk.move(thing="lunch"))).state == "done"
-        await allow(desk, MARTA)
+        await desk.allow(MARTA)
         assert (await desk.want(held, desk.move(guests=(MARTA,)))).state == "done"

@@ -53,6 +53,8 @@ class Answer:
     used: bool
     # As the model reads it
     content: dict[str, Any]
+    # What you typed. Empty for a choice: a run wrote what it says
+    own_words: str
 
 
 def words(payload: object, answer: object) -> str | None:
@@ -69,8 +71,10 @@ def answered(card: Decision) -> Answer | None:
     if card.kind not in _NAMES or card.state != DecisionState.ANSWERED:
         return None
     about = Asked.model_validate(card.about)
-    said = words(PAYLOAD.validate_python(card.payload), ANSWER.validate_python(card.answer))
-    return Answer(about.run_id, about.used_by is not None, {"answer": said})
+    answer = ANSWER.validate_python(card.answer)
+    said = words(PAYLOAD.validate_python(card.payload), answer)
+    own_words = answer.value if isinstance(answer, FillInAnswer) else ""
+    return Answer(about.run_id, about.used_by is not None, {"answer": said}, own_words)
 
 
 class _Question(DecisionKind):

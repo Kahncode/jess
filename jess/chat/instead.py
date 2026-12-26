@@ -35,6 +35,6 @@ async def instruction_in(session: AsyncSession, card: Decision) -> UUID | None:
     await close_lost(session, chat_id)
     # The card's words may be someone else's, and what you say isn't: they stay marked in it
     shown = marked(title, new_mark()) if asked.tainted or chat.tainted else title
-    await add_message(session, chat_id, f'No to "{shown}". {answer.reason}')
+    await add_message(session, chat_id, f'No to "{shown}". {answer.reason}', answer.reason)
     await touch(session, chat_id)
     return None if await turn_at_work(session, chat.id) else await open_turn(session, chat)

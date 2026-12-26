@@ -62,10 +62,11 @@ async def linked_items(session: AsyncSession, chat_id: UUID) -> list[UUID]:
     return list((await session.execute(query)).scalars())
 
 
-async def add_message(session: AsyncSession, chat_id: UUID, text: str) -> UUID:
+async def add_message(session: AsyncSession, chat_id: UUID, text: str, own_words: str | None = None) -> UUID:
+    """`own_words`: those of yours in it, for a text Jess wrote around your answer to a card. None: all are."""
     message_id = uuid.uuid7()
     values = {"id": message_id, "user_id": await require_user(session), "chat_id": chat_id, "author": "you"}
-    await session.execute(insert(Message).values(**values, text=text))
+    await session.execute(insert(Message).values(**values, text=text, own_words=own_words))
     return message_id
 
 

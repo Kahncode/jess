@@ -166,6 +166,8 @@ class EffectRow(Base):
     grant_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("approval_grants.id"))
     # Whether you are told of it, by the rule that allowed it. One you asked for or approved is told
     level: Mapped[str] = mapped_column(Text)
+    # What the checks said of it, in code's words: the warnings you said yes to, or that the safety checker agreed
+    reasons: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     # The run that wanted it, and its token when it made it itself
     run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     fence_token: Mapped[int | None] = mapped_column(Integer)
