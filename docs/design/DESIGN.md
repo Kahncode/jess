@@ -116,6 +116,7 @@ Everything is pencil: strokes, rubbing out, graphite. No flying icons, no confet
 | Answering | A tick on the answered card, then it folds away |
 | Moving | The old time is struck and an arrow leads to the new one |
 | Dropping | The name is scribbled out, then the gap closes |
+| Skipping | The name is struck and the line stays; Keep rubs it out |
 | Listening | The pencil draws your voice |
 | Day finished | Two lines under "That's everything. Good job." and a burst over it |
 

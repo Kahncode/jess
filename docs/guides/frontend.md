@@ -96,7 +96,7 @@ The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/rou
 | `id` | Stable, never renamed: Jess stores it with what you skipped, and the step's address is `/setup/<id>` |
 | `order` | Its place, in the order of §4b: the comment of `SetupStep` gives each step's |
 | `title` | Its name in Settings, You |
-| `done` | How it knows it is done, read from what it sets up: `doneWhen(query, (data) => …)`, with a `liveQuery`, so every device agrees. When its data is there from the start, as your windows are, the step's button sends `POST /api/onboarding/confirm` and `done` reads that mark from `onboardingQuery` (`progress.ts`) |
+| `done` | How it knows it is done, read from what it sets up: `doneWhen(query, (data) => …)`, with a `liveQuery`, so every device agrees. When no data tells, as your windows are there from the start and a brain dump is a note like any other, the step's button sends `POST /api/onboarding/confirm` and `done` reads that mark from `onboardingQuery` (`progress.ts`) |
 | `skip` | `{}` for Skip for now, `{ label, note }` for other words and a note beside it, `false` when it can't be skipped |
 | `screen` | The step's component |
 | `news` | The question and line of its Inbox card, for someone who finished before the release that adds it; `false` for a step whose card Jess raises itself |
