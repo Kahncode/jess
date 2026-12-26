@@ -37,6 +37,9 @@ test("you set Jess up, then sign in again with your passkey", async ({ page }) =
   await expect(page.getByText("I have no calendar to put a plan in yet")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
 
+  await expect(page.getByRole("heading", { name: "I ask before I act for you" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+
   await expect(page.getByRole("heading", { name: "Keep a copy somewhere safe" })).toBeVisible();
   await page.getByRole("button", { name: "Open Today" }).click();
   await expect(page).toHaveURL("/today");

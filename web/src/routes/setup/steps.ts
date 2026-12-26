@@ -14,6 +14,7 @@ import { ModelsStep } from "@/routes/setup/models-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
 import { onboardingQuery } from "@/routes/setup/progress";
 import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
+import { TrustStep } from "@/routes/setup/trust-step";
 import { WindowsStep } from "@/routes/setup/windows-step";
 import { connectionsQuery, isConnected } from "@/routes/connect/data";
 import { choicesQuery, isPicked } from "@/routes/models/data";
@@ -121,6 +122,19 @@ export const SETUP_STEPS: SetupStep[] = [
     news: {
       title: "Shall I plan the rest of your week?",
       line: "You see it before anything goes in your calendar.",
+    },
+  },
+  {
+    id: "trust",
+    order: 100,
+    title: "Trust",
+    // Nothing to choose here: going on says you read it
+    done: doneWhen(onboardingQuery, (progress) => progress.marks.trust === "confirmed"),
+    skip: {},
+    screen: TrustStep,
+    news: {
+      title: "When do I ask you first?",
+      line: "What I do by myself, and what waits for you.",
     },
   },
   {
