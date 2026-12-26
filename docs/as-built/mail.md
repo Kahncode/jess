@@ -13,9 +13,9 @@ Reading a connected account's mail and writing drafts in it, with only what you 
   | sending | `gmail.send` |
   | labelling and archiving | `gmail.messages.modify` |
 
-- **Turned on later:** the next sign-in asks for what is missing alone, and Google adds it to the rest (`include_granted_scopes`). A sign-in that holds something you turned off since is replaced whole, without it.
+- **Turned on later:** the next sign-in asks for what is missing alone, and Google adds it to the rest (`include_granted_scopes`). Google adds all that was ever granted to the project, not only the last sign-in's, so `secrets` keeps what each connection was ever granted, and asks for all that is on, without adding, as soon as some of it is off. A sign-in that still comes back with more, as after an account was removed and connected again, isn't kept (`more_than_on`), and the next one asks for all that is on.
 - **Asked and granted:** a connection's `missing` lists what is on and wasn't granted. A permission of the mail left out never breaks the connection: the calendars work without it.
-- **Turned off,** mail is no longer read at once, whatever the sign-in still allows. What was found stays; turned on again, the mailbox starts as a new one.
+- **Turned off,** mail is no longer read at once, whatever the sign-in still allows: turning it off waits for a read under way, so nothing is kept after it. What was found stays; turned on again, the mailbox starts as a new one.
 
 ## What the broker lets out
 
@@ -37,6 +37,8 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 - **The change marker** `MAIL_CHANGES` ([`markers.py`](../../jess/commands/mail/markers.py)) is every mailbox's history id, for the routines that will read mail.
 
 ## What is kept
+
+An address header nested too deep to be read names nobody: the email is kept without it, and those beside it are found.
 
 `emails` holds an email's ids, people, subject and date, whether you sent it, and whether its subject may hold someone else's words. Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids and version. No command writes them, so Activity and undo leave them alone.
 
