@@ -83,6 +83,24 @@ it("shows what turns speech into text with the price of an hour, and gives it an
   ]);
 });
 
+it("searches the brain by words alone until you pick a model for it, and again once you leave it out", async () => {
+  const { models } = show();
+  await screen.findByText(/Without it, by the words in them/);
+  fireEvent.click(screen.getByRole("button", { name: "Pick: Brain search" }));
+  const picker = screen.getByRole("group", { name: "Brain search" });
+  expect(within(picker).queryByText("Cedar Large")).not.toBeInTheDocument();
+  fireEvent.click(await within(picker).findByRole("button", { name: /Cedar Find.*\$0.02 per/ }));
+  await screen.findByText("Cedar Find · About $0.02 per million words read");
+
+  fireEvent.click(screen.getByRole("button", { name: "Change: Brain search" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search by words alone" }));
+  await screen.findByText(/Without it, by the words in them/);
+  expect(models.writes).toEqual([
+    ["PUT /api/models/roles/embeddings", { model: "cedar/find" }],
+    ["PUT /api/models/roles/embeddings", { model: null }],
+  ]);
+});
+
 it("sets, refuses and removes the limits of the month, a space and a project", async () => {
   const { models } = show();
   const work = await screen.findByLabelText("Most a month for Work, in dollars");

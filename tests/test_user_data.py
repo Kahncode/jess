@@ -44,7 +44,7 @@ from jess.commands.spaces import CreateSpace, list_spaces
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
-from jess.db.model_models import SpeechModel
+from jess.db.model_models import EmbeddingModel, SpeechModel
 from jess.db.run_models import ToolCall
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
@@ -102,6 +102,8 @@ async def fill(session: AsyncSession) -> None:
     await keep_listed(
         session, SpeechModel, [{"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}]
     )
+    finder = {"model": "example/finder", "name": "Finder", "read_price": Decimal("0.00001")}
+    await keep_listed(session, EmbeddingModel, [finder])
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)

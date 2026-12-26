@@ -3,7 +3,8 @@ The provider's models and their prices (tech §4.3, §4.7), read through the bro
 
 Only a model whose price is known can be picked or called, as each call is paid for before it is sent. One whose
 price depends on what answers, as OpenRouter's own router's does, is left out. So is what doesn't write text: the models that
-transcribe are read with them, and kept apart (`jess.commands.models.speech`).
+transcribe and those that find by meaning are read with them, and kept apart (`jess.commands.models.speech`,
+`embeddings`).
 """
 
 from collections.abc import Sequence
@@ -16,8 +17,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError, NotFoundError
+from jess.commands.models.embeddings import read_embedding_models
 from jess.commands.models.key import NEEDS_KEY, models_key
 from jess.commands.models.listing import PricesUnreadError, keep_listed, read_list
+from jess.commands.models.private import private_offers
 from jess.commands.models.speech import read_speech_models
 from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
@@ -105,9 +108,11 @@ async def read_prices(session: AsyncSession, client: SecretsClient) -> int:
         raise SecretNotFoundError
     user = await require_user(session)
     entries = entries_of(await read_list(client, user, secret_id, "/models"))
-    count = await read_speech_models(session, client, secret_id)
+    offers = await private_offers(client, user, secret_id)
+    count = len(entries) + await read_speech_models(session, client, secret_id, offers)
+    count += await read_embedding_models(session, client, secret_id, offers)
     await save_prices(session, entries)
-    return len(entries) + count
+    return count
 
 
 async def save_prices(session: AsyncSession, entries: Sequence[Listed]) -> None:

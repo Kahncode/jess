@@ -29,10 +29,16 @@ export const SPEECH: Schemas["SpeechModelView"][] = [
   { model: "cedar/scribe", name: "Cedar Scribe", per_hour: 0.4 },
 ];
 
+export const EMBEDDINGS: Schemas["EmbeddingModelView"][] = [
+  { model: "cedar/find", name: "Cedar Find", read_per_million: 0.015 },
+  { model: "cedar/find-large", name: "Cedar Find Large", read_per_million: 0.09 },
+];
+
 const ROLES: Choices["roles"] = [
   { role: "chat", follows: "main", own: null },
   { role: "classifier", follows: "cheap", own: null },
   { role: "speech_to_text", follows: "cheapest_speech", own: null },
+  { role: "embeddings", follows: null, own: null },
 ];
 
 export const NOTHING_PICKED: Choices = {
@@ -136,6 +142,7 @@ export function modelAnswers(fake: FakeModels): Record<string, Answer> {
     ...limitAnswers(fake),
     "GET /api/models": () => Response.json(fake.list),
     "GET /api/models/speech": () => Response.json(SPEECH),
+    "GET /api/models/embeddings": () => Response.json(EMBEDDINGS),
     "GET /api/models/roles": () => Response.json(fake.choices),
     "PATCH /api/models/roles": (_, { body }) => {
       fake.writes.push(["PATCH /api/models/roles", body]);

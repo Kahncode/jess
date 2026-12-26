@@ -1,7 +1,7 @@
 // A model's price and the jobs' names, in words (setup-notices.js, Tools and models).
 
 import type { Formatter } from "@/lib/format";
-import type { JobModel, Model, Slot, SpeechModel } from "./data";
+import type { EmbeddingModel, JobModel, Model, Slot, SpeechModel } from "./data";
 
 // Providers bill by pieces of words, about four for three words
 const WORDS_FOR_ONE = 0.75;
@@ -20,6 +20,11 @@ export function modelWords(format: Formatter, model: Model): string {
   const { name, read_per_million: read, written_per_million: written } = model;
   if (read === 0 && written === 0) return `${name} · free`;
   return `${name} · about ${perWords(format, read)} read, ${perWords(format, written)} written, per million words`;
+}
+
+/** "About $0.02 per million words read": it writes none. */
+export function readWords(format: Formatter, { read_per_million: read }: EmbeddingModel): string {
+  return read === 0 ? "Free" : `About ${perWords(format, read)} per million words read`;
 }
 
 /** "About $0.10 for an hour of talking". */
@@ -41,6 +46,7 @@ export const JOBS: Record<JobModel["role"], string> = {
   classifier: "Sorting",
   summaries: "Summaries",
   speech_to_text: "Speech",
+  embeddings: "Brain search",
 };
 
 /** Whether the job calls Jess's own functions, which not every model can do. */
