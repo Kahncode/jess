@@ -1,0 +1,85 @@
+/*
+ * The Brain, from the mockups' jess.css (.j-panes.brain, .j-tree): the tree of files beside the page open. In the
+ * components layer (index.css); only tokens (web/tests/rules.test.ts).
+ */
+.panes.brain {
+  grid-template-columns: 272px minmax(0, 1fr);
+}
+.brain-search {
+  flex: 1;
+  min-width: 240px;
+  max-width: 640px;
+}
+.screen-top:has(> .brain-search) > .btn {
+  margin-left: auto;
+}
+.brain .pane > [hidden] {
+  display: none;
+}
+.tree summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--ink);
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  list-style: none;
+  cursor: pointer;
+}
+.tree summary::-webkit-details-marker {
+  display: none;
+}
+.tree summary:hover {
+  background: var(--paper-sunken);
+}
+.tree summary .icon {
+  color: var(--ink-muted);
+}
+.tree .list-row {
+  min-height: 32px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.tree details .list-row {
+  padding-left: 34px;
+}
+.brain .page-head {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.brain h1,
+.brain .line,
+.brain .list-row {
+  overflow-wrap: anywhere;
+}
+.brain .beside {
+  gap: 16px;
+}
+.brain .linked {
+  margin: 0 -10px;
+}
+.brain .linked a.list-row {
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  .brain-search {
+    flex: 1 0 100%;
+  }
+  /* The field stays while you search: the rest of the screen is what it finds */
+  .panes.brain[data-open="search"] > .pane-list {
+    display: none;
+  }
+  .tree .list-row {
+    min-height: 40px;
+  }
+  .brain .page {
+    gap: 24px;
+  }
+}

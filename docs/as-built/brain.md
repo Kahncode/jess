@@ -1,6 +1,6 @@
 # Brain
 
-Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migration 0059). Part of the [backend](backend.md); in the API only: there is no screen or tool for runs yet. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
+Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migration 0059). Part of the [backend](backend.md); its screen is [the Brain](frontend.md). There is no tool for runs yet. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
 
 ## A page
 
@@ -69,5 +69,16 @@ A client since October, waiting for a revised quote.
 - **By words**, a page's name counts as its text, case and accents don't, and a rarer word counts more.
 
 Tests: `tests/test_brain_search.py`, on answers in the form GBrain gives, with its notices.
+
+## An answer
+
+`answer.py`, for the Brain's search once you press Enter: `GET /api/brain/answer?q=`. The pages are those `search_brain` finds, the best 8 at most, each cut at 12,000 characters. One typed call of the model for conversations reads them and nothing else, in a run of kind `model` that has no tools. When the search finds no page, no model is called.
+
+- **The answer** is null when none of the pages has it. Otherwise it comes with the files it was read from: code refuses a file or a fact that wasn't given, the call is asked again once, then fails.
+- **How sure it is:** the model names the facts it rests on, and code takes the weakest of them, with its source. The model can only make it less sure.
+- **What others claim** in a page goes through the [gate](outside-words.md) before the model reads it, is marked, and taints the run. When something was held back, or couldn't be checked, `left_out` says so.
+- **Refused:** 409 `over_limit` (it counts as background work), `no_model`, `no_model_key` or `model_gone`; 502 when the model fails. The run's output keeps neither the question nor the answer, and a key in the question is taken out.
+
+Tests: `tests/test_brain_answer.py`.
 
 Tests of the pages: `tests/test_brain_page.py` (the format), `tests/test_brain.py`, `tests/test_brain_files.py` (the files, taken back or refused), and every command's undo in `tests/test_commands.py`.

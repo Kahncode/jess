@@ -88,6 +88,7 @@ export const ACTION_ICONS = {
   sort: "list",
   "choose-file": "file",
   confirm: "check", // Done, Keep, Use, Yes, Confirm, Allow, Save
+  history: "history", // What changed, and when
   "sign-out": "exit", // Sign out
   copy: "copy", // The corner of a code field
   unpin: "tack", // Unpin

@@ -3,6 +3,7 @@
 
 import { activityScreen } from "@/routes/activity/screen";
 import { automationsScreen } from "@/routes/automations/screen";
+import { brainScreen } from "@/routes/brain/screen";
 import { chatsScreen } from "@/routes/chats/screen";
 import { useInboxCount } from "@/routes/inbox/data";
 import { inboxScreen } from "@/routes/inbox/screen";
@@ -29,6 +30,7 @@ export const SCREENS = [
   projectsScreen,
   chatsScreen,
   automationsScreen,
+  brainScreen,
   activityScreen,
 ] as const satisfies readonly Screen[];
 

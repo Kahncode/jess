@@ -87,8 +87,8 @@ export const forYourYes = ({ approvals }: Pick<Chat, "approvals">, refused: Refu
 
 /** What the chat makes, beside it: the name of the panel. null: nothing yet. */
 export function makes(chat: Chat, refused: Refused): string | null {
-  const { changed, items } = chat;
+  const { changed, items, page } = chat;
   if (forYourYes(chat, refused).length) return "For your yes";
   if (changed.length) return "The changes";
-  return items.length ? "About" : null;
+  return items.length || page ? "About" : null;
 }
