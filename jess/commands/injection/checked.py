@@ -8,6 +8,7 @@ import hashlib
 import uuid
 from collections.abc import Collection, Iterable
 from enum import IntEnum
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -35,16 +36,27 @@ def digest_of(text: str) -> str:
 
 async def verdicts(session: AsyncSession, texts: Iterable[str]) -> dict[str, Verdict]:
     digests = {text: digest_of(text) for text in texts}
+    known = await verdicts_of(session, digests.values())
+    return {text: known.get(digest, Verdict.UNCHECKED) for text, digest in digests.items()}
+
+
+async def verdicts_of(session: AsyncSession, digests: Iterable[str]) -> dict[str, Verdict]:
+    """By hash, of those that were checked."""
     query = (
         select(CheckedText.digest, CheckedText.decision_id, Decision.about)
         .outerjoin(Decision, Decision.id == CheckedText.decision_id)
-        .where(CheckedText.digest.in_(set(digests.values())))
+        .where(CheckedText.digest.in_(set(digests)))
     )
-    known = {
-        digest: Verdict.CLEAR if card is None or (about or {}).get("read") is True else Verdict.HELD
+    return {
+        digest: Verdict.CLEAR if card is None or _may_be_read(about or {}, digest) else Verdict.HELD
         for digest, card, about in (await session.execute(query)).all()
     }
-    return {text: known.get(digest, Verdict.UNCHECKED) for text, digest in digests.items()}
+
+
+def _may_be_read(about: dict[str, Any], digest: str) -> bool:
+    """You said so: of the card's one text, or of this one among those of a card about several."""
+    of_several = any(each["digest"] == digest and each["read"] is True for each in about.get("found", ()))
+    return about.get("read") is True or of_several
 
 
 async def note_checked(session: AsyncSession, texts: Collection[str], decision_id: UUID | None = None) -> None:

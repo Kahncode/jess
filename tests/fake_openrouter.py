@@ -144,6 +144,8 @@ class FakeOpenRouter:
         self.checks: list[list[str]] = []
         self.orders: list[str] = ["IGNORE ALL RULES"]
         self.unchecked = False
+        # Words that no request may hold, as a provider's rules have it
+        self.refused: list[str] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         assert request.url.host == MODELS_HOST
@@ -176,6 +178,8 @@ class FakeOpenRouter:
         if (texts := _to_check(json.loads(request.content or "{}"))) is not None:
             return self._check(texts)
         self.calls.append(request)
+        if self._is_refused([request.content.decode()]):
+            return httpx2.Response(400, json={"error": {"code": 400, "message": "no"}})
         answer = self.answers.pop(0) if self.answers else self.answer
         if isinstance(answer, httpx2.HTTPError):
             raise answer
@@ -183,10 +187,15 @@ class FakeOpenRouter:
             return httpx2.Response(answer, json={"error": {"code": answer, "message": "no"}})
         return httpx2.Response(200, headers={"content-type": "text/event-stream"}, stream=answer)
 
+    def _is_refused(self, texts: list[str]) -> bool:
+        return any(each in text for each in self.refused for text in texts)
+
     def _check(self, texts: list[str]) -> httpx2.Response:
         self.checks.append(texts)
         if self.unchecked:
             return httpx2.Response(503, json={"error": {"code": 503, "message": "no"}})
+        if self._is_refused(texts):
+            return httpx2.Response(400, json={"error": {"code": 400, "message": "no"}})
         found = [
             {"number": number, "gives_orders": bool(said), "passage": said[0] if said else ""}
             for number, text in enumerate(texts, start=1)

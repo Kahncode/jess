@@ -107,6 +107,19 @@ def _new_label(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> 
     return httpx2.Response(200, json={"id": box.add_label(name), "name": name, "type": "user"})
 
 
+def _organize(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> httpx2.Response:
+    asked = json.loads(request.content)
+    if not set(asked["addLabelIds"]) <= box.labels.keys():
+        return refused(400, "invalidArgument", "Invalid label")
+    # One that is gone is passed over
+    for message in (box.messages[each] for each in asked["ids"] if each in box.messages):
+        for label in set(asked["addLabelIds"]) - set(message["labelIds"]):
+            box.move(message["id"], add=label)
+        for label in set(asked["removeLabelIds"]) & set(message["labelIds"]):
+            box.move(message["id"], take=label)
+    return httpx2.Response(204)
+
+
 def _draft(request: httpx2.Request, box: Mailbox, ids: tuple[str, ...]) -> httpx2.Response:
     if ids[0] not in box.drafts:
         return refused(404, "notFound", "Requested entity was not found.")
@@ -152,6 +165,7 @@ _ROUTES: tuple[tuple[str, str, set[str], _Answer], ...] = (
     ("GET", "history", {READ}, _history),
     ("GET", "messages", {READ}, _list),
     ("GET", f"messages/{_ID}", {READ}, _message),
+    ("POST", "messages/batchModify", {MODIFY}, _organize),
     ("GET", f"messages/{_ID}/attachments/{_ID}", {READ}, _attachment),
     ("GET", f"threads/{_ID}", {READ}, _thread),
     ("GET", "labels", {READ, LABELS, MODIFY}, _labels),

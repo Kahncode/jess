@@ -30,7 +30,7 @@ from shared.effect_contract import Level
 
 OFFER = "trust.offer"
 ENOUGH_YESES = 5
-_SOURCES = {"pasted": "text you paste", "picture": "your pictures", "shared": "what you share"}
+_SOURCES = {"pasted": "text you paste", "picture": "your pictures", "shared": "what you share", "mail": "your mail"}
 _KINDS = {
     "task": "tasks",
     "project": "projects",

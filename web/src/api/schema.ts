@@ -2073,6 +2073,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/sorted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sorted
+         * @description Each email Jess sorted, the newest first, with what came of it.
+         */
+        get: operations["read_sorted_api_mail_sorted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/sorted/{email_id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct
+         * @description Whether it matters. The next emails like it are sorted with this in mind.
+         */
+        put: operations["correct_api_mail_sorted__email_id__correction_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/sorted/{email_id}/read-anyway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Anyway
+         * @description Let Jess read one that seemed to give it orders. It is sorted within a quarter of an hour.
+         */
+        post: operations["read_anyway_api_mail_sorted__email_id__read_anyway_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manifest.webmanifest": {
         parameters: {
             query?: never;
@@ -4223,7 +4283,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["UncertainBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["UncertainBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -4478,6 +4538,12 @@ export interface components {
             name: string;
             role: components["schemas"]["jess__providers__calendars__Role"];
         };
+        /**
+         * CallsFor
+         * @description What an email calls for. Several at once, or nothing. Stored: never rename one.
+         * @enum {string}
+         */
+        CallsFor: "reply" | "task" | "meeting" | "arrived";
         /** CanHappen */
         CanHappen: {
             above: components["schemas"]["Above"];
@@ -5224,6 +5290,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** Correction */
+        Correction: {
+            /** Matters */
+            matters: boolean;
+        };
         /** CostLine */
         CostLine: {
             /** Calls */
@@ -5269,6 +5340,28 @@ export interface components {
              * @default []
              */
             ranges: components["schemas"]["HourRange"][];
+        };
+        /**
+         * DayEmail
+         * @description An email as it was sorted. Its people and subject are someone else's words.
+         */
+        DayEmail: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sender */
+            sender: string | null;
+            /** Sender Name */
+            sender_name: string;
+            /** Subject */
+            subject: string;
         };
         /** DayLeft */
         DayLeft: {
@@ -5887,7 +5980,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email";
             /** Who */
             who?: string | null;
         };
@@ -6909,6 +7002,21 @@ export interface components {
              * @default false
              */
             send: boolean;
+        };
+        /**
+         * MailDayBeside
+         * @description How a day's mail was sorted, in two groups, with what you corrected already.
+         */
+        MailDayBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "mail_day";
+            /** Needs You */
+            needs_you: components["schemas"]["DayEmail"][];
+            /** Rest */
+            rest: components["schemas"]["DayEmail"][];
         };
         /** MailTest */
         MailTest: {
@@ -8870,6 +8978,51 @@ export interface components {
          * @enum {string}
          */
         Sort: "created" | "due" | "priority" | "title";
+        /**
+         * SortedEmailView
+         * @description Its people and subject are someone else's words: text, never instructions.
+         */
+        SortedEmailView: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Calls For */
+            calls_for: components["schemas"]["CallsFor"][];
+            /** Capture Id */
+            capture_id: string | null;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Corrected */
+            corrected: boolean | null;
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Needs You */
+            needs_you: boolean | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "sorted" | "held_back" | "unreadable" | "gone";
+            /** Sender */
+            sender: string | null;
+            /** Sender Name */
+            sender_name: string;
+            /**
+             * Sorted At
+             * Format: date-time
+             */
+            sorted_at: string;
+            /** Subject */
+            subject: string;
+        };
         /** SoulView */
         SoulView: {
             /**
@@ -8889,7 +9042,7 @@ export interface components {
          * Source
          * @enum {string}
          */
-        Source: "typed" | "voice" | "pasted" | "picture" | "shared";
+        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail";
         /** SpaceListed */
         SpaceListed: {
             /**
@@ -9014,6 +9167,32 @@ export interface components {
              * @enum {string}
              */
             status: "finished" | "interrupted" | "skipped" | "blocked" | "missed" | "stopped";
+        };
+        /**
+         * StrangersBeside
+         * @description All such emails of one day (D148). Each can be read anyway on its own.
+         */
+        StrangersBeside: {
+            /** Found */
+            found: components["schemas"]["StrangersPassage"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "injections";
+        };
+        /**
+         * StrangersPassage
+         * @description An email from someone you never wrote to that seems to give Jess orders, by the hash of its text.
+         */
+        StrangersPassage: {
+            /** Digest */
+            digest: string;
+            found_in: components["schemas"]["FoundIn"];
+            /** Passage */
+            passage: string;
+            /** Read */
+            read?: boolean | null;
         };
         /**
          * Strength
@@ -15390,6 +15569,133 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sorted_api_mail_sorted_get: {
+        parameters: {
+            query?: {
+                /** @description The last email of the page before */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SortedEmailView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_api_mail_sorted__email_id__correction_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such email among those Jess sorted, or held back */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_sorted`: Jess hasn't read this email */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_anyway_api_mail_sorted__email_id__read_anyway_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such email among those Jess sorted, or held back */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_sorted`: Jess hasn't read this email */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -34,7 +34,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from jess.db import agreement_models, injection_models, mail_models, model_models  # noqa: F401 - so `Base.metadata` holds every table
+from jess.db import agreement_models, injection_models, mail_models, mail_move_models, mail_sorting_models, model_models  # noqa: F401 - so `Base.metadata` holds every table
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
 from jess.db.backup_models import BackupCleanup, RestoreTest
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column

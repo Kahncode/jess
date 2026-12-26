@@ -1,5 +1,5 @@
 {
-  "about": "The mailbox's labels: one of Jess's was renamed by you, one has its name, and one isn't there",
+  "about": "The mailbox's labels: one of Jess's was renamed by you, one has its name, one isn't there, and one is yours",
   "request": {
     "method": "GET",
     "url": "https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels%28id%2Cname%29"
@@ -22,6 +22,10 @@
         {
           "id": "Label_9",
           "name": "Jess: Manage"
+        },
+        {
+          "id": "Label_11",
+          "name": "Invoices"
         }
       ]
     }

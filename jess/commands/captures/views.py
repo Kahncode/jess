@@ -23,6 +23,8 @@ class Source(StrEnum):
     PASTED = "pasted"
     PICTURE = "picture"
     SHARED = "shared"
+    # A thread of emails, sorted by the mail's routine: no device adds one
+    MAIL = "mail"
 
 
 # Your own words. All else is outside material, a new source too until it is declared here (tech §1.3)

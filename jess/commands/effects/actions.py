@@ -22,6 +22,7 @@ from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
 from shared.calendar_contract import EventChange
 from shared.effect_contract import ActionName, Address, Claim, Level, Target
+from shared.mail_contract import MailChange
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
 
@@ -95,6 +96,8 @@ class Declared(_Data):
     undoable: bool
     # To an event of yours: each value the request may write, which `secrets` compares with it
     event: EventChange | None = None
+    # To where emails are: the change the request makes, compared in the same way
+    mail: MailChange | None = None
 
     @model_validator(mode="after")
     def _recipients_are_others(self) -> Self:
@@ -245,6 +248,7 @@ def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answe
         version=version,
         digest=EffectRef.of(effect).digest(declared.target, version),
         event=declared.event,
+        mail=declared.mail,
         recipients=tuple(sorted({each.address for each in declared.recipients})),
         reaches_others=declared.reaches_others,
         undoable=declared.undoable,

@@ -42,6 +42,8 @@ Finishing or dropping its item closes the cards; opening or bringing it back rai
 
 A picture, and anything shared or pasted, is read by a tainted run that may use the command `captures.propose` alone: it writes no item, whatever the material says, but for the kinds you allowed yourself. A text is first [checked for orders to Jess](outside-words.md): one that seems to give some is held back with a card, and one that can't be checked waits. A picture goes to the model for `vision`. A new thing of a kind you allowed is added at once ([below](#adding-without-asking)). The others wait in `capture_things`, with one card for them all (`captures.proposals`). Your yes adds them, together or one by one, as items marked as from outside. Its words never go into an item of yours, whose mark can't change: the details of a match, or a note about something of yours, become a note of their own beside it, set aside and marked.
 
+A thread of emails is a capture too, of the source `mail`, which no device can add: [the sorting of new mail](mail-sorting.md#tasks-found) proposes what it finds there on the thread's one card. That card is raised again when what is proposed is no longer the same things, not only when their number changes.
+
 ### Reviewing one
 
 `GET /api/captures/{id}/review` gives each thing in the order it was said, with its outcome (`added`, `matched`, `asked`, `proposed`, `skipped`, `unsorted`, `nothing`), its reading, its item and its questions. `POST …/accept` and `…/skip` take some of what is proposed, or all. `PATCH …/things/{thing_id}` changes how one was read; `same_as: null` adds it as another. Once it has an item that is settled, the change is made to the item, and what only the item's page can do is refused (409 `cant_become`). `POST …/undo` is Undo all: only what the sorting changed, with the times Jess gave the new tasks by itself and the questions you left for later, and 409 `changed_since` when you changed one of them after.
@@ -54,7 +56,7 @@ A picture, and anything shared or pasted, is read by a tainted run that may use 
 
 `answers.py`, `trusting.py` and `captures/outside.py`, table `proposal_answers`, migration 0052 (D134):
 
-- **The count:** each thing proposed is `accepted`, `changed` or `refused`, by space, source (`pasted`, `picture`, `shared`) and kind (`task`, `project`, `waiting`, `someday`, `note`), in the change set of your answer, so undoing it takes it off. A change or a no starts the row again, and a capture counts once however many things it holds.
+- **The count:** each thing proposed is `accepted`, `changed` or `refused`, by space, source (`pasted`, `picture`, `shared`, `mail`) and kind (`task`, `project`, `waiting`, `someday`, `note`), in the change set of your answer, so undoing it takes it off. A change or a no starts the row again, and a capture counts once however many things it holds.
 - **The offer:** after five yeses in a row, the job `trust.offer` raises one card. Your yes writes a [trust rule](effects.md) `tell` of the connection `jess`, such as `add.shared.task`. It is raised once for a kind, source and space, whatever the answer: taken back in Settings, it is allowed again only there. No run can answer a card or write a rule.
 - **What it allows:** only what is new, clear and in no new project. What matches something there, or has a question, is still proposed. It stays marked as from outside.
 

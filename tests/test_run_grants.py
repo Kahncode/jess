@@ -49,6 +49,7 @@ YOURS = (
     "trust_rules",
     "approval_grants",
     "declines",
+    "mail_corrections",
     "proposal_answers",
     # How to work with you, and the soul file
     "agreement_docs",

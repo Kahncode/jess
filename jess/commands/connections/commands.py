@@ -16,6 +16,7 @@ from jess.commands.secrets.accounts import account_label
 from jess.commands.spaces import CreateSpace, SpaceNotFoundError
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.effect_models import TrustRuleRow
+from jess.db.mail_sorting_models import MailCorrection
 from jess.db.models import Space
 from jess.db.user import require_user
 from jess.providers.calendars import AccountCalendars, Calendar, Role
@@ -200,6 +201,7 @@ class RemoveConnection(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         connection = await read_row(session, self.connection_id, lock=True)
         await session.execute(delete(CalendarRow).where(CalendarRow.connection_id == connection.id))
+        await session.execute(delete(MailCorrection).where(MailCorrection.connection_id == connection.id))
         # What you allowed was for this sign-in: connected again, it asks
         name = connection_name(Provider(connection.provider), connection.id)
         await session.execute(delete(TrustRuleRow).where(TrustRuleRow.connection == name))

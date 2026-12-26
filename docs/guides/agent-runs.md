@@ -38,7 +38,7 @@ Whatever someone else may have written is checked for orders to Jess and marked 
   - `PART`: those of what it is part of.
   - `OUTSIDE`: always someone else's, or nobody can tell. When in doubt, this one.
 - **Words that reach a model another way**, as in a prompt that code writes, go through `Gate(held)` (`jess/outside/gate.py`): `titles` for items' titles and labels' names, `answer` for a typed view. Record the items with `record_sources` first, which taints the run when their words are someone else's. No transaction is open meanwhile: the gate may call the classifier.
-- **A new kind of material**, such as a mail or a page, is read by `read_outside` (`jess/outside/reader.py`) in a run of kind `model`, tainted and with no grant. It gives a typed report. Act on its typed fields only; its free text is still someone else's, so keep it marked with its source. `HeldBackError` and `UncheckedError` mean nothing was read: leave the material waiting. A new place gets its name in `FoundIn` (`jess/commands/decisions/beside.py`), for the card.
+- **A new kind of material**, such as a mail or a page, is read by `read_outside` (`jess/outside/reader.py`) in a run of kind `model`, tainted and with no grant. Several short ones go in one call with `read_several`, which gives the verdict on each. It gives a typed report. Act on its typed fields only; its free text is still someone else's, so keep it marked with its source. `HeldBackError` and `UncheckedError` mean nothing was read: leave the material waiting. A new place gets its name in `FoundIn` (`jess/commands/decisions/beside.py`), for the card.
 - **Test** that the words reach a model only inside markers, with `unmarked_in` (`tests/outside_desk.py`).
 
 ## Effects
