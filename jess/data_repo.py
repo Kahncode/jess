@@ -3,7 +3,7 @@ The data repository (tech §1.13): `data/` is one git repository, and this modul
 
 - `create`: the repository and the areas' folders, at the API's first start.
 - `commit`: what changed in one area, tagged with it (`theme: keep the theme`), so each history can be filtered.
-- `committed`, `content` and `history`: what the commits hold, for the brain's pages (`jess.commands.brain`).
+- `committed`, `content`, `contents` and `history`: what the commits hold, for the brain's pages (`jess.commands.brain`).
 - `go_back`: every file as it was at a time, as a new commit: no history is ever lost, and going back can be undone.
 - `write_bundle`: the whole history in one file, for backups (tech §2.8); `restore` brings it back on a new server.
 
@@ -142,6 +142,28 @@ class DataRepo:
         with self._open():
             return self._run("cat-file", "blob", blob)
 
+    def contents(self, blobs: Sequence[str]) -> dict[str, bytes]:
+        """What each file held, by its `blob_id`, without those that no commit here ever had."""
+        if any(not _COMMIT.fullmatch(blob) for blob in blobs):
+            msg = "Not a file's id"
+            raise DataRepoError(msg)
+        if not blobs:
+            return {}
+        with self._open():
+            answer = self._run("cat-file", "--batch", given="".join(f"{blob}\n" for blob in blobs).encode())
+        found: dict[str, bytes] = {}
+        at = 0
+        while at < len(answer):
+            end = answer.index(b"\n", at)
+            # "<id> blob <size>", then the content and a line break; or "<id> missing"
+            blob, *about = answer[at:end].decode().split(" ")
+            at = end + 1
+            if len(about) > 1:
+                size = int(about[1])
+                found[blob] = answer[at : at + size]
+                at += size + 1
+        return found
+
     def history(self, area: Area, path: str, limit: int) -> list[Commit]:
         """The commits that changed one file of the area, newest first."""
         with self._open():
@@ -233,7 +255,7 @@ class DataRepo:
     def _git(self, *args: str) -> str:
         return self._run(*args).decode("utf-8", errors="replace").strip()
 
-    def _run(self, *args: str) -> bytes:
+    def _run(self, *args: str, given: bytes = b"") -> bytes:
         # The repository is always named: git never looks for one in a parent folder, nor in the environment
         command = ["git", "--git-dir=.git", "--work-tree=.", "--literal-pathspecs"]
         for key, value in _CONFIG.items():
@@ -253,7 +275,7 @@ class DataRepo:
             [*command, *args],
             cwd=self.root,
             env=environment,
-            stdin=subprocess.DEVNULL,
+            input=given,
             capture_output=True,
             check=False,
         )

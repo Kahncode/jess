@@ -116,7 +116,13 @@ it("sets a task back to its project's hours", async () => {
 it("shows a place's hours in its time zone with yours beside, and saves them for the place", async () => {
   const weekly = WEEKDAYS.map((day) => ({ day, starts: "09:00:00", ends: "16:00:00" }));
   const dates = [{ on: "2027-01-01", ranges: [] }];
-  const place = { place_id: "pl", item_id: null, mode: null, time_zone: "Asia/Tokyo" };
+  const place = {
+    place_id: "pl",
+    item_id: null,
+    mode: null,
+    person: null,
+    time_zone: "Asia/Tokyo",
+  };
   const { fake, form } = await open({
     found: answer({ theirs: [{ ...place, hours: { weekly, dates } }] }),
     place: { id: "pl", source: "typed", name: null, address: "1 Example Street", untrusted: false },
@@ -146,7 +152,13 @@ it("shows a place's hours in its time zone with yours beside, and saves them for
 
 it("says a task's own hours are its own until they are changed for its place", async () => {
   const weekly = WEEKDAYS.map((day) => ({ day, starts: "09:00:00", ends: "16:00:00" }));
-  const own = { place_id: null, item_id: "t1", mode: null, time_zone: "Europe/Paris" };
+  const own = {
+    place_id: null,
+    item_id: "t1",
+    mode: null,
+    person: null,
+    time_zone: "Europe/Paris",
+  };
   const { form } = await open({
     found: answer({ theirs: [{ ...own, hours: { weekly, dates: [] } }] }),
     place: { id: "pl", source: "typed", name: null, address: "1 Example Street", untrusted: false },
@@ -158,9 +170,27 @@ it("says a task's own hours are its own until they are changed for its place", a
   expect(form.getByText(/^The hours of 1 Example Street: they count/)).toBeInTheDocument();
 });
 
+it.each<[NonNullable<CanHappen["unmet"]>["one"], string]>([
+  [["person"], "Marta and Tom can never be reached at the same time"],
+  [
+    ["windows", "person"],
+    "your hours in Work and when Marta and Tom can be reached never all meet",
+  ],
+])("names the people who can't be reached together once, with %s", async (one, why) => {
+  const hours = { weekly: [], dates: [] };
+  const people = ["Marta", "Tom"].map((name) => ({ id: name, name, time_zone: "UTC", hours }));
+  const unmet = { one, other: "person" as const, people };
+  const { facts } = await open({ found: answer({ ranges: [], usual: [], unmet }) });
+  expect(facts.getByText(`Not possible: ${why}`)).toBeInTheDocument();
+});
+
 it("says which sides don't meet, and gives the focus back to More when it closes", async () => {
   const { facts, form } = await open({
-    found: answer({ ranges: [], usual: [], unmet: { one: ["windows"], other: "item" } }),
+    found: answer({
+      ranges: [],
+      usual: [],
+      unmet: { one: ["windows"], other: "item", people: [] },
+    }),
   });
   const why = "your hours in Work and their opening hours don't meet";
   expect(facts.getByText(`Not possible: ${why}`)).toBeInTheDocument();

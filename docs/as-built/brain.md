@@ -1,6 +1,6 @@
 # Brain
 
-Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migrations 0059 and 0062). Part of the [backend](backend.md); in the API and in [runs](#in-runs): there is no screen yet. `jess/commands/brain/`.
+Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migrations 0059 and 0063). Part of the [backend](backend.md); in the API and in [runs](#in-runs): there is no screen yet. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
 
 ## A page
 
@@ -24,7 +24,7 @@ A client since October, waiting for a revised quote.
 - First quote sent, 2026-10-20
 ```
 
-- **The format** is read and written by one module (`page.py`; a fact's line in `known.py`). A page is its lines: a change touches those it is about, and every other byte stays, line breaks and bytes that aren't UTF-8 included. A page by hand may have any shape.
+- **The format** is read and written by one module (`page.py`; a fact's line in `known.py`). A page is its lines: a change touches those it is about, and every other byte stays, line breaks and bytes that aren't UTF-8 included. A page by hand may have any shape. A person's or a company's also holds its row's id in the frontmatter, `jess_id` ([People](people.md#one-for-each-page)).
 - **A fact** is an entry of the list under `Facts`, with the indented lines after it. It ends with how Jess knows it: `stated` (`you said`), `inferred` (`worked out`, and from what) or `claimed` (`claimed by`, and whose claim). Only the last parentheses count, and what Jess writes is put on one line, so a claim can't be worded to pass for something you said. A line with no such ending was written by hand: you said it.
 - **Links** are `[[Marta]]`, or `[[people/Marta]]` where two pages share a name; of two, the one in the same folder comes first. A link to a page that doesn't exist leads nowhere (`path: null`).
 - **Names:** no hidden name, and none of `\ / : * ? " < > | [ ] # ^`, on 100 characters at most. A file put there by hand under another name, or that isn't `.md`, is committed but is no page.
@@ -35,6 +35,7 @@ A client since October, waiting for a revised quote.
 | --- | --- | --- |
 | `brain.create_page` | `POST /pages` | a page in its kind's folder; `409 page_exists`, whatever the case of the name |
 | `brain.save_page` | `PUT /page` | the whole text, started from `base_version` |
+| `brain.rename_page` | `POST /page/rename` | another name in the same folder, and the links to it follow; a person or company stays [the same one](people.md) |
 | `brain.delete_page` | `DELETE /page?path=` | links to it stay |
 | `brain.link` | `POST /page/links` | a link under `Links`, once |
 | `brain.remember` | `POST /page/facts` | a fact; one that is there already changes only for a stronger word: yours, then worked out, then a claim |
@@ -63,7 +64,7 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 - **After reading someone else's words**, a run adds `claimed` facts at once, with their source. What you typed there is `stated` only as whole sentences of yours, as you wrote them, since a part of one may say the opposite. Correcting, forgetting and any change of the core facts are refused (403 `needs_yes`): the tools raise a card instead (`proposals.fact`), which shows the whole text. Your yes makes it something you said, and is refused when the page changed since (`changed_since_asked`). One that would take the core facts over their cap raises no card: Jess gets the size, as for a write.
 - **A run never writes a page's text:** it starts an empty page and adds facts (403 `facts_only`), so each says how it is known.
 - **A fact is there already** when the page says the same but for its own name, capitals, quotes and the punctuation around words: "Marta prefers email" on Marta's page is "Prefers email". Any other sign counts: "€500" isn't "$500". Only a stronger word changes it.
-- **Where it comes from** is in `fact_sources`, by the hash of its text: the run and, for what you said, the message. Nothing shows it.
+- **Where it comes from** is in `fact_sources`, by the hash of its text: the run and, for what you said, the message. It follows a page that is renamed. Nothing shows it.
 - **Whose words a page holds** (`loaded.py`): one with a claim is someone else's, whole, so it is checked, marked and taints the run ([outside words](outside-words.md)). So is one a tainted run named, and one that links to it. Confirming or deleting its claims clears the first; a name a tainted run gave stays someone else's.
 - **What was read** is in `run_sources` (kind `page`), for each page a search or a read gave, with the projects and people it is about: itself, and the pages it links to.
 - **The core facts** (`core.py`) are in the stable part of a chat's turn, a background agent's, the sorting's and the splitting's prompts, and in their sources. They never hold a claim, and a fact of another kind named "Core facts" is refused. A write over the cap gives Jess the size, and it shortens them with the same tools. When the file can't be read, the run goes on without them.
@@ -76,7 +77,7 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 
 - **One commit per change**, at once, with Activity's summary as its message. The row, the file and the commit are written in the command's transaction, under a lock on the brain that it holds until its end. Should the transaction fail after that, the file goes back, with a commit that says so. One cancelled while the file is written waits for that to end, then takes it back.
 - **Undo** puts the row back, then the file its version names, from git's history, in one commit. A page changed since, by hand included, refuses it (`changed_since`), as any row would.
-- **Outside edits:** before each command, before an undo, and each night just before the [backup](backend.md#local-backups), what differs from the last commit in `brain/` is committed as "outside edit" and recorded as one change of yours, which can be undone. Its new and changed fact lines become something you said. A process that dies between the commit and the end of its transaction leaves a page newer than its row: it is recorded the same way, and nothing is lost.
+- **Outside edits:** before each command, before an undo, and each night just before the [backup](backend.md#local-backups), what differs from the last commit in `brain/` is committed as "outside edit" and recorded as one change of yours, which can be undone. Its new and changed fact lines become something you said. A file you renamed keeps its row when it is surely the same page (`named.py`, `outside.py`). After a [restore](updater.md), the files may be older than the rows: a row whose file is gone goes too, unless a file holds its id. A process that dies between the commit and the end of its transaction leaves a page newer than its row: it is recorded the same way, and nothing is lost.
 - **Never outside `brain/`** (`files.py`): a path is plain names only (`422 page_path`), and a link on the disk is never followed, whether it is the file, a folder on the way or `brain/` itself (`503 brain_unavailable`, as when the files or git fail).
 
 ## Search

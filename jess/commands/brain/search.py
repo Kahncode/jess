@@ -147,7 +147,8 @@ def _held(wanted: Iterable[str], text: str) -> set[str]:
 
 def _best_line(text: str, weights: Mapping[str, float]) -> str:
     """The line that holds the most of the query; for a page found by its name alone, its first that isn't a heading."""
-    lines = [line.strip() for line in Page.of(text).body.splitlines() if any(map(str.isalnum, line))]
+    page = Page.of(text)
+    lines = [line.strip() for line in page.lines[page.body :] if any(map(str.isalnum, line))]
 
     def holds(line: str) -> tuple[float, bool]:
         return sum(weights[word] for word in _held(weights, line)), not line.startswith("#")

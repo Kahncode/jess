@@ -50,6 +50,8 @@ function namedText(format: Formatter, { days, windows }: CanHappen): string {
   return [...on, `in ${windows.windows.map(({ name }) => name).join(", ")}`].join(", ");
 }
 
+const peopleText = (found: CanHappen) => listed(found.unmet?.people.map(({ name }) => name) ?? []);
+
 function sideText(format: Formatter, found: CanHappen, side: Side): string {
   const calls = found.theirs.find(({ mode }) => mode)?.mode;
   switch (side) {
@@ -63,6 +65,8 @@ function sideText(format: Formatter, found: CanHappen, side: Side): string {
       return "the opening hours of the place";
     case "item":
       return "their opening hours";
+    case "person":
+      return `when ${peopleText(found)} can be reached`;
     case "mode":
       return `the opening hours for ${calls ? MODES[calls].toLowerCase() : "this kind of work"}`;
   }
@@ -72,7 +76,13 @@ function sideText(format: Formatter, found: CanHappen, side: Side): string {
 export function unmetText(format: Formatter, found: CanHappen): string | null {
   if (!found.unmet) return null;
   const { one, other } = found.unmet;
-  const sides = [...one, other].map((side) => sideText(format, found, side));
+  // Its people are one side in words, however many there are
+  const unmet = [...new Set([...one, other])];
+  if (unmet.join() === "person")
+    return one.length
+      ? `${peopleText(found)} can never be reached at the same time`
+      : `${peopleText(found)} can't be reached in the next four weeks`;
+  const sides = unmet.map((side) => sideText(format, found, side));
   if (!one.length) return `there is no time in ${listed(sides)} in the next four weeks`;
   return `${listed(sides)} ${one.length > 1 ? "never all meet" : "don't meet"}`;
 }

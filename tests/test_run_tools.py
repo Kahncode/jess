@@ -9,9 +9,12 @@ from typing import Any
 
 import pytest
 
+from jess.commands.brain.pages import CreatePage
+from jess.commands.brain.paths import PageKind
 from jess.commands.items.body import SaveBody
 from jess.commands.items.create import CreateItem
 from jess.commands.items.lifecycle import Drop
+from jess.commands.people.hours import ClaimPersonHours
 from jess.commands.runs.leases import HeldRun, finish
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.database import Database
@@ -182,3 +185,37 @@ async def test_a_task_told_twice_in_a_chat_is_one_and_only_one_said_for_this_wee
         await finish(held, Outcome(result=RunResult.SILENT, output="Added"))
 
     assert [str(each.item_id) for each in await desk.desk.rows(WeekObjective)] == [other["id"]]
+
+
+async def test_a_chat_links_only_who_a_name_surely_is_and_asks_before_it_sets_their_hours(desk: PlanningDesk) -> None:
+    for name in ("Marta Silva", "Alex Smith", "Alex Jones"):
+        await desk.run(CreatePage(kind=PageKind.PERSON, name=name))
+    task = str(await desk.task("Call them"))
+    weekly = [{"day": 0, "starts": "09:00", "ends": "12:00"}]
+    opening = {"time_zone": "America/New_York", "hours": {"weekly": weekly}}
+    async with agent_run(desk.work, desk.client) as held:
+        (marta,) = (await use(desk, held, "people_find", name="marta"))["people"]
+        claim = {"person_id": marta["id"], "opening": opening, "claimed_by": "an email from Mallory"}
+        await desk.run(ClaimPersonHours.model_validate(claim))
+        seen = await use(desk, held, "people_find", name="Marta")
+        assert (seen["people"][0]["hours"], seen["people"][0]["hours_to_confirm"]) == (None, True)
+        assert "Mallory" not in str(seen)
+
+        unsure = await use(desk, held, "items_set_people", item_id=task, people=["Marta", "Alex"], reach_people=True)
+        assert (unsure["people"], len(unsure["not_linked"][0]["may_be"])) == ([], 2)
+        sure = await use(desk, held, "items_set_people", item_id=task, people=["Marta"], reach_people=True)
+        assert ([each["name"] for each in sure["people"]], sure["reach_people"]) == (["Marta Silva"], True)
+
+        await use(desk, held, "people_propose_hours", person_id=marta["id"], opening=opening)
+        await finish(held, Outcome(result=RunResult.SILENT, output="Asked"))
+
+    async def hours() -> Any:  # noqa: ANN401
+        return (await desk.api.api.get(f"/api/people/{marta['id']}")).json()["hours"]
+
+    assert await hours() is None
+    inbox = (await desk.api.api.get("/api/decisions")).json()
+    (card,) = [each for group in ("today", "this_week", "no_rush") for each in inbox[group]]
+    body = {"version": card["version"], "answer": {"template": "approve", "approved": True}}
+    answered = await desk.api.write(f"/api/decisions/{card['id']}/answer", body)
+    assert answered.status_code == 200, answered.text
+    assert (await hours())["time_zone"] == "America/New_York"

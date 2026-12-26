@@ -24,7 +24,10 @@ from jess.commands.learning.lengths import nearest_project, usual_lengths
 from jess.commands.learning.splitting import SplitItem, SplitView, SplitWanted
 from jess.commands.objectives.commands import AddObjective
 from jess.commands.objectives.weeks import in_formats
+from jess.commands.people.items import SetItemPeople
+from jess.commands.people.naming import everyone, linked
 from jess.db.time_models import Run
+from jess.tools.people import AddedThing, PersonName
 from jess.tools.registry import Call, Result, command_tool, tool
 
 _MOST_CLOSE = 10
@@ -94,6 +97,8 @@ class NewThing(NewItem):
     for_this_week: bool = False
     # The area of life it is in, in one or two words, only when none of the labels fits
     area: LabelName | None = None
+    # Who it is with or for, by their names as the user said them. One that several people have is linked to nobody
+    people: Annotated[tuple[PersonName, ...], Field(max_length=20)] = ()
 
 
 class MaybeThere(BaseModel):
@@ -109,8 +114,8 @@ class MaybeThere(BaseModel):
     " nothing is added and you get them: change the one it is, or call again with the others in not_same_as."
     " Without estimate_min, it takes the usual length of its mode and project, once there is one.",
     NewThing,
-    answers=(ItemView, MaybeThere),
-    commands=(CreateItem, AddObjective, NoteArea),
+    answers=(AddedThing, MaybeThere),
+    commands=(CreateItem, AddObjective, NoteArea, SetItemPeople),
 )
 async def create(call: Call, new: NewThing) -> Result:
     async with call.transaction() as session:
@@ -118,11 +123,12 @@ async def create(call: Call, new: NewThing) -> Result:
         close = maybe_same(new.title, await open_items(session, without=new.not_same_as))
         now = call.clock().astimezone(await zone_or_utc(session)).date()
         week = await in_formats(session, now - timedelta(days=3))
+        people, not_linked = linked(new.people, await everyone(session))
         usual = (await usual_lengths(session)).of(new.mode, await nearest_project(session, new.parent_id))
     if close:
         found = [ItemRef(id=each.id, title=each.title) for each in close[:_MOST_CLOSE]]
         return Result("It may be there already", MaybeThere(maybe_the_same=found))
-    given = new.model_dump(include=new.model_fields_set - {"not_same_as", "for_this_week", "area"})
+    given = new.model_dump(include=new.model_fields_set - {"not_same_as", "for_this_week", "area", "people"})
     given |= {"tainted": tainted}
     if usual is not None and new.preset is Preset.TASK and "estimate_min" not in new.model_fields_set:
         given["estimate_min"] = usual
@@ -132,7 +138,11 @@ async def create(call: Call, new: NewThing) -> Result:
     done = await call.execute(command)
     if new.area is not None and not tainted:
         await call.execute(NoteArea(item_id=done.value.id, name=new.area))
-    return Result(done.summary or "", done.value)
+    added = AddedThing(**dict(done.value), people=[], not_linked=not_linked)
+    if people:
+        named = await call.execute(SetItemPeople(item_id=done.value.id, person_ids=tuple(people)))
+        added = added.model_copy(update={"people": named.value.people})
+    return Result(done.summary or "", added)
 
 
 async def _is_tainted(session: AsyncSession, call: Call) -> bool:

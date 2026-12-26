@@ -2,7 +2,7 @@
 When things may happen (features §7; tech §3.6, §3.10): your windows, the other side's opening hours, and your rules.
 
 - `windows`: named parts of your week, each in a time-zone mode; `opening_hours`: the other side's, of a place, an
-  item or a mode, always in a time zone of its own. The ranges of both are in `time_ranges`.
+  item, a mode or a person, always in a time zone of its own. The ranges of both are in `time_ranges`.
 - `rules`: every scheduling rule, one row each, with typed parameters, a strength and what it applies to. The windows
   and days something may happen in are a rule too, of the kind `hours`, with its windows in `rule_windows`.
 - `travel_rules`: how you get around (tech §3.7), one row, written by its first change.
@@ -36,9 +36,10 @@ WINDOW_CHECKS = {
     "time_zone": "(zone_mode = 'fixed') = (time_zone IS NOT NULL) AND length(time_zone) BETWEEN 1 AND 64",
 }
 OPENING_CHECKS = {
-    "of": "num_nonnulls(place_id, item_id, mode) = 1",
+    "of": "num_nonnulls(place_id, item_id, mode, person_id) = 1",
     "mode": f"mode IN {_MODES}",
     "time_zone": "length(time_zone) BETWEEN 1 AND 64",
+    "claimed_by": "claimed_by IS NULL OR (person_id IS NOT NULL AND length(claimed_by) BETWEEN 1 AND 300)",
 }
 RANGE_CHECKS = {
     "of": "num_nonnulls(window_id, opening_hours_id) = 1",
@@ -130,7 +131,11 @@ class Window(Base):
 
 
 class OpeningHours(Base):
-    """When a place, or whoever an item or a mode of work needs, can be reached, in their time zone."""
+    """
+    When a place, a person, or whoever an item or a mode of work needs, can be reached, in their time zone.
+
+    A person's may be `claimed_by` a source from outside: beside those that count, and never read as such.
+    """
 
     __tablename__ = "opening_hours"
     __table_args__ = (
@@ -138,6 +143,13 @@ class OpeningHours(Base):
         UniqueConstraint("user_id", "place_id"),
         UniqueConstraint("user_id", "item_id"),
         UniqueConstraint("user_id", "mode"),
+        Index("uq_opening_hours_person_id", "person_id", unique=True, postgresql_where=text("claimed_by IS NULL")),
+        Index(
+            "uq_opening_hours_person_id_claimed",
+            "person_id",
+            unique=True,
+            postgresql_where=text("claimed_by IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -145,6 +157,8 @@ class OpeningHours(Base):
     place_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("places.id"))
     item_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id"))
     mode: Mapped[str | None] = mapped_column(Text)
+    person_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
+    claimed_by: Mapped[str | None] = mapped_column(Text)
     time_zone: Mapped[str] = mapped_column(Text)
     revision: Mapped[int] = _revision_column()
     created_at: Mapped[datetime] = created_at_column()

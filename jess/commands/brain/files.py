@@ -8,6 +8,7 @@ replaced whole, and only while it still is what the caller read.
 
 import os
 import stat
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,8 @@ from jess.data_repo import Area, DataRepo, DataRepoError, blob_id
 
 # Where a page is written before it takes its place: inside git's own folder, so never committed
 _WRITING = "jess.page"
+# Pages by their path: what each was, and what it becomes. None: no such page
+type Changes = Mapping[str, tuple[bytes | None, bytes | None]]
 
 
 class BrainUnavailableError(CommandError):
@@ -90,13 +93,18 @@ class BrainFiles:
         writing.write_bytes(content)
         writing.replace(at)
 
-    def change(self, path: str, content: bytes | None, *, was: bytes | None, summary: str) -> None:
-        """Write the page and commit it, or neither."""
-        self.write(path, content, was=was)
+    def change(self, changes: Changes, summary: str) -> None:
+        """Write the pages in one commit, or none of them."""
+        written: list[str] = []
         try:
-            self.repo.commit(Area.BRAIN, summary, within=(path,))
+            for path, (was, content) in changes.items():
+                self.write(path, content, was=was)
+                written.append(path)
+            self.repo.commit(Area.BRAIN, summary, within=tuple(changes))
         except BaseException:
-            self.write(path, was, was=content)
+            for path in reversed(written):
+                was, content = changes[path]
+                self.write(path, was, was=content)
             raise
 
 

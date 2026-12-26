@@ -24,7 +24,9 @@ from jess.commands.items.labels import LabelName
 from jess.commands.items.waiting import What as WaitedFor
 from jess.commands.items.waiting import Who
 from jess.commands.learning.lengths import UsualLengths
+from jess.commands.people.naming import linked
 from jess.commands.places.commands import Address
+from jess.commands.scheduling.parts import NamedPerson
 
 Ref = Annotated[str, StringConstraints(max_length=10)]
 
@@ -72,6 +74,7 @@ class OptionSaid(_Said):
     for_this_week: bool | None = None
     minutes: Estimate | None = None
     mode: Mode | None = None
+    needs_to_reach: bool | None = None
     waiting: WaitSaid | None = None
     same_as: Ref | None = None
 
@@ -106,6 +109,8 @@ class ThingSaid(_Said):
     mode: Mode | None = None
     place: PlaceSaid | None = None
     windows: Annotated[list[Ref], Field(max_length=10)] = []
+    people: Annotated[list[Name], Field(max_length=20)] = []
+    needs_to_reach: bool = False
     waiting: WaitSaid | None = None
     same_as: Ref | None = None
     sure: Sureness
@@ -134,6 +139,8 @@ class Known:
     windows: dict[str, Named] = field(default_factory=dict)
     # Never told to the model: their names may be someone else's words
     places: dict[str, UUID] = field(default_factory=dict)
+    # Nor these: code finds who a name is, so a shared one is never settled by a guess
+    people: list[NamedPerson] = field(default_factory=list)
     # Areas of life noted before that no label covers
     areas: list[str] = field(default_factory=list)
     usual: UsualLengths = field(default_factory=UsualLengths)
@@ -250,6 +257,8 @@ def resolved(thing: ThingSaid, known: Known) -> Reading:
         address=place.address if place else None,
         place_id=known.places.get(_name(place.name)) if place and place.name else None,
         window_ids=tuple(known.windows[each].id for each in thing.windows) if sure.windows is not Sure.UNCLEAR else (),
+        person_ids=tuple(linked(thing.people, known.people)[0]),
+        reach_people=thing.needs_to_reach,
         wait=ReadingWait(**thing.waiting.model_dump()) if thing.waiting else None,
         same_as=items[thing.same_as].id if thing.same_as and sure.same_as is not Sure.UNCLEAR else None,
         questions=tuple(_unclear(each, known) for each in thing.questions),
@@ -265,12 +274,18 @@ def _unclear(asked: QuestionSaid, known: Known) -> Unclear:
     return Unclear(title=asked.title, options=options)
 
 
+# Of an option: its label, and what a reading has under another name
+_OTHERWISE_NAMED = {"label", "project", "minutes", "needs_to_reach", "waiting", "same_as"}
+
+
 def _choice(option: OptionSaid, known: Known, *, whether_same: bool) -> ReadingChoice:
-    given = option.model_dump(exclude_none=True, exclude={"label", "project", "minutes", "waiting", "same_as"})
+    given = option.model_dump(exclude_none=True, exclude=_OTHERWISE_NAMED)
     if option.project is not None:
         given["project_id"] = known.projects[option.project].id
     if option.minutes is not None:
         given["estimate_min"] = option.minutes
+    if option.needs_to_reach is not None:
+        given["reach_people"] = option.needs_to_reach
     if option.waiting is not None:
         given["wait"] = ReadingWait(**option.waiting.model_dump())
     if whether_same:

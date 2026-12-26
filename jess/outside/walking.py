@@ -25,7 +25,7 @@ def found_in(item_id: UUID | None, title: str | None) -> FoundIn:
 
 
 def rewritten(content: BaseModel, outside: Collection[UUID], *, declared: bool, each: Each) -> dict[str, Any]:
-    """As JSON, with `each` text from outside given by the function. `outside`: the items and labels whose words are."""
+    """As JSON, with `each` text from outside given by the function. `outside`: the items, labels, people and companies whose words are."""
     return _Walk(outside, each, declared=declared).model(content, content.model_dump(mode="json"), None)
 
 
@@ -53,7 +53,7 @@ class _Walk:
         if declared.whose is Whose.ITEM:
             item_id = getattr(value, "item_id", None) or getattr(value, "id", None)
             return found_in(item_id, getattr(value, "title", None)) if item_id in self._outside else None
-        if declared.whose is Whose.LABEL:
+        if declared.whose is Whose.NAME:
             is_outside = getattr(value, "id", None) in self._outside
         else:
             is_outside = declared.whose is Whose.ROW and getattr(value, "untrusted", True)

@@ -4,7 +4,7 @@ import hashlib
 import uuid
 from uuid import UUID
 
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,3 +33,9 @@ async def note_source(session: AsyncSession, path: str, text: str, by: tuple[Run
 async def drop_source(session: AsyncSession, path: str, text: str) -> None:
     gone = delete(FactSource).where(FactSource.path == path, FactSource.digest == digest_of(text))
     await session.execute(gone)
+
+
+async def move_sources(session: AsyncSession, path: str, to: str) -> None:
+    """The facts of a page that is renamed, in the place of those of a page that had the name before it."""
+    await session.execute(delete(FactSource).where(FactSource.path == to))
+    await session.execute(update(FactSource).where(FactSource.path == path).values(path=to))

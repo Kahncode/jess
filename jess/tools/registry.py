@@ -44,6 +44,8 @@ RUN_COMMANDS = frozenset(
         "brain.remember",
         "brain.correct",
         "brain.forget",
+        # Who it is with. When a person can be reached, and what is known of them, is yours to say
+        "items.set_people",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",

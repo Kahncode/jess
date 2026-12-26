@@ -32,6 +32,7 @@ from jess.commands.planning.result import (
     Refusal,
     RemovedBlock,
 )
+from jess.commands.scheduling.parts import NamedPerson, ReachedPerson
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.views import SeriesView
 from jess.commands.settings import SettingsView
@@ -43,8 +44,8 @@ class Whose(StrEnum):
     YOURS = "yours"
     # The item's it names in `id` or `item_id`: outside once anyone else may have written in it
     ITEM = "item"
-    # Its own name, a label's: outside once a tainted run wrote it
-    LABEL = "label"
+    # Its own name, a label's, a person's or a company's: outside once a tainted run wrote it
+    NAME = "name"
     # Its own `untrusted` says so
     ROW = "row"
     # Those of what it is part of
@@ -94,12 +95,15 @@ DECLARED: dict[type[BaseModel], Declared] = {
     UnreadCalendar: Declared(Whose.OUTSIDE),
     LeftEvent: Declared(Whose.OUTSIDE, frozenset({"calendar_id", "event_id", "was"})),
     Refusal: _YOURS,
-    LabelView: Declared(Whose.LABEL),
-    LabelListed: Declared(Whose.LABEL),
+    LabelView: Declared(Whose.NAME),
+    LabelListed: Declared(Whose.NAME),
     SpaceListed: _YOURS,
     DayWindow: _YOURS,
     ScopeView: _ITEM,
     SettingsView: _YOURS,
+    # Their names are those of your pages, which a run may have made
+    NamedPerson: Declared(Whose.NAME),
+    ReachedPerson: Declared(Whose.NAME, frozenset({"time_zone"})),
 }
 
 

@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import text, update
+from sqlalchemy import select, text, update
 
 from jess.chat.remembered import cant_keep
 from jess.commands import Actor, Command, execute
@@ -16,11 +16,12 @@ from jess.commands.brain.in_runs import FactsOnlyError, NeedsYesError, NotSaidEr
 from jess.commands.brain.keeping import NewFact
 from jess.commands.brain.known import Confidence
 from jess.commands.brain.loaded import pages_now
-from jess.commands.brain.pages import CreatePage, LinkPages
+from jess.commands.brain.pages import CreatePage, LinkPages, RenamePage
 from jess.commands.brain.paths import CORE_FACTS, PageKind
 from jess.commands.brain.recorded import CORE_FACTS_CAP
 from jess.commands.runs.leases import HeldRun
 from jess.commands.secrets.client import SecretsClient
+from jess.db.brain_models import FactSource
 from jess.db.database import Database
 from jess.db.time_models import Run
 from jess.jobs import Work
@@ -259,3 +260,32 @@ async def test_a_page_is_someone_elses_words_while_it_holds_a_claim_or_the_name_
     assert await outside() == {CONTOSO: False, "people/Mallory.md": True}
     assert (await call_tool(held, "brain_link", {"page": "Contoso", "to": "Mallory"})).status == "done"
     assert (await outside())[CONTOSO]
+
+
+async def test_the_name_a_tainted_run_gave_a_person_is_marked_and_taints_whoever_finds_them(
+    held: HeldRun, database: Database, user_id: UUID
+) -> None:
+    async with held.record.transaction() as session:
+        await execute(session, CreatePage(kind=PageKind.PERSON, name="Marta"), actor=Actor.YOU)
+    await taint(held)
+    claim = {"kind": "person", "name": "Mallory", "text": "Is a banker", "source": "an invitation"}
+    assert (await call_tool(held, "brain_remember", claim)).status == "done"
+
+    async def tainted_by(name: str) -> bool:
+        async with agent_run(Work(database, user_id), SecretsClient(SecretsSettings())) as other:
+            found = (await call_tool(other, "people_find", {"name": name})).content["people"]
+            assert len(found) == 1
+            assert (found[0]["name"] == name) is (name == "Marta")
+            async with other.record.transaction() as session:
+                return (await session.execute(select(Run.tainted).where(Run.id == other.id))).scalar_one()
+
+    assert not await tainted_by("Marta")
+    assert await tainted_by("Mallory")
+
+
+async def test_where_a_fact_comes_from_follows_its_page_when_you_rename_it(held: HeldRun) -> None:
+    said = {"kind": "person", "name": "Marta", "text": "Prefers email", "said": "Marta prefers email"}
+    assert (await call_tool(held, "brain_remember", said)).status == "done"
+    async with held.record.transaction() as session:
+        await execute(session, RenamePage(path="people/Marta.md", name="Marta Silva"), actor=Actor.YOU)
+        assert list((await session.execute(select(FactSource.path))).scalars()) == ["people/Marta Silva.md"]

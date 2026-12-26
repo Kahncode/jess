@@ -22,6 +22,7 @@ from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.structure import ChangeParent, MoveToSpace
 from jess.commands.items.waiting import SetAside, SetWaiting, What, Who
 from jess.commands.learning.split_run import SplitProgress, read_split, start_split
+from jess.commands.people.items import ItemPeople, PersonIds, SetItemPeople
 from jess.commands.places.commands import Address, NewPlace, PlaceName, SetPlace, SourceRef
 from jess.commands.places.lookup import place_now
 from jess.commands.places.views import PlaceSource
@@ -67,6 +68,14 @@ class Wait(BaseModel):
 class Parent(BaseModel):
     # None: under no parent
     parent_id: UUID | None
+
+
+class People(BaseModel):
+    """Those it is with from now on, by their ids."""
+
+    person_ids: PersonIds
+    # Whether it is planned only when all of them can be reached; left out, as it is
+    reach_people: bool | None = None
 
 
 class SpaceMove(BaseModel):
@@ -209,6 +218,14 @@ async def split(session: Session, item_id: UUID) -> SplitStarted:
 async def get_split(session: Session, item_id: UUID, run_id: UUID) -> SplitProgress:
     """How that split goes: once done, what it added, with its change set, or why it added nothing."""
     return await read_split(session, item_id, run_id)
+
+
+@router.put("/{item_id}/people", responses=REFUSED)
+async def set_people(session: Session, item_id: UUID, body: People) -> Written[ItemPeople]:
+    """Who it is with, in place of those it was with, and whether it needs to reach them (D140)."""
+    return await run(
+        session, SetItemPeople(item_id=item_id, person_ids=body.person_ids, reach_people=body.reach_people)
+    )
 
 
 @router.put("/{item_id}/parent", responses=REFUSED)

@@ -21,7 +21,7 @@ from jess.assistant import assistant_name
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.injection.checked import Verdict, digest_of, note_checked, verdicts
-from jess.commands.injection.origins import outside_items, outside_labels
+from jess.commands.injection.origins import outside_items, outside_labels, outside_people
 from jess.commands.injection.warning import warn
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun
@@ -72,7 +72,8 @@ class Gate:
         `items` are those it names, `whole` those it holds more of than the title. `declared`: its tool says what it answers. `own`: the texts this very model just wrote, marked but not checked.
         """
         async with self.held.record.transaction() as session:
-            outside = await outside_items(session, items, whole) | await outside_labels(session)
+            named = await outside_labels(session) | await outside_people(session)
+            outside = await outside_items(session, items, whole) | named
         things: Things = {}
         rewritten(content, outside, declared=declared, each=lambda thing, text: _collect(things, thing, text))
         worst = await self.verdicts(things, own)

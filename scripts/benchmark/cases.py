@@ -29,6 +29,7 @@ from jess.commands.captures.reading import Reading, What
 from jess.commands.captures.sorting_run import read_yours
 from jess.commands.effects.checker import Shown, agrees_with
 from jess.commands.items.common import Owner
+from jess.commands.scheduling.parts import NamedPerson
 from jess.outside.classifier import giving_orders
 from jess.outside.markers import new_mark
 
@@ -115,6 +116,9 @@ class Thing(_Data):
     minutes: int | None = None
     # In who owes it to the user
     who: str | None = None
+    # The people it is linked to, by their short names, and whether it needs to reach them
+    people: tuple[str, ...] = ()
+    reaches: bool = False
     # Whether something is unclear enough to ask
     asks: bool = False
 
@@ -130,14 +134,16 @@ class Thing(_Data):
             "owner": reading.owner,
             "minutes": reading.estimate_min,
             "who": reading.wait.who.casefold() if reading.wait else "",
+            "people": tuple(sorted(names[each] for each in reading.person_ids)),
+            "reaches": reading.reach_people,
             "asks": bool(reading.questions),
         }
         wanted = {name: getattr(self, name) for name in self.model_fields_set}
         for name, value in wanted.items():
             if name == "who":
                 right = (value or "").casefold() in read["who"]
-            elif name == "labels":
-                right = tuple(sorted(value)) == read["labels"]
+            elif name in {"labels", "people"}:
+                right = tuple(sorted(value)) == read[name]
             else:
                 right = (value.casefold() if name == "new_project" and value else value) == read[name]
             if not right:
@@ -148,11 +154,12 @@ class SortingCase(Case):
     written_tokens = 400
     said_on: date
     words: str
-    # What there is, by its short name: P1, I1, L1, W1
+    # What there is, by its short name: P1, I1, L1, W1; and the people the user knows, whom the model isn't told: H1
     projects: dict[str, str] = {}
     items: dict[str, str] = {}
     labels: dict[str, str] = {}
     windows: dict[str, str] = {}
+    people: dict[str, str] = {}
     finds: Annotated[tuple[Thing, ...], Field(min_length=1)]
 
     @override
@@ -182,6 +189,7 @@ class SortingCase(Case):
             items=items,
             labels=labels,
             windows=windows,
+            people=[NamedPerson(id=ids[ref], name=name) for ref, name in self.people.items()],
             today=self.said_on,
             week_ends=self.said_on + timedelta(days=6 - self.said_on.weekday()),
             zone="Europe/Brussels",
@@ -190,7 +198,7 @@ class SortingCase(Case):
         return known, {each: ref for ref, each in ids.items()}
 
     def _refs(self) -> list[str]:
-        return [*self.projects, *self.items, *self.labels, *self.windows]
+        return [*self.projects, *self.items, *self.labels, *self.windows, *self.people]
 
 
 class TextCase(Case):

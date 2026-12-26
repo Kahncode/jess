@@ -16,8 +16,9 @@ from sqlalchemy.orm import aliased
 
 from jess.commands.items.common import ItemNotFoundError, Mode
 from jess.commands.scheduling.kinds import HoursRule
+from jess.commands.scheduling.parts import NamedPerson
 from jess.commands.scheduling.rules import RuleView, list_rules
-from jess.db.models import Item
+from jess.db.models import Item, ItemPerson, Person
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,8 @@ class Placed:
     place_id: UUID | None
     # From its parent up
     above: tuple[UUID, ...]
+    # Those it needs to reach, all of them together (D140)
+    people: tuple[NamedPerson, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -93,9 +96,26 @@ async def read_placed(session: AsyncSession, item_ids: Collection[UUID]) -> list
     parents: dict[UUID, list[UUID]] = {}
     for item_id, parent_id in await session.execute(query):
         parents.setdefault(item_id, []).append(parent_id)
+    reached: dict[UUID, list[NamedPerson]] = {}
+    with_them = (
+        select(ItemPerson.item_id, Person.id, Person.name)
+        .join(Item, Item.id == ItemPerson.item_id)
+        .join(Person, Person.id == ItemPerson.person_id)
+        .where(Item.id.in_(item_ids), Item.reach_people)
+        .order_by(ItemPerson.id)
+    )
+    for item_id, person_id, name in await session.execute(with_them):
+        reached.setdefault(item_id, []).append(NamedPerson(id=person_id, name=name))
     rows = select(Item.id, Item.space_id, Item.mode, Item.place_id).where(Item.id.in_(item_ids))
     found = [
-        Placed(item_id, space_id, Mode(mode) if mode else None, place_id, tuple(parents.get(item_id, ())))
+        Placed(
+            item_id,
+            space_id,
+            Mode(mode) if mode else None,
+            place_id,
+            tuple(parents.get(item_id, ())),
+            tuple(reached.get(item_id, ())),
+        )
         for item_id, space_id, mode, place_id in (await session.execute(rows))
     ]
     if len(found) != len(set(item_ids)):

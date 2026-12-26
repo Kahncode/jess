@@ -12,7 +12,7 @@ from functools import cached_property
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.brain.known import same_fact, split_fact
+from jess.commands.brain.known import Confidence, same_fact, split_fact
 from jess.commands.brain.page import Page
 from jess.commands.brain.paths import CORE_FACTS, PageKind, kind_of, resolve, same_name
 from jess.commands.brain.read import PageNotFoundError
@@ -96,7 +96,7 @@ class Pages:
         about = [path, *linked]
         return LoadedPage(
             path=path,
-            untrusted=self.page(path).holds_claim or not self.named_outside.isdisjoint(about),
+            untrusted=_holds_claim(self.page(path)) or not self.named_outside.isdisjoint(about),
             projects=[each for each in about if kind_of(each) is PageKind.PROJECT],
             people=[each for each in about if kind_of(each) is PageKind.PERSON],
         )
@@ -110,6 +110,12 @@ class Pages:
             linked_from=[self.named(each) for each in self.content if each != path and path in self._linked(each)],
             cap=CORE_FACTS_CAP if path == CORE_FACTS else None,
         )
+
+
+def _holds_claim(page: Page) -> bool:
+    """Whether a line, wherever it is, says that someone else claims it: their words are in the page."""
+    known = (split_fact(line)[1] for line in page.lines)
+    return any(each is not None and each.confidence is Confidence.CLAIMED for each in known)
 
 
 async def pages_now(session: AsyncSession) -> Pages:

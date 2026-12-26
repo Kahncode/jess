@@ -1,21 +1,45 @@
 """Pages of the brain: created, saved as a whole, linked and deleted (features §16)."""
 
 import uuid
+from collections.abc import Mapping
 from typing import Annotated, Any, Self
 
 from pydantic import AfterValidator, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.files import version_of
+from jess.commands.brain.identity import id_of, with_id
 from jess.commands.brain.in_runs import FactsOnlyError, refuse_unless_yours_to_change, run_at_work
+from jess.commands.brain.named import has_row
 from jess.commands.brain.page import Page
-from jess.commands.brain.paths import CORE_FACTS, PageKind, link_to, name_of, new_path, page_path, resolve, same_name
+from jess.commands.brain.paths import (
+    CORE_FACTS,
+    SUFFIX,
+    BadPathError,
+    PageKind,
+    folder_of,
+    link_to,
+    name_of,
+    new_path,
+    page_path,
+    resolve,
+    same_name,
+)
 from jess.commands.brain.read import PageNotFoundError, PageView, given_back, read_page
-from jess.commands.brain.recorded import brain_files, in_files, is_current, known_by_writing, settle, write_page
+from jess.commands.brain.recorded import (
+    brain_files,
+    in_files,
+    is_current,
+    known_by_writing,
+    rename_page,
+    settle,
+    write_page,
+)
 from jess.commands.items.common import Body
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 
 PagePath = Annotated[str, AfterValidator(page_path)]
+PageTitle = Annotated[str, StringConstraints(strip_whitespace=True)]
 
 
 class PageExistsError(CommandError):
@@ -70,7 +94,7 @@ class CreatePage(BrainCommand[PageView]):
 
     command = "brain.create_page"
     kind: PageKind
-    name: Annotated[str, StringConstraints(strip_whitespace=True)]
+    name: PageTitle
     text: Body = ""
 
     async def apply(self, session: AsyncSession) -> Done[PageView]:
@@ -85,6 +109,8 @@ class CreatePage(BrainCommand[PageView]):
         body = f"{self.text.strip()}\n" if self.text.strip() else ""
         page = Page.of(f"---\ntype: {self.kind}\n---\n{body}")
         page = page.with_new_facts_known(Page.of(""), await known_by_writing(session))
+        if has_row(path):
+            page = with_id(page, uuid.uuid7())
         summary = f'Added the page "{name_of(path)}"'
         await write_page(session, path, None, page, summary)
         return Done(summary, await page_view(session, path))
@@ -122,6 +148,8 @@ class SavePage(BrainCommand[PageView]):
             raise PageChangedError(self.text, current)
         before = current or Page.of("")
         page = given_back(self.text, before).with_new_facts_known(before, await known_by_writing(session))
+        # Who the page is about isn't a matter of its text
+        page = with_id(page, id_of(before))
         summary = f'Changed the page "{name_of(self.path)}"'
         await write_page(session, self.path, content, page, summary)
         return Done(summary, await page_view(session, self.path))
@@ -156,6 +184,47 @@ class LinkPages(BrainCommand[PageView]):
     async def example(cls, session: AsyncSession) -> Self:
         page, other = await example_page(session), await example_page(session)
         return cls(path=page.path, to=other.path)
+
+
+class RenamePage(BrainCommand[PageView]):
+    """Give a page another name, in its folder. Links to it follow, and a person or a company stays the same one."""
+
+    command = "brain.rename_page"
+    path: PagePath
+    name: PageTitle
+
+    async def apply(self, session: AsyncSession) -> Done[PageView]:
+        if self.path == CORE_FACTS:
+            raise BadPathError(self.path)
+        await read_content(session, self.path)
+        pages = await in_files(brain_files(session).pages)
+        to = page_path(f"{folder_of(self.path)}/{self.name}{SUFFIX}".removeprefix("/"))
+        summary = f'Renamed the page "{name_of(self.path)}" to "{self.name}"'
+        if to != self.path:
+            there = next((p for p in pages if p != self.path and same_name(p) == same_name(to)), None)
+            if there is not None:
+                raise PageExistsError(there)
+            linking = _linking(self.path, to, pages)
+            await rename_page(session, self.path, to, linking, summary)
+        return Done(summary, await page_view(session, to))
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        page, other = await example_page(session), await example_page(session)
+        await execute(session, LinkPages(path=other.path, to=page.path), actor=Actor.YOU)
+        return cls(path=page.path, name=f"Renamed {uuid.uuid7()}")
+
+
+def _linking(path: str, to: str, pages: Mapping[str, bytes]) -> dict[str, Page]:
+    """The pages with a link to it, each naming where it is from now on."""
+    after = [to if each == path else each for each in pages]
+    found = {}
+    for source, content in pages.items():
+        page = Page.read(content)
+        if any(resolve(link, source, pages) == path for link in page.links):
+            name = link_to(to, to if source == path else source, after)
+            found[source] = page.with_links_to(name, lambda link, by=source: resolve(link, by, pages) == path)
+    return found
 
 
 class DeletePage(BrainCommand[None]):
