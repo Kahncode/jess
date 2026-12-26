@@ -4,6 +4,7 @@ import json
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 import httpx2
 from sqlalchemy import select
@@ -13,9 +14,11 @@ from jess.commands.calendars.reading import EventsRead
 from jess.commands.calendars.saving import save_events
 from jess.commands.calendars.syncing import period_to_copy
 from jess.commands.connections.commands import SaveCalendars
+from jess.db.chat_models import Chat
 from jess.db.models import CalendarRow
 from jess.jobs import Work
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
+from tests.fake_openrouter import Reply, calls_all
 
 NOW = datetime(2026, 12, 24, tzinfo=UTC)
 WEEK = {"starts_at": NOW.isoformat(), "ends_at": (NOW + timedelta(days=7)).isoformat()}
@@ -45,6 +48,15 @@ async def invite(work: Work, title: str, description: str = "", dates: int = 1) 
         )
         read = EventsRead(ReadEvents(events=events, token="1"), whole=period_to_copy(NOW))  # noqa: S106
         await save_events(session, calendar, read, frozenset(), NOW)
+
+
+def read_week() -> Reply:
+    return calls_all(("calendar_read", WEEK))
+
+
+async def tainted(work: Work, chat_id: str) -> bool:
+    async with work.transaction() as session:
+        return (await session.get_one(Chat, UUID(chat_id))).tainted
 
 
 def _texts(value: Any) -> list[str]:  # noqa: ANN401 - JSON

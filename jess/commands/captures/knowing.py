@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.interpreting import Known, Named
 from jess.commands.captures.matching import OpenItem, open_items, shortlist
+from jess.commands.injection.origins import label_is_outside
 from jess.commands.items.common import Preset
 from jess.commands.items.labels import LabelState
 from jess.commands.learning.areas import areas_named
@@ -37,7 +38,7 @@ class Beside:
 
 async def known_for(session: AsyncSession, capture: Capture, also: Collection[UUID] = ()) -> Beside:
     """
-    Beside your own words, only what is yours: an item whose words came from outside is matched by code alone.
+    Beside your own words, only what is yours: an item whose words came from outside is matched by code alone, and such a label left out.
 
     Reading one would taint the run (tech §1.3), which could then add nothing. `also`: tasks close to what was found.
     """
@@ -48,8 +49,10 @@ async def known_for(session: AsyncSession, capture: Capture, also: Collection[UU
     tasks = [each for each in readable if each.preset != Preset.PROJECT]
     # A picture has no words yet: the newest
     near = list(dict.fromkeys([*(each for each in tasks if each.id in also), *shortlist(capture.text or "", tasks)]))
-    labels = select(Label.id, Label.name).where(Label.state == LabelState.IN_USE).order_by(Label.id)
-    named = [Named(*row) for row in await session.execute(labels.limit(_MOST_LABELS))]
+    labels = select(Label.id, Label.name, label_is_outside()).where(Label.state == LabelState.IN_USE)
+    if not capture.outside:
+        labels = labels.where(~label_is_outside())
+    named = [Named(*row) for row in await session.execute(labels.order_by(Label.id).limit(_MOST_LABELS))]
     zone, settings = await zone_or_utc(session), await read_settings(session)
     today = capture.created_at.astimezone(zone).date()
     known = Known(

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from jess.commands.calendars.views import CalendarEventView, CalendarHealth
 from jess.commands.decisions.beside import FoundIn
+from jess.commands.items.labels import LabelView
 from jess.outside.sources import DECLARED, Whose, words_of
 
 # What holds words from outside, and its words
@@ -22,7 +23,7 @@ def found_in(item_id: UUID | None, title: str | None) -> FoundIn:
 
 
 def rewritten(content: BaseModel, outside: Collection[UUID], *, declared: bool, each: Each) -> dict[str, Any]:
-    """As JSON, with `each` text from outside given by the function. `outside`: the items whose words are."""
+    """As JSON, with `each` text from outside given by the function. `outside`: the items and labels whose words are."""
     return _Walk(outside, each, declared=declared).model(content, content.model_dump(mode="json"), None)
 
 
@@ -50,9 +51,11 @@ class _Walk:
         if declared.whose is Whose.ITEM:
             item_id = getattr(value, "item_id", None) or getattr(value, "id", None)
             return found_in(item_id, getattr(value, "title", None)) if item_id in self._outside else None
-        if declared.whose is Whose.ROW and getattr(value, "untrusted", True):
-            return _row(value)
-        return None
+        if declared.whose is Whose.LABEL:
+            is_outside = getattr(value, "id", None) in self._outside
+        else:
+            is_outside = declared.whose is Whose.ROW and getattr(value, "untrusted", True)
+        return _row(value) if is_outside else None
 
     def _value(self, value: Any, dumped: Any, thing: FoundIn | None, *, has_words: bool) -> Any:  # noqa: ANN401 - JSON
         if isinstance(value, BaseModel):
@@ -88,4 +91,6 @@ def _row(value: BaseModel) -> FoundIn:
         return FoundIn(place="event", id=value.id, name=value.title or None, who=value.author, at=starts_at)
     if isinstance(value, CalendarHealth):
         return FoundIn(place="calendar", id=value.id, name=value.name or None)
+    if isinstance(value, LabelView):
+        return FoundIn(place="label", id=value.id, name=value.name)
     return FoundIn(place="contact", id=getattr(value, "id", None), name=getattr(value, "name", None))

@@ -20,8 +20,8 @@ from jess.ai.failures import ModelCallError
 from jess.assistant import assistant_name
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
-from jess.commands.injection.checked import Verdict, note_checked, verdicts
-from jess.commands.injection.origins import outside_items
+from jess.commands.injection.checked import Verdict, digest_of, note_checked, verdicts
+from jess.commands.injection.origins import outside_items, outside_labels
 from jess.commands.injection.warning import warn
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun
@@ -72,7 +72,7 @@ class Gate:
         `items` are those it names, `whole` those it holds more of than the title. `declared`: its tool says what it answers. `own`: the texts this very model just wrote, marked but not checked.
         """
         async with self.held.record.transaction() as session:
-            outside = await outside_items(session, items, whole)
+            outside = await outside_items(session, items, whole) | await outside_labels(session)
         things: Things = {}
         rewritten(content, outside, declared=declared, each=lambda thing, text: _collect(things, thing, text))
         worst = await self.verdicts(things, own)
@@ -80,10 +80,11 @@ class Gate:
         return Shown(shown, untrusted=bool(things))
 
     async def titles(self, titles: Mapping[UUID, str]) -> dict[UUID, str]:
-        """Items' titles, those of outside marked or held back."""
+        """Items' titles and labels' names, those of outside marked or held back."""
         async with self.held.record.transaction() as session:
-            outside = await outside_items(session, titles)
-        things: Things = {found_in(each, titles[each]): [titles[each]] for each in outside}
+            items, labels = await outside_items(session, titles), await outside_labels(session) & titles.keys()
+        things: Things = {found_in(each, titles[each]): [titles[each]] for each in items}
+        things |= {FoundIn(place="label", id=each, name=titles[each]): [titles[each]] for each in labels}
         worst = await self.verdicts(things)
         by_id = {thing.id: thing for thing in things}
         return {key: self.say(text, worst[by_id[key]]) if key in by_id else text for key, text in titles.items()}
@@ -121,8 +122,8 @@ class Gate:
             name = await assistant_name(session, get_settings().data.root)
         try:
             model = await self.classifier()
-            for some in _some_at_once(new):
-                texts = list(dict.fromkeys(each for many in some.values() for each in many))
+            for some in _some_at_once(_each_once(new)):
+                texts = [each for many in some.values() for each in many]
                 orders = await giving_orders(model, texts, name, self.held.mark)
                 async with self.held.record.transaction() as session:
                     await _note(session, some, orders)
@@ -139,16 +140,25 @@ def _unchecked(texts: Iterable[str], known: Mapping[str, Verdict]) -> list[str]:
     return [each for each in texts if known[each] is Verdict.UNCHECKED]
 
 
+def _each_once(things: Things) -> Things:
+    """Each text with the first thing that has it: the dates of a repeating event share theirs, and its one card."""
+    seen: set[str] = set()
+    firsts: Things = {}
+    for thing, texts in things.items():
+        for each in texts:
+            if (digest := digest_of(each)) not in seen:
+                seen.add(digest)
+                firsts.setdefault(thing, []).append(each)
+    return firsts
+
+
 def _some_at_once(things: Things) -> Iterable[Things]:
     rows = list(things.items())
     return (dict(rows[at : at + _THINGS_AT_ONCE]) for at in range(0, len(rows), _THINGS_AT_ONCE))
 
 
 async def _note(session: AsyncSession, things: Things, orders: Mapping[str, str]) -> None:
-    warned: set[str] = set()
     for thing, texts in things.items():
-        # One card for each event or item, and none for a text that has one: the dates of a repeating event share theirs
-        if giving := [each for each in texts if each in orders and each not in warned]:
+        if giving := [each for each in texts if each in orders]:
             await warn(session, thing, orders[giving[0]], giving)
-            warned.update(giving)
     await note_checked(session, {each for texts in things.values() for each in texts} - orders.keys())

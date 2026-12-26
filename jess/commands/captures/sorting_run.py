@@ -187,7 +187,8 @@ async def _read_outside(
         material = Material(found_in, "The picture they added", shown)
     else:
         material = Material(found_in, "What they shared", capture.text or "")
-    titles = {each.id: each.name for each in (*known.projects.values(), *known.items.values()) if each.outside}
+    told = (*known.projects.values(), *known.items.values(), *known.labels.values())
+    titles = {each.id: each.name for each in told if each.outside}
     beside = known.told(await Gate(held).titles(titles))
     return await read_outside(held, model, instructions, material, Found, beside=beside, problem=wrong)
 

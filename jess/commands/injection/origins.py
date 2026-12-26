@@ -1,8 +1,8 @@
 """
-Which items hold words that may be someone else's (tech §1.3).
+Which items and labels hold words that may be someone else's (tech §1.3).
 
 Those that came from outside (`items.tainted`), and those a tainted run wrote in since: its title, its notes, whom it
-waits on, or its log. Taint only spreads, so rewriting them yourself doesn't clear one.
+waits on, or its log. A label is one whose name a tainted run wrote. Taint only spreads, so rewriting them yourself doesn't clear one.
 """
 
 from collections.abc import Collection
@@ -12,7 +12,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.db.models import Change, Item, ItemEvent, WaitingOn
+from jess.db.models import Change, Item, ItemEvent, Label, WaitingOn
 from jess.db.time_models import Run
 
 
@@ -26,6 +26,11 @@ def _changed(table: str, *columns: str) -> Any:  # noqa: ANN401 - a query of ids
 def title_is_outside() -> ColumnElement[bool]:
     """A condition on `items`."""
     return or_(Item.tainted, Item.id.in_(_changed("items", "title")))
+
+
+def label_is_outside() -> ColumnElement[bool]:
+    """A condition on `labels`."""
+    return Label.id.in_(_changed("labels", "name"))
 
 
 def _whole_is_outside() -> ColumnElement[bool]:
@@ -43,3 +48,8 @@ async def outside_items(session: AsyncSession, titles: Collection[UUID], whole: 
         or_(Item.id.in_(titles) & title_is_outside(), Item.id.in_(whole) & _whole_is_outside())
     )
     return set((await session.execute(query)).scalars())
+
+
+async def outside_labels(session: AsyncSession) -> set[UUID]:
+    """Of all your labels: they are few."""
+    return set((await session.execute(select(Label.id).where(label_is_outside()))).scalars())

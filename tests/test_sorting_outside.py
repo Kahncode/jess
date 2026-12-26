@@ -6,10 +6,18 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from sqlalchemy import update
 
+from jess.commands import Actor, execute
+from jess.commands.items.labels import CreateLabel, list_labels
+from jess.commands.learning.areas import SuggestLabel
 from jess.commands.models.prices import read_prices
 from jess.db.database import Database
+from jess.db.time_models import Run
+from jess.jobs import Work
 from jess.settings import JessSettings
+from jess.tools.executor import call_tool
+from tests.agent_run import agent_run
 from tests.capture_desk import PNG, Capturing, capture_desk
 from tests.conftest import write_headers
 from tests.fake_openrouter import LARGE, SMALL, listed
@@ -89,6 +97,30 @@ async def test_words_from_outside_never_reach_the_sorting_of_your_own(desk: Capt
     assert [row.tainted for row in await desk.run("SELECT tainted FROM runs")] == [False]
     # Code finds it is there all the same
     assert [each["outcome"] for each in (await review(desk, capture_id))["things"]] == ["matched"]
+
+
+async def test_a_label_named_from_outside_is_left_out_of_yours_and_marked_beside_theirs(desk: Capturing) -> None:
+    work = Work(desk.desk.database, desk.desk.user)
+    async with work.transaction() as session:
+        await execute(session, CreateLabel(name="Health"), actor=Actor.YOU)
+        await execute(session, SuggestLabel(name="Garden"), actor=Actor.JESS)
+        suggested = next(each.id for each in await list_labels(session) if each.name == "Garden")
+    async with agent_run(work, desk.desk.secrets) as held:
+        async with work.transaction() as session:
+            await session.execute(update(Run).where(Run.id == held.id).values(tainted=True))
+        await call_tool(held, "labels_create", {"name": "Zanzibar"})
+        await call_tool(held, "labels_rename", {"label_id": str(suggested), "name": "Marrakesh"})
+
+    await add(desk, "Buy paint", found(thing("Buy paint")))
+    yours = asked(desk)
+    assert "Health" in yours
+    assert [each for each in ("Zanzibar", "Marrakesh") if each in yours] == []
+    assert [row.tainted for row in await desk.run("SELECT tainted FROM runs WHERE kind = 'model'")] == [False]
+
+    desk.desk.outside.calls.clear()
+    await add(desk, "Call the bank", found(thing("Call the bank")), source="shared")
+    assert "Zanzibar" in read_by_models(desk.desk.outside.calls)
+    assert "Zanzibar" not in unmarked_in(desk.desk.outside.calls)
 
 
 @pytest.mark.parametrize("what", ["task", "note"])

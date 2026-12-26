@@ -39,10 +39,12 @@ from jess.commands.spaces import SpaceListed
 
 
 class Whose(StrEnum):
-    # Yours, or words code wrote. A label's too: one line that a run may add, but only as a name you see
+    # Yours, or words code wrote
     YOURS = "yours"
     # The item's it names in `id` or `item_id`: outside once anyone else may have written in it
     ITEM = "item"
+    # Its own name, a label's: outside once a tainted run wrote it
+    LABEL = "label"
     # Its own `untrusted` says so
     ROW = "row"
     # Those of what it is part of
@@ -92,8 +94,8 @@ DECLARED: dict[type[BaseModel], Declared] = {
     UnreadCalendar: Declared(Whose.OUTSIDE),
     LeftEvent: Declared(Whose.OUTSIDE, frozenset({"calendar_id", "event_id", "was"})),
     Refusal: _YOURS,
-    LabelView: _YOURS,
-    LabelListed: _YOURS,
+    LabelView: Declared(Whose.LABEL),
+    LabelListed: Declared(Whose.LABEL),
     SpaceListed: _YOURS,
     DayWindow: _YOURS,
     ScopeView: _ITEM,

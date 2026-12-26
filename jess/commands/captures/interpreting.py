@@ -151,7 +151,7 @@ class Known:
             f"Said on {self.today:%A} {self.today.isoformat()}, {self.zone}. This week ends on {self.week_ends}.",
             f"The user's language: {self.language}." if self.language else "",
             _listed("Projects", self.projects, shown),
-            _listed("Labels", self.labels),
+            _listed("Labels", self.labels, shown),
             "Areas noted that no label covers: " + ", ".join(self.areas) if self.areas else "",
             _listed("Times of the week", self.windows),
             _listed("Tasks there are", self.items, shown),

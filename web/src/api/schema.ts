@@ -5147,7 +5147,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "contact" | "tool";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "tool";
             /** Who */
             who?: string | null;
         };

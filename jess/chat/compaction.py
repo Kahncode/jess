@@ -34,6 +34,7 @@ from jess.db.run_models import RunSource
 from jess.db.time_models import Run
 from jess.outside.gate import Gate
 from jess.outside.markers import cut, marked
+from jess.tools.loaded import Loaded, record_sources
 
 # A chat is compacted once what was said takes half the model's context, at three bytes a token, or this many bytes
 _MOST_BYTES, _BYTES_A_TOKEN = 300_000, 3
@@ -91,6 +92,8 @@ async def compact(  # noqa: PLR0913 - what is distilled, and by what
     async with held.work().transaction() as session:
         items = {row.id: row.title for row in (await session.execute(_touched(chat.id))).all()}
         spaces = {space.id: space.name for space in await list_spaces(session)}
+        # Before the model reads their titles: one from outside taints the run, so what it writes too
+        await record_sources(session, held.id, Loaded(items=set(items)))
 
     def problem(answer: Distilled) -> str | None:
         unknown = [each.item_id for each in answer.notes if each.item_id not in items]
