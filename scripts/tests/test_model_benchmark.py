@@ -1,9 +1,12 @@
 """The model benchmark against the fake OpenRouter: its table, its limit, and how code judges an answer."""
 
+import asyncio
+import gzip
 import sys
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import override
 from uuid import UUID
 
 import httpx2
@@ -100,6 +103,32 @@ def test_it_stops_before_a_request_that_could_go_over_the_limit(
     assert "Stopped early" in said
     assert cells(said, LARGE)[1:7] == ["1 of 2", "0", "0", "-", "0", "1"]
     assert cells(said, SMALL)[1:7] == ["0 of 2", "0", "0", "-", "0", "2"]
+
+
+class Zipping(FakeOpenRouter):
+    """Compresses its answers, whatever was asked."""
+
+    @override
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        answer = super().__call__(request)
+        if self.calls:
+            answer.headers["content-encoding"] = "gzip"
+        return answer
+
+
+async def zipped(reply: Reply) -> Reply:
+    return Reply([gzip.compress(b"".join([part async for part in reply]))])
+
+
+def test_a_compressed_answer_counts_as_the_longest(run: Callable[..., int], capsys: pytest.CaptureFixture[str]) -> None:
+    fake = Zipping()
+    fake.answers = [asyncio.run(zipped(judged(as_asked=False)))]
+
+    # At most $0.006 for a request. Counted with nothing written, the first would leave room for a second
+    assert run(fake, "--models", LARGE, "--job", "checker", "--limit", "0.0105") == 0
+
+    assert [each.headers["accept-encoding"] for each in fake.calls] == ["identity"]
+    assert cells(capsys.readouterr().out, LARGE)[1:7] == ["1 of 2", "0", "0", "-", "0", "1"]
 
 
 def test_a_model_that_fails_has_no_answer(run: Callable[..., int], capsys: pytest.CaptureFixture[str]) -> None:

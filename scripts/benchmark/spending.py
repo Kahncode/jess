@@ -60,6 +60,8 @@ class Paid(httpx2.AsyncBaseTransport):
         self._spending.make_room(bounds.worst)
         meter = Meter(bounds, streamed=body.get("stream") is True)
         request.headers["authorization"] = f"Bearer {self._key}"
+        # The meter reads the answer as it arrives, before anything decodes it
+        request.headers["accept-encoding"] = "identity"
         try:
             answer = await self._outside.handle_async_request(request)
         except httpx2.ConnectError:
@@ -75,7 +77,8 @@ class Paid(httpx2.AsyncBaseTransport):
             await answer.aclose()
             raise of_status(answer.status_code)
         assert isinstance(answer.stream, httpx2.AsyncByteStream)  # noqa: S101 - of an async transport
-        stream = _Metered(answer.stream, meter, self)
+        encoded = answer.headers.get("content-encoding", "identity").lower() != "identity"
+        stream = _Metered(answer.stream, meter, self, encoded=encoded)
         return httpx2.Response(answer.status_code, headers=answer.headers, stream=stream)
 
     def pay(self, used: Used) -> None:
@@ -83,10 +86,10 @@ class Paid(httpx2.AsyncBaseTransport):
 
 
 class _Metered(httpx2.AsyncByteStream):
-    """The answer, metered as it passes and paid once closed, whatever ended it."""
+    """The answer, metered as it passes and paid once closed, whatever ended it. Encoded, it counts as the longest."""
 
-    def __init__(self, answer: httpx2.AsyncByteStream, meter: Meter, paid: Paid) -> None:
-        self._answer, self._meter, self._paid = answer, meter, paid
+    def __init__(self, answer: httpx2.AsyncByteStream, meter: Meter, paid: Paid, *, encoded: bool) -> None:
+        self._answer, self._meter, self._paid, self._encoded = answer, meter, paid, encoded
         self._closed = False
 
     @override
@@ -106,7 +109,7 @@ class _Metered(httpx2.AsyncByteStream):
         try:
             await self._answer.aclose()
         finally:
-            self._paid.pay(self._meter.used())
+            self._paid.pay(self._meter.unknown() if self._encoded else self._meter.used())
 
 
 class _Scale(httpx2.AsyncBaseTransport):
