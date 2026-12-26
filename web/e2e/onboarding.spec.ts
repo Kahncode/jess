@@ -17,7 +17,9 @@ test("you set Jess up, then sign in again with your passkey", async ({ page }) =
   await page.getByRole("button", { name: "Family" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await expect(page.getByRole("heading", { name: "Connect your calendars" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Connect your calendars and mail" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Skip for now" }).click();
 
   await expect(page.getByRole("heading", { name: "When do you do what?" })).toBeVisible();
