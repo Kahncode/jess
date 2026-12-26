@@ -19,8 +19,11 @@ import { useWrite } from "@/shell/undo-context";
 
 const NOT_ALLOWED = "Google hasn't allowed it yet. Reconnect, and leave its box ticked";
 
-const COULD_SEND =
-  "Off, so I never send, though Google would let me. Sign in again, and it no longer does";
+const COULD_SEND = {
+  granted: "Off, so I never send, though Google would let me. Sign in again, and it no longer does",
+  // Another permission is what lets it: signing in again takes nothing away
+  counted: "Off, so I never send, though Google counts it in what you allowed",
+};
 
 function useChooseMail(account: Connection, from: string | null) {
   const write = useWrite();
@@ -93,13 +96,14 @@ export function AccountMail({
   const { choice, can_send } = account.mail;
   const lacking = MAIL_PARTS.filter((part) => choice[part] && lacks(account, part));
   const couldSend = choice.on && !choice.send && can_send === "yes";
+  const sendGranted = account.granted.includes("mail_send");
   return (
     <MailSection
       choice={choice}
       about={about}
       notes={{
         ...Object.fromEntries(lacking.map((part) => [part, NOT_ALLOWED])),
-        ...(couldSend && { send: COULD_SEND }),
+        ...(couldSend && { send: COULD_SEND[sendGranted ? "granted" : "counted"] }),
       }}
       onChange={(next, part) => void choose(next, part)}
     >
@@ -109,7 +113,7 @@ export function AccountMail({
         </p>
       )}
       {choice.on && <Why account={account} />}
-      {couldSend && account.granted.includes("mail_send") && (
+      {couldSend && sendGranted && (
         <div>
           <Button action="connect" disabled={signIn.busy} onClick={() => void signIn.reconnect()}>
             Sign in again

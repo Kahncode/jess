@@ -172,6 +172,14 @@ it("says on the account that Google would let it send, until signed in again", a
   });
 });
 
+it("advises no sign-in on the account when another permission is what lets it send", async () => {
+  openSettings("?open=a", { connections: [withMail({}, {}, "yes")] });
+
+  const pane = await screen.findByRole("region", { name: "Google, personal account" });
+  expect(pane).toHaveTextContent("Google counts it in what you allowed");
+  expect(pane).not.toHaveTextContent("Sign in again");
+});
+
 const finished = (marks: Record<string, "met" | "skipped"> = {}) => ({
   spaces: SPACES,
   progress: {

@@ -1,24 +1,24 @@
 """What Jess may do in a mailbox (D141): the sign-in asks for exactly what is on, and the send probe says what it could."""
 
-import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import pytest
-from sqlalchemy import text
+from pydantic import SecretStr
+from sqlalchemy import make_url, select
 
 from jess.commands.mail.opening import hold_mail, open_mail
-from jess.commands.mail.setup import ready_labels, save_mailbox
+from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
 from jess.providers.problems import PermissionMissingError
 from jess.send_probe import probe_mailboxes
 from jess.settings import JessSettings
 from shared.sign_in_contract import Permission
 from tests.conftest import write_headers
-from tests.mail_desk import NOW, MailDesk, mail_desk
+from tests.mail_desk import ACCOUNT, NOW, MailDesk, mail_desk
 
 GOOGLE = "https://www.googleapis.com/auth/"
 
@@ -138,21 +138,32 @@ async def test_the_setup_test_writes_a_draft_and_leaves_none(desk: MailDesk) -> 
 
 
 @pytest.mark.parametrize("looking", [MailDesk.test, MailDesk.sign_in])
-async def test_looking_at_a_mailbox_waits_for_a_read_under_way(desk: MailDesk, looking: Any) -> None:  # noqa: ANN401
-    async with desk.session() as reading:
-        assert await hold_mail(reading, desk.account)
-        await save_mailbox(reading, desk.account, {"next_read_at": NOW})
-        under_way = asyncio.create_task(looking(desk))
-        await _until_one_waits(desk)
-        # What the read writes next: had the other written it already, each would wait for the other
-        await ready_labels(reading, desk.jess.secrets, desk.account)
-    await under_way
+async def test_looking_at_a_mailbox_waits_for_a_read_under_way(
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, looking: Callable[[MailDesk], Any]
+) -> None:
+    async with mail_desk(_impatient(settings), database, user_id, tmp_path) as desk:
+        calendars = desk.jess.google.accounts[ACCOUNT].calendars
+        for calendar in calendars.all():
+            calendars.put(calendar["id"], calendar | {"summary": "Renamed"})
+
+        async with desk.session() as reading:
+            assert await hold_mail(reading, desk.account)
+            # What the look at the account writes before its mail
+            await reading.execute(select(CalendarRow.id).with_for_update())
+            # Its answer isn't the one expected, and says what it gave up waiting for: the read, not a row. Writing one
+            # first would block a read that hasn't written it yet
+            with pytest.raises(AssertionError, match=r"LockNotAvailable.*pg_advisory_xact_lock\(\w+\('mail:'"):
+                await looking(desk)
+
+        assert (await desk.test())["problem"] is None
 
 
-async def _until_one_waits(desk: MailDesk) -> None:
-    async with asyncio.timeout(10), desk.session() as session:
-        while not (await session.execute(text("SELECT count(*) FROM pg_locks WHERE NOT granted"))).scalar_one():
-            pass  # Each question gives the other its turn
+def _impatient(settings: JessSettings) -> JessSettings:
+    """The API's database, where it gives up at once instead of waiting for a lock."""
+    url = make_url(settings.database.app_url().get_secret_value())
+    url = url.update_query_dict({"options": "-c lock_timeout=10ms"})
+    database = {"url": SecretStr(url.render_as_string(hide_password=False))}
+    return settings.model_copy(update={"database": settings.database.model_copy(update=database)})
 
 
 async def test_once_mail_was_chosen_its_card_has_nothing_to_ask(desk: MailDesk) -> None:
