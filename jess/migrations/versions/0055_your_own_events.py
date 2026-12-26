@@ -1,8 +1,8 @@
 """
 Your own events: what Jess did to them, and the note of a write that says it was to one of them
 
-Revision ID: 0054
-Revises: 0053
+Revision ID: 0055
+Revises: 0054
 Create Date: 2026-12-26
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0054"
-down_revision: str | None = "0053"
+revision: str = "0055"
+down_revision: str | None = "0054"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

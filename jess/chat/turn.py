@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, override
 from uuid import UUID
 
-from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
+from pydantic_ai.messages import ModelMessage, ModelRequest, UserContent, UserPromptPart
 from pydantic_ai.models import Model
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +31,7 @@ from jess.ai.typed import TypedTurn
 from jess.assistant import assistant_name
 from jess.chat.compaction import compact, to_leave_out, turns_said
 from jess.chat.context import said_so_far, stable_part, true_now
+from jess.chat.pictures import Unread, can_see
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.costs.ledger import Purpose, limit_reached
 from jess.commands.decisions.views import DecisionState, get_decision
@@ -61,6 +62,8 @@ class Turn(Watcher):
     woken: asyncio.Event
     data: Path | None
     clock: Callable[[], datetime]
+    # Its model takes pictures
+    _sees: bool = field(default=True, init=False)
     # The reply that stands, and the text being written after it
     _kept: str = field(default="", init=False)
     _writing: str = field(default="", init=False)
@@ -96,10 +99,10 @@ class Turn(Watcher):
             if not unread:
                 return  # taken back before it was read
             stable = await stable_part(session, chat, self.data)
-            history = await said_so_far(session, chat)
+            history = await said_so_far(session, chat, sees=self._sees)
             now = await true_now(session, chat, self.held.id, history, self.clock())
             await touch(session, chat.id)
-            prompt = [*now, *(text for _, text in unread)]
+            prompt = [*now, *self._read(unread)]
             await self._keep(session, [ModelRequest(parts=[UserPromptPart(content=prompt)])])
         loop = AgentLoop(self.held, model, stable, str, watcher=self, clock=self.clock)
         ended = await loop.run(prompt, history)
@@ -111,6 +114,7 @@ class Turn(Watcher):
         async with self._transaction() as session:
             chat = await lock_chat(session, self.chat_id)
             name = chat.model or await model_for(session, Role.CHAT)
+            self._sees = await can_see(session, name)
             known = select(ModelPrice.context_tokens).where(ModelPrice.model == name)
             context_tokens = (await session.execute(known)).scalar_one_or_none()
         return chat, await self._call(Role.CHAT, chat.model), context_tokens
@@ -157,15 +161,15 @@ class Turn(Watcher):
                 await asyncio.wait_for(self.woken.wait(), _LOOK_SECONDS)
 
     @override
-    async def before_request(self) -> Sequence[str]:
+    async def before_request(self) -> Sequence[UserContent]:
         async with self._transaction() as session:
             await lock_chat(session, self.chat_id)
             unread = await read_unread(session, self.chat_id, self.held.id)
             if unread:
-                await self._note(session, "read", {"message_ids": [str(message_id) for message_id, _ in unread]})
-                await self._keep(session, [*self._new, *_written(unread)])
+                await self._note(session, "read", {"message_ids": [str(each.id) for each in unread]})
+                await self._keep(session, [*self._new, *self._written(unread)])
                 await touch(session, self.chat_id)
-        return [text for _, text in unread]
+        return self._read(unread)
 
     @override
     async def said(self, words: str) -> None:
@@ -225,7 +229,7 @@ class Turn(Watcher):
             await lock_chat(session, self.chat_id)
             if ended == "failed" and not self._new:
                 # It failed before it read anything: what you wrote is its own, or the next turn would fail the same
-                self._new = _written(await read_unread(session, self.chat_id, self.held.id))
+                self._new = self._written(await read_unread(session, self.chat_id, self.held.id))
             await finish_in(session, self.held, Outcome(result=result, output=said))
             await drop_questions(session, run_id=self.held.id)
             if self._new or text or reason:
@@ -250,6 +254,8 @@ class Turn(Watcher):
         limit, used = reached
         return {"target": limit.target.model_dump(mode="json"), "amount": str(limit.amount), "used": str(used)}
 
+    def _read(self, unread: Sequence[Unread]) -> list[UserContent]:
+        return [part for each in unread for part in each.content(sees=self._sees)]
 
-def _written(unread: Sequence[tuple[UUID, str]]) -> list[ModelMessage]:
-    return [ModelRequest(parts=[UserPromptPart(content=[text for _, text in unread])])] if unread else []
+    def _written(self, unread: Sequence[Unread]) -> list[ModelMessage]:
+        return [ModelRequest(parts=[UserPromptPart(content=self._read(unread))])] if unread else []

@@ -14,6 +14,7 @@ from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.chat.pictures import Unread, pictures_of
 from jess.commands.layer import NotFoundError
 from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import NewRun, RunKind, open_run
@@ -25,6 +26,7 @@ from jess.db.run_models import RunEvent
 from jess.db.time_models import Run
 from jess.db.user import require_user
 from jess.tools.grants import grants_for
+from jess.tools.loaded import Loaded, record_sources
 
 type Ending = Literal["answer", "stopped", "failed", "interrupted"]
 
@@ -71,10 +73,18 @@ def _unread(chat_id: UUID) -> Any:  # noqa: ANN401 - a condition
     return and_(Message.chat_id == chat_id, Message.author == "you", Message.run_id.is_(None))
 
 
-async def read_unread(session: AsyncSession, chat_id: UUID, run_id: UUID) -> list[tuple[UUID, str]]:
-    """What you wrote that no turn read yet: this one does. The oldest first."""
+async def read_unread(session: AsyncSession, chat_id: UUID, run_id: UUID) -> list[Unread]:
+    """
+    What you wrote that no turn read yet: this one does. The oldest first.
+
+    A picture is outside material (tech §5.6): it taints the turn before anything of it reaches the model.
+    """
     read = update(Message).where(_unread(chat_id)).values(run_id=run_id).returning(Message.id, Message.text)
-    return sorted((message_id, text) for message_id, text in (await session.execute(read)).all())
+    said = sorted((message_id, text) for message_id, text in (await session.execute(read)).all())
+    pictures = await pictures_of(session, [message_id for message_id, _ in said])
+    if pictures:
+        await record_sources(session, run_id, Loaded(untrusted=True))
+    return [Unread(message_id, text, pictures.get(message_id, ())) for message_id, text in said]
 
 
 async def turn_at_work(session: AsyncSession, chat_id: UUID) -> UUID | None:

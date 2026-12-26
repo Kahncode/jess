@@ -16,6 +16,7 @@ export const STEPS = [
   "help",
   "calendar",
   "windows",
+  "brain-dump",
   "first-plan",
   "backups",
 ];

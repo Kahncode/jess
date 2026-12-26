@@ -16,6 +16,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    LargeBinary,
     Text,
     UniqueConstraint,
     Uuid,
@@ -83,6 +84,23 @@ class Message(Base):
     # All the turn exchanged with the model, for the next one's context. None once compacted
     # JSON, as it is sent again byte for byte: JSONB would reorder it
     steps: Mapped[list[Any] | None] = mapped_column(JSON(none_as_null=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class MessagePicture(Base):
+    """A picture sent with a message: outside material (tech §1.3). It goes with the message."""
+
+    __tablename__ = "message_pictures"
+    __table_args__ = (
+        CheckConstraint("media_type LIKE 'image/%'", name="media_type"),
+        Index("ix_message_pictures_message_id", "message_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    message_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("messages.id", ondelete="CASCADE"))
+    media_type: Mapped[str] = mapped_column(Text)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = created_at_column()
 
 

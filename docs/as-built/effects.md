@@ -18,7 +18,7 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 
 ## Your own events
 
-What Jess does to events you own (features §9, tech §5.1, D119; migration 0054; `jess/commands/own_events/`): create, move, change (title, description, place, and times with them) and cancel, by the tools `event_create`, `event_move`, `event_change` and `event_cancel` (`jess/tools/own_events.py`), which every run but a sub-run has.
+What Jess does to events you own (features §9, tech §5.1, D119; migration 0055; `jess/commands/own_events/`): create, move, change (title, description, place, and times with them) and cancel, by the tools `event_create`, `event_move`, `event_change` and `event_cancel` (`jess/tools/own_events.py`), which every run but a sub-run has.
 
 - **Two actions for each but create:** without guests (`calendar.move`), only you are concerned, and it can be undone. With guests (`calendar.move_with_guests`), Google emails them, so it reaches others and can't. Google's own guest list decides which, when it is asked and again before it is made. A rule for the first never covers the second.
 - **The card** has the event, from, to, what changes, for a repeating event which part, and how many guests Google emails, with as many of their addresses as fit in its 12 lines, then how many more there are. When Jess asks again, what changed comes first, in lines of its own (up to 8, beside the action's 12), so it never hides the guests. A title is shown in quotes, as plain text on one line.

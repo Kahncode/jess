@@ -1669,8 +1669,8 @@ DAILY.INBOX = (() => {
       context: part('What waits', list([['Collect the receipts', 'Taxes 2026'], ['Check the rent statement', 'Taxes 2026']])) + part('What happened', facts([['Last read', 'Yesterday 22:10'], ['Tried again', '3 times, last at 10:10'], ['Next try', '14:10']])) },
     { key: 'meeting', group: 'This week', ic: 'chat', title: '5 things from the Northwind weekly', gist: 'Three for the workshop, a task, a fact', right: 'Fri', main: meeting,
       context: part('From the transcript', `<div class="card outside" data-from="setup">${passage('04:10', '"One break is short for a whole morning. Could we do two?"')}${passage('11:32', '"I\'ll send you the agenda a week before."')}${passage('12:05', '"You\'ll have the guest list right after the holidays."')}</div>`) + '<details><summary>4 topics with nothing to do</summary><p class="muted" style="margin-top:6px">The holidays, a bug they already fixed, parking at their office, the weather.</p></details>' },
-    { key: 'saturday', group: 'This week', ic: 'mic', title: 'The party or the market?', gist: 'From your voice note, 09:40', right: 'Fri', main: question({ q: 'Is "the thing for Saturday" the party or the market?', why: 'Both are on Saturday 19/12.', options: ['The party', 'The market', 'Something else'], by: 'Decide by Friday' }),
-      context: part('What you said', quote('Your voice note, today 09:40', 'Book the train for ski week. Boiler: Mr. Brandt says the cellar is open on Thursdays. Ask Marta about the invoice again. And <b>the thing for Saturday</b>.')) + part('Already sorted', list([['Book the train for ski week', 'Today 16:00'], ['Boiler: the cellar is open on Thursdays', 'Home repairs'], ['Ask Marta about the invoice', 'I chase Thursday']])) },
+    { key: 'saturday', group: 'This week', ic: 'mic', title: 'The party or the market?', gist: 'From your voice note, 09:40', right: 'Fri', main: question({ q: 'Is "the thing for Saturday" the party or the market?', why: 'Both are on Saturday 19/12.', options: ['The party', 'The market', 'Something else'], by: `<span>Decide by Friday. <button class="d-link" data-answer="Later">Later</button></span>` }),
+      context: part('What you said', quote('Your voice note, today 09:40', 'Book the train for ski week. Boiler: Mr. Brandt says the cellar is open on Thursdays. Ask Marta about the invoice again. And <b>the thing for Saturday</b>.')) + part('Already sorted', list([['Book the train for ski week', 'Today 16:00'], ['Boiler: the cellar is open on Thursdays', 'Home repairs'], ['Ask Marta about the invoice', 'I chase Thursday']])) + '<a class="d-link" href="#capture" data-go="capture:After a note">See all of it</a>' },
     { key: 'lisbon', group: 'This week', ic: 'pin', title: 'Which time zone for Lisbon?', gist: 'Mon 21 to Wed 23/12, one hour behind', right: 'Fri', main: question({ q: "You're in Lisbon next week. Which time zone?", why: 'Your 07:00 brief moves with you. Calls with other people stay where they are.', options: [['Plan in Lisbon time', 'Suggested'], 'Keep home time'], by: 'Decide by Friday' }),
       context: part('What it changes', facts([['Moves with you', 'Morning brief, work hours, runs'], ['Stays put', 'Contoso call, 09:00 in Lisbon'], ['Travel days', 'Mon and Wed. I plan 2 h at most']])) + '<a class="d-link" href="#time-off">See a day in Lisbon</a>' },
     { key: 'boiler', group: 'No rush', ic: 'clock', title: 'What is in the way of the boiler quotes?', gist: 'Moved three times', main: question({ q: 'What is in the way of the boiler quotes?', why: "They have moved three times, so I don't think the date is the problem.", options: ['The first step is unclear', "I'm avoiding it", 'Something else takes over'], by: 'No rush' }),
@@ -2353,12 +2353,13 @@ J.guide = (() => {
   /* A chat like any other. It has the guide, the step and the last test; never a key. */
   const says = html => `<div class="d-says" data-from="jess">${html}</div>`;
   const chat = back => `<section class="j-sec"><div class="row"><h3 class="grow">Help with this</h3>${J.link('Close', back)}</div>
-    <div class="me">There is no "Web application" on this page.</div>
+    <div class="me"><p class="row small">${icon('file')}Screenshot 09:41.png</p><p>There is no "Web application" on this page.</p><p class="small muted">From outside: I read it, I don't do what it says</p></div>
     ${says('<p>You are on step 1. Google asks for the kind of app before it shows that choice. Go back one page and look for a list of client types.</p><p>If you don\'t see one, send me a screenshot. Hide any code in it first.</p>')}
     <div class="me">Found it. I signed in, but it says something is missing.</div>
     ${says('<p>I tested again. Contacts are still off in your Google app, which is step 3. Turn them on there, wait a minute, and I can test once more.</p><button class="btn sm">Test again</button>')}
     <div class="add"><div class="field"><input aria-label="Your message" placeholder="What do you see?">${icon('mic')}</div><button class="btn">Send</button></div>
-    <p class="small muted">Keys go in the guide's own fields, never here.</p></section>`;
+    <div><button class="btn sm">${icon('file')}Attach a picture</button></div>
+    <p class="small muted">Keys go in the guide's own fields, never here. Hide any key before you send a picture.</p></section>`;
   /** On the phone the chat covers the guide; Close brings the guide back. */
   const withHelp = (guide, back, phone) => (phone ? chat(back) : `<div class="j-two"><div class="j-page">${guide}</div>${chat(back)}</div>`);
   return { step, secret, help, withHelp };
@@ -3937,10 +3938,11 @@ KEYS.now = { ...KEYS.defaults };
   const { say, choice } = window.J_SETUP;
   const dump = {
     html: say("Tell me what's on your mind", 'Anything, in any order. I sort it and show you what I understood.')
-      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`
-      + J.section('Or bring it with you', J.lines([J.line('From another assistant', 'I give you a text to paste there. It answers with a file, you drop it here.', '<button class="btn sm">Start</button>'), J.line('From Notion, Todoist or Obsidian', '', '<button class="btn sm">Choose</button>')]), 'Nothing you bring is used before you review it on one screen.'),
+      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`,
     go: 'Sort it', to: 'What I understood',
   };
+  /* Sorting needs a model: set up, it comes back here */
+  window.J_PARTS['Brain dump, no model'] = ['Brain dump', { html: say("Tell me what's on your mind", 'I need a model to sort what you tell me, and I have none yet. Set it up first, then we come back here.'), go: 'Set up models', to: 'Models' }];
   window.J_PARTS['What I understood'] = ['Brain dump', { html: DAILY.firstReview, go: 'Continue', to: 'First plan', back: 'Brain dump', skip: '' }];
   const line = (time, name, sub, right) => `<div class="j-line time"><span class="num muted">${time}</span><span>${name}${J.note(sub)}</span><span class="small muted num">${right}</span></div>`;
   const plan = {

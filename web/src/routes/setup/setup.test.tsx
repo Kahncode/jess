@@ -33,7 +33,7 @@ it("leads a fresh Jess from the setup code through each step to Today", async ()
   const jess = fakeOnboarding({ signedIn: false });
   const { router } = renderAt("/");
 
-  expect(await screen.findByText("1 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("1 of 10")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/setup/sign-in");
   fireEvent.change(screen.getByRole("textbox", { name: "Setup code" }), {
     target: { value: "4F7K-29QM" },
@@ -41,7 +41,7 @@ it("leads a fresh Jess from the setup code through each step to Today", async ()
   press("Create a passkey");
 
   const name = await screen.findByRole("textbox", { name: "Name" });
-  expect(screen.getByText("2 of 9")).toBeInTheDocument();
+  expect(screen.getByText("2 of 10")).toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "Time zone, from this device" })).toBeInTheDocument();
   fireEvent.change(name, { target: { value: "Alex" } });
   press("Continue");
@@ -54,32 +54,37 @@ it("leads a fresh Jess from the setup code through each step to Today", async ()
   fireEvent.change(code, { target: { value: KIT_CODE } });
   press("Check the code");
 
-  expect(await screen.findByText("4 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("4 of 10")).toBeInTheDocument();
   await screen.findByRole("heading", { name: "Give me a model to think with" });
   press("Skip for now");
 
-  expect(await screen.findByText("5 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("5 of 10")).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "Money" }));
   press("Health");
   press("Continue");
 
   // Another way to plan is from your tasks alone
-  expect(await screen.findByText("6 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("6 of 10")).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Connect Google" })).toBeInTheDocument();
   press("Skip for now");
 
   // The week Jess starts from is yours once you say so, changed or not
-  expect(await screen.findByText("7 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("7 of 10")).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: /^Work, Monday/ })).toBeInTheDocument();
   press("Use this week");
 
+  // Sorting needs a model, which was skipped
+  expect(await screen.findByText("8 of 10")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Set up models" })).toBeInTheDocument();
+  press("Skip for now");
+
   // Without a calendar there is no plan to show: the step says so and goes on, and Settings lists it
-  expect(await screen.findByText("8 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("9 of 10")).toBeInTheDocument();
   expect(await screen.findByText(/I have no calendar to put a plan in yet/)).toBeInTheDocument();
   press("Continue");
 
   // The last step goes on without a bucket: Settings lists it until there is one
-  expect(await screen.findByText("9 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("10 of 10")).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Set up" })).toBeInTheDocument();
   press("Open Today");
 
@@ -93,6 +98,7 @@ it("leads a fresh Jess from the setup code through each step to Today", async ()
     ["PUT /api/onboarding/help", { spaces: ["Work", "Personal"], labels: ["Home", "Money"] }],
     ["POST /api/onboarding/skip", { key: "calendar" }],
     ["POST /api/onboarding/confirm", { key: "windows" }],
+    ["POST /api/onboarding/skip", { key: "brain-dump" }],
     ["POST /api/onboarding/skip", { key: "first-plan" }],
     [
       "POST /api/onboarding/finish",
@@ -105,6 +111,7 @@ it("leads a fresh Jess from the setup code through each step to Today", async ()
           "help",
           "calendar",
           "windows",
+          "brain-dump",
           "first-plan",
           "backups",
         ],
@@ -120,20 +127,20 @@ it("continues where you stopped, as Jess keeps it, and skips a step for now", as
     kit: SAVED,
   });
   const { router, unmount } = renderAt("/");
-  expect(await screen.findByText("4 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("4 of 10")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/setup/models");
   unmount();
 
   const jess = fakeOnboarding();
   renderAt("/");
-  await screen.findByText("2 of 9");
+  await screen.findByText("2 of 10");
   press("Skip for now");
 
-  expect(await screen.findByText("3 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("3 of 10")).toBeInTheDocument();
   expect(jess.writes).toEqual([["POST /api/onboarding/skip", { key: "you" }]]);
   // Back goes to the step skipped; there is no way back to signing in
   fireEvent.click(await screen.findByRole("button", { name: "Back" }));
-  await screen.findByText("2 of 9");
+  await screen.findByText("2 of 10");
   expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
 });
 
@@ -147,7 +154,7 @@ it("lists a skipped step in Settings until it is done, and goes through it all a
       models: fakeModels({ choices: PICKED }),
       progress: {
         finished_at: "2026-12-20T10:00:00Z",
-        marks: { you: "skipped", windows: "confirmed" },
+        marks: { you: "skipped", windows: "confirmed", "brain-dump": "confirmed" },
       },
     },
     fakeConnections({ connections: [connection("g")] }),
@@ -156,12 +163,12 @@ it("lists a skipped step in Settings until it is done, and goes through it all a
 
   expect(await screen.findByText("You skipped this one")).toBeInTheDocument();
   press("Set up");
-  expect(await screen.findByText("2 of 9")).toBeInTheDocument();
+  expect(await screen.findByText("2 of 10")).toBeInTheDocument();
   press("Back");
   await screen.findByText("You skipped this one");
 
   press("Go through it again");
-  await screen.findByText("2 of 9");
+  await screen.findByText("2 of 10");
   expect(router.state.location.pathname).toBe("/setup/you");
 });
 
@@ -203,7 +210,7 @@ it("takes a step a milestone adds, in its place, and asks about it once you fini
   const { unmount } = renderAt("/");
 
   expect(await screen.findByRole("heading", { name: "Do you have a garden?" })).toBeInTheDocument();
-  expect(screen.getByText("4 of 10")).toBeInTheDocument();
+  expect(screen.getByText("4 of 11")).toBeInTheDocument();
   unmount();
 
   // Finished before this release: one card for it, none for the steps done, nor for the kit, which has its own
@@ -219,6 +226,7 @@ it("takes a step a milestone adds, in its place, and asks about it once you fini
         help: "met",
         calendar: "met",
         windows: "met",
+        "brain-dump": "met",
         "first-plan": "met",
         backups: "met",
       },

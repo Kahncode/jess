@@ -49,6 +49,11 @@ export function drawDone(marks: Marks, item: Element) {
   strike(marks, item, part(item, ".name"), marks.ms("pencil-stagger"));
 }
 
+/** Left out: the name is struck, and nothing else happens. */
+export function strikeOut(marks: Marks, host: Element) {
+  strike(marks, host, part(host, ".name"));
+}
+
 /** Undo: the marks are rubbed out, with crumbs. */
 export function rubOut(marks: Marks, host: Element) {
   rub(marks, host, drawn(host));
