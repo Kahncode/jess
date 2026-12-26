@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.injection.origins import title_is_outside
 from jess.commands.items.common import OPEN_STATUSES, Preset
 from jess.db.models import Item
 
@@ -52,7 +53,7 @@ def _stems(text: str) -> frozenset[str]:
 
 async def open_items(session: AsyncSession, *, without: Collection[UUID] = ()) -> list[OpenItem]:
     """Everything still to do, projects too, the newest first."""
-    columns = (Item.id, Item.title, Item.preset, Item.parent_id, Item.space_id, Item.tainted)
+    columns = (Item.id, Item.title, Item.preset, Item.parent_id, Item.space_id, title_is_outside())
     query = select(*columns).where(Item.status.in_(OPEN_STATUSES), Item.id.not_in(without)).order_by(Item.id.desc())
     return [OpenItem(*row) for row in await session.execute(query)]
 

@@ -11,6 +11,7 @@ from pydantic_ai.toolsets.abstract import ToolsetTool
 from pydantic_core import SchemaValidator, core_schema
 
 from jess.commands.runs.leases import HeldRun
+from jess.outside.gate import Gate
 from jess.tools.executor import call_tool
 from jess.tools.grants import offered
 from jess.tools.registry import Tool
@@ -20,8 +21,8 @@ _ARGUMENTS = SchemaValidator(core_schema.dict_schema(core_schema.str_schema()))
 
 
 class RunTools(AbstractToolset[None]):
-    def __init__(self, held: HeldRun, clock: Callable[[], datetime]) -> None:
-        self._held, self._clock = held, clock
+    def __init__(self, held: HeldRun, clock: Callable[[], datetime], gate: Gate | None = None) -> None:
+        self._held, self._clock, self._gate = held, clock, gate
 
     @property
     @override
@@ -46,4 +47,4 @@ class RunTools(AbstractToolset[None]):
     async def call_tool(
         self, name: str, tool_args: dict[str, Any], ctx: RunContext[None], tool: ToolsetTool[None]
     ) -> dict[str, Any]:
-        return (await call_tool(self._held, name, tool_args, self._clock)).content
+        return (await call_tool(self._held, name, tool_args, self._clock, self._gate)).content

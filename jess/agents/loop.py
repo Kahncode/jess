@@ -34,6 +34,7 @@ from jess.agents.markers import broken_markers
 from jess.agents.toolset import RunTools
 from jess.ai.failures import InvalidOutputError, TooManyStepsError
 from jess.commands.runs.leases import HeldRun
+from jess.outside.gate import Gate
 from jess.tools.executor import call_tool
 
 # Requests to the model in one run: one that goes round in circles ends
@@ -86,6 +87,8 @@ class AgentLoop[T]:
     output: type[T]
     watcher: Watcher = field(default_factory=Watcher)
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    # What words from outside go through, for a turn whose checks no spending limit stops
+    gate: Gate | None = None
     # All that was exchanged, once it ended
     messages: list[ModelMessage] = field(default_factory=list, init=False)
     # Of these, what its passes added. Never found by the history's length: Pydantic AI joins requests in a row
@@ -128,7 +131,7 @@ class AgentLoop[T]:
             deps_type=type(None),
             output_type=[self.output, DeferredToolRequests],
             instructions=self.stable,
-            toolsets=[RunTools(self.held, self.clock)],
+            toolsets=[RunTools(self.held, self.clock, self.gate)],
             retries={"tools": 1, "output": 1},
             model_settings=_CACHED,
         )
@@ -174,7 +177,7 @@ class AgentLoop[T]:
                 results[call.tool_call_id] = {"error": "one_at_a_time", "detail": "Ask one question at a time"}
                 continue
             arguments = call.args_as_dict()
-            answered = await call_tool(self.held, call.tool_name, arguments, self.clock)
+            answered = await call_tool(self.held, call.tool_name, arguments, self.clock, self.gate)
             if answered.status == "done":
                 title = str(arguments.get("card", {}).get("title", ""))
                 waiting = call.tool_call_id, UUID(answered.content["decision_id"]), title

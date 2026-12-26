@@ -1,7 +1,8 @@
 """
 What a tool's answer holds of yours (tech §1.5): every item and event in it, found by its types, whatever the tool.
 
-So a tool can't forget to name a source. `untrusted`: some of its words may be someone else's.
+So a tool can't forget to name a source. `untrusted`: some of its words may be someone else's, as `jess.outside.gate`
+finds them: whose words each type holds is declared in `jess.outside.sources`.
 """
 
 import uuid
@@ -15,12 +16,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.views import CalendarEventView
+from jess.commands.injection.origins import outside_items
 from jess.commands.items.common import ItemFields, QuotesItemError
 from jess.commands.items.read import ItemRef
 from jess.commands.layer import CommandError
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
-from jess.db.item_models import Item
 from jess.db.run_models import RunSource
 from jess.db.time_models import Run
 from jess.db.user import require_user
@@ -32,6 +33,8 @@ _ITEM_FIELDS = frozenset({"item_id", "item_ids", "parent_id", "waits_for", "due_
 @dataclass
 class Loaded:
     items: set[UUID] = field(default_factory=set)
+    # Of these, those it holds more of than the title
+    whole: set[UUID] = field(default_factory=set)
     # The ids of their rows in the copy of the calendars
     events: set[UUID] = field(default_factory=set)
     untrusted: bool = False
@@ -42,6 +45,8 @@ def loaded_in(content: BaseModel) -> Loaded:
     for model in _models(content):
         if isinstance(model, ItemFields | ItemRef):
             found.items.add(model.id)
+            if isinstance(model, ItemFields):
+                found.whole.add(model.id)
         elif isinstance(model, CalendarEventView):
             found.events.add(model.id)
         for name in _ITEM_FIELDS & type(model).model_fields.keys():
@@ -52,7 +57,7 @@ def loaded_in(content: BaseModel) -> Loaded:
 
 def loaded_in_refusal(error: CommandError) -> Loaded | None:
     """A refusal is an answer too: one that quotes an item gives the run its words."""
-    return Loaded(items={error.item_id}) if isinstance(error, QuotesItemError) else None
+    return Loaded(items={error.item_id}, whole={error.item_id}) if isinstance(error, QuotesItemError) else None
 
 
 def _models(value: object) -> Iterator[BaseModel]:
@@ -78,7 +83,7 @@ async def record_sources(session: AsyncSession, run_id: UUID, loaded: Loaded) ->
     """Add them to the run's sources, once each, and taint the run when some words may be someone else's."""
     shared = {"user_id": await require_user(session), "run_id": run_id}
     none = {"item_id": None, "calendar_id": None, "event_id": None}
-    tainted = set((await session.execute(select(Item.id).where(Item.id.in_(loaded.items), Item.tainted))).scalars())
+    tainted = await outside_items(session, loaded.items, loaded.whole)
     rows = [
         {"kind": "item", **none, "item_id": item_id, "untrusted": item_id in tainted}
         for item_id in sorted(loaded.items)

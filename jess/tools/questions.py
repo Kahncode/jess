@@ -33,6 +33,7 @@ class AskedCard(BaseModel):
     " Never for an approval, and never for a password or a key.",
     AskUser,
     given_to=NOT_SUB_RUNS,
+    answers=AskedCard,
     commands=(RaiseDecision,),
     waits=True,
 )

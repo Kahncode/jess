@@ -6,10 +6,11 @@ such as `I3`, and takes back those names alone. Whatever the model isn't sure of
 again: code never fills in a guess.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Annotated
 from uuid import UUID
 
@@ -119,6 +120,8 @@ class Found(_Said):
 class Named:
     id: UUID
     name: str
+    # Its name may be someone else's words
+    outside: bool = False
 
 
 @dataclass
@@ -142,15 +145,16 @@ class Known:
     zone: str = "UTC"
     language: str | None = None
 
-    def told(self) -> str:
+    def told(self, shown: Mapping[UUID, str] = MappingProxyType({})) -> str:
+        """`shown`: the names from outside, as a model may read them."""
         parts = [
             f"Said on {self.today:%A} {self.today.isoformat()}, {self.zone}. This week ends on {self.week_ends}.",
             f"The user's language: {self.language}." if self.language else "",
-            _listed("Projects", self.projects),
+            _listed("Projects", self.projects, shown),
             _listed("Labels", self.labels),
             "Areas noted that no label covers: " + ", ".join(self.areas) if self.areas else "",
             _listed("Times of the week", self.windows),
-            _listed("Tasks there are", self.items),
+            _listed("Tasks there are", self.items, shown),
             self._lengths(),
         ]
         return "\n\n".join(each for each in parts if each)
@@ -181,8 +185,9 @@ class Known:
         return self.usual.of(thing.mode, project) or thing.minutes
 
 
-def _listed(name: str, known: dict[str, Named]) -> str:
-    return f"{name}:\n" + ("\n".join(f"- {ref}: {each.name}" for ref, each in known.items()) or "None")
+def _listed(name: str, known: dict[str, Named], shown: Mapping[UUID, str] = MappingProxyType({})) -> str:
+    lines = [f"- {ref}: {shown[each.id] if each.outside else each.name}" for ref, each in known.items()]
+    return f"{name}:\n" + ("\n".join(lines) or "None")
 
 
 def problem(found: Found, known: Known, *, whole: bool) -> str | None:

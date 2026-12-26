@@ -71,7 +71,7 @@ async def known_for(session: AsyncSession, capture: Capture, also: Collection[UU
 
 
 def _named(items: Iterable[OpenItem]) -> list[Named]:
-    return [Named(each.id, " ".join(each.title.split())) for each in items]
+    return [Named(each.id, " ".join(each.title.split()), outside=each.tainted) for each in items]
 
 
 def _refs(letter: str, named: Iterable[Named]) -> dict[str, Named]:

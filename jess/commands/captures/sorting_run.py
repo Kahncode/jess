@@ -6,10 +6,11 @@ proposes, which adds only what you allowed. The database refuses it any other, w
 """
 
 import asyncio
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from uuid import UUID
 
+from pydantic_ai.models import Model
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,11 +20,12 @@ from jess.commands.captures.files import CaptureFiles
 from jess.commands.captures.interpreting import Found, problem, resolved
 from jess.commands.captures.knowing import Beside, known_for
 from jess.commands.captures.matching import maybe_same, open_items
-from jess.commands.captures.queueing import Failure, cant_sort
+from jess.commands.captures.queueing import HELD_BACK, UNCHECKED, Failure, cant_sort
 from jess.commands.captures.reading import Reading, What, as_it_is
 from jess.commands.captures.sorting import ProposeThings, SortCapture, lock_sorting
 from jess.commands.captures.views import CaptureState
 from jess.commands.costs.ledger import Purpose
+from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.views import item_space
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.models.roles import Role, model_for
@@ -42,6 +44,8 @@ from shared.core.logging import get_logger
 _ATTEMPTS = 3
 _LOST = Failure("picture_lost", "The picture is gone", again=False)
 _BLIND = Failure("no_vision", "The model I use for pictures can't see them: pick another in Settings, Tools and models")
+# Why the run itself refuses to read one
+_KNOWN = {each.code: each for each in (_BLIND, HELD_BACK, UNCHECKED)}
 _UNEXPECTED = Failure("unexpected", "Something went wrong on my side")
 
 
@@ -69,7 +73,7 @@ async def sort_capture(held: HeldRun) -> Outcome:
     except FileNotFoundError:
         failure = _LOST
     except CommandError as error:
-        failure = _BLIND if isinstance(error, _BlindError) else Failure(error.code, str(error))
+        failure = _KNOWN.get(error.code) or Failure(error.code, str(error))
     except Exception:  # noqa: BLE001 - whatever stops it, the capture says so and is tried again
         get_logger().exception("What was added could not be sorted", run=str(held.id))
         failure = _UNEXPECTED
@@ -129,8 +133,6 @@ async def _ask(session: AsyncSession, held: HeldRun, close: Collection[UUID]) ->
 
 async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
     """The readings, and whether they are only your words, kept because the model's answer didn't hold twice."""
-    from pydantic_ai.messages import BinaryContent  # noqa: PLC0415 - as below
-
     from jess.agents.prompts import prompt  # noqa: PLC0415 - `jess.ai` and the agents use the commands
     from jess.agents.structured import structured  # noqa: PLC0415
     from jess.ai.client import ModelCalls  # noqa: PLC0415
@@ -144,12 +146,6 @@ async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
         instructions += "\n\n" + prompt("sort-outside", asked.assistant)
     if asked.working:
         instructions += f"\n\n{asked.working}"
-    said: Sequence[str | BinaryContent] = [known.told(), f"Their words:\n{capture.text}"]
-    if capture.outside:
-        said = [known.told(), f"What they shared:\n{capture.text}"]
-    if capture.media_type:
-        picture = await asyncio.to_thread(CaptureFiles.configured().path(capture.id).read_bytes)
-        said = [known.told(), "The picture they added:", BinaryContent(picture, media_type=capture.media_type)]
     purpose = Purpose(
         asked.role, space_id=capture.space_id, project_id=capture.project_id, item_id=capture.item_id, run_id=held.id
     )
@@ -159,7 +155,10 @@ async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
         return problem(answer, known, whole=not capture.outside)
 
     try:
-        found = await structured(model, instructions, said, Found, wrong)
+        if capture.outside:
+            found = await _read_outside(held, model, instructions, asked, wrong)
+        else:
+            found = await structured(model, instructions, [known.told(), f"Their words:\n{capture.text}"], Found, wrong)
     except InvalidOutputError:
         if capture.text is None:
             raise
@@ -169,6 +168,28 @@ async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:
         # What you added yourself never just goes
         return [as_it_is(capture.text or "")], True
     return readings, False
+
+
+async def _read_outside(
+    held: HeldRun, model: Model, instructions: str, asked: _Asked, wrong: Callable[[Found], str | None]
+) -> Found:
+    """By the reader: the words are checked first, and marked, as are the titles beside them that came from outside."""
+    from pydantic_ai.messages import BinaryContent  # noqa: PLC0415 - `jess.ai` and the agents use the commands
+
+    from jess.outside.gate import Gate  # noqa: PLC0415
+    from jess.outside.reader import Material, read_outside  # noqa: PLC0415
+
+    capture, known = asked.capture, asked.beside.known
+    found_in = FoundIn(place="capture", id=capture.id, name=capture.source)
+    if capture.media_type:
+        picture = await asyncio.to_thread(CaptureFiles.configured().path(capture.id).read_bytes)
+        shown = BinaryContent(picture, media_type=capture.media_type)
+        material = Material(found_in, "The picture they added", shown)
+    else:
+        material = Material(found_in, "What they shared", capture.text or "")
+    titles = {each.id: each.name for each in (*known.projects.values(), *known.items.values()) if each.outside}
+    beside = known.told(await Gate(held).titles(titles))
+    return await read_outside(held, model, instructions, material, Found, beside=beside, problem=wrong)
 
 
 def _command(capture: Capture, readings: list[Reading], *, unsorted: bool) -> SortCapture | ProposeThings:

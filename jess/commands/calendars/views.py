@@ -15,6 +15,7 @@ from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.item_models import Item
 from jess.db.planning_models import PlannedBlock, TravelBlock
+from jess.providers.calendars import Role
 from jess.providers.events import EventKind, EventStatus, Period, Reply
 from jess.providers.problems import Problem
 from jess.providers.registry import event_page
@@ -73,6 +74,8 @@ class CalendarHealth(BaseModel):
     last_read_at: datetime | None
     # Why the last read failed, None when it worked
     problem: Problem | None
+    # Its name may be someone else's words: the calendar isn't yours
+    untrusted: bool
 
 
 class CalendarPeriod(BaseModel):
@@ -177,6 +180,7 @@ async def read_health(session: AsyncSession) -> list[CalendarHealth]:
             CalendarRow.name,
             CalendarRow.color,
             CalendarRow.main,
+            (CalendarRow.role != Role.OWNER).label("untrusted"),
             CalendarSync.last_read_at,
             func.coalesce(Connection.problem, ConnectionRead.problem, CalendarSync.problem).label("problem"),
         )
