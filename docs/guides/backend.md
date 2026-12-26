@@ -109,7 +109,7 @@ done.change_set_id, done.value  # the change set, None if nothing changed; what 
 - **Rules across rows:** a rule the database keeps over several rows, such as an item never inside itself, is a constraint trigger or key `DEFERRABLE INITIALLY DEFERRED`, so a command may pass through a broken state. `execute` and `undo` check them before the command ends (`check_rules`): a broken one refuses it as `RuleBrokenError` (409 `rule_broken`, with the `rule`), in its savepoint, and never fails the commit. A trigger names its rule in the `HINT` of an error with a `JS0nn` SQLSTATE; a key, in `RULE_KEYS` of `jess/commands/refused.py`. A command checks the rule first itself, for a clearer refusal; the database's check also covers undo. A command that changes the items' parents or `blocks` links takes the user's tree lock (`lock_tree` of `jess/commands/items/common.py`, `jess_lock_item_tree()` in SQL) before it locks any row, so two transactions can't build a loop together; undo takes it too, first, for a change set that touched `items` or `item_links`. The database's loop checks take it too, but only when the tree changes (an item's parent changed, a `blocks` link written): taken on every write of an item, after the command's row locks, it would wait in the reverse order and deadlock.
 - **Who acts:** while a command runs, the transaction setting `jess.actor` holds its actor, beside `jess.change_set_id`, for triggers that write history, such as an item's status change in `item_events`.
 - **Undo:** never write one. `undo(session, change_set_id, actor=...)` puts every old value back as a new change set, only while every value the change set wrote is still current (D53), and raises `ChangedSinceError`, naming what changed, otherwise. It locks the change set and the rows it compares, so two undos apply once and no write slips in between. A change set that wrote in a calendar is undone with `undo_change_set` of `jess/commands/calendars/undoing.py`, which takes any change set; `undo` refuses it (`wrote_events`).
-- **Files with the rows:** a command that also writes files reads and writes them in `apply`, its row first. It raises `ReadAgainError` when a file changed since it read it: `execute` then starts it over, three times at most. `prepare(session)` runs before it, outside its change set, for what must be recorded on its own first. `on_failure(session, take_back)` (`jess/db/database.py`) puts the files back should the transaction fail; write them with `in_thread_to_its_end(work)`, which a cancellation waits for, never `asyncio.to_thread`, and register `take_back` inside `work`, once they changed; `data_root(session)` is the data folder. The [brain](../as-built/brain.md)'s commands work so.
+- **Files with the rows:** a command that also writes files reads and writes them in `apply`, its row first. It raises `ReadAgainError` when a file changed since it read it: `execute` then starts it over, and after three tries refuses it (409 `changed_meanwhile`). `prepare(session)` runs before each try, outside the command's change set, for what must be recorded on its own first; its `ChangeSetRow` has `of_run=False`, so in a run it stays apart from the run's own changes. `on_failure(session, take_back)` (`jess/db/database.py`) puts the files back should the transaction fail; write them with `in_thread_to_its_end(work)`, which a cancellation waits for, never `asyncio.to_thread`, and register `take_back` inside `work`, once they changed; `data_root(session)` is the data folder. The [brain](../as-built/brain.md)'s commands work so.
 - **Tested once:** `example` sets up what the command needs, through other commands, and returns one to run. `tests/test_commands.py` runs every registered command, undoes it and compares the database with the start, so a new command needs no test of its own for that.
 - **Failures** that Activity shows, such as a calendar that can't be read, are recorded with `record_failure`: a change set with no changes, never undoable.
 - **Final:** a command that records something done outside Jess sets `final = True`: Activity shows it, and undo refuses it (409 `not_undoable`), as putting the rows back would take nothing back.
@@ -169,15 +169,14 @@ The app keeps one stream open, `GET /api/events` (tech §1.16): every change set
 
 ## The data repository
 
-The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it. Code that writes files under `brain/`, `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here blocks:
+The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it. Only the commands of `jess/commands/brain/` write the pages of `brain/` ([as built](../as-built/brain.md)). Code that writes files under `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here blocks:
 
 ```python
 await asyncio.to_thread(DataRepo(root).commit, Area.SKILL, "add triage")  # "skill: add triage"
 ```
 
 - A commit takes everything that changed in the area's folder; `within=("draft", "live")` limits it to those paths of the folder. With nothing changed there is no commit, and it returns `False`.
-- `save()`, `go_back(at)`, `return_to(commit)`, `write_bundle(path)` and `restore(bundle)` work on the whole repository ([as built](../as-built/backend.md#data-repository)).
-- **Pages of the brain** are written by the commands of `jess/commands/brain/` alone ([as built](../as-built/brain.md)), never as files.
+- `save()`, `go_back(at)`, `return_to(commit)`, `write_bundle(path)` and `restore(bundle)` work on the whole repository ([as built](../as-built/backend.md#data-repository)). `committed(area)`, `content(blob)` and `history(area, path, limit)` read what the commits hold; `blob_id(content)` is the id git gives a content.
 - A git command that fails raises `DataRepoError`: put back what the caller changed, or let it fail; never ignore it.
 
 ## Jobs
@@ -279,9 +278,7 @@ The host updater pauses Jess around an update (§1.10, D40), through the admin A
 
 ## Models, secrets and providers
 
-How code calls a model, and what it is charged to: [Calling a model](calling-models.md).
-
-How code uses a secret, reaches Google and talks to the providers of your accounts: [Secrets and providers](secrets-and-providers.md).
+How code calls a model, and what it is charged to: [Calling a model](calling-models.md). How code uses a secret, reaches Google and talks to the providers of your accounts: [Secrets and providers](secrets-and-providers.md).
 
 ## Event loop and Windows
 
