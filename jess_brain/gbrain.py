@@ -15,6 +15,7 @@ from jess_brain.places import Places
 
 SOURCE = "brain"
 _COMMAND_SECONDS = 300
+_GIT_SECONDS = 30
 # Less than Docker waits before it kills the container
 _STOP_SECONDS = 8
 _TOKEN = re.compile(r"\bgbrain_[0-9a-f]{64}\b")
@@ -37,6 +38,24 @@ class GBrain:
     def __init__(self, places: Places) -> None:
         self._places = places
         self._serving: subprocess.Popen[bytes] | None = None
+
+    def has_pages(self) -> bool:
+        """Whether a commit holds a file of the pages' folder: GBrain refuses to register it before."""
+        self._prepare_home()
+        try:
+            listed = subprocess.run(  # noqa: S603 - git, with our own arguments and no shell
+                ["git", "-C", str(self._places.pages), "ls-tree", "HEAD", "--", "."],  # noqa: S607 - on the PATH we give
+                env=self._environment(),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=_GIT_SECONDS,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as error:
+            msg = f"git: {error}"
+            raise GBrainError(msg) from error
+        # It fails when there is no repository or commit yet
+        return listed.returncode == 0 and bool(listed.stdout)
 
     def build(self, model: str | None, size: int | None) -> str:
         """Make its database, which must not exist, and register the pages. Returns the token that reads it."""

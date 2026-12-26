@@ -11,6 +11,7 @@ from typing import override
 import httpx2
 import pytest
 
+from jess.data_repo import Area, DataRepo
 from jess_brain.door import Door
 from jess_brain.gbrain import GBrain, GBrainError
 from jess_brain.jess import Jess, Wanted
@@ -80,11 +81,19 @@ class Container:
             self.now += 1
 
 
+def _add_page(places: Places) -> None:
+    (places.pages / "lighthouse.md").write_text("# Lighthouse\n")
+    DataRepo(places.data).commit(Area.BRAIN, "add a page")
+
+
 @pytest.fixture
 def container(tmp_path: Path) -> Container:
     root = tmp_path / "srv jess é"
-    places = Places(data=root / "data", index=root / "index", token_file=root / "token", door_host="127.0.0.1")
-    places.pages.mkdir(parents=True)
+    places = Places(
+        data=root / "data", index=root / "index", home=root / "home", token_file=root / "token", door_host="127.0.0.1"
+    )
+    DataRepo(places.data).create()
+    _add_page(places)
     places.index.mkdir()
     places.token_file.write_text("shared\n")
     return Container(places, FakeJess(places), FakeGBrain(places))
@@ -110,6 +119,19 @@ def test_the_index_is_built_once_for_each_model_and_again_when_it_is_gone(contai
     container.start()
     container.passes(30)
     assert container.gbrain.built[3:] == [(None, None)]
+
+
+def test_a_brain_without_a_page_waits_for_the_first_one_and_is_healthy_meanwhile(container: Container) -> None:
+    (container.places.pages / "lighthouse.md").unlink()
+    DataRepo(container.places.data).commit(Area.BRAIN, "delete the page")
+    container.gbrain.fails = True  # as GBrain does on a folder no commit holds a file of
+    container.passes(60)
+    assert container.keeper.healthy
+
+    container.gbrain.fails = False
+    _add_page(container.places)
+    container.passes(10)
+    assert container.keeper.serving is not None
 
 
 def test_the_index_there_is_stays_while_jess_or_the_new_model_does_not_answer(container: Container) -> None:

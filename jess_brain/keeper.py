@@ -3,7 +3,7 @@ Keeps GBrain running on an index built as `jess` wants it (tech §6.2, D135, D13
 
 The index is disposable: it is built again when it is missing, when another model was picked, when GBrain's release
 changed, and when GBrain can't run on it. What it was built with is in a file beside it. While it is built, and
-whenever GBrain is down, `jess` searches the words in the files.
+whenever GBrain is down, `jess` searches the words in the files. A brain without a page yet has no index to build.
 """
 
 import json
@@ -74,10 +74,14 @@ class Keeper:
             return
         built = self._built()
         try:
-            if self._to_build(built):
+            to_build = self._to_build(built)
+            if to_build and self._gbrain.has_pages():
                 self._build(built)
             elif built is not None and not self._gbrain.running:
                 self._start(built)
+            elif to_build:
+                # A new brain, with nothing to index: no failure
+                self._try_at = now + _ASK_SECONDS
         except (GBrainError, OSError) as error:
             self._failed(f"the index isn't built: {error}")
 
