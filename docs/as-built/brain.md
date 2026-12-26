@@ -1,6 +1,6 @@
 # Brain
 
-Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migration 0059). Part of the [backend](backend.md); in the API only: there is no screen, search or tool for runs yet. `jess/commands/brain/`.
+Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migration 0059). Part of the [backend](backend.md); in the API only: there is no screen or tool for runs yet. `jess/commands/brain/`.
 
 ## A page
 
@@ -58,4 +58,15 @@ A client since October, waiting for a revised quote.
 - **Outside edits:** before each command, before an undo, and each night just before the [backup](backend.md#local-backups), what differs from the last commit in `brain/` is committed as "outside edit" and recorded as one change of yours, which can be undone. Its new and changed fact lines become something you said. A process that dies between the commit and the end of its transaction leaves a page newer than its row: it is recorded the same way, and nothing is lost.
 - **Never outside `brain/`** (`files.py`): a path is plain names only (`422 page_path`), and a link on the disk is never followed, whether it is the file, a folder on the way or `brain/` itself (`503 brain_unavailable`, as when the files or git fail).
 
-Tests: `tests/test_brain_page.py` (the format), `tests/test_brain.py`, `tests/test_brain_files.py` (the files, taken back or refused), and every command's undo in `tests/test_commands.py`.
+## Search
+
+`search.py`: one function, `search_brain`, for the API and for runs. `GET /api/brain/search?q=&limit=` answers the pages, the best first, each once, with a passage and a score, which compares pages within one answer only. `python -m jess brain-search "words"` prints the same.
+
+- **`way` says how it searched:** `meaning`, `words` (no model for it, or its call was refused, as at the spending limit) or `files` (GBrain didn't answer within 8 seconds, or its index is being built: the words are looked for in the files).
+- **GBrain** ([the `brain` container](stack.md)) ranks the pages. Of its answer only the page, the passage and the score are read (`index.py`); the parts it writes for agents never are.
+- **The files have the last word.** A passage keeps only the lines that are in the page now, so nothing GBrain wrote inside one gets through, and a page that is gone or no longer says it is left out. A page that holds every word but isn't in GBrain's answer, as one it hasn't read yet, is added after its results.
+- **By words**, a page's name counts as its text, case and accents don't, and a rarer word counts more.
+
+Tests: `tests/test_brain_search.py`, on answers in the form GBrain gives, with its notices.
+
+Tests of the pages: `tests/test_brain_page.py` (the format), `tests/test_brain.py`, `tests/test_brain_files.py` (the files, taken back or refused), and every command's undo in `tests/test_commands.py`.

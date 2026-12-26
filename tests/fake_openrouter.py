@@ -15,6 +15,8 @@ KEY = "sk-or-v1-7c0f5e21"
 LARGE, SMALL = "cedar/large", "cedar/small"
 # They transcribe: $0.00001 a second, and $0.00003
 WHISPERER, LISTENER = "cedar/whisperer", "cedar/listener"
+# They find by meaning: $0.02 a million tokens read, and $0.10
+FINDER, SEEKER = "cedar/finder", "cedar/seeker"
 
 
 def listed(model: str, prompt: str, completion: str, **given: Any) -> dict[str, Any]:  # noqa: ANN401
@@ -32,6 +34,11 @@ def listed(model: str, prompt: str, completion: str, **given: Any) -> dict[str, 
 def speech(model: str, prompt: str) -> dict[str, Any]:
     shape = {"input_modalities": ["audio"], "output_modalities": ["transcription"]}
     return listed(model, prompt, "0", context_length=0, architecture=shape, top_provider={"max_completion_tokens": 0})
+
+
+def embedder(model: str, prompt: str) -> dict[str, Any]:
+    shape = {"input_modalities": ["text"], "output_modalities": ["embeddings"]}
+    return listed(model, prompt, "0", architecture=shape)
 
 
 def offer(model: str, prompt: str, completion: str = "0") -> dict[str, Any]:
@@ -120,7 +127,10 @@ class FakeOpenRouter:
         self.limit_left: float | None = None
         self.credit: float | None = 5
         self.speech = [speech(LISTENER, "0.00003"), speech(WHISPERER, "0.00001")]
+        self.embedders = [embedder(SEEKER, "0.0000001"), embedder(FINDER, "0.00000002")]
+        self.embedded: list[dict[str, Any]] = []
         self.private = [offer(LISTENER, "0.00003"), offer(WHISPERER, "0.00001"), offer(LARGE, "0.000004", "0.00002")]
+        self.private += [offer(SEEKER, "0.0000001"), offer(FINDER, "0.00000002")]
         # What is said in the next pieces of recordings, or an error's status; the last one stays
         self.said: list[str | int] = ["Call the plumber."]
         self.heard: list[dict[str, Any]] = []
@@ -139,10 +149,11 @@ class FakeOpenRouter:
         assert request.url.host == MODELS_HOST
         if request.headers["authorization"] != f"Bearer {self.key}":
             return httpx2.Response(401, json={"error": {"code": 401, "message": f"No key {self.key}"}})
-        speaks = request.url.params.get("output_modalities") == "transcription"
+        kinds = {"transcription": self.speech, "embeddings": self.embedders}
+        kind = request.url.params.get("output_modalities", "")
         reads: dict[str, Any] = {
             "/api/v1/key": {"label": "sk-or-v1-7c0...e21", "limit_remaining": self.limit_left},
-            "/api/v1/models": self.speech if speaks else self.models,
+            "/api/v1/models": kinds.get(kind, self.models),
             "/api/v1/endpoints/zdr": self.private,
         }
         if request.url.path in reads:
@@ -151,6 +162,8 @@ class FakeOpenRouter:
             return self._credits()
         if request.url.path == "/api/v1/audio/transcriptions":
             return self._transcribe(json.loads(request.content))
+        if request.url.path == "/api/v1/embeddings":
+            return self._embed(json.loads(request.content))
         assert request.url.path == "/api/v1/chat/completions"
         return self._complete(request)
 
@@ -188,3 +201,13 @@ class FakeOpenRouter:
             return httpx2.Response(said, json={"error": {"code": said, "message": "no"}})
         self.heard.append(asked)
         return httpx2.Response(200, json={"text": said, "usage": {"seconds": 2, "cost": 0.00002}})
+
+    def _embed(self, asked: dict[str, Any]) -> httpx2.Response:
+        self.embedded.append(asked)
+        texts = [asked["input"]] if isinstance(asked["input"], str) else asked["input"]
+        data = [
+            {"object": "embedding", "index": number, "embedding": [float(len(text)), 1.0, 0.0]}
+            for number, text in enumerate(texts)
+        ]
+        usage = {"prompt_tokens": 7, "total_tokens": 7, "cost": 0.0000002}
+        return httpx2.Response(200, json={"object": "list", "data": data, "model": asked["model"], "usage": usage})

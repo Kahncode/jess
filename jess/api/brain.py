@@ -8,7 +8,7 @@ something you said. Every route's words are private, so none is logged.
 from http import HTTPStatus
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from jess.api.dependencies import Session
@@ -20,7 +20,8 @@ from jess.commands.brain.known import Confidence
 from jess.commands.brain.pages import CreatePage, DeletePage, LinkPages, PagePath, SavePage, page_view
 from jess.commands.brain.paths import page_path
 from jess.commands.brain.read import BrainView, PageCommit, PageView, read_brain, read_history
-from jess.commands.brain.recorded import brain_files, in_files
+from jess.commands.brain.recorded import brain_files, files_in, in_files
+from jess.commands.brain.search import QUERY_MAX_LENGTH, SearchView, search_brain
 
 router = APIRouter(prefix="/brain", tags=["brain"])
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {
@@ -51,6 +52,19 @@ async def get_brain(session: Session) -> BrainView:
     """Every folder with its pages, those of each kind first."""
     files = brain_files(session)
     return await in_files(lambda: read_brain(files))
+
+
+@router.get("/search")
+@unlogged
+async def search_pages(
+    request: Request,
+    q: Annotated[str, Query(min_length=1, max_length=QUERY_MAX_LENGTH, description="Words, or a question")],
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> SearchView:
+    """The pages that answer it, the best first, each with a passage, and which way found them."""
+    # No session: GBrain takes its time to answer
+    state = request.app.state
+    return await search_brain(files_in(state.settings.data.root), state.brain_index, q, limit)
 
 
 @router.post("/pages", responses=_CONFLICT)

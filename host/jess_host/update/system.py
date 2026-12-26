@@ -10,18 +10,23 @@ from pathlib import Path
 from typing import TextIO
 
 from jess_host.image_signature import verify_image
-from jess_host.install import host_tools, layout, release, release_note, stack
+from jess_host.install import brain_image, host_tools, layout, release, release_note, stack
 from jess_host.install.actions import Action, apply_all
 from jess_host.install.machine import InstallError
 from jess_host.install.system import SystemMachine
 from jess_host.update import api, config_folder, database, folders, registry, vault_file
 from jess_host.update.context import updates_folder
+from jess_host.update.images import parse_images, unused_brains
 from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
 from jess_host.update.state import timestamp
 
 PROJECT = "jess"
 VERSION_LABEL = "org.opencontainers.image.version"
 DEFAULT_APP_PORT, DEFAULT_ADMIN_PORT = 8080, 8081
+
+
+def _signed(repository: str, digest: str) -> None:
+    verify_image(digest, image=repository)
 
 
 class SystemInstance:
@@ -81,7 +86,7 @@ class SystemInstance:
     def verify(self, target: Release) -> None:
         digest = target.image.partition("@")[2]
         try:
-            release.verified(target.repository, digest, lambda repo, sha: verify_image(sha, image=repo))
+            release.verified(target.repository, digest, _signed)
         except InstallError as error:
             raise UpdateError(str(error)) from error
 
@@ -89,6 +94,8 @@ class SystemInstance:
         staged = self.updates / "releases" / target.version
         try:
             with release.image_files(self.machine, target.image) as files:
+                compose = (files / "deploy" / "compose.yaml").read_text(encoding="utf-8")
+                brain_image.fetch(self.machine, compose, _signed)
                 shutil.rmtree(staged, ignore_errors=True)
                 staged.mkdir(mode=0o700, parents=True)
                 shutil.copytree(files / "deploy", staged / "deploy")
@@ -228,6 +235,12 @@ class SystemInstance:
         listed = self._command("docker", "image", "ls", "--digests", "--no-trunc", "--format", "{{json .}}", repository)
         return parse_images(listed, repository)
 
+    def unused_brain_images(self, kept: list[Release]) -> list[str]:
+        try:
+            return unused_brains(self.machine, kept, self.images)
+        except InstallError as error:
+            raise UpdateError(str(error)) from error
+
     def remove_image(self, reference: str) -> None:
         # Removing an image's last tag takes its digest reference with it, so the next one may be gone already
         try:
@@ -268,19 +281,3 @@ class SystemInstance:
         if not self.under_journal:
             syslog.openlog("jess-update", 0, syslog.LOG_DAEMON)
             syslog.syslog(syslog.LOG_ERR if error else syslog.LOG_INFO, message)
-
-
-def parse_images(listed: str, repository: str) -> list[LocalImage]:
-    """`docker image ls --format '{{json .}}'`: one line per tag. Grouped by digest; images with no digest skipped."""
-    references: dict[str, list[str]] = {}
-    for line in listed.splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        digest, tag = row.get("Digest", ""), row.get("Tag", "")
-        if not digest.startswith("sha256:") or row.get("Repository") != repository:
-            continue
-        refs = references.setdefault(digest, [f"{repository}@{digest}"])
-        if tag and tag != "<none>":
-            refs.insert(0, f"{repository}:{tag}")
-    return [LocalImage(digest, tuple(refs)) for digest, refs in references.items()]

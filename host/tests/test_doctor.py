@@ -270,6 +270,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "environment-secrets": "failure",
         "google-credentials": "failure",
         "model-credentials": "failure",
+        "brain": "failure",
         "calendar-writes": "failure",
         "mail-sending": "failure",
         "google-address": "failure",

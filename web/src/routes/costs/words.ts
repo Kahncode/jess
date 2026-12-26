@@ -14,6 +14,7 @@ const USES: Record<Role, string> = {
   classifier: "Sorting",
   summaries: "Summaries",
   speech_to_text: "Speech",
+  embeddings: "Brain search",
 };
 
 const GONE = {

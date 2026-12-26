@@ -13,6 +13,7 @@ import uuid
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from datetime import date, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, insert, select, text, update
@@ -56,7 +57,12 @@ class CoreFactsFullError(CommandError):
 
 
 def brain_files(session: AsyncSession) -> BrainFiles:
-    if (root := data_root(session)) is None:
+    return files_in(data_root(session))
+
+
+def files_in(root: Path | None) -> BrainFiles:
+    """The brain of a data folder."""
+    if root is None:
         msg = "There is no data folder to keep the brain in"
         raise BrainUnavailableError(msg)
     return BrainFiles(DataRepo(root))

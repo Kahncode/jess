@@ -9,18 +9,12 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fake_releases import REPOSITORY, Image
+from fake_releases import PASSING, REPOSITORY, Image, key
 from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, Pause, PauseStatus, Release, UpdateError
-
-PASSING = {"shared-folders:data": "pass", "listeners": "pass"}
 
 
 class KilledError(BaseException):
     """The updater's process killed: no handler of the updater may catch it."""
-
-
-def _key(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
 
 
 @dataclass
@@ -36,6 +30,7 @@ class FakeInstance:
     tools: set[str] = field(default_factory=set)
     link: str = ""
     pulled: set[str] = field(default_factory=set)
+    brains: set[str] = field(default_factory=set)  # the brain's images here
     failing_checks: set[str] = field(default_factory=set)  # failing before any update
     repairs: list[str] = field(default_factory=list)
     jobs_until: float = 0.0  # when the running jobs end
@@ -100,6 +95,7 @@ class FakeInstance:
         self.step("stage")
         (self.root / "updates" / "releases" / target.version).mkdir(parents=True, exist_ok=True)
         self.tools.add(target.version)
+        self.brains |= {self.registry[target.version].brain or ""} - {""}
 
     def notes(self, target: Release) -> str:
         self.step("notes")
@@ -221,12 +217,12 @@ class FakeInstance:
         self.step("start")
         self.database_up, self.booting = True, 0
         image, schema = self.registry[self.configured], str(self.database["schema"])
-        if _key(schema) > _key(image.version) and self.registry[schema].breaks_previous:
+        if key(schema) > key(image.version) and self.registry[schema].breaks_previous:
             self.running = None
             msg = "migrate exited with code 1"
             raise UpdateError(msg)
-        self.database["schema"] = max(schema, image.version, key=_key)
-        self.vault = max(self.vault, image.version, key=_key)
+        self.database["schema"] = max(schema, image.version, key=key)
+        self.vault = max(self.vault, image.version, key=key)
         self.running = image.version
         if not image.layout.items() <= self.folders.items():
             msg = "invalid mount config: bind source path does not exist"
@@ -271,8 +267,12 @@ class FakeInstance:
             LocalImage(self.registry[version].digest, (f"{repository}:{version}",)) for version in sorted(self.pulled)
         ]
 
+    def unused_brain_images(self, kept: list[Release]) -> list[str]:
+        return sorted(self.brains - {self.registry[release.version].brain for release in kept})
+
     def remove_image(self, reference: str) -> None:
         self.step("remove_image")
+        self.brains.discard(reference)
         self.pulled.discard(reference.rpartition(":")[2])
 
     def tool_versions(self) -> list[str]:

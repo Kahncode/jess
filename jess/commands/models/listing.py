@@ -14,7 +14,7 @@ from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
 from jess.commands.models.key import ask_provider
 from jess.commands.secrets.client import SecretsClient
-from jess.db.model_models import ModelPrice, SpeechModel
+from jess.db.model_models import EmbeddingModel, ModelPrice, SpeechModel
 from jess.db.user import require_user
 
 
@@ -41,7 +41,7 @@ async def read_list(client: SecretsClient, user: UUID, secret_id: UUID, path: st
 
 
 async def keep_listed(
-    session: AsyncSession, table: type[ModelPrice | SpeechModel], listed: list[dict[str, Any]]
+    session: AsyncSession, table: type[ModelPrice | SpeechModel | EmbeddingModel], listed: list[dict[str, Any]]
 ) -> None:
     """The rows of a list, by their `model`: the ones it no longer has go."""
     user_id, now = await require_user(session), await database_now(session)

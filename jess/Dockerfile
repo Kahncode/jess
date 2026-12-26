@@ -8,6 +8,7 @@
 # config.prod.migrate.yaml for `migrate upgrade head`. `healthcheck api|worker` is the containers' health check.
 # A release passes its version and commit, which the image's labels and `/health` give, and its notes:
 #   docker buildx build --build-arg VERSION=1.2.0 --build-arg COMMIT=$(git rev-parse HEAD) \
+#     --build-arg BRAIN_IMAGE=ghcr.io/kahncode/jess-brain@sha256:... \
 #     --build-context release-notes=<a folder with notes.md> ...
 
 # The web app, built once and copied into the image as files: Node is not in the image. Built on the build machine's
@@ -78,6 +79,10 @@ COPY --from=web /web/dist/ web/
 # the Compose file and the files it mounts, and the host tools' sources, lock and Python version. Not installed here
 COPY .python-version ./
 COPY deploy/ deploy/
+# The release's own image of `brain`, by digest, goes into its Compose file: an updater that verified this image needs
+# no other setting to start it. Built from the sources alone, it stays the local one (jess_brain/Dockerfile)
+ARG BRAIN_IMAGE=jess-brain:local
+RUN sed -i "s|jess-brain:local|$BRAIN_IMAGE|" deploy/compose.yaml && grep -qF ":-$BRAIN_IMAGE}" deploy/compose.yaml
 COPY host/ host/
 COPY --from=release-notes /notes.md release-notes.md
 

@@ -23,7 +23,7 @@ def environment_secrets(context: Context) -> list[Result]:
     secrets = _secret_values(context)
     results: list[Result] = []
     for container in context.jess_containers():
-        names = sorted(name for name, value in container.environment.items() if _holds_secret(name, value, secrets))
+        names = sorted(name for name, value in container.environment.items() if holds_secret(name, value, secrets))
         result_id = f"environment-secrets:{container.name}"
         if names:
             results.append(
@@ -50,7 +50,7 @@ def _secret_values(context: Context) -> list[str]:
     return values
 
 
-def _holds_secret(name: str, value: str, secrets: list[str]) -> bool:
+def holds_secret(name: str, value: str, secrets: list[str]) -> bool:
     if not value:
         return False
     if any(secret in value for secret in secrets) or _URL_WITH_PASSWORD.search(value):

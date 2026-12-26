@@ -1,5 +1,5 @@
-// Settings, Tools and models (setup-notices.js; features §21, tech §4.3): the two models and the one of each job, each
-// with its price, what the month cost, its limit, and the limits by space and project. Web search, reading pages and the
+// Settings, Tools and models (setup-notices.js; features §21, tech §4.3): the two models, brain search's, speech's and the one of each
+// job, each with its price, what the month cost, its limit, and the limits by space and project. Web search, reading pages and the
 // browser come with the parts of Jess that use them.
 
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ import {
 } from "@/routes/costs/data";
 import { LimitField } from "@/routes/costs/limit-field";
 import { LIMIT_REACHED } from "@/routes/costs/words";
+import { BrainSearch } from "@/routes/models/brain-search";
 import { type Choices, choicesQuery, type JobModel, useModelWrites } from "@/routes/models/data";
 import { ModelLine } from "@/routes/models/picker";
 import { TwoModels } from "@/routes/models/two-models";
@@ -48,7 +49,7 @@ function Speech({
     <ModelLine
       title={JOBS[job.role]}
       model={model}
-      speech
+      kind="speech"
       cost={cost(model)}
       onPick={(picked) => setJob(job.role, picked)}
       reset={
@@ -62,7 +63,7 @@ function Speech({
 
 function Job({ job, choices }: { job: JobModel; choices: Choices }) {
   const { setJob } = useModelWrites();
-  if (job.follows === "cheapest_speech") return null;
+  if (job.follows === "cheapest_speech" || job.follows === null) return null;
   const followed = SLOTS[job.follows].title.toLowerCase();
   return (
     <ModelLine
@@ -111,10 +112,11 @@ function Models() {
   return (
     <Section
       title="Models"
-      about="Everything I do uses one of the two, unless you give it its own. Speech needs its own kind, so I took the cheapest that does it."
+      about="Everything I do uses the main or the cheap one, unless you give it its own. Brain search and speech need their own kind. I took the cheapest for speech."
     >
       <Lines>
         <TwoModels choices={choices} cost={costOf} />
+        <BrainSearch choices={choices} cost={costOf} />
         {speech && <Speech job={speech} choices={choices} cost={costOf} />}
       </Lines>
       <details>
