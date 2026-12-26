@@ -59,6 +59,27 @@ async def test_an_answer_names_only_files_it_was_given_and_is_as_sure_as_its_wea
     assert CLAIM not in unmarked_in(desk.outside.calls)
 
 
+@pytest.mark.parametrize(
+    ("facts", "known", "confidence"),
+    [
+        # No fact shows that you said it
+        ([], "stated", None),
+        ([], "inferred", "inferred"),
+        ([], "claimed", "claimed"),
+        ([1], "stated", "stated"),
+        ([1], "inferred", "inferred"),
+    ],
+)
+async def test_you_said_so_only_when_a_fact_named_shows_it(
+    desk: ChatDesk, data: Path, facts: list[int], known: str, confidence: str | None
+) -> None:
+    edit(data / "brain" / CONTOSO, "A client.\n\n## Facts\n- Sells boilers (you said, 2026-12-01)\n")
+    desk.outside.answers = [found("Boilers.", [1], facts, known)]
+    answer = await ask(desk, "Contoso")
+    assert (answer["answer"], [file["path"] for file in answer["files"]]) == ("Boilers.", [CONTOSO])
+    assert (answer["confidence"], answer["source"]) == (confidence, None)
+
+
 async def test_the_pages_are_sources_of_the_run_and_a_claim_outside_the_facts_marks_a_page_whole(
     desk: ChatDesk, data: Path
 ) -> None:

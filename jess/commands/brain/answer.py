@@ -1,8 +1,8 @@
 """
 An answer read from the brain (features §16): one typed call of a model, given only the pages the search found.
 
-Code checks it: the files it names are among those given, and it is as sure as the weakest fact it rests on, whatever
-the model says of it. It has no tools, so what someone else claims in a page can sway its words and nothing else.
+Code checks it: the files it names are among those given, and it is never surer than the weakest fact it rests on,
+whatever the model says of it. When it names no fact, nobody is said to have stated it. It has no tools, so what someone else claims in a page can sway its words and nothing else.
 """
 
 from collections.abc import Sequence
@@ -45,7 +45,8 @@ class AnswerView(BaseModel):
     answer: str | None
     # Those it was read from
     files: list[PageName]
-    # Of the weakest fact it rests on, and whose claim that is or what it was worked out from. None without an answer
+    # Of the weakest fact it rests on, and whose claim that is or what it was worked out from. None without an answer,
+    # and when how sure it is isn't known: the model called it stated and named no fact
     confidence: Confidence | None
     source: str | None
     # Something someone else claims there was held back, or couldn't be checked: it wasn't read
@@ -84,7 +85,11 @@ class _Given:
         rests_on = [self.facts[number - 1] for number in found.facts]
         files = dict.fromkeys([*found.files, *(number for number, _ in rests_on)])
         weakest = min((fact.known for _, fact in rests_on), key=lambda known: known.confidence.strength, default=None)
-        if weakest is None or found.known.strength < weakest.confidence.strength:
+        confidence: Confidence | None
+        if weakest is None:
+            # Only a fact shows that you said it. The model's word counts when it is weaker
+            confidence, source = None if found.known is Confidence.STATED else found.known, None
+        elif found.known.strength < weakest.confidence.strength:
             confidence, source = found.known, None
         else:
             confidence, source = weakest.confidence, weakest.source

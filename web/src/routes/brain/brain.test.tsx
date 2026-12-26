@@ -118,6 +118,8 @@ it("says how full the core facts are, and by how much a save is over", async () 
   const brain = fakeBrain([]);
   renderAt("/brain");
   expect(await screen.findByRole("meter")).toHaveAttribute("aria-valuenow", "25");
+  const linked = screen.getByRole("group", { name: "Linked" });
+  expect(within(linked).getByRole("link")).toHaveTextContent("How to work with meAlways in mind");
   press("Edit");
   write("Core facts", "a".repeat(2012));
   press("Save");
@@ -158,6 +160,21 @@ it("finds files while you type, and asks only on Enter, naming the files read", 
   await waitFor(() => {
     expect(router.state.location.search).toEqual({ open: "notes/Bank.md" });
   });
+});
+
+it.each([
+  ["stated", "You said so."],
+  [null, "I can't tell how sure this is. Check the files it came from."],
+] as const)("tells how sure an answer is when it is %s", async (confidence, words) => {
+  const brain = fakeBrain([page("notes/Bank.md", { text: "The bank offers 3.1%" })]);
+  const files = [{ path: "notes/Bank.md", name: "Bank", kind: "note" as const }];
+  brain.answer = { answer: "It offers 3.1%.", files, confidence, source: null, left_out: false };
+  renderAt("/brain");
+  const field = await screen.findByRole("searchbox", { name: "Ask or search" });
+  fireEvent.change(field, { target: { value: "bank" } });
+  fireEvent.submit(field);
+  await screen.findByText(words);
+  if (confidence === null) expect(screen.queryByText("You said so.")).toBeNull();
 });
 
 it("says so when no file has the answer", async () => {

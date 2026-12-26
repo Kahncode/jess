@@ -53,13 +53,14 @@ export function howKnown(format: Formatter, { confidence, source, on }: Fact): s
   return on ? `${said}, ${dateWord(format, on)}` : said;
 }
 
-/** How sure an answer is, from the weakest fact it rests on. */
+/** How sure an answer is, from the weakest fact it rests on. Yours only when every one of them is. */
 export function howSure({ confidence, source }: Answer): string {
   if (confidence === "claimed")
     return `${upper(source ?? "someone else")} says so. You haven't confirmed it.`;
   if (confidence === "inferred")
     return `I worked it out${source ? ` from ${source}` : ""}. You haven't confirmed it.`;
-  return "You said so.";
+  if (confidence === "stated") return "You said so.";
+  return "I can't tell how sure this is. Check the files it came from.";
 }
 
 export const filesWord = (count: number) => `${String(count)} ${count === 1 ? "file" : "files"}`;
