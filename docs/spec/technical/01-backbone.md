@@ -254,7 +254,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
 ### 1.18 Security self-check
 - **`jess doctor --security`**, run by the host updater at every start and after every update, and in CI against the Compose file. It checks, among others:
   - each run kind's egress policy, and that no token or key sits in the environment of `jess`, `sandbox` or `brain`;
-  - no Google token or client secret outside `secrets`: in an environment, in `config/` or in a recent log;
+  - no Google token, client secret or key, nor a model's key, outside `secrets`: in an environment, in `config/`, in a file mounted in a container or in a recent log;
   - the broker's write rules for calendars, tried in the `secrets` container (§5.1);
   - no setting that can send Google sign-ins elsewhere than to Google, or the OpenRouter key elsewhere than to OpenRouter, which only the end-to-end tests have (§1.17);
   - the sandbox hardening and per-run isolation settings (§1.6);
