@@ -15,6 +15,7 @@ from jess.api.admin import serve_admin_api
 from jess.api.agreement import router as agreement_router
 from jess.api.automations import router as automations_router
 from jess.api.backups import router as backups_router
+from jess.api.brain import router as brain_router
 from jess.api.calendar import router as calendar_router
 from jess.api.capture_review import router as capture_review_router
 from jess.api.captures import router as captures_router
@@ -114,6 +115,7 @@ def add_routes(app: FastAPI) -> None:
         models_router,
         costs_router,
         agreement_router,
+        brain_router,
         connections_router,
         places_router,
         plan_router,
@@ -135,7 +137,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     start_time = time.perf_counter()
     settings = settings or get_settings()
     configure_logging(settings)
-    database = Database(settings.database)
+    database = Database(settings.database, settings.data.root)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

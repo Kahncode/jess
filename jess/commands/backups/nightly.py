@@ -1,5 +1,5 @@
 """
-Every night: the data folder's bundle, the vault's snapshot, and a check that the database's backups go on (tech §2.8).
+Every night: what you changed in the brain by hand committed, the data folder's bundle, the vault's snapshot, and a check that the database's backups go on (tech §2.8).
 
 The database's own full backup is made an hour before by the `backups` container, which Jess can't ask anything: this
 only reads that it happened, so a backup that stops shows in Automations and in the Inbox like any failed routine. Each
@@ -13,6 +13,7 @@ from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.read import database_backups
+from jess.commands.brain.recorded import settle
 from jess.commands.layer import CommandError
 from jess.commands.runs.registry import Need, Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
@@ -32,6 +33,7 @@ def next_night(after: datetime) -> datetime:
 
 async def back_up(session: AsyncSession, settings: JessSettings, secrets: SecretsClient, now: datetime) -> Outcome:
     problems = [
+        await _commit_outside_edits(session),
         await _back_up_data(settings, now),
         await _back_up_vault(secrets),
         await _check_database(session, settings.backups.database, now),
@@ -39,6 +41,15 @@ async def back_up(session: AsyncSession, settings: JessSettings, secrets: Secret
     if failed := [problem for problem in problems if problem]:
         return Outcome(result=RunResult.FAILED, output=". ".join(failed))
     return Outcome(result=RunResult.SILENT, output="Backed up: the database, the vault and your files")
+
+
+async def _commit_outside_edits(session: AsyncSession) -> str | None:
+    """Before the bundle, which holds what is committed only."""
+    try:
+        await settle(session)
+    except CommandError as error:
+        return f"What you changed in the brain could not be committed: {error}"
+    return None
 
 
 async def _back_up_data(settings: JessSettings, now: datetime) -> str | None:

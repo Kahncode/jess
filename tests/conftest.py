@@ -167,9 +167,9 @@ def settings(migrated_database: ScratchDatabase) -> JessSettings:
 
 
 @pytest.fixture
-async def database(settings: JessSettings) -> AsyncIterator[Database]:
-    """The app account's database, as the API and the worker have it."""
-    database = Database(settings.database)
+async def database(settings: JessSettings, tmp_path: Path) -> AsyncIterator[Database]:
+    """The app account's database, as the API and the worker have it, with a data folder of its own by default."""
+    database = Database(settings.database, settings.data.root or tmp_path / "dätä of jess")
     yield database
     await database.close()
 

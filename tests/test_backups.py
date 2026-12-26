@@ -147,11 +147,11 @@ def test_a_full_backup_is_due_once_a_night_and_made_up_for(last: datetime | None
 
 
 async def test_a_night_backs_up_the_files_and_the_vault_and_checks_the_database(
-    server: Server, settings: JessSettings, database: Database, tmp_path: Path
+    server: Server, settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path
 ) -> None:
     server.full_backup_ended(NOW - timedelta(hours=1))
 
-    async with database.transaction() as session:
+    async with database.transaction(user_id=user_id) as session:
         outcome = await nightly.back_up(session, settings, server.secrets, NOW)
 
     assert outcome.result is RunResult.SILENT, outcome.output
@@ -164,13 +164,13 @@ async def test_a_night_backs_up_the_files_and_the_vault_and_checks_the_database(
 
 @pytest.mark.parametrize("part", ["database", "vault", "data"])
 async def test_a_part_that_fails_fails_the_night_and_the_others_are_still_made(
-    server: Server, settings: JessSettings, database: Database, part: str
+    server: Server, settings: JessSettings, database: Database, user_id: UUID, part: str
 ) -> None:
     server.full_backup_ended(NOW - timedelta(days=3 if part == "database" else 0))
     if part != "database":
         (server.root / "backups" / part).rmdir()
 
-    async with database.transaction() as session:
+    async with database.transaction(user_id=user_id) as session:
         outcome = await nightly.back_up(session, settings, server.secrets, NOW)
 
     assert outcome.result is RunResult.FAILED

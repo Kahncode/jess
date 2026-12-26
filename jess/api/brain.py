@@ -1,0 +1,118 @@
+"""
+`/api/brain`: the pages of the brain (features §16), read from their files and changed one command at a time.
+
+A page is named by its path in the brain, `companies/Contoso.md`, in the query or the body. What you write here is
+something you said. Every route's words are private, so none is logged.
+"""
+
+from http import HTTPStatus
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+
+from jess.api.dependencies import Session
+from jess.api.guard import unlogged
+from jess.api.written import Written
+from jess.commands import Actor, execute
+from jess.commands.brain.facts import ConfirmFact, CorrectFact, FactText, ForgetFact, RememberFact
+from jess.commands.brain.known import Confidence
+from jess.commands.brain.pages import CreatePage, DeletePage, LinkPages, PagePath, SavePage, page_view
+from jess.commands.brain.paths import page_path
+from jess.commands.brain.read import BrainView, PageCommit, PageView, read_brain, read_history
+from jess.commands.brain.recorded import brain_files, in_files
+
+router = APIRouter(prefix="/brain", tags=["brain"])
+_NOT_FOUND: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.NOT_FOUND: {"description": "`page_not_found` or `fact_not_found`"},
+    HTTPStatus.UNPROCESSABLE_CONTENT: {
+        "description": "`page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap`"
+    },
+}
+_CONFLICT: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.CONFLICT: {"description": "`page_changed`: saved elsewhere since, with both texts; `page_exists`"}
+}
+Path = Annotated[str, Query(max_length=500, description="The page's path in the brain")]
+
+
+class SaidFact(BaseModel):
+    path: PagePath
+    text: FactText
+
+
+class RightFact(SaidFact):
+    # What the line says now
+    fact_text: FactText
+
+
+@router.get("")
+@unlogged
+async def get_brain(session: Session) -> BrainView:
+    """Every folder with its pages, those of each kind first."""
+    files = brain_files(session)
+    return await in_files(lambda: read_brain(files))
+
+
+@router.post("/pages", responses=_CONFLICT)
+@unlogged
+async def create_page(session: Session, body: CreatePage) -> Written[PageView]:
+    return Written.of(await execute(session, body, actor=Actor.YOU))
+
+
+@router.get("/page", responses=_NOT_FOUND)
+@unlogged
+async def get_page(session: Session, path: Path) -> PageView:
+    return await page_view(session, page_path(path))
+
+
+@router.put("/page", responses=_NOT_FOUND | _CONFLICT)
+@unlogged
+async def save_page(session: Session, body: SavePage) -> Written[PageView]:
+    """Save the whole text. A fact line you add or change is something you said; the others keep what they say."""
+    return Written.of(await execute(session, body, actor=Actor.YOU))
+
+
+@router.delete("/page", responses=_NOT_FOUND)
+@unlogged
+async def delete_page(session: Session, path: Path) -> Written[None]:
+    return Written.of(await execute(session, DeletePage(path=page_path(path)), actor=Actor.YOU))
+
+
+@router.get("/page/history", responses=_NOT_FOUND)
+@unlogged
+async def get_page_history(session: Session, path: Path) -> list[PageCommit]:
+    """The latest changes of the page, newest first."""
+    files = brain_files(session)
+    return await in_files(lambda: read_history(files, page_path(path)))
+
+
+@router.post("/page/links", responses=_NOT_FOUND)
+@unlogged
+async def link_pages(session: Session, body: LinkPages) -> Written[PageView]:
+    return Written.of(await execute(session, body, actor=Actor.YOU))
+
+
+@router.post("/page/facts", responses=_NOT_FOUND)
+@unlogged
+async def remember_fact(session: Session, body: SaidFact) -> Written[PageView]:
+    command = RememberFact(path=body.path, text=body.text, confidence=Confidence.STATED)
+    return Written.of(await execute(session, command, actor=Actor.YOU))
+
+
+@router.post("/page/facts/correct", responses=_NOT_FOUND)
+@unlogged
+async def correct_fact(session: Session, body: RightFact) -> Written[PageView]:
+    command = CorrectFact(path=body.path, fact_text=body.fact_text, text=body.text, confidence=Confidence.STATED)
+    return Written.of(await execute(session, command, actor=Actor.YOU))
+
+
+@router.post("/page/facts/forget", responses=_NOT_FOUND)
+@unlogged
+async def forget_fact(session: Session, body: ForgetFact) -> Written[PageView]:
+    return Written.of(await execute(session, body, actor=Actor.YOU))
+
+
+@router.post("/page/facts/confirm", responses=_NOT_FOUND)
+@unlogged
+async def confirm_fact(session: Session, body: ConfirmFact) -> Written[PageView]:
+    return Written.of(await execute(session, body, actor=Actor.YOU))

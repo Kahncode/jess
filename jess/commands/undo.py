@@ -13,6 +13,7 @@ from sqlalchemy import exists, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.brain.recorded import put_back, settle, wrote_pages
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes, restore
 from jess.commands.layer import COMMANDS, Actor, ChangeSetRow, CommandError, NotFoundError, recording
 from jess.db.calendar_write_models import CalendarWrite
@@ -118,6 +119,9 @@ async def check_undo(session: AsyncSession, change_set_id: UUID) -> tuple[Change
         # Before the rows: the parent and `blocks` loop checks take this lock too, so taken after the rows it would wait
         # in the reverse order of a command changing the tree, and deadlock with it
         await session.execute(text("SELECT jess_lock_item_tree()"))
+    if wrote_pages(changes):
+        # What you changed by hand since counts as changed since
+        await settle(session)
     if changed := await changed_since(session, changes, lock=True):
         raise ChangedSinceError(changed)
     return original, changes
@@ -145,6 +149,8 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, even
             # Newest first, so a row is removed before the one it depends on
             for change in reversed(changes):
                 await restore(session, change)
+            if wrote_pages(changes):
+                await put_back(session, changes, row.summary)
     except IntegrityError as error:
         raise ConflictsError from error
     return row.id
