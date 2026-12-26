@@ -56,16 +56,20 @@ class ModelCalls:
         if key is None:
             raise NoModelKeyError
         caller = Caller(user_id, key, purpose, typed=turn is not None)
-        transport = PaidTransport(self._database, self._secrets, caller)
-        client = AsyncOpenAI(
-            api_key=_NO_KEY,
-            base_url=API,
-            # One request, one reservation: whoever calls decides whether to try again
-            max_retries=0,
-            http_client=httpx2.AsyncClient(transport=transport, trust_env=False),
-        )
-        settings = OpenRouterModelSettings(max_tokens=MAX_WRITTEN_TOKENS, openrouter_usage={"include": True})
-        return JessModel(OpenRouterModel(name, provider=OpenRouterProvider(openai_client=client), settings=settings))
+        return model_over(PaidTransport(self._database, self._secrets, caller), name)
+
+
+def model_over(transport: httpx2.AsyncBaseTransport, name: str) -> Model:
+    """The model by its name, set as Jess sets every one. The transport adds the key, and pays: in Jess, `PaidTransport`."""
+    client = AsyncOpenAI(
+        api_key=_NO_KEY,
+        base_url=API,
+        # One request, one reservation: whoever calls decides whether to try again
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=transport, trust_env=False),
+    )
+    settings = OpenRouterModelSettings(max_tokens=MAX_WRITTEN_TOKENS, openrouter_usage={"include": True})
+    return JessModel(OpenRouterModel(name, provider=OpenRouterProvider(openai_client=client), settings=settings))
 
 
 class JessModel(WrapperModel):

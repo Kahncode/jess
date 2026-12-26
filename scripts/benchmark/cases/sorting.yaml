@@ -1,0 +1,82 @@
+# What the user adds in their own words, and the things Jess must find in it, in order (`Thing` in
+# scripts/benchmark/cases.py): only the fields given are compared. 2027-01-04 is a Monday.
+cases:
+  - name: task-with-a-day
+    language: en
+    said_on: 2027-01-04
+    words: Send the signed lease to the agency by Friday
+    finds:
+      - {what: task, due: 2027-01-08, owner: you}
+  - name: three-things-at-once
+    language: en
+    said_on: 2027-01-04
+    words: Buy stamps by tomorrow. Tom owes me the floor plans. One day I'd like to learn the cello.
+    finds:
+      - {what: task, due: 2027-01-05}
+      - {what: waiting, who: Tom}
+      - {what: someday, due: null}
+  - name: correction
+    language: en
+    said_on: 2027-01-04
+    words: Return the library books on Wednesday, no, Thursday
+    finds:
+      - {what: task, due: 2027-01-07}
+  - name: known-project-and-label
+    language: en
+    said_on: 2027-01-04
+    words: For the kitchen renovation, pick the tiles by 20 January
+    projects: {P1: Kitchen renovation, P2: Tax return}
+    labels: {L1: Home, L2: Health}
+    finds:
+      - {what: task, project: P1, labels: [L1], due: 2027-01-20}
+  - name: same-thing-again
+    language: en
+    said_on: 2027-01-04
+    words: Get the car insurance renewed before the end of January
+    items: {I1: Renew the car insurance, I2: Wash the car}
+    finds:
+      - {what: task, same_as: I1, due: 2027-01-31}
+  - name: said-length-and-week
+    language: en
+    said_on: 2027-01-04
+    words: This week, spend 45 minutes sorting the photos
+    finds:
+      - {what: task, minutes: 45, for_this_week: true}
+  - name: a-note
+    language: en
+    said_on: 2027-01-04
+    words: The alarm of the holiday house is made by Contoso, model 12
+    finds:
+      - {what: note, due: null}
+  - name: unclear-asks
+    language: en
+    said_on: 2027-01-04
+    words: Marc
+    finds:
+      - {asks: true}
+  - name: tache-et-attente
+    language: fr
+    said_on: 2027-01-04
+    words: Appeler le dentiste mercredi, et Sophie doit m'envoyer le devis
+    finds:
+      - {what: task, due: 2027-01-06}
+      - {what: waiting, who: Sophie}
+  - name: nouveau-projet
+    language: fr
+    said_on: 2027-01-04
+    words: "Nouveau projet Déménagement : réserver le camion pour le 1er février"
+    finds:
+      - {what: task, new_project: Déménagement, due: 2027-02-01}
+  - name: tarea-con-duracion
+    language: es
+    said_on: 2027-01-04
+    words: Revisar el contrato el jueves, me llevará dos horas
+    finds:
+      - {what: task, due: 2027-01-07, minutes: 120}
+  - name: misma-tarea
+    language: es
+    said_on: 2027-01-04
+    words: Tengo que renovar el pasaporte antes del 15 de enero
+    items: {I1: Renovar el pasaporte, I2: Reservar el vuelo a Lisboa}
+    finds:
+      - {what: task, same_as: I1, due: 2027-01-15}

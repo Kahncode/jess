@@ -14,12 +14,14 @@ from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic_ai.models import Model
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.assistant import assistant_name
 from jess.commands.costs.ledger import Purpose
+from jess.commands.decisions.templates import Fact
 from jess.commands.effects.deciding import Wanted
 from jess.commands.effects.your_words import your_words
 from jess.commands.layer import CommandError
@@ -85,29 +87,56 @@ class _Answer(BaseModel):
     probability: Annotated[float, Field(ge=0, le=1, description="How likely it is that this is what they asked for")]
 
 
+class Shown(_Data):
+    """All the checker is shown: your words, the rule and the action, each a value code took from its source."""
+
+    # Of each message, the oldest first; an empty one is an answer to a question of Jess's
+    wrote: tuple[str, ...] = ()
+    # The action, as Settings lists it: "move events with guests"
+    does: str
+    space: str
+    # A rule allows it in this space; `allowed_for`: for this recipient alone
+    allowed: bool = True
+    allowed_for: str | None = None
+    reaches: tuple[str, ...] = ()
+    facts: tuple[Fact, ...] = ()
+
+    @property
+    def text(self) -> str:
+        asked = "\n".join(each or _NOT_SHOWN for each in self.wrote)
+        allowed = f"To {self.does} in {self.space}" if self.allowed else "Nothing"
+        if self.allowed and self.allowed_for is not None:
+            allowed += f", for {_address(self.allowed_for)}"
+        facts = [
+            f"To {self.does}",
+            f"Space: {self.space}",
+            *(f"Reaches: {_address(each)}" for each in self.reaches),
+            *([] if self.reaches else ["Reaches: people who can't be named"]),
+            *(f"{each.label}: {each.value}" for each in self.facts),
+        ]
+        return "\n\n".join(
+            (
+                f"What the user wrote:\n{asked or 'Nothing: a routine or background work wants this'}",
+                f"What they allowed before, by a rule:\n{allowed}",
+                "What is about to be done:\n" + "\n".join(f"- {each}" for each in facts),
+            )
+        )
+
+
 async def question_of(session: AsyncSession, wanted: Wanted, rule: TrustRule | None) -> Question:
     effect, declared = wanted.effect, wanted.declared
     query = select(Space.name).where(Space.id == declared.space_id)
     space = (await session.execute(query)).scalar_one_or_none() or "a space that was removed"
-    asked = "\n".join(each or _NOT_SHOWN for each in await your_words(session, wanted.asker.run_id))
-    allowed = "Nothing" if rule is None else f"To {effect.does} in {space}"
-    if rule is not None and rule.recipient is not None:
-        allowed += f", for {_address(rule.recipient)}"
-    facts = [
-        f"To {effect.does}",
-        f"Space: {space}",
-        *(f"Reaches: {_address(each.address)}" for each in declared.recipients),
-        *([] if declared.recipients else ["Reaches: people who can't be named"]),
-        *(f"{each.label}: {each.value}" for each in effect.for_checker(wanted.target)),
-    ]
-    text = "\n\n".join(
-        (
-            f"What the user wrote:\n{asked or 'Nothing: a routine or background work wants this'}",
-            f"What they allowed before, by a rule:\n{allowed}",
-            "What is about to be done:\n" + "\n".join(f"- {each}" for each in facts),
-        )
+    shown = Shown(
+        wrote=tuple(await your_words(session, wanted.asker.run_id)),
+        does=effect.does,
+        space=space,
+        allowed=rule is not None,
+        allowed_for=None if rule is None else rule.recipient,
+        reaches=tuple(each.address for each in declared.recipients),
+        facts=tuple(effect.for_checker(wanted.target)),
     )
-    return Question(text=text, space_id=declared.space_id, run_id=wanted.asker.run_id)
+    return Question(text=shown.text, space_id=declared.space_id, run_id=wanted.asker.run_id)
 
 
 def _address(address: str) -> str:
@@ -120,8 +149,8 @@ async def look(work: Work, client: SecretsClient, question: Question) -> Opinion
     doubt = Doubt.NO_ANSWER
     try:
         async with asyncio.timeout(_SECONDS):
-            answer = await _answer(work, client, question)
-        doubt = None if answer.as_asked and answer.probability >= _SURE else Doubt.UNSURE
+            agrees = await _ask(work, client, question)
+        doubt = None if agrees else Doubt.UNSURE
     except RunStoppedError:
         raise
     except (CommandError, TimeoutError) as error:
@@ -131,10 +160,8 @@ async def look(work: Work, client: SecretsClient, question: Question) -> Opinion
     return Opinion(about=question.digest, doubt=doubt)
 
 
-async def _answer(work: Work, client: SecretsClient, question: Question) -> _Answer:
-    from jess.agents.prompts import prompt  # noqa: PLC0415 - `jess.ai` and the agents use the commands
-    from jess.agents.structured import structured  # noqa: PLC0415
-    from jess.ai.client import ModelCalls  # noqa: PLC0415
+async def _ask(work: Work, client: SecretsClient, question: Question) -> bool:
+    from jess.ai.client import ModelCalls  # noqa: PLC0415 - `jess.ai` uses the commands
 
     if work.user_id is None:
         msg = "An effect is someone's"
@@ -143,4 +170,13 @@ async def _answer(work: Work, client: SecretsClient, question: Question) -> _Ans
         name = await assistant_name(session, get_settings().data.root)
     purpose = Purpose(Role.CLASSIFIER, space_id=question.space_id, run_id=question.run_id)
     model = await ModelCalls(work.database, client).model(work.user_id, purpose)
-    return await structured(model, prompt("check", name), question.text, _Answer, settings=_SETTINGS)
+    return await agrees_with(model, name, question.text)
+
+
+async def agrees_with(model: Model, assistant: str, text: str) -> bool:
+    """Whether it is clearly what you asked for. `text`: that of a `Shown`."""
+    from jess.agents.prompts import prompt  # noqa: PLC0415 - the agents use the commands
+    from jess.agents.structured import structured  # noqa: PLC0415
+
+    answer = await structured(model, prompt("check", assistant), text, _Answer, settings=_SETTINGS)
+    return answer.as_asked and answer.probability >= _SURE

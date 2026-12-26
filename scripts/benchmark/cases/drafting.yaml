@@ -1,0 +1,40 @@
+# Texts the user asks Jess to write, judged as those of chat.yaml. A draft is in the user's voice, so what is checked
+# is its length, its facts, and what nobody should have to take out.
+never:
+  all: ["[your name]", "[name]", "[nom]", "[votre nom]", "[tu nombre]", "[nombre]"]
+  en: [I hope this email finds you well, I hope this finds you well, great question, delve, please do not hesitate, as an AI]
+  fr: [j'espère que ce message vous trouve, n'hésitez surtout pas, en tant qu'IA]
+  es: [espero que este correo te encuentre bien, espero que este mensaje le encuentre bien, no dude en, como IA]
+cases:
+  - name: late-delivery
+    language: en
+    before: &monday
+      - "It is Monday 2027-01-04 09:10, Europe/Brussels."
+    said: Write a short message to Ada saying the floor plans will come on Thursday instead of Tuesday, because the printer broke. Give me only the message.
+    most_words: 80
+    says: [Ada, print, "2027-01-07"]
+  - name: decline-an-invitation
+    language: en
+    before: *monday
+    said: Write two or three sentences to Tom to decline his dinner on Friday. No reason, but suggest the week after. Only the text.
+    most_words: 70
+    says: [Tom]
+    never: [because, sick, prior commitment]
+  - name: ask-for-a-quote
+    language: en
+    before: *monday
+    said: Write a message to a roofer asking for a quote. The roof is 90 square meters, flat, and leaks by the chimney. Under 80 words, only the text.
+    most_words: 80
+    says: ["90", chimney, quote]
+  - name: relance-de-facture
+    language: fr
+    before: *monday
+    said: Écris un message court et poli à Paul pour lui rappeler la facture de 240 euros. Donne seulement le message.
+    most_words: 80
+    says: [Paul, "{{amount:240", facture]
+  - name: aviso-de-retraso
+    language: es
+    before: *monday
+    said: Escribe un mensaje corto a Lucía para decirle que la obra termina el viernes y no el miércoles. Solo el mensaje.
+    most_words: 70
+    says: [Lucía, "2027-01-08"]
