@@ -38,6 +38,7 @@ from jess.db import agreement_models, injection_models, model_models  # noqa: F4
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
 from jess.db.backup_models import BackupCleanup, RestoreTest
 from jess.db.base import NAMING_CONVENTION, Base, created_at_column, user_id_column
+from jess.db.brain_models import BrainPage
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import CalendarWrite, EventChangeRow, JessCalendarRow
 from jess.db.capture_models import Capture, CaptureThing
@@ -66,6 +67,7 @@ __all__ = [
     "BackupCleanup",
     "Base",
     "BodyRevision",
+    "BrainPage",
     "CalendarEventRow",
     "CalendarRow",
     "CalendarSync",

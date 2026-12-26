@@ -22,7 +22,7 @@ from jess.commands.undo import is_final
 from jess.db.models import Base, ChangeSet, EffectRow
 
 # The column that names a row, in the tables that have one
-_NAME_COLUMNS = {"items": "title", "spaces": "name", "labels": "name", "measures": "name"}
+_NAME_COLUMNS = {"items": "title", "spaces": "name", "labels": "name", "measures": "name", "brain_pages": "path"}
 
 type UndoState = Literal["available", "changed_since", "undone", "not_undoable"]
 

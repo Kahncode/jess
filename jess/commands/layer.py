@@ -28,6 +28,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.refused import (  # noqa: F401 - with what a command raises, for those that write one
+    RULE_KEYS,
+    CommandError,
+    NotForRunsError,
+    NotFoundError,
+    ReadAgainError,
+    RuleBrokenError,
+)
 from jess.db.fencing import check_fence, fence_of
 from jess.db.models import Change, ChangeSet
 from jess.db.user import require_user
@@ -36,6 +44,8 @@ from jess.db.user import require_user
 CHANGE_SET_SETTING = "jess.change_set_id"
 ACTOR_SETTING = "jess.actor"
 SUMMARY_MAX_LENGTH = 500
+# How often a command reads again what changed while it was writing, before it gives up
+_READS = 3
 # The SQLSTATE of a write the trigger refused because no command runs
 OUTSIDE_THE_COMMAND_LAYER = "JS001"
 
@@ -44,55 +54,6 @@ class Actor(StrEnum):
     YOU = "you"
     JESS = "jess"
     SYSTEM = "system"
-
-
-class CommandError(Exception):
-    """A command, or an undo, refused: nothing was written. `code` and `details` are what the API answers."""
-
-    status: ClassVar[int] = 409
-    code: ClassVar[str] = "refused"
-
-    def details(self) -> dict[str, Any]:
-        return {}
-
-
-class NotFoundError(CommandError):
-    status = 404
-    code = "not_found"
-
-
-class RuleBrokenError(CommandError):
-    """
-    The database refused what the command, or the undo, would leave: a rule it keeps across rows, named in `rule`.
-
-    Such as an item inside itself (`parent_loop`), or an item outside its parent's space (`parent_space`).
-    """
-
-    code = "rule_broken"
-
-    def __init__(self, rule: str, message: str) -> None:
-        super().__init__(message)
-        self.rule = rule
-
-    def details(self) -> dict[str, Any]:
-        return {"rule": self.rule}
-
-
-class NotForRunsError(CommandError):
-    """A run asked for a command that isn't among its own: it changes something only you may."""
-
-    status = 403
-    code = "not_for_runs"
-
-    def __init__(self, command: str | None) -> None:
-        super().__init__(f"A run can't do this by itself: {command or 'a write with no command'}")
-
-
-# The database's own keys that hold a rule, by name: the rule the API names
-_RULE_KEYS = {
-    "fk_items_parent_id_items": ("parent_space", "An item is always in its parent's space"),
-    "fk_items_place_id_places": ("known_place", "An item's place stays while an item happens there"),
-}
 
 
 @dataclass(frozen=True)
@@ -139,6 +100,9 @@ class Command[T](BaseModel):
             raise TypeError(msg)
         COMMANDS[cls.command] = cls
 
+    async def prepare(self, session: AsyncSession) -> None:
+        """What must be recorded before it, apart from it: such as what you changed in a file by hand."""
+
     async def apply(self, session: AsyncSession) -> Done[T]:
         raise NotImplementedError
 
@@ -161,6 +125,8 @@ class ChangeSetRow:
     id: UUID = field(default_factory=uuid.uuid7)
     # A run's turn: the change set may be there already, and says more from now on
     of_turn: bool = False
+    # False for what isn't the run's own, met on the way of its command: its change set is apart from the turn's
+    of_run: bool = True
     # Set by `recording` once the block ran: False when the block changed nothing, so no change set was written
     recorded: bool = False
 
@@ -191,7 +157,7 @@ async def check_rules(session: AsyncSession) -> None:
         state = getattr(error.orig, "sqlstate", None) or ""
         if state.startswith("JS") and diag is not None and diag.message_hint:
             raise RuleBrokenError(diag.message_hint, diag.message_primary or "") from error
-        if diag is not None and (rule := _RULE_KEYS.get(diag.constraint_name or "")):
+        if diag is not None and (rule := RULE_KEYS.get(diag.constraint_name or "")):
             raise RuleBrokenError(*rule) from error
         raise
     await session.execute(text("SET CONSTRAINTS ALL DEFERRED"))
@@ -228,6 +194,8 @@ async def _enter_run(session: AsyncSession, row: ChangeSetRow) -> None:
     if (fence := fence_of(session)) is None:
         return
     await check_fence(session)
+    if not row.of_run:
+        return
     if fence.commands is not None and (row.command not in fence.commands or row.undoes is not None):
         raise NotForRunsError(row.command)
     apart = row.command is not None and COMMANDS[row.command].apart
@@ -266,6 +234,17 @@ async def _write_change_set(session: AsyncSession, user_id: UUID, row: ChangeSet
 
 async def execute[T](session: AsyncSession, command: Command[T], *, actor: Actor) -> Executed[T]:
     """Run a command in the session's transaction and record it as one change set, for the transaction's user."""
+    for _ in range(_READS - 1):
+        try:
+            await command.prepare(session)
+            return await _record(session, command, actor)
+        except ReadAgainError:
+            continue
+    await command.prepare(session)
+    return await _record(session, command, actor)
+
+
+async def _record[T](session: AsyncSession, command: Command[T], actor: Actor) -> Executed[T]:
     async with recording(session, ChangeSetRow(actor=actor, summary="", command=command.command)) as row:
         done = await command.apply(session)
         # Known once the command ran: the change set is written after it

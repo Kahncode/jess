@@ -6,8 +6,11 @@ writes, and the jobs it queued, or none of them. It is also where the update pau
 is read-only, every transaction is, and a write raises `JessIsUpdatingError`.
 """
 
+import asyncio
+import contextvars
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import UUID
 
 from pydantic import SecretStr
@@ -18,6 +21,7 @@ from jess.db.fencing import Fence, check_before_commit, fenced
 from jess.db.pause import JessIsUpdatingError, apply_pause, refused_as_read_only
 from jess.db.user import set_user
 from shared.core.config import DatabaseSettings
+from shared.core.logging import get_logger
 
 # Connections are checked before use and replaced every 15 minutes, so a restarted PostgreSQL is reconnected to
 _POOL_RECYCLE_SECONDS = 900
@@ -34,6 +38,8 @@ def libpq_url(url: SecretStr) -> str:
 
 
 _AFTER_COMMIT = "jess.after_commit"
+_ON_FAILURE = "jess.on_failure"
+_DATA_ROOT = "jess.data_root"
 
 
 def after_commit(session: AsyncSession, callback: Callable[[], None]) -> None:
@@ -41,8 +47,57 @@ def after_commit(session: AsyncSession, callback: Callable[[], None]) -> None:
     session.info.setdefault(_AFTER_COMMIT, []).append(callback)
 
 
+def on_failure(session: AsyncSession, take_back: Callable[[], None]) -> None:
+    """
+    Call it, in a thread, should the session's transaction fail before its commit: takes back what it did in files.
+
+    The last given is called first, while the transaction still holds its locks. Not for a commit that itself fails:
+    whether the database kept it isn't known then.
+    """
+    session.info.setdefault(_ON_FAILURE, []).append(take_back)
+
+
+async def in_thread_to_its_end[T](work: Callable[[], T]) -> T:
+    """
+    Do it in a thread, and wait for its end even when cancelled meanwhile: only then is the cancellation raised.
+
+    For what changes files. `asyncio.to_thread` raises at once, while its thread goes on after the transaction ended.
+    """
+    # The thread's own future, not a task: nothing that cancels every task ends the wait before the thread
+    doing = asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, work)
+    cancelled: asyncio.CancelledError | None = None
+    while not doing.done():
+        try:
+            await asyncio.wait([doing])
+        except asyncio.CancelledError as error:
+            cancelled = error
+    if cancelled is not None:
+        doing.exception()  # looked at, so asyncio doesn't report it as lost
+        raise cancelled
+    return doing.result()
+
+
+async def _take_back(session: AsyncSession) -> None:
+    given: list[Callable[[], None]] = session.info.pop(_ON_FAILURE, [])
+
+    def all_back() -> None:
+        for take_back in reversed(given):
+            try:
+                take_back()
+            except Exception as error:  # noqa: BLE001 - what made the transaction fail is what is raised
+                get_logger().error("What a failed transaction did in files could not be taken back", error=repr(error))
+
+    if given:
+        await in_thread_to_its_end(all_back)
+
+
+def data_root(session: AsyncSession) -> Path | None:
+    """The data folder (tech §1.13) of the process the session is of. None: it has none."""
+    return session.info.get(_DATA_ROOT)
+
+
 class Database:
-    def __init__(self, settings: DatabaseSettings) -> None:
+    def __init__(self, settings: DatabaseSettings, data_root: Path | None = None) -> None:
         # Creating the engine opens no connection: the first transaction does
         self.engine = create_async_engine(
             sqlalchemy_url(settings.app_url()),
@@ -51,7 +106,7 @@ class Database:
             pool_pre_ping=True,
             pool_recycle=_POOL_RECYCLE_SECONDS,
         )
-        self._sessions = async_sessionmaker(self.engine, expire_on_commit=False)
+        self._sessions = async_sessionmaker(self.engine, expire_on_commit=False, info={_DATA_ROOT: data_root})
 
     @asynccontextmanager
     async def transaction(
@@ -69,13 +124,17 @@ class Database:
         """
         try:
             async with self._sessions() as session, session.begin():
-                if not ignore_pause:
-                    await apply_pause(session)
-                if user_id is not None:
-                    await set_user(session, user_id)
-                with fenced(session, fence):
-                    yield session
-                    await check_before_commit(session)
+                try:
+                    if not ignore_pause:
+                        await apply_pause(session)
+                    if user_id is not None:
+                        await set_user(session, user_id)
+                    with fenced(session, fence):
+                        yield session
+                        await check_before_commit(session)
+                except BaseException:
+                    await _take_back(session)
+                    raise
             for callback in session.info.pop(_AFTER_COMMIT, ()):
                 callback()
         except Exception as error:

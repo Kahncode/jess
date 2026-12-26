@@ -442,6 +442,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Brain
+         * @description Every folder with its pages, those of each kind first.
+         */
+        get: operations["get_brain_api_brain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brain/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Page */
+        get: operations["get_page_api_brain_page_get"];
+        /**
+         * Save Page
+         * @description Save the whole text. A fact line you add or change is something you said; the others keep what they say.
+         */
+        put: operations["save_page_api_brain_page_put"];
+        post?: never;
+        /** Delete Page */
+        delete: operations["delete_page_api_brain_page_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brain/page/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remember Fact */
+        post: operations["remember_fact_api_brain_page_facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brain/page/facts/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Fact */
+        post: operations["confirm_fact_api_brain_page_facts_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brain/page/facts/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct Fact */
+        post: operations["correct_fact_api_brain_page_facts_correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brain/page/facts/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forget Fact */
+        post: operations["forget_fact_api_brain_page_facts_forget_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brain/page/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Page History
+         * @description The latest changes of the page, newest first.
+         */
+        get: operations["get_page_history_api_brain_page_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brain/page/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link Pages */
+        post: operations["link_pages_api_brain_page_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brain/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Page */
+        post: operations["create_page_api_brain_pages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calendar/ahead": {
         parameters: {
             query?: never;
@@ -3715,6 +3879,16 @@ export interface components {
             /** Body */
             body: string;
         };
+        /** BrainView */
+        BrainView: {
+            /**
+             * Core Facts
+             * @default Core facts.md
+             */
+            core_facts: string;
+            /** Folders */
+            folders: components["schemas"]["FolderView"][];
+        };
         /**
          * BreakPerHourRule
          * @description The break each hour of work earns, taken together after longer work.
@@ -4419,6 +4593,11 @@ export interface components {
             status: components["schemas"]["Status"] | null;
             waits: components["schemas"]["WaitsFor"];
         };
+        /**
+         * Confidence
+         * @enum {string}
+         */
+        Confidence: "stated" | "inferred" | "claimed";
         /** ConfirmAnswer */
         ConfirmAnswer: {
             /** Confirmed */
@@ -4428,6 +4607,16 @@ export interface components {
              * @enum {string}
              */
             template: "confirm";
+        };
+        /**
+         * ConfirmFact
+         * @description Your word that a fact Jess worked out, or someone claims, is right: from now on, you said it.
+         */
+        ConfirmFact: {
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
         };
         /**
          * ConfirmPayload
@@ -4596,6 +4785,20 @@ export interface components {
             kind: "routine" | "project" | "role" | "space" | "model";
             /** Name */
             name: string | null;
+        };
+        /**
+         * CreatePage
+         * @description Create a page in its kind's folder. `text` is what is known: a summary, and facts under `## Facts`.
+         */
+        CreatePage: {
+            kind: components["schemas"]["PageKind"];
+            /** Name */
+            name: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /**
          * DateHours
@@ -5089,6 +5292,16 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** FactView */
+        FactView: {
+            confidence: components["schemas"]["Confidence"];
+            /** On */
+            on: string | null;
+            /** Source */
+            source: string | null;
+            /** Text */
+            text: string;
+        };
         /**
          * FailureBeside
          * @description A routine that keeps failing: since when, how often, when it tries next, and its last technical reason.
@@ -5171,6 +5384,26 @@ export interface components {
         FirstPlan: {
             /** Kept */
             kept: boolean;
+        };
+        /** FolderView */
+        FolderView: {
+            /** Count */
+            count: number;
+            kind: components["schemas"]["PageKind"];
+            /** Pages */
+            pages: components["schemas"]["PageName"][];
+            /** Path */
+            path: string;
+        };
+        /**
+         * ForgetFact
+         * @description Delete a fact's line, and any entry of the page's history that says the same.
+         */
+        ForgetFact: {
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
         };
         /**
          * FoundIn
@@ -6075,6 +6308,16 @@ export interface components {
             item: components["schemas"]["ItemRef"];
             kind: components["schemas"]["LinkKind"];
         };
+        /**
+         * LinkPages
+         * @description Link a page to another, once. The other page shows the link too.
+         */
+        LinkPages: {
+            /** Path */
+            path: string;
+            /** To */
+            to: string;
+        };
         /** LinkView */
         LinkView: {
             /**
@@ -6766,6 +7009,65 @@ export interface components {
          * @enum {string}
          */
         Owner: "you" | "jess" | "together";
+        /**
+         * PageCommit
+         * @description One change of the page's file, as the data repository keeps it.
+         */
+        PageCommit: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Id */
+            id: string;
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * PageKind
+         * @enum {string}
+         */
+        PageKind: "person" | "company" | "project" | "note" | "core";
+        /** PageLink */
+        PageLink: {
+            /** Name */
+            name: string;
+            /** Path */
+            path: string | null;
+        };
+        /** PageName */
+        PageName: {
+            kind: components["schemas"]["PageKind"];
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+        };
+        /** PageView */
+        PageView: {
+            /** Cap */
+            cap: number | null;
+            /** Facts */
+            facts: components["schemas"]["FactView"][];
+            /** History */
+            history: string[];
+            kind: components["schemas"]["PageKind"];
+            /** Linked From */
+            linked_from: components["schemas"]["PageName"][];
+            /** Links */
+            links: components["schemas"]["PageLink"][];
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Summary */
+            summary: string;
+            /** Text */
+            text: string;
+            /** Version */
+            version: string | null;
+        };
         /** Parent */
         Parent: {
             /** Parent Id */
@@ -7485,6 +7787,15 @@ export interface components {
             /** Things */
             things: components["schemas"]["ThingView"][];
         };
+        /** RightFact */
+        RightFact: {
+            /** Fact Text */
+            fact_text: string;
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
+        };
         /**
          * Role
          * @enum {string}
@@ -7579,6 +7890,27 @@ export interface components {
              * @enum {string}
              */
             trigger: "wake" | "test_fire";
+        };
+        /** SaidFact */
+        SaidFact: {
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * SavePage
+         * @description Save a page's whole text, started from `base_version`: None for a core facts page not written yet.
+         *
+         *     A fact line that is new or changed is something you said, when you save; one left as it was keeps what it says.
+         */
+        SavePage: {
+            /** Base Version */
+            base_version: string | null;
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
         };
         /**
          * SaveSoul
@@ -8838,6 +9170,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["OpeningView"];
         };
+        /** Written[PageView] */
+        Written_PageView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["PageView"];
+        };
         /** Written[Question] */
         Written_Question_: {
             /** Change Set Id */
@@ -10080,6 +10420,412 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_brain_api_brain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrainView"];
+                };
+            };
+        };
+    };
+    get_page_api_brain_page_get: {
+        parameters: {
+            query: {
+                /** @description The page's path in the brain */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageView"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_page_api_brain_page_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_changed`: saved elsewhere since, with both texts; `page_exists` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_page_api_brain_page_delete: {
+        parameters: {
+            query: {
+                /** @description The page's path in the brain */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remember_fact_api_brain_page_facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaidFact"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_fact_api_brain_page_facts_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmFact"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    correct_fact_api_brain_page_facts_correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RightFact"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forget_fact_api_brain_page_facts_forget_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgetFact"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_page_history_api_brain_page_history_get: {
+        parameters: {
+            query: {
+                /** @description The page's path in the brain */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageCommit"][];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    link_pages_api_brain_page_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkPages"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found` or `fact_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_page_api_brain_pages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_changed`: saved elsewhere since, with both texts; `page_exists` */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -3,6 +3,7 @@ The data repository (tech §1.13): `data/` is one git repository, and this modul
 
 - `create`: the repository and the areas' folders, at the API's first start.
 - `commit`: what changed in one area, tagged with it (`theme: keep the theme`), so each history can be filtered.
+- `committed`, `content` and `history`: what the commits hold, for the brain's pages (`jess.commands.brain`).
 - `go_back`: every file as it was at a time, as a new commit: no history is ever lost, and going back can be undone.
 - `write_bundle`: the whole history in one file, for backups (tech §2.8); `restore` brings it back on a new server.
 
@@ -10,6 +11,7 @@ Commits on the whole repository are tagged `data:`. Every function here is block
 the worker share, so git never runs twice at once in it.
 """
 
+import hashlib
 import os
 import re
 import subprocess
@@ -88,6 +90,19 @@ def _locked(path: Path) -> Iterator[None]:
 
 
 @dataclass(frozen=True)
+class Commit:
+    id: str
+    at: datetime
+    # With its tag: "brain: outside edit"
+    summary: str
+
+
+def blob_id(content: bytes) -> str:
+    """The id git gives a file holding this: the same content has the same one."""
+    return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()
+
+
+@dataclass(frozen=True)
 class DataRepo:
     root: Path
     clock: Callable[[], datetime] = _utc_now
@@ -106,6 +121,34 @@ class DataRepo:
         with self._open():
             self._git("add", "--all", "--force", "--", *(f"{area.folder}/{path}" for path in within or (".",)))
             return self._commit(area, summary)
+
+    def committed(self, area: Area) -> dict[str, str]:
+        """The files of the area's folder as the last commit has them: each path in it, with its `blob_id`."""
+        with self._open():
+            listed = self._run("ls-tree", "-r", "-z", "HEAD", "--", area.folder)
+        found: dict[str, str] = {}
+        for line in filter(None, os.fsdecode(listed).split("\0")):
+            about, path = line.split("\t", 1)
+            _, kind, blob = about.split(" ")
+            if kind == "blob":
+                found[path.removeprefix(f"{area.folder}/")] = blob
+        return found
+
+    def content(self, blob: str) -> bytes:
+        """What a file held in some commit, by its `blob_id`."""
+        if not _COMMIT.fullmatch(blob):
+            msg = f"Not a file's id: {blob!r}"
+            raise DataRepoError(msg)
+        with self._open():
+            return self._run("cat-file", "blob", blob)
+
+    def history(self, area: Area, path: str, limit: int) -> list[Commit]:
+        """The commits that changed one file of the area, newest first."""
+        with self._open():
+            form = "--format=%H%x09%ct%x09%s"
+            listed = self._git("log", f"--max-count={limit}", form, "HEAD", "--", f"{area.folder}/{path}")
+        rows = (line.split("\t", 2) for line in listed.split("\n") if line)
+        return [Commit(id, datetime.fromtimestamp(int(at), UTC), summary) for id, at, summary in rows]  # noqa: A001
 
     def save(self) -> str:
         """Commit what no commit holds yet, such as a theme's draft. The commit that holds everything as it is now."""
@@ -188,6 +231,9 @@ class DataRepo:
         return True
 
     def _git(self, *args: str) -> str:
+        return self._run(*args).decode("utf-8", errors="replace").strip()
+
+    def _run(self, *args: str) -> bytes:
         # The repository is always named: git never looks for one in a parent folder, nor in the environment
         command = ["git", "--git-dir=.git", "--work-tree=.", "--literal-pathspecs"]
         for key, value in _CONFIG.items():
@@ -209,11 +255,11 @@ class DataRepo:
             env=environment,
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            encoding="utf-8",
-            errors="replace",
             check=False,
         )
         if done.returncode != 0:
-            msg = f"git {args[0]} failed in the data repository: {done.stderr.strip()}"
+            msg = (
+                f"git {args[0]} failed in the data repository: {done.stderr.decode('utf-8', errors='replace').strip()}"
+            )
             raise DataRepoError(msg)
-        return done.stdout.strip()
+        return done.stdout
