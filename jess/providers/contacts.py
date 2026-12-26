@@ -1,5 +1,8 @@
 """
-The interface for contacts, read only and only when asked (tech §5.1): nothing found is stored but what you pick.
+The interface for contacts, read only (tech §5.1).
+
+Nothing found is stored but what you pick, and of someone you wrote to, their name and which of the addresses you wrote
+to are theirs.
 
 Every name and address is someone else's words, to show as text (tech §1.3).
 """
@@ -26,6 +29,10 @@ class Contact:
 class ContactsProvider(Protocol):
     async def try_reading(self) -> None:
         """Ask for the least there is, and keep nothing of it. Raises a `ProviderError`."""
+        ...
+
+    async def everyone(self) -> tuple[Contact, ...]:
+        """Every contact with an email address: names and those alone. Raises a `ProviderError`."""
         ...
 
     async def find(self, name: str) -> tuple[Contact, ...]:

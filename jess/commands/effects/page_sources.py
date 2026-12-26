@@ -12,8 +12,9 @@ tainted run wrote in: someone else's words can't make a page theirs to read. The
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.commands.brain.files import BrainUnavailableError
 from jess.commands.brain.loaded import Pages, pages_now
@@ -31,7 +32,7 @@ from jess.db.run_models import RunSource
 
 @dataclass(frozen=True)
 class _Known:
-    """Someone at an address you confirmed: their page and their company's, and the projects they are in."""
+    """Someone at an address you know: their page, if they have one, their company's, and the projects they are in."""
 
     name: str
     circle: frozenset[str]
@@ -143,17 +144,22 @@ async def _reached(session: AsyncSession, brain: _Brain, recipient: Recipient) -
         # What someone claims makes nobody known
         address.claimed_by.is_(None),
     )
-    people = select(BrainPage.path).join(Person, Person.page_id == BrainPage.id)
-    companies = select(BrainPage.path).join(Organisation, Organisation.page_id == BrainPage.id)
-    found = [
-        *(await session.execute(people.join(address, address.person_id == Person.id).where(*theirs))).scalars(),
-        *(
-            await session.execute(companies.join(address, address.organisation_id == Organisation.id).where(*theirs))
-        ).scalars(),
-    ]
+    company_page = aliased(BrainPage)
+    people = (
+        select(Person.name, BrainPage.path, company_page.path)
+        .join(address, address.person_id == Person.id)
+        .outerjoin(BrainPage, BrainPage.id == Person.page_id)
+        .outerjoin(Organisation, Organisation.id == Person.organisation_id)
+        .outerjoin(company_page, company_page.id == Organisation.page_id)
+    )
+    companies = (
+        select(Organisation.name, literal(None), BrainPage.path)
+        .join(address, address.organisation_id == Organisation.id)
+        .join(BrainPage, BrainPage.id == Organisation.page_id)
+    )
     known = []
-    for path in sorted(found):
-        circle = brain.circle(path)
-        company = next((each for each in circle if kind_of(each) is PageKind.COMPANY), path)
-        known.append(_Known(name_of(company), circle, brain.projects_of(circle)))
+    for query in (people, companies):
+        for name, page, company in (await session.execute(query.where(*theirs).order_by(address.id))).all():
+            circle = frozenset(each for each in (page, company) if each)
+            known.append(_Known(name_of(company) if company else name, circle, brain.projects_of(circle)))
     return _Reached(recipient.address, tuple(known))

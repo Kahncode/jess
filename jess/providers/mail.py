@@ -174,6 +174,14 @@ class MailProvider(Protocol):
         """Every email that arrived or was sent since, the oldest first."""
         ...
 
+    async def list_sent(self, before: datetime, since: datetime | None, at_most: int) -> tuple[EmailRef, ...]:
+        """What you sent before then, to the second, the newest first. `since`: not older."""
+        ...
+
+    async def is_automatic(self, address: str) -> bool:
+        """Whether it is a list's, or all it wrote you lately is a newsletter or a machine's. `address`: a plain one."""
+        ...
+
     async def search(self, text: str, at_most: int) -> tuple[Headers, ...]:
         """What the provider's own search finds, the newest first."""
         ...

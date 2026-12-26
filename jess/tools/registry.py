@@ -46,6 +46,9 @@ RUN_COMMANDS = frozenset(
         "brain.forget",
         # Who it is with. When a person can be reached, and what is known of them, is yours to say
         "items.set_people",
+        "people.start_page",
+        # How often to be in touch with someone, when you say so in a chat
+        "people.keep_in_touch",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",

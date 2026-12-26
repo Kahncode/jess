@@ -104,5 +104,6 @@ def _values(ref: EmailRef, headers: Headers) -> dict[str, object]:
         "cc_addresses": [each.address for each in headers.cc],
         "subject": headers.subject,
         "sent": headers.sent,
+        "automatic": headers.automatic,
         "untrusted": not headers.your_subject,
     }

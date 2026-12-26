@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.connections.commands import AddConnection
 from jess.commands.connections.views import mail_choice, read_row
 from jess.commands.layer import Actor, Command, Done, execute
-from jess.commands.mail.opening import wait_for_mail
+from jess.commands.mail.opening import wait_for_look_back, wait_for_mail
 from jess.commands.onboarding.progress import MarkState, mark
 from jess.db.connection_models import Connection
+from jess.db.contact_models import PeopleLookback
 from jess.db.mail_models import Mailbox
 from shared.sign_in_contract import MailChoice
 
@@ -23,7 +24,8 @@ class ChooseMail(Command[None]):
     """
     What is turned on works once you signed in for it; what is turned off stops at once.
 
-    Turned off, mail is no longer read. What was found stays; turned on again, it starts as a new mailbox does.
+    Turned off, mail is no longer read. What was found stays; turned on again, it starts as a new mailbox does, and how
+    far back to look for people is asked again.
     """
 
     command = "connections.choose_mail"
@@ -34,12 +36,20 @@ class ChooseMail(Command[None]):
         if not self.choice.on:
             # A read under way would write its emails and its place back. Before the connection's lock, which it may need
             await wait_for_mail(session, self.connection_id)
+            await wait_for_look_back(session, self.connection_id)
         connection = await read_row(session, self.connection_id, lock=True)
         if mail_choice(connection) != self.choice:
-            values = {"mail": self.choice.on, "mail_send": self.choice.send, "mail_organize": self.choice.organize}
+            values: dict[str, bool | None] = {
+                "mail": self.choice.on,
+                "mail_send": self.choice.send,
+                "mail_organize": self.choice.organize,
+            }
+            if not self.choice.on:
+                values["people_back"] = None
             await session.execute(update(Connection).where(Connection.id == connection.id).values(**values))
         if not self.choice.on:
             await session.execute(delete(Mailbox).where(Mailbox.connection_id == connection.id))
+            await session.execute(delete(PeopleLookback).where(PeopleLookback.connection_id == connection.id))
         # You have seen the choice, whatever it is: the card has nothing left to ask
         await mark(session, MAIL_CARD, MarkState.MET, replace=False)
         return Done(f"{_said(self.choice)} for {connection.name}", None, space_id=connection.space_id)

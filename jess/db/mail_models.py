@@ -110,6 +110,8 @@ class EmailRow(Base):
     subject: Mapped[str] = mapped_column(Text)
     # From this account
     sent: Mapped[bool] = mapped_column(Boolean)
+    # A newsletter or a machine's
+    automatic: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # Its subject and names may hold someone else's words (tech §1.3)
     untrusted: Mapped[bool] = mapped_column(Boolean, server_default="true")
     created_at: Mapped[datetime] = created_at_column()
