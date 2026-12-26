@@ -19,6 +19,7 @@ from jess.commands.decisions.templates import Fact, PlainText
 from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
+from shared.calendar_contract import EventChange
 from shared.effect_contract import ActionName, Address, Claim, Level, Target
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
@@ -66,6 +67,8 @@ class TargetState(_Data):
     version: PlainText
     # By label: "When", "Thu 24 Dec, 10:00"
     facts: dict[PlainText, PlainText] = {}
+    # Who hears of a change to it: an event's guests
+    recipients: tuple[Recipient, ...] = ()
 
 
 class Declared(_Data):
@@ -79,6 +82,8 @@ class Declared(_Data):
     # Also when code can't name whom, as for a public link
     reaches_others: bool
     undoable: bool
+    # To an event of yours: each value the request may write, which `secrets` compares with it
+    event: EventChange | None = None
 
     @model_validator(mode="after")
     def _recipients_are_others(self) -> Self:
@@ -122,6 +127,10 @@ class Effect(BaseModel, ABC):
     async def read_target(self, doing: Doing) -> TargetState | None:  # noqa: ARG002
         """Read what it acts on. None: it makes something new. `EffectFailedError`: it is gone."""
         return None
+
+    def for_target(self, target: TargetState | None) -> Effect:  # noqa: ARG002
+        """The same as its target is now, when that makes it another action: what you allow for one isn't for the other."""
+        return self
 
     @abstractmethod
     def declare(self, target: TargetState | None) -> Declared:
@@ -208,6 +217,7 @@ def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answe
         target=declared.target,
         version=version,
         digest=EffectRef.of(effect).digest(declared.target, version),
+        event=declared.event,
         recipients=tuple(sorted({each.address for each in declared.recipients})),
         reaches_others=declared.reaches_others,
         undoable=declared.undoable,

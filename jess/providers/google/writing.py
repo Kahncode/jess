@@ -7,19 +7,18 @@ from typing import Any
 from urllib.parse import quote
 from uuid import UUID
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
-from jess.providers.events import DESCRIPTION_LENGTH, PLACE_LENGTH, TITLE_LENGTH
 from jess.providers.google.answers import read
-from jess.providers.google.events import OneEvent, When, plain
+from jess.providers.google.one_event import OneEvent, kept_event
 from jess.providers.link import Answer, Link
-from jess.providers.problems import Api
-from jess.providers.writing import CalendarRef, EventChangedError, EventContent, KeptEvent
-from shared.calendar_contract import JESS_CALENDAR_NAME, JESS_PROPERTY, marker_of
+from jess.providers.problems import Api, UnreachableError
+from jess.providers.writing import CalendarRef, EventChangedError, EventContent, KeptEvent, WriteRefusedError
+from shared.calendar_contract import JESS_CALENDAR_NAME, JESS_PROPERTY, EventChange, EventTime, marker_of
 from shared.sign_in_contract import Permission
 
 _CALENDARS = "https://www.googleapis.com/calendar/v3/calendars"
-_NOBODY_EMAILED = {"sendUpdates": "none"}
+_NOBODY_EMAILED, _GUESTS_EMAILED = {"sendUpdates": "none"}, {"sendUpdates": "all"}
 _ABOUT = "Jess plans your tasks here. Keep the line below: it is how Jess finds this calendar again."
 # The event isn't the one the write was for, or no longer there; on a new one, its id is taken
 _ANOTHER_VERSION = frozenset(
@@ -54,11 +53,12 @@ class Writing:
         if answer.status in {HTTPStatus.NOT_FOUND, HTTPStatus.GONE}:
             return None
         event = self._read(answer, OneEvent, Permission.EVENTS_READ)
-        return KeptEvent(etag=event.etag, deleted=event.status == "cancelled", content=_content(event))
+        return kept_event(event)
 
-    async def create_event(self, calendar: CalendarRef, event_id: str, content: EventContent) -> None:
+    async def create_event(self, calendar: CalendarRef, event_id: str, content: EventContent) -> str:
         body = {"id": event_id} | _body(content)
-        self._done(await self._link.send("POST", _address(calendar), _NOBODY_EMAILED, body), calendar, _Made)
+        answer = await self._link.send("POST", _address(calendar), _NOBODY_EMAILED, body)
+        return self._done(answer, calendar, _Changed).etag
 
     async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> str:
         # Google keeps what a change doesn't name: the other form of a time, and the item's id, are emptied
@@ -70,16 +70,30 @@ class Writing:
         answer = await self._link.send("PATCH", address, _NOBODY_EMAILED, body, etag=etag)
         return self._done(answer, calendar, _Changed).etag
 
-    async def delete_event(self, calendar: CalendarRef, event_id: str, etag: str) -> None:
-        address = _address(calendar, event_id)
-        answer = await self._link.send("DELETE", address, _NOBODY_EMAILED, None, etag=etag)
+    async def change_own_event(
+        self, calendar: CalendarRef, event_id: str, etag: str, change: EventChange, *, tell_guests: bool
+    ) -> str:
+        told = _GUESTS_EMAILED if tell_guests else _NOBODY_EMAILED
+        answer = await self._link.send("PATCH", _address(calendar, event_id), told, _changed(change), etag=etag)
+        return self._done(answer, calendar, _Changed).etag
+
+    async def delete_event(self, calendar: CalendarRef, event_id: str, etag: str, *, tell_guests: bool = False) -> None:
+        told = _GUESTS_EMAILED if tell_guests else _NOBODY_EMAILED
+        answer = await self._link.send("DELETE", _address(calendar, event_id), told, None, etag=etag)
         if answer.status != HTTPStatus.NO_CONTENT:
             self._done(answer, calendar, _Made)
 
     def _done[T: _Made](self, answer: Answer, calendar: CalendarRef, content: type[T]) -> T:
         if answer.status in _ANOTHER_VERSION:
             raise EventChangedError
-        return self._read(answer, content, Permission.OWN_EVENTS_WRITE if calendar.main else Permission.JESS_CALENDAR)
+        needs = Permission.OWN_EVENTS_WRITE if calendar.main else Permission.JESS_CALENDAR
+        try:
+            return self._read(answer, content, needs)
+        except UnreachableError:
+            if HTTPStatus.BAD_REQUEST <= answer.status < HTTPStatus.INTERNAL_SERVER_ERROR:
+                # Google read it and said no, as to a change of a birthday: nothing was written
+                raise WriteRefusedError from None
+            raise
 
     def _read[T: BaseModel](self, answer: Answer, content: type[T], needs: Permission) -> T:
         return read(answer, content, api=Api.CALENDARS, needs=needs, project=self._project)
@@ -87,7 +101,7 @@ class Writing:
 
 def _address(calendar: CalendarRef, event_id: str | None = None) -> str:
     # The broker takes the main calendar under this name alone
-    events = f"{_CALENDARS}/{'primary' if calendar.main else quote(calendar.external_id, safe='')}/events"
+    events = f"{_CALENDARS}/{quote(calendar.name, safe='')}/events"
     return events if event_id is None else f"{events}/{event_id}"
 
 
@@ -113,19 +127,12 @@ def _time(day: date | None, at: datetime | None, *, both: bool = False) -> Mappi
     return form if both else {name: value for name, value in form.items() if value}
 
 
-def _content(event: OneEvent) -> EventContent | None:
-    start, end = event.start or When(), event.end or When()
-    try:
-        return EventContent(
-            item_id=UUID(item) if (item := event.properties.private.get(JESS_PROPERTY)) else None,
-            title=plain(event.summary, TITLE_LENGTH),
-            description=plain(event.description, DESCRIPTION_LENGTH),
-            place=plain(event.location, PLACE_LENGTH),
-            starts_at=start.at,
-            ends_at=end.at,
-            starts_on=start.day,
-            ends_on=end.day,
-            busy=event.transparency != "transparent",
-        )
-    except ValidationError, ValueError:
-        return None
+def _changed(change: EventChange) -> dict[str, Any]:
+    """Google keeps what a change doesn't name, the time zone of a time included."""
+    said = {"summary": change.title, "description": change.description, "location": change.place}
+    body: dict[str, Any] = {name: value for name, value in said.items() if value is not None}
+    times: dict[str, EventTime | None] = {"start": change.starts, "end": change.ends}
+    body |= {name: _time(time.on, time.at, both=True) for name, time in times.items() if time is not None}
+    if change.busy is not None:
+        body["transparency"] = "opaque" if change.busy else "transparent"
+    return body | ({"status": "confirmed"} if change.brings_back else {})

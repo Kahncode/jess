@@ -21,8 +21,8 @@ from jess.commands.runs.leases import HeldRun
 from jess.jobs import Work
 
 # Everything a run may do by itself: your items and labels, the blocks on the Jess calendar and replans; and ask you.
-# Your events, your scheduling rules, your settings and the spending cap change only on your tap (D93): never add a
-# command that writes one
+# Your scheduling rules, your settings and the spending cap change only on your tap (D93): never add a command that writes
+# one. Your own events change only by an effect
 RUN_COMMANDS = frozenset(
     {
         "items.create",
@@ -52,6 +52,9 @@ RUN_COMMANDS = frozenset(
         "decisions.raise_approval",
         # An effect outside Jess: the command itself decides whether it begins, or a card asks (`jess.commands.effects`)
         "effects.request",
+        # What an effect did to an event of yours, which the turn's undo puts back: the write itself is the effect's
+        "own_events.record",
+        "own_events.record_told",
     }
 )
 

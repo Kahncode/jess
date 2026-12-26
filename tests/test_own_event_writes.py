@@ -69,7 +69,7 @@ class Desk:
         return claim.model_copy(update={"grant": grant.id})
 
     async def move(self, event_id: str, claim: Claim | None, calendar: str = "primary", said: str = NOBODY) -> int:
-        return await self.send("PATCH", event_id, claim, TIMES, calendar, said)
+        return await self.send("PATCH", event_id, claim, TIMES, calendar=calendar, said=said)
 
     async def send(  # noqa: PLR0913 - a request's parts
         self,
@@ -77,6 +77,7 @@ class Desk:
         event_id: str,
         claim: Claim | None,
         body: dict[str, Any] | None = None,
+        *,
         calendar: str = "primary",
         said: str = NOBODY,
     ) -> int:
