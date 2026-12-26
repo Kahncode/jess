@@ -135,7 +135,7 @@ export function WaitingView() {
           show({ name: "typing" });
         }}
       >
-        Add something
+        Back to adding
       </LinkButton>
     </>
   );

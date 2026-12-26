@@ -17,6 +17,7 @@ const CLICK_AFTER_MS = 600;
 interface Options {
   show: (view: View | null) => void;
   note: (added: Added) => void;
+  refresh: () => Promise<void>;
   send: () => void;
 }
 
@@ -72,7 +73,7 @@ interface UnderWay {
 }
 
 /** The recorder, one at a time, and its end. */
-function useRecorder({ show, note, send }: Options) {
+function useRecorder({ show, note, refresh, send }: Options) {
   const [recorder, setRecorder] = useState<Recorder | null>(null);
   // Also while the microphone opens: what was asked of it meanwhile is done once it has
   const now = useRef<UnderWay | null>(null);
@@ -94,12 +95,14 @@ function useRecorder({ show, note, send }: Options) {
           return;
         }
         if (!(await ended.finish(how === "read"))) return;
+        // On the list before it is shown, or it would look sent
+        await refresh();
         if (how === "read") show({ name: "reading", id: ended.id });
         else if (!chat) note({ id: ended.id, name: "Recording", kind: "recording" });
         send();
       })();
     },
-    [note, send, show],
+    [note, refresh, send, show],
   );
   const start = useCallback(
     async (chat: SaidIn | null) => {

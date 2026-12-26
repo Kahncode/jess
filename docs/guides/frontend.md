@@ -4,7 +4,7 @@ How the web app in `web/` is laid out and written. The target design is in the [
 
 ## Tools
 
-React, TypeScript, Vite, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library (D51). pnpm, at the version `web/package.json` pins (`packageManager`), installed through `corepack enable pnpm`. The service worker is `vite-plugin-pwa`; the manifest is Jess's own, which the API serves with the theme's name and icon (see [Installing and offline](#installing-and-offline)). Every command below runs from the repository root, on Windows, macOS and Linux:
+React, TypeScript, Vite, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library (D51). pnpm, at the version `web/package.json` pins (`packageManager`), installed through `corepack enable pnpm`. The service worker is `web/src/sw.ts`, with Workbox's modules, built by `vite-plugin-pwa`; the manifest is Jess's own, which the API serves with the theme's name and icon (see [Installing and offline](#installing-and-offline)). Every command below runs from the repository root, on Windows, macOS and Linux:
 
 | Command | Does |
 | --- | --- |
@@ -25,16 +25,17 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/index.html` | The page. It loads `/mode.js` first, then the app |
 | `web/public/` | Copied to the build as it is: `mode.js` only |
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
+| `web/src/sw.ts` | The service worker: the app's shell offline, what other apps share, and Background Sync ([below](#installing-and-offline)) |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
 | `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; what both show in a folder of its own: connecting an account in `connect/`, the windows editor in `windows/`, picking a model in `models/`, costs and the field of a limit in `costs/`. The scheduling rules are in `rules/`, whose words a project's page uses too |
-| `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`) |
+| `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`), adding things (`adding/`, [below](#adding-things-and-the-microphone)) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
 | `web/src/guides/` | The setup guides: what a guide is (`guide.ts`), one file per thing to set up, and all of them (`all.ts`) ([below](#adding-a-setup-guide)) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
-| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the hours of a week as they are drawn and dragged (`hours.ts`), whether the window is a phone's (`phone.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), leaving for another site's sign-in and coming back (`leaving.ts`), what the device keeps for offline in IndexedDB (`offline.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
+| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the hours of a week as they are drawn and dragged (`hours.ts`), whether the window is a phone's (`phone.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), leaving for another site's sign-in and coming back (`leaving.ts`), the device's database (`device-db.ts`), what it keeps for offline (`offline.ts`) and what was added until it is sent (`captures-kept.ts`, `captures-send.ts`), the microphone (`recorder.ts`), what other apps share (`shared-in.ts`), the `#`, `@` and `p1` of a line (`shortcuts.ts`), pictures (`pictures.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources, the mockups page's scripts |
@@ -165,7 +166,7 @@ All of Jess's CSS is in cascade layers, so a user's theme, in none, overrides it
 | `tokens` | `web/design/tokens.css`, imported, never copied |
 | `theme` | Tailwind's theme variables (nearly empty: see below) |
 | `base` | Tailwind's preflight, then the body, headings, focus ring, and the reduced-motion rule |
-| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51); then `screens.css`: the frame's and the screens' shared patterns (`.frame`, `.menu`, `.panes`, `.list-row`, `.settings`), from the mockups' `shell.css` and `jess.css`, for the window's width rather than a drawn phone; then `plan.css`: Projects, the item page and the Week (`.p-*`), from the mockups' `plan.css` and `plan-2.css`; then `today.css`: Today (`.today-*`, `.day-*`), from the mockups' `daily.css`; then `chats.css`: the Jess bar, Chats and a guide's help (`.chats`, `.talk`, `.composer`), from the same |
+| `components` | `components.css`: a component's look, in a readable class (`.btn`, `.item`, `.approval`, D51); then `screens.css`: the frame's and the screens' shared patterns (`.frame`, `.menu`, `.panes`, `.list-row`, `.settings`), from the mockups' `shell.css` and `jess.css`, for the window's width rather than a drawn phone; then `plan.css`: Projects, the item page and the Week (`.p-*`), from the mockups' `plan.css` and `plan-2.css`; then `today.css`: Today (`.today-*`, `.day-*`), from the mockups' `daily.css`; then `chats.css`: the Jess bar, Chats and a guide's help (`.chats`, `.talk`, `.composer`), from the same; then `capture.css`: adding things (`.add-*`, `.added`, `.mic`, `.voice`), from the same |
 | `utilities` | Tailwind's utilities, for layout inside a page |
 
 Outside any layer: `@font-face` (a layer doesn't apply to it) and Tailwind's `@property` rules. `web/tests/styles.test.ts` builds the stylesheet and fails on any other rule outside a layer.
@@ -193,7 +194,8 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 ## Installing and offline
 
 - **Manifest:** Jess's own is `MANIFEST` in `vite.config.ts`, built into `web/dist/manifest.webmanifest`: the name, `standalone`, the light paper as its colors (read from `tokens.json`), and the 192 px, 512 px and maskable 512 px icons. The page links to `/api/manifest.webmanifest` (`crossorigin="use-credentials"`), which the API serves from it with the theme's name and icon for a signed-in session (`jess/api/manifest.py`), so `vite-plugin-pwa` writes none (`manifest: false`). In development, with no built app, that address is a 404.
-- **Service worker:** it precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. At runtime it keeps only the live theme's files and the manifest (`/api/theme/live/` and `/api/manifest.webmanifest`, network first, cache `jess-theme`); a navigation to an API address goes to the network. The data read offline is in IndexedDB, not in the service worker: see below.
+- **Service worker:** `web/src/sw.ts` (`strategies: "injectManifest"`: the build writes the list of files into it, and `/sw.js`). It precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. At runtime it keeps only the live theme's files and the manifest (`/api/theme/live/` and `/api/manifest.webmanifest`, network first, cache `jess-theme`); a navigation to an API address goes to the network. The data read offline is in IndexedDB, not in the service worker: see below.
+- **Shared by other apps:** the manifest's `share_target` posts to `/share`, which the service worker alone answers (`web/src/lib/shared-in.ts`): it keeps what came and goes to `/today?add=shared`. Any page can post there, so it must only ever queue, as outside material. The manifest's `shortcuts` open `/today?add=typing` and `?add=recording`.
 - **Updates:** a new version's service worker takes over as soon as it is installed and reloads the page (`registerType: "autoUpdate"`); old caches are deleted. Nobody clears anything.
 
 ## Decision cards and offline answers
@@ -204,6 +206,14 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 - **Keys:** questions answer with `one` `two` `three`, approvals with `yes` `change` `no`: two lists of actions, so they never share a key. A card asking for a yes that opens in place of an answered one ignores presses for a moment, so a second tap can't approve it.
 - **Read offline:** the Inbox's query and Today's (`networkMode: "always"`) fall back to the last Inbox and the last day saved when Jess can't be reached; the screen then says from when it is. The saved day may be of an earlier one: show its date, never call it today.
 - **Signing out:** when the session is found ended (`sessionEnded`, `web/src/lib/session.ts`), the saved Inbox and day, the queue, and both queries are forgotten.
+
+## Adding things and the microphone
+
+- **From a screen:** `useAdding()` (`web/src/shell/adding/context.ts`, provided by the frame) opens the panel (`show`), adds (`addText`, `addPictures`) and records (`record`). `<MicButton>` and `<AddButton>` (`mic.tsx`) are the two ways in; `chat` gives a mic the chat its words go to.
+- **On the device first:** never send a capture yourself. `keep` it (`web/src/lib/captures-kept.ts`) and `sendKept()` sends it (`captures-send.ts`), one sender at a time across tabs and the service worker. Its id is made on the device by `newId`, counts up, and is its idempotency key, so sending twice adds once.
+- **One database:** every store is in `web/src/lib/device-db.ts`; a new one raises its version there. The service worker opens it too, so nothing it imports may touch the page.
+- **Signing out** keeps what was not sent yet, unlike the answers: only this device has it.
+- **Tests:** `fakeCaptures` and `fakeMicrophone` (`web/src/test/fake-captures.ts`) are a Jess that can be out of reach and a microphone that hears.
 
 ## Tests
 

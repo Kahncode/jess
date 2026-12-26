@@ -61,6 +61,7 @@
   max-height: calc(100dvh - 84px);
   overflow-y: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-content: start;
   padding: 16px;
@@ -192,6 +193,7 @@
 }
 .voice > .field {
   flex: 1;
+  min-width: 0;
 }
 .held {
   display: grid;
@@ -238,7 +240,7 @@
   .add-panel[data-view="typing"] > .add-close {
     display: block;
     position: static;
-    justify-self: end;
+    align-self: end;
   }
   .adding,
   .add-form {
@@ -249,8 +251,26 @@
   .add-form > * {
     width: 100%;
   }
-  .added {
+  /* However many lines, the field stays in sight: the list is what shrinks and scrolls */
+  .add-panel[data-view="typing"] {
     display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .add-panel[data-view="typing"] > .add-close,
+  .adding > *,
+  .added > * {
+    flex: none;
+  }
+  .adding {
+    min-height: 0;
+  }
+  .adding > .added {
+    display: flex;
+    flex: 0 1 auto;
     flex-direction: column-reverse;
+    min-height: 0;
+    max-height: 40dvh;
+    overflow-y: auto;
   }
 }

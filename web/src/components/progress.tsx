@@ -57,7 +57,7 @@ export function Listening({ level, label }: { level: () => number; label: string
   }, [marks, level]);
   return (
     <div className="field listening" role="status" aria-label={label}>
-      <svg ref={ref} className="pencil in-flow w-0 min-w-0 h-8 flex-1" aria-hidden="true" />
+      <svg ref={ref} className="pencil in-flow h-8 flex-1" aria-hidden="true" />
       <Icon name="mic" />
     </div>
   );

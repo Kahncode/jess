@@ -121,7 +121,9 @@ export function fakeCaptures(more: Record<string, Answer> = {}) {
 export function fakeMicrophone(refused?: string) {
   const mic = {
     asked: 0,
-    speak: (_words: string): void => undefined,
+    speak: (words: string): void => {
+      throw new Error(`Nothing records "${words}"`);
+    },
   };
   class FakeRecorder extends EventTarget {
     static isTypeSupported = (type: string) => type.startsWith("audio/webm");

@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
@@ -33,12 +34,15 @@ const ICONS = { project: "folder", label: "pin", priority: "list" } as const;
 function useLine() {
   const { draft, setDraft } = useAdding();
   const names = useNames();
-  const [found, setFound] = useState<Suggestions | null>(null);
+  // Where the word being typed ends; null once the list was closed
+  const [caret, setCaret] = useState<number | null>(null);
+  // Not kept: your projects may arrive after the first letters
+  const found: Suggestions | null = caret === null ? null : suggest(draft.text, caret, names);
   const [active, setActive] = useState(0);
-  const type = (text: string, caret: number) => {
+  const type = (text: string, at: number) => {
     // Emptied, nothing pasted or picked is left in it
     setDraft((was) => (text ? { ...was, text } : EMPTY));
-    setFound(suggest(text, caret, names));
+    setCaret(at);
     setActive(0);
   };
   /** Where the caret is then. */
@@ -46,15 +50,15 @@ function useLine() {
     if (!found) return draft.text.length;
     const next = picked(draft.text, found, pick);
     setDraft((was) => ({ ...was, text: next.text, picks: [...was.picks, pick] }));
-    setFound(null);
+    setCaret(null);
     return next.caret;
   };
   const clear = () => {
     setDraft(() => EMPTY);
-    setFound(null);
+    setCaret(null);
   };
   const close = () => {
-    setFound(null);
+    setCaret(null);
   };
   return { found, active, setActive, type, choose, clear, close };
 }
@@ -135,10 +139,13 @@ function LineField({ line, onPaste }: { line: Line; onPaste: (event: ClipboardEv
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const pick = (one: Pick) => {
-    const caret = line.choose(one);
+    let caret = 0;
+    // Written at once: a key typed right after comes after it
+    flushSync(() => {
+      caret = line.choose(one);
+    });
     input.current?.focus();
-    // Once React has written the text
-    requestAnimationFrame(() => input.current?.setSelectionRange(caret, caret));
+    input.current?.setSelectionRange(caret, caret);
   };
   const onKeyDown = useListKeys(line, pick);
   return (

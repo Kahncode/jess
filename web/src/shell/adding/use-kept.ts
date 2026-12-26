@@ -1,5 +1,5 @@
 // What the device keeps, followed, and sent when it can go: when the app opens, when something is added, when the
-// network or Jess is back, and every half a minute while Jess can't be reached.
+// network or Jess is back, when the app is looked at again, and every few seconds while Jess can't be reached.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -8,7 +8,7 @@ import { askForSync, sendKept, type Why } from "@/lib/captures-send";
 import { beingRecorded } from "@/lib/recorder";
 import { useUpdating } from "@/lib/updating";
 
-const AGAIN_MS = 30_000;
+const AGAIN_MS = 5_000;
 const ignore = () => undefined;
 
 export interface OnDevice {
@@ -17,6 +17,8 @@ export interface OnDevice {
   read: boolean;
   /** Write one on the device. Rejects when it can't be. */
   save: (capture: KeptCapture) => Promise<void>;
+  /** The list read again. */
+  refresh: () => Promise<void>;
   why: Why | null;
   send: () => void;
 }
@@ -79,8 +81,13 @@ export function useKept(onSignedOut: () => void): OnDevice {
     if (!updating) send();
   }, [updating, send]);
   useEffect(() => {
+    const seen = () => {
+      if (document.visibilityState === "visible") send();
+    };
     window.addEventListener("online", send);
+    document.addEventListener("visibilitychange", seen);
     return () => {
+      document.removeEventListener("visibilitychange", seen);
       window.removeEventListener("online", send);
     };
   }, [send]);
@@ -96,5 +103,5 @@ export function useKept(onSignedOut: () => void): OnDevice {
     const known = new Set(listed.map(({ id }) => id));
     return [...listed, ...adding.filter(({ id }) => !known.has(id))];
   }, [kept, adding]);
-  return { kept: all, read: kept !== null, save, why, send };
+  return { kept: all, read: kept !== null, save, refresh: read, why, send };
 }

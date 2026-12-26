@@ -101,9 +101,11 @@ export function AddingProvider({
 }) {
   const { view, show } = usePanel();
   const [draft, setDraft] = useState(EMPTY);
-  const { kept, read, save, why, send } = useKept(onSignedOut);
+  const { kept, read, save, refresh, why, send } = useKept(onSignedOut);
   const { added, note, unlist, addText, addPictures } = useAdd({ save, send });
-  const recording = useRecording(useMemo(() => ({ show, note, send }), [show, note, send]));
+  const recording = useRecording(
+    useMemo(() => ({ show, note, refresh, send }), [show, note, refresh, send]),
+  );
   const { record } = recording;
   useOpenedFor(show, record);
   useOfferCut(kept, read, show);
@@ -120,7 +122,10 @@ export function AddingProvider({
         const forChat = cut?.kind === "recording" && cut.chat !== null;
         void changeKept(id, { state: "ready", readFirst }).then(send);
         if (readFirst) show({ name: "reading", id });
-        else if (!forChat) note({ id, name: "Recording", kind: "recording" });
+        else {
+          show(forChat ? null : { name: "typing" });
+          if (!forChat) note({ id, name: "Recording", kind: "recording" });
+        }
       },
     }),
     [recording, view, show, kept, why, send, added, note, unlist, addText, addPictures, draft],

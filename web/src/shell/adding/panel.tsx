@@ -42,7 +42,11 @@ const closes = (view: View) => view.name !== "recording" && view.name !== "holdi
 function isInside(event: Event, panel: HTMLElement | null) {
   const target = event.target as Element;
   // What was pressed may be gone already, as an option picked
-  return !target.isConnected || panel?.contains(target) || target.closest(".add-button");
+  return (
+    !target.isConnected ||
+    panel?.contains(target) === true ||
+    target.closest(".add-button") !== null
+  );
 }
 
 /** Escape anywhere, or a press outside it. */
