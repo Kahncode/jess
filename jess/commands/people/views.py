@@ -92,18 +92,22 @@ class CompanyNotFoundError(NotFoundError):
         super().__init__("No such company")
 
 
-async def get_person(session: AsyncSession, person_id: UUID) -> Person:
-    """Held until the transaction ends, so they aren't deleted while something is written of them."""
-    query = select(Person).where(Person.id == person_id).with_for_update(read=True, key_share=True)
+async def get_person(session: AsyncSession, person_id: UUID, *, alone: bool = False) -> Person:
+    """
+    Held until the transaction ends, so they aren't deleted while something is written of them.
+
+    `alone`: no other command holds them so meanwhile, for one that looks for a row of theirs, then adds it.
+    """
+    query = select(Person).where(Person.id == person_id).with_for_update(read=not alone, key_share=True)
     found = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
     if found is None:
         raise PersonNotFoundError
     return found
 
 
-async def get_company(session: AsyncSession, company_id: UUID) -> Organisation:
+async def get_company(session: AsyncSession, company_id: UUID, *, alone: bool = False) -> Organisation:
     """Held, as a person is."""
-    query = select(Organisation).where(Organisation.id == company_id).with_for_update(read=True, key_share=True)
+    query = select(Organisation).where(Organisation.id == company_id).with_for_update(read=not alone, key_share=True)
     found = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
     if found is None:
         raise CompanyNotFoundError

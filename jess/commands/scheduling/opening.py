@@ -80,7 +80,7 @@ async def save_person_opening(
     """
     In place of those there are, or of the last claim. A claim is always a new row: its id names what it says.
 
-    The caller holds the person's row.
+    The caller holds the person's row alone, so two first writes at once never both add.
     """
     row = OpeningHours
     there = None

@@ -170,6 +170,20 @@ it("says a task's own hours are its own until they are changed for its place", a
   expect(form.getByText(/^The hours of 1 Example Street: they count/)).toBeInTheDocument();
 });
 
+it.each<[NonNullable<CanHappen["unmet"]>["one"], string]>([
+  [["person"], "Marta and Tom can never be reached at the same time"],
+  [
+    ["windows", "person"],
+    "your hours in Work and when Marta and Tom can be reached never all meet",
+  ],
+])("names the people who can't be reached together once, with %s", async (one, why) => {
+  const hours = { weekly: [], dates: [] };
+  const people = ["Marta", "Tom"].map((name) => ({ id: name, name, time_zone: "UTC", hours }));
+  const unmet = { one, other: "person" as const, people };
+  const { facts } = await open({ found: answer({ ranges: [], usual: [], unmet }) });
+  expect(facts.getByText(`Not possible: ${why}`)).toBeInTheDocument();
+});
+
 it("says which sides don't meet, and gives the focus back to More when it closes", async () => {
   const { facts, form } = await open({
     found: answer({

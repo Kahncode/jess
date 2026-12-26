@@ -8,6 +8,8 @@ from pydantic import AfterValidator, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.files import version_of
+from jess.commands.brain.identity import id_of, with_id
+from jess.commands.brain.named import has_row
 from jess.commands.brain.page import Page
 from jess.commands.brain.paths import (
     CORE_FACTS,
@@ -104,6 +106,8 @@ class CreatePage(BrainCommand[PageView]):
         body = f"{self.text.strip()}\n" if self.text.strip() else ""
         page = Page.of(f"---\ntype: {self.kind}\n---\n{body}")
         page = page.with_new_facts_known(Page.of(""), await known_by_writing(session))
+        if has_row(path):
+            page = with_id(page, uuid.uuid7())
         summary = f'Added the page "{name_of(path)}"'
         await write_page(session, path, None, page, summary)
         return Done(summary, await page_view(session, path))
@@ -141,6 +145,8 @@ class SavePage(BrainCommand[PageView]):
             raise PageChangedError(self.text, current)
         before = current or Page.of("")
         page = given_back(self.text, before).with_new_facts_known(before, await known_by_writing(session))
+        # Who the page is about isn't a matter of its text
+        page = with_id(page, id_of(before))
         summary = f'Changed the page "{name_of(self.path)}"'
         await write_page(session, self.path, content, page, summary)
         return Done(summary, await page_view(session, self.path))

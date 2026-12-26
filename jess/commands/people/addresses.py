@@ -61,12 +61,12 @@ class Whose(BaseModel):
             raise ValueError(msg)
         return self
 
-    async def name(self, session: AsyncSession) -> str:
-        """Refused when they are gone."""
+    async def name(self, session: AsyncSession, *, alone: bool = False) -> str:
+        """Refused when they are gone. `alone`: as `get_person` holds them."""
         if self.person_id is not None:
-            return (await get_person(session, self.person_id)).name
+            return (await get_person(session, self.person_id, alone=alone)).name
         assert self.company_id is not None  # noqa: S101 - one of the two
-        return (await get_company(session, self.company_id)).name
+        return (await get_company(session, self.company_id, alone=alone)).name
 
     def is_at(self, channel: Channel, address: str) -> ColumnElement[bool]:
         row = ContactAddress
@@ -102,7 +102,7 @@ class AddAddress(Command[AddressView], Whose):
     new: NewAddress
 
     async def apply(self, session: AsyncSession) -> Done[AddressView]:
-        name = await self.name(session)
+        name = await self.name(session, alone=True)
         if (view := await _there(session, self, self.new)) is None:
             view = await _insert(session, self, self.new, None)
         elif view.claimed_by is not None:
@@ -123,7 +123,7 @@ class ClaimAddress(Command[AddressView], Whose):
     claimed_by: Source
 
     async def apply(self, session: AsyncSession) -> Done[AddressView]:
-        name = await self.name(session)
+        name = await self.name(session, alone=True)
         view = await _there(session, self, self.new) or await _insert(session, self, self.new, self.claimed_by)
         # Not the address: it is someone else's words
         return Done(f'Noted an address someone says is that of "{name}"', view)

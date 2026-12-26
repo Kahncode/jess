@@ -39,7 +39,7 @@ class SetPersonHours(Command[PersonView]):
     opening: NewOpening
 
     async def apply(self, session: AsyncSession) -> Done[PersonView]:
-        person = await get_person(session, self.person_id)
+        person = await get_person(session, self.person_id, alone=True)
         await save_person_opening(session, person.id, self.opening, claimed_by=None)
         return Done(f'Set when "{person.name}" can be reached', await read_person(session, person.id))
 
@@ -57,7 +57,7 @@ class ClaimPersonHours(Command[PersonView]):
     claimed_by: Source
 
     async def apply(self, session: AsyncSession) -> Done[PersonView]:
-        person = await get_person(session, self.person_id)
+        person = await get_person(session, self.person_id, alone=True)
         await save_person_opening(session, person.id, self.opening, claimed_by=self.claimed_by)
         return Done(f'Noted when someone says "{person.name}" can be reached', await read_person(session, person.id))
 
@@ -85,7 +85,7 @@ class ConfirmPersonHours(Command[PersonView]):
     claim_id: UUID
 
     async def apply(self, session: AsyncSession) -> Done[PersonView]:
-        person, row = await get_person(session, self.person_id), OpeningHours
+        person, row = await get_person(session, self.person_id, alone=True), OpeningHours
         claim = (row.id == self.claim_id) & (row.person_id == person.id) & row.claimed_by.is_not(None)
         if (await session.execute(select(row.id).where(claim).with_for_update())).first() is None:
             raise ClaimNotFoundError
@@ -108,7 +108,7 @@ class RemovePersonHours(Command[PersonView]):
     claimed: bool = False
 
     async def apply(self, session: AsyncSession) -> Done[PersonView]:
-        person = await get_person(session, self.person_id)
+        person = await get_person(session, self.person_id, alone=True)
         if not await delete_person_opening(session, person.id, claimed=self.claimed):
             raise NoOpeningHoursError
         did = "Left out when someone says" if self.claimed else "Removed when"

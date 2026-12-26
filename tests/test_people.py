@@ -1,5 +1,7 @@
 """People and companies (features §16c; tech §1.5, §2.2; D139, D140): one for each page, and only you say who is known."""
 
+import asyncio
+import shutil
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -35,8 +37,8 @@ def settings(migrated_database: ScratchDatabase, data: Path) -> JessSettings:
     return migrated_database.settings().model_copy(update={"data": DataSettings(root=data)})
 
 
-async def write(api: AsyncClient, method: str, path: str, **body: Any) -> Any:  # noqa: ANN401
-    return ok(await api.request(method, f"/api{path}", json=body or None, headers=write_headers()))
+async def write(api: AsyncClient, method: str, route: str, **body: Any) -> Any:  # noqa: ANN401
+    return ok(await api.request(method, f"/api{route}", json=body or None, headers=write_headers()))
 
 
 async def _known(api: AsyncClient, name: str) -> tuple[str, str]:
@@ -79,8 +81,9 @@ async def test_a_person_and_their_page_are_added_renamed_and_deleted_as_one(api:
     assert await _is_with(api, call) == ["Marta Silva"]
 
 
+@pytest.mark.parametrize("text", [b"", b"Met at a fair in Ghent.\n"])
 async def test_a_page_made_moved_or_deleted_by_hand_is_followed(
-    api: AsyncClient, database: Database, user_id: UUID, data: Path
+    api: AsyncClient, database: Database, user_id: UUID, data: Path, text: bytes
 ) -> None:
     async def names() -> list[str]:
         async with database.transaction(user_id=user_id) as session:
@@ -90,7 +93,7 @@ async def test_a_page_made_moved_or_deleted_by_hand_is_followed(
     person, call = await _known(api, "Marta")
     before = ok(await api.get(f"/api/people/{person}"))
     folder = data / "brain" / "people"
-    (folder / "Marta.md").write_bytes((folder / "Marta.md").read_bytes() + b"Met at a fair in Ghent.\n")
+    (folder / "Marta.md").write_bytes((folder / "Marta.md").read_bytes() + text)
     (folder / "Tom é.md").write_bytes(b"By hand\n")
     assert await names() == ["Marta", "Tom é"]
 
@@ -103,6 +106,77 @@ async def test_a_page_made_moved_or_deleted_by_hand_is_followed(
 
     (folder / "Tom é.md").unlink()
     assert await names() == ["Marta Silva"]
+
+
+async def test_empty_pages_by_hand_copied_then_renamed_are_never_mixed_up(
+    api: AsyncClient, database: Database, user_id: UUID, data: Path
+) -> None:
+    async def ids() -> dict[str, str]:
+        async with database.transaction(user_id=user_id) as session:
+            await settle(session)
+        return {each["name"]: each["id"] for each in ok(await api.get("/api/people"))}
+
+    folder = data / "brain" / "people"
+    folder.mkdir()
+    (folder / "Marta.md").write_bytes(b"")
+    marta = (await ids())["Marta"]
+    shutil.copy(folder / "Marta.md", folder / "Tom.md")
+    both = await ids()
+    assert both["Marta"] == marta
+
+    (folder / "Marta.md").rename(folder / "Marta Silva.md")
+    (folder / "Tom.md").rename(folder / "Tom é.md")
+
+    assert await ids() == {"Marta Silva": marta, "Tom é": both["Tom"]}
+
+
+async def test_a_save_that_drops_or_swaps_the_id_of_a_page_keeps_it(api: AsyncClient, data: Path) -> None:
+    pages = [(await write(api, "POST", "/people", name=name))["value"]["page"] for name in ("Marta", "Tom")]
+    marta, tom = [ok(await api.get("/api/brain/page", params={"path": path})) for path in pages]
+
+    for text in ("Hers\n", tom["text"]):
+        version = ok(await api.get("/api/brain/page", params={"path": pages[0]}))["version"]
+        await write(api, "PUT", "/brain/page", path=pages[0], text=text, base_version=version)
+        assert marta["text"].splitlines()[2] in (data / "brain" / pages[0]).read_text("utf-8").splitlines()
+
+
+async def test_files_older_than_the_database_after_a_restore_leave_the_brain_working(
+    api: AsyncClient, data: Path, tmp_path: Path
+) -> None:
+    """The database comes back to its last change, the files to the night's bundle."""
+    person, _ = await _known(api, "Marta")
+    before = ok(await api.get(f"/api/people/{person}"))
+    bundle = tmp_path / "bundle é"
+    shutil.copytree(data, bundle)
+    await write(api, "PUT", f"/people/{person}/name", name="Marta Silva")
+    # Neither its file nor what it held is in the bundle
+    await write(api, "POST", "/brain/pages", kind="person", name="Tom", text="New today")
+    path = "people/Marta Silva.md"
+    page = ok(await api.get("/api/brain/page", params={"path": path}))
+    await write(api, "PUT", "/brain/page", path=path, text=f"{page['text']}Changed", base_version=page["version"])
+    shutil.rmtree(data)
+    shutil.copytree(bundle, data)
+
+    await write(api, "POST", "/people", name="Ana")
+
+    people = {each["name"]: each for each in ok(await api.get("/api/people"))}
+    assert people.keys() == {"Ana", "Marta"}
+    assert people["Marta"] == before
+
+
+async def test_first_writes_at_once_never_add_hours_or_an_address_twice(api: AsyncClient) -> None:
+    person = (await write(api, "POST", "/people", name="Marta"))["value"]["id"]
+    company = (await write(api, "POST", "/companies", name="Contoso"))["value"]["id"]
+    address = {"channel": "email", "address": MARTA}
+
+    await asyncio.gather(
+        *(write(api, "PUT", f"/people/{person}/hours", **HOURS) for _ in range(4)),
+        *(write(api, "POST", f"/people/{person}/addresses", **address) for _ in range(4)),
+        *(write(api, "POST", f"/companies/{company}/addresses", **address) for _ in range(4)),
+    )
+
+    assert len(ok(await api.get(f"/api/people/{person}"))["addresses"]) == 1
+    assert len(ok(await api.get(f"/api/companies/{company}"))["addresses"]) == 1
 
 
 async def test_what_someone_claims_is_never_known_until_you_confirm_it(
