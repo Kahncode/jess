@@ -12,7 +12,7 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 | `jess_backups/` | The `backups` container (tech §2.8): the database's nightly full backup with wal-g, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 | `jess_secrets/` | The `secrets` container (tech §1.2, §6.1): the vault, secure fields, the broker, the sign-ins to Google accounts, the backups' copy to your bucket, the heartbeat's pings and their service, in Jess's image. Why it is a container of its own is in its `__init__.py`. | `shared` |
 
-import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` gets its own top-level folder, and its own contract that it never imports `jess`. `jess_brain/`, the [`brain` container](../as-built/stack.md#compose-stack), has its own image too, of the standard library alone, so it doesn't import `shared` either. The contracts of `jess/solver` and `jess/parsing` list what each may not import by name, so whoever adds a module directly under `jess/` adds it to both.
+import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it. Each container of Jess's own code but `jess` gets its own top-level folder, and its own contract that it never imports `jess`. `jess_brain/`, the [`brain` container](../as-built/stack.md#compose-stack), has its own image too, of the standard library alone, so it doesn't import `shared` either. `jess_sandbox/`, the [`sandbox` container](../as-built/sandbox.md), is the same, but for the frames of its connection with Jess (`shared/sandbox_frames.py`). The contracts of `jess/solver` and `jess/parsing` list what each may not import by name, so whoever adds a module directly under `jess/` adds it to both.
 
 The API and the worker are two processes of one image (`jess/Dockerfile`), started by `python -m jess`:
 
@@ -28,6 +28,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess backups [now\|install-wal-g]` | the `backups` container: its nightly full backup, one now, or the one-shot step that gives PostgreSQL wal-g ([as built](../as-built/backend.md#local-backups)) |
 | `python -m jess send-probe` | whether each mailbox's sign-in could send mail, as JSON; nothing is sent: `jess doctor --security` reads it |
 | `python -m jess confined [PATH…]` | what the process that reads files can reach, tried from inside it, as JSON: exits 1 if anything got through ([as built](../as-built/sources.md#the-process-that-reads-a-document)) |
+| `python -m jess sandbox-probe` | what a run in the [sandbox](../as-built/sandbox.md) could reach, tried from inside runs, as JSON: exits 1 when a rule doesn't hold. `jess doctor --security` reads it |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
 In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses).

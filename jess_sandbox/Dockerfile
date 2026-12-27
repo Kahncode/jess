@@ -21,6 +21,8 @@ RUN rm -f /etc/apt/sources.list.d/* \
     && apt-get -o Acquire::Retries=5 install -y --no-install-recommends bubblewrap ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /uvx /usr/local/bin/
+# Python's image leaves its library uncompiled, and nothing can write here at run time: each run would compile it again
+RUN python -m compileall -q -j 0 -x "/(test|idlelib|site-packages)/" /usr/local/lib/python3.14
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

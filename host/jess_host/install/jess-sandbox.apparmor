@@ -50,20 +50,31 @@ profile jess-sandbox flags=(attach_disconnected,mediate_deleted) {
   deny /sys/devices/virtual/powercap/** rwklx,
   deny /sys/kernel/security/** rwklx,
 
-  # bubblewrap's mounts, in the order it makes them (bubblewrap.c)
+  # bubblewrap's mounts, in the order it makes them (0.12), for the command of jess_sandbox/confine.py: a folder added
+  # there is added here. `audit mount,` in their place logs them all
   mount options=(rw, silent, rslave) -> /,
   mount fstype=tmpfs options=(rw, nosuid, nodev) tmpfs -> /tmp/,
-  mount options=(rw, silent, rbind) /tmp/newroot/ -> /tmp/newroot/,
+  mount options=(rw, rbind) /tmp/newroot/ -> /tmp/newroot/,
   pivot_root oldroot=/tmp/oldroot/ /tmp/,
-  mount options in (rw, ro, silent, bind, rbind, nosuid, nodev, noexec, relatime, noatime, nodiratime) /oldroot/** -> /newroot/**,
-  mount options in (rw, ro, silent, bind, remount, nosuid, nodev, noexec, relatime, noatime, nodiratime) -> /newroot/,
-  mount options in (rw, ro, silent, bind, remount, nosuid, nodev, noexec, relatime, noatime, nodiratime) -> /newroot/**,
+  mount options=(rw, rbind) /oldroot/proc/ -> /proc/,
+  mount options=(rw, rbind) /oldroot/usr/ -> /newroot/usr/,
+  mount options=(rw, rbind) /oldroot/etc/** -> /newroot/etc/**,
+  mount options=(rw, rbind) /oldroot/app/jess_sandbox/etc/* -> /newroot/etc/*,
   mount fstype=proc options=(rw, nosuid, nodev, noexec) proc -> /newroot/proc/,
-  mount fstype=tmpfs options=(rw, nosuid, nodev) tmpfs -> /newroot/**,
+  mount options=(rw, rbind) /oldroot/dev/{null,zero,full,random,urandom,tty} -> /newroot/dev/*,
   mount fstype=devpts options=(rw, nosuid, noexec) devpts -> /newroot/dev/pts/,
+  mount fstype=tmpfs options=(rw, nosuid, nodev) tmpfs -> /newroot/{dev,dev/shm,tmp,work}/,
+  # Read-only from then on. It keeps the options the server's own file system has
+  mount options=(ro, nosuid, nodev, remount, bind, silent) -> /newroot/{,**},
+  mount options=(ro, nosuid, nodev, remount, bind, silent, relatime) -> /newroot/{,**},
+  mount options=(ro, nosuid, nodev, remount, bind, silent, noatime) -> /newroot/{,**},
+  mount options=(ro, nosuid, nodev, remount, bind, silent, noatime, nodiratime) -> /newroot/{,**},
+  mount options=(ro, nosuid, nodev, noexec, remount, bind, silent) -> /newroot/{,**},
+  mount options=(ro, nosuid, nodev, noexec, remount, bind, silent, relatime) -> /newroot/{,**},
+  mount options=(ro, nosuid, nodev, noexec, remount, bind, silent, noatime) -> /newroot/{,**},
+  mount options=(ro, nosuid, nodev, noexec, remount, bind, silent, noatime, nodiratime) -> /newroot/{,**},
   mount options=(rw, silent, rprivate) -> /oldroot/,
   pivot_root oldroot=/newroot/ /newroot/,
-  pivot_root oldroot=/ /,
 
   # Docker's, for `docker stop` and between the container's own processes
   signal (receive) peer=unconfined,

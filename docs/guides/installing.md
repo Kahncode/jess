@@ -37,6 +37,8 @@ It goes in this order, and stops with the reason at the first step that fails:
    - the image `ghcr.io/kahncode/jess:<version>`, pulled, then **verified**: only an image signed by this repository's release workflow is accepted ([releasing](releasing.md#the-signature)). An image that fails is never started, nor anything copied out of it;
    - from the verified image, without starting it: `config/compose.yaml` and the files it mounts, and the host tools, installed into `/opt/jess/<version>/` with their locked dependencies and the repository's Python (`.python-version`). `/usr/local/bin/jess` points at them;
    - the image of the brain's search, `ghcr.io/kahncode/jess-brain`, which that Compose file names by digest, verified the same way, then pulled;
+   - the image of the sandbox, `ghcr.io/kahncode/jess-sandbox`, in the same way;
+   - where the server has AppArmor, as Ubuntu and Debian do, the sandbox's profile, `/etc/apparmor.d/jess-sandbox`, written and loaded;
    - `config/.env`, with the `jess` user's UID and GID, the image by digest, and Jess's address, `https://<server>.<tailnet>.ts.net`, to which passkeys are bound;
    - the stack, started with `docker compose up --wait` until healthy;
    - the app's port served over HTTPS on the tailnet: `tailscale serve --bg --https=443 http://127.0.0.1:8080`. Never Funnel, never the admin port. If Funnel is on for port 443, or something else is served there, the installer stops.
@@ -178,6 +180,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
 | `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
 | `config/secrets/brain_token` | `jess:jess` | `400` | what Jess and the brain's search call each other with: read by the API, the worker and `brain` |
+| `config/secrets/sandbox_token` | `root:root` | `444` | Jess's credential to the sandbox: read by the API, the worker and `sandbox`, which has a user of its own; the folder closes it to everyone else |
 | `index/` | `jess:jess` | `700` | the brain's search index, written by `brain` alone. In no backup: it is made again from `data/` when it is missing (tech §6.2) |
 | `vault/` | `jess:jess` | `700` | the vault's encrypted store and the heartbeat's addresses, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back`, `jess restore` or its monthly test brings backups back from the bucket (tech §6.1) |
 | `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |

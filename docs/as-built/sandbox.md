@@ -1,0 +1,70 @@
+# Sandbox
+
+Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26 and D169](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). Nothing in the app runs a program yet: the self-check does. Not yet: any way out to a network, workspaces and the agents' tools.
+
+| Where | What |
+| --- | --- |
+| [jess_sandbox/](../../jess_sandbox/__init__.py) | the container's program and image: the standard library alone |
+| [shared/sandbox_frames.py](../../shared/sandbox_frames.py) | what Jess and the container say to each other |
+| [jess/sandbox/](../../jess/sandbox/__init__.py) | Jess's side: `Sandbox.run`, and the probe |
+| [deploy/sandbox/seccomp.json](../../deploy/sandbox/seccomp.json) | the seccomp profile |
+| [jess-sandbox.apparmor](../../host/jess_host/install/jess-sandbox.apparmor) | the AppArmor profile, with the host tools, which [load it](updater.md#folders-and-secrets) |
+
+## Running a program
+
+```python
+ended = await Sandbox(settings.sandbox).run(
+    Program(("python3", "count.py"), files={"count.py": b"..."}, limits=Limits(seconds=60)),
+    for_chat=True,
+    on_message=answer,
+)
+ended.reason, ended.exit_code, ended.out, ended.err, ended.files
+```
+
+- **Jess opens the connection**, on the `jess-sandbox` network, with the token of `config/secrets/sandbox_token`, and the run lives as long as it. Cancelling `run` is Stop: the connection closes and the sandbox kills the run's first process, with which the kernel ends every other. A Jess that is silent for 20 seconds ends its run too.
+- **Files** go in and come back as a tar. Of what comes back, only regular files inside the folder are kept: no link, device or path that leaves it.
+- **Messages:** the run's open file number `JESS_CHANNEL` is a socket. Each line written there reaches `on_message`, and what it returns comes back as a line. Later tasks give Jess's tools this way.
+- **Variables:** a run gets `PATH`, `HOME`, `TMPDIR`, `LANG`, Python's two and `JESS_CHANNEL`. Jess may set `LANG`, `LC_ALL` and `TZ`; any other name is refused (`jess_sandbox/asked.py`).
+- **Why it ended** (`Reason`): by itself, with its exit code and files, or by a limit, with what it had printed.
+- **When the container isn't there**, Jess tries for 20 seconds, longer than its nightly restart takes, then raises `SandboxUnavailableError`.
+
+| Limit | Default | At most | Held by |
+| --- | --- | --- | --- |
+| time | 2 minutes | 30 minutes | the service |
+| memory | 512 MB | 1 GB | the kernel for each process, the service for all together, every quarter of a second |
+| processes and threads | 128 | 200 | the kernel, in the run's user namespace |
+| what it prints | 1 MB | 10 MB | the service |
+| files | 256 MB | 512 MB | the size of `/work`, `/tmp` and `/dev/shm`, each |
+
+The container's own limits (2 GB, 2 processors, 1,024 processes) hold all runs together. When its memory is full, the kernel ends a run, never the service.
+
+## Places
+
+`JESS_SANDBOX_RUNS` in `config/.env`, 4 by default and 2 at least, is how many run at once. Background work gets half, so a chat always finds a place unless chats took them all, and a chat that waits goes before background work that waits (`jess_sandbox/places.py`).
+
+## What a run can't do
+
+`python -m jess sandbox-probe` tries each from inside runs, and says which hold. [`jess doctor --security`](stack.md#jess-doctor---security) reads it.
+
+- See another run's files or processes.
+- Find a variable, folder, secret or open file of yours or of a container.
+- Reach an address, by name or by number. It has no network interface but its own loopback.
+- Write outside `/work`, `/tmp` and `/dev/shm`.
+- Gain a capability, or make a user namespace, a mount namespace or a mount.
+- Go past its time, memory, processes, files or output.
+
+bubblewrap's command is in `jess_sandbox/confine.py`: what a run sees is what is listed there. A run has a user namespace, not a Unix user of the server's: that would take a privilege the container doesn't have. All runs are the container's own user, `47610`, which owns no file on the server.
+
+## The settings
+
+The service looks at what the kernel says it has (`jess_sandbox/checks.py`), and doesn't start with a weaker setting, which it names in its log: its user, capabilities, `no-new-privileges`, the read-only root, seccomp, AppArmor where the server has it, the limits, the size of `/tmp`, what is mounted, and a run set apart for real. An installation or an update whose sandbox doesn't start isn't healthy.
+
+- **Seccomp:** Docker's default profile, from [moby/profiles](https://github.com/moby/profiles/blob/main/seccomp/default.json), and one entry at its end with the six calls bubblewrap needs: `clone`, `mount`, `pivot_root`, `sethostname`, `umount2`, `unshare`. A run can't use them: it has no capability, and may make no namespace.
+- **AppArmor:** Docker's default profile, but for bubblewrap's mounts, each allowed only where bubblewrap makes it. A folder added to a run's command is added there, and so may be a mount of a new bubblewrap: with `audit mount,` in place of the mounts, the kernel's log lists what it makes.
+- **`systempaths=unconfined`:** Docker covers parts of `/proc`, and the kernel then refuses a run its own `/proc`. The AppArmor profile closes those parts instead.
+- **Each night at 05:00 UTC**, or as soon after as no run is going on, the service ends and Docker starts it again, clean.
+- **The image is pinned:** Python and uv by digest, which Dependabot moves, and Debian's packages by a day of its archive, `DEBIAN_DAY` in the [Dockerfile](../../jess_sandbox/Dockerfile), which nothing moves by itself.
+
+## Tests
+
+`tests/test_sandbox.py` runs the client and the service with a stand-in for bubblewrap: files, messages, limits, Stop, the lease, places, and what is refused. What only the namespaces hold is tried by CI's `stack` job on the real container: the profile in force, the probe, Stop with a process that detached itself ([stopped.py](../../tests/sandbox/stopped.py)), and each setting weakened in turn ([weakened.py](../../tests/sandbox/weakened.py)).

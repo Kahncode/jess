@@ -76,6 +76,9 @@ class Confined:
             if self.first is not None:
                 # The kernel ends a namespace's first process only after all the others
                 await _ended(self.first)
+                # bubblewrap ends without burying it, which leaves it to this process, the container's first
+                with contextlib.suppress(ChildProcessError):
+                    os.waitid(os.P_PIDFD, self.first, os.WEXITED | os.WNOHANG)  # noqa: ASYNC222 - it never waits
         finally:
             if self.first is not None:
                 os.close(self.first)

@@ -5,6 +5,7 @@ Each is what the kernel says it is, not what deploy/compose.yaml asked for: a Co
 AppArmor profile that isn't loaded, shows here. `jess doctor --security` asks the same of the running container.
 """
 
+import contextlib
 import ctypes
 import errno
 import os
@@ -27,6 +28,7 @@ _DOCKER_S = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf", str(TOKEN)}
 # File systems of the kernel's own, and memory. The root is looked at by itself
 _KERNEL_S = {"proc", "sysfs", "tmpfs", "devpts", "mqueue", "cgroup", "cgroup2"}
 _TRY_SECONDS = 30
+_SET_CHILD_SUBREAPER = 36
 
 
 def problems(root: Path = Path("/")) -> dict[str, str | None]:
@@ -125,22 +127,34 @@ def _mounted(root: Path) -> list[tuple[str, str, str, str]]:
 
 def _namespaces() -> str | None:
     """A run, as every other: bubblewrap says what the server refuses it."""
-    reading, writing = os.pipe()
+    # What bubblewrap leaves unburied comes to this process, and not to the service when it isn't the same
+    ctypes.CDLL(None).prctl(_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
+    # Its status, messages and files, which nobody reads: files of their own, as bubblewrap closes some
+    nowhere = [os.open(os.devnull, os.O_RDWR) for _ in range(3)]
     try:
-        command = confine.command(("true",), Limits(), told=writing, channel=writing, left=writing)
+        told, channel, left = nowhere
         tried = subprocess.run(  # noqa: S603 - our own command
-            command,
+            confine.command(("true",), Limits(), told=told, channel=channel, left=left),
             env=confine.environment({}),
-            pass_fds=[writing],
+            pass_fds=nowhere,
+            # No file: an empty tar
             input=b"\0" * 1024,
             capture_output=True,
             timeout=_TRY_SECONDS,
             check=False,
         )
     finally:
-        os.close(reading)
-        os.close(writing)
+        for number in nowhere:
+            os.close(number)
+        _bury()
     if tried.returncode == 0:
         return None
     last = (tried.stderr.decode(errors="replace").strip().splitlines() or [f"exit code {tried.returncode}"])[-1]
     return f"a run can't be set apart: {last}"
+
+
+def _bury() -> None:
+    """The children there are, all ended: nothing else is started here yet."""
+    with contextlib.suppress(ChildProcessError):
+        while os.waitpid(-1, 0):
+            pass
