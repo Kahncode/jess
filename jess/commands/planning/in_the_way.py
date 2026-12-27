@@ -93,7 +93,8 @@ async def _ask(session: AsyncSession, item_id: UUID, now: datetime) -> None:
     card = RaiseDecision(
         kind=KIND,
         matter_key=f"{IN_THE_WAY}{item_id}",
-        material=known.since.isoformat() if known.since else "",
+        # Never empty: that marks a closed card to be asked again (`close_open`)
+        material=known.since.isoformat() if known.since else "never",
         payload=ChoosePayload(
             title=f"What is in the way of {named(item.title)}?",
             line=markdown(line),

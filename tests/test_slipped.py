@@ -11,7 +11,7 @@ import pytest
 
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Status
-from jess.commands.items.lifecycle import Complete
+from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.planning import keeping
 from jess.commands.series import clock
 from jess.db.database import Database
@@ -233,6 +233,24 @@ async def test_the_third_time_asks_once_and_gives_no_date_until_it_is_answered(d
     await desk.replan()
     assert len(await to_come(desk, "Boiler")) == 1
     assert await desk.cards() == []
+
+
+@pytest.mark.parametrize("finished", [False, True])
+async def test_ended_then_open_again_it_is_asked_again_before_any_date(desk: PlanningDesk, finished: bool) -> None:
+    await desk.task("Boiler", 60)
+    await desk.replan()
+    for _ in range(3):
+        await slip(desk, "Boiler")
+    boiler = desk.ids["Boiler"]
+    await desk.run(Complete(item_id=boiler) if finished else Drop(item_id=boiler))
+    assert await desk.cards() == []
+    await desk.run(ChangeItem(item_id=boiler, status=Status.NOT_STARTED) if finished else BringBack(item_id=boiler))
+
+    await desk.replan()
+
+    [again] = await desk.cards()
+    assert (again["kind"], again["item_id"]) == ("plan.in_the_way", str(boiler))
+    assert await to_come(desk, "Boiler") == []
 
 
 async def test_moved_by_you_counts_and_progress_starts_again(desk: PlanningDesk) -> None:
