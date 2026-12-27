@@ -16,9 +16,12 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 - **Home is the Jess app** (installable, desktop and phone) with push notifications.
 - **Only these can notify you:** a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time ("remind me at 5") or when it happens ("when the parcel ships"); your check-in times; working sessions with Jess starting. Everything else waits in the inbox for your next check-in.
-- **Quiet hours** follow your windows and your current time zone (§7b); held notifications go out when they end. During time off, only what your time-off rules let through reaches you. A **daily cap** (default 5) limits interruptions; reminders you asked for don't count.
+- **Quiet hours** are the time outside your windows, in your current time zone (§7b); there is nothing else to set (D162). Only your reminders and your check-ins come through, since you chose their time. The rest, failures included, goes out when they end. During time off, only what your time-off rules let through reaches you.
+- **How much Jess interrupts is up to you** (D157): which of these kinds may, "Less of this", and a daily limit only if you set one. Over your limit, the rest waits in the Inbox, and the last one says how many wait and by when. Reminders and check-ins never count.
 - Notifications that come close together are grouped into one. If the app is open on a device, you see it there instead of a push on every device.
-- Every notification opens its card directly; "less of this" teaches Jess, and Activity can tell you why you were pinged.
+- Every notification opens its card directly, and Activity can tell you why you were pinged.
+- **"Less of this"** works at once (D154): that sort of matter waits for your next check-in from then on, with Undo. Settings lists what you turned down. Reminders don't offer it.
+- **On a locked screen** a notification says what it is about; each device can hide the details (D155).
 - **Doors in, not homes:**
   - Email: Jess reads your mailbox directly; an optional "Jess" label turns a thread into a task. An address of Jess's own waits: [jess-mailbox-notes.md](../backlog/jess-mailbox-notes.md).
   - Slack, several workspaces, each bound to a space (DMs and threads map to chats, decision cards as Slack messages; Jess only posts where you asked). Slack DM can also be an extra notification channel.

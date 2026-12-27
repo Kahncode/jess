@@ -696,6 +696,48 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* a container for parsing, one more to run and update, still with a network and files of its own to take away; bubblewrap in the worker, which needs user namespaces its container doesn't have; LibreOffice or Tika, large programs in other languages; PyMuPDF, under the AGPL; a library for each of Word and PowerPoint, which add little to reading their XML.
 *Became:* [tech §1.11, §2.9].
 
+## Notifications and rituals (26/12/26)
+
+**D153. A task that slipped is moved into free time by itself, and Jess asks only when that would disturb something.** (26/12/26) It tells you, with Undo. It asks when another task would have to move, when the due date would be missed, or when the week has no room left.
+*Why:* the task is still in the week's plan, so finding it a new time isn't a decision. Settles features §7, where the wrap moved it, against §10 and §12, where it was proposed.
+*Became:* [features §7, §10, §12].
+
+**D154. "Less of this" works at once.** (26/12/26) That sort of matter waits for your next check-in from then on, with Undo, and Settings lists what you turned down. A reminder you asked for doesn't offer it.
+*Rejected:* keeping it for the session with Jess, which comes later (M15) and would let the same thing interrupt you until then.
+*Became:* [features §22], [tech §3.12].
+
+**D155. A notification says what it is about, also on a locked screen.** (26/12/26) Each device can hide the details. The text is encrypted from Jess to the device, so the push service of Apple, Google or Mozilla can't read it.
+*Became:* [features §22], [tech §3.12].
+
+**D156. A ritual is a routine made of parts, and all of it is yours to change.** (26/12/26) Jess ships some, on by default: the morning brief, the evening wrap, the weekly review, the monthly look at models. You turn parts off, reorder them, write your own in your words, and add rituals of your own. The journal is no longer a feature: it is a part you write, with your template.
+*Why:* everyone runs their week differently. One person's review has an emotional check-in and a coaching one, another's is ten minutes of planning.
+*Rejected:* a fixed review with settings; a journal built in, which fits nobody's own; waiting for M12 to add rituals, since a part in your words needs no script.
+*Became:* [features §10], [tech §3.13].
+
+**D157. There is no daily limit on notifications unless you set one.** (26/12/26) How much Jess interrupts is up to you: which of the five kinds may, "Less of this", and a daily limit if you want one. Replaces the default of 5.
+*Why:* the five kinds already keep out what can wait. A limit hides the one that mattered on a bad day.
+*Became:* [features §22], [tech §3.12].
+
+**D158. Slow-burn work is recognised by what happens to it, and is about your personal life first.** (26/12/26) Anything of yours not planned, chosen or worked on for 4 weeks. On for personal spaces, off for work until you turn it on. Jess no longer proposes dropping it after a few reviews: it asks what is in the way.
+*Why:* a low priority or a missing date doesn't tell it apart. At work, other people bring back what matters; at home nobody does. And it does have to get done one day.
+*Became:* [features §11], [tech §3.13].
+
+**D159. A task put off three times gets a question, not a fourth date.** (26/12/26) Moved by Jess or by you, or passed over at three reviews: Jess asks what is in the way, and can talk it through.
+*Why:* by then the date isn't the problem. It also keeps D153 from moving the same task forever.
+*Became:* [features §12], [tech §3.13].
+
+**D160. Once a month, Jess compares your models with what is on offer, and suggests a change when one is better or cheaper.** (26/12/26) From the public benchmark scores and prices in OpenRouter's list, by a script. It never changes a model itself, and tests nothing on your server (D122).
+*Became:* [tech §4.3].
+
+**D161. What Jess has already raised is remembered on its card, not in a list of its own.** (26/12/26) The card holds what it is about and the state it was raised with. Dismissed, it comes back only when that state changed. Replaces the `issues` table.
+*Why:* cards have worked this way since M1. A second list could disagree with them.
+*Became:* [tech §2.4, §3.12].
+
+**D162. Quiet hours are the time outside your windows, and nothing else to set.** (26/12/26) Only what you gave a time gets through: your reminders and your check-ins. A failure waits for the end of them.
+*Why:* Jess can fix little at night with your help, and the outside heartbeat already tells you when Jess itself is down.
+*Rejected:* hours of their own, which would be a second place for the same thing; letting "critical" failures through, which nothing defined.
+*Became:* [features §22], [tech §3.12].
+
 ---
 
 ## Visual direction (06–13/12/26)
