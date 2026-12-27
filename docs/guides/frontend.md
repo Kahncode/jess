@@ -210,7 +210,7 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 ## Adding things and the microphone
 
 - **From a screen:** `useAdding()` (`web/src/shell/adding/context.ts`, provided by the frame) opens the panel (`show`), adds (`addText`, `addFile`) and records (`record`). `<MicButton>` and `<AddButton>` (`mic.tsx`) are the two ways in; `chat` gives a mic the chat its words go to.
-- **On the device first:** never send a capture yourself. `keep` it (`web/src/lib/captures-kept.ts`) (`keepFile` for a file, with its content) and `sendKept()` sends it (`captures-send.ts`, a file with `upload.ts`, which says how much went), one text and one file at a time across tabs and the service worker. Its id is made on the device by `newId`, counts up, and is its idempotency key, so sending twice adds once.
+- **On the device first:** never send a capture yourself. `keep` it (`web/src/lib/captures-kept.ts`; `keepFile` for a file, with its content), and `sendKept()` sends it (`captures-send.ts`, a file with `upload.ts`, which says how much went), one text and one file at a time across tabs and the service worker. Its id is made on the device by `newId`, counts up, and is its idempotency key, so sending twice adds once.
 - **One database:** every store is in `web/src/lib/device-db.ts`; a new one raises its version there. The service worker opens it too, so nothing it imports may touch the page.
 - **Signing out** keeps what was not sent yet, unlike the answers: only this device has it.
 - **Tests:** `fakeCaptures` and `fakeMicrophone` (`web/src/test/fake-captures.ts`) are a Jess that can be out of reach and a microphone that hears.
