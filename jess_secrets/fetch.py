@@ -1,19 +1,21 @@
 """
 Backups fetched back from the bucket (tech §2.8): `python -m jess secrets fetch`, a one-shot the host tools start.
 
-- **For a moment older than the ones on this server** (`jess go-back`): the last full backup before it, and the changes
-  up to the next one. The bucket is the vault's.
-- **For a new server** (`jess restore`): the newest of everything, the vault with the key of the recovery kit beside it,
+- **For a moment older than the ones on this server** (`jess go-back`): the last full backup before it, the changes
+  up to the next one, and the files you added that this server no longer has. The bucket is the vault's.
+- **For a new server** (`jess restore`): the newest of everything, every file you added, the vault with the key of the recovery kit beside it,
   and the heartbeat's addresses.
   The bucket is the kit's.
 - **For the monthly test** (`jess restore --test`): the newest full backup and the changes after it, from the vault's
-  bucket. The newest vault there must open with this server's key; it never leaves this container.
+  bucket. The newest vault there must open with this server's key; it never leaves this container. Each file you added must be
+  what its name, its hash, says; none is kept.
 
 What to fetch comes as JSON on the standard input (`Asked`), so a kit is never an argument; what was fetched goes to the
 standard output (`Fetched`). It only reads the bucket.
 """
 
 import asyncio
+import hashlib
 import json
 import re
 import tempfile
@@ -47,6 +49,8 @@ _HISTORY = re.compile(r"db/wal_005/[0-9A-F]{8}\.history\.")
 _VAULT = re.compile(r"vault/vault-\d{4}-\d\d-\d\d\.db(\.[0-9a-f]{32})?$")
 _HEARTBEAT = re.compile(r"vault/heartbeat-\d{4}-\d\d-\d\d\.json(\.[0-9a-f]{32})?$")
 _DATA = re.compile(r"data/data-\d{4}-\d\d-\d\d\.bundle(\.[0-9a-f]{32})?$")
+# A file you added, by the hash of its content
+_SOURCE = re.compile(r"sources/(?P<sha256>[0-9a-f]{64})$")
 _RELEASE = re.compile(r"release\.json(\.[0-9a-f]{32})?$")
 
 
@@ -58,6 +62,8 @@ class Asked(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # The moment to go back to; None: the newest of everything
     until: AwareDatetime | None = None
+    # For that moment: the files you added that this server has, by their hash
+    sources_here: frozenset[str] = frozenset()
     # The recovery kit's text, on a new server
     kit: str | None = None
     # Only which release made the backups, before anything is changed
@@ -71,6 +77,8 @@ class Fetched(BaseModel):
     backup: str | None = None
     # What backups/release.json says: the version that wrote the backups, and its address
     release: dict[str, str] | None = None
+    # For a test: the files you added that the bucket has whole, by their hash
+    sources: list[str] = []
 
 
 @dataclass(frozen=True)
@@ -121,7 +129,25 @@ class Fetch:
         if any(map(_HEARTBEAT.match, there)):
             await self._get(_newest(there, _HEARTBEAT, "the heartbeat's addresses"), self._to / HEARTBEAT_FILE)
         await self._get(_newest(there, _DATA, "your files"), self._to / DATA_FILE)
+        await self.sources(frozenset())
         return await self.database(None)
+
+    async def sources(self, here: frozenset[str]) -> None:
+        """The files you added, but for those that are here."""
+        there = _sources(await self._there())
+        await self._get_all([(each, self._to / _path(each)) for sha256, each in there.items() if sha256 not in here])
+
+    async def check_sources(self) -> list[str]:
+        """Each file you added must be whole. One at a time, on the disk: they may be larger than the memory."""
+        there = _sources(await self._there())
+        for sha256, each in there.items():
+            with tempfile.TemporaryDirectory(dir=self._to) as folder:
+                path = Path(folder) / sha256
+                await self._get(each, path)
+                if await asyncio.to_thread(_hash_of, path) != sha256:
+                    msg = "A file you added is damaged in the bucket"
+                    raise NothingToFetchError(msg)
+        return sorted(there)
 
     async def check_vault(self, key: bytes | None) -> None:
         there = await self._there()
@@ -207,9 +233,13 @@ async def fetch(
             return Fetched()
         testing = Fetch(bucket, client, to)
         await testing.check_vault(key)
-        return await testing.database(None)
+        sources = await testing.check_sources()
+        return (await testing.database(None)).model_copy(update={"sources": sources})
     if asked.kit is None:
-        return await Fetch(saved()[0], client, to).database(asked.until)
+        getting = Fetch(saved()[0], client, to)
+        fetched = await getting.database(asked.until)
+        await getting.sources(asked.sources_here)
+        return fetched
     bucket, key = bucket_and_key(asked.kit)
     getting = Fetch(bucket, client, to)
     return await (getting.release() if asked.release_only else getting.everything(key))
@@ -217,6 +247,15 @@ async def fetch(
 
 def _path(listed: Stored) -> str:
     return listed.key.removeprefix(BACKUPS_PREFIX)
+
+
+def _sources(there: dict[str, Stored]) -> dict[str, Stored]:
+    return {found["sha256"]: each for path, each in there.items() if (found := _SOURCE.match(path))}
+
+
+def _hash_of(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def _written(listed: Stored) -> tuple[datetime, str]:

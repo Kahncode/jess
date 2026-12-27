@@ -22,6 +22,7 @@ export const capture = (id: string, more: Partial<Capture> = {}): Capture => ({
   priority: null,
   label_ids: [],
   item_id: null,
+  source_id: null,
   failure: null,
   why: null,
   next_try_at: null,

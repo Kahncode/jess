@@ -4,7 +4,7 @@ Effects (tech §1.5, features §9): what Jess does outside its own database, and
 - `actions`: what an effect declares of itself, in typed fields code derives from the real action.
 - `deciding`: the one place that decides. `requesting`: the command that applies it for a run: it begins, or asks.
 - `confidentiality`: whether its text may carry another matter's details, and `page_sources`, another person's or
-  company's from the brain. `core_sharing`: whether it gives away your core facts. `checker`: whether what nobody will see
+  company's from the brain, or `file_sources`, a file's. `core_sharing`: whether it gives away your core facts. `checker`: whether what nobody will see
   first is what you asked for. `recipients`: whether each address fits who you meant. All can only ask you. `checking`:
   what they say together. `your_words`: what you wrote for it. `judging`: how a model is asked.
 - `cards`: the card, and `approving`: what its yes and its no write. `trust`: your rules, and the list of what Jess can do.
@@ -24,6 +24,7 @@ from jess.commands.effects import (
     core_sharing,
     deciding,
     doing,
+    file_sources,
     journal,
     looking,
     page_sources,
@@ -42,6 +43,7 @@ __all__ = [
     "core_sharing",
     "deciding",
     "doing",
+    "file_sources",
     "journal",
     "looking",
     "page_sources",

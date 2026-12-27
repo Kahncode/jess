@@ -1,6 +1,6 @@
 # Following up on emails
 
-Nothing you wait for is forgotten, and nothing is chased too early (features §3, §8, §13; tech §3.3, §5.1; D143; migration 0074; `jess/commands/mail_follow_ups/`), in the API, with a line in Automations. The rest has no screens yet. What reads the mailbox: [Mail](mail.md). What writes and sends: [Writing and sending emails](mail-replies.md).
+Nothing you wait for is forgotten, and nothing is chased too early (features §3, §8, §13; tech §3.3, §5.1; D143; migration 0075; `jess/commands/mail_follow_ups/`), in the API, with a line in Automations. The rest has no screens yet. What reads the mailbox: [Mail](mail.md). What writes and sends: [Writing and sending emails](mail-replies.md).
 
 ## What is followed
 

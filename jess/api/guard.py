@@ -10,7 +10,7 @@ The guard of every route under `/api` (tech §1.9, §1.16).
 - **Idempotency:** a signed-in write needs an `Idempotency-Key` (`jess.api.idempotency`). It runs in a transaction the
   guard opens, which the route's `Session` shares: the key and its response commit with the write. An answer of 400 or
   more rolls it back.
-- **Size:** a signed-in write's body over the largest recording's size answers 413.
+- **Size:** a signed-in write's body over the largest recording's or file's size answers 413.
 - **Relayed:** a write declared `@relayed` passes its body on unread, a secret's value to the vault. The guard doesn't
   read it, and it takes no idempotency key, which would store a hash of it: the route applies once by itself.
 - **Unlogged:** the request log keeps neither the query nor the bodies of a route declared `@unlogged`, even when the
@@ -34,7 +34,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from jess.api import idempotency
 from jess.api.sessions import SESSION_COOKIE, signed_in_user
 from jess.api.web_app import is_api
-from jess.commands.captures.files import MAX_RECORDING_BYTES
+from jess.commands.captures.files import MAX_RECORDING_BYTES, MEGABYTE
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError
 from jess.db.user import set_user
@@ -43,8 +43,6 @@ from shared.core.logging import keep_out_of_log
 CSRF_HEADER = "X-Jess-CSRF"
 CSRF_VALUE = "1"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-# The largest body of a write: a recording's
-MAX_BODY_BYTES = MAX_RECORDING_BYTES
 # Keys of the request's state: the signed-in user, and the write's open transaction (jess.api.dependencies)
 USER_STATE = "user_id"
 WRITE_SESSION_STATE = "write_session"
@@ -175,8 +173,9 @@ class ApiGuard:
         if not 0 < len(key) <= idempotency.MAX_KEY_LENGTH:
             detail = f"Writes need an {idempotency.IDEMPOTENCY_HEADER} header, of 1 to 255 characters"
             return _error(HTTPStatus.BAD_REQUEST, "idempotency_key", detail)
-        if (body := await _read(request)) is None:
-            detail = f"Over the {MAX_BODY_BYTES // (1024 * 1024)} MB a request may have"
+        limit = max(MAX_RECORDING_BYTES, scope["app"].state.settings.sources.max_file_mb * MEGABYTE)
+        if (body := await _read(request, limit)) is None:
+            detail = f"Over the {limit // MEGABYTE} MB a request may have"
             return _error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too_large", detail)
         write = _Write(request, key, idempotency.request_hash(request, body), _replay(body, receive))
         database: Database = scope["app"].state.database
@@ -225,12 +224,12 @@ class ApiGuard:
         return captured
 
 
-async def _read(request: Request) -> bytes | None:
+async def _read(request: Request, limit: int) -> bytes | None:
     """The request's body; None when it is too large, which is known without holding it all."""
     body = bytearray()
     async for chunk in request.stream():
         body += chunk
-        if len(body) > MAX_BODY_BYTES:
+        if len(body) > limit:
             return None
     return bytes(body)
 

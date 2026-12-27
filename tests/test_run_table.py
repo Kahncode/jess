@@ -23,7 +23,7 @@ from jess.settings import DataSettings, JessSettings
 from jess.tools.grants import grants_for
 from jess.tools.registry import TOOLS
 from tests.brain_desk import data_folder
-from tests.capture_desk import Capturing, capture_desk
+from tests.capture_desk import Capturing
 from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
 from tests.mail_follow_desk import FOLLOW_UP, Following
@@ -33,6 +33,7 @@ from tests.ritual_desk import EVERY_DAY, GREETING, built_in
 from tests.run_rows import AGENT_JOBS, AGENT_RUNS, CHATS_OF_THEIR_OWN, MODEL_RUNS, OF_MAIL, WAY_OUT, ModelRun
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
+from tests.source_desk import source_desk
 from tests.writing_desk import send
 
 
@@ -63,7 +64,7 @@ def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -
 async def desk(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Capturing]:
-    async with capture_desk(settings, database, user_id, tmp_path, monkeypatch) as capturing:
+    async with source_desk(settings, database, user_id, tmp_path, monkeypatch) as capturing:
         yield capturing
 
 
@@ -73,6 +74,9 @@ async def _start(desk: Capturing, job: str, words: str) -> None:
         await add(
             desk, "Paint the fence", found(thing("Paint the fence")), source="shared" if words == "shared" else "typed"
         )
+    elif job == "sources.read_run":
+        assert (await desk.send(b"The rate is 3%", "text/plain", "file", name="rates.txt")).is_success
+        await desk.work()
     elif job == "items.split_run":
         item = await there(desk, "Paint the house", estimate_min=600)
         desk.desk.outside.answers = [_steps()]

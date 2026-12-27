@@ -9,6 +9,7 @@
 - `setup-code`: a new setup code, which creates a passkey (`jess.access.command`). `jess setup-code` runs it on a server.
 - `brain-search QUERY`: the pages that answer it as JSON, as the app finds them (`jess.commands.brain.command`).
 - `send-probe`: whether each mailbox's sign-in could send mail, for `jess doctor --security` (`jess.send_probe`).
+- `confined [PATH…]`: tries to get out of the process that reads files, for CI and for you (`jess.parsing.probe`).
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
 - `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|write-rules]`: the `secrets`
@@ -84,6 +85,8 @@ def _parser() -> argparse.ArgumentParser:
     search = commands.add_parser("brain-search", help="find pages of the brain, as JSON")
     search.add_argument("query")
     commands.add_parser("send-probe", help="say whether each mailbox's sign-in could send mail; nothing is sent")
+    confined = commands.add_parser("confined", help="try to get out of the process that reads the files you add")
+    confined.add_argument("paths", nargs="*", help="files this process can read, for that one to try")
     data = commands.add_parser("data", help="the data repository while Jess is stopped, for the host tools")
     data.add_argument("action", choices=["save", "go-back", "return-to", "restore"])
     data.add_argument("given", nargs="?", help="the time, the commit or the bundle")
@@ -138,6 +141,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             sys.exit(healthcheck_main(args.process, get_settings()))
         case "routes" | "setup-code" | "send-probe" | "brain-search" | "data":
             sys.exit(_told(args))
+        case "confined":
+            from jess.parsing.probe import print_probe  # noqa: PLC0415
+            from shared.core.event_loop import run  # noqa: PLC0415
+
+            sys.exit(run(print_probe(args.paths, sys.stdout, sys.stderr)))
         case "secrets":
             from jess_secrets.main import main as secrets_main  # noqa: PLC0415
 
