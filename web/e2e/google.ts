@@ -40,6 +40,19 @@ interface GoogleEvent extends Content {
   end: { dateTime: string };
 }
 
+/** An email as Gmail has it. */
+export interface Mail {
+  thread: string;
+  to: string;
+  subject: string;
+  text: string;
+}
+
+interface GmailMessage {
+  threadId: string;
+  payload: { headers: { name: string; value: string }[]; body: { data: string } };
+}
+
 /** From when to when, as an event at Google says it. */
 export const lasting = (starts: Date, ends: Date) => ({
   start: { dateTime: starts.toISOString() },
@@ -99,6 +112,24 @@ export class Google {
   ) => this.tell("PUT", `places/${place}`, content);
   putContact = (contact: string, content: Content, id = ACCOUNT) =>
     this.tell("PUT", `${at(id)}/contacts/${contact}`, content);
+  /** An email arrives. `sender`: `Name <address>`. Its id, which is its thread's when it begins one. */
+  receiveEmail = async (
+    email: { sender: string; subject: string; text: string; thread?: string },
+    id = ACCOUNT,
+  ): Promise<string> =>
+    (await (await this.ask("POST", `${at(id)}/emails`, email)).json()) as string;
+  /** The drafts in Gmail. */
+  drafts = async (id = ACCOUNT): Promise<Mail[]> => {
+    const drafts = (await (await this.ask("GET", `${at(id)}/drafts`)).json()) as {
+      message: GmailMessage;
+    }[];
+    return drafts.map(({ message }) => mailOf(message));
+  };
+  /** What is in Gmail's Sent, the oldest first. */
+  sent = async (id = ACCOUNT): Promise<Mail[]> => {
+    const sent = (await (await this.ask("GET", `${at(id)}/sent`)).json()) as GmailMessage[];
+    return sent.map(mailOf);
+  };
 
   private async held(calendar: string, id: string): Promise<GoogleEvent[]> {
     const path = `${at(id)}/calendars/${encodeURIComponent(calendar)}/events`;
@@ -120,3 +151,9 @@ export class Google {
 }
 
 const at = (id: string) => `accounts/${id}`;
+
+function mailOf({ threadId, payload }: GmailMessage): Mail {
+  const header = (name: string) => payload.headers.find((each) => each.name === name)?.value ?? "";
+  const text = Buffer.from(payload.body.data, "base64url").toString("utf8").trim();
+  return { thread: threadId, to: header("To"), subject: header("Subject"), text };
+}
