@@ -3,10 +3,11 @@
 import re
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email import message_from_bytes
 from email.message import EmailMessage
 from email.policy import SMTP, default
+from email.utils import format_datetime, parsedate_to_datetime
 from itertools import count
 
 from tests.fake_google.synced import Item
@@ -109,6 +110,15 @@ class Mailbox:
         }
         self.messages[message_id] = message
         return message
+
+    def pass_days(self, days: int) -> None:
+        """As many days go by with nothing new: every email is that much older. Nothing of it is a change to read."""
+        by = timedelta(days=days)
+        for message in self.messages.values():
+            message["internalDate"] = str(int(message["internalDate"]) - by // timedelta(milliseconds=1))
+            for header in message["payload"]["headers"]:
+                if header["name"].lower() == "date":
+                    header["value"] = format_datetime(parsedate_to_datetime(header["value"]) - by)
 
     def move(self, message_id: str, *, add: str | None = None, take: str | None = None) -> None:
         """Put a label on an email, or take one off: `TRASH`, `SPAM`."""
