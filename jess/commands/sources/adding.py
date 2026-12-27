@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.captures.files import MEGABYTE, TYPES, FileTooLargeError
 from jess.commands.layer import Actor, record_entry
 from jess.commands.sources.files import SourceFiles, digest_of
-from jess.commands.sources.queueing import start_reading
+from jess.commands.sources.queueing import LOST, start_reading, try_now
 from jess.commands.sources.views import SourceKind, SourceState, get_source, lock_file
 from jess.db.source_models import SourceRow
 from jess.db.user import require_user
@@ -51,10 +51,12 @@ async def add_source(session: AsyncSession, name: str, content: bytes, space_id:
     files = SourceFiles.configured()
     sha256 = await asyncio.to_thread(digest_of, content)
     await lock_file(session, sha256)
-    query = select(SourceRow).where(SourceRow.sha256 == sha256)
+    query = select(SourceRow).where(SourceRow.sha256 == sha256).with_for_update()
     if (there := (await session.execute(query)).scalar_one_or_none()) is not None:
         # Nothing to do unless it was lost
         await asyncio.to_thread(files.save, sha256, content)
+        if there.failure == LOST.code:
+            await try_now(session, there.id)
         return there
     source_id, (kind, media_type) = uuid.uuid7(), kind_of(content)
     values = {

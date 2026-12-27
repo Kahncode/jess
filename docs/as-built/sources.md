@@ -5,7 +5,7 @@ The files you add, kept, read when Jess can, and found again by what they say ([
 ## Adding a file
 
 - **The way in** is the [captures'](captures.md): `POST /api/captures/{id}/file?source=file&name=…`, with the file as the body. Any kind is taken, up to `sources.max_file_mb` (64 MB unless your settings say otherwise, 200 at most). The capture is `sorted` at once, with the source's `source_id`.
-- **Kept once:** the file is in the folder `sources.root` names (`/srv/jess/sources`), under the SHA-256 of its content. The same content again, whatever its name, is the source already there.
+- **Kept once:** the file is in the folder `sources.root` names (`/srv/jess/sources`), under the SHA-256 of its content. The same content again, whatever its name, is the source already there. If its file was lost, it comes back, and is read if it couldn't be.
 - **What it is** comes from its first bytes (`jess/parsing/kinds.py`), never from its name or the type the device says.
 - **States:** `waiting`, `failed` with a code, a reason and the next try, `to_check` for orders, `ready` to be found, and `unreadable`: a kind Jess can't read yet, which is kept and can be downloaded.
 - **Live:** the command layer doesn't record the table, as undoing a deletion couldn't bring the file back. A trigger of its own writes the event `sources`.
@@ -54,7 +54,7 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 
 ## Backups
 
-- **A copy of each file** is in `backups/sources/`, made as soon as it is added, or by the [nightly backup](backend.md#local-backups) for one that was missed, and goes to your bucket with the rest. The night fails, and says so, when a file is missing or can't be copied.
+- **A copy of each file** is in `backups/sources/`, made as soon as it is added, or by the [nightly backup](backend.md#local-backups) for one that was missed, and goes to your bucket with the rest. The night fails, and says so, when a file is missing, is damaged and has no copy, or can't be copied.
 - **After going back to a time, or a restore,** the rows come back with the database. When the worker starts, each file a row names that isn't in `sources/` comes back from its copy, once its hash is checked. The [host tools](updater.md) fetch from the bucket those that aren't on the server.
 - **A copy no source needs** is deleted from the server after 15 days: any of the last 7 days can be gone back to, and that undone for 7 days more. The one in the bucket stays, and the size watch never proposes it.
 

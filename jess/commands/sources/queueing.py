@@ -32,6 +32,7 @@ class Failure:
     again: bool = True
 
 
+LOST = Failure("file_missing", "The file is gone", again=False)
 _STOPPED = Failure("stopped", "You stopped me before I read this", again=False)
 
 

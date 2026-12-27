@@ -39,18 +39,23 @@ async def back_up_files(session: AsyncSession) -> str | None:
         if (copies := Copies.configured()) is None:
             return "There is no folder for the backups of the files you added"
         lost = await bring_back_missing(session)
-        used = await used_files(session)
+        used, damaged = await used_files(session), 0
         for sha256 in used:
             try:
                 await asyncio.to_thread(copies.keep, sha256)
-            except FileNotFoundError, DamagedCopyError:
+            except FileNotFoundError:
                 continue  # counted among the lost
+            except DamagedCopyError:
+                damaged += 1
         await _leave_out(session, copies, used)
     except (OSError, CommandError) as error:
         return f"The files you added could not be backed up: {error}"
-    if lost:
-        return f"{lost} of the files you added are missing, and in no backup on this server"
-    return None
+    problems = [
+        f"{count} of the files you added are {what}, and in no backup on this server"
+        for count, what in ((lost, "missing"), (damaged, "damaged"))
+        if count
+    ]
+    return ". ".join(problems) or None
 
 
 async def _leave_out(session: AsyncSession, copies: Copies, used: set[str]) -> None:

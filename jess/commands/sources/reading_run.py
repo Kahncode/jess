@@ -33,7 +33,7 @@ from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.sources.files import SourceFiles
 from jess.commands.sources.passages import passages
-from jess.commands.sources.queueing import TO_READ, Failure, cant_read
+from jess.commands.sources.queueing import LOST, TO_READ, Failure, cant_read
 from jess.commands.sources.views import SourceKind, SourceState
 from jess.db.fencing import RunStoppedError
 from jess.db.model_models import ModelPrice
@@ -44,7 +44,6 @@ from jess.parsing import ParseError, parse
 from jess.settings import get_settings
 from shared.core.logging import get_logger
 
-_LOST = Failure("file_missing", "The file is gone", again=False)
 _BLIND = Failure("no_vision", "The model I use for pictures can't see them: pick another in Settings, Tools and models")
 _TOO_LARGE = Failure("too_large", "This picture is too large for me to read", again=False)
 _NO_SOUND = Failure("unreadable_recording", "I can't read this recording", again=False)
@@ -96,7 +95,7 @@ async def read_file(held: HeldRun) -> Outcome:
     except _FailedError as error:
         failure = error.failure
     except FileNotFoundError:
-        failure = _LOST
+        failure = LOST
     except ParseError as error:
         failure = Failure(error.code, str(error), again=False)
     except CommandError as error:
