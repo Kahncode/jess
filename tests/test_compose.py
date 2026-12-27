@@ -7,6 +7,8 @@ import pytest
 import yaml
 from jess_host.install import layout
 
+from jess_sandbox.checks import MOST_PROCESSES
+
 COMPOSE = Path(__file__).parents[1] / "deploy" / "compose.yaml"
 JESS = {"migrate", "api", "worker"}  # the services of the jess image
 
@@ -160,6 +162,8 @@ def test_the_sandbox_mounts_nothing_of_yours_and_shares_its_networks_with_jess_a
     assert not {"volumes", "ports", "cap_add", "env_file"} & set(sandbox)
     assert (sandbox["secrets"], set(sandbox["environment"])) == (["sandbox_token"], {"JESS_SANDBOX_RUNS"})
     assert set(sandbox["networks"]) == {"sandbox", "jess-sandbox"}
+    # What the container refuses to start above
+    assert sandbox["deploy"]["resources"]["limits"]["pids"] == MOST_PROCESSES
     # No other container's user: what a run that got out could open is nobody's
     assert sandbox["user"] not in {service.get("user") for name, service in services.items() if name != "sandbox"}
     assert not [

@@ -27,6 +27,8 @@ _NO_OPERATION = 9999
 _DOCKER_S = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf", str(TOKEN)}
 # File systems of the kernel's own, and memory. The root is looked at by itself
 _KERNEL_S = {"proc", "sysfs", "tmpfs", "devpts", "mqueue", "cgroup", "cgroup2"}
+# As deploy/compose.yaml. Without it, systemd's own limit for the container is one too, far higher
+MOST_PROCESSES = 1024
 _TRY_SECONDS = 30
 _SET_CHILD_SUBREAPER = 36
 
@@ -83,14 +85,22 @@ def _apparmor(root: Path) -> str | None:
     if not enabled.exists() or enabled.read_text(encoding="utf-8").strip() != "Y":
         return None
     label = (root / "proc/1/attr/apparmor/current").read_text(encoding="utf-8").strip("\0\n ")
-    return None if label == f"{PROFILE} (enforce)" else f"it runs under {label!r}, not {PROFILE!r}: run `jess layout`"
+    return (
+        None
+        if label == f"{PROFILE} (enforce)"
+        else f"it runs under {label!r}, not {PROFILE!r}: run `jess layout`, then make the container again"
+    )
 
 
 def _limits(root: Path) -> str | None:
     files = {"processes": "pids.max", "memory": "memory.max", "processor": "cpu.max"}
     cgroup = root / "sys/fs/cgroup"
-    without = [name for name, file in files.items() if (cgroup / file).read_text(encoding="utf-8").split()[0] == "max"]
-    return f"no limit on: {', '.join(without)}" if without else None
+    limits = {name: (cgroup / file).read_text(encoding="utf-8").split()[0] for name, file in files.items()}
+    if without := [name for name, limit in limits.items() if limit == "max"]:
+        return f"no limit on: {', '.join(without)}"
+    if int(limits["processes"]) > MOST_PROCESSES:
+        return f"{limits['processes']} processes, more than {MOST_PROCESSES}"
+    return None
 
 
 def _tmpfs(root: Path) -> str | None:
