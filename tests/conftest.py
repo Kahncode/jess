@@ -31,6 +31,7 @@ from pytest_postgresql import factories
 from sqlalchemy import URL, create_engine, insert, make_url, pool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.api import main
 from jess.api.guard import CSRF_HEADER, CSRF_VALUE
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE, create_session
@@ -42,6 +43,7 @@ from jess.settings import JessSettings
 from shared.core.config import DatabaseSettings
 from shared.core.event_loop import new_event_loop
 from tests.emptying import Fresh, emptied, look
+from tests.shared_routes import shared_routes
 
 ROOT = Path(__file__).parents[1]
 ROLES_SQL = ROOT / "dev" / "postgres" / "10-roles.sql"
@@ -96,6 +98,18 @@ def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> M
     return {"selector": new_event_loop}
 
 
+@pytest.fixture(scope="session", autouse=True)
+def routes_worked_out_once() -> Iterator[None]:
+    """
+    Every app of a run shares its routes: they depend on the code alone, and a request brings its own app.
+
+    FastAPI works them all out again at each new app's first request, 0.3 seconds of CPU in most tests of the API.
+    """
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(main, "add_routes", shared_routes())
+        yield
+
+
 @pytest.fixture(scope="session")
 def server_url(request: pytest.FixtureRequest) -> URL:
     """A superuser URL to the PostgreSQL server the tests use, with the accounts of dev/postgres/10-roles.sql."""
@@ -147,9 +161,14 @@ def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterat
     """A new database owned by the owner account, a copy of the template, dropped at the end."""
     name = f"jess_test_{uuid.uuid4().hex}"
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
+        # Copying the files takes a third less CPU than logging each page, unless the server then syncs every one to disk
+        synced = admin.execute("SHOW fsync").fetchone() != ("off",)
         admin.execute(
-            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
-                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template or "template1")
+            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {} STRATEGY {}").format(
+                sql.Identifier(name),
+                sql.Identifier(OWNER),
+                sql.Identifier(template or "template1"),
+                sql.SQL("WAL_LOG" if synced else "FILE_COPY"),
             )
         )
         # PostgreSQL copies everything but the grants on the database itself, which the migrations change

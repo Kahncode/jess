@@ -6,11 +6,13 @@ given back to it with their numbers, every one offered included, so a line in ot
 counts the drafts. The third raises one card, once: a no is final.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated, Any, Self, override
 from uuid import UUID, uuid7
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic_ai.models import Model
 from sqlalchemy import Text, cast, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,7 +65,7 @@ class Edit:
     yours: str
 
 
-class _Change(BaseModel):
+class Change(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # The number of the same change made before. Null: it is new
     known: int | None
@@ -71,9 +73,9 @@ class _Change(BaseModel):
     line: Line
 
 
-class _Changes(BaseModel):
+class Changes(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    changes: Annotated[list[_Change], Field(max_length=10)]
+    changes: Annotated[list[Change], Field(max_length=10)]
 
 
 @dataclass(frozen=True)
@@ -115,9 +117,8 @@ async def _noted(session: AsyncSession, part_id: UUID) -> list[WritingCorrection
     return [*asked, *others]
 
 
-async def _read(held: HeldRun, edit: Edit, before: _Before) -> _Changes:
+async def _read(held: HeldRun, edit: Edit, before: _Before) -> Changes:
     from jess.agents.prompts import prompt  # noqa: PLC0415 - `jess.ai` and the agents use the commands
-    from jess.agents.structured import structured  # noqa: PLC0415
     from jess.ai.client import ModelCalls  # noqa: PLC0415
     from jess.outside.gate import Gate  # noqa: PLC0415
 
@@ -125,21 +126,32 @@ async def _read(held: HeldRun, edit: Edit, before: _Before) -> _Changes:
     gate, found_in = Gate(held), FoundIn(place="email", name="A draft")
     verdict = (await gate.verdicts({found_in: [edit.wrote, edit.yours]}))[found_in]
     if verdict is not Verdict.CLEAR:
-        return _Changes(changes=[])
-    known = "\n".join(f"{at}. {each.line}" for at, each in enumerate(before.noted, start=1)) or "None"
+        return Changes(changes=[])
     wrote, yours = (gate.say(each, verdict) for each in (edit.wrote, edit.yours))
-    told = f"Changes they made before:\n{known}\n\nThe page says:\n{before.part.text or 'Nothing yet'}"
-    told += f"\n\nThe draft:\n{wrote}\n\nAs they left it:\n{yours}"
-
-    def problem(said: _Changes) -> str | None:
-        wrong = [each.known for each in said.changes if each.known and not 1 <= each.known <= len(before.noted)]
-        return f"There is no change {wrong[0]}" if wrong else None
-
     user_id = held.record.user_id
     assert user_id is not None  # noqa: S101 - a run is someone's
     purpose = Purpose(Role.CLASSIFIER, item_id=held.item_id, routine=held.routine, run_id=held.id)
     model = await ModelCalls(held.record.database, held.client).model(user_id, purpose)
-    return await structured(model, prompt("draft-edits", before.assistant), told, _Changes, problem)
+    noted = [each.line for each in before.noted]
+    return await changes_in(model, prompt("draft-edits", before.assistant), noted, before.part.text, (wrote, yours))
+
+
+async def changes_in(
+    model: Model, instructions: str, noted: Sequence[str], page: str, texts: tuple[str, str]
+) -> Changes:
+    """`noted`: the changes made before. `page`: what the part says. `texts`: the draft, and as they left it, marked."""
+    from jess.agents.structured import structured  # noqa: PLC0415 - the agents use the commands
+
+    wrote, yours = texts
+    known = "\n".join(f"{at}. {each}" for at, each in enumerate(noted, start=1)) or "None"
+    told = f"Changes they made before:\n{known}\n\nThe page says:\n{page or 'Nothing yet'}"
+    told += f"\n\nThe draft:\n{wrote}\n\nAs they left it:\n{yours}"
+
+    def problem(said: Changes) -> str | None:
+        wrong = [each.known for each in said.changes if each.known and not 1 <= each.known <= len(noted)]
+        return f"There is no change {wrong[0]}" if wrong else None
+
+    return await structured(model, instructions, told, Changes, problem)
 
 
 async def _note(session: AsyncSession, part: Part, line: str, draft: str) -> None:

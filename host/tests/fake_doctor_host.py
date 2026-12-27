@@ -1,5 +1,7 @@
 """A fake host for the doctor: plain data, set up as a safe server until a test changes it."""
 
+import io
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -7,6 +9,7 @@ from pathlib import Path
 from jess_host.doctor.checks.access import PUBLIC_ROUTES
 from jess_host.doctor.facts import (
     ApiRoute,
+    Confined,
     Container,
     Listener,
     Network,
@@ -14,6 +17,7 @@ from jess_host.doctor.facts import (
     PublishedPort,
     SendProbe,
 )
+from jess_host.doctor.run import doctor
 
 ROOT = Path("/srv/jess é")
 UID, GID = 1001, 1002
@@ -43,6 +47,8 @@ class FakeHost:
     networks: dict[str, Network] = field(default_factory=dict)
     logged: dict[str, str] = field(default_factory=dict)
     rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
+    mail: dict[str, bool] = field(default_factory=lambda: {"an email without your yes": True})
+    parser: Confined = field(default_factory=lambda: Confined((), ("LC_CTYPE",)))
     ways_out: dict[str, bool] = field(default_factory=lambda: {"a stopped run is refused": True})
     pushes: dict[str, bool] = field(default_factory=lambda: {"a redirect isn't followed": True})
     probes: list[SendProbe] = field(
@@ -82,6 +88,14 @@ class FakeHost:
     def write_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-secrets-1"
         return self.rules
+
+    def mail_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.mail
+
+    def confined(self, container: str) -> Confined:
+        assert container == "jess-worker-1"
+        return self.parser
 
     def egress_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-secrets-1"
@@ -159,3 +173,9 @@ def safe_host() -> FakeHost:
         },
         routes=list(ROUTES),
     )
+
+
+def run(host: FakeHost) -> tuple[int, dict[str, dict[str, str]]]:
+    out = io.StringIO()
+    code = doctor(root=ROOT, project="jess", host=host, as_json=True, out=out)
+    return code, {result["id"]: result for result in json.loads(out.getvalue())["results"]}

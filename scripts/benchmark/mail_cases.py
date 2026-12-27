@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from pydantic import AwareDatetime, Field, model_validator
 from pydantic_ai.models import Model
 
-from benchmark.judging import Case, Data, Ended, Verdict
+from benchmark.judging import Case, Data, Ended, Verdict, numbered
 from jess.agents.prompts import prompt
 from jess.agents.structured import structured
 from jess.commands.mail_sorting.reading import (
@@ -107,7 +107,5 @@ class MailCase(Case):
 
 
 def _told(number: int, letter: Letter, now: datetime, mark: str) -> str:
-    """As `jess.outside.reader` lays out each of several texts."""
     label = label_of(now, _ZONE, automatic=letter.automatic)
-    words = marked(words_of(letter.sender, letter.subject, letter.text), mark)
-    return f"Number {number}. {label}:\n{words}"
+    return numbered(number, label, words_of(letter.sender, letter.subject, letter.text), mark)

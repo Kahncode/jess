@@ -18,6 +18,8 @@ from benchmark.judging import Case, Data, Ended, Verdict
 from benchmark.mail_cases import MailCase
 from benchmark.source_cases import SourceCase
 from benchmark.text_cases import DraftingCase, TextCase, Worded
+from benchmark.thread_cases import FollowUpCase, MeetingCase, NotesCase
+from benchmark.writing_cases import AudienceCase, EditCase, HabitsCase, MessageCase
 from jess.agents.prompts import prompt
 from jess.commands.captures.interpreting import Known, Named, resolved
 from jess.commands.captures.reading import Reading, What
@@ -209,8 +211,15 @@ JOBS: dict[str, type[_File]] = {
     "sorting": _File[SortingCase],
     "mail": _File[MailCase],
     "sources": _File[SourceCase],
+    "meetings": _File[MeetingCase],
+    "follow-ups": _File[FollowUpCase],
+    "notes": _File[NotesCase],
+    "habits": _File[HabitsCase],
+    "edits": _File[EditCase],
+    "audience": _File[AudienceCase],
     "chat": _Texts[TextCase],
     "drafting": _Texts[DraftingCase],
+    "messages": _Texts[MessageCase],
 }
 
 

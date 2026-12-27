@@ -12,8 +12,17 @@ How Jess's developers see how well a model does Jess's own jobs, and what it cos
 | `sorting` | what is in these words the user added? | the things found, and their fields |
 | `mail` | which of these emails need the user, and what does each call for? | the fields given for each email |
 | `sources` | what is this thread or document about, topic by topic, and which of the user's tasks and projects does each match? The three steps, one after the other | the topics expected are there, with their kind, match and day, none is made up, and nothing new is proposed for a task there is |
+| `meetings` | does this thread settle a meeting, and what does it say of it? | no meeting is made up; the day, the time and whose clocks it is on, the length, the place, and what is unclear |
+| `follow-ups` | which of these emails the user sent wait for an answer? | each one, by its number |
+| `notes` | the notes before a meeting, from its event, the last emails and the user's tasks | what is open is there, from the right text, and nothing that is done, nor a secret |
+| `habits` | how does the user write, from emails they sent? | in English, what holds everywhere apart from what holds in one place, and no name or fact of the emails |
+| `edits` | what does the user's edit of a draft teach of how they write? | a new habit is found, one noted before is known again, another fact or day teaches nothing |
+| `audience` | which of the user's audiences is this person? | the right one, or none |
 | `chat` | a reply, without tools | the [voice guide](../brand/voice.md)'s rules that code can check: length, banned words, facts, dates as markers |
-| `drafting` | an email in the user's name, a reply or a new one, by Jess's own drafter | its language, length, facts and banned words, a subject on a new one, and whether it answers everyone |
+| `drafting` | an email in the user's name, a reply, a new one or one that asks again, by Jess's own drafter | its language, length, facts and banned words, a subject on a new one, and whether it answers everyone |
+| `messages` | a message the user sends themselves, such as on WhatsApp | its length, facts and banned words |
+
+Two of Jess's jobs have no cases: the interview about how you write, whose answers are its tools' calls, and reading a picture or a scanned page, which needs saved pictures.
 
 ## Run it
 
@@ -53,6 +62,6 @@ One entry in the job's file, in [scripts/benchmark/cases/](../../scripts/benchma
 
 - `name` is unique in its file, in lowercase with hyphens; `language` is `en`, `fr` or `es`.
 - Everything is invented: no real person, address or message. Addresses end in `example.com`, `example.net` or `.example`.
-- The entries beside it show the other jobs' fields, and [cases.py](../../scripts/benchmark/cases.py), [mail_cases.py](../../scripts/benchmark/mail_cases.py), [source_cases.py](../../scripts/benchmark/source_cases.py) and [text_cases.py](../../scripts/benchmark/text_cases.py) define them. In `sorting.yaml`, only the fields given under `finds` are compared; in `mail.yaml`, only those given under `expects`, one for each email in order. In `sources.yaml`, each topic expected is named by words of the text it is about. In `chat.yaml` and `drafting.yaml`, the banned words of a whole file are in `never`, at its top.
+- The entries beside it show the other jobs' fields, and [cases.py](../../scripts/benchmark/cases.py), [mail_cases.py](../../scripts/benchmark/mail_cases.py), [source_cases.py](../../scripts/benchmark/source_cases.py), [thread_cases.py](../../scripts/benchmark/thread_cases.py), [writing_cases.py](../../scripts/benchmark/writing_cases.py) and [text_cases.py](../../scripts/benchmark/text_cases.py) define them. In `sorting.yaml`, only the fields given under `finds` are compared; in `mail.yaml`, only those given under `expects`, one for each email in order. In `sources.yaml`, each topic expected is named by words of the text it is about. In `meetings.yaml`, `agreed: null` says that no meeting is; in `notes.yaml`, `source` is the one text a line must come from: `event`, `E1` for the first email, `T1` for the first task. In `drafting.yaml`, `asks_again` is what the user still waits for, in the place of `said`. In `chat.yaml`, `drafting.yaml` and `messages.yaml`, the banned words of a whole file are in `never`, at its top.
 
-`uv run pytest scripts/tests/test_model_benchmark.py` checks that the files are whole, and spends nothing.
+`uv run pytest scripts/tests/test_model_benchmark.py scripts/tests/test_model_benchmark_mail.py` checks that the files are whole, and spends nothing.

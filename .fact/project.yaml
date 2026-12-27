@@ -19,7 +19,6 @@ planning:
   - '*.md'
 pools:
 - name: default
-  max_concurrent_runs: 2
 # The project's own sandbox, fact's stock image with PostgreSQL 18: .fact/sandboxes/jess/Dockerfile.
 default_sandbox: jess
 classify: {}

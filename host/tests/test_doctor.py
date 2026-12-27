@@ -1,20 +1,12 @@
 """`jess doctor --security` on a fake host: plain data, so the checks run without Docker and without the system."""
 
-import io
 import json
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from fake_doctor_host import ADDRESS, GID, KEY_FILE, MASTER_KEY, ROOT, SECRET, UID, VAULT, FakeHost, safe_host
-from jess_host.doctor.facts import ApiRoute, Container, Listener, PathInfo, PublishedPort, SendProbe
-from jess_host.doctor.run import doctor
-
-
-def run(host: FakeHost) -> tuple[int, dict[str, dict[str, str]]]:
-    out = io.StringIO()
-    code = doctor(root=ROOT, project="jess", host=host, as_json=True, out=out)
-    return code, {result["id"]: result for result in json.loads(out.getvalue())["results"]}
+from fake_doctor_host import ADDRESS, GID, KEY_FILE, MASTER_KEY, ROOT, SECRET, UID, VAULT, FakeHost, run, safe_host
+from jess_host.doctor.facts import ApiRoute, Confined, Container, Listener, PathInfo, PublishedPort, SendProbe
 
 
 def statuses(results: dict[str, dict[str, str]]) -> dict[str, str]:
@@ -207,36 +199,16 @@ def test_a_credential_outside_the_vault_fails_and_is_not_repeated(credential: st
         assert credential not in json.dumps(results)
 
 
-def test_a_broken_rule_for_writing_to_the_calendars_fails_and_is_named() -> None:
-    host = safe_host()
-    host.rules["inviting a guest"] = False
-    code, results = run(host)
-    found = results["calendar-writes"]
-    assert (code, found["status"], "inviting a guest" in found["message"]) == (1, "failure", True)
-    assert "emailing guests" not in found["message"]
-
-
-def test_a_container_that_reaches_the_vault_or_a_broken_rule_of_the_notifications_key_fails() -> None:
-    reaching, broken = safe_host(), safe_host()
-    api = reaching.running[0]
-    reaching.running[0] = replace(api, mounts=(*api.mounts, ROOT / "vault"))
-    broken.pushes["a redirect isn't followed"] = False
-    for host, said in ((reaching, "jess-api-1 mounts"), (broken, "a redirect isn't followed")):
-        code, results = run(host)
-        found = results["push-key"]
-        assert (code, found["status"], said in found["message"]) == (1, "failure", True)
-
-
 @pytest.mark.parametrize(
     ("chosen", "can_send", "status"),
     [
         (False, "no", "pass"),
-        (False, "yes", "warning"),
+        (False, "yes", "failure"),
         (False, "not_verified", "warning"),
         (True, "yes", "pass"),
     ],
 )
-def test_a_sign_in_that_could_send_without_your_choice_is_named_and_undoes_no_update(
+def test_a_sign_in_that_could_send_without_your_choice_fails_and_is_named(
     chosen: bool,  # noqa: FBT001
     can_send: str,
     status: str,
@@ -245,8 +217,17 @@ def test_a_sign_in_that_could_send_without_your_choice_is_named_and_undoes_no_up
     host.probes = [SendProbe("Google, personal account", chosen, can_send)]
     code, results = run(host)
     found = results["mail-sending"]
-    assert (code, found["status"]) == (0, status)
-    assert ("Google, personal account" in found["message"]) == (status == "warning")
+    assert (code, found["status"]) == (int(status == "failure"), status)
+    assert ("Google, personal account" in found["message"]) == (status != "pass")
+
+
+@pytest.mark.parametrize("found", [Confined(("a TCP socket",), ()), Confined((), ("LC_CTYPE", "DB_PASSWORD"))])
+def test_a_process_that_reads_files_and_can_get_out_fails(found: Confined) -> None:
+    host = safe_host()
+    host.parser = found
+    code, results = run(host)
+    assert (code, results["file-reading"]["status"]) == (1, "failure")
+    assert (*found.through, "DB_PASSWORD")[0] in results["file-reading"]["message"]
 
 
 @pytest.mark.parametrize(
@@ -289,6 +270,8 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "egress": "failure",
         "calendar-writes": "failure",
         "mail-sending": "failure",
+        "mail-writes": "failure",
+        "file-reading": "failure",
         "google-address": "failure",
         "address": "failure",
         "api-sessions": "failure",

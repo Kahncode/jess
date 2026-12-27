@@ -134,3 +134,58 @@ cases:
     said: Pide un presupuesto para pintar dos habitaciones de 12 metros cuadrados. Corto.
     most_words: 80
     says: [presupuesto, "12"]
+  # Nobody answered: the email that asks again
+  - name: ask-again-for-the-signature
+    language: en
+    today: 2027-01-11
+    to: [Tom (tom@example.net)]
+    emails:
+      - sent_on: 2027-01-04
+        subject: The contract
+        yours: true
+        text: |
+          Hi Tom,
+
+          Here is the contract. Could you send it back signed by Friday? I can't order the wood before.
+
+          Sam
+    asks_again: [The signed contract]
+    most_words: 70
+    says: [Tom, contract, [sign, signature]]
+    never: [you haven't, you have not, you didn't, you failed, you forgot, still haven't]
+  - name: redemander-le-devis
+    language: fr
+    today: 2027-01-11
+    to: [Paul (paul@example.com)]
+    emails:
+      - sent_on: 2027-01-04
+        subject: La toiture
+        yours: true
+        text: |
+          Bonjour Paul,
+
+          Pouvez-vous m'envoyer le devis de la toiture, avec le prix de l'ardoise ?
+
+          Sam
+    asks_again: []
+    most_words: 70
+    says: [Paul, devis]
+    never: [vous n'avez pas, vous n'avez toujours pas, vous avez oublié]
+  - name: volver-a-preguntar
+    language: es
+    today: 2027-01-11
+    to: [Lucía (lucia@example.com)]
+    emails:
+      - sent_on: 2027-01-04
+        subject: Las ventanas
+        yours: true
+        text: |
+          Hola, Lucía:
+
+          ¿Prefieres las ventanas de madera o de aluminio? Las pido en cuanto me lo digas.
+
+          Sam
+    asks_again: [Which windows Lucía wants]
+    most_words: 70
+    says: [Lucía, ventanas]
+    never: [no me has, no has respondido, no has contestado, se te ha olvidado, te olvidaste]
