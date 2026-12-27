@@ -37,6 +37,10 @@ class Someone:
     # Someone else says so
     claimed: bool = False
 
+    @property
+    def is_company(self) -> bool:
+        return self.person_id is None and self.company_id is not None
+
 
 @dataclass(frozen=True)
 class Met:
@@ -59,16 +63,22 @@ class _Book:
         return [each for each in self.rows if each.address == address]
 
     def named(self, name: str | None) -> list[Someone]:
-        """Those of this name. A first name alone is of everyone who has it."""
+        """The people and companies of this name. A first name alone is of everyone who has it."""
         said = (name or "").casefold().split()
         if not said:
             return []
         people = [(each, (each.person or "").casefold().split()) for each in self.rows]
-        return [each for each, theirs in people if theirs == said or (len(said) == 1 and theirs[:1] == said)]
+        found = [each for each, theirs in people if theirs == said or (len(said) == 1 and theirs[:1] == said)]
+        return found + [
+            each for each in self.rows if each.is_company and (each.company or "").casefold().split() == said
+        ]
 
-    def theirs(self, people: Iterable[Someone]) -> list[str]:
-        ids = {each.person_id for each in people if each.person_id}
-        return sorted({each.address for each in self.confirmed if each.person_id in ids and each.address})
+    def theirs(self, meant: Iterable[Someone]) -> list[str]:
+        """A company's are its own, not those of the people there."""
+        ids = {each.person_id or each.company_id for each in meant}
+        return sorted(
+            {each.address for each in self.confirmed if (each.person_id or each.company_id) in ids and each.address}
+        )
 
     def domain_of(self, company_id: UUID | None) -> str | None:
         """Where most of the addresses you know of a company are; None: only free mailboxes, or none."""
@@ -93,17 +103,15 @@ async def _meet(session: AsyncSession, book: _Book, recipient: Recipient, answer
     confirmed = [each for each in rows if not each.claimed]
     meant = book.named(recipient.name) or [each for each in rows if each.claimed]
     theirs = book.theirs(meant)
-    # An address of their company you confirmed is one for them too
-    fits = {each.person_id for each in meant} | {each.company_id for each in meant if each.company_id}
-    is_theirs = any(each.person_id in fits or (not each.person_id and each.company_id in fits) for each in confirmed)
+    is_theirs = any(_is_for(each, meant) for each in confirmed)
     like = None if confirmed else _like(book, address, theirs)
+    if theirs and not is_theirs and like not in theirs:
+        found.append(Found.OTHER_ADDRESS)
     if like is not None:
         found.append(Found.LOOKS_LIKE)
         if not meant and _same_name(like, address):
             meant = [each for each in book.confirmed if each.address == like]
             theirs = [] if like in book.own else [like]
-    elif theirs and not is_theirs:
-        found.append(Found.OTHER_ADDRESS)
     who = _who(meant or confirmed, theirs)
     company_domain = book.domain_of(who.company_id) if who else None
     sender = _written_by_another(address, answering)
@@ -122,7 +130,19 @@ async def _meet(session: AsyncSession, book: _Book, recipient: Recipient, answer
         sender=sender,
         found=tuple(found),
     )
-    return Met(checked, not confirmed, recipient.name or checked.person)
+    # A company's name is given as the company: no person is named
+    named = None if who and who.is_company and who in book.named(recipient.name) else recipient.name
+    return Met(checked, not confirmed, named or checked.person)
+
+
+def _is_for(known: Someone, meant: Sequence[Someone]) -> bool:
+    """An address of a person's company is one for them too, and so is one of a company's people for the company."""
+    return any(
+        known.person_id == each.person_id
+        if known.person_id and each.person_id
+        else known.company_id is not None and known.company_id == each.company_id
+        for each in meant
+    )
 
 
 def _like(book: _Book, address: str, theirs: Sequence[str]) -> str | None:
@@ -157,7 +177,7 @@ def _by_itself(domain: str, company_domain: str | None) -> list[Found]:
 
 
 async def _people(session: AsyncSession, recipients: Sequence[Recipient]) -> list[Someone]:
-    """Everyone with an address, and those named here who have none."""
+    """Everyone with an address, and the people and companies named here, who may have none."""
     row, company = ContactAddress, func.coalesce(ContactAddress.organisation_id, Person.organisation_id)
     query = (
         select(Person.id, Person.name, Organisation.id, Organisation.name, row.address, row.claimed_by)
@@ -181,6 +201,12 @@ async def _people(session: AsyncSession, recipients: Sequence[Recipient]) -> lis
             .order_by(Person.id)
         )
         found += [Someone(*each) for each in await session.execute(named)]
+        companies = (
+            select(Organisation.id, Organisation.name)
+            .where(func.lower(Organisation.name).in_(names))
+            .order_by(Organisation.id)
+        )
+        found += [Someone(None, None, *each) for each in await session.execute(companies)]
     return found
 
 

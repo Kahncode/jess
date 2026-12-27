@@ -12,97 +12,37 @@ from sqlalchemy import select
 
 from jess.commands.brain.pages import CreatePage
 from jess.commands.brain.paths import PageKind
-from jess.commands.decisions.templates import ApprovePayload
-from jess.commands.decisions.views import DecisionView
-from jess.commands.effects.actions import Answering, Declared, Recipient, TargetState, register_effect
-from jess.commands.effects.approving import asked_of
 from jess.commands.effects.recipients.findings import Found
-from jess.commands.people.addresses import AddAddress, ClaimAddress, NewAddress
-from jess.commands.people.companies import SetCompany
+from jess.commands.people.addresses import AddAddress, ClaimAddress
 from jess.commands.people.persons import AddPerson
-from jess.commands.people.views import Channel
 from jess.db.database import Database
 from jess.db.effect_models import ApprovalGrant
 from jess.db.people_models import Organisation
 from jess.jobs import Work
 from jess.settings import JessSettings
-from tests.effect_desk import EffectDesk, MoveThing, effect_desk, verdict
+from tests.effect_desk import EffectDesk, verdict
 from tests.fake_calendar import ME, SAM
-from tests.fake_openrouter import Reply, calls
 from tests.items import run
 from tests.own_events_desk import Yours, own_events_desk
-
-ANNA, FAKE_ANNA = "anna@bakery.example", "anna@bakerry.example"
-PAUL, OLGA, LENA = "paul.berg@contoso.example", "olga@contoso.example", "lena.holm@fabrikam.example"
-SENT = "tests.send"
-
-
-@register_effect
-class SendThing(MoveThing):
-    """An email about a thing, to one person: it can go to another address of theirs."""
-
-    action = SENT
-    does_for = "email"
-    yes_label = "Send it"
-    no_label = "Don't send"
-    goes_to = "This email goes to"
-    address: str = ANNA
-    name: str | None = None
-    # Who wrote what it answers, at another address than the one it asks to answer to
-    sender: str | None = None
-
-    def declare(self, target: TargetState | None) -> Declared:
-        answering = Answering(sender=self.sender, reply_to=self.address) if self.sender else None
-        changes = {"recipients": (Recipient(address=self.address, name=self.name),), "answering": answering}
-        return super().declare(target).model_copy(update=changes | {"reaches_others": True, "undoable": False})
-
-    def readdressed(self, old: str, new: str) -> SendThing | None:
-        return self.model_copy(update={"address": new}) if old == self.address else None
-
-    def facts(self, target: TargetState | None) -> list[Any]:
-        fact = super().facts(target)[0]
-        return [fact.model_copy(update={"label": "To", "value": self.address})]
-
-
-def fits(*, name: bool = True, company: bool = True) -> Reply:
-    return calls("final_result", name_fits=name, company_fits=company)
+from tests.recipient_desk import (
+    ANNA,
+    FAKE_ANNA,
+    LENA,
+    OLGA,
+    PAUL,
+    SENT,
+    approval,
+    email,
+    fits,
+    found_on,
+    recipient_desk,
+    sent,
+)
 
 
 @pytest.fixture
 async def desk(database: Database, user_id: UUID, tmp_path: Path) -> EffectDesk:
-    """You know Anna; and Contoso by Olga, where Paul is, whose address you don't have. Every domain gets mail."""
-    desk = await effect_desk(Work(database, user_id), tmp_path)
-    desk.domains.registered = {}
-    desk.model.answer = fits()
-    async with desk.work.transaction() as session:
-        await run(session, CreatePage(kind=PageKind.COMPANY, name="Contoso", text="A client."))
-    async with desk.work.transaction() as session:
-        contoso = (await session.execute(select(Organisation.id))).scalar_one()
-        for name, address in (("Anna", ANNA), ("Olga", OLGA), ("Paul Berg", None)):
-            person = (await run(session, AddPerson(name=name))).id
-            if address is not None:
-                await run(session, AddAddress(person_id=person, new=email(address)))
-            if name != "Anna":
-                await run(session, SetCompany(person_id=person, company_id=contoso))
-    return desk
-
-
-def email(address: str) -> NewAddress:
-    return NewAddress(channel=Channel.EMAIL, address=address)
-
-
-def sent(desk: EffectDesk, address: str, name: str | None = None, **given: Any) -> SendThing:  # noqa: ANN401
-    return SendThing(space_id=desk.space_id, secret_id=desk.secret_id, address=address, name=name, **given)
-
-
-async def found_on(desk: EffectDesk, card: DecisionView) -> set[Found]:
-    async with desk.work.transaction() as session:
-        return {each for one in (await asked_of(session, card.id)).checked for each in one.found}
-
-
-def approval(card: DecisionView) -> ApprovePayload:
-    assert isinstance(card.payload, ApprovePayload)
-    return card.payload
+    return await recipient_desk(Work(database, user_id), tmp_path)
 
 
 def _no_mail(desk: EffectDesk) -> None:
@@ -265,6 +205,62 @@ async def test_a_claimed_address_is_compared_with_those_of_whom_it_is_said_to_be
 
     assert warning is not None
     assert warning.wrong == "This isn't Tom's usual address"
+
+
+@pytest.mark.parametrize(
+    ("address", "found"),
+    [
+        ("contoso.billing@gmail.com", {Found.OTHER_ADDRESS, Found.FREE_MAILBOX, Found.FIRST_TIME}),
+        ("billing@fabrikam.example", {Found.OTHER_ADDRESS, Found.FIRST_TIME}),
+        # Confirmed, but of another company
+        ("info@fabrikam.example", {Found.OTHER_ADDRESS}),
+        ("billing@contoso.example", set()),
+        # Of someone there
+        (OLGA, set()),
+    ],
+)
+async def test_a_company_is_known_by_its_name(desk: EffectDesk, address: str, found: set[Found]) -> None:
+    async with desk.work.transaction() as session:
+        await run(session, CreatePage(kind=PageKind.COMPANY, name="Fabrikam", text="A supplier."))
+    async with desk.work.transaction() as session:
+        for name, own in (("Contoso", "billing@contoso.example"), ("Fabrikam", "info@fabrikam.example")):
+            company = (await session.execute(select(Organisation.id).where(Organisation.name == name))).scalar_one()
+            await run(session, AddAddress(company_id=company, new=email(own)))
+
+    card = await desk.asked(sent(desk, address, "Contoso"))
+
+    assert await found_on(desk, card) == found
+    warning = approval(card).large_warning
+    assert (warning.wrong if warning else None) == ("This isn't Contoso's usual address" if found else None)
+
+
+async def test_a_free_mailbox_is_not_a_company_known_by_its_people_alone(desk: EffectDesk) -> None:
+    card = await desk.asked(sent(desk, "contoso.billing@gmail.com", "Contoso"))
+    assert await found_on(desk, card) == {Found.FREE_MAILBOX, Found.FIRST_TIME}
+
+
+async def test_an_address_like_someone_elses_names_the_one_it_looks_like(desk: EffectDesk) -> None:
+    card = await desk.asked(sent(desk, "olgaa@contoso.example", "Anna"))
+
+    warning = approval(card).large_warning
+    assert warning is not None
+    assert await found_on(desk, card) == {Found.OTHER_ADDRESS, Found.LOOKS_LIKE, Found.FIRST_TIME}
+    assert "".join(each.text for each in warning.compare[1].value) == ANNA
+    assert OLGA in warning.why
+    assert "One letter" not in warning.why
+
+
+@pytest.mark.parametrize("length", [1, 200])
+async def test_many_addresses_that_look_wrong_fit_on_one_card(desk: EffectDesk, length: int) -> None:
+    guests = tuple(f"{at:02}{'x' * length}@bakerry.example" for at in range(40))
+
+    payload = approval(await desk.asked(desk.move(guests=guests)))
+
+    assert payload.large_warning is not None
+    shown = [each for each in guests if each in (payload.warning or "")]
+    assert shown
+    # One is in the large warning
+    assert f"{len(guests) - 1 - len(shown)} more addresses" in (payload.warning or "")
 
 
 @pytest.fixture

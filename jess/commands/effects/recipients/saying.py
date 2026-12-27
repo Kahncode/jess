@@ -9,6 +9,8 @@ from jess.commands.effects.saying import bold, listed
 from jess.commands.people.alike import folded, nearly
 
 _NAME = 60
+# How many are told in full beside the first, and the room they share: the other warnings need some of the card too
+_MOST_OTHERS, _OTHERS_ROOM = 3, 1500
 _DOMAIN_WRONG = {Found.FREE_MAILBOX, Found.MIXED_SCRIPTS, Found.NO_MAIL, Found.NEW_DOMAIN, Found.WRONG_COMPANY}
 _UNCHECKED = {
     Found.MAIL_UNKNOWN: "whether it gets mail",
@@ -45,10 +47,18 @@ def yes_label(effect: Effect, checked: tuple[CheckedAddress, ...]) -> str:
 
 
 def others_warned(checked: tuple[CheckedAddress, ...]) -> tuple[str, ...]:
-    """The large warnings beside the first, when an action goes to several people."""
+    """The large warnings beside the first, when an action goes to several people: a few in full, the rest counted."""
     first = first_large(checked)
     more = [each for each in checked if each.large and each is not first]
-    return tuple(f"{bold(each.address, 320)}: {wrong_of(each)}. {' '.join(_why(each))}" for each in more)
+    said = list[str]()
+    for each in more[:_MOST_OTHERS]:
+        words = f"{bold(each.address, 320)}: {wrong_of(each)}. {' '.join(_why(each))}"
+        if said and sum(map(len, said)) + len(words) > _OTHERS_ROOM:
+            break
+        said.append(words)
+    if left := len(more) - len(said):
+        said.append(f"{left} more {'address looks' if left == 1 else 'addresses look'} wrong too.")
+    return tuple(said)
 
 
 def journal_lines(checked: tuple[CheckedAddress, ...]) -> tuple[str, ...]:
@@ -139,8 +149,8 @@ def _why(about: CheckedAddress) -> list[str]:
     company = _short(about.company)
     said: list[tuple[Found, str]] = [
         (Found.REPLY_ELSEWHERE, "The email asks for answers at another domain than the one it came from."),
-        (Found.LOOKS_LIKE, f"{_difference(about)} People who pretend to be someone else often do this."),
         (Found.OTHER_ADDRESS, "You know them at another address."),
+        (Found.LOOKS_LIKE, f"{_difference(about)} People who pretend to be someone else often do this."),
         (Found.FREE_MAILBOX, f"It's a free mailbox, not one of {company}'s."),
         (Found.MIXED_SCRIPTS, "Its domain mixes letters of different alphabets."),
         (Found.NO_MAIL, "Its domain has no mail server, so this may never arrive."),
@@ -156,9 +166,14 @@ def _why(about: CheckedAddress) -> list[str]:
 
 def _difference(about: CheckedAddress) -> str:
     like = about.like or ""
+    same_name = nearly(like.rpartition("@")[0], about.address.rpartition("@")[0])
+    # The card compares it with another address, so this one is named
+    if Found.REPLY_ELSEWHERE in about.found or about.usual not in {None, like}:
+        whose = like if same_name else f"those at {like.rpartition('@')[2]}"
+        return f"This one looks like {whose}, which you know too."
     if folded(like) == folded(about.address):
         return "The letters look the same, but they aren't."
-    if not nearly(like.rpartition("@")[0], about.address.rpartition("@")[0]):
+    if not same_name:
         return "Its domain is nearly the same as one you know."
     return "One letter is different."
 
