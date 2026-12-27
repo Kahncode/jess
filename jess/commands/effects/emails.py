@@ -23,7 +23,7 @@ class EmailTold(FrozenData):
     files: tuple[SentFile, ...] = ()
 
 
-class ThreadRef(FrozenData):
+class ThreadRef(BaseModel, frozen=True):
     """A thread of an account's mail, by the provider's id."""
 
     connection_id: UUID

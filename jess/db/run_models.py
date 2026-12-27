@@ -73,11 +73,22 @@ class RunSource(Base):
 
     __tablename__ = "run_sources"
     __table_args__ = (
-        UniqueConstraint("run_id", "item_id", "calendar_id", "event_id", "page", postgresql_nulls_not_distinct=True),
+        UniqueConstraint(
+            "run_id",
+            "item_id",
+            "calendar_id",
+            "event_id",
+            "page",
+            "connection_id",
+            "thread_id",
+            name="uq_run_sources_once",
+            postgresql_nulls_not_distinct=True,
+        ),
         CheckConstraint(
             "(kind = 'item') = (item_id IS NOT NULL) AND (kind = 'event') = (event_id IS NOT NULL)"
             " AND (kind = 'event') = (calendar_id IS NOT NULL)"
-            " AND (kind = 'page') = (page IS NOT NULL) AND kind IN ('item', 'event', 'page')",
+            " AND (kind = 'page') = (page IS NOT NULL) AND (kind = 'thread') = (thread_id IS NOT NULL)"
+            " AND (kind = 'thread') = (connection_id IS NOT NULL) AND kind IN ('item', 'event', 'page', 'thread')",
             name="kind",
         ),
     )
@@ -95,6 +106,9 @@ class RunSource(Base):
     page: Mapped[str | None] = mapped_column(Text)
     projects: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     people: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # A thread of an account's mail, by the provider's id
+    connection_id: Mapped[UUID | None] = mapped_column(Uuid)
+    thread_id: Mapped[str | None] = mapped_column(Text)
     # Someone else may have written its words: it tainted the run
     untrusted: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = created_at_column()

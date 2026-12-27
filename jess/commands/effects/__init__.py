@@ -9,7 +9,9 @@ Effects (tech §1.5, features §9): what Jess does outside its own database, and
   what they say together. `your_words`: what you wrote for it. `judging`: how a model is asked.
 - `cards`: the card, and `approving`: what its yes and its no write. `trust`: your rules, and the list of what Jess can do.
 - `journal`: each effect written down before it is made, and how it ended. `doing`: making it, once.
-- `uncertain`: one that was cut short, which only you can settle.
+- `looking`: one cut short is first looked for at its service. `uncertain`: one that can't be found, which only you can
+  settle.
+- `threads`: whose the emails a run read are. `reshowing`: the open card of an effect whose target you changed.
 
 How to add one: docs/guides/agent-runs.md, Effects.
 """
@@ -23,8 +25,11 @@ from jess.commands.effects import (
     deciding,
     doing,
     journal,
+    looking,
     page_sources,
     requesting,
+    reshowing,
+    threads,
     trust,
     uncertain,
 )
@@ -38,8 +43,11 @@ __all__ = [
     "deciding",
     "doing",
     "journal",
+    "looking",
     "page_sources",
     "requesting",
+    "reshowing",
+    "threads",
     "trust",
     "uncertain",
 ]

@@ -20,8 +20,10 @@ from jess.jobs import job, job_app
 
 UNDO_FOR = timedelta(seconds=10)
 _COPY_SOURCES = text("""
-    INSERT INTO run_sources (id, user_id, run_id, kind, item_id, calendar_id, event_id, page, projects, people, untrusted)
-    SELECT uuidv7(), user_id, :to, kind, item_id, calendar_id, event_id, page, projects, people, untrusted
+    INSERT INTO run_sources (id, user_id, run_id, kind, item_id, calendar_id, event_id, page, projects, people,
+        connection_id, thread_id, untrusted)
+    SELECT uuidv7(), user_id, :to, kind, item_id, calendar_id, event_id, page, projects, people,
+        connection_id, thread_id, untrusted
     FROM run_sources WHERE run_id = :of
     ON CONFLICT DO NOTHING
 """)

@@ -26,6 +26,7 @@ from jess.commands.injection.checked import Verdict, digest_of
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.mail.opening import open_mail
 from jess.commands.mail.organizing import own_labels
+from jess.commands.mail_replies.replies import offer_replies
 from jess.commands.mail_sorting.filing import file_away
 from jess.commands.mail_sorting.learning import corrections_for, told_of
 from jess.commands.mail_sorting.proposing import ProposeFromMail
@@ -81,7 +82,9 @@ async def sort_mail(held: HeldRun) -> Outcome:
         if (account := await _open(held)) is None:
             return Outcome(result=RunResult.SILENT, output="Its mail was turned off")
         await _sort_all(held, account, counted)
-        await file_away(held, account.id, await _now(held))
+        now = await _now(held)
+        await file_away(held, account.id, now)
+        await offer_replies(held, account.id, now)
     except (ProviderError, ModelCallError, CommandError) as error:
         why = str(error) if isinstance(error, CommandError) else "The mailbox couldn't be read"
         return Outcome(result=RunResult.FAILED, output=f"{counted}. {why}. The rest waits")

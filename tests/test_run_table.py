@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from jess.commands import Actor, execute
 from jess.commands.agreement.working import SaveWorking
+from jess.commands.effects import doing
 from jess.commands.runs.leases import HeldRun, RunKind
 from jess.db.database import Database
 from jess.db.time_models import RUN_KINDS, TRIGGERS
@@ -100,6 +101,12 @@ PLAN = {
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
 CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
+# Your mail, only in a chat: found, and written for you to approve. A message Jess can't send is a card
+MAIL = {
+    "mail_find": set[str](),
+    "mail_write": {"decisions.raise", "effects.request"},
+    "message_hand_off": {"decisions.raise"},
+}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -110,7 +117,7 @@ SUB_RUN: Tools = READS | ITEMS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL,
     # A part of your own in a ritual, by itself or as a chat
     "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
     "wake": UNWATCHED,
@@ -143,11 +150,15 @@ MODEL_RUNS = {
     ("writing.read_sent", "yours"): ModelRun(frozenset()),
     # The reader again: what it files away is decided by the trust rules
     ("mail.sort_run", "shared"): ModelRun(frozenset({"mail.propose", "effects.request"}), tainted=True),
+    # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
+    ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
+    # What you changed in a draft: a line to offer for your page
+    ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
 }
 
 
 # Those that need a mailbox
-OF_MAIL = {"mail.sort_run", "writing.read_sent"}
+OF_MAIL = {"mail.sort_run", "mail.write_run", "mail.learn_run", "writing.read_sent"}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
 AGENT_JOBS = {"rituals.part_run"}
 
@@ -170,7 +181,9 @@ def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -
     assert row is not None
     given = {name: TOOLS[name].commands for name in grants_for(RunKind.AGENT, trigger)}
     assert given == row
-    assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & WAY_OUT.keys()
+    assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & (
+        WAY_OUT.keys() | {"mail_write"}
+    )
 
 
 @pytest.fixture
@@ -268,6 +281,31 @@ async def test_so_does_the_reading_of_what_you_sent(mail: SortingMail, asked: li
     await mail.work()
     assert mail.models.answers == []
     await _held_to(MODEL_RUNS["writing.read_sent", "yours"], mail, asked)
+
+
+async def _reply_drafted(mail: SortingMail) -> None:
+    """You allow the reply, and the run writes it."""
+    await mail.receive("The floor", "Can you come on Monday?")
+    await mail.wake(read({"needs_user": True, "calls_for": ["reply"]}))
+    (card,) = await mail.cards("effects.approve")
+    await mail.answer(card, approved=True)
+    mail.models.answers = [calls("final_result", subject="", text="Monday works.", to_everyone=False)]
+
+
+async def test_so_does_the_writing_of_a_reply(
+    mail: SortingMail, asked: list[frozenset[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(doing, "SecretsClient", lambda _: mail.jess.secrets)
+    await _reply_drafted(mail)
+    asked.clear()
+    await mail.work()
+    # The account sends nothing, so its card is only a draft's
+    assert len(await mail.cards("mail.draft")) == 1
+    row = MODEL_RUNS["mail.write_run", "shared"]
+    assert frozenset().union(*asked) <= row.commands
+    runs = (await mail.run("SELECT kind, grants, tainted, result FROM runs WHERE kind <> 'script' ORDER BY id")).all()
+    assert tuple(runs[-1]) == ("model", [], row.tainted, "deliver")
+    assert _offered(mail.models.calls[-1].content) == ["final_result"]
 
 
 def _offered(content: bytes) -> list[str]:

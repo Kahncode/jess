@@ -69,7 +69,7 @@ class TargetState(FrozenData):
     facts: dict[PlainText, PlainText] = Field(default_factory=dict)
     # Who hears of a change to it: an event's guests
     recipients: tuple[Recipient, ...] = ()
-    # Of a draft: all it says
+    # Of a draft
     email: EmailTold | None = None
 
 
@@ -104,6 +104,8 @@ class Declared(FrozenData):
     thread: ThreadRef | None = None
     # The names of the files that go with it
     files: tuple[str, ...] = ()
+    # Whom it is for, when no address says so: a text you send yourself
+    person_id: UUID | None = None
     # Also when code can't name whom, as for a public link
     reaches_others: bool
     undoable: bool
@@ -195,15 +197,22 @@ class Effect(BaseModel, ABC):
         Exact values alone. Never words of a run or of someone else: say that there are some.
         """
 
-    # `was_made` can tell what became of it, so that is asked before anything is said
-    can_look: ClassVar[bool] = False
+    can_look: ClassVar[bool] = False  # `was_made` can tell, so it is asked before anything is said
 
     async def was_made(self, doing: Doing, since: datetime) -> bool:  # noqa: ARG002
         """After no answer: whether it is found at the service, begun at `since`. False: it can't be told."""
         return False
 
-    async def declined(self, session: AsyncSession) -> None:
-        """What a plain no, or no answer, leaves to do, in the no's own transaction."""
+    async def declined(self, session: AsyncSession, decision_id: UUID) -> None:
+        """What a plain no to this card, or no answer, leaves to do, in the no's own transaction."""
+
+    def told(self, target: TargetState | None) -> EmailTold | None:  # noqa: ARG002
+        """The whole message its card shows. None: its facts say it all."""
+        return None
+
+    def drafted(self) -> UUID | None:
+        """The draft of Jess's it is about, which its card can have changed."""
+        return None
 
     yes_label: ClassVar[str]
     no_label: ClassVar[str]

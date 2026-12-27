@@ -94,6 +94,12 @@ class SecretsClient(SecretsCalls):
         mine._effect, mine._sent = effect, sent  # noqa: SLF001
         return mine
 
+    def without_effect(self) -> Self:
+        """The same client for what an effect leaves to do that needs no yes of its own."""
+        mine = copy.copy(self)
+        mine._effect, mine._sent = None, Sent()  # noqa: SLF001
+        return mine
+
     async def keep_grant(self, grant: Grant) -> None:
         """Pass your yes on. Never for a run, which can't make one."""
         self._not_for_runs()

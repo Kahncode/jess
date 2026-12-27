@@ -175,6 +175,10 @@ class Mailbox:
         self._record({"messagesAdded": [{"message": self._told(message)}]})
         return message
 
+    def sent_texts(self) -> list[str]:
+        sent = [each for each in self.messages.values() if "SENT" in each["labelIds"]]
+        return [urlsafe_b64decode(each["payload"]["body"]["data"]).decode().strip() for each in sent]
+
     def text_of(self, draft_id: str) -> str:
         return urlsafe_b64decode(self.messages[self.drafts[draft_id]]["payload"]["body"]["data"]).decode().strip()
 

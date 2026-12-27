@@ -44,12 +44,12 @@ class EmailContent:
 
     def sending(self, draft: str) -> MailSend:
         """What an approval holds of it. `draft`: the provider's id of the draft it is."""
-        files = tuple(SentFile(name=each.name, digest=_digest(each.content)) for each in self.files)
-        text = _digest(self.text.encode())
+        files = tuple(SentFile(name=each.name, digest=digest_of(each.content)) for each in self.files)
+        text = digest_of(self.text.encode())
         return MailSend(draft=draft, to=self.to, cc=self.cc, bcc=self.bcc, subject=self.subject, text=text, files=files)
 
 
-def _digest(content: bytes) -> str:
+def digest_of(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 

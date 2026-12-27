@@ -8,6 +8,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `brain`: what Jess knows, searched, read, and kept.
 - `effects`: what a tool with an effect outside Jess calls. `own_events`: your own events, created, moved, changed and
   canceled so.
+- `mail`: your emails found, written as drafts, and a message handed over.
 - `rituals`: your rituals, asked to change by a card, and what comes out of their parts.
 - `questions`: asks you something, and waits for the answer.
 - `writing`: the two tools of the interview about how you write.
@@ -22,6 +23,7 @@ from jess.tools import (
     grants,
     items,
     labels,
+    mail,
     own_events,
     people,
     plans,
@@ -40,6 +42,7 @@ __all__ = [
     "grants",
     "items",
     "labels",
+    "mail",
     "own_events",
     "people",
     "plans",
