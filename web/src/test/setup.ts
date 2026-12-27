@@ -1,8 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach } from "vitest";
+
+// How long `findBy…` and `waitFor` wait before they give up: only to catch a hang, as a passing test never waits it out.
+// The default, 1 s, is less than a page can take to show on a busy machine.
+configure({ asyncUtilTimeout: 10_000 });
 
 // IndexedDB, which jsdom lacks: an empty one for each test
 beforeEach(() => {

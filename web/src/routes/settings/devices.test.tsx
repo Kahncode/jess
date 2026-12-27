@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
@@ -31,7 +31,7 @@ it("signs out another device at once, staying signed in here", async () => {
   expect(await screen.findByText("This device, now")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Sign out Safari on iPhone" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(jess.writes).toEqual([["DELETE /api/devices/d2", undefined]]);
   });
   expect(router.state.location.pathname).toBe("/settings/devices");
@@ -52,7 +52,7 @@ it("says which devices removing a passkey signs out, then signs in again when th
   expect(jess.writes).toEqual([]);
   fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(router.state.location.pathname).toBe("/sign-in");
   });
   expect(jess.writes).toEqual([["DELETE /api/passkeys/k1", undefined]]);

@@ -154,6 +154,8 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.ts"],
     setupFiles: ["./src/test/setup.ts"],
+    // Only to catch a hang, as asyncUtilTimeout in src/test/setup.ts; above it, so a wait fails first and says for what
+    testTimeout: 30_000,
     // Vitest empties every stylesheet: a test that needs the real styles imports them with ?inline
     css: { include: [/\.css\?inline$/] },
   },

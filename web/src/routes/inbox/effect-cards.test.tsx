@@ -1,7 +1,7 @@
 // The cards of what Jess does outside (daily-1-permissions.js): the approval you can allow for good, the ten seconds
 // after a yes, a text that seems to give orders, and an action nobody can be sure of.
 
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -90,9 +90,7 @@ describe("an approval you can allow", () => {
   it("allows it from now on with the tick, which starts off on each card and no key sets", async () => {
     const jess = fakeJess([REVIEW, move("lunch")]);
     jess.state.held = { review: 10 };
-    const { router } = renderAt("/inbox");
-    // The app's first render, the slow part, is over before the wait for the cards starts
-    await act(() => router.load());
+    renderAt("/inbox");
     await screen.findByRole("region", { name: /Move the review/ });
     for (const key of ["1", "d", "t", " "]) press(key);
     expect(tick()).not.toBeChecked();
@@ -105,9 +103,11 @@ describe("an approval you can allow", () => {
     await screen.findByRole("region", { name: /Move the lunch/ });
     expect(tick()).not.toBeChecked();
     fireEvent.click(box());
-    // A card that took the place of one just answered counts a press after a moment
-    await vi.waitFor(() => {
-      if (tick()) tap(/^Don't move/);
+    // A card that took the place of one just answered ignores presses for a moment: the clock, which stands still here,
+    // moves past it
+    vi.setSystemTime(Date.now() + 1000);
+    tap(/^Don't move/);
+    await waitFor(() => {
       expect(jess.state.posted).toHaveLength(2);
     });
     expect(jess.state.posted.map(({ body }) => body.answer)).toEqual([
