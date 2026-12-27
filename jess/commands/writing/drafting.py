@@ -5,6 +5,7 @@ It gives the parts of your page that hold there, the language to write in, and y
 Without a page, a plain style. It takes no email of yours to anyone else, so nothing of them can reach the draft.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -55,9 +56,8 @@ async def how_to_write(held: HeldRun, to: Recipient, *, answers: bool) -> HowToW
     found = closest([each for each in page.parts if each.text], known.place)
     part = await choose(held, known.place, found, emails) if found.maybe else found.part
     parts = [each for each in (page.everywhere, part) if each is not None and each.text]
-    language = _language(answers=answers, wrote=bool(emails), locale=locale)
     examples = "\n\n".join([_EMAILS, *(f"Email {at}:\n{text}" for at, text in enumerate(emails, start=1))])
-    instructions = f"{_style(parts)}\n\n# Language\n\n{language}"
+    instructions = instructions_of(parts, answers=answers, wrote=bool(emails), locale=locale)
     return HowToWrite(instructions, examples if emails else "", part.id if part else EVERYWHERE)
 
 
@@ -75,7 +75,12 @@ async def _emails(held: HeldRun, to: Recipient, known: Known) -> list[str]:
         return []
 
 
-def _style(parts: list[Part]) -> str:
+def instructions_of(parts: Sequence[Part], *, answers: bool, wrote: bool, locale: str | None) -> str:
+    """`wrote`: the user's last emails to them are given beside this."""
+    return f"{_style(parts)}\n\n# Language\n\n{_language(answers=answers, wrote=wrote, locale=locale)}"
+
+
+def _style(parts: Sequence[Part]) -> str:
     if not parts:
         return f"# How the user writes\n\n{_PLAIN}"
     told = [f"# How the user writes\n\n{_PAGE}"]
