@@ -55,6 +55,10 @@ DAILY.INBOX = (() => {
   });
   const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Notes, tasks and routines come over, and you review all of it first.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
   const MOMENTS = {
+    'Weekly review': { key: 'review', group: 'Today', ic: 'cal', title: 'Your weekly review is ready', gist: '9 of 12 done. About 25 min', right: '16:00', main: from('fixed', `<div class="card"><h3>Your weekly review is ready</h3><p class="muted">I scored the week and drafted the next one. You answer the questions, then I plan.</p><div class="row"><a class="btn primary" href="#review">${icon('run')}Start the review</a><button class="btn" data-answer="Skip this week">${icon('skip')}Skip this week</button></div><p class="small muted">It stays here until you do it or skip it.</p></div>`),
+      context: part('What is in it', list([['Last week', '9 of 12 done'], ['Loose ends', '2 questions'], ['Emotional check-in', 'Yours'], ["Next week's objectives", '5 so far'], ['Plan my week', '']])) },
+    'A better model': { key: 'model', group: 'No rush', ic: 'sliders', title: 'Change your main model?', gist: 'Better, and $3 less a month', right: '', main: question({ q: 'Use Cedar Large 2 as your main model?', why: 'It scores higher than yours in public tests and costs less.', options: ['Use Cedar Large 2', 'Keep Cedar Large'], by: 'No rush. I look once a month' }),
+      context: part('Side by side', table(['', 'Cedar Large, yours', 'Cedar Large 2'], [['Public test score', '52', '58'], ['A million words read', '$4', '$3'], ['Written', '$20', '$15'], ['Your last month', '$9.20', 'About $6.70']])) + '<p class="small muted" data-from="fixed">The scores are public ones, from OpenRouter. I didn\'t test it on your tasks. You can change back in one tap.</p>' },
     'An update': { key: 'update', group: 'Today', ic: 'install', title: 'Install this update', gist: 'Version 0.15.0', right: 'Tonight', main: update,
       context: part('What changed', '<ul class="d-news"><li>Bring things from another assistant</li><li>The week opens faster</li><li>Fixed: a moved routine could show twice</li></ul>') + '<p class="small muted" data-from="fixed">You asked me to ask first. <button class="d-link" data-go="settings:Updates">Change that</button></p>' },
     'Something new': { key: 'feature', group: 'No rush', ic: 'plus', title: 'Bring your things from another assistant?', gist: 'New in 0.15.0', right: '', main: feature,
@@ -63,6 +67,7 @@ DAILY.INBOX = (() => {
       context: part('What would get it', list([['Order seeds for spring', 'Personal'], ['Fix the garden gate', 'Home repairs'], ['Ask about the hedge', 'Home repairs'], ['Prune the apple tree', 'Personal']])) },
   };
   const LINES = {
+    'Skip this week': ['Skipped. The next review is Thursday 24/12 at 16:00.'], 'Use Cedar Large 2': ['Cedar Large 2 is your main model now'], 'Keep Cedar Large': ["Kept. I won't suggest this one again."],
     'Install it tonight': ['0.15.0 tonight at 03:00'], 'Skip this version': ["Skipped 0.15.0. I'll ask about the next one."], 'Set it up': ['Opening the first step'], 'Skip for now': ["Skipped. It's in Settings when you want it."],
     'Add the label': ['Garden added, on 4 tasks'], 'No label for this': ["No label. I won't suggest Garden again."],
     'Thursday 17/12, 16:30': ['Dentist on Thursday at 16:30. The reply to them is ready.'], 'Tuesday 29/12, 09:00': ['Dentist on Tuesday 29/12 at 09:00. The reply to them is ready.'],

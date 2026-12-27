@@ -45,6 +45,7 @@ export const ICON_NAMES = [
   "plane",
   "skip",
   "run",
+  "speaker",
   "external",
   "eye",
   "download",
@@ -82,6 +83,7 @@ export const ACTION_ICONS = {
   add: "plus", // Add, New
   record: "mic",
   talk: "chat", // Talk, Ask
+  listen: "speaker", // Listen: reads it aloud
   forward: "right", // Give it to, Prepare, Continue
   self: "user", // I'll do it
   less: "down", // Less of this
