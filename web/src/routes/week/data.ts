@@ -5,7 +5,8 @@ import { addUnits } from "@/routes/projects/repeats";
 import { liveQuery } from "@/shell/live";
 
 export type Period = Schemas["PeriodShown"];
-export type CalendarEvent = Schemas["CalendarEventView"];
+/** With what to know before it, when it is a meeting read for the Week. */
+export type CalendarEvent = Schemas["CalendarEventView"] & Partial<Schemas["EventWithNotes"]>;
 export type Block = Schemas["BlockView"];
 export type Calendar = Schemas["CalendarHealth"];
 export type Trip = Schemas["TripView"];
