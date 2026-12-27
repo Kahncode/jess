@@ -172,12 +172,14 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |
 | `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`; other lines you add are kept |
-| `config/compose.yaml`, `config/postgres/` | `root:root` | `644` | from the image |
+| `config/compose.yaml`, `config/postgres/`, `config/egress/` | `root:root` | `644` | from the image |
 | `config/secrets/` | `root:root` | `700` | |
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
 | `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
 | `config/secrets/brain_token` | `jess:jess` | `400` | what Jess and the brain's search call each other with: read by the API, the worker and `brain` |
+| `config/secrets/egress_token` | `jess:jess` | `400` | the credential of the sandbox's proxy to `secrets`: read by these two |
+| `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/` | `jess:jess` | `700` | [the keys of the sandbox's way out](../as-built/egress.md#keys-of-the-proxy), made at the first start |
 | `index/` | `jess:jess` | `700` | the brain's search index, written by `brain` alone. In no backup: it is made again from `data/` when it is missing (tech §6.2) |
 | `vault/` | `jess:jess` | `700` | the vault's encrypted store and the heartbeat's addresses, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back`, `jess restore` or its monthly test brings backups back from the bucket (tech §6.1) |
 | `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |

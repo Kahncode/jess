@@ -22,7 +22,7 @@ What an agent's run is, whatever it does: the [chat](chat.md) has the loop that 
 
 ## What no run may do
 
-Each invariant of tech §1.17 that applies today, and those of the brain (D136), with the test that fails when its guard is removed. Those of the sandbox come with it (M11b).
+Each invariant of tech §1.17 that applies today, and those of the brain (D136), with the test that fails when its guard is removed. Of the sandbox, only [its way out](egress.md) is built (M11b).
 
 | No run may | Test |
 | --- | --- |
@@ -33,5 +33,6 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | write outside the parts marked for Jess, on a page that has any | `tests/test_ritual_pages.py` |
 | change "How to work with me" | `tests/test_run_invariants.py` |
 | write after its lease expired or it was stopped | `tests/test_run_fence.py` |
+| reach the open web with any of Jess's tools, or a host it wasn't given; or send a key outside the key's own hosts | `tests/test_secrets_egress.py`, `tests/test_egress_proxy.py` |
 | do again what you declined, without a later message of yours | `tests/test_effects.py` |
 | mark as said by you what you didn't write, or, after reading someone else's words, correct or forget a fact or change the core facts without your yes | `tests/test_brain_of_runs.py` |
