@@ -8,6 +8,7 @@ import type { RefusedBecause } from "@/shell/answers-send";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
 import { GROUPS, isEnded, type Shown } from "@/routes/inbox/data";
+import { titleOf } from "@/routes/inbox/mail-words";
 import { rowIcon, rowNote } from "@/routes/inbox/row-words";
 import { quiet, spokenWhen } from "@/routes/inbox/time-words";
 
@@ -59,7 +60,7 @@ function Row({ shown, on, onOpen }: { shown: Shown; on: boolean; onOpen: () => v
     <button type="button" className="inbox-row" aria-current={on} onClick={onOpen}>
       <Icon name={rowIcon(shown)} />
       <span className="text">
-        <span>{card.payload.title}</span>
+        <span>{titleOf(card)}</span>
         {gist && <span className="small muted">{gist}</span>}
       </span>
       {group === "today" && when && !quiet(card) ? (

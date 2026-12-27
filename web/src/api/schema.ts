@@ -6351,6 +6351,8 @@ export interface components {
             subject: string;
             /** Text */
             text: string;
+            /** Yours */
+            yours: boolean;
         };
         /** EmailSource */
         EmailSource: {

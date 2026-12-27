@@ -1,6 +1,6 @@
 # Sorting new mail
 
-Which emails need you, and what each calls for (features §14; tech §5.1, §1.3; D120, D134, D144, D148; migrations 0064 and 0070; `jess/commands/mail_sorting/`), in the API. It has no screens yet. An email that calls for a reply can have [one written](mail-replies.md#whether-jess-writes), and a meeting the emails settled [its event](#agreed-meetings). What you wait for is [followed](mail-follow-ups.md). How the emails are found: [Mail](mail.md).
+Which emails need you, and what each calls for (features §14; tech §5.1, §1.3; D120, D134, D144, D148; migrations 0064 and 0070; `jess/commands/mail_sorting/`), in the API, [the Inbox and Automations](frontend.md). An email that calls for a reply can have [one written](mail-replies.md#whether-jess-writes), and a meeting the emails settled [its event](#agreed-meetings). What you wait for is [followed](mail-follow-ups.md). How the emails are found: [Mail](mail.md).
 
 ## The routine
 
@@ -28,7 +28,7 @@ A correction keeps the sender and the subject. It goes with the account when you
 
 ## The daily card
 
-`daily.py`, kind `mail.day`: after 17:00 where you are, once nothing waits to be sorted, one card shows the emails of the last 24 hours in two groups, those for you and the rest. Each is corrected on its own; the answers are "That's right" and "Stop asking". A day without mail has no card, nor has one whose mail is still waiting to be sorted at 5:00 the next morning. A card you leave ends when the next is due.
+`daily.py`, kind `mail.day`: after 17:00 where you are, once nothing waits to be sorted, one card shows the emails of the last 24 hours in two groups, those for you and the rest. Each is corrected on its own; the answers are "All right" and "Stop asking". Beside them, your latest word on each of the last five senders you corrected. A day without mail has no card, nor has one whose mail is still waiting to be sorted at 5:00 the next morning. A card you leave ends when the next is due.
 
 It stops after "Stop asking", or once the last five cards had nothing corrected within their day, answered or not. That is read from the cards, so undoing "Stop asking" starts it again, and a correction made later in the list doesn't.
 
@@ -63,11 +63,11 @@ An email that seems to give Jess orders is `held_back`: no other model reads it,
 
 - **From someone you know**, that is you wrote to them or confirmed their address, its [warning](outside-words.md) comes at once, on a card of its own.
 - **From anyone else**, all those of a day share one card, `injection.strangers` (`jess/commands/injection/strangers.py`). One that comes once you answered it is held back until the next day's card: never two in a day, and none dropped without a word. Two accounts sorted at once take turns at it.
-- **Read anyway**, all of them from the card, or one alone (`mail.read_anyway`), an email is sorted at the next run, still marked as someone else's words.
+- **Read anyway**, one alone (`mail.read_anyway`), or all of them by the card's answer `read`, which the Inbox doesn't draw, an email is sorted at the next run, still marked as someone else's words.
 
 ## API
 
-- `GET /api/mail/sorted`: what came of each email, the newest first, with `before` and `limit`: whether it needs you as it stands, what you corrected, what it calls for, and the review of its thread's tasks (`capture_id`).
+- `GET /api/mail/sorted`: what came of each email, the newest first, with `before` and `limit`: whether it needs you as it stands, what you corrected, what it calls for, and the review of its thread's tasks (`capture_id`), and whether a reply is ready or sent.
 - `PUT /api/mail/sorted/{email_id}/correction`: `matters`, true or false.
 - `POST /api/mail/sorted/{email_id}/read-anyway`.
 

@@ -25,6 +25,8 @@ class EmailShown(BaseModel):
     sender_name: str
     subject: str
     at: datetime
+    # You sent it
+    yours: bool
     # Without what it quotes of yours
     text: str
     # There is more of it, in the mailbox
@@ -57,4 +59,4 @@ async def show_email(session: AsyncSession, client: SecretsClient, email_id: UUI
     text = "\n".join(each.text for each in email.text if each.yours is email.headers.sent).strip()
     of_email = {name: getattr(row, name) for name in ("sender", "sender_name", "subject", "at")}
     link = mail_page(Provider.GOOGLE, row.thread_id, address)
-    return EmailShown(**of_email, text=text[:_LENGTH], cut=len(text) > _LENGTH, link=link)
+    return EmailShown(**of_email, yours=email.headers.sent, text=text[:_LENGTH], cut=len(text) > _LENGTH, link=link)

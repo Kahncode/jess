@@ -28,6 +28,7 @@ const move = (id: string, warning: string | null = null) =>
       kind: "effects.approve",
       beside: {
         kind: "effect",
+        action: "tests.move",
         asked: {
           chat_id: "c1",
           title: "The review",

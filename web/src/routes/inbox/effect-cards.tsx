@@ -4,6 +4,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import type { Schemas } from "@/api/client";
 import type { ButtonAnswer } from "@/components/decision";
 import { FailureCard } from "@/components/failure";
 import { Icon } from "@/components/icon";
@@ -14,8 +15,9 @@ import type { Formatter } from "@/lib/format";
 import { type Answering, useCardKeys } from "@/routes/inbox/answering";
 import { Facts, Part } from "@/routes/inbox/beside";
 import type { Card } from "@/routes/inbox/data";
+import { hasOwnAside } from "@/routes/inbox/mail-data";
 import { foundIn } from "@/routes/inbox/effect-words";
-import { type BesidePart, recipientParts } from "@/routes/inbox/recipient-words";
+import { recipientParts } from "@/routes/inbox/recipient-words";
 import { besideOf, type BesideOf, spokenWhen, timeOrWhen } from "@/routes/inbox/time-words";
 import { ALONE } from "@/routes/settings/alone-data";
 import { useFormat } from "@/shell/format";
@@ -108,35 +110,42 @@ const AloneLink = () => (
   </Link>
 );
 
+/** What you wrote that a card comes from, and its chat. */
+export function Asked({ asked }: { asked: Schemas["AskedIn"] }) {
+  const format = useFormat();
+  return (
+    <Part title="What you asked">
+      <Outside source={`You, in "${asked.title}", ${spokenWhen(format, asked.at)}`}>
+        <p className="note-text">{asked.text}</p>
+      </Outside>
+      <p className="small">
+        <Link className="link" to="/chats" search={{ open: asked.chat_id }}>
+          Open the chat
+        </Link>
+      </p>
+    </Part>
+  );
+}
+
 interface ApprovingProps {
   asked: BesideOf<"effect">["asked"];
-  recipient: BesidePart[];
+  recipient: BesideOf<"effect">["recipient"];
   ticks: boolean;
 }
 
 /** Beside an approval: what you wrote that it comes from, what was checked of its address, and what the tick means. */
-function Approving({ asked, recipient, ticks }: ApprovingProps) {
+export function Approving({ asked, recipient, ticks }: ApprovingProps) {
   const format = useFormat();
   return (
     <>
-      {asked && (
-        <Part title="What you asked">
-          <Outside source={`You, in "${asked.title}", ${spokenWhen(format, asked.at)}`}>
-            <p className="note-text">{asked.text}</p>
-          </Outside>
-          <p className="small">
-            <Link className="link" to="/chats" search={{ open: asked.chat_id }}>
-              Open the chat
-            </Link>
-          </p>
-        </Part>
-      )}
-      {recipient.map(({ title, text, rows }) => (
-        <Part key={title} title={title}>
-          {text && <p>{text}</p>}
-          {rows && <Facts rows={rows} />}
-        </Part>
-      ))}
+      {asked && <Asked asked={asked} />}
+      {recipient &&
+        recipientParts(format, recipient).map(({ title, text, rows }) => (
+          <Part key={title} title={title}>
+            {text && <p>{text}</p>}
+            {rows && <Facts rows={rows} />}
+          </Part>
+        ))}
       {ticks && (
         <Part title="If you tick the box">
           <Rows
@@ -212,10 +221,12 @@ export function EffectAside({ card }: { card: Card }) {
     Boolean(payload.tick && !payload.warning && !payload.large_warning);
   const recipient = effect?.recipient ? recipientParts(format, effect.recipient) : [];
   const approving = effect && (effect.asked ?? (recipient.length > 0 || ticks));
+  // An email's are beside the email itself (mail-aside.tsx)
+  if (hasOwnAside(card)) return null;
   if (!injection && !uncertain && !approving) return null;
   return (
     <aside className="inbox-aside">
-      {effect && <Approving asked={effect.asked} recipient={recipient} ticks={ticks} />}
+      {effect && <Approving asked={effect.asked} recipient={effect.recipient} ticks={ticks} />}
       {injection && <Warned {...injection} />}
       {uncertain && <ToCheck {...uncertain} />}
     </aside>
