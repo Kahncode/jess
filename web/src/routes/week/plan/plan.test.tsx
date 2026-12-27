@@ -273,3 +273,11 @@ it("follows an exception until it is planned, and says when its time was taken",
   fireEvent.click(screen.getByRole("button", { name: "Undo: Quote" }));
   expect(await allow()).toBeEnabled();
 });
+
+it("says who can't be reached together, as their task's page does", async () => {
+  const hours = { weekly: [], dates: [] };
+  const people = ["Marta", "Tom"].map((name) => ({ id: name, name, time_zone: "UTC", hours }));
+  const unmet = { one: ["person" as const], other: "person" as const, people };
+  show(planView({ did_not_fit: [leftOut("Call them", { why: "not_allowed", unmet })] }));
+  await screen.findByText("Marta and Tom have no time in common, so I haven't planned it.");
+});

@@ -4607,6 +4607,11 @@ export interface components {
         AddressView: {
             /** Address */
             address: string;
+            /**
+             * By Mail
+             * @default false
+             */
+            by_mail: boolean;
             channel: components["schemas"]["Channel"];
             /** Claimed By */
             claimed_by: string | null;

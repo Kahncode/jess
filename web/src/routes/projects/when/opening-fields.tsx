@@ -15,17 +15,17 @@ import type { Detail } from "../data";
 import { placeText } from "../places";
 import type { CanHappen } from "./data";
 import { type Draft, reachedOf } from "./draft";
-import { type OpenTimes, openText, openTimesOf, yourTimes } from "./opening";
+import { type OpenTimes, openText, openTimesOf, USUAL, yourTimes } from "./opening";
 
 type SetDraft = (changes: Partial<Draft>) => void;
 
-const USUAL: OpenTimes = { days: [0, 1, 2, 3, 4], times: { from: "09:00", to: "17:00" } };
-
-function OneOpen(props: {
+/** The same two times on some days. */
+export function OneOpen(props: {
   open: OpenTimes;
   name: string;
   onChange: (next: OpenTimes) => void;
-  onRemove: () => void;
+  /** Left out when it can't be the one to go. */
+  onRemove?: (() => void) | undefined;
 }) {
   const { open, name, onChange, onRemove } = props;
   return (
@@ -44,9 +44,11 @@ function OneOpen(props: {
             onChange({ ...open, times });
           }}
         />
-        <Button action="delete" onClick={onRemove}>
-          Remove
-        </Button>
+        {onRemove && (
+          <Button action="delete" onClick={onRemove}>
+            Remove
+          </Button>
+        )}
       </div>
     </div>
   );

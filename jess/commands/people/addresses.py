@@ -137,7 +137,7 @@ async def _confirm(session: AsyncSession, view: AddressView) -> AddressView:
     """Your word, also over what an email you sent said."""
     known = update(ContactAddress).where(ContactAddress.id == view.id).values(claimed_by=None, by_mail=False)
     await session.execute(known)
-    return view.model_copy(update={"claimed_by": None})
+    return view.model_copy(update={"claimed_by": None, "by_mail": False})
 
 
 async def _get(session: AsyncSession, address_id: UUID) -> tuple[AddressView, str]:

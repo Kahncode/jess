@@ -42,8 +42,10 @@ class AddressView(BaseModel):
     id: UUID
     channel: Channel
     address: str
-    # Who or what says so. Null: you confirmed it, so it is known
+    # Who or what says so. Null: it is known, as you confirmed it or wrote to it
     claimed_by: str | None
+    # Known only because you wrote to it: you never confirmed it
+    by_mail: bool = False
 
 
 class PersonHours(BaseModel):
