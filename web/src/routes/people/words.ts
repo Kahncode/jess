@@ -2,6 +2,7 @@
 
 import type { Schemas } from "@/api/client";
 import { type Formatter, minutesAhead } from "@/lib/format";
+import { saidOn } from "@/routes/brain/words";
 import { openText, openTimesOf } from "@/routes/projects/when/opening";
 import { capital } from "@/routes/rules/words";
 import type { Address } from "./data";
@@ -34,13 +35,15 @@ const CHANNELS: Partial<Record<Address["channel"], string>> = {
   linkedin: "LinkedIn",
 };
 
-/** Where an address is, and how it is known: "You confirmed it", "An email from Marta says so". */
-export function addressNote({ channel, claimed_by: source, by_mail: byMail }: Address): string {
-  const how = source
+/** Where an address is, and how it is known: "You confirmed it, 20/10/26", "An email from Marta says so, 10/12/26". */
+export function addressNote(format: Formatter, address: Address): string {
+  const { channel, claimed_by: source, by_mail: byMail, said_on: on } = address;
+  const said = source
     ? `${capital(source)} says so`
     : byMail
       ? "You wrote to it"
       : "You confirmed it";
+  const how = saidOn(format, said, on);
   const where = CHANNELS[channel];
   return where ? `${where}. ${how}` : how;
 }

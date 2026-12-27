@@ -15,6 +15,7 @@ from sqlalchemy import ColumnElement, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.known import one_line
+from jess.commands.brain.recorded import today
 from jess.commands.layer import Actor, Command, Done, NotFoundError, execute
 from jess.commands.people.history import note_kept
 from jess.commands.people.views import AddressView, Channel, Source, example_person, get_company, get_person
@@ -84,7 +85,7 @@ async def _there(session: AsyncSession, whose: Whose, new: NewAddress) -> Addres
 
 
 async def _insert(session: AsyncSession, whose: Whose, new: NewAddress, claimed_by: str | None) -> AddressView:
-    view = AddressView(id=uuid.uuid7(), **new.model_dump(), claimed_by=claimed_by)
+    view = AddressView(id=uuid.uuid7(), **new.model_dump(), claimed_by=claimed_by, said_on=await today(session))
     of = {"person_id": whose.person_id, "organisation_id": whose.company_id}
     await session.execute(insert(ContactAddress).values(user_id=await require_user(session), **of, **view.model_dump()))
     if new.channel is Channel.EMAIL:
@@ -135,9 +136,9 @@ class ClaimAddress(Command[AddressView], Whose):
 
 async def _confirm(session: AsyncSession, view: AddressView) -> AddressView:
     """Your word, also over what an email you sent said."""
-    known = update(ContactAddress).where(ContactAddress.id == view.id).values(claimed_by=None, by_mail=False)
-    await session.execute(known)
-    return view.model_copy(update={"claimed_by": None, "by_mail": False})
+    known = {"claimed_by": None, "by_mail": False, "said_on": await today(session)}
+    await session.execute(update(ContactAddress).where(ContactAddress.id == view.id).values(**known))
+    return view.model_copy(update=known)
 
 
 async def _get(session: AsyncSession, address_id: UUID) -> tuple[AddressView, str]:

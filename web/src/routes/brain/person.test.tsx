@@ -36,7 +36,11 @@ async function open(more: Partial<Schemas["PersonView"]>) {
       Response.json({ shortcuts: {}, region_override: "GB", home_time_zone: "Europe/Paris" }),
     "GET /api/people": () => Response.json([person("other", { name: "Marta" }), held.marta]),
     "PUT /api/people/marta/hours": (_, { body }) =>
-      written({ hours: body as Schemas["PersonHours"] }, "hours", body),
+      written(
+        { hours: body as Schemas["PersonHours"], hours_said_on: "2026-12-27" },
+        "hours",
+        body,
+      ),
     "DELETE /api/people/marta/hours": (_, { body }) => written({ hours: null }, "any", body),
     "POST /api/addresses/a2/confirm": (_, { body }) =>
       written(
@@ -66,9 +70,10 @@ it("changes a person's hours, with others on some days, and keeps their own date
   const known = hoursOf("Europe/Lisbon", "09:00", "12:00");
   const { sent, hours } = await open({
     hours: { ...known, hours: { ...known.hours, dates: DATES } },
+    hours_said_on: "2026-11-03",
   });
   expect(hours.getByText("Mon to Fri, 09:00 to 12:00")).toBeInTheDocument();
-  expect(hours.getByText("Lisbon time. You said so")).toBeInTheDocument();
+  expect(hours.getByText("Lisbon time. You said so, 03/11/26")).toBeInTheDocument();
 
   fireEvent.click(hours.getByRole("button", { name: `Change when Marta can be reached` }));
   const form = within(hours.getByRole("form", { name: REACHED }));
@@ -90,7 +95,7 @@ it("changes a person's hours, with others on some days, and keeps their own date
 
   await hours.findByText("Mon to Thu, 09:00 to 12:00; Fri, 14:00 to 17:00");
   // Their clock is yours now, so the zone isn't named
-  expect(hours.getByText("You said so")).toBeInTheDocument();
+  expect(hours.getByText("You said so, 27/12/26")).toBeInTheDocument();
   expect(hours.getByRole("button", { name: /^Change when/ })).toHaveFocus();
   const weekly = [
     ...[0, 1, 2, 3].map((day) => ({ day, starts: "09:00", ends: "12:00" })),
@@ -98,7 +103,7 @@ it("changes a person's hours, with others on some days, and keeps their own date
   ];
   expect(sent).toEqual([["hours", { time_zone: "Europe/Paris", hours: { weekly, dates: DATES } }]]);
   await undo(["opening_hours"]);
-  await hours.findByText("Lisbon time. You said so");
+  await hours.findByText("Lisbon time. You said so, 03/11/26");
 });
 
 it("takes the hours away with Any time", async () => {
@@ -115,22 +120,23 @@ it("says how each address is known, and only a claimed one can be confirmed", as
   const email = { channel: "email", claimed_by: null } as const;
   await open({
     addresses: [
-      { ...email, id: "a1", address: "marta@contoso.example", by_mail: true },
-      { ...email, id: "a3", address: "marta@home.example", by_mail: false },
+      { ...email, id: "a1", address: "marta@contoso.example", by_mail: true, said_on: null },
+      { ...email, id: "a3", address: "marta@home.example", by_mail: false, said_on: "2026-10-20" },
       {
         id: "a2",
         channel: "phone",
         address: "+351 555 0142",
         claimed_by: "an email from Marta",
         by_mail: false,
+        said_on: "2026-12-10",
       },
     ],
   });
   const addresses = within(screen.getByRole("region", { name: "Addresses" }));
   const line = (text: string) => addresses.getByText(text).closest(".line");
   expect(line("marta@contoso.example")).toHaveTextContent("You wrote to it");
-  expect(line("marta@home.example")).toHaveTextContent("You confirmed it");
-  expect(line("+351 555 0142")).toHaveTextContent("An email from Marta says so");
+  expect(line("marta@home.example")).toHaveTextContent("You confirmed it, 20/10/26");
+  expect(line("+351 555 0142")).toHaveTextContent("An email from Marta says so, 10/12/26");
   expect(addresses.getAllByRole("button", { name: /^(Confirm|Delete)/ })).toHaveLength(2);
 
   fireEvent.click(addresses.getByRole("button", { name: "Confirm: +351 555 0142" }));

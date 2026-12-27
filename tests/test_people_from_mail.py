@@ -157,7 +157,8 @@ async def test_an_address_one_letter_from_a_known_one_waits_for_you(
     assert (address["claimed_by"] is None, fake["last_contact"]) == (False, None)
     known = both[MARTA]["addresses"][0]
     # Yours to confirm all the same: the app never says you did
-    assert (known["claimed_by"], known["by_mail"]) == (None, True)
+    assert (known["claimed_by"], known["by_mail"], known["said_on"]) == (None, True, None)
+    assert address["said_on"] is not None
     async with desk.session() as session:
         assert not await is_known(session, Whose(person_id=UUID(fake["id"])), Channel.EMAIL, FAKE)
 

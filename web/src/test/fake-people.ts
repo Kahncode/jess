@@ -22,6 +22,7 @@ export const person = (
   company: null,
   addresses: [],
   hours: null,
+  hours_said_on: null,
   claimed_hours: null,
   last_contact: null,
   keep_in_touch: null,

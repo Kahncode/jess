@@ -1,6 +1,6 @@
 # People and companies
 
-Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062 and 0067). Part of the [backend](backend.md); in the API, on [a person's page in the Brain and on a task](frontend.md). `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
+Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062, 0067 and 0078). Part of the [backend](backend.md); in the API, on [a person's page in the Brain and on a task](frontend.md). `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
 
 ## One for each page
 
@@ -46,6 +46,7 @@ Everyone you wrote to is added, from the headers of what you sent: no model is c
 An address (`contact_addresses`: `email`, `phone`, `slack`, `whatsapp` or `linkedin`) and a person's hours say who claims them (`claimed_by`), or nothing once they are your word, or [an address you wrote to](#those-you-wrote-to), which the API marks `by_mail` until you confirm it.
 
 - **Only you make one known:** but for an address you wrote to, the commands that do are `only_yours`, so the command layer refuses them to Jess (`only_yours`), whatever run asks. What is read from outside goes through `people.claim_address` and `people.claim_hours`, which no route or run uses yet.
+- **The day** (`said_on`, `hours_said_on` for a person's hours): when you gave or confirmed it, else when it was claimed; for a claim an email you sent makes, the day of that email. An address known only by mail has none, nor has anything from before migration 0078.
 - **A claim counts for nothing:** the [check of a recipient](effects.md#is-it-really-them) treats its address as one you don't know, no recipient is [matched](effects.md#pages-of-the-brain) by one, and claimed hours are left out of planning. A run is told only that there are hours to confirm.
 - **Confirming** hours takes the id of the claim you saw: a newer one has another id (`404 claim_not_found`). An address already known stays so when it is claimed again.
 

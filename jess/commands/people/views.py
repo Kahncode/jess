@@ -46,6 +46,8 @@ class AddressView(BaseModel):
     claimed_by: str | None
     # Known only because you wrote to it: you never confirmed it
     by_mail: bool = False
+    # The day you confirmed it, or its source claimed it. Null: known only by mail, or nobody noted it
+    said_on: date | None = None
 
 
 class PersonHours(BaseModel):
@@ -81,6 +83,8 @@ class PersonView(BaseModel):
     addresses: list[AddressView]
     # Null: nobody said, so they limit nothing
     hours: PersonHours | None
+    # The day you gave or confirmed them
+    hours_said_on: date | None
     claimed_hours: ClaimedHours | None
     # The latest email or meeting with an address you know is theirs. Null: none that Jess knows of
     last_contact: datetime | None
@@ -179,7 +183,7 @@ async def list_people(session: AsyncSession, person_ids: Collection[UUID] | None
     ids = [row[0] for row in rows]
     addresses = await _addresses(session, ContactAddress.person_id, ids)
     contacts, rhythms = await last_contacts(session, person_ids), await read_rhythms(session, person_ids)
-    known, claimed = await _hours(session)
+    known, said_on, claimed = await _hours(session)
     return [
         PersonView(
             id=person_id,
@@ -188,6 +192,7 @@ async def list_people(session: AsyncSession, person_ids: Collection[UUID] | None
             company=None if company_id is None else NamedCompany(id=company_id, name=company),
             addresses=addresses.get(person_id, []),
             hours=known.get(person_id),
+            hours_said_on=said_on.get(person_id),
             claimed_hours=claimed.get(person_id),
             last_contact=contacts.get(person_id),
             keep_in_touch=rhythms.get(person_id),
@@ -196,18 +201,22 @@ async def list_people(session: AsyncSession, person_ids: Collection[UUID] | None
     ]
 
 
-async def _hours(session: AsyncSession) -> tuple[dict[UUID, PersonHours], dict[UUID, ClaimedHours]]:
+async def _hours(
+    session: AsyncSession,
+) -> tuple[dict[UUID, PersonHours], dict[UUID, date | None], dict[UUID, ClaimedHours]]:
+    """Those that count, the day you said so, and those someone claims."""
     hours = await read_hours(session, "opening_hours_id")
     row = OpeningHours
-    query = select(row.id, row.person_id, row.time_zone, row.claimed_by).where(row.person_id.is_not(None))
-    known, claimed = {}, {}
-    for opening_id, person_id, zone, claimed_by in await session.execute(query):
+    query = select(row.id, row.person_id, row.time_zone, row.claimed_by, row.said_on).where(row.person_id.is_not(None))
+    known, said_on, claimed = {}, {}, {}
+    for opening_id, person_id, zone, claimed_by, on in await session.execute(query):
         if claimed_by is None:
             known[person_id] = PersonHours(time_zone=zone, hours=hours[opening_id])
+            said_on[person_id] = on
         else:
             said = {"time_zone": zone, "hours": hours[opening_id], "claimed_by": claimed_by}
             claimed[person_id] = ClaimedHours(id=opening_id, **said)
-    return known, claimed
+    return known, said_on, claimed
 
 
 async def read_person(session: AsyncSession, person_id: UUID) -> PersonView:

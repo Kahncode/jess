@@ -10,6 +10,7 @@ import { addressNote, hoursText, zoneText } from "@/routes/people/words";
 import { usePeopleWrites, useSending } from "@/routes/people/writes";
 import { useFormat } from "@/shell/format";
 import { HoursForm } from "./hours-form";
+import { saidOn } from "./words";
 
 function Hours({ person, yours }: { person: Person; yours: string }) {
   const format = useFormat();
@@ -40,7 +41,10 @@ function Hours({ person, yours }: { person: Person; yours: string }) {
         <Lines>
           <Line
             main={hours ? hoursText(format, hours) : "Any time"}
-            note={hours && [zone, "You said so"].filter(Boolean).join(". ")}
+            note={
+              hours &&
+              [zone, saidOn(format, "You said so", person.hours_said_on)].filter(Boolean).join(". ")
+            }
             end={
               <Button
                 action="edit"
@@ -62,6 +66,7 @@ function Hours({ person, yours }: { person: Person; yours: string }) {
 }
 
 function Addresses({ person }: { person: Person }) {
+  const format = useFormat();
   const writes = usePeopleWrites();
   const { busy, refused, send } = useSending();
   if (!person.addresses.length) return null;
@@ -77,7 +82,7 @@ function Addresses({ person }: { person: Person }) {
             main={
               <span className={each.claimed_by ? "sure claimed" : undefined}>{each.address}</span>
             }
-            note={addressNote(each)}
+            note={addressNote(format, each)}
             end={
               each.claimed_by && (
                 <>
