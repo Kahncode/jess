@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from jess.sandbox import tried
-from jess.sandbox.client import Ended, Limits, Program, RunRefusedError, Sandbox, SandboxUnavailableError
+from jess.sandbox.client import Ended, Limits, OnMessage, Program, RunRefusedError, Sandbox, SandboxUnavailableError
 from jess.settings import SandboxSettings
 from shared.sandbox_frames import Reason
 
@@ -70,13 +70,20 @@ class _Probe:
             "is held to its processes": lambda: self._nothing("processes", _LIMITS.processes),
             "is held to its files": lambda: self._nothing("files", _LIMITS.files_mb),
             "is held to its time": lambda: self._over("import time; time.sleep(60)", _SOON, Reason.TIME),
-            "is held to its memory": lambda: self._over(_HOARD, _LIMITS, Reason.MEMORY),
+            "is held to its memory": self._memory,
             "is held to its output": lambda: self._over("while True: print('x' * 999)", _LIMITS, Reason.OUTPUT),
         }
 
-    async def _python(self, code: str, *arguments: str, limits: Limits = _LIMITS, **run: Any) -> Ended:  # noqa: ANN401
+    async def _python(
+        self,
+        code: str,
+        *arguments: str,
+        limits: Limits = _LIMITS,
+        for_chat: bool = False,
+        on_message: OnMessage | None = None,
+    ) -> Ended:
         program = Program(("python3", "-I", "-c", code, *arguments), limits=limits)
-        return await self._sandbox.run(program, for_chat=False, **run)
+        return await self._sandbox.run(program, for_chat=for_chat, on_message=on_message)
 
     async def _nothing(self, way: str, *given: Any) -> bool:  # noqa: ANN401
         ended = await self._python(_TRIED, way, json.dumps(given))
@@ -85,6 +92,9 @@ class _Probe:
 
     async def _over(self, code: str, limits: Limits, reason: Reason) -> bool:
         return (await self._python(code, limits=limits)).reason is reason
+
+    async def _memory(self) -> bool:
+        return await self._over(_HOARD, _LIMITS, Reason.MEMORY) and await self._nothing("uncounted")
 
     async def _apart(self) -> bool:
         marker = f"neighbour-{secrets.token_hex(8)}"
@@ -95,7 +105,8 @@ class _Probe:
             alone.append(await self._nothing("seen", marker[::-1]))
             return b"done"
 
-        ended = await self._python(_NEIGHBOUR, marker, on_message=look)
+        # As a chat's: background work may have one place alone, which `look` takes while this one waits
+        ended = await self._python(_NEIGHBOUR, marker, for_chat=True, on_message=look)
         return alone == [True] and marker in ended.files
 
 

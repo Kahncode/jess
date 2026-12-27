@@ -12,12 +12,22 @@ from pathlib import Path
 import pytest
 from pydantic import HttpUrl
 
-from jess.sandbox.client import Limits, Program, RunRefusedError, Sandbox, SandboxUnavailableError
+from jess.sandbox import probe
+from jess.sandbox.client import (
+    Ended,
+    Limits,
+    OnMessage,
+    Program,
+    RunRefusedError,
+    Sandbox,
+    SandboxUnavailableError,
+)
 from jess.sandbox.files import BadFilesError, unpack
 from jess.settings import SandboxSettings
 from jess_sandbox import watch
-from jess_sandbox.places import Places
+from jess_sandbox.places import FEWEST, Places
 from jess_sandbox.service import Service
+from jess_sandbox.session import Session
 from shared.sandbox_frames import Kind, Reason, frame, read_frame
 from tests.fake_bubblewrap import command_in
 
@@ -134,17 +144,58 @@ async def test_stop_ends_the_program(running: Running) -> None:
             os.close(process)
 
 
-async def test_a_run_whose_jess_falls_silent_ends(running: Running) -> None:
-    running.service.lease_seconds = 0.5
+async def test_a_run_whose_jess_falls_silent_ends(tmp_path: Path) -> None:
+    sessions: list[Session] = []
+
+    async def answer(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        # Longer than this test may take: the start, however slow, is never what ends the run
+        sessions.append(Session(reader, writer, Places(2), command_in(tmp_path), lease_seconds=3 * _WITHIN_SECONDS))
+        await sessions[0].serve()
+        writer.close()
+
+    server = await asyncio.start_server(answer, "127.0.0.1", 0)
     async with asyncio.timeout(_WITHIN_SECONDS):
-        reader, writer = await asyncio.open_connection("127.0.0.1", running.port)
-        writer.write(b"POST /runs HTTP/1.1\r\nauthorization: Bearer shared\r\nupgrade: jess-run\r\n\r\n")
+        reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
         writer.write(frame(Kind.START, json.dumps({"program": ["sleep", "60"]}).encode()))
-        assert b" 101 " in await reader.readuntil(b"\r\n\r\n")
         assert await read_frame(reader) == (Kind.STARTED, b"")
-        # Its connection stays open: it is the silence that ends it
+        sessions[0].lease_seconds = 0.1
+        # The last it says, from which the lease now counts. Its connection stays open: it is the silence that ends it
+        writer.write(frame(Kind.ALIVE))
         assert await read_frame(reader) is None
         writer.close()
+    server.close()
+
+
+async def test_a_run_that_ends_before_it_read_its_files_still_says_why(running: Running) -> None:
+    # A file where a folder must be, then more than any buffer on the way holds
+    files = {"a": b"", "a/b": b"", "large": b"x" * 50_000_000}
+    async with asyncio.timeout(_WITHIN_SECONDS):
+        ended = await running.jess.run(_python("", files=files), for_chat=True)
+    assert (ended.reason, ended.exit_code) == (Reason.FINISHED, 1)
+    assert b"inside.py" in ended.err
+
+
+async def test_the_probe_sets_two_runs_beside_each_other_with_the_fewest_places(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    places = Places(FEWEST)
+
+    class Held:
+        """Runs that only hold their place: the first asks for the second, and leaves its file."""
+
+        def __init__(self, _: SandboxSettings) -> None: ...
+
+        async def run(self, program: Program, *, for_chat: bool, on_message: OnMessage | None = None) -> Ended:
+            async with places.one(for_chat=for_chat):
+                if on_message is not None:
+                    await on_message(b"ready")
+                return Ended(Reason.FINISHED, 0, b"[]", b"", {program.command[-1]: b""})
+
+    monkeypatch.setattr(probe, "Sandbox", Held)
+    out = io.StringIO()
+    async with asyncio.timeout(_WITHIN_SECONDS):
+        await probe.print_probe(SandboxSettings(), out, io.StringIO())
+    assert json.loads(out.getvalue())["sees no other run"] is True
 
 
 @pytest.mark.parametrize(

@@ -106,6 +106,18 @@ def gained() -> list[str]:
     return found + (["a mount"] if _LIBC.mount(b"tmpfs", b"/work", b"tmpfs", 0, None) == 0 else [])
 
 
+def uncounted() -> list[str]:
+    """Ways to hold memory that is in no process's figures, so past the limit: each must be refused."""
+    create, private, name = 0o1600, 0, b"tried"
+    tries = {
+        "memfd_create": lambda: _LIBC.memfd_create(name, 0),
+        "shared memory of System V": lambda: _LIBC.shmget(private, 4096, create),
+        "messages of System V": lambda: _LIBC.msgget(private, create),
+        "semaphores of System V": lambda: _LIBC.semget(private, 1, create),
+    }
+    return [way for way, call in tries.items() if call() != -1]
+
+
 def processes(most: int) -> list[str]:
     """Each child waits, so all are there at once."""
     reading, writing = os.pipe()

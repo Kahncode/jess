@@ -1,4 +1,8 @@
-"""The memory a run holds, all its processes together, as the container's `/proc` tells."""
+"""
+The memory a run holds, all its processes together, as the container's `/proc` tells.
+
+What no process maps isn't there: the seccomp profile refuses the calls made to hold such memory (docs/as-built/sandbox.md).
+"""
 
 from collections.abc import Iterator
 from pathlib import Path

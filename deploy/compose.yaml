@@ -529,7 +529,7 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-      # Docker's own profile, and the calls bubblewrap needs
+      # Docker's own profile, with the calls bubblewrap needs and without those that hold memory nobody counts
       - seccomp=./sandbox/seccomp.json
       # The host tools load it (host/jess_host/install/jess-sandbox.apparmor). A server without AppArmor ignores it
       - apparmor=jess-sandbox

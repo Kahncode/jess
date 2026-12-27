@@ -38,6 +38,8 @@ ended.reason, ended.exit_code, ended.out, ended.err, ended.files
 
 The container's own limits (2 GB, 2 processors, 1,024 processes) hold all runs together. When its memory is full, the kernel ends a run, never the service.
 
+The service counts the memory that processes map, all that `/proc` tells of another's. The calls made to hold memory without mapping it are refused to every run: `memfd_create`, `memfd_secret`, and System V's shared memory, messages and semaphores. A program that needs a file in memory has `/dev/shm`. Two things still count toward the container's 2 GB alone: what waits in sockets and pipes, and shared memory with no file that a program has written and then let go of. A run that sets out to can fill the container with them, and the kernel may then end another run in its place.
+
 ## Places
 
 `JESS_SANDBOX_RUNS` in `config/.env`, 4 by default and 2 at least, is how many run at once. Background work gets half, so a chat always finds a place unless chats took them all, and a chat that waits goes before background work that waits (`jess_sandbox/places.py`).
@@ -59,7 +61,7 @@ bubblewrap's command is in `jess_sandbox/confine.py`: what a run sees is what is
 
 The service looks at what the kernel says it has (`jess_sandbox/checks.py`), and doesn't start with a weaker setting, which it names in its log: its user, capabilities, `no-new-privileges`, the read-only root, seccomp, AppArmor where the server has it, the limits, the size of `/tmp`, what is mounted, and a run set apart for real. An installation or an update whose sandbox doesn't start isn't healthy.
 
-- **Seccomp:** Docker's default profile, from [moby/profiles](https://github.com/moby/profiles/blob/main/seccomp/default.json), and one entry at its end with the six calls bubblewrap needs: `clone`, `mount`, `pivot_root`, `sethostname`, `umount2`, `unshare`. A run can't use them: it has no capability, and may make no namespace.
+- **Seccomp:** Docker's default profile, from [moby/profiles](https://github.com/moby/profiles/blob/main/seccomp/default.json), and one entry at its end with the six calls bubblewrap needs: `clone`, `mount`, `pivot_root`, `sethostname`, `umount2`, `unshare`. A run can't use them: it has no capability, and may make no namespace. Six of Docker's are taken out, with which a run could hold [memory nobody counts](#running-a-program): `ipc`, `memfd_create`, `memfd_secret`, `msgget`, `semget`, `shmget`.
 - **AppArmor:** Docker's default profile, but for bubblewrap's mounts, each allowed only where bubblewrap makes it. A folder added to a run's command is added there, and so may be a mount of a new bubblewrap: with `audit mount,` in place of the mounts, the kernel's log lists what it makes.
 - **`systempaths=unconfined`:** Docker covers parts of `/proc`, and the kernel then refuses a run its own `/proc`. The AppArmor profile closes those parts instead.
 - **Each night at 05:00 UTC**, or as soon after as no run is going on, the service ends and Docker starts it again, clean.

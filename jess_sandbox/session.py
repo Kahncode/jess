@@ -36,6 +36,8 @@ class Session:
     command: Command = confine.command
     lease_seconds: float = LEASE_SECONDS
     _printed: int = field(default=0, init=False)
+    # Jess sent the empty frame that ends the run's files
+    _all_sent: bool = field(default=False, init=False)
 
     async def serve(self) -> None:
         try:
@@ -79,7 +81,19 @@ class Session:
                 reason, code = await self._outcome(run, asked, heard)
             finally:
                 await run.end()
+        if reason is not Reason.PROTOCOL:
+            await self._rest_of_files(heard)
         await self._say(Kind.ENDED, json.dumps({"reason": reason, "exit_code": code}).encode())
+
+    async def _rest_of_files(self, heard: asyncio.Queue[tuple[Kind, bytes]]) -> None:
+        """
+        Dropped, when the run ended before it had them all.
+
+        Closing a connection with something unread resets it: Jess, still sending, would never read why the run ended.
+        """
+        while not self._all_sent:
+            kind, content = await heard.get()
+            self._all_sent = kind is not Kind.FILES or not content
 
     async def _outcome(
         self, run: Confined, asked: Asked, heard: asyncio.Queue[tuple[Kind, bytes]]
@@ -119,12 +133,14 @@ class Session:
         assert files is not None  # noqa: S101 - a pipe
         while True:
             kind, content = await heard.get()
-            if kind is Kind.FILES and not files.is_closing():
-                # It ended before it read them all: its exit says why
-                with contextlib.suppress(ConnectionError):
-                    files.write(content)
-                    await files.drain()
-                if not content:
+            if kind is Kind.FILES and not self._all_sent:
+                self._all_sent = not content
+                # It may have ended before it read them all: the rest is dropped, and its exit says why
+                if not files.is_closing():
+                    with contextlib.suppress(ConnectionError):
+                        files.write(content)
+                        await files.drain()
+                if self._all_sent:
                     files.close()
             elif kind is Kind.MESSAGE and b"\n" not in content:
                 if run.to_run.transport.get_write_buffer_size() > _MOST_WAITING:

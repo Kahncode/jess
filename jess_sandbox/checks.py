@@ -76,7 +76,13 @@ def _seccomp(status: dict[str, str]) -> str | None:
         return "no seccomp profile is in force"
     libc = ctypes.CDLL(None, use_errno=True)
     libc.syscall(ctypes.c_long(_KEYCTL[platform.machine()]), ctypes.c_long(_NO_OPERATION), 0, 0, 0, 0)
-    return None if ctypes.get_errno() == errno.EPERM else "its seccomp profile lets through what Docker's refuses"
+    if ctypes.get_errno() != errno.EPERM:
+        return "its seccomp profile lets through what Docker's refuses"
+    try:
+        os.close(os.memfd_create("tried"))
+    except PermissionError:
+        return None
+    return "its seccomp profile lets a run hold memory that isn't counted"
 
 
 def _apparmor(root: Path) -> str | None:

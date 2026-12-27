@@ -36,7 +36,7 @@ WEAKENED: dict[str, tuple[str, dict[str, Any]]] = {
     "a root that can be written": ("read-only root", {"read_only": False}),
     "new privileges": ("no-new-privileges", _without(_SECURITY[0])),
     "no seccomp": ("seccomp", _without(_SECCOMP, "seccomp=unconfined")),
-    "Docker's own seccomp": ("namespaces", _without(_SECCOMP)),
+    "Docker's own seccomp": ("seccomp", _without(_SECCOMP)),
     "Docker's covered /proc": ("namespaces", _without("systempaths=unconfined")),
     "no limit on processes": ("limits", {"deploy": {"resources": {"limits": {"cpus": "2.0", "memory": "2G"}}}}),
     "no limit on memory": ("limits", {"deploy": {"resources": {"limits": {"cpus": "2.0", "pids": 1024}}}}),
