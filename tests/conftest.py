@@ -19,6 +19,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from alembic import command
+from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from psycopg import sql
 from pydantic import SecretStr
@@ -26,6 +27,7 @@ from pytest_postgresql import factories
 from sqlalchemy import URL, create_engine, insert, make_url, pool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.api import main
 from jess.api.guard import CSRF_HEADER, CSRF_VALUE
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE, create_session
@@ -65,6 +67,27 @@ def pytest_configure(config: pytest.Config) -> None:
 def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> Mapping[str, object]:  # noqa: ARG001
     """Async tests run on the loop Jess runs on, which psycopg needs on Windows."""
     return {"selector": new_event_loop}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def routes_worked_out_once() -> Iterator[None]:
+    """
+    Every app of a run shares its routes: they depend on the code alone, and a request brings its own app.
+
+    FastAPI works them all out again at each new app's first request, 0.3 seconds of CPU in most tests of the API.
+    """
+    first = FastAPI()
+    main.add_routes(first)
+    # Without the first app's own, such as /docs
+    own = len(FastAPI().router.routes)
+
+    def add_routes(app: FastAPI) -> None:
+        app.router.routes.extend(first.router.routes[own:])
+        app.exception_handlers.update(first.exception_handlers)
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(main, "add_routes", add_routes)
+        yield
 
 
 @pytest.fixture(scope="session")
@@ -118,9 +141,14 @@ def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterat
     """A new database owned by the owner account, a copy of the template, dropped at the end."""
     name = f"jess_test_{uuid.uuid4().hex}"
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
+        # Copying the files takes a third less CPU than logging each page, unless the server then syncs every one to disk
+        synced = admin.execute("SHOW fsync").fetchone() != ("off",)
         admin.execute(
-            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
-                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template or "template1")
+            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {} STRATEGY {}").format(
+                sql.Identifier(name),
+                sql.Identifier(OWNER),
+                sql.Identifier(template or "template1"),
+                sql.SQL("WAL_LOG" if synced else "FILE_COPY"),
             )
         )
         # PostgreSQL copies everything but the grants on the database itself, which the migrations change

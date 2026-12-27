@@ -786,6 +786,11 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* choosing one version whole, which loses either your changes or the update.
 *Became:* [features §17], [tech §4.6].
 
+**D174. A run given a key reaches only the hosts that key may go to.** (27/12/26) `secrets` refuses any other. A script that uses the keys of two services has a run for each.
+*Why:* a service can repeat the key in a redirect to another of the run's hosts, and iron-proxy doesn't find it in every form of an address: tried, `/?<key>` went out whole.
+*Rejected:* removing the key from requests to the run's other hosts, which code can get round by writing it another way.
+*Became:* [tech §1.4].
+
 ---
 
 ## Visual direction (06–13/12/26)

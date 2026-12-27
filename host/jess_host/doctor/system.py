@@ -12,6 +12,7 @@ from typing import Any
 
 from jess_host.doctor.facts import (
     ApiRoute,
+    Confined,
     Container,
     FactUnavailableError,
     Listener,
@@ -26,6 +27,8 @@ _LISTEN = "0A"
 # Enough for a day of a quiet instance, and quick to read
 _LOG_LINES = 5000
 _DOCKER_TIMEOUT_SECONDS = 30
+# The worker's own: refused to the process it starts, that proves something
+_SECRETS_IT_COULD_READ = ("/run/secrets/db_app_password", "/run/secrets/secrets_token")
 _BLOCK, _LONGEST_CREDENTIAL = 1024 * 1024, 4096
 _HTTP_TIMEOUT_SECONDS = 10
 
@@ -104,10 +107,21 @@ class SystemHost:
         return parse_routes(_docker("exec", container, "python", "-m", "jess", "routes"))
 
     def write_rules(self, container: str) -> dict[str, bool]:
-        return parse_write_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"))
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"))
+
+    def mail_rules(self, container: str) -> dict[str, bool]:
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "mail-rules"))
+
+    def egress_rules(self, container: str) -> dict[str, bool]:
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "egress-rules"))
 
     def send_probes(self, container: str) -> list[SendProbe]:
         return parse_send_probes(_docker("exec", container, "python", "-m", "jess", "send-probe"))
+
+    def confined(self, container: str) -> Confined:
+        command = ("exec", container, "python", "-m", "jess", "confined", *_SECRETS_IT_COULD_READ)
+        # It exits 1 when something got through, and says what
+        return parse_confined(_docker(*command, answers_on_failure=True))
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
         request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310 - our own URL
@@ -157,14 +171,14 @@ def parse_routes(text: str) -> list[ApiRoute]:
         raise FactUnavailableError(msg) from error
 
 
-def parse_write_rules(text: str) -> dict[str, bool]:
-    """What `python -m jess secrets write-rules` prints, as JSON on its last line. No rule at all is no answer."""
+def parse_rules(text: str) -> dict[str, bool]:
+    """What `python -m jess secrets write-rules`, `mail-rules` or `egress-rules` prints, as JSON on its last line. No rule at all is no answer."""
     try:
         rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}
     except IndexError, ValueError, AttributeError:
         rules = {}
     if not rules:
-        msg = "the broker didn't say which of its rules hold"
+        msg = "the secrets container didn't say which of its rules hold"
         raise FactUnavailableError(msg)
     return rules
 
@@ -176,6 +190,16 @@ def parse_send_probes(text: str) -> list[SendProbe]:
         return [SendProbe(str(each["account"]), each["chosen"] is True, str(each["can_send"])) for each in found]
     except (IndexError, ValueError, KeyError, TypeError) as error:
         msg = "the API didn't say whether a mailbox could send"
+        raise FactUnavailableError(msg) from error
+
+
+def parse_confined(text: str) -> Confined:
+    """What `python -m jess confined` prints, as JSON on its last line."""
+    try:
+        found = json.loads(text.strip().splitlines()[-1])
+        return Confined(tuple(map(str, found["through"])), tuple(map(str, found["environment"])))
+    except (IndexError, ValueError, KeyError, TypeError) as error:
+        msg = "the worker didn't say what the process that reads files could do"
         raise FactUnavailableError(msg) from error
 
 
@@ -246,8 +270,12 @@ def _socket_programs() -> dict[str, str]:
     return programs
 
 
-def _docker(*args: str, with_errors: bool = False) -> str:
-    """The command's output. `with_errors`: and its standard error, where `docker logs` puts a container's."""
+def _docker(*args: str, with_errors: bool = False, answers_on_failure: bool = False) -> str:
+    """
+    The command's output. `with_errors`: and its standard error, where `docker logs` puts a container's.
+
+    `answers_on_failure`: what it printed counts when it failed too, if it printed anything.
+    """
     try:
         completed = subprocess.run(  # noqa: S603 - fixed arguments, no shell
             ["docker", *args],  # noqa: S607 - docker is found on PATH, as the updater finds it
@@ -262,7 +290,7 @@ def _docker(*args: str, with_errors: bool = False) -> str:
     except subprocess.TimeoutExpired as error:
         msg = f"`docker {args[0]}` didn't answer within {_DOCKER_TIMEOUT_SECONDS} seconds"
         raise FactUnavailableError(msg) from error
-    if completed.returncode != 0:
+    if completed.returncode != 0 and not (answers_on_failure and completed.stdout.strip()):
         msg = f"`docker {args[0]}` failed: {completed.stderr.strip()}"
         raise FactUnavailableError(msg)
     return completed.stdout + (completed.stderr if with_errors else "")

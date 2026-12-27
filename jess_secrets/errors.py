@@ -57,6 +57,14 @@ class EffectNotAllowedError(VaultError):
     """An effect with neither an approval's grant, unused and for exactly this, nor a rule that covers it."""
 
 
+class EgressNotAllowedError(VaultError):
+    """A run may not have this way out of the sandbox, or not with this key: it is given none."""
+
+
+class EgressUnavailableError(VaultError):
+    """The key that signs the runs' tokens isn't there: no run gets a way out."""
+
+
 class NoAnswerError(VaultError):
     """The service didn't answer, or not in a form `secrets` takes."""
 

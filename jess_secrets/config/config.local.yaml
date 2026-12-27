@@ -16,3 +16,10 @@ service:
 # As in jess/config/config.local.yaml: the passkey that confirms going back is bound to it
 web:
   address: "http://localhost:5173"
+
+# Its keys are made by `python -m jess secrets create-egress-keys`
+egress:
+  token_file: ".tmp/jess/config/secrets/egress_token"
+  signing_key_folder: ".tmp/jess/config/run-tokens"
+  proxy_folder: ".tmp/jess/config/egress-keys"
+  sandbox_folder: ".tmp/jess/config/sandbox-ca"

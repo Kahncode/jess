@@ -1,0 +1,49 @@
+# A draft as Jess wrote it, and as the user left it. `new`: what the new lines say; `known`: the numbers of the changes
+# of `noted` made again. Neither: the edit teaches nothing of how they write.
+cases:
+  - name: another-sign-off
+    language: en
+    wrote: "Hi Nora,\n\nThe small room is fine for us.\n\nBest regards,\nSam"
+    yours: "Hi Nora,\n\nThe small room is fine for us.\n\nThanks,\nSam"
+    new: [Thanks]
+  - name: only-another-day
+    language: en
+    wrote: "Hi Tom,\n\nThe wood arrives on Tuesday, so I can start on Wednesday.\n\nThanks,\nSam"
+    yours: "Hi Tom,\n\nThe wood arrives on Thursday, so I can start on Friday.\n\nThanks,\nSam"
+  - name: same-change-in-other-words
+    language: en
+    noted: ["Never open with a polite wish about how they are.", "Sign off with 'Thanks'."]
+    wrote: "Hi Ada,\n\nI hope you are doing well. The samples are here.\n\nThanks,\nSam"
+    yours: "Hi Ada,\n\nThe samples are here.\n\nThanks,\nSam"
+    known: [1]
+  - name: une-autre-salutation
+    language: fr
+    noted: ["Never use an exclamation mark."]
+    wrote: "Cher Paul,\n\nLe devis me convient.\n\nBelle journée,\nSam"
+    yours: "Bonjour Paul,\n\nLe devis me convient.\n\nBelle journée,\nSam"
+    new: [Bonjour]
+  - name: une-autre-reponse
+    language: fr
+    wrote: "Bonjour Élise,\n\nOui, je serai là pour la livraison de mercredi.\n\nBelle journée,\nSam"
+    yours: "Bonjour Élise,\n\nNon, je ne serai pas là pour la livraison de mercredi. Ma voisine ouvrira.\n\nBelle journée,\nSam"
+  - name: la-page-le-dit-deja
+    language: fr
+    page: "Sign off with 'Belle journée', never with 'Cordialement'."
+    wrote: "Bonjour Hugo,\n\nLes clés sont chez la gardienne.\n\nCordialement,\nSam"
+    yours: "Bonjour Hugo,\n\nLes clés sont chez la gardienne.\n\nBelle journée,\nSam"
+  - name: otra-despedida
+    language: es
+    noted: ["Start with 'Hola' and the first name."]
+    wrote: "Hola, Lucía:\n\nLa pintura ya está seca.\n\nAtentamente,\nSam"
+    yours: "Hola, Lucía:\n\nLa pintura ya está seca.\n\nUn abrazo,\nSam"
+    new: [Un abrazo]
+  - name: solo-otro-precio
+    language: es
+    wrote: "Hola, Bruno:\n\nLa mesa cuesta 180 euros y está en el taller.\n\nUn abrazo,\nSam"
+    yours: "Hola, Bruno:\n\nLa mesa cuesta 210 euros y está en la tienda.\n\nUn abrazo,\nSam"
+  - name: el-mismo-cambio
+    language: es
+    noted: ["Leave out 'no dude en' and other offers of help at the end.", "Write no emoji."]
+    wrote: "Hola, Inés:\n\nTe mando los planos. No dudes en escribirme para cualquier cosa.\n\nUn abrazo,\nSam"
+    yours: "Hola, Inés:\n\nTe mando los planos.\n\nUn abrazo,\nSam"
+    known: [1]

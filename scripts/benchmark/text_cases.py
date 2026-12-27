@@ -10,11 +10,12 @@ from pydantic_ai import Agent
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.models import Model
 
-from benchmark.judging import Case, Data, Ended, Verdict
+from benchmark.judging import Case, Data, Phrase, Verdict, has, plain, says, verdict_of
 from jess.agents.loop import checked
 from jess.agents.prompts import prompt
 from jess.agents.structured import streamed
 from jess.ai.failures import InvalidOutputError
+from jess.commands.mail_follow_ups.chasing import say_again
 from jess.commands.mail_replies.drafting import Written, written
 from jess.outside.markers import marked, new_mark
 
@@ -27,19 +28,18 @@ _BARE = re.compile(r"\b\d{1,2}[:h]\d{2}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2
 class Worded(Case):
     most_words: Annotated[int, Field(gt=0)]
     # Each must be in it, or one of each list
-    says: tuple[str | tuple[str, ...], ...] = ()
+    says: tuple[Phrase, ...] = ()
     # Beside those of the whole file
     never: tuple[str, ...] = ()
 
-    def _broken(self, text: str) -> Iterator[str]:
+    def broken(self, text: str) -> Iterator[str]:
         # A marker is one word
         if (words := len(_MARKER.sub("…", text).split())) > self.most_words:
             yield f"{words} words, over {self.most_words}"
-        yield from (f'says "{each}"' for each in self.never if _has(text, each))
+        yield from (f'says "{each}"' for each in self.never if has(text, each))
         for wanted in self.says:
-            choices = (wanted,) if isinstance(wanted, str) else wanted
-            if not any(each.casefold() in text.casefold() for each in choices):
-                yield f'doesn\'t say "{choices[0]}"'
+            if not says(text, wanted):
+                yield f'doesn\'t say "{wanted if isinstance(wanted, str) else wanted[0]}"'
 
 
 class TextCase(Worded):
@@ -60,10 +60,10 @@ class TextCase(Worded):
         return self.judge(text)
 
     def judge(self, text: str) -> Verdict:
-        broken = list(self._broken(_plain(text)))
+        broken = list(self.broken(plain(text)))
         if _BARE.search(_MARKER.sub("…", text)):
             broken.append("a date or a time without its marker")
-        return _verdict(broken)
+        return verdict_of(broken)
 
 
 class Received(Data):
@@ -87,6 +87,8 @@ class DraftingCase(Worded):
     known: str = ""
     # What the user wants said. None: the answer that follows from the last email
     said: str | None = None
+    # Nobody answered the user's own email: what they still wait for, if anything says it. It takes the place of `said`
+    asks_again: tuple[str, ...] | None = None
     # Whether the answer is for everyone the email was addressed to; None: not compared
     to_everyone: bool | None = None
 
@@ -94,6 +96,9 @@ class DraftingCase(Worded):
     def _about_something(self) -> DraftingCase:
         if not self.emails and self.said is None:
             msg = "A new email says what the user wants said"
+            raise ValueError(msg)
+        if self.asks_again is not None and (self.said is not None or not self.emails or not self.emails[-1].yours):
+            msg = "What asks again follows an email of the user's, and says nothing else"
             raise ValueError(msg)
         return self
 
@@ -109,6 +114,8 @@ class DraftingCase(Worded):
             for each in self.emails
         ]
         asked = self.said or "Nothing: the last email calls for an answer"
+        if self.asks_again is not None:
+            asked = say_again(self.asks_again, in_thread=True)
         return (
             f"Today is {self.today:%A %Y-%m-%d}.",
             f"It goes to: {', '.join(self.to)}",
@@ -119,24 +126,9 @@ class DraftingCase(Worded):
         )
 
     def judge(self, answer: Written) -> Verdict:
-        broken = list(self._broken(_plain(answer.text)))
+        broken = list(self.broken(plain(answer.text)))
         if not self.emails and not answer.subject:
             broken.append("a new email without a subject")
         if self.to_everyone is not None and answer.to_everyone is not self.to_everyone:
             broken.append("to everyone" if answer.to_everyone else "not to everyone")
-        return _verdict(broken)
-
-
-def _plain(text: str) -> str:
-    return text.replace("\u2019", "'")
-
-
-def _verdict(broken: list[str]) -> Verdict:
-    return Verdict(Ended.WRONG, "; ".join(broken)) if broken else Verdict(Ended.PASSED)
-
-
-def _has(text: str, phrase: str) -> bool:
-    """As whole words: "item" isn't in "itemized"."""
-    start = r"(?<!\w)" if phrase[0].isalnum() else ""
-    end = r"(?!\w)" if phrase[-1].isalnum() else ""
-    return re.search(start + re.escape(phrase) + end, text, re.IGNORECASE) is not None
+        return verdict_of(broken)

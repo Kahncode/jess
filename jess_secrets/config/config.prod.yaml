@@ -15,3 +15,10 @@ vault:
 service:
   host: "0.0.0.0"
   token_file: "/run/secrets/secrets_token"
+
+# The way out of the sandbox. `secrets` mounts the first two; `egress-keys`, which makes the keys, the three folders
+egress:
+  token_file: "/run/secrets/egress_token"
+  signing_key_folder: "/run/jess/run-tokens"
+  proxy_folder: "/run/jess/egress-keys"
+  sandbox_folder: "/run/jess/sandbox-ca"

@@ -5,11 +5,14 @@ from jess_host.doctor.checks import (
     brain,
     calendar_writes,
     credentials,
+    egress,
     environment,
     folders,
     google,
     listeners,
     mail_sending,
+    mail_writes,
+    parsing,
     vault,
 )
 
@@ -18,10 +21,13 @@ __all__ = [
     "brain",
     "calendar_writes",
     "credentials",
+    "egress",
     "environment",
     "folders",
     "google",
     "listeners",
     "mail_sending",
+    "mail_writes",
+    "parsing",
     "vault",
 ]

@@ -42,6 +42,8 @@ SECRETS_MODE = 0o700
 # The vault and its master key's folder: only `secrets` opens them, as your UID (tech §1.14, §6.1). Its one-shot
 # `secrets-key` writes the key there on the first start
 VAULT_FOLDERS = ("vault", "config/vault-key", "backups/vault")
+# The keys of the sandbox's way out, which its one-shot `egress-keys` makes (tech §1.4)
+EGRESS_FOLDERS = ("config/egress-keys", "config/run-tokens", "config/sandbox-ca")
 VAULT_MODE = 0o700
 # The brain's search index, made again when it is missing (tech §6.2)
 INDEX, INDEX_MODE = "index", 0o700
@@ -53,6 +55,7 @@ SECRETS = {
     "updater_token": 0o400,
     "secrets_token": 0o400,
     "brain_token": 0o400,
+    "egress_token": 0o400,
 }
 
 
@@ -63,7 +66,7 @@ def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
     _folder(root / "backups" / "db", DB_BACKUPS_MODE)
     _folder(root / "config" / "secrets", SECRETS_MODE)
     _folder(root / INDEX, INDEX_MODE)
-    for name in VAULT_FOLDERS:
+    for name in VAULT_FOLDERS + EGRESS_FOLDERS:
         _folder(root / name, VAULT_MODE)
     for name, mode in SECRETS.items():
         path = root / "config" / "secrets" / name

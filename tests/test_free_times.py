@@ -11,7 +11,6 @@ from zoneinfo import ZoneInfo
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions import views
 from jess.commands.free_times.finding import find_times
@@ -23,6 +22,7 @@ from jess.commands.people.persons import AddPerson
 from jess.commands.planning.gathering import Gathered, Horizon
 from jess.commands.planning.rules import as_spans
 from jess.commands.planning.trips import Places
+from jess.commands.runs import cards
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.opening import NewOpening
 from jess.commands.travel.between import Around as Travel
@@ -154,9 +154,16 @@ def test_the_times_keep_the_rules_and_everyones_hours_and_are_on_other_days_when
 
 @pytest.fixture
 async def desk(
-    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[PlanningDesk]:
     async with planning_desk(settings, database, user_id, tmp_path) as desk:
+
+        async def now(_: object) -> datetime:
+            return desk.now
+
+        # A card's title and the Inbox read the database's clock: once the day has passed, the card would be expired
+        for module in (cards, views):
+            monkeypatch.setattr(module, "database_now", now)
         yield desk
 
 
@@ -209,14 +216,7 @@ async def test_a_calendar_that_cannot_be_read_gives_no_time(desk: PlanningDesk) 
     assert (found["times"], found["refusal"]["why"]) == ([], "calendar_unread")
 
 
-async def test_a_time_taken_before_they_answer_is_told_once(
-    desk: PlanningDesk, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    async def now(_: AsyncSession) -> datetime:
-        return desk.now
-
-    # The Inbox drops the card once the last time offered is past: by the desk's clock, not the database's
-    monkeypatch.setattr(views, "database_now", now)
+async def test_a_time_taken_before_they_answer_is_told_once(desk: PlanningDesk) -> None:
     await desk.task("Outline")
     await _marta(desk)
     await _ask(desk)
