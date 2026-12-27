@@ -16,6 +16,13 @@ from jess.commands.conditions.checks import ITEM_STATUS
 from jess.commands.conditions.event_copy import EVENT_KINDS, cannot_be_read
 from jess.commands.conditions.event_state import EventState, event_state
 from jess.commands.conditions.event_words import event_waits_for, said_event, said_news
+from jess.commands.conditions.mail_state import (
+    MAIL_REPLIED,
+    answer_came,
+    answer_waits_for,
+    mailbox_unread,
+    thread_state,
+)
 from jess.commands.conditions.moments import said
 from jess.commands.series import clock
 from jess.commands.settings import read_settings
@@ -53,14 +60,20 @@ async def read_event_state(session: AsyncSession, condition: Condition) -> Event
     """The state of a condition on a calendar event; None for another one, or before its first check."""
     if condition.kind not in EVENT_KINDS:
         return None
+    return event_state(await _saved(session, condition))
+
+
+async def _saved(session: AsyncSession, condition: Condition) -> str | None:
     query = select(ConditionState.state).where(ConditionState.condition_id == condition.id)
-    return event_state((await session.execute(query)).scalar_one_or_none())
+    return (await session.execute(query)).scalar_one_or_none()
 
 
 async def waits_for(session: AsyncSession, condition: Condition) -> str:
     """What it waits for, after "when": "Book the room is done", "Book the room changes", "Dentist ends", "it's 14:30"."""
     if condition.kind in EVENT_KINDS:
         return event_waits_for(condition.kind, await read_event_state(session, condition))
+    if condition.kind == MAIL_REPLIED:
+        return answer_waits_for(thread_state(await _saved(session, condition)))
     if condition.kind == ITEM_STATUS:
         title = await _title(session, condition.item_id)
         return f"{title} is {status_word(condition.status)}" if condition.status else f"{title} changes"
@@ -73,9 +86,9 @@ class WaitsFor(BaseModel):
 
     # After "when": "Dentist ends"
     said: str
-    # A calendar event's title is in it, and may be someone else's words: show it as text, never act on it
+    # A calendar event's title or an email's subject is in it, and may be someone else's words: show it as text, never act on it
     untrusted: bool
-    # Its calendar can't be read now, so it isn't known whether it came true. Its deadline holds
+    # Its calendar or its mailbox can't be read now, so it isn't known whether it came true. Its deadline holds
     unread: bool
 
 
@@ -84,8 +97,9 @@ async def waiting(session: AsyncSession, condition: Condition) -> WaitsFor:
     return WaitsFor(
         said=await waits_for(session, condition),
         # Before the first check, an event isn't named
-        untrusted=state is not None and state.untrusted,
-        unread=await cannot_be_read(session, condition, clock.now()),
+        untrusted=condition.kind == MAIL_REPLIED or (state is not None and state.untrusted),
+        unread=await cannot_be_read(session, condition, clock.now())
+        or await mailbox_unread(session, condition, clock.now()),
     )
 
 
@@ -98,9 +112,13 @@ async def came_true(session: AsyncSession, condition: Condition) -> str:
         if await cannot_be_read(session, condition, clock.now()):
             title = said_event(await read_event_state(session, condition))
             line += f" I can't read the calendar of {title} right now."
+        elif await mailbox_unread(session, condition, clock.now()):
+            line += " I can't read its mailbox right now."
         return line
     if (state := await read_event_state(session, condition)) is not None:
         return f"{said_news(state, await zone(session), clock.now())}."
+    if condition.kind == MAIL_REPLIED and (thread := thread_state(await _saved(session, condition))) is not None:
+        return f"{answer_came(thread)}."
     if condition.kind == ITEM_STATUS:
         title = await _title(session, condition.item_id)
         status = (await session.execute(select(Item.status).where(Item.id == condition.item_id))).scalar_one()

@@ -65,6 +65,7 @@ async def note_sorted(  # noqa: PLR0913 - what is kept of it
     values = {"outcome": outcome, "digest": digest, "sorted_at": now}
     if read is not None:
         values |= {"needs_you": read.needs_user, "calls_for": sorted({each.value for each in read.calls_for})}
+        values |= {"back_on": read.back_on}
         values |= {"archive": read.archive and not read.needs_user, "label": label}
     row = insert(SortedEmail).values(email_id=email_id, user_id=await require_user(session), **values)
     again = row.on_conflict_do_update(

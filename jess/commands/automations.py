@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.conditions.words import WaitsFor, waiting, zone
 from jess.commands.costs.views import routine_costs
 from jess.commands.items.common import Preset, Status
+from jess.commands.mail_follow_ups.views import list_followed
 from jess.commands.money import Dollars
 from jess.commands.pauses import PauseView
 from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
@@ -82,6 +83,8 @@ class AutomationView(BaseModel):
     routine: str | None = None
     condition_id: UUID | None = None
     reminder_id: UUID | None = None
+    # A thread Jess follows by itself, or what a task waits on: stopped by its label, its task or its space
+    follow_id: UUID | None = None
     item_id: UUID | None = None
     # None: every space
     space_id: UUID | None = None
@@ -238,6 +241,27 @@ async def _reminders(session: AsyncSession, today_ends: datetime) -> list[Automa
     return views
 
 
+async def _followed(session: AsyncSession, today_ends: datetime) -> list[AutomationView]:
+    """The emails someone hasn't answered yet: next, when Jess asks you to send another."""
+    views = []
+    for each in await list_followed(session):
+        view = AutomationView(
+            kind=Kind.FOLLOW_UP,
+            group=Group.PAUSED,
+            name=each.name,
+            follow_id=each.id,
+            item_id=each.item_id,
+            space_id=each.space_id,
+            next_at=each.due,
+            paused=PauseView(until=None, by="item" if each.item_id else "space") if each.held else None,
+            waits=WaitsFor(said=each.said, untrusted=True, unread=False),
+        )
+        if not each.held:
+            view.group = _by_time(each.due, today_ends, timeless=Group.LATER)
+        views.append(view)
+    return views
+
+
 async def list_automations(session: AsyncSession) -> list[AutomationView]:
     """Every automation, in its group, the groups in order, then by next time."""
     now = clock.now()
@@ -247,6 +271,7 @@ async def list_automations(session: AsyncSession) -> list[AutomationView]:
         *await _routines(session, now, today_ends),
         *await _conditions(session, now, today_ends),
         *await _reminders(session, today_ends),
+        *await _followed(session, today_ends),
     ]
     latest = datetime.max.replace(tzinfo=now.tzinfo)
     return sorted(views, key=lambda view: (_ORDER[view.group], view.next_at or latest, view.name))

@@ -93,6 +93,7 @@ async def write_email(held: HeldRun, wish: Wish, known: dict[str, str] | None = 
         to=tuple(each.lower() for each in going.everyone),
         known=wanted.named(about.emails, known or {}),
         answering=wanted.answering(about.answered.headers) if about.answered else None,
+        chase=row.chase,
     )
 
 
@@ -265,6 +266,8 @@ async def _save(held: HeldRun, wish: Wish, about: _About, content: DraftContent,
                 seen_version=row.version,
                 shown=_shown(content).model_dump(mode="json"),
                 state="open",
+                # Changed in a chat, it stays one
+                chase=wish.chase or row.chase,
             )
     except DraftChangedError:
         words = "The user changed the draft just now: read it again before you change it"

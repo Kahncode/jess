@@ -43,6 +43,8 @@ from shared.sign_in_contract import Permission, Provider
 _VALUE, _TITLE = 200, 120
 # Each on a line of its own, so all are on the card beside the account, the subject and the files
 MOST_RECIPIENTS, MOST_FILES = 6, 3
+# The no to an email that asks again
+WAIT_A_WEEK = "Wait a week"
 
 
 class CantSendError(EffectFailedError):
@@ -75,6 +77,8 @@ class SendEmail(Effect):
     answering: Answering | None = None
     # The address on the draft, and the one it goes to in its place, as you chose on the card
     instead: tuple[Address, Address] | None = None
+    # It asks again after an email nobody answered (`jess.commands.mail_follow_ups`)
+    chase: bool = False
 
     async def read_target(self, doing: Doing) -> TargetState | None:
         draft = await self._draft(await self._open(doing, Permission.MAIL_DRAFTS))
@@ -114,6 +118,7 @@ class SendEmail(Effect):
             files=tuple(each.name for each in email.files),
             reaches_others=True,
             undoable=False,
+            asks=WAIT_A_WEEK if self.chase else None,
             send=self._sending(email),
         )
 
@@ -132,6 +137,8 @@ class SendEmail(Effect):
     def title(self) -> str:
         others = len(self.to) - 1
         whom = f"{self.to[0][:_TITLE]}{f' and {others} more' if others else ''}" if self.to else "someone"
+        if self.chase:
+            return f"Ask {whom} again"
         return f"{'Reply' if self.answering else 'Send an email'} to {whom}"
 
     def facts(self, target: TargetState | None) -> list[Fact]:

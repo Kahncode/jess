@@ -27,6 +27,7 @@ from tests.capture_desk import Capturing
 from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
 from tests.going_through_desk import Found, steps
+from tests.mail_follow_desk import FOLLOW_UP, Following
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.meeting_notes_desk import Noting, notes
 from tests.ritual_desk import EVERY_DAY, GREETING, built_in
@@ -214,6 +215,22 @@ async def test_so_does_the_writing_of_a_reply(
     runs = (await mail.run("SELECT kind, grants, tainted, result FROM runs WHERE kind <> 'script' ORDER BY id")).all()
     assert tuple(runs[-1]) == ("model", [], row.tainted, "deliver")
     assert _offered(mail.models.calls[-1].content) == ["final_result"]
+
+
+async def test_so_do_looking_at_what_you_sent_and_asking_again(
+    mail: SortingMail, asked: list[frozenset[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk = Following(mail, monkeypatch)
+    await desk.ask()
+    assert frozenset().union(*asked) == MODEL_RUNS["mail.asks_run", "shared"].commands
+    await desk.wake(FOLLOW_UP, days=8)
+    # The account sends nothing, so its card is only a draft's
+    assert len(await mail.cards("mail.draft")) == 1
+    assert frozenset().union(*asked) <= MODEL_RUNS["mail.chase_run", "shared"].commands
+    runs = (await mail.run("SELECT kind, grants, tainted, result FROM runs WHERE kind <> 'script' ORDER BY id")).all()
+    assert [tuple(each) for each in runs] == [("model", [], True, "silent"), ("model", [], True, "deliver")]
+    for request in mail.models.calls:
+        assert _offered(request.content) == ["final_result"]
 
 
 def _offered(content: bytes) -> list[str]:

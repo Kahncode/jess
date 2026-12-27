@@ -235,6 +235,8 @@ async def _carry_out(
     label = account.labels[read.label][0] if account.labels and read.label else None
     if account.labels is None:
         read = read.model_copy(update={"archive": False})
+    if not row.automatic:
+        read = read.model_copy(update={"back_on": None})
     if not await note_sorted(session, row.id, await database_now(session), "sorted", read=read, label=label):
         return
     counted.sorted, counted.for_you = counted.sorted + 1, counted.for_you + read.needs_user
@@ -244,6 +246,8 @@ async def _carry_out(
     if read.to_do:
         said = f"{row.sender_name or row.sender or 'Someone'}: {row.subject}"
         readings = tuple(each.reading(said) for each in read.to_do)
-        await execute(session, ProposeFromMail(email_id=row.id, readings=readings), actor=Actor.JESS)
+        answers = tuple(each.answers for each in read.to_do)
+        proposed = ProposeFromMail(email_id=row.id, readings=readings, answers=answers)
+        await execute(session, proposed, actor=Actor.JESS)
     if read.several:
         await offer_to_go_through(session, row)

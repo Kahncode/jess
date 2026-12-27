@@ -19,7 +19,7 @@ from jess.commands.captures.views import CaptureState, Outcome, Source, get_capt
 from jess.commands.layer import Command, Done
 from jess.commands.mail_sorting.learning import SortedEmailNotFoundError
 from jess.commands.wording import key_of
-from jess.db.capture_models import Capture
+from jess.db.capture_models import Capture, CaptureThing
 from jess.db.connection_models import Connection
 from jess.db.mail_models import EmailRow
 from jess.db.mail_sorting_models import SortedEmail
@@ -33,6 +33,8 @@ class ProposeFromMail(Command[None]):
     command = "mail.propose"
     email_id: UUID
     readings: tuple[Reading, ...]
+    # For each, whether an answer to the email is all there is to do. Empty: none is
+    answers: tuple[bool, ...] = ()
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         await lock_sorting(session)
@@ -47,6 +49,10 @@ class ProposeFromMail(Command[None]):
         new = list({key: each for each in self.readings if (key := key_of(each.title)) not in seen}.values())
         after = max((each.position for each in there), default=-1) + 1
         outcomes = await propose(session, capture, new, after)
+        alone = {each.title for each, answers in zip(self.readings, self.answers, strict=False) if answers}
+        if at := [position for position, each in enumerate(new, start=after) if each.title in alone]:
+            answering = CaptureThing.capture_id == capture.id, CaptureThing.position.in_(at)
+            await session.execute(update(CaptureThing).where(*answering).values(answers=True))
         await session.execute(update(SortedEmail).where(SortedEmail.email_id == email.id).values(capture_id=capture.id))
         added = outcomes.count(Outcome.ADDED)
         said = f"added {added}, asked about {len(outcomes) - added}" if added else f"asked about {len(outcomes)}"

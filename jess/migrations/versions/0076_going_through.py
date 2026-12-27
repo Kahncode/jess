@@ -1,8 +1,8 @@
 """
 Going through a thread or a document: its topics, and the one card of what was found
 
-Revision ID: 0075
-Revises: 0074
+Revision ID: 0076
+Revises: 0075
 Create Date: 2026-12-27
 """
 
@@ -14,8 +14,8 @@ from sqlalchemy.dialects import postgresql
 
 from jess.migrations.user_data import created_at_column, protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0075"
-down_revision: str | None = "0074"
+revision: str = "0076"
+down_revision: str | None = "0075"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

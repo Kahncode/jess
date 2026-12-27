@@ -153,6 +153,14 @@ class GoogleMail(Drafts, MailProvider):
         return tuple(found[:at_most])
 
     @override
+    async def labelled(self, label: MailLabel) -> tuple[EmailRef, ...]:
+        if (label_id := self._labels.get(label)) is None:
+            return ()
+        asked = {"labelIds": label_id, "maxResults": _PAGE, "fields": "nextPageToken,messages(id,threadId)"}
+        pages = self._pages("messages", asked, _List)
+        return tuple(EmailRef(each.id, each.thread_id) for each in [e async for page in pages for e in page.messages])
+
+    @override
     async def is_automatic(self, address: str) -> bool:
         if await self.search(f"list:{address}", 1):
             return True

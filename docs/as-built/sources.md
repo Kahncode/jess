@@ -1,6 +1,6 @@
 # Sources
 
-The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152; migrations 0074 and 0075). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). They have no screen yet.
+The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152; migrations 0074 and 0076). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). They have no screen yet.
 
 ## Adding a file
 

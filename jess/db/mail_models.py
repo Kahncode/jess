@@ -79,6 +79,8 @@ class Mailbox(Base):
     can_send: Mapped[str | None] = mapped_column(Text)
     # The last run that sorted its emails: one at a time
     sorting_run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The last run that looked at what you sent
+    asking_run_id: Mapped[UUID | None] = mapped_column(Uuid)
 
 
 class MailLabelRow(Base):
@@ -118,6 +120,8 @@ class EmailRow(Base):
     automatic: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # Its subject and names may hold someone else's words (tech §1.3)
     untrusted: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # You sent it, and wait for an answer (D143). None: not looked at
+    asks: Mapped[bool | None] = mapped_column(Boolean)
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -145,6 +149,8 @@ class MailDraftRow(Base):
     shown: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # `sending`: by the effect named beside it, whose end may not be known yet
     state: Mapped[str] = mapped_column(Text, server_default="open")
+    # It asks again after an email nobody answered
+    chase: Mapped[bool] = mapped_column(Boolean, server_default="false")
     effect_id: Mapped[UUID | None] = mapped_column(Uuid)
     # The email it became, when Jess sent it
     sent_id: Mapped[str | None] = mapped_column(Text)
