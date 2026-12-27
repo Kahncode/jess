@@ -166,6 +166,10 @@ class CaptureBeside(_Beside):
     said: list[str]
     # The name of the file or the thread gone through that said it, someone else's words; None: no source did
     source: str | None = None
+    # That source is a thread of emails, not a file
+    thread: bool = False
+    # How many of your projects it is about
+    projects: int = 0
 
 
 class LabelFor(_Beside):

@@ -52,7 +52,7 @@ const THINGS = [
 ];
 const title = 'Keep these 2 from "lease.pdf"?';
 
-function inbox(reachable = true) {
+function inbox(reachable = true, beside: Partial<Schemas["CaptureBeside"]> = {}) {
   const changed: unknown[] = [];
   const found = card(
     "found",
@@ -65,6 +65,9 @@ function inbox(reachable = true) {
         outside: true,
         said: ["a", "b"],
         source: "lease.pdf",
+        thread: false,
+        projects: 0,
+        ...beside,
       },
     },
   );
@@ -114,6 +117,13 @@ it("keeps what you don't skip in one answer, with the way to each passage and to
       { template: "confirm", confirmed: true, left_out: ["rent"] },
     ]);
   });
+});
+
+it("shows a thread in the list as emails, with how many of your projects it is about", async () => {
+  inbox(true, { source: "Next quarter", thread: true, projects: 3 });
+  const row = await screen.findByRole("button", { name: /^2 things from "Next quarter"/ });
+  expect(row).toHaveTextContent("For 3 of your projects");
+  expect(row.querySelector("use")).toHaveAttribute("href", "#mail");
 });
 
 it("asks the plain question while what was found can't be read", async () => {

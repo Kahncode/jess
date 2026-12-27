@@ -41,7 +41,14 @@ export function asking(of: Thing, title: string, answers: string[]): Thing {
       kind: "captures.question",
       matter_key: `capture_thing:${of.id}:0`,
       decide_by: "2026-12-18T17:00:00Z",
-      beside: { kind: "capture", capture_id: "note", outside: false, said: [of.reading.said] },
+      beside: {
+        kind: "capture",
+        capture_id: "note",
+        outside: false,
+        thread: false,
+        projects: 0,
+        said: [of.reading.said],
+      },
     },
   );
   return { ...of, questions: [question] };

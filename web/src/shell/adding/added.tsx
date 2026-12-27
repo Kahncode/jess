@@ -176,7 +176,7 @@ function Here({ capture, name }: { capture: KeptCapture; name: string }) {
   const { forget } = useAdding();
   const refused = refusedWords(capture);
   const share = useUploaded(capture.id);
-  if (refused === null && share !== null && capture.kind === "file")
+  if (refused === null && share !== null)
     return (
       <Line
         name={name}

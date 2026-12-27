@@ -20,8 +20,8 @@ afterEach(() => {
   onlineManager.setOnline(true);
 });
 
-const file = (name: string, content = "invented words") =>
-  Object.assign(new File([content], name), {
+const file = (name: string, content = "invented words", type = "") =>
+  Object.assign(new File([content], name, { type }), {
     arrayBuffer: () => Promise.resolve(new TextEncoder().encode(content).buffer),
   });
 const lines = () => within(screen.getByRole("list", { name: "Just added" }));
@@ -61,6 +61,20 @@ it("sends each file attached with how far it is, then follows Jess reading it", 
     expect(lines().getAllByText(/I can't read this kind of file/)).toHaveLength(2);
   });
   expect(lines().getByRole("button", { name: "Open tools.zip" })).toBeVisible();
+});
+
+it("sends a picture with how far it is too", async () => {
+  const jess = fakeCaptures();
+  const answer = held();
+  jess.slow = answer.until;
+  await openPanel();
+  fireEvent.change(screen.getByLabelText("Files to attach"), {
+    target: { files: [file("photo.png", "x", "image/png")] },
+  });
+  expect(await lines().findByRole("progressbar", { name: "Sending photo.png" })).toBeVisible();
+  jess.slow = null;
+  answer.release();
+  expect(await lines().findByText("Sorting")).toBeVisible();
 });
 
 it("starts an upload that was cut off again by itself, as the same file", async () => {

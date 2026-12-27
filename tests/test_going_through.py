@@ -77,6 +77,7 @@ async def test_a_thread_about_three_projects_is_one_card_that_updates_what_you_h
     assert all(each["passage"]["link"].startswith("https://mail.google.com/") for each in things)
     # One project each
     assert len({each["project_id"] for each in things} - {None}) == 3
+    assert (card["beside"]["thread"], card["beside"]["projects"]) == (True, 3)
     # Every word of the emails is marked as someone else's
     assert "landlord" not in unmarked_in(desk.models.calls)
 

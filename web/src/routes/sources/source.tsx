@@ -180,7 +180,9 @@ export function SourcePage({ id, passage }: { id: string; passage: number | unde
           {source.kind === "thread" && (
             <p className="muted">These are the excerpts I kept. The emails stay in Gmail.</p>
           )}
-          {source.state === "ready" && <PassagesText id={id} passage={passage} />}
+          {source.state === "ready" && (
+            <PassagesText id={id} passage={passage} excerpts={source.kind === "thread"} />
+          )}
         </div>
         <Beside source={source} writes={writes} />
       </div>

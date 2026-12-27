@@ -10,12 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from jess.commands.calendars.undoing import undo_change_set
-from jess.commands.captures.asking import QUESTION, things_of
+from jess.commands.captures.asking import QUESTION, projects_of_news, things_of
 from jess.commands.captures.reading import Reading
 from jess.commands.captures.views import CaptureState, CaptureView, Outcome, read_capture
 from jess.commands.changes import read_changes
 from jess.commands.decisions.views import DecisionState, DecisionView, card_view, database_now
-from jess.commands.items.common import OriginKind, Preset
+from jess.commands.items.common import OriginKind
 from jess.commands.items.lists import ItemSummary, listed, summaries
 from jess.commands.layer import Actor, CommandError
 from jess.commands.secrets.client import SecretsClient
@@ -73,7 +73,7 @@ async def read_review(session: AsyncSession, capture_id: UUID) -> ReviewView:
     ]
     readings = {each.id: Reading.model_validate(each.reading) for each in things}
     passages = await _passages(session, readings.values())
-    projects = await _projects(session, readings.values())
+    projects = await projects_of_news(session, readings.values())
     return ReviewView(
         capture=capture,
         change_set_id=await _change_set(session, capture),
@@ -105,15 +105,6 @@ def _passage(reading: Reading, passages: Mapping[UUID, _Said]) -> PassageOf | No
         return None
     source, segment, link = there
     return passage_of(source, segment, reading.said, link)
-
-
-async def _projects(session: AsyncSession, readings: Collection[Reading]) -> dict[UUID | None, UUID | None]:
-    """Of each task news is about, the project it is in."""
-    ids = {each.same_as for each in readings if each.same_as is not None}
-    project = aliased(Item)
-    query = select(Item.id, project.id).join(project, project.id == Item.parent_id)
-    query = query.where(Item.id.in_(ids), project.preset == Preset.PROJECT)
-    return {row[0]: row[1] for row in await session.execute(query)} if ids else {}
 
 
 async def _change_set(session: AsyncSession, capture: CaptureView) -> UUID | None:

@@ -49,6 +49,20 @@ it("opens a passage at its place in a long document, with the rest around it", a
   expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
 });
 
+it("keeps the excerpts of a thread apart, though one began where the other ended", async () => {
+  const texts = ["Friday is enough for the quote.", "They pay in two parts."];
+  const ends = [0, 38, 61];
+  const passages = pages(texts).map((each, i) => ({
+    ...each,
+    label: "Marta, 10/12",
+    start: ends[i] ?? 0,
+    end: ends[i + 1] ?? 0,
+  }));
+  open(source("lease", { kind: "thread", name: "Next quarter", passages }));
+  const text = await screen.findByText(/Friday is enough/);
+  expect(text.textContent).toBe("Friday is enough for the quote.\n\nThey pay in two parts.");
+});
+
 it("shows a saved page's code, and its name, as text", async () => {
   const code = `<img src=x onerror="alert(1)"><script>alert(2)</script> **bold**`;
   const { container } = open(

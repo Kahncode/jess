@@ -5240,10 +5240,20 @@ export interface components {
             kind: "capture";
             /** Outside */
             outside: boolean;
+            /**
+             * Projects
+             * @default 0
+             */
+            projects: number;
             /** Said */
             said: string[];
             /** Source */
             source?: string | null;
+            /**
+             * Thread
+             * @default false
+             */
+            thread: boolean;
         };
         /**
          * CaptureState

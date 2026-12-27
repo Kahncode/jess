@@ -12,6 +12,7 @@ from uuid import UUID, uuid7
 
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.placing import Placed, Placing
@@ -30,6 +31,7 @@ from jess.commands.decisions.templates import (
     Template,
 )
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
+from jess.commands.items.common import Preset
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.commands.planning.arriving import look_again
 from jess.commands.wording import name_in_title
@@ -134,12 +136,27 @@ async def _decide_by(session: AsyncSession, reading: Reading) -> datetime:
     return max(now, min(due, now + _WITHIN))
 
 
-async def _source_name(session: AsyncSession, things: Collection[CaptureThing]) -> str | None:
-    """Of the source gone through they were said in: someone else's words. None for a capture of its own words."""
+async def projects_of_news(session: AsyncSession, readings: Collection[Reading]) -> dict[UUID | None, UUID | None]:
+    """Of each task news is about, the project it is in."""
+    ids = {each.same_as for each in readings if each.same_as is not None}
+    project = aliased(Item)
+    query = select(Item.id, project.id).join(project, project.id == Item.parent_id)
+    query = query.where(Item.id.in_(ids), project.preset == Preset.PROJECT)
+    return {row[0]: row[1] for row in await session.execute(query)} if ids else {}
+
+
+async def _source_of(session: AsyncSession, things: Collection[CaptureThing]) -> tuple[str, bool] | None:
+    """
+    The name of the source gone through they were said in, someone else's words, and whether it is a thread.
+
+    None for a capture of its own words.
+    """
+    from jess.commands.sources.views import SourceKind  # noqa: PLC0415 - going through a source asks questions
+
     said = [each.source.segment_id for each in map(_reading_of, things) if each.source is not None]
-    query = select(SourceRow.name).join(SourceSegment, SourceSegment.source_id == SourceRow.id)
-    name = (await session.execute(query.where(SourceSegment.id.in_(said)).limit(1))).scalar_one_or_none()
-    return name_in_title(name) if name else None
+    query = select(SourceRow.name, SourceRow.kind).join(SourceSegment, SourceSegment.source_id == SourceRow.id)
+    found = (await session.execute(query.where(SourceSegment.id.in_(said)).limit(1))).one_or_none()
+    return (name_in_title(found.name), found.kind == SourceKind.THREAD) if found and found.name.strip() else None
 
 
 def _reading_of(thing: CaptureThing) -> Reading:
@@ -153,8 +170,10 @@ async def ask_to_add(session: AsyncSession, capture: Capture) -> None:
     if not count:
         await _close(session, Decision.matter_key == f"{_CAPTURE}{capture.id}")
         return
-    source = await _source_name(session, proposed)
-    where = f'"{source}"' if source else "this picture" if capture.media_type else _WHERE.get(capture.source, _SHARED)
+    source = await _source_of(session, proposed)
+    where = (
+        f'"{source[0]}"' if source else "this picture" if capture.media_type else _WHERE.get(capture.source, _SHARED)
+    )
     title = f"Keep this one from {where}?" if count == 1 else f"Keep these {count} from {where}?"
     payload = ConfirmPayload(title=title, yes_label="Keep it" if count == 1 else "Keep them all", no_label="Skip all")
     decide_by = await database_now(session) + _WITHIN
@@ -224,9 +243,17 @@ class _AboutACapture(DecisionKind):
         if not things:
             return None
         capture = await get_capture(session, things[0].capture_id)
-        said = [_reading_of(each).said for each in things]
-        source = await _source_name(session, things)
-        return CaptureBeside(capture_id=capture.id, outside=capture.outside, said=said, source=source)
+        readings = [_reading_of(each) for each in things]
+        name, thread = await _source_of(session, things) or (None, False)
+        there = await projects_of_news(session, readings)
+        return CaptureBeside(
+            capture_id=capture.id,
+            outside=capture.outside,
+            said=[each.said for each in readings],
+            source=name,
+            thread=thread,
+            projects=len({each.project_id or there.get(each.same_as) for each in readings} - {None}),
+        )
 
 
 def _thing_of(matter_key: str) -> tuple[UUID, int]:

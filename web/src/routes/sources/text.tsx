@@ -37,7 +37,16 @@ function Marked({ text }: { text: string }) {
   );
 }
 
-export function PassagesText({ id, passage }: { id: string; passage: number | undefined }) {
+export function PassagesText({
+  id,
+  passage,
+  excerpts,
+}: {
+  id: string;
+  passage: number | undefined;
+  /** Its passages are excerpts, not all of its text: what was between them isn't there. */
+  excerpts: boolean;
+}) {
   const format = useFormat();
   const first = partOf(passage ?? 0);
   const [parts, setParts] = useState([first]);
@@ -71,7 +80,7 @@ export function PassagesText({ id, passage }: { id: string; passage: number | un
           <p className="note-text">
             {place.map((each, i) => (
               <Fragment key={each.id}>
-                {i > 0 && each.start > (place[i - 1]?.end ?? 0) && "\n\n"}
+                {i > 0 && (excerpts || each.start > (place[i - 1]?.end ?? 0)) && "\n\n"}
                 {each.position === passage ? <Marked text={each.text} /> : each.text}
               </Fragment>
             ))}

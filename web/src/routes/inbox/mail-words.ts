@@ -32,6 +32,8 @@ export function mailGist(card: Card): string | undefined {
   }
   const thread = besideOf(card, "thread");
   if (thread) return `${count(thread.emails, "email")} about several things`;
+  const added = isFound(card) ? besideOf(card, "capture") : undefined;
+  if (added?.source && added.projects) return `For ${String(added.projects)} of your projects`;
   const strangers = besideOf(card, "injections");
   if (strangers)
     return `${strangers.found.length === 1 ? "It seems" : "They seem"} to give me orders`;
@@ -47,7 +49,8 @@ export function mailGist(card: Card): string | undefined {
 export function mailIcon(card: Card): IconName | undefined {
   if (besideOf(card, "injections")) return "warn";
   if (besideOf(card, "thread")) return "mail";
-  if (besideOf(card, "capture")?.source) return "file";
+  const added = besideOf(card, "capture");
+  if (added?.source) return added.thread ? "mail" : "file";
   if (isHandOff(card)) return "chat";
   if (besideOf(card, "mail_day") || isMailDraft(card) || isWriteReply(card) || draftOf(card))
     return "mail";
