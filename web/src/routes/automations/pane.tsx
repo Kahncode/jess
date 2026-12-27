@@ -14,6 +14,7 @@ import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { MoveCard, PauseCard } from "./cards";
 import { type Automation, KINDS } from "./data";
+import { SortedMail } from "./sorted-mail";
 import type { AutomationsState } from "./use-automations";
 import { runWhen, runWords, whatItDoes, whenWords } from "./words";
 import type { AutomationWrites } from "./writes";
@@ -245,6 +246,7 @@ export function AutomationPane({ automation, state, writes }: PaneProps) {
       <div className="aside">
         <div className="page">
           <p className="read">{whatItDoes(format, automation)}</p>
+          {automation.routine === "mail.sort" && <SortedMail />}
           <section className="sec">
             <h2>What happened</h2>
             <Runs automation={automation} />

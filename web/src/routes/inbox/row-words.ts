@@ -4,6 +4,7 @@ import type { IconName } from "@/components/actions";
 import type { Formatter } from "@/lib/format";
 import { plainText } from "@/lib/markdown";
 import { type Card, isCleanup, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
+import { mailGist, mailIcon } from "@/routes/inbox/mail-words";
 import { planGist } from "@/routes/inbox/plan-words";
 import { gistOf, iconOf } from "@/routes/inbox/time-words";
 
@@ -14,7 +15,9 @@ function wrongOf({ payload }: Card): string | undefined {
 
 /** The line under a card's title in a list; empty when it has none. */
 export function rowNote(card: Card, format: Formatter): string {
-  return wrongOf(card) ?? gistOf(card, format) ?? planGist(card, format) ?? note(card);
+  return (
+    wrongOf(card) ?? mailGist(card) ?? gistOf(card, format) ?? planGist(card, format) ?? note(card)
+  );
 }
 
 function note(card: Card): string {
@@ -33,7 +36,7 @@ export function rowIcon({ card, refusal }: Shown): IconName {
   if (isUpdate(card)) return "install";
   if (isKit(card)) return "key";
   if (isCleanup(card)) return "trash";
-  const own = iconOf(card);
+  const own = mailIcon(card) ?? iconOf(card);
   if (own && !refusal) return own;
   if (card.payload.template === "approve") return "lock";
   return refusal ? "warn" : "chat";

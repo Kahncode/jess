@@ -76,13 +76,12 @@ async def _save(session: AsyncSession, card_id: UUID, found: list[StrangersPassa
 
 def _card(day: date, found: list[StrangersPassage]) -> RaiseDecision:
     count = len(found)
-    who = "An email seems" if count == 1 else f"{count} emails seem"
-    from_whom = "someone you never wrote to" if count == 1 else "people you never wrote to"
-    them = "it" if count == 1 else "them"
+    emails, seems = ("1 email", "it seems") if count == 1 else (f"{count} emails", "they seem")
+    them, all_of_them = "it" if count == 1 else "them", {1: "it", 2: "both"}.get(count, "all")
     payload = ChoosePayload(
-        title="Prompt injection warning",
-        line=f"{who} to give me orders, from {from_whom}. I took nothing from {them}.",
-        options=[Option(key="ignore", label=f"Ignore {them}"), Option(key=_READ, label=f"Read {them} anyway")],
+        title=f"I left {emails} unread",
+        line=f"You don't know who sent {them}, and {seems} to give me orders. I took nothing from {them}.",
+        options=[Option(key="ignore", label=f"Ignore {all_of_them}"), Option(key=_READ, label=f"Read {them} anyway")],
     )
     return RaiseDecision(
         kind=KIND,

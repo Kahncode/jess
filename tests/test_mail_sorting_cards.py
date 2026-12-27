@@ -74,6 +74,8 @@ async def test_the_daily_card_shows_two_groups_and_stops_after_enough_days_with_
     await desk.correct("Day 0", matters=False)
     (card,) = await desk.cards("mail.day")
     assert (card["beside"]["needs_you"], card["beside"]["rest"][0]["subject"]) == ([], "Day 0")
+    assert card["beside"]["rest"][0]["corrected"] is False
+    assert [each["matters"] for each in card["beside"]["learned"]] == [False]
 
     for day in range(1, ENOUGH_DAYS + 1):
         assert len(await _a_day(desk, day)) == 1

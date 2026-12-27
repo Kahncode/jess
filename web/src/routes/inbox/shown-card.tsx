@@ -3,6 +3,7 @@
 import type { Answering } from "@/routes/inbox/answering";
 import { InboxCard } from "@/routes/inbox/card";
 import type { Shown } from "@/routes/inbox/data";
+import { titleOf } from "@/routes/inbox/mail-words";
 import { Refused } from "@/routes/inbox/parts";
 import { useLater } from "@/routes/inbox/use-later";
 import { useAnswers } from "@/shell/answers-context";
@@ -31,7 +32,7 @@ export function ShownCard({
       {refusal && <Refused because={refusal.because} onClose={closed ? onClose : undefined} />}
       {closed ? (
         <section className="card">
-          <h3>{card.payload.title}</h3>
+          <h3>{titleOf(card)}</h3>
         </section>
       ) : (
         <InboxCard

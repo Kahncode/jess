@@ -6,6 +6,7 @@ import { Icon } from "@/components/icon";
 import { Dot } from "@/components/surfaces";
 import { AnswerList } from "@/routes/inbox/answer-list";
 import type { Shown } from "@/routes/inbox/data";
+import { titleOf } from "@/routes/inbox/mail-words";
 import { rowIcon, rowNote } from "@/routes/inbox/row-words";
 import { useFormat } from "@/shell/format";
 import { LinkRow, Section } from "./parts";
@@ -24,7 +25,7 @@ function ApprovalLink({ shown }: { shown: Shown }) {
     <a className="card today-ask" href={inboxAt(card.id)}>
       <span className="flex items-center gap-2">
         <Icon name={rowIcon(shown)} />
-        <b className="grow">{card.payload.title}</b>
+        <b className="grow">{titleOf(card)}</b>
         <Icon name="right" />
       </span>
       {note && <span className="muted">{note}</span>}
@@ -69,7 +70,7 @@ export function CanWait({ cards }: { cards: readonly Shown[] }) {
           key={each.card.id}
           href={inboxAt(each.card.id)}
           icon={rowIcon(each)}
-          title={each.card.payload.title}
+          title={titleOf(each.card)}
           note={rowNote(each.card, format)}
           right={each.card.decide_by ? format.day(each.card.decide_by) : undefined}
         />

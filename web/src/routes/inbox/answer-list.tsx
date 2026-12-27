@@ -4,6 +4,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Shown } from "@/routes/inbox/data";
+import { titleOf } from "@/routes/inbox/mail-words";
 import { ShownCard } from "@/routes/inbox/shown-card";
 import { useAnswerCard } from "@/routes/inbox/use-answer-card";
 import { KeysContext } from "@/shell/shortcut-registry";
@@ -75,7 +76,7 @@ export function AnswerList({ cards, back, instead, across }: AnswerListProps) {
     <KeysContext value={NO_KEYS}>
       <div className="grid gap-4" ref={list}>
         {drawn.map((shown, at) => (
-          <div key={keyOf(shown)} role="group" aria-label={shown.card.payload.title} tabIndex={-1}>
+          <div key={keyOf(shown)} role="group" aria-label={titleOf(shown.card)} tabIndex={-1}>
             {instead?.(shown) ?? (
               <ShownCard
                 shown={shown}

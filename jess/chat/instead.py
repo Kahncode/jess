@@ -2,7 +2,8 @@
 "No, because…" (features §9, D16): what you say with a no to an approval is a new instruction, not a final no.
 
 It goes in the chat that asked, as if you had written it there, or in a new one when a routine or background work asked.
-Its turn revises what was asked, and shows a new card. "Change it" on a draft does the same (`change_in`).
+Its turn revises what was asked, and shows a new card. "Change it" on a draft (`change_in`), or on a message you send
+yourself (`change_message`), has the same card say the new text.
 """
 
 from uuid import UUID
@@ -17,6 +18,7 @@ from jess.commands.effects.cards import KIND
 from jess.commands.effects.emails import EmailTold
 from jess.commands.keys import KeyInAnswerError, find_keys
 from jess.commands.mail.drafts import DraftNotFoundError
+from jess.commands.mail_replies.hand_off import handed_over
 from jess.commands.mail_replies.kept import draft_row
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
@@ -44,6 +46,17 @@ async def change_in(session: AsyncSession, draft_id: UUID, change: str) -> tuple
     title = EmailTold.model_validate(row.shown).subject or "No subject"
     chat_id = await _chat(session, row.chat_id, title, tainted=True)
     told = f'Change the draft "{{}}" (draft_id {row.id}).'
+    return chat_id, await _say(session, chat_id, title, told, change, tainted=True)
+
+
+async def change_message(session: AsyncSession, decision_id: UUID, change: str) -> tuple[UUID, UUID | None]:
+    """The same for a message Jess can't send, by its card."""
+    card, kept = await handed_over(session, decision_id)
+    if find_keys(change):
+        raise KeyInAnswerError
+    title = PAYLOAD.validate_python(card.payload).title
+    chat_id = await _chat(session, kept.chat_id, title, tainted=True)
+    told = f'Change the message "{{}}" (decision_id {card.id}).'
     return chat_id, await _say(session, chat_id, title, told, change, tainted=True)
 
 

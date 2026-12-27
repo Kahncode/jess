@@ -19,6 +19,7 @@ from jess.tools.executor import call_tool
 from tests.fake_openrouter import calls
 from tests.items import item, run
 from tests.mail_replies_desk import ADA, TOM, Replies, replies_desk, writes
+from tests.outside_desk import read_by_models
 
 
 @pytest.fixture
@@ -165,6 +166,28 @@ async def test_a_message_jess_cannot_send_opens_whatsapp_when_there_is_a_number(
         link = urlsplit(message["link"])
         assert (link.hostname, link.path) == ("wa.me", "/32470123456")
         assert parse_qs(link.query)["text"] == [message["text"]]
+
+
+async def test_change_it_on_a_message_has_the_same_card_say_the_new_text(desk: Replies) -> None:
+    async with desk.effects.work.transaction() as session:
+        tom = (await session.execute(select(Person.id).where(Person.name == "Tom"))).scalar_one()
+    desk.mail.models.answers = [calls("final_result", text="Running late")]
+    async with desk.chat("Tell Tom I'm late") as held:
+        await call_tool(held, "message_hand_off", {"person_id": str(tom), "say": "I'm late"})
+    card = await desk.card("messages.hand_off")
+    assert card["beside"]["asked"]["text"] == "Tell Tom I'm late"
+    # That turn ended
+    await desk.effects.write("UPDATE runs SET lease_expires_at = now() - interval '1 second'")
+    desk.mail.models.answers = [
+        calls("message_hand_off", say="Say how late", decision_id=card["id"]),
+        calls("final_result", text="Running late, 10 min"),
+    ]
+    asked = await desk.mail.jess.write(f"/api/mail/messages/{card['id']}/change", {"change": "Say how late"})
+    assert asked.status_code == 200, asked.text
+    await desk.mail.jess.turns.idle()
+    now = await desk.card("messages.hand_off")
+    assert (now["id"], now["version"], now["beside"]["message"]["text"]) == (card["id"], 2, "Running late, 10 min")
+    assert "Running late" in read_by_models(desk.mail.models.calls)
 
 
 async def test_what_you_changed_in_a_draft_that_left_is_learned_from(desk: Replies) -> None:

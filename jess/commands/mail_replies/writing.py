@@ -8,8 +8,6 @@ write names the version read, so an edit of that very moment is never written ov
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import select, update
-
 from jess.assistant import assistant_name
 from jess.commands.connections.views import read_row, vault_name
 from jess.commands.decisions.beside import FoundIn
@@ -20,19 +18,17 @@ from jess.commands.mail.drafts import change_draft, write_draft
 from jess.commands.mail.opening import open_mail
 from jess.commands.mail_replies import wanted
 from jess.commands.mail_replies.drafting import Written, drafter, expected_language, written
-from jess.commands.mail_replies.kept import note
+from jess.commands.mail_replies.kept import carry_from, note
 from jess.commands.mail_replies.knowing import what_jess_knows
 from jess.commands.mail_replies.sending import SendEmail
 from jess.commands.mail_replies.wanted import CantWriteError, Whom, Wish
 from jess.commands.people.from_mail import own_addresses
 from jess.commands.people.views import Channel
 from jess.commands.runs.leases import HeldRun
-from jess.commands.runs.parking import carry_sources
 from jess.commands.writing.drafting import HowToWrite, how_to_write
 from jess.commands.writing.recipient import Recipient
 from jess.db.connection_models import Connection
 from jess.db.mail_models import MailDraftRow
-from jess.db.time_models import Run
 from jess.providers.mail import SUBJECT_LENGTH, Draft, DraftChangedError, DraftContent, Email, MailProvider
 from jess.settings import get_settings
 from shared.email_content import digest_of
@@ -131,12 +127,7 @@ async def _note_sources(held: HeldRun, wish: Wish, about: _About) -> None:
 
     loaded = Loaded(threads={about.thread} if about.thread else set())
     async with held.record.transaction() as session:
-        before = wish.draft.run_id if wish.draft else None
-        if before is not None and before != held.id:
-            await carry_sources(session, before, held.id)
-            tainted = select(Run.tainted).where(Run.id == before)
-            if (await session.execute(tainted)).scalar_one_or_none():
-                await session.execute(update(Run).where(Run.id == held.id).values(tainted=True))
+        await carry_from(session, wish.draft.run_id if wish.draft else None, held)
         await record_sources(session, held.id, loaded)
 
 

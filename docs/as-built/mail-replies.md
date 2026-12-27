@@ -1,6 +1,6 @@
 # Writing and sending emails
 
-A reply ready when someone expects one, in Gmail and on its card, sent only as you allow (features §14, §18; tech §1.5, §5.1; D120, D142, D145; migration 0073; `jess/commands/mail_replies/`, `jess/tools/mail.py`, `jess/api/mail.py`), in the API. It has no screens yet. An email nobody answered is [asked again](mail-follow-ups.md). What the mailbox lets Jess do: [Mail](mail.md).
+A reply ready when someone expects one, in Gmail and on its card, sent only as you allow (features §14, §18; tech §1.5, §5.1; D120, D142, D145; migration 0073; `jess/commands/mail_replies/`, `jess/tools/mail.py`, `jess/api/mail.py`), in the API and [the Inbox](frontend.md). An email nobody answered is [asked again](mail-follow-ups.md). What the mailbox lets Jess do: [Mail](mail.md).
 
 ## Whether Jess writes
 
@@ -16,17 +16,17 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 - **From** the account the thread is in. A new email leaves from the account of its item's space, or the only one there is; otherwise Jess asks.
 - **What the writer is told** (`writing.py`, `knowing.py`): the last 8 emails of the thread, each checked for [orders](outside-words.md), the pages of the people it goes to and of their companies, the items linked to the thread with their projects' pages, and [how you write](writing.md). Each is noted among the run's sources, and a run that finds the draft again with `mail_find` takes them as its own. When the email it answers seems to give orders, or can't be checked, nothing is written.
 - **The language** is that of the email it answers. Code looks at the answer, and has it written again once when it is in another.
-- **One draft for a thread:** a change is made to the draft there is, from its text as it is in Gmail now, by the version read. `POST /api/mail/drafts/{id}/change` with what to change opens the chat that does it.
+- **One draft for a thread:** a change is made to the draft there is, from its text as it is in Gmail now, by the version read. `POST /api/mail/drafts/{id}/change` with what to change opens the chat that does it, and the draft's card says the new text.
 
 ## Its card
 
 `sending.py`, the effect `mail.send`; `offering.py`, the kind `mail.draft`.
 
-- **To send:** the card shows the account, each recipient, the subject, the text and the files, read from the draft itself. The whole message is `beside`, in `message`. "Don't ask again" names the recipients.
+- **To send:** the card shows the account, each recipient, the subject, the text and the files, read from the draft itself. The text a yes sends is in the payload (`quoted`), so the approval's frame shows it. The whole message is `beside`, in `message`, with `email_id`, the email it answers: `GET /api/mail/emails/{id}` reads that one from the mailbox, as text, and keeps none of it. "Don't ask again" names the recipients.
 - **Drafts only:** with sending off or not granted, or a draft of more than 6 recipients or 3 files, or one Jess can't show whole, the card is no approval. It opens the draft in Gmail, and says the same warnings.
 - **No** takes Jess's draft out of the mailbox once Undo is no longer offered (`leaving.py`): 10 seconds later for a card to send, at the next read of the mailbox for one of drafts only. A draft you edited stays, and is yours. On an email that [asks again](mail-follow-ups.md#asking-again), the no is "Wait a week".
 - **Unanswered,** a card to send ends after a week, which takes the draft out too. A card of drafts only stays until you answer it, or send or delete the draft.
-- **"Keep it in Gmail",** on a card of drafts only, leaves the draft to you: Jess no longer follows it.
+- **"Keep it in Gmail",** the yes of a card of drafts only, which the Inbox doesn't draw, leaves the draft to you: Jess no longer follows it.
 
 ## Sending
 
@@ -55,6 +55,8 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 ## A message Jess can't send
 
 `hand_off.py`, kind `messages.hand_off`: the text on a card, with a link that opens WhatsApp with it filled in. The link is there only when you confirmed a number of theirs, written in the international form. Nothing leaves from Jess.
+
+The card keeps whom it is for, and the run and chat that wrote it. `POST /api/mail/messages/{decision_id}/change` with what to change opens the chat that writes it again (`message_hand_off` with `decision_id`): the same card says the new text, while it is open, and the new run takes on what the one before had read, and its taint.
 
 ## Kept
 
