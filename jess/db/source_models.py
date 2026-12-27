@@ -154,6 +154,9 @@ class SourceReview(Base):
     emails: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     # You put the label "Jess" on the thread: it is gone through again when it grows, while the label is there
     labelled: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Asked for again while it was under way, as when an email came: it goes again once that ends. True: for the label
+    # alone. NULL: it wasn't
+    again_labelled: Mapped[bool | None] = mapped_column(Boolean)
     run_id: Mapped[UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = created_at_column()
 

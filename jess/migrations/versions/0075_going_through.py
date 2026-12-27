@@ -64,6 +64,7 @@ def _reviews() -> None:
         sa.Column("next_try_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("emails", postgresql.ARRAY(sa.Text()), server_default=sa.text("'{}'"), nullable=False),
         sa.Column("labelled", sa.Boolean(), server_default=sa.text("false"), nullable=False),
+        sa.Column("again_labelled", sa.Boolean(), nullable=True),
         sa.Column("run_id", sa.Uuid(), nullable=True),
         created_at_column(),
         *(sa.CheckConstraint(rule, name=op.f(f"ck_{REVIEWS}_{name}")) for name, rule in checks.items()),

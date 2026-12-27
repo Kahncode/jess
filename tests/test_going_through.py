@@ -8,12 +8,13 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.going_through import through_run
 from jess.commands.items.common import Preset
 from jess.commands.people.persons import AddPerson
 from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder
-from tests.going_through_desk import CARD, Found, go, label
+from tests.going_through_desk import CARD, Found, go, label, steps
 from tests.items import item, run
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail
 from tests.outside_desk import unmarked_in
@@ -163,6 +164,26 @@ async def test_a_thread_that_grew_is_gone_through_for_what_is_new(desk: SortingM
     await desk.receive("Re: The move", "One more thing: return the keys.", thread="move")
     await desk.work()
     assert len(desk.models.calls) == start
+
+
+async def test_an_email_that_comes_while_its_thread_is_gone_through_is_gone_through_next(
+    desk: SortingMail, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await label(desk, await desk.receive("The move", "The van must be booked.", thread="move"))
+    propose, came = through_run._propose, []  # noqa: SLF001 - between the read and what comes of it
+
+    async def later(*given: Any) -> Any:  # noqa: ANN401
+        if not came:
+            came.append(await desk.receive("Re: The move", "Please measure the sofa too.", thread="move"))
+        return await propose(*given)
+
+    monkeypatch.setattr(through_run, "_propose", later)
+    first, then = Found("van must be booked", "Book the van"), Found("measure the sofa", "Measure the sofa")
+    desk.models.answers = [*steps(first), *steps(then)]
+    await desk.work()
+    titles = [each["reading"]["title"] for each in (await review(desk))["things"]]
+    assert titles == ["Book the van", "Measure the sofa"]
+    assert (await desk.run("SELECT state FROM source_reviews")).scalar_one() == "done"
 
 
 async def test_a_threads_text_is_in_no_table(desk: SortingMail) -> None:

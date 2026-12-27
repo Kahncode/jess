@@ -150,12 +150,16 @@ def as_file(row: SourceRow) -> SourceFile:
 
 
 def as_passage(name: str, each: SourceSegment, link: str | None = None) -> SourcePassage:
-    """`link`: to a thread in its mailbox."""
+    """
+    `link`: to a thread in its mailbox.
+
+    A thread is read live, where its topics have no number: its position is the start, from which it can be read on.
+    """
     return SourcePassage(
         source_id=each.source_id,
         passage_id=each.id,
         name=name,
-        position=each.position,
+        position=each.position if each.part is None else 0,
         label=each.label,
         text=each.text,
         link=link or link_to(each.source_id, each.position),

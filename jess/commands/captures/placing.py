@@ -151,10 +151,12 @@ class Placing:
         """
         The one you typed first, then the one it named, then a new one, once however many things go in it.
 
-        One you gave since, in its review, comes before the one you typed.
+        One you gave since, in its review, comes before the one you typed. So does the one a topic of a source is
+        about: what you added a file with is for the topics that match none.
         """
         typed = None if PROJECT & set(reading.yours) else self.capture.project_id
-        for each in (typed, reading.project_id):
+        first = (typed, reading.project_id) if reading.source is None else (reading.project_id, typed)
+        for each in first:
             if each is not None and await self._is_open(each):
                 return each
         if reading.new_project is None or reading.what is What.PROJECT:
@@ -265,9 +267,14 @@ class Placing:
         await choose(self.session, item_id, reading)
 
     async def _move(self, item: Item, reading: Reading, project_id: UUID | None) -> None:
-        """Into the project you typed or gave, unless one is in the other already, under a part of it too."""
+        """
+        Into the project you typed or gave, unless one is in the other already, under a part of it too.
+
+        News from a source moves nothing: the project its file was added with isn't said of each task in it.
+        """
         given = bool(PROJECT & set(reading.yours))
-        if item.preset == Preset.PROJECT or not (given or (project_id and project_id == self.capture.project_id)):
+        typed = reading.source is None and project_id is not None and project_id == self.capture.project_id
+        if item.preset == Preset.PROJECT or not (given or typed):
             return
         if project_id is not None:
             for around, inside in ((project_id, item.id), (item.id, project_id)):

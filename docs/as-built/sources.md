@@ -41,7 +41,7 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 
 One messy thread or document about several things becomes updates to what you have, on one card. `jess/commands/going_through/`.
 
-- **What starts it** (`starting.py`): the label "Jess" on a thread; a chat, with the tool `sources_go_through`, for a file, a thread or an email; a file just read, once; your yes to the card "Go through the emails?" (`sources.offer`, `offering.py`), which the [sorting of mail](mail-sorting.md) raises for a thread it says is about several matters; and `POST /api/sources/{id}/go-through`. A no to that card holds until the thread has a new email. The label is followed: each new email is gone through while the thread has it, and no more once you take it off.
+- **What starts it** (`starting.py`): the label "Jess" on a thread; a chat, with the tool `sources_go_through`, for a file, a thread or an email; a file just read, once; your yes to the card "Go through the emails?" (`sources.offer`, `offering.py`), which the [sorting of mail](mail-sorting.md) raises for a thread it says is about several matters; and `POST /api/sources/{id}/go-through`. A no to that card holds until the thread has a new email. The label is followed: each new email is gone through while the thread has it, and no more once you take it off. A thread asked for again while it is under way, as when an email comes meanwhile, goes again once that ends.
 - **A thread is a source** of kind `thread`, only linked: its ids and its subject. Its text is read live from the mailbox and goes to no table and no log. A segment of it keeps the email it is in, the characters it spans there, the hash of the words, and as its text the excerpt alone. Attachments are read by [the process that reads documents](#the-process-that-reads-a-document) and not kept: 5 documents an email, no picture, sound or invitation. Its source stays when you remove the account.
 - **The run** `sources.go_run` (`through_run.py`) is the reader: of the kind `model`, tainted from the start, with no tools. Every passage is checked for orders first, and one that gives some is left out. When all of them do, nothing is taken (`held_back`). Over 400,000 characters, it isn't gone through (`too_long`).
 - **Three typed steps** (`steps.py`, `topics.py`), 40,000 characters at a time, by the model for `classifier`: split it into topics, each with its first and last sentence and an excerpt; say what each is (`nothing`, `fact`, `your_task`, `you_promised`, `they_promised`, `offer`, `reference`); match each to a task, a project and a person of the lists code gives, by short names.
@@ -53,8 +53,8 @@ One messy thread or document about several things becomes updates to what you ha
 
   | Found | Becomes |
   | --- | --- |
-  | news of a task you have | its due day and what else is a field of it. None of the words go into it: the link has them |
-  | something for you to do, or that you promised | a task marked as from outside, in the project it matches, else in a new one it names |
+  | news of a task you have | its due day and what else is a field of it. None of the words go into it: the link has them. It stays in its project |
+  | something for you to do, or that you promised | a task marked as from outside, in the project it matches, else in the one you added the file with, else in a new one it names |
   | someone's promise | waiting on them, with a nudge the day after it was promised for. The task it is about waits, if you have it |
   | a fact | a line on the page of the person, else of the project, else a new note, as claimed by who said it (`captures/sourced.py`) |
   | work Jess offers | a task of Jess's |
@@ -66,7 +66,7 @@ One messy thread or document about several things becomes updates to what you ha
 ## Finding it again
 
 - **`search_sources`** also asks each mailbox's own search (`going_through/live.py`), reads the first three threads it finds live, and gives the passages that hold the words, with the link to the thread in Gmail. A mailbox that doesn't answer is counted, and the rest is still given.
-- **In the files** (`search.py`): PostgreSQL's full text over the passages, as they are and stemmed in English, French, German, Spanish, Italian, Portuguese and Dutch, since nothing says which language a file is in. Those with every word come first, then those with some. It also gives the files whose name has the words, with their state.
+- **In the files** (`search.py`): PostgreSQL's full text over the passages, as they are and stemmed in English, French, German, Spanish, Italian, Portuguese and Dutch, since nothing says which language a file is in. Those with every word come first, then those with some. The excerpts kept of a thread are given with the position 0, as `read_source` counts the passages of the live thread. It also gives the files whose name has the words, with their state.
 - **`read_source`**: ten passages from a position, of a file, or of a thread read live, its emails first and then their attachments. Nothing of a file is given before it is checked.
 - **Links:** each passage of a file has its own, `/sources/{id}?passage=N`; a thread's is its page in Gmail.
 - **Taint:** all of it is [someone else's words](outside-words.md), so either tool taints the run, and each passage read is in `run_sources` (kind `source`), by its segment. A thread's passage is a segment when its words are still those of a topic found before, by their hash; any other is the thread's (kind `thread`).

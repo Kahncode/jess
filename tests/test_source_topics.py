@@ -7,9 +7,12 @@ from uuid import UUID, uuid7
 import pytest
 from sqlalchemy import insert
 
+from jess.commands import Actor
 from jess.commands.effects.emails import ThreadRef
 from jess.commands.going_through.starting import go_through, go_through_thread
 from jess.commands.items.common import Preset
+from jess.commands.layer import ChangeSetRow, recording
+from jess.db.capture_models import Capture
 from jess.db.database import Database
 from jess.db.source_models import SourceRow, SourceSegment
 from jess.settings import JessSettings
@@ -36,14 +39,18 @@ async def thread_of(desk: Replies, email_id: UUID) -> ThreadRef:
     return ThreadRef(connection_id=desk.mail.account, thread_id=thread_id)
 
 
-async def shared_file(desk: Replies, *found: Found) -> UUID:
-    """A file about two clients, gone through."""
+async def shared_file(desk: Replies, *found: Found, added_to: UUID | None = None) -> UUID:
+    """A file about two clients, gone through. `added_to`: the project you gave with it."""
     source_id = uuid7()
     async with desk.mail.session() as session:
         row = {"id": source_id, "user_id": desk.mail.user, "sha256": "a" * 64, "name": "minutes.txt", "state": "ready"}
         await session.execute(insert(SourceRow).values(**row, media_type="text/plain", size_bytes=len(MINUTES)))
         passage = {"id": uuid7(), "user_id": desk.mail.user, "source_id": source_id, "position": 0, "label": ""}
         await session.execute(insert(SourceSegment).values(**passage, start=0, end=len(MINUTES), text=MINUTES))
+        if added_to is not None:
+            capture = {"id": uuid7(), "user_id": desk.mail.user, "source": "file", "outside": True, "state": "sorted"}
+            async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Added")):
+                await session.execute(insert(Capture).values(**capture, source_id=source_id, project_id=added_to))
         await go_through(session, source_id)
     await go(desk.mail, *found)
     return source_id
@@ -116,6 +123,43 @@ async def test_a_chat_answers_from_a_thread_with_the_passage_and_its_link(desk: 
     # Of the emails, only the excerpt was kept
     kept = await desk.mail.run("SELECT text FROM source_segments")
     assert list(kept.scalars()) == ["oak floor costs"]
+
+
+async def test_a_thread_can_be_read_on_from_an_excerpt_kept_of_it(desk: Replies) -> None:
+    email_id = await desk.receive("The oak floor costs 4,000.\nThe tiles come later.")
+    async with desk.mail.session() as session:
+        source_id, _ = await go_through_thread(session, await thread_of(desk, email_id))
+    await go(
+        desk.mail,
+        Found("oak floor costs", "The price of the floor", "reference"),
+        Found("tiles come later", "The tiles", "reference"),
+    )
+    async with desk.chat() as held:
+        # Stemmed, which the words of the mailbox aren't
+        found = (await call_tool(held, "search_sources", {"words": "tile"})).content["passages"]
+        (kept,) = [each for each in found if "tiles come later" in each["text"] and "The tiles" not in each["text"]]
+        wanted = {"source_id": str(source_id), "from_position": kept["position"]}
+        assert "The tiles come later" in str(await call_tool(held, "read_source", wanted))
+
+
+async def test_the_project_a_file_was_added_with_is_for_the_topics_that_match_none(desk: Replies) -> None:
+    made: dict[str, UUID] = {}
+    async with desk.mail.session() as session:
+        for name in ("Kitchen", "Garden"):
+            project = await item(session, name, preset=Preset.PROJECT, space_id=desk.effects.space_id)
+            made[name] = project.id
+        await item(session, "Pay Tom", space_id=desk.effects.space_id, parent_id=made["Garden"])
+    await shared_file(
+        desk,
+        Found("Tom pays 700", "Tom's rate", same_as="Pay Tom", more={"due": "2099-01-05"}),
+        Found("for the garden", "Plant the trees", project="Garden"),
+        Found("Ada pays 900", "Bill Ada"),
+        added_to=made["Kitchen"],
+    )
+    await desk.mail.answer(await desk.card(CARD), confirmed=True)
+    query = "SELECT i.title, p.title AS project FROM items i JOIN items p ON p.id = i.parent_id"
+    where = {row.title: row.project for row in await desk.mail.run(query)}
+    assert where == {"Pay Tom": "Garden", "Plant the trees": "Garden", "Bill Ada": "Kitchen"}
 
 
 async def test_a_mailbox_that_doesnt_answer_still_leaves_the_files(desk: Replies) -> None:

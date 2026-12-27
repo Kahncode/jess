@@ -59,19 +59,28 @@ async def go_through(session: AsyncSession, source_id: UUID, *, labelled: bool =
     """
     Queue it. False: it is a document gone through already, or it is under way.
 
+    A thread under way goes again once that ends, as its run may have read it before what is new came.
     `labelled`: for the label "Jess" alone, so it is left if you took that off meanwhile.
     """
     source = await get_source(session, source_id, lock=True)
     if source.state != SourceState.READY:
         raise NotReadyError
     review = await find_review(session, source_id, lock=True)
-    if review is not None and (review.state == "waiting" or (review.state == "done" and not _grows(source))):
+    if review is not None and review.state in {"waiting", "done"} and not _grows(source):
         return False
-    values = {"state": "waiting", "labelled": labelled, "run_id": None} | _FORGOTTEN
+    if review is not None and review.state == "waiting":
+        # Asked for by you, it goes whatever becomes of the label
+        await _note(session, source_id, again_labelled=labelled and review.again_labelled is not False)
+        return False
+    await _queue(session, source_id, labelled=labelled)
+    return True
+
+
+async def _queue(session: AsyncSession, source_id: UUID, *, labelled: bool) -> None:
+    values = {"state": "waiting", "labelled": labelled, "again_labelled": None, "run_id": None} | _FORGOTTEN
     new = insert(SourceReview).values(source_id=source_id, user_id=await require_user(session), **values)
     await session.execute(new.on_conflict_do_update(index_elements=[SourceReview.source_id], set_=values))
     await defer(session, start_going_through, source_id=str(source_id))
-    return True
 
 
 def _grows(source: SourceRow) -> bool:
@@ -152,6 +161,9 @@ async def cant_go_through(session: AsyncSession, source_id: UUID, failure: Failu
     review = await find_review(session, source_id, lock=True)
     if review is None or review.state == "done":
         return
+    if review.again_labelled is not None and not failure.again and failure is not STOPPED:
+        await _queue(session, source_id, labelled=review.again_labelled)
+        return
     next_try = None
     if failure.again:
         next_try = await database_now(session) + BACKOFF[min(review.tries, len(BACKOFF) - 1)]
@@ -160,8 +172,12 @@ async def cant_go_through(session: AsyncSession, source_id: UUID, failure: Failu
     await _note(session, source_id, **failed, next_try_at=next_try, run_id=None)
 
 
-async def gone_through(session: AsyncSession, source_id: UUID, emails: list[str]) -> None:
-    await _note(session, source_id, state="done", emails=emails, run_id=None, **_FORGOTTEN)
+async def gone_through(session: AsyncSession, review: SourceReview, emails: list[str]) -> None:
+    """`review`: as it is now, locked. It goes again at once if it was asked for meanwhile."""
+    again = review.again_labelled
+    await _note(session, review.source_id, state="done", emails=emails, run_id=None, **_FORGOTTEN)
+    if again is not None:
+        await _queue(session, review.source_id, labelled=again)
 
 
 async def note_label(session: AsyncSession, source_id: UUID, *, labelled: bool) -> None:

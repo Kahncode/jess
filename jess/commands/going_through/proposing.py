@@ -92,7 +92,7 @@ class ProposeTopics(Command[None]):
         await session.execute(
             update(SourceReview).where(SourceReview.source_id == source.id).values(capture_id=capture.id)
         )
-        await gone_through(session, source.id, list(self.emails))
+        await gone_through(session, review, list(self.emails))
         if source.connection_id is not None and source.external_id is not None:
             await close_offer(session, ThreadRef(connection_id=source.connection_id, thread_id=source.external_id))
         found = sum(each is not Outcome.NOTHING for each in outcomes)
