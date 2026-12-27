@@ -10,6 +10,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
   canceled so.
 - `rituals`: your rituals, asked to change by a card, and what comes out of their parts.
 - `questions`: asks you something, and waits for the answer.
+- `writing`: the two tools of the interview about how you write.
 """
 
 from jess.tools import (
@@ -27,6 +28,7 @@ from jess.tools import (
     questions,
     registry,
     rituals,
+    writing,
 )
 
 __all__ = [
@@ -44,4 +46,5 @@ __all__ = [
     "questions",
     "registry",
     "rituals",
+    "writing",
 ]

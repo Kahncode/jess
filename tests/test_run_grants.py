@@ -20,6 +20,8 @@ from jess.commands.runs.leases import RunKind
 from jess.commands.scheduling.rules import RemoveRule, list_rules
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.settings import ChangeSettings
+from jess.commands.writing.kept import read_file, write_page
+from jess.commands.writing.page import WritingPage, everywhere
 from jess.db.database import Database
 from jess.jobs import Work
 from jess.settings import JessSettings, SecretsSettings
@@ -54,6 +56,8 @@ YOURS = (
     # How to work with you, and the soul file
     "agreement_docs",
     "agreement_revisions",
+    # How you write, whose file is compared too
+    "writing_pages",
     # What runs by itself, and when
     "routines",
     "rituals",
@@ -72,7 +76,8 @@ async def desk(
 
 async def yours(work: Work) -> dict[str, list[str]]:
     async with work.transaction() as session:
-        return {
+        page = str(await read_file(session))
+        return {"writing": [page]} | {
             table: sorted((await session.execute(text(f"SELECT to_jsonb(t)::text FROM {table} t"))).scalars())  # noqa: S608
             for table in YOURS
         }
@@ -97,6 +102,18 @@ async def test_with_every_tool_granted_a_run_changes_nothing_that_is_only_yours(
         with refused:
             await execute(session, command, actor=Actor.JESS)
 
+    assert await yours(work) == before
+
+
+async def test_no_run_writes_the_page_on_how_you_write_whatever_calls_it(
+    database: Database, user_id: uuid.UUID
+) -> None:
+    work = Work(database, user_id)
+    before = await yours(work)
+    async with agent_run(work, SecretsClient(SecretsSettings())) as held:
+        async with held.work(RUN_COMMANDS).transaction() as session:
+            with pytest.raises(NotForRunsError):
+                await write_page(session, None, WritingPage(everywhere=everywhere("Shout.")), "Changed")
     assert await yours(work) == before
 
 

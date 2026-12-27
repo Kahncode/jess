@@ -26,6 +26,7 @@ from jess.db.ritual_models import RitualRunPart
 from jess.db.run_models import RunEvent
 from jess.db.time_models import Run
 from jess.db.user import require_user
+from jess.db.writing_models import WritingInterview
 from jess.tools.grants import grants_for
 from jess.tools.loaded import Loaded, record_sources
 
@@ -98,6 +99,16 @@ async def turn_at_work(session: AsyncSession, chat_id: UUID) -> UUID | None:
     return (await session.execute(query)).scalar_one_or_none()
 
 
+async def _purpose(session: AsyncSession, chat_id: UUID) -> str:
+    """What the chat is for, which says its tools: a part of a ritual, the interview about how you write, or anything."""
+    of_ritual, of_interview = (
+        exists().where(each.chat_id == chat_id).label(name)
+        for each, name in ((RitualRunPart, "ritual"), (WritingInterview, "interview"))
+    )
+    found = (await session.execute(select(of_ritual, of_interview))).one()
+    return "ritual" if found.ritual else "interview" if found.interview else "chat"
+
+
 async def open_turn(session: AsyncSession, chat: Chat) -> UUID | None:
     """A turn that will read what is unread; None: nothing is. Whoever calls starts it once this is committed."""
     if not (await session.execute(select(exists().where(_unread(chat.id))))).scalar_one():
@@ -105,8 +116,7 @@ async def open_turn(session: AsyncSession, chat: Chat) -> UUID | None:
     items = await linked_items(session, chat.id)
     before = select(Run.id).where(Run.chat_id == chat.id).order_by(Run.id.desc()).limit(1)
     last = (await session.execute(before)).scalar_one_or_none()
-    of_ritual = select(exists().where(RitualRunPart.chat_id == chat.id))
-    grants = grants_for(RunKind.AGENT, "ritual" if (await session.execute(of_ritual)).scalar_one() else "chat")
+    grants = grants_for(RunKind.AGENT, await _purpose(session, chat.id))
     new = NewRun(
         RunKind.AGENT, "chat", grants=grants, item_id=items[0] if items else None, chat_id=chat.id, tainted=chat.tainted
     )

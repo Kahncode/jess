@@ -100,6 +100,9 @@ OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_h
 CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
+# The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
+INTERVIEW = {"writing_ask": {"decisions.raise"}, "writing_propose": {"decisions.raise_approval"}}
+
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT
@@ -114,6 +117,8 @@ AGENT_RUNS: dict[str, Tools | None] = {
     "run": SUB_RUN,
     "answer": None,
 }
+# A chat's turn, by what the chat is for
+CHATS_OF_THEIR_OWN: dict[str, Tools] = {"interview": INTERVIEW}
 
 
 @dataclass(frozen=True)
@@ -132,11 +137,15 @@ MODEL_RUNS = {
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A ritual's first lines, from its rows
     ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # Your sent emails: what it saw is for the interview, never for the page
+    ("writing.read_sent", "yours"): ModelRun(frozenset()),
     # The reader again: what it files away is decided by the trust rules
     ("mail.sort_run", "shared"): ModelRun(frozenset({"mail.propose", "effects.request"}), tainted=True),
 }
 
 
+# Those that need a mailbox
+OF_MAIL = {"mail.sort_run", "writing.read_sent"}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
 AGENT_JOBS = {"rituals.part_run"}
 
@@ -153,9 +162,9 @@ def test_each_kind_of_run_has_a_row() -> None:
     assert jobs == {name for name, _ in MODEL_RUNS} | AGENT_JOBS
 
 
-@pytest.mark.parametrize("trigger", [name for name, tools in AGENT_RUNS.items() if tools is not None])
+@pytest.mark.parametrize("trigger", [*(name for name, tools in AGENT_RUNS.items() if tools is not None), "interview"])
 def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -> None:
-    row = AGENT_RUNS[trigger]
+    row = (AGENT_RUNS | CHATS_OF_THEIR_OWN)[trigger]
     assert row is not None
     given = {name: TOOLS[name].commands for name in grants_for(RunKind.AGENT, trigger)}
     assert given == row
@@ -225,7 +234,7 @@ async def _held_to(row: ModelRun, desk: Capturing | SortingMail, asked: list[fro
         assert _offered(request.content) == ["final_result"]
 
 
-@pytest.mark.parametrize(("job", "words"), [each for each in MODEL_RUNS if each[0] != "mail.sort_run"])
+@pytest.mark.parametrize(("job", "words"), [each for each in MODEL_RUNS if each[0] not in OF_MAIL])
 async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
     desk: Capturing, asked: list[frozenset[str]], job: str, words: str
 ) -> None:
@@ -247,6 +256,15 @@ async def test_so_does_the_sorting_of_mail(mail: SortingMail, asked: list[frozen
     await mail.wake(read(to_do("Book the van"), {"archive": True}))
     assert len(await mail.cards("effects.approve")) == 1
     await _held_to(MODEL_RUNS["mail.sort_run", "shared"], mail, asked)
+
+
+async def test_so_does_the_reading_of_what_you_sent(mail: SortingMail, asked: list[frozenset[str]]) -> None:
+    headers = {"From": "alex.example@gmail.com", "To": "ada@example.com"}
+    mail.box.receive("Boxes", "The boxes are packed and wait in the hall.", labels=("SENT",), headers=headers)
+    mail.models.answers = [calls("final_result", everywhere="Short sentences.")]
+    assert (await mail.jess.write("/api/writing/interview")).is_success
+    await mail.work()
+    await _held_to(MODEL_RUNS["writing.read_sent", "yours"], mail, asked)
 
 
 def _offered(content: bytes) -> list[str]:

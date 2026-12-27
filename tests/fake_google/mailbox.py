@@ -111,13 +111,13 @@ class Mailbox:
 
     def search(self, query: str) -> list[Item]:
         """
-        `after:`, `before:`, `from:`, `list:`, `in:`, `-in:` and words of the subject; the newest first.
+        `after:`, `before:`, `from:`, `to:`, `list:`, `in:`, `-in:` and words of the subject; the newest first.
 
         Asked for, it gives Spam and the trash.
         """
         before = re.search(r"\bbefore:(\d+)", query)
         sender, of_list = re.search(r"\bfrom:(\S+)", query), re.search(r"\blist:(\S+)", query)
-        after = re.search(r"\bafter:(\d+)", query)
+        after, to = re.search(r"\bafter:(\d+)", query), re.search(r'\bto:"?([^\s"]+)', query)
         places = {each.upper() for each in re.findall(r"(?<!-)\bin:(\w+)", query)}
         words = [each.lower() for each in query.split() if ":" not in each]
 
@@ -130,6 +130,7 @@ class Mailbox:
                 and (not after or int(each["internalDate"]) >= int(after[1]) * 1000)
                 and (not before or int(each["internalDate"]) < int(before[1]) * 1000)
                 and (not sender or sender[1].lower() in headers["From"].lower())
+                and (not to or to[1].lower() in f"{headers.get('To')} {headers.get('Cc')}".lower())
                 and (
                     not of_list or of_list[1].replace("@", ".") in headers.get("List-Id", "").lower().replace("@", ".")
                 )

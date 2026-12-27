@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.recorded import put_back, settle, wrote_pages
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes, restore
 from jess.commands.layer import COMMANDS, Actor, ChangeSetRow, CommandError, NotFoundError, recording
+from jess.commands.writing import kept as writing
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.models import ChangeSet, Run
 
@@ -122,6 +123,8 @@ async def check_undo(session: AsyncSession, change_set_id: UUID) -> tuple[Change
     if wrote_pages(changes):
         # What you changed by hand since counts as changed since
         await settle(session)
+    if writing.wrote(changes):
+        await writing.settle(session)
     if changed := await changed_since(session, changes, lock=True):
         raise ChangedSinceError(changed)
     return original, changes
@@ -151,6 +154,8 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, even
                 await restore(session, change)
             if wrote_pages(changes):
                 await put_back(session, changes, row.summary)
+            if writing.wrote(changes):
+                await writing.put_back(session, row.summary)
     except IntegrityError as error:
         raise ConflictsError from error
     return row.id
