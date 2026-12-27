@@ -110,10 +110,10 @@ async def test_no_run_writes_the_page_on_how_you_write_whatever_calls_it(
 ) -> None:
     work = Work(database, user_id)
     before = await yours(work)
-    async with agent_run(work, SecretsClient(SecretsSettings())) as held:
-        async with held.work(RUN_COMMANDS).transaction() as session:
-            with pytest.raises(NotForRunsError):
-                await write_page(session, None, WritingPage(everywhere=everywhere("Shout.")), "Changed")
+    client, shouting = SecretsClient(SecretsSettings()), WritingPage(everywhere=everywhere("Shout."))
+    async with agent_run(work, client) as held, held.work(RUN_COMMANDS).transaction() as session:
+        with pytest.raises(NotForRunsError):
+            await write_page(session, None, shouting, "Changed")
     assert await yours(work) == before
 
 

@@ -6,7 +6,7 @@ changed since, it is refused with both versions. Another part may have changed: 
 """
 
 from typing import Any, Self
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from pydantic import BaseModel
 from sqlalchemy import exists, select
@@ -152,7 +152,9 @@ class AddPart(WritingCommand[WritingView]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:  # noqa: ARG003
-        return cls(part=NewPart(name="Email to clients", channel=Channel.EMAIL, audience="clients", text="Formal."))
+        # Another name each time: an example may run beside another
+        name = f"Email to clients {uuid7().hex[-8:]}"
+        return cls(part=NewPart(name=name, channel=Channel.EMAIL, audience="clients", text="Formal."))
 
 
 class ChangePart(WritingCommand[WritingView]):
@@ -172,7 +174,7 @@ class ChangePart(WritingCommand[WritingView]):
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         part = await _example_part(session)
-        return cls(part_id=part.id, part=NewPart(name="Clients", text="Formal and short."), base_version=part.version)
+        return cls(part_id=part.id, part=NewPart(name=part.name, text="Formal and short."), base_version=part.version)
 
 
 class WriteEverywhere(WritingCommand[WritingView]):

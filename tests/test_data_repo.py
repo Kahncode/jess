@@ -90,7 +90,7 @@ def test_a_commit_holds_its_area_alone(repo: DataRepo) -> None:
 
     assert _log(repo.root) == ["skill: add triage", "data: start the history"]
     assert _git(repo.root, "show", "--name-only", "--format=") == ["skills/triage/SKILL.md"]
-    assert {path.name for path in repo.root.iterdir()} == {".git", "brain", "skills", "files", "theme"}
+    assert {path.name for path in repo.root.iterdir()} == {".git", "brain", "skills", "files", "theme", "writing"}
 
 
 def test_going_back_restores_exactly_the_files_of_that_time(repo: DataRepo, clock: Clock) -> None:

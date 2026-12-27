@@ -92,6 +92,7 @@ class BrainFiles:
         at.parent.mkdir(parents=True, exist_ok=True)
         # Inside git's own folder, so never committed until it takes its place. Each area has its own lock, so its own
         writing = self.repo.root / ".git" / f"jess.{self.area}"
+        writing.parent.mkdir(exist_ok=True)
         writing.write_bytes(content)
         writing.replace(at)
 
