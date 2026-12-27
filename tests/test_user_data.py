@@ -61,6 +61,7 @@ from jess.worker.main import run_worker
 from shared.approval_contract import Action
 from tests.conftest import ScratchDatabase, signed_in_token
 from tests.mail_rows import fill_mail
+from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
 from tests.source_rows import fill_sources
 from tests.writing_desk import fill_writing
@@ -109,6 +110,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
     await fill_writing(session)
+    await fill_push(session)
     await start_replan(session)
     await reserve(session, Purpose(Role.CHAT), "example/large", Decimal("0.01"), typed=False)
     await keep_listed(

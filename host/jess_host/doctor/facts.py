@@ -120,6 +120,10 @@ class Host(Protocol):
         """Whether `secrets` refuses each way out of the sandbox it must, from the app in this container."""
         ...
 
+    def push_rules(self, container: str) -> dict[str, bool]:
+        """Whether `secrets` keeps the notifications' key and where they go as it must, from the app in this container."""
+        ...
+
     def send_probes(self, container: str) -> list[SendProbe]:
         """Whether each mailbox's sign-in could send mail, from the app in this container. Nothing is sent."""
         ...

@@ -17,15 +17,16 @@ from jess.commands.undo import AlreadyUndoneError, ChangedSinceError, NotUndoabl
 from jess.db.database import Database
 from jess.db.models import ChangeSet
 
-RECORDED_TABLES: LiteralString = """
+# With the devices that take notifications: commands write them, but nothing records them, as none can be brought back
+WRITTEN_TABLES: LiteralString = """
     SELECT c.relname::text FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-    WHERE t.tgname = 'record_change' ORDER BY 1
+    WHERE t.tgname = 'record_change' UNION SELECT 'push_subscriptions' ORDER BY 1
 """
 
 
 async def snapshot(session: AsyncSession) -> dict[str, Any]:
     """Every row commands write, and how many change sets there are."""
-    tables = (await session.execute(text(RECORDED_TABLES))).scalars().all()
+    tables = (await session.execute(text(WRITTEN_TABLES))).scalars().all()
     rows: dict[str, Any] = {
         table: sorted(
             (await session.execute(text(f"SELECT to_jsonb(t)::text FROM {table} t"))).scalars()  # noqa: S608

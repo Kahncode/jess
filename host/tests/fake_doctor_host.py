@@ -44,6 +44,7 @@ class FakeHost:
     logged: dict[str, str] = field(default_factory=dict)
     rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
     ways_out: dict[str, bool] = field(default_factory=lambda: {"a stopped run is refused": True})
+    pushes: dict[str, bool] = field(default_factory=lambda: {"a redirect isn't followed": True})
     probes: list[SendProbe] = field(
         default_factory=lambda: [SendProbe("Google, work account", chosen=False, can_send="no")]
     )
@@ -85,6 +86,10 @@ class FakeHost:
     def egress_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-secrets-1"
         return self.ways_out
+
+    def push_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.pushes
 
     def send_probes(self, container: str) -> list[SendProbe]:
         assert container == "jess-api-1"

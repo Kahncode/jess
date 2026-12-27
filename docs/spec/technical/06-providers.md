@@ -19,6 +19,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
   - created, last used, expiry if known;
   - **how to get it again**: re-run the sign-in for that connection, or a short instruction and link ("OpenRouter → Keys → Create key"; "Slack app 'Jess Work' → OAuth & Permissions").
   - **How it is written:** `secrets` can't reach Postgres, so it notes every change and use in its own store, in the same transaction; `jess` records each once in the inventory and, but for uses outside a run, in Activity, then `secrets` forgets it.
+  - **Not in it:** the key that signs notifications (§3.12). `secrets` makes it itself and makes another if it is lost, so there is nothing for you to give again.
 - **Secure field (D66):** `secrets` gives a one-time path, valid 10 minutes; the browser posts the value to it, and `jess` passes the bytes on without reading, logging or storing them. The answer says only that the key is saved.
 - **What the inventory is for:**
   - the Connections screen: each connection's own secrets, and those of no connection under Keys and logins (names, where used, last used, rotate, delete; values never shown) [features §18b, §22];

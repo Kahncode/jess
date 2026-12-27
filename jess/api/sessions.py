@@ -9,19 +9,17 @@ belongs to the passkey that opened it, and ends when that passkey is removed.
 import hashlib
 import secrets
 import uuid
-from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import Response
 
-from jess.db.access_tables import SignInSession
+from jess.db.access_tables import MAX_IDLE, SignInSession
 from jess.db.user import require_user
 
 # __Host-: the browser keeps it only when Secure, for the whole site, and from no other domain
 SESSION_COOKIE = "__Host-jess_session"
-MAX_IDLE = timedelta(days=90)
 _TOKEN_BYTES = 32
 USER_AGENT_MAX_LENGTH = 500
 

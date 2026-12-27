@@ -182,6 +182,7 @@ CREDENTIALS = {
     "1//0" + "3dEf" * 10: "google-credentials",
     "AIza" + "Sy4_-" * 7: "google-credentials",
     "sk-or" + "-v1-" + "0f1e" * 16: "model-credentials",
+    "jess-push" + "-" + "a1_" * 14 + "b": "push-credentials",
 }
 
 
@@ -215,6 +216,17 @@ def test_a_broken_rule_for_writing_to_the_calendars_fails_and_is_named() -> None
     assert "emailing guests" not in found["message"]
 
 
+def test_a_container_that_reaches_the_vault_or_a_broken_rule_of_the_notifications_key_fails() -> None:
+    reaching, broken = safe_host(), safe_host()
+    api = reaching.running[0]
+    reaching.running[0] = replace(api, mounts=(*api.mounts, ROOT / "vault"))
+    broken.pushes["a redirect isn't followed"] = False
+    for host, said in ((reaching, "jess-api-1 mounts"), (broken, "a redirect isn't followed")):
+        code, results = run(host)
+        found = results["push-key"]
+        assert (code, found["status"], said in found["message"]) == (1, "failure", True)
+
+
 @pytest.mark.parametrize(
     ("chosen", "can_send", "status"),
     [
@@ -243,6 +255,7 @@ def test_a_sign_in_that_could_send_without_your_choice_is_named_and_undoes_no_up
         {"GOOGLE__ADDRESS": "http://elsewhere.example"},
         {"google": '{"address": "http://elsewhere.example"}'},
         {"OPENROUTER__ADDRESS": "http://elsewhere.example"},
+        {"PUSH__ADDRESS": "http://elsewhere.example"},
         {"APP_ENVIRONMENT": "test"},
         {"CONFIG_YAML_PATH": "/srv/jess/data/config.yaml"},
     ],
@@ -270,6 +283,8 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "environment-secrets": "failure",
         "google-credentials": "failure",
         "model-credentials": "failure",
+        "push-credentials": "failure",
+        "push-key": "failure",
         "brain": "failure",
         "egress": "failure",
         "calendar-writes": "failure",

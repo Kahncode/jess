@@ -17,12 +17,14 @@ from pathlib import Path
 from uuid import UUID
 
 from jess_secrets import events, kit
-from jess_secrets.crypto import UnsealError, secret_data, unseal
+from jess_secrets.crypto import UnsealError, seal, secret_data, unseal
 from jess_secrets.errors import DamagedSecretError, SecretNotFoundError, State, VaultClosedError
 
 # Part of every value's associated data: a vault written by another version is never read as this one
 VAULT_VERSION = 1
 _FILE_MODE = 0o600
+# The key `secrets` makes for itself (`jess_secrets.push`). Not a `Kind`, so no request of `jess` can name or save one
+PUSH_KEY, OWN_CONNECTION = "push_key", "secrets"
 
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value BLOB NOT NULL)",
@@ -59,8 +61,8 @@ class Row:
     user: UUID
     connection: str
     kind: str
-    nonce: bytes
-    ciphertext: bytes
+    nonce: bytes = b""
+    ciphertext: bytes = b""
 
     def associated(self) -> bytes:
         return secret_data(VAULT_VERSION, self.user, self.connection, self.id, self.kind)
@@ -120,9 +122,18 @@ def all_rows(db: sqlite3.Connection) -> list[Row]:
 
 def owned_row(db: sqlite3.Connection, secret_id: UUID, user: UUID) -> Row:
     row = read_row(db, secret_id)
-    if row.user != user:
+    if row.user != user or row.kind == PUSH_KEY:
         raise SecretNotFoundError
     return row
+
+
+def insert_row(db: sqlite3.Connection, key: bytes, row: Row, secret: Secret, now: str) -> None:
+    """Add a secret, encrypted for this row: whatever nonce and ciphertext `row` has aren't used."""
+    nonce, ciphertext = seal(key, secret.content(), row.associated())
+    db.execute(
+        "INSERT INTO secrets VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (str(row.id), str(row.user), row.connection, row.kind, nonce, ciphertext, now, now),
+    )
 
 
 @contextmanager

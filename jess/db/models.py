@@ -47,6 +47,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     meeting_note_models,
     model_models,
     offered_time_models,
+    push_models,
     writing_models,
 )
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession

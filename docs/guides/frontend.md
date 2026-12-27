@@ -249,6 +249,8 @@ A journey that fails leaves its trace, its screenshot and the containers' logs i
 
 **The fake OpenRouter** (`tests/fake_openrouter_server.py`) serves the one of the app's own tests (`tests/fake_openrouter.py`): the key's test, the models with their prices, streamed replies, and what is said in recordings. `secrets` uses it under the same condition.
 
+**The fake push service** (`tests/fake_push_server.py`, at `JESS_E2E_PUSH`) stands for the browsers' own. `POST /control/devices` with the key of `GET /api/push` makes a device and gives the subscription to add; `GET /control/devices/{id}/messages` reads what reached it, decrypted; `DELETE /control/devices/{id}` makes it gone.
+
 ## Components
 
 - **One look, one source.** A component's look is a readable class in `components.css`, state is in attributes (`aria-pressed`, `aria-current`, `data-state`), and Tailwind's utilities only lay things out. `mockups.html` is built from the same file.

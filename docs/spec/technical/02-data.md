@@ -69,7 +69,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | `chats`, `messages`, `message_pictures`, `chat_items` | Transient chats, the pictures sent in them and the items they link to |
 | `change_sets`, `changes` | Undo and Activity |
 | `notifications` | What was pushed or held, its kind, why, devices and channels, and whether it counted against the daily limit (§3.12) |
-| `push_subscriptions` | Web Push endpoints per device |
+| `push_subscriptions`, `push_messages` | Web Push endpoints per device, gone with its session, and what waits to reach one |
 
 ### 2.5 Money
 - `cost_entries`: **reserve then settle** (a worst-case cost reserved before each call, the real cost settled after). Tagged with space, project, item, routine, run and model. `allowances`: global cap plus optional allowances per space, project or routine.
