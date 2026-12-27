@@ -1,7 +1,7 @@
 """
 Mail, as `jess` and the `secrets` container say it to each other (tech §5.1): its labels, and the send probe (tech §1.5).
 
-And a change to where emails are, which `jess` declares and `secrets` compares with the request.
+And a change to where emails are, or an email sent, which `jess` declares and `secrets` compares with the request.
 
 Nothing here is Google's own: its addresses are in `jess_secrets.google.mail`.
 """
@@ -67,6 +67,34 @@ class MailChange(Data):
     def reversed(self, ids: tuple[str, ...]) -> MailChange:
         """What puts these of them back."""
         return MailChange(ids=ids, add=self.remove, remove=self.add)
+
+
+# The action of a send, as an effect and a trust rule name it. Stored: never rename it
+SEND_MAIL = "mail.send"
+_Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+_SentTo = Annotated[tuple[Annotated[str, StringConstraints(max_length=320)], ...], Field(max_length=100)]
+
+
+class SentFile(Data):
+    name: Annotated[str, StringConstraints(max_length=255)]
+    digest: _Digest
+
+
+class MailSend(Data):
+    """One draft sent as it is: whom it goes to, its subject, its text and its files (`shared.email_content`)."""
+
+    draft: _EmailId
+    to: _SentTo = ()
+    cc: _SentTo = ()
+    bcc: _SentTo = ()
+    subject: str
+    # Of the text
+    text: _Digest
+    files: tuple[SentFile, ...] = ()
+
+    @property
+    def everyone(self) -> frozenset[str]:
+        return frozenset((*self.to, *self.cc, *self.bcc))
 
 
 class CanSend(StrEnum):
