@@ -9,6 +9,7 @@ The server is either:
   process (`-n 0`).
 """
 
+import gc
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
@@ -60,6 +61,16 @@ def pytest_configure(config: pytest.Config) -> None:
     if os.environ.get("JESS_TEST_DATABASE_URL") and config.getoption("numprocesses", None):
         msg = "The tests can't share the server of JESS_TEST_DATABASE_URL: add -n 0"
         raise pytest.UsageError(msg)
+
+
+def pytest_collection_finish() -> None:
+    """
+    Leave what is loaded by now, some 700,000 objects kept to the end, out of every garbage collection.
+
+    Going through them again and again takes a tenth of the tests' time in Python.
+    """
+    gc.collect()
+    gc.freeze()
 
 
 def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> Mapping[str, object]:  # noqa: ARG001
