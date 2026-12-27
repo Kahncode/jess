@@ -82,7 +82,8 @@
 .p-facts { margin: 0; display: grid; gap: 12px; grid-auto-flow: dense; }
 .p-facts div { min-width: 0; }
 .p-facts dt { font-size: 14px; line-height: 20px; color: var(--ink-muted); }
-.p-facts dd { margin: 0; overflow-wrap: anywhere; }
+.p-facts dd { margin: 0; }
+.p-facts :is(dt, dd) { overflow-wrap: anywhere; }
 .p-pane .p-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
 .p-field { display: grid; gap: 4px; }
 .btn.p-value { white-space: normal; height: auto; min-height: var(--control-small); padding-block: 5px; line-height: 20px; text-align: left; }

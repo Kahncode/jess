@@ -69,7 +69,7 @@ function InterviewSaid({ about: { problem, refused } }: { about: TheInterview })
 function Head({ children, end }: { children: ReactNode; end?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
+      <div className="flex-1 basis-[320px]">
         <h2>How you write</h2>
         <p className="muted">{children}</p>
       </div>

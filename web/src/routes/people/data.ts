@@ -6,6 +6,7 @@ import { useMemo } from "react";
 
 import { api, dataOf, type Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
+import { spokenWhen } from "@/routes/inbox/time-words";
 import { liveQuery } from "@/shell/live";
 import { useWrite } from "@/shell/undo-context";
 
@@ -53,14 +54,14 @@ export function onceEach(contacts: readonly Contact[]): Contact[] {
 
 export const dateWord = (format: Formatter, on: string) => format.date(`${on}T12:00:00`);
 
-/** How you were in touch: "Marta wrote to you", then `Email "Thursday", Today 08:52`. */
+/** How you were in touch: "Marta wrote to you", then `Email "Thursday", today 08:52`. */
 export function contactWords(format: Formatter, name: string, contact: Contact) {
   const { channel, direction, title, at } = contact;
   const met = channel === "meeting";
   const what = met ? title : title ? `Email "${title}"` : "Email";
   return {
     main: met ? "You met" : direction === "sent" ? `You wrote to ${name}` : `${name} wrote to you`,
-    note: [what, format.when(at)].filter(Boolean).join(", "),
+    note: [what, spokenWhen(format, at)].filter(Boolean).join(", "),
   };
 }
 

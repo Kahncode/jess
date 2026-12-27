@@ -116,8 +116,8 @@ it("opens someone with no page in the Brain, and reads their history back as you
   ]);
 
   expect(await screen.findByRole("heading", { level: 1, name: "Ada" })).toBeInTheDocument();
-  expect(await screen.findByText(/^Email "Subject 1", Today/)).toBeInTheDocument();
-  expect(screen.getByText(/^Review, Today/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Email "Subject 1", today/)).toBeInTheDocument();
+  expect(screen.getByText(/^Review, today/)).toBeInTheDocument();
   expect(screen.getByText("ada@example.org")).toBeInTheDocument();
   // An email to two of their addresses is one
   expect(lines()).toHaveLength(3);
