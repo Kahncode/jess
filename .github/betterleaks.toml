@@ -30,3 +30,10 @@ condition = "AND"
 paths = ['''^(tests/fake_openrouter\.py|web/e2e/models\.ts)$''']
 regexTarget = "secret"
 regexes = ['''^sk-or-v1-7c0f5e21$''']
+
+[[allowlists]]
+description = "The word `password` in an invented database URL, which the test checks never reaches the process that reads files (tests/test_parsing_confined.py)"
+condition = "AND"
+paths = ['''^tests/test_parsing_confined\.py$''']
+regexTarget = "secret"
+regexes = ['''^password$''']
