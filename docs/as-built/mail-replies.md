@@ -1,12 +1,12 @@
 # Writing and sending emails
 
-A reply ready when someone expects one, in Gmail and on its card, sent only as you allow (features §14, §18; tech §1.5, §5.1; D120, D142, D145; migration 0073; `jess/commands/mail_replies/`, `jess/tools/mail.py`, `jess/api/mail.py`), in the API. It has no screens yet. What the mailbox lets Jess do: [Mail](mail.md).
+A reply ready when someone expects one, in Gmail and on its card, sent only as you allow (features §14, §18; tech §1.5, §5.1; D120, D142, D145; migration 0073; `jess/commands/mail_replies/`, `jess/tools/mail.py`, `jess/api/mail.py`), in the API. It has no screens yet. An email nobody answered is [asked again](mail-follow-ups.md). What the mailbox lets Jess do: [Mail](mail.md).
 
 ## Whether Jess writes
 
 `replies.py`, the effect `mail.write_reply`, on the [trust ladder](effects.md).
 
-- **Asked once for each thread:** a new email [sorted](mail-sorting.md) as waiting for an answer raises a card, up to 10 at once, and none for an email older than 3 days. A yes holds for the thread's later emails, and a no until you bring the thread up. "Don't ask again" allows it for the space.
+- **Asked once for each thread:** a new email [sorted](mail-sorting.md) as waiting for an answer raises a card, up to 10 at once, and none for an email older than 3 days. A yes holds for the thread's later emails, and a no until you bring the thread up. "Don't ask again" allows it for the space, and the label "Jess: manage" for the thread ([following up](mail-follow-ups.md#a-managed-thread)).
 - **A yes begins a run** (`reply_run.py`, kind `model`): tainted, no tools, one typed answer.
 - **In a chat,** `mail_write` writes at once, as you asked. With `mail_find` and `message_hand_off`, it is given to chats alone.
 
@@ -24,7 +24,7 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 
 - **To send:** the card shows the account, each recipient, the subject, the text and the files, read from the draft itself. The whole message is `beside`, in `message`. "Don't ask again" names the recipients.
 - **Drafts only:** with sending off or not granted, or a draft of more than 6 recipients or 3 files, or one Jess can't show whole, the card is no approval. It opens the draft in Gmail, and says the same warnings.
-- **No** takes Jess's draft out of the mailbox once Undo is no longer offered (`leaving.py`): 10 seconds later for a card to send, at the next read of the mailbox for one of drafts only. A draft you edited stays, and is yours.
+- **No** takes Jess's draft out of the mailbox once Undo is no longer offered (`leaving.py`): 10 seconds later for a card to send, at the next read of the mailbox for one of drafts only. A draft you edited stays, and is yours. On an email that [asks again](mail-follow-ups.md#asking-again), the no is "Wait a week".
 - **Unanswered,** a card to send ends after a week, which takes the draft out too. A card of drafts only stays until you answer it, or send or delete the draft.
 - **"Keep it in Gmail",** on a card of drafts only, leaves the draft to you: Jess no longer follows it.
 

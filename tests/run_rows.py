@@ -139,12 +139,24 @@ MODEL_RUNS = {
     ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
     # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
     ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
+    # Which of your emails wait for an answer: it leaves nothing but that
+    ("mail.asks_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # An email that asks again: always a card
+    ("mail.chase_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
     # What you changed in a draft: a line to offer for your page
     ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
 }
 
 
 # Those that need an account
-OF_MAIL = {"mail.sort_run", "mail.write_run", "mail.learn_run", "writing.read_sent", "calendar.notes_run"}
+OF_MAIL = {
+    "mail.sort_run",
+    "mail.write_run",
+    "mail.learn_run",
+    "mail.asks_run",
+    "mail.chase_run",
+    "writing.read_sent",
+    "calendar.notes_run",
+}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
 AGENT_JOBS = {"rituals.part_run"}

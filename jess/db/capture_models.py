@@ -112,6 +112,8 @@ class CaptureThing(Base):
     position: Mapped[int] = mapped_column(Integer)
     outcome: Mapped[str] = mapped_column(Text)
     reading: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # Of an email: doing it is answering that email, so your answer finishes it
+    answers: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # The task it became, or the one that was there
     item_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id"), index=True)
     created_at: Mapped[datetime] = created_at_column()

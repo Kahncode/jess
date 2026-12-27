@@ -57,7 +57,7 @@ class EffectKind(ApprovalKind):
             large_warning=large_warning(effect, action.checked),
             tick=tick_of(action),
             yes_label=yes_label(effect, action.checked),
-            no_label=effect.no_label,
+            no_label=action.wanted().declared.asks or effect.no_label,
         )
 
     def approved(self, action: Command[Any], card: DecisionView, answer: ApproveAnswer) -> Command[Any]:

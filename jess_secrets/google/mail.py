@@ -21,7 +21,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Annotated, Literal
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, unquote
 
 import httpx2
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, ValidationError
@@ -51,7 +51,7 @@ def _address(*path: str | re.Pattern[str], parameters: frozenset[str] = frozense
 _READS = (
     _address("profile", parameters=frozenset({"fields"})),
     _address("history", parameters=frozenset({"fields", "maxResults", "pageToken", "startHistoryId"})),
-    _address("messages", parameters=frozenset({"fields", "maxResults", "pageToken", "q"})),
+    _address("messages", parameters=frozenset({"fields", "labelIds", "maxResults", "pageToken", "q"})),
     _address("messages", _ID, parameters=frozenset({"fields", "format"})),
     _address("messages", _ID, "attachments", _ATTACHMENT_ID, parameters=frozenset({"fields"})),
     _address("threads", _ID, parameters=frozenset({"fields", "format"})),
@@ -139,12 +139,19 @@ def mail_request(
     if len(given) != len(headers):
         raise RefusedAddressError
     if method == "GET":
-        if body or not given.keys() <= _READ_HEADERS or not any(read.allows(url) for read in _READS):
+        listed = any(read.allows(url) for read in _READS) and _by_own_label(url)
+        if body or not given.keys() <= _READ_HEADERS or not listed:
             raise RefusedAddressError
         return MailRequest("GET")
     if method == "POST" and _ORGANIZE.allows(url) and given.keys() <= {"accept", "content-type"}:
         return MailRequest("POST", _organized(body, effect), needs=Permission.MAIL_ORGANIZE)
     return _write(method, url, given, body)
+
+
+def _by_own_label(url: httpx2.URL) -> bool:
+    """Emails are listed by a label of yours at most: never Spam or the trash, which a label of Gmail's names too."""
+    asked = parse_qsl(url.raw_path.decode("ascii").partition("?")[2], keep_blank_values=True)
+    return all(OWN_LABEL.fullmatch(value) for name, value in asked if name == "labelIds")
 
 
 def _write(method: str, url: httpx2.URL, given: Mapping[str, str], body: bytes) -> MailRequest:

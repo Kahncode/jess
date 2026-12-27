@@ -41,6 +41,8 @@ class ToDo(_Said):
     notes: Annotated[str, StringConstraints(max_length=2_000), BeforeValidator(_storable)] = ""
     due: Day | None = None
     minutes: Estimate | None = None
+    # An answer to the email is all there is to do
+    answers: bool = False
 
     def reading(self, said: str) -> Reading:
         """`said`: the email it comes from, never its text."""
@@ -55,6 +57,8 @@ class EmailRead(_Said):
     # A day or a time to meet is proposed in it: the user's answer, which isn't sorted, may settle it
     proposes_time: bool = False
     to_do: Annotated[list[ToDo], Field(max_length=10)] = []
+    # Of an automatic answer: when whoever is away is back
+    back_on: Day | None = None
     # The user is done with it: it can leave the inbox
     archive: bool = False
     # One of the labels given, by its short name

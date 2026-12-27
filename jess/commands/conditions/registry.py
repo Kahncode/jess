@@ -21,6 +21,8 @@ class Checked:
 
     fire: bool
     state: str | None
+    # Its deadline moves there. None: it stays
+    deadline: datetime | None = None
 
 
 # The condition, the state the check saved last (None at first), and now

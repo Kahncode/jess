@@ -194,6 +194,10 @@ class MailProvider(Protocol):
         """What you sent before then, to the second, the newest first. `since`: not older."""
         ...
 
+    async def labelled(self, label: MailLabel) -> tuple[EmailRef, ...]:
+        """Every email with this label of Jess's. A later one in the same thread hasn't it."""
+        ...
+
     async def is_automatic(self, address: str) -> bool:
         """Whether it is a list's, or all it wrote you lately is a newsletter or a machine's. `address`: a plain one."""
         ...

@@ -36,6 +36,14 @@ function cannotRead(automation: Automation): string {
   return automation.waits?.unread ? " I can't read its calendar right now, so I'm waiting." : "";
 }
 
+/** An email nobody answered yet: "If nobody answers by then, a follow-up is in your Inbox on Fri 18/12 at 09:00". */
+function watches(format: Formatter, automation: Automation, now: Date): string {
+  if (automation.paused) return "Waits for an answer. While it is paused, nobody is asked again.";
+  const next = automation.next_at ?? null;
+  const when = next ? ` ${at(format, next, now)}` : "";
+  return `Waits for an answer. If none comes, I put an email that asks again in your Inbox${when}, for you to send.`;
+}
+
 /** What it does, as Jess says it. */
 export function whatItDoes(format: Formatter, automation: Automation, now = new Date()): string {
   const next = automation.next_at ?? null;
@@ -45,6 +53,7 @@ export function whatItDoes(format: Formatter, automation: Automation, now = new 
     case "condition":
       return `Tells you ${inSentence(automation)}.${cannotRead(automation)}`;
     case "follow_up":
+      if (automation.follow_id) return watches(format, automation, now);
       return `Puts it in your Inbox ${whenItComes(format, automation, now)}.${cannotRead(automation)}`;
     case "reminder":
       if (automation.paused) return "Puts it in your Inbox once I'm back on the task.";

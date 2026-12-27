@@ -50,7 +50,11 @@ def _history(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> ht
 
 def _list(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> httpx2.Response:
     asked = request.url.params
-    found = [{"id": each["id"], "threadId": each["threadId"]} for each in box.search(asked.get("q", ""))]
+    found = [
+        {"id": each["id"], "threadId": each["threadId"]}
+        for each in box.search(asked.get("q", ""))
+        if "labelIds" not in asked or asked["labelIds"] in each["labelIds"]
+    ]
     size = int(asked.get("maxResults", 100))
     return httpx2.Response(200, json=_paged("messages", found, asked, size))
 

@@ -1,0 +1,21 @@
+{
+  "about": "The emails with a label of Jess's: only the first of its thread has it",
+  "request": {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=Label_7&maxResults=500&fields=nextPageToken%2Cmessages%28id%2CthreadId%29"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "messages": [
+        {
+          "id": "18f1",
+          "threadId": "18f1"
+        }
+      ]
+    }
+  }
+}

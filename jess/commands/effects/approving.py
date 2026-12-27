@@ -178,7 +178,7 @@ def tick_of(asked: ApproveEffect) -> str | None:
     """What "Don't ask again" allows, whole; None: it isn't offered."""
     wanted = asked.wanted()
     effect, recipients = wanted.effect, wanted.declared.recipients
-    if asked.reasons or asked.space_name is None or effect.limit is Limit.MONEY:
+    if wanted.declared.asks or asked.reasons or asked.space_name is None or effect.limit is Limit.MONEY:
         return None
     if effect.does_for is not None and recipients:
         said = f"Don't ask again to {effect.does_for} {' and '.join(str(each) for each in recipients)}"
