@@ -132,3 +132,39 @@ it("reads older ones as they come into view, each once", async () => {
   expect(asked).toEqual([null, "m49"]);
   expect(within(mail).queryByRole("button", { name: "Show older ones" })).toBeNull();
 });
+
+it("says when older ones can't be read, and tries again only by a press", async () => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private readonly seen: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        // The end is in view, always
+        this.seen([{ isIntersecting: true }]);
+      }
+      disconnect() {
+        /* Nothing is kept */
+      }
+    },
+  );
+  const page = Array.from({ length: 50 }, (_, i) => sorted(`m${String(i)}`));
+  let broken = true;
+  let older = 0;
+  jess({
+    "GET /api/mail/sorted": (url) => {
+      if (!url.searchParams.has("before")) return Response.json(page);
+      older += 1;
+      return broken
+        ? Response.json({ error: "internal" }, { status: 500 })
+        : Response.json([sorted("last")]);
+    },
+  });
+  const mail = await list();
+  expect(await within(mail).findByRole("alert")).toHaveTextContent("couldn't read the older ones");
+  expect(older).toBe(1);
+  broken = false;
+  fireEvent.click(within(mail).getByRole("button", { name: "Show older ones" }));
+  expect(await within(mail).findByText("From last")).toBeInTheDocument();
+  expect(within(mail).queryByRole("alert")).toBeNull();
+  expect(older).toBe(2);
+});

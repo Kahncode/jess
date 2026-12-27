@@ -68,9 +68,9 @@ const reply = (text: string, version = 1): Card =>
     },
   );
 
-const changed = () => {
+const changed = (table = "decisions") => {
   act(() => {
-    FakeEventSource.latest().emit("changed", { tables: ["decisions"] });
+    FakeEventSource.latest().emit("changed", { tables: [table] });
   });
 };
 const frame = () => screen.getByRole("region", { name: "Approval: Send this email" });
@@ -135,6 +135,7 @@ describe("a reply that is ready", () => {
         asked.push(body);
         return Response.json({ chat_id: "c1" });
       },
+      "GET /api/chats/c1": () => Response.json({ replying: "r1" }),
     });
     renderAt("/inbox");
     await screen.findByRole("region", { name: "Approval: Send this email" });
@@ -158,6 +159,32 @@ describe("a reply that is ready", () => {
     await waitFor(() => {
       expect(jess.state.posted.map(({ body }) => body.version)).toEqual([2]);
     });
+  });
+
+  it("says when the chat's turn ended without a new text, and an edit after it is yours", async () => {
+    let replying: string | null = "r1";
+    const jess = fakeJess([reply("Monday works.")], {
+      ...READ,
+      "POST /api/mail/drafts/d1/change": () => Response.json({ chat_id: "c1" }),
+      "GET /api/chats/c1": () => Response.json({ replying }),
+    });
+    renderAt("/inbox");
+    await screen.findByRole("region", { name: "Approval: Send this email" });
+    tap(/^Change it/);
+    fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), {
+      target: { value: "Shorter" },
+    });
+    tap("Change it this way");
+    expect(await screen.findByText(/I'm changing it/)).toBeInTheDocument();
+    replying = null;
+    changed("chats");
+    expect(await screen.findByText(/I didn't change it/)).toBeInTheDocument();
+    expect(screen.queryByText(/I'm changing it/)).toBeNull();
+
+    jess.state.open = [reply("Monday, at nine.", 2)];
+    changed();
+    expect(await screen.findByText("Monday, at nine.")).toBeInTheDocument();
+    expect(screen.queryByText(/I changed it|I didn't change it/)).toBeNull();
   });
 
   it("shows an edit made in Gmail by itself, and claims no change of its own", async () => {

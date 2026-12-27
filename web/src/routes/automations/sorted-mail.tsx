@@ -91,15 +91,15 @@ function Row({ email, writes }: { email: Sorted; writes: SortedWrites }) {
   );
 }
 
-/** At the list's end: it reads on as it comes into view, and by a press. */
-function Older({ busy, onMore }: { busy: boolean; onMore: () => void }) {
+/** At the list's end: it reads on as it comes into view, and by a press. After one that failed, only by a press. */
+function Older({ busy, failed, onMore }: { busy: boolean; failed: boolean; onMore: () => void }) {
   const end = useRef<HTMLDivElement>(null);
   const more = useRef(onMore);
   useEffect(() => {
     more.current = onMore;
   });
   useEffect(() => {
-    if (!end.current || busy || !("IntersectionObserver" in window)) return;
+    if (!end.current || busy || failed || !("IntersectionObserver" in window)) return;
     const seen = new IntersectionObserver((entries) => {
       if (entries.some(({ isIntersecting }) => isIntersecting)) more.current();
     });
@@ -107,9 +107,10 @@ function Older({ busy, onMore }: { busy: boolean; onMore: () => void }) {
     return () => {
       seen.disconnect();
     };
-  }, [busy]);
+  }, [busy, failed]);
   return (
-    <div ref={end}>
+    <div ref={end} className="grid justify-items-start gap-3">
+      {failed && !busy && <Warning>I couldn&apos;t read the older ones. Try again.</Warning>}
       <Button small disabled={busy} onClick={onMore}>
         {busy ? "Reading older ones…" : "Show older ones"}
       </Button>
@@ -119,7 +120,8 @@ function Older({ busy, onMore }: { busy: boolean; onMore: () => void }) {
 
 export function SortedMail() {
   const writes = useSortedWrites();
-  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useSorted();
+  const { data, error, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } =
+    useSorted();
   const emails = data?.pages.flat() ?? [];
   return (
     <section className="sec" aria-label="Your mail">
@@ -136,7 +138,13 @@ export function SortedMail() {
           <Row key={email.email_id} email={email} writes={writes} />
         ))}
       </Lines>
-      {hasNextPage && <Older busy={isFetchingNextPage} onMore={() => void fetchNextPage()} />}
+      {hasNextPage && (
+        <Older
+          busy={isFetchingNextPage}
+          failed={isFetchNextPageError}
+          onMore={() => void fetchNextPage()}
+        />
+      )}
     </section>
   );
 }
