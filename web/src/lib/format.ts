@@ -250,14 +250,16 @@ export class Formatter {
     return new Intl.DateTimeFormat(this.locale, { timeZone: "UTC", month: "long" }).format(at);
   }
 
-  /** 1.2 GB, 340 MB: a size as storage is sold, 1000 at a time, never under a MB. */
+  /** 1.2 GB, 340 MB, 12 kB: a size as storage is sold, 1000 at a time, never under a kB. */
   size(bytes: number): string {
     const inGb = bytes >= 1e9;
+    const inKb = bytes > 0 && bytes < 1e6;
+    const [unit, one] = inKb ? ["kilobyte", 1e3] : ["megabyte", 1e6];
     return new Intl.NumberFormat(this.locale, {
       style: "unit",
-      unit: inGb ? "gigabyte" : "megabyte",
+      unit: inGb ? "gigabyte" : unit,
       maximumFractionDigits: inGb ? 1 : 0,
-    }).format(bytes / (inGb ? 1e9 : 1e6));
+    }).format(inKb ? Math.ceil(bytes / one) : bytes / (inGb ? 1e9 : one));
   }
 
   /** A distance: `400 m`, `1.4 km`, `12 km`. */

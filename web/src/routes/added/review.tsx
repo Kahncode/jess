@@ -252,6 +252,7 @@ function Sorted({ review }: { review: Reviewed }) {
         <>
           <FoundCard
             groups={groups}
+            discard={said.length ? "Skip all" : undefined}
             busy={busy}
             onKeep={(kept, skipped) => void writes.keep(kept, skipped)}
             onDiscard={() => void writes.discard()}

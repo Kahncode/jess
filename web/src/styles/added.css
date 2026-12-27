@@ -29,7 +29,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.found .label {
+.found [role="list"] + .label {
   padding-top: 12px;
 }
 .found :is(h3, .label, .name) {
