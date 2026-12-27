@@ -12,6 +12,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import iter_route_contexts
 from httpx2 import ASGITransport, AsyncClient, Response
+from pydantic import SecretStr
 from structlog.testing import capture_logs
 
 from jess.api.main import create_app
@@ -19,6 +20,8 @@ from jess.api.sessions import SESSION_COOKIE
 from jess.db.database import Database
 from jess.settings import JessSettings
 from jess.worker.secret_events import record_pass
+from jess_secrets.api import Proxy
+from jess_secrets.callers import PROXY_PATH
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
 from tests.conftest import ADDRESS, signed_in_token, write_headers
@@ -123,13 +126,18 @@ def _routes(app: FastAPI) -> list[tuple[str, str]]:
 
 
 async def test_no_route_answers_with_the_master_key_or_the_check_code(
-    jess: Jess, user_id: UUID, caplog: pytest.LogCaptureFixture
+    jess: Jess, user_id: UUID, caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
-    """Every route of Jess, and of `secrets` as Jess calls it, once the kit was written and its code typed."""
+    """Every route of Jess and of `secrets`, each with its caller's credential, once the kit was written and its code typed."""
     jess.vault.store(user=user_id, details=details(), value="sk-1")
     kit = jess.vault.write_kit("")
-    secrets = service(jess.vault)
-    credential = {"Authorization": f"Bearer {TOKEN}"}
+    proxy = Proxy(SecretStr("the-proxy-credential"), tmp_path / "no signing key")
+    secrets = service(jess.vault, proxy=proxy)
+
+    def credential(path: str) -> dict[str, str]:
+        given = proxy.credential.get_secret_value() if path.startswith(PROXY_PATH) else TOKEN
+        return {"Authorization": f"Bearer {given}"}
+
     with capture_logs() as events:
         await jess.look()
         assert (await jess.check(_code(kit))).status_code == 200
@@ -138,12 +146,13 @@ async def test_no_route_answers_with_the_master_key_or_the_check_code(
         ]
         async with AsyncClient(transport=ASGITransport(secrets), base_url="http://secrets") as client:
             answers += [
-                await client.request(method, path, headers=credential, json={}) for method, path in _routes(secrets)
+                await client.request(method, path, headers=credential(path), json={})
+                for method, path in _routes(secrets)
             ]
 
     assert 401 not in {answer.status_code for answer in answers}
     paths = {answer.request.url.path for answer in answers}
-    assert {"/api/recovery-kit", "/api/secrets", "/recovery-kit", "/forward"} <= paths
+    assert {"/api/recovery-kit", "/api/secrets", "/recovery-kit", "/forward", f"{PROXY_PATH}policy"} <= paths
     seen = repr(events) + caplog.text + "".join(answer.text + repr(answer.headers) for answer in answers)
     encoded = [base64.b64encode(jess.key), base64.urlsafe_b64encode(jess.key), jess.key.hex().encode()]
     assert [form for form in encoded if form.decode() in seen] == []
