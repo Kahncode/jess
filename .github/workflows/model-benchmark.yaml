@@ -16,7 +16,7 @@ on:
         required: true
         type: choice
         default: all
-        options: [all, injection, checker, sorting, mail, chat, drafting]
+        options: [all, injection, checker, recipients, sorting, mail, chat, drafting]
       limit:
         description: "The most to spend, in dollars"
         required: true

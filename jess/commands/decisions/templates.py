@@ -101,6 +101,32 @@ class Fact(_Data):
 
     label: PlainText
     value: PlainText
+    # Code's own words under it: "You've never written to this address."
+    note: Annotated[str, StringConstraints(min_length=1, max_length=600)] | None = None
+
+
+class Piece(_Data):
+    """A part of an address, as it is written. `differs`: what to look at in it."""
+
+    text: Annotated[str, StringConstraints(min_length=1, max_length=320)]
+    differs: bool = False
+
+
+class Compared(_Data):
+    """An address and what it is: "Anna's usual address"."""
+
+    label: PlainText
+    value: Annotated[list[Piece], Field(min_length=1, max_length=8)]
+
+
+class LargeWarning(_Data):
+    """Someone may be trying to trick you (D133): what is wrong, the two values one above the other, and why it matters."""
+
+    wrong: PlainText
+    compare: Annotated[list[Compared], Field(min_length=1, max_length=2)]
+    why: Annotated[str, StringConstraints(min_length=1, max_length=1000)]
+    # "Send to the usual address": the same action, to the address you know. None: there is none to send it to
+    usual_label: PlainText | None = None
 
 
 class ApprovePayload(_Data):
@@ -111,6 +137,8 @@ class ApprovePayload(_Data):
     # Twelve of the action, and eight of what changed when Jess asks again
     facts: Annotated[list[Fact], Field(max_length=20)] = []
     warning: Markdown | None = None
+    # Above everything else, in place of the title
+    large_warning: LargeWarning | None = None
     # What ticking "Don't ask again" allows, in its exact words; None: it isn't offered
     tick: PlainText | None = None
     yes_label: PlainText
@@ -118,7 +146,7 @@ class ApprovePayload(_Data):
 
     @model_validator(mode="after")
     def _no_tick_beside_a_warning(self) -> Self:
-        if self.tick is not None and self.warning is not None:
+        if self.tick is not None and (self.warning is not None or self.large_warning is not None):
             msg = "A card with a warning offers no tick"
             raise ValueError(msg)
         return self
@@ -141,6 +169,8 @@ class ApproveAnswer(_Data):
     approved: bool
     # With a yes, on a card that offers it (`tick`)
     dont_ask_again: bool | None = None
+    # With a yes, on a card that offers it (`usual_label`): to the address you know instead
+    to_usual: bool | None = None
     # With a no: what to do instead. It is then a new instruction, not a final no (D16)
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)] | None = None
 
@@ -186,6 +216,10 @@ def answer_error(
 def _approval_error(payload: ApprovePayload, answer: ApproveAnswer) -> str | None:
     if answer.dont_ask_again and (payload.tick is None or not answer.approved):
         return "This card has nothing to stop asking about"
+    if answer.to_usual and (
+        not answer.approved or payload.large_warning is None or not payload.large_warning.usual_label
+    ):
+        return "This card has no usual address to send to"
     return "A reason goes with a no" if answer.reason is not None and answer.approved else None
 
 

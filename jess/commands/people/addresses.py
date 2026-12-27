@@ -1,8 +1,8 @@
 """
 Where a person or a company can be written to or called, on each channel (features §18, tech §1.5).
 
-One you give is known. One read from outside is claimed, with its source, and only you make it known: `is_known` is
-what the check of a recipient reads, and never counts a claim. One you wrote to yourself is known too
+One you give is known. One read from outside is claimed, with its source, and only you make it known: the check of a
+recipient (`jess.commands.effects.recipients`) never counts a claim. One you wrote to yourself is known too
 (`jess.commands.people.from_mail`), unless it is nearly the same as another known one.
 """
 
@@ -11,7 +11,7 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from sqlalchemy import ColumnElement, delete, exists, func, insert, select, update
+from sqlalchemy import ColumnElement, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.known import one_line
@@ -74,12 +74,6 @@ class Whose(BaseModel):
         row = ContactAddress
         whose = row.person_id == self.person_id if self.person_id else row.organisation_id == self.company_id
         return whose & (row.channel == channel) & (func.lower(row.address) == func.lower(address))
-
-
-async def is_known(session: AsyncSession, whose: Whose, channel: Channel, address: str) -> bool:
-    """Whether you confirmed that this is theirs. One that is only claimed isn't known."""
-    query = select(exists().where(whose.is_at(channel, address), ContactAddress.claimed_by.is_(None)))
-    return bool((await session.execute(query)).scalar_one())
 
 
 async def _there(session: AsyncSession, whose: Whose, new: NewAddress) -> AddressView | None:

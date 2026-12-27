@@ -50,11 +50,11 @@ class EffectFailedError(CommandError):
     code = "effect_failed"
 
 
-class _Data(BaseModel):
+class FrozenData(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
-class Recipient(_Data):
+class Recipient(FrozenData):
     address: Address
     name: PlainText | None = None
 
@@ -63,7 +63,7 @@ class Recipient(_Data):
         return f"{self.name} ({self.address})" if self.name else self.address
 
 
-class TargetState(_Data):
+class TargetState(FrozenData):
     """What an effect is about, as it is now: a new version each time it changes, and what a card says of it."""
 
     version: PlainText
@@ -73,7 +73,7 @@ class TargetState(_Data):
     recipients: tuple[Recipient, ...] = ()
 
 
-class YourEvent(_Data):
+class YourEvent(FrozenData):
     """An event of yours an effect changes: whoever it reaches has it already. By the provider's ids."""
 
     calendar_id: str
@@ -82,7 +82,14 @@ class YourEvent(_Data):
     title: str | None
 
 
-class Declared(_Data):
+class Answering(FrozenData):
+    """The message a reply is to: who it says wrote it, and where it asks for the answer."""
+
+    sender: Address
+    reply_to: Address
+
+
+class Declared(FrozenData):
     connection: Connection
     space_id: UUID
     # What it acts on, or what it makes, by a name that stays when the same is worded again: a no is about it
@@ -91,6 +98,8 @@ class Declared(_Data):
     # Free text a run wrote that goes with it: the confidentiality check asks what that run had read
     text: str | None = None
     changes: YourEvent | None = None
+    # Of a reply, from the headers of the message it answers
+    answering: Answering | None = None
     # Also when code can't name whom, as for a public link
     reaches_others: bool
     undoable: bool
@@ -134,6 +143,8 @@ class Effect(BaseModel, ABC):
     does: ClassVar[str]
     # The same before a recipient's name, "email", when the tick is for that person; None: it is for the space
     does_for: ClassVar[str | None] = None
+    # Before an address on the card of a large warning
+    goes_to: ClassVar[str] = "This goes to"
     # What you answer when Jess can't tell: "It moved", "It didn't"
     happened: ClassVar[str]
     did_not: ClassVar[str]
@@ -145,6 +156,10 @@ class Effect(BaseModel, ABC):
     def for_target(self, target: TargetState | None) -> Effect:  # noqa: ARG002
         """The same as its target is now, when that makes it another action: what you allow for one isn't for the other."""
         return self
+
+    def readdressed(self, old: str, new: str) -> Effect | None:  # noqa: ARG002
+        """The same, to another address of the person: "Send to the usual address". None: whom it reaches isn't its to say."""
+        return None
 
     @abstractmethod
     def declare(self, target: TargetState | None) -> Declared:
@@ -176,6 +191,8 @@ class Effect(BaseModel, ABC):
 
     yes_label: ClassVar[str]
     no_label: ClassVar[str]
+    # Before "to the usual address": "Send". Needed only with `readdressed`
+    sends: ClassVar[str] = "Send"
 
     @abstractmethod
     async def perform(self, doing: Doing) -> None:
@@ -218,7 +235,7 @@ def allowable() -> dict[str, type[Effect] | OwnAction]:
     return {**EFFECTS, **OWN_ACTIONS}
 
 
-class EffectRef(_Data):
+class EffectRef(FrozenData):
     """The exact effect, as a card and the journal keep it."""
 
     action: ActionName

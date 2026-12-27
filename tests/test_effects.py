@@ -105,7 +105,7 @@ async def test_a_target_changed_since_the_yes_is_left_alone_and_a_new_card_says_
     assert (row.state, desk.things.moves) == ("asked_again", [])
     (new,) = await desk.open_cards()
     assert new["id"] != card.id
-    assert new["payload"]["facts"][0] == {"label": "Changed: When", "value": "Monday → Friday"}
+    assert new["payload"]["facts"][0] == {"label": "Changed: When", "value": "Monday → Friday", "note": None}
     # The new yes is for it as it is now
     async with desk.work.transaction() as session:
         yes = AnswerDecision(decision_id=new["id"], version=new["version"], answer=ApproveAnswer(approved=True))

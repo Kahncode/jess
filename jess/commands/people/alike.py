@@ -21,7 +21,8 @@ _SAME_SHAPE = str.maketrans(
 )
 
 
-def _domain(domain: str) -> str:
+def as_read(domain: str) -> str:
+    """A domain in its own letters, not as DNS writes them."""
     labels = []
     for label in domain.split("."):
         try:
@@ -37,6 +38,11 @@ def folded(text: str) -> str:
     for signs, one in _READ_AS:
         bare = bare.replace(signs, one)
     return bare.translate(_SAME_SHAPE)
+
+
+def nearly(one: str, other: str) -> bool:
+    """Whether they are one sign apart at most, once look-alikes are one."""
+    return not _without_one(folded(one)).isdisjoint(_without_one(folded(other)))
 
 
 def _without_one(text: str) -> set[str]:
@@ -55,22 +61,22 @@ class Known:
 
     def add(self, address: str) -> None:
         name, _, domain = address.rpartition("@")
-        for each in _without_one(folded(f"{name}@{_domain(domain)}")):
+        for each in _without_one(folded(f"{name}@{as_read(domain)}")):
             self._whole[each].add(address)
         if domain not in self._at:
-            for each in _without_one(folded(_domain(domain))):
+            for each in _without_one(folded(as_read(domain))):
                 self._domains[each].add(domain)
         self._at[domain].add(address)
 
     def discard(self, address: str) -> None:
         """No longer known, nor is its domain when nobody else is there."""
         name, _, domain = address.rpartition("@")
-        for each in _without_one(folded(f"{name}@{_domain(domain)}")):
+        for each in _without_one(folded(f"{name}@{as_read(domain)}")):
             self._whole[each].discard(address)
         self._at[domain].discard(address)
         if not self._at[domain]:
             del self._at[domain]
-            for each in _without_one(folded(_domain(domain))):
+            for each in _without_one(folded(as_read(domain))):
                 self._domains[each].discard(domain)
 
     def near(self, address: str) -> set[str]:
@@ -81,10 +87,10 @@ class Known:
         """
         name, _, domain = address.rpartition("@")
         found: set[str] = set()
-        for each in _without_one(folded(f"{name}@{_domain(domain)}")):
+        for each in _without_one(folded(f"{name}@{as_read(domain)}")):
             found |= self._whole.get(each, set())
         if domain not in self._at:
-            for each in _without_one(folded(_domain(domain))):
+            for each in _without_one(folded(as_read(domain))):
                 for close in self._domains.get(each, set()):
                     found |= self._at[close]
         return found - {address}

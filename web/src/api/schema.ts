@@ -4388,6 +4388,8 @@ export interface components {
              * @enum {string}
              */
             template: "approve";
+            /** To Usual */
+            to_usual?: boolean | null;
         };
         /**
          * ApprovePayload
@@ -4399,6 +4401,7 @@ export interface components {
              * @default []
              */
             facts: components["schemas"]["Fact"][];
+            large_warning?: components["schemas"]["LargeWarning"] | null;
             /** No Label */
             no_label: string;
             /**
@@ -5389,6 +5392,16 @@ export interface components {
             /** People */
             people: components["schemas"]["NamedPerson"][];
         };
+        /**
+         * Compared
+         * @description An address and what it is: "Anna's usual address".
+         */
+        Compared: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: components["schemas"]["Piece"][];
+        };
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"];
         /** ConditionView */
         ConditionView: {
@@ -5986,6 +5999,7 @@ export interface components {
              * @enum {string}
              */
             kind: "effect";
+            recipient?: components["schemas"]["RecipientBeside"] | null;
         };
         /**
          * EffectEntry
@@ -6189,6 +6203,8 @@ export interface components {
         Fact: {
             /** Label */
             label: string;
+            /** Note */
+            note?: string | null;
             /** Value */
             value: string;
         };
@@ -7171,6 +7187,20 @@ export interface components {
             /** Name */
             name: string;
             state: components["schemas"]["LabelState"];
+        };
+        /**
+         * LargeWarning
+         * @description Someone may be trying to trick you (D133): what is wrong, the two values one above the other, and why it matters.
+         */
+        LargeWarning: {
+            /** Compare */
+            compare: components["schemas"]["Compared"][];
+            /** Usual Label */
+            usual_label?: string | null;
+            /** Why */
+            why: string;
+            /** Wrong */
+            wrong: string;
         };
         LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed" | "stopped");
         /**
@@ -8308,6 +8338,19 @@ export interface components {
             media_type: string;
         };
         /**
+         * Piece
+         * @description A part of an address, as it is written. `differs`: what to look at in it.
+         */
+        Piece: {
+            /**
+             * Differs
+             * @default false
+             */
+            differs: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
          * PingProblem
          * @description What the setup's test ping found wrong with an address. The app's guide names the step that fixes each.
          * @enum {string}
@@ -8756,6 +8799,36 @@ export interface components {
          * @enum {string}
          */
         Reason: "changed" | "refused" | "not_as_written" | "account" | "not_recorded";
+        /**
+         * RecipientBeside
+         * @description What was checked of the address an approval is about. None: not known, or it couldn't be checked.
+         */
+        RecipientBeside: {
+            /** Claimed By */
+            claimed_by: string | null;
+            /** Company */
+            company: string | null;
+            /** Company Fits */
+            company_fits: boolean | null;
+            /** First Email At */
+            first_email_at: string | null;
+            /** Gets Mail */
+            gets_mail: boolean | null;
+            /** Has Usual */
+            has_usual: boolean;
+            /** Name Fits */
+            name_fits: boolean | null;
+            /** Person */
+            person: string | null;
+            /** Registered On */
+            registered_on: string | null;
+            /** Usual Emails */
+            usual_emails: number;
+            /** Usual Since */
+            usual_since: string | null;
+            /** Warned */
+            warned: boolean;
+        };
         /**
          * RecoveryKit
          * @description The current version of the recovery kit, never what it holds (tech §2.8).

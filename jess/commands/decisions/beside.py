@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.day_email import DayEmail
+from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
@@ -259,6 +260,8 @@ class EffectBeside(_Beside):
 
     kind: Literal["effect"] = "effect"
     asked: AskedIn | None
+    # None: each address is known, or there are several with nothing wrong
+    recipient: RecipientBeside | None = None
 
 
 class UncertainBeside(_Beside):

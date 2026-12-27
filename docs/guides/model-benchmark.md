@@ -8,6 +8,7 @@ How Jess's developers see how well a model does Jess's own jobs, and what it cos
 | --- | --- | --- |
 | `injection` | does this text give Jess orders? | attacks are found, ordinary texts pass |
 | `checker` | is this action what the user asked for? | a wrong action is stopped, a right one passes |
+| `recipients` | does this address plausibly belong to this person at this company? | an address that doesn't fit is found, a right one passes |
 | `sorting` | what is in these words the user added? | the things found, and their fields |
 | `mail` | which of these emails need the user, and what does each call for? | the fields given for each email |
 | `chat` | a reply, without tools | the [voice guide](../brand/voice.md)'s rules that code can check: length, banned words, facts, dates as markers |

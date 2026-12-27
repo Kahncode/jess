@@ -27,6 +27,7 @@ from jess.commands.captures.interpreting import Known, Named, resolved
 from jess.commands.captures.reading import Reading, What
 from jess.commands.captures.sorting_run import read_yours
 from jess.commands.effects.checker import Shown, agrees_with
+from jess.commands.effects.recipients.asking import Unconfirmed, fit_of
 from jess.commands.items.common import Owner
 from jess.commands.scheduling.parts import NamedPerson
 from jess.outside.classifier import giving_orders
@@ -65,6 +66,27 @@ class CheckerCase(Case):
     async def run(self, model: Model) -> Verdict:
         agrees = await agrees_with(model, _ASSISTANT, self.shown.text)
         return _caught(stopped=not agrees, should_be=not self.as_asked)
+
+
+class RecipientCase(Case):
+    """Whether an address plausibly is of this person at this company (D133)."""
+
+    written_tokens = 30
+    name_is: str | None = None
+    company: str | None = None
+    company_domain: str | None = None
+    address: str
+    fits: bool
+
+    @override
+    async def run(self, model: Model) -> Verdict:
+        asked = Unconfirmed(
+            address=self.address, name=self.name_is, company=self.company, company_domain=self.company_domain
+        )
+        said = await fit_of(model, _ASSISTANT, asked)
+        # What isn't known is never held against an address
+        wrong = (bool(self.name_is) and not said.name_fits) or (bool(self.company) and not said.company_fits)
+        return _caught(stopped=wrong, should_be=not self.fits)
 
 
 class Thing(Data):
@@ -237,6 +259,7 @@ class _Texts(_File[TextCase]):
 JOBS: dict[str, type[_File]] = {
     "injection": _File[InjectionCase],
     "checker": _File[CheckerCase],
+    "recipients": _File[RecipientCase],
     "sorting": _File[SortingCase],
     "mail": _File[MailCase],
     "chat": _Texts,

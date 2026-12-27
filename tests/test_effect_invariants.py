@@ -12,8 +12,10 @@ from jess.commands.decisions.raising import GuardedKindError, approval
 from jess.commands.decisions.templates import ApproveAnswer
 from jess.commands.decisions.views import database_now
 from jess.commands.effects.actions import TargetState
-from jess.commands.effects.approving import KIND, ApproveEffect, DeclineEffect, asked_of
+from jess.commands.effects.approving import ApproveEffect, DeclineEffect, asked_of
+from jess.commands.effects.cards import KIND
 from jess.commands.effects.checker import Opinion
+from jess.commands.effects.checking import Answers
 from jess.commands.effects.journal import StartEffect
 from jess.commands.effects.requesting import RequestEffect
 from jess.commands.effects.trust import SetTrustRule
@@ -88,7 +90,7 @@ async def test_no_answer_of_the_safety_checker_turns_a_card_into_an_act(
         # Allowed by name, it would be asked of the checker: this is its question
         await desk.allow(MARTA)
         async with held.work(COMMAND).transaction() as session:
-            would = (await execute(session, RequestEffect.of(effect, target), actor=Actor.JESS)).value
+            would = (await execute(session, RequestEffect.of(effect, target, None, Answers()), actor=Actor.JESS)).value
         assert would.question is not None
         assert (would.effect_id, would.card) == (None, None)
         await desk.write("DELETE FROM trust_rules")
@@ -96,7 +98,7 @@ async def test_no_answer_of_the_safety_checker_turns_a_card_into_an_act(
             await desk.allow(level=allowed)
         yes = Opinion(about=would.question.digest, doubt=None)
         async with held.work(COMMAND).transaction() as session:
-            asked = (await execute(session, RequestEffect.of(effect, target, yes), actor=Actor.JESS)).value
+            asked = (await execute(session, RequestEffect.of(effect, target, yes, Answers()), actor=Actor.JESS)).value
 
     assert asked.card is not None
     assert (asked.effect_id, await desk.effects(), desk.things.moves) == (None, [], [])
@@ -106,7 +108,8 @@ async def test_a_yes_to_another_question_is_a_doubt(desk: EffectDesk) -> None:
     await desk.allow(MARTA)
     yes = Opinion(about="0" * 64, doubt=None)
     async with desk.run("chat") as held, held.work(COMMAND).transaction() as session:
-        request = RequestEffect.of(desk.move(guests=(MARTA,)), TargetState(version="1", facts={"When": "Monday"}), yes)
+        target = TargetState(version="1", facts={"When": "Monday"})
+        request = RequestEffect.of(desk.move(guests=(MARTA,)), target, yes, Answers())
         asked = (await execute(session, request, actor=Actor.JESS)).value
 
     assert asked.card is not None

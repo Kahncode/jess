@@ -45,6 +45,7 @@ class OwnEvent(Effect):
     """An event of yours, by the provider's ids, as code found it: a model gave its id in Jess and the new values alone."""
 
     provider: ClassVar[Provider | None] = Provider.GOOGLE
+    goes_to: ClassVar[str] = "Google emails"
     # The same with guests; None: it has none, or this is it
     with_guests: ClassVar[type[OwnEvent] | None] = None
     # The same without: its guests may be removed after your yes

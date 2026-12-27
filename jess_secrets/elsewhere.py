@@ -12,6 +12,7 @@ from collections.abc import Iterable
 import httpx2
 from pydantic import HttpUrl
 
+from jess_secrets.domains import DNS_HOST, REGISTRIES_HOST
 from jess_secrets.google.allowlist import CALENDAR_HOST, GMAIL_HOST, PEOPLE_HOST
 from jess_secrets.google.oauth import TOKEN_HOST
 from jess_secrets.settings import GoogleSettings, OpenRouterSettings
@@ -19,6 +20,8 @@ from shared.maps_contract import PLACES_HOST, ROUTES_HOST
 from shared.models_contract import MODELS_HOST
 
 _GOOGLE_HOSTS = (CALENDAR_HOST, PEOPLE_HOST, GMAIL_HOST, TOKEN_HOST, PLACES_HOST, ROUTES_HOST)
+# Nothing answers for them there: a domain can't be checked, and no test asks the internet
+_DOMAINS_HOSTS = (DNS_HOST, REGISTRIES_HOST)
 
 
 class _Elsewhere(httpx2.AsyncHTTPTransport):
@@ -36,7 +39,7 @@ def mounts(
     google: GoogleSettings | None, openrouter: OpenRouterSettings | None
 ) -> dict[str, httpx2.AsyncBaseTransport]:
     """The client's `mounts` that send what is for each service given to its address."""
-    return (_answered_by(google.address, _GOOGLE_HOSTS) if google else {}) | (
+    return (_answered_by(google.address, (*_GOOGLE_HOSTS, *_DOMAINS_HOSTS)) if google else {}) | (
         _answered_by(openrouter.address, (MODELS_HOST,)) if openrouter else {}
     )
 
