@@ -9,12 +9,15 @@ The server is either:
   process (`-n 0`).
 """
 
+import gc
 import os
+import sqlite3
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -60,6 +63,28 @@ def pytest_configure(config: pytest.Config) -> None:
     if os.environ.get("JESS_TEST_DATABASE_URL") and config.getoption("numprocesses", None):
         msg = "The tests can't share the server of JESS_TEST_DATABASE_URL: add -n 0"
         raise pytest.UsageError(msg)
+
+
+def pytest_collection_finish() -> None:
+    """Leave the modules and the collected tests, which stay to the end, out of each garbage collection."""
+    gc.collect()
+    gc.freeze()
+    gc.set_threshold(20_000, 20)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def vaults_not_waiting_for_the_disk() -> Iterator[None]:
+    """SQLite's files reach the disk when they may, as those of the tests' PostgreSQL: none outlives a power cut."""
+    connect = sqlite3.connect
+
+    def connected(*args: Any, **kwargs: Any) -> sqlite3.Connection:  # noqa: ANN401
+        connection = connect(*args, **kwargs)
+        connection.execute("PRAGMA synchronous = OFF")
+        return connection
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sqlite3, "connect", connected)
+        yield
 
 
 def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> Mapping[str, object]:  # noqa: ARG001
@@ -118,9 +143,14 @@ def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterat
     """A new database owned by the owner account, a copy of the template, dropped at the end."""
     name = f"jess_test_{uuid.uuid4().hex}"
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
+        # Copying the files is a third faster than logging each page, unless the server waits for the disk
+        waits_for_disk = admin.execute("SHOW fsync").fetchone() == ("on",)
         admin.execute(
-            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
-                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template or "template1")
+            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {} STRATEGY {}").format(
+                sql.Identifier(name),
+                sql.Identifier(OWNER),
+                sql.Identifier(template or "template1"),
+                sql.SQL("WAL_LOG" if waits_for_disk else "FILE_COPY"),
             )
         )
         # PostgreSQL copies everything but the grants on the database itself, which the migrations change
