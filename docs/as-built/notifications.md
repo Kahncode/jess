@@ -24,6 +24,7 @@ How a notification reaches a device (M11). The target: [tech §3.12](../spec/tec
 | `DELETE /api/push/device` | takes it off |
 
 - One subscription for each signed-in device (`push_subscriptions`, migration 0079), tied to its session: signing it out or removing its passkey deletes it, in the database. One unused for 90 days is signed out, so gets nothing.
+- Going back to a time leaves the devices as they are now, as it does the sessions, and drops what was on its way to them then ([updater](updater.md#going-back-to-a-time)).
 - Adding and removing are commands. They are in Activity but can't be undone, so no undo brings back a device that left.
 
 ## Sending one

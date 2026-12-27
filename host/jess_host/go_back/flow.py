@@ -3,8 +3,8 @@ Going back to a time, and undoing it, in order (tech §2.8).
 
 1. The database of that moment is restored in a folder of its own, while Jess runs: a failure here changes nothing.
    Undoing needs no restore: the database left is still there.
-2. Jess is drained and made read-only, as for an update. What stays as it is now is copied: the passkeys, the sessions
-   and the secret inventory, which follows the vault.
+2. Jess is drained and made read-only, as for an update. What stays as it is now is copied: the passkeys, the sessions,
+   the devices that take notifications, and the secret inventory, which follows the vault.
 3. Jess stops, the two databases change places, the data repository goes back, and Jess starts with the copy in place.
 4. Once it is healthy, the pause is lifted. The database it left stays for 7 days; undone, it is the one in use again,
    and the other one goes.
