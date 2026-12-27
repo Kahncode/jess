@@ -1,5 +1,7 @@
 """
-Fixtures. Database tests run on a real PostgreSQL, one fresh database per test: a copy of one migrated once.
+Fixtures. Database tests run on a real PostgreSQL, each on a database as new.
+
+It is a copy of one migrated once, emptied between tests (`tests.emptying`).
 
 The server is either:
 
@@ -13,8 +15,8 @@ import gc
 import os
 import sqlite3
 import uuid
-from collections.abc import AsyncIterator, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -39,6 +41,7 @@ from jess.migrate import migration_config
 from jess.settings import JessSettings
 from shared.core.config import DatabaseSettings
 from shared.core.event_loop import new_event_loop
+from tests.emptying import Fresh, emptied, look
 
 ROOT = Path(__file__).parents[1]
 ROLES_SQL = ROOT / "dev" / "postgres" / "10-roles.sql"
@@ -50,7 +53,8 @@ APP_PASSWORD = "jess_app_dev"  # noqa: S105
 # Jess's address in tests/config.yaml: the API's clients are there, and send it as their writes' Origin
 ADDRESS = "https://jess.test"
 
-postgresql_proc = factories.postgresql_proc(port=None)
+# Without autovacuum, a query is planned the same however long its database has been used (`tests.emptying`)
+postgresql_proc = factories.postgresql_proc(port=None, postgres_options="-c autovacuum=off")
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -143,14 +147,9 @@ def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterat
     """A new database owned by the owner account, a copy of the template, dropped at the end."""
     name = f"jess_test_{uuid.uuid4().hex}"
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
-        # Copying the files is a third faster than logging each page, unless the server waits for the disk
-        waits_for_disk = admin.execute("SHOW fsync").fetchone() == ("on",)
         admin.execute(
-            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {} STRATEGY {}").format(
-                sql.Identifier(name),
-                sql.Identifier(OWNER),
-                sql.Identifier(template or "template1"),
-                sql.SQL("WAL_LOG" if waits_for_disk else "FILE_COPY"),
+            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
+                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template or "template1")
             )
         )
         # PostgreSQL copies everything but the grants on the database itself, which the migrations change
@@ -184,11 +183,41 @@ def migrated_template(server_url: URL) -> Iterator[str]:
         yield database.owner_url.database
 
 
+@dataclass
+class _Copy:
+    """A copy of the template, for one test after another as long as it can be emptied (`tests.emptying`)."""
+
+    database: ScratchDatabase
+    fresh: Fresh
+    usable: bool = True
+
+
+@pytest.fixture(scope="session")
+def copies(server_url: URL, migrated_template: str) -> Iterator[Callable[[], _Copy]]:
+    """The database for the next test: the last one's, or a new copy when it can't be emptied."""
+    with ExitStack() as last:
+        copy: _Copy | None = None
+
+        def for_a_test() -> _Copy:
+            nonlocal copy
+            if copy is None or not copy.usable:
+                last.pop_all().close()
+                database = last.enter_context(_scratch_database(server_url, template=migrated_template))
+                with psycopg.connect(_libpq(database.admin_url), autocommit=True) as admin:
+                    copy = _Copy(database, look(admin))
+            return copy
+
+        yield for_a_test
+
+
 @pytest.fixture
-def migrated_database(server_url: URL, migrated_template: str) -> Iterator[ScratchDatabase]:
-    """A new database at the latest revision, dropped after the test."""
-    with _scratch_database(server_url, template=migrated_template) as database:
-        yield database
+def migrated_database(copies: Callable[[], _Copy]) -> Iterator[ScratchDatabase]:
+    """A database at the latest revision, as new."""
+    copy = copies()
+    copy.usable, database = False, copy.database
+    yield database
+    with psycopg.connect(_libpq(database.admin_url), autocommit=True) as admin:
+        copy.usable = emptied(admin, copy.fresh)
 
 
 @pytest.fixture
