@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { AnswerButtons } from "@/components/answer-buttons";
 import type { ButtonAnswer } from "@/components/decision";
@@ -9,6 +9,16 @@ export interface ApprovalFact {
   name: string;
   /** From the real action, never from a model: the address it goes to, the account it goes from. */
   value: string;
+  /** Code's own words under it: "You've never written to this address." */
+  note?: string | null | undefined;
+}
+
+/** Someone may be trying to trick you (D133): what is wrong, the addresses one above the other, and why it matters. */
+export interface LargeWarning {
+  wrong: string;
+  /** Each address in its pieces, as written; `differs`: what to look at in it. */
+  compare: { label: string; value: { text: string; differs: boolean }[] }[];
+  why: string;
 }
 
 export interface ApprovalProps {
@@ -19,6 +29,8 @@ export interface ApprovalProps {
   quoted?: { name: string; text: string } | undefined;
   /** What code found to look at first, such as notes from one client going to another. */
   warning?: ReactNode | undefined;
+  /** Takes the title bar: the action's own title moves under it. */
+  largeWarning?: LargeWarning | undefined;
   /** What the tick allows from now on, in the API's exact words. Never shown beside a warning. */
   tick?: string | undefined;
   answers: ButtonAnswer[];
@@ -37,10 +49,13 @@ export interface ApprovalProps {
 function Facts({ facts, quoted }: Pick<ApprovalProps, "facts" | "quoted">) {
   return (
     <dl>
-      {facts.map((fact) => (
-        <div key={fact.name} className="contents">
+      {facts.map((fact, i) => (
+        <div key={`${fact.name}:${String(i)}`} className="contents">
           <dt>{fact.name}</dt>
-          <dd>{fact.value}</dd>
+          <dd>
+            {fact.value}
+            {fact.note && <p className="small muted">{fact.note}</p>}
+          </dd>
         </div>
       ))}
       {quoted && (
@@ -52,6 +67,58 @@ function Facts({ facts, quoted }: Pick<ApprovalProps, "facts" | "quoted">) {
         </div>
       )}
     </dl>
+  );
+}
+
+type Pieces = LargeWarning["compare"][number]["value"];
+
+/** An address with what to look at marked. A screen reader hears it whole, then what is marked. */
+function Address({ pieces }: { pieces: Pieces }) {
+  const whole = pieces.map(({ text }) => text).join("");
+  const marked = pieces.filter(({ differs }) => differs).map(({ text }) => text);
+  return (
+    <>
+      <span className="sr-only select-none">
+        {marked.length ? `${whole}, look at: ${marked.join(", ")}` : whole}
+      </span>
+      <span aria-hidden="true">
+        {pieces.map(({ text, differs }, i) => (
+          <Fragment key={i}>
+            {differs ? <mark>{text}</mark> : text}
+            {text.endsWith("@") && <wbr />}
+          </Fragment>
+        ))}
+      </span>
+    </>
+  );
+}
+
+/** The top of a card with a large warning: what is wrong, the evidence, then what the action is. */
+function Warned({ title, wrong, compare, why }: { title: string } & LargeWarning) {
+  return (
+    <>
+      <div className="title">
+        <Icon name="warn" />
+        <h3>{wrong}</h3>
+      </div>
+      <div className="compare">
+        <dl>
+          {compare.map(({ label, value }) => (
+            <Fragment key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <Address pieces={value} />
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+        <p>{why}</p>
+      </div>
+      <p className="action">
+        <Icon name="lock" />
+        <b>{title}</b>
+      </p>
+    </>
   );
 }
 
@@ -85,9 +152,10 @@ function Tick({
  * from a real action (web/tests/rules.test.ts). It renders no model text and no outside content but the quoted one.
  */
 export function ApprovalCard(props: ApprovalProps) {
-  const { title, facts, quoted, warning, tick, answers, foot, onAnswer, onDone, armed } = props;
+  const { title, facts, quoted, warning, largeWarning, tick, answers, foot } = props;
+  const { onAnswer, onDone, armed } = props;
   const [ticked, setTicked] = useState(false);
-  const offered = warning ? undefined : tick;
+  const offered = warning || largeWarning ? undefined : tick;
   const { card, answer, beat, press } = useAnswer((id: string) => {
     onAnswer(id, offered !== undefined && ticked);
   }, onDone);
@@ -95,11 +163,19 @@ export function ApprovalCard(props: ApprovalProps) {
     if (armed?.() !== false) press(id);
   };
   return (
-    <section ref={card} className="approval" aria-label={`Approval: ${title}`}>
-      <div className="title">
-        <Icon name="lock" />
-        {title}
-      </div>
+    <section
+      ref={card}
+      className={largeWarning ? "approval loud" : "approval"}
+      aria-label={`Approval: ${largeWarning ? `${largeWarning.wrong}. ${title}` : title}`}
+    >
+      {largeWarning ? (
+        <Warned title={title} {...largeWarning} />
+      ) : (
+        <div className="title">
+          <Icon name="lock" />
+          {title}
+        </div>
+      )}
       <Facts facts={facts} quoted={quoted} />
       {warning && (
         <div className="warn" role="note">

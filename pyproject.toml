@@ -11,6 +11,7 @@ dependencies = [
     "av>=16",
     "fastapi>=0.168.3",
     "httpx2>=2.18.1",
+    "openpyxl>=3.1.5",
     "opentelemetry-exporter-otlp-proto-http>=1.46.2",
     "opentelemetry-sdk>=1.46.2",
     "ortools>=9.15.6755,<9.16",
@@ -19,6 +20,8 @@ dependencies = [
     "pydantic-ai-slim[openai]>=2.84.0",
     "pydantic-settings[yaml]>=2.16.3",
     "pynacl>=1.6",
+    "pypdf>=7.4.2",
+    "pypdfium2>=5.16.1",
     "python-dateutil>=4.0.0",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
@@ -128,12 +131,23 @@ protected_modules = ["jess.ai.typed"]
 allowed_importers = ["jess.ai.client", "jess.ai.speech", "jess.chat.turn", "jess.commands.captures.transcribing"]
 
 [[tool.importlinter.contracts]]
+name = "reading a file knows nothing else of Jess: a file from a stranger may attack the program that opens it (tech §2.9, D149)"
+type = "forbidden"
+source_modules = ["jess.parsing"]
+forbidden_modules = [
+    "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.settings",
+    "jess.solver", "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
+    "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
+]
+
+[[tool.importlinter.contracts]]
 name = "the solver is a pure function: it takes and returns its own types, and reads nothing (tech §3.6)"
 type = "forbidden"
 source_modules = ["jess.solver"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
-    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.settings",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.settings",
     "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]

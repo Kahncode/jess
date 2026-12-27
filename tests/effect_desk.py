@@ -45,6 +45,7 @@ from shared.effect_contract import Level
 from shared.forward_contract import ForwardRequest
 from shared.sign_in_contract import Provider
 from tests.agent_run import Trigger, agent_run
+from tests.fake_domains import FakeDomains
 from tests.fake_openrouter import KEY, LARGE, SMALL, FakeOpenRouter, Reply, calls
 from tests.items import space
 from tests.secrets_service import HOST, client_of, details, service
@@ -170,6 +171,7 @@ class EffectDesk:
     model: FakeOpenRouter
     space_id: UUID
     secret_id: UUID
+    domains: FakeDomains = field(default_factory=FakeDomains)
 
     def move(self, kind: type[MoveThing] = MoveThing, **given: Any) -> MoveThing:  # noqa: ANN401
         return kind(space_id=self.space_id, secret_id=self.secret_id, **given)
@@ -252,7 +254,11 @@ async def effect_desk(work: Work, folder: Path, *, with_model: bool = True) -> E
     vault, things, model = Vault.open(folder / "vault.db", new_key()), Things(), FakeOpenRouter()
     model.answer = verdict()
 
+    domains = FakeDomains()
+
     def outside(request: httpx2.Request) -> httpx2.Response:
+        if domains.answers_for(request):
+            return domains(request)
         return model(request) if request.url.path.startswith("/api/v1/") else things(request)
 
     async with work.transaction() as session:
@@ -262,9 +268,9 @@ async def effect_desk(work: Work, folder: Path, *, with_model: bool = True) -> E
         vault.store(user=user_id, details=details(), value=KEY)
     client = client_of(service(vault, outside), folder)
     if not with_model:
-        return EffectDesk(work, client, things, model, space_id, secret_id)
+        return EffectDesk(work, client, things, model, space_id, secret_id, domains)
     async with work.transaction() as session:
         await record_secret_events(session, client)
         await read_prices(session, client)
         await execute(session, PickModels(main=LARGE, cheap=SMALL), actor=Actor.YOU)
-    return EffectDesk(work, client, things, model, space_id, secret_id)
+    return EffectDesk(work, client, things, model, space_id, secret_id, domains)

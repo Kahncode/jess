@@ -43,11 +43,13 @@ from jess.api.places import router as places_router
 from jess.api.plan import router as plan_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
+from jess.api.rituals import router as rituals_router
 from jess.api.run_events import router as run_events_router
 from jess.api.runs import router as runs_router
 from jess.api.scheduling import router as scheduling_router
 from jess.api.secrets import router as secrets_router
 from jess.api.series import router as series_router
+from jess.api.sources import router as sources_router
 from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
 from jess.api.travel import router as travel_router
@@ -55,6 +57,7 @@ from jess.api.trust import router as trust_router
 from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
+from jess.api.writing import router as writing_router
 from jess.chat.turns import Turns
 from jess.commands import CommandError
 from jess.commands.brain.index import BrainIndex
@@ -100,6 +103,7 @@ def add_routes(app: FastAPI) -> None:
         activity_router,
         events_router,
         captures_router,
+        sources_router,
         capture_review_router,
         items_router,
         labels_router,
@@ -112,6 +116,7 @@ def add_routes(app: FastAPI) -> None:
         reminders_router,
         objectives_router,
         automations_router,
+        rituals_router,
         runs_router,
         run_events_router,
         chats_router,
@@ -119,6 +124,7 @@ def add_routes(app: FastAPI) -> None:
         models_router,
         costs_router,
         agreement_router,
+        writing_router,
         brain_router,
         connections_router,
         mail_router,

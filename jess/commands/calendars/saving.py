@@ -77,6 +77,8 @@ async def save_events(
     added = []
     for external_id, event in kept.items():
         values = event.model_dump(exclude={"organizer", "guests_can_edit"})
+        # As the row holds them
+        values["guests"] = list(event.guests)
         values["untrusted"] = is_untrusted(event, calendar, yours)
         if (row := known.get(external_id)) is None:
             added.append(values | {"id": uuid.uuid7(), "user_id": calendar.user_id, "calendar_id": calendar.id})

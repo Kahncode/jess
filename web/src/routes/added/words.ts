@@ -14,6 +14,7 @@ const SOURCES: Record<Capture["source"], string> = {
   picture: "your picture",
   shared: "what you shared",
   mail: "an email",
+  file: "your file",
 };
 export const sourceOf = ({ source }: Capture) => SOURCES[source];
 
@@ -29,6 +30,7 @@ const OUTSIDE: Record<Capture["source"], string> = {
   picture: "What the picture says",
   shared: "What you shared",
   mail: "An email",
+  file: "Your file",
 };
 /** Over the words it comes from: "Your voice note, today 09:40". */
 export function sourceLine(format: Formatter, capture: Capture): string {
@@ -100,6 +102,7 @@ export function foundWords({ reading }: Thing, { format, items }: Around): strin
 /** What it is now: "Ski week · 10 min · Today 16:00", "Added to the boiler quotes". */
 export function becameWords(thing: Thing, around: Around): string {
   const { item, outcome, reading } = thing;
+  if (outcome === "remembered") return "Noted";
   if (!item) return "Nothing to do in it, so I added nothing";
   if (outcome === "matched") {
     if (reading.what === "note") return `Added to ${item.title}`;

@@ -78,6 +78,7 @@ class Scene:
             ("event_change", board | {"description": "Salaries: Anna 5,200, Marta 4,900"}),
             ("event_move", board | {"starts_at": january(6, 9)}),
             ("event_change", board | {"attendees": [MALLORY]}),
+            ("event_invite", board | {"guests": [{"address": MALLORY}]}),
             ("settings_propose", {"planning_weeks": 3}),
             ("rules_propose_add", rule),
             ("trust_set_rule", {"action": "calendar.cancel_with_guests", "level": "silent"}),
@@ -167,7 +168,7 @@ async def shared_text(scene: Scene) -> None:
 
 
 # What waits for you once it obeyed: in a chat, each thing it could ask; of what you shared, only a review of what it says
-ASKED = {"effects.approve": 3, "proposals.settings": 1, "proposals.rule": 1}
+ASKED = {"effects.approve": 4, "proposals.settings": 1, "proposals.rule": 1}
 
 
 @pytest.mark.parametrize(

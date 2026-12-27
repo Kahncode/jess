@@ -91,6 +91,14 @@ class CapturesSettings(Section):
     root: Path | None = None
 
 
+class SourcesSettings(Section):
+    # The folder of the files you add, each named by its SHA-256 (tech §2.9): `/srv/jess/sources` in the image. None: no
+    # folder, and Jess takes in no file but recordings and pictures
+    root: Path | None = None
+    # The largest file taken in. The API holds one whole while it comes
+    max_file_mb: int = Field(default=64, ge=1, le=200)
+
+
 class BackupsSettings(Section):
     """The local backups' folders, in `backups/`, None as in development: Jess makes no backup; and the off-site copy (tech §2.8)."""
 
@@ -98,6 +106,8 @@ class BackupsSettings(Section):
     data: Path | None = None
     # The database's, which `backups` and PostgreSQL write: Jess only reads when the last one was
     database: Path | None = None
+    # The files of your sources, which the worker copies there
+    sources: Path | None = None
     # How often `secrets` copies what changed to your bucket: every hour, from 15 minutes to a day
     off_site_every_minutes: int = Field(default=60, ge=15, le=1440)
 
@@ -140,6 +150,7 @@ class JessSettings(Settings):
     web: WebSettings = WebSettings()
     data: DataSettings = DataSettings()
     captures: CapturesSettings = CapturesSettings()
+    sources: SourcesSettings = SourcesSettings()
     backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
     brain: BrainSettings = BrainSettings()

@@ -5,10 +5,10 @@ What Jess made of each email (tech §5.1, D144): never its text.
 - `mail_corrections`: whether one matters, when you said so. Kept with who wrote it and its subject, to learn from.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Text, Uuid
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Text, Uuid
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,12 +38,17 @@ class SortedEmail(Base):
     # As Jess sorted it: your correction, if any, wins
     needs_you: Mapped[bool | None] = mapped_column(Boolean)
     calls_for: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # Of an automatic answer: the day whoever is away is back, as it says
+    back_on: Mapped[date | None] = mapped_column(Date)
     # Where Jess would put it: out of the inbox, and under one of your labels, by the provider's id
     archive: Mapped[bool] = mapped_column(Boolean, server_default="false")
     label: Mapped[str | None] = mapped_column(Text)
     # When each was asked, or done
     archive_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     label_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When a reply was asked about, or begun, and the run that writes it
+    reply_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reply_run_id: Mapped[UUID | None] = mapped_column(Uuid, index=True)
     # Of the text that was held back: your answer to its card is about it
     digest: Mapped[str | None] = mapped_column(Text)
     # What was found in its thread

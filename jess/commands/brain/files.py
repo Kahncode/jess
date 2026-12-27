@@ -1,6 +1,8 @@
 """
 The brain's files, in the data repository's `brain/` folder. Every function here is blocking.
 
+`area`: another folder of the repository, for the page "How you write" (`jess.commands.writing`).
+
 A path is checked to be a page's (`jess.commands.brain.paths`), then each part of it on the disk: a link is never followed,
 whether it is the file, a folder on the way or `brain/` itself, so nothing outside is ever read or written. A file is
 replaced whole, and only while it still is what the caller read.
@@ -16,8 +18,6 @@ from jess.commands.brain.paths import SUFFIX, is_page, page_path
 from jess.commands.layer import CommandError, ReadAgainError
 from jess.data_repo import Area, DataRepo, DataRepoError, blob_id
 
-# Where a page is written before it takes its place: inside git's own folder, so never committed
-_WRITING = "jess.page"
 # Pages by their path: what each was, and what it becomes. None: no such page
 type Changes = Mapping[str, tuple[bytes | None, bytes | None]]
 
@@ -37,10 +37,11 @@ def version_of(content: bytes | None) -> str | None:
 @dataclass(frozen=True)
 class BrainFiles:
     repo: DataRepo
+    area: Area = Area.BRAIN
 
     @property
     def folder(self) -> Path:
-        return self.repo.root / Area.BRAIN.folder
+        return self.repo.root / self.area.folder
 
     def _locate(self, path: str) -> Path:
         """Where the page is, or would be. Refused when a link, or anything but folders, is on the way."""
@@ -67,7 +68,7 @@ class BrainFiles:
         """Every page by its path, in order. Links and what isn't a page are left out."""
         mode = _mode(self.folder)
         if mode is not None and not stat.S_ISDIR(mode):
-            msg = "brain in the data folder isn't a folder"
+            msg = f"{self.area.folder} in the data folder isn't a folder"
             raise BrainUnavailableError(msg)
         found: dict[str, bytes] = {}
         for folder, _, names in os.walk(self.folder):
@@ -89,7 +90,9 @@ class BrainFiles:
             at.unlink(missing_ok=True)
             return
         at.parent.mkdir(parents=True, exist_ok=True)
-        writing = self.repo.root / ".git" / _WRITING
+        # Inside git's own folder, so never committed until it takes its place. Each area has its own lock, so its own
+        writing = self.repo.root / ".git" / f"jess.{self.area}"
+        writing.parent.mkdir(exist_ok=True)
         writing.write_bytes(content)
         writing.replace(at)
 
@@ -100,7 +103,7 @@ class BrainFiles:
             for path, (was, content) in changes.items():
                 self.write(path, content, was=was)
                 written.append(path)
-            self.repo.commit(Area.BRAIN, summary, within=tuple(changes))
+            self.repo.commit(self.area, summary, within=tuple(changes))
         except BaseException:
             for path in reversed(written):
                 was, content = changes[path]

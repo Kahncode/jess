@@ -191,6 +191,9 @@ def test_the_kit_is_read_from_all_that_the_recovery_kit_command_prints(tmp_path:
     assert read_kit(saved, io.StringIO()) == KIT
 
 
+SOURCE = "a" * 64
+
+
 @dataclass
 class FakeBackups:
     """What the one-shots of the stack would do: `secrets-fetch` brings `fetched`."""
@@ -201,6 +204,8 @@ class FakeBackups:
         for name in ("vault.db", "heartbeat.json", "master.key"):
             (self.fetched / name).write_text(name, encoding="utf-8")
         (self.fetched / "db").mkdir()
+        (self.fetched / "sources").mkdir()
+        (self.fetched / "sources" / SOURCE).write_text("a contract", encoding="utf-8")
         return '{"backup": "base_1"}'
 
     def move(self, *_: object) -> None: ...
@@ -209,9 +214,11 @@ class FakeBackups:
     def restore_files(self, *_: object) -> None: ...
 
 
-def test_the_heartbeats_addresses_come_back_beside_the_vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_heartbeats_addresses_and_the_files_you_added_come_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     root = tmp_path / "srv jess é"
-    for folder in ("vault", "config/vault-key", "updates/restoring"):
+    for folder in ("vault", "config/vault-key", "updates/restoring", "backups/sources"):
         (root / folder).mkdir(parents=True)
     server, me = NewServer(root), (os.getuid(), os.getgid())
     monkeypatch.setattr(server, "_backups", lambda: FakeBackups(root / "updates" / "restoring" / "fetched"))
@@ -222,3 +229,4 @@ def test_the_heartbeats_addresses_come_back_beside_the_vault(tmp_path: Path, mon
 
     assert sorted(path.name for path in (root / "vault").iterdir()) == ["heartbeat.json", "vault.db"]
     assert (root / "vault" / "heartbeat.json").stat().st_mode & 0o777 == 0o600
+    assert (root / "backups" / "sources" / SOURCE).read_text(encoding="utf-8") == "a contract"

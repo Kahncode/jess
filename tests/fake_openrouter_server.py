@@ -50,7 +50,7 @@ class _Models:
     def add(self, reply: NextReply) -> None:
         gate = self.released if reply.held else None
         made = calls(reply.calls, gate=gate, **reply.arguments) if reply.calls else says(reply.says, gate=gate)
-        self.fake.answers.append(made)
+        self.fake.answers = [*self.fake.answers, made]
 
 
 def create_app() -> FastAPI:

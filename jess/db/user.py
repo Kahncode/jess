@@ -27,7 +27,7 @@ USER_SETTING = "jess.user_id"
 # which follows the provider (`jess.db.calendar_models`), the journal of what Jess writes there (`jess.db.calendar_write_models`), the planner's runs and
 # what it hasn't looked at yet or has already, the provider's models with their prices and what each call cost
 # (`jess.db.model_models`), what you add until it is sorted, whose recording is gone once its text is there
-# (`jess.db.capture_models`), what Jess keeps of your mail, which follows the provider (`jess.db.mail_models`), and what sign-in and
+# (`jess.db.capture_models`), what Jess keeps of your mail, which follows the provider (`jess.db.mail_models`), when you were in touch with whom, which follows both (`jess.db.contact_models`), how the interview about your writing goes and what you corrected in drafts (`jess.db.writing_models`), and what sign-in and
 # idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
 # `user_id` is recorded, as tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
@@ -46,6 +46,8 @@ BOOKKEEPING_TABLES = frozenset(
         "wakes",
         "condition_states",
         "runs",
+        "ritual_runs",
+        "ritual_run_parts",
         "run_events",
         "tool_calls",
         "run_sources",
@@ -66,13 +68,27 @@ BOOKKEEPING_TABLES = frozenset(
         "speech_models",
         "embedding_models",
         "captures",
+        # A file you deleted can't come back, and its text comes from the file (`jess.db.source_models`)
+        "sources",
+        "source_segments",
+        "source_reviews",
         "cost_entries",
         "checked_texts",
         "mailboxes",
         "mail_labels",
+        "mail_meetings",
+        "mail_follows",
         "emails",
         "sorted_emails",
         "mail_drafts",
+        "meeting_notes",
+        "contacts_made",
+        "offered_times",
+        "people_lookbacks",
+        "writing_interviews",
+        "writing_questions",
+        "writing_corrections",
+        "writing_corrected_drafts",
     }
 )
 

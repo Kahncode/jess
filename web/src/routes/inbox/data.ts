@@ -102,7 +102,11 @@ async function readInbox(): Promise<InboxRead> {
 }
 
 export const inboxQuery = {
-  ...liveQuery({ queryKey: ["inbox"], queryFn: readInbox, tables: ["decisions"] }),
+  ...liveQuery({
+    queryKey: ["inbox"],
+    queryFn: readInbox,
+    tables: ["decisions", "mail_corrections"],
+  }),
   // Also offline: it then reads what the device kept
   networkMode: "always",
 } as const;

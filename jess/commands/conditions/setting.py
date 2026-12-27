@@ -17,13 +17,14 @@ from jess.commands.conditions import checks  # noqa: F401 - the checks a conditi
 from jess.commands.conditions.event_state import event_state
 from jess.commands.conditions.event_words import said_news
 from jess.commands.conditions.registry import run_check
-from jess.commands.conditions.specs import EventChanges, EventEnds, ItemStatusIs, OnCondition
+from jess.commands.conditions.specs import EventChanges, EventEnds, ItemStatusIs, OnCondition, ReplyArrives
 from jess.commands.conditions.words import moment, waits_for, zone
 from jess.commands.items.common import get_item
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.series import clock
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow, Connection
+from jess.db.mail_models import EmailRow
 from jess.db.reminder_models import Condition, ConditionState
 from jess.db.user import require_user
 
@@ -47,6 +48,11 @@ class EventNotFoundError(NotFoundError):
         super().__init__("No such event in your calendars")
 
 
+class ThreadNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("No such thread in your mail")
+
+
 async def refuse_past(session: AsyncSession, at: datetime) -> None:
     if at <= clock.now():
         raise InThePastError(await moment(session, at))
@@ -62,6 +68,8 @@ async def add_condition(session: AsyncSession, on: OnCondition) -> UUID:
         values = {"item_id": spec.item_id, "status": spec.status}
     elif isinstance(spec, EventEnds | EventChanges):
         values = await _event(session, spec.event_id)
+    elif isinstance(spec, ReplyArrives):
+        values = await _thread(session, spec)
     else:
         await refuse_past(session, spec.at)
         values = {"at": spec.at}
@@ -92,6 +100,15 @@ async def _event(session: AsyncSession, event_id: UUID) -> dict[str, Any]:
     if (row := (await session.execute(query)).one_or_none()) is None:
         raise EventNotFoundError
     return dict(zip(("account_id", "calendar_id", "event_id"), row, strict=True))
+
+
+async def _thread(session: AsyncSession, spec: ReplyArrives) -> dict[str, Any]:
+    """By the account's own id, as an event is: it holds when the account is removed and added again."""
+    query = select(Connection.account_id).join(EmailRow, EmailRow.connection_id == Connection.id)
+    query = query.where(Connection.id == spec.connection_id, EmailRow.thread_id == spec.thread_id).limit(1)
+    if (account_id := (await session.execute(query)).scalar_one_or_none()) is None:
+        raise ThreadNotFoundError
+    return {"account_id": account_id, "thread_id": spec.thread_id}
 
 
 async def remove_condition(session: AsyncSession, condition_id: UUID) -> None:

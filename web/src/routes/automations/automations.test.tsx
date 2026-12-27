@@ -17,6 +17,7 @@ function automation(more: Partial<Automation> & Pick<Automation, "name">): Autom
     routine: null,
     condition_id: null,
     reminder_id: null,
+    follow_id: null,
     item_id: null,
     space_id: null,
     next_at: null,
@@ -138,6 +139,21 @@ describe("Automations", () => {
 
     const pane = await screen.findByRole("region", { name: "Call the bank" });
     expect(pane).toHaveTextContent(/when Dentist ends, or .* at the latest\. I can't read its cal/);
+  });
+
+  it("says what it does when nobody answers, and gives it no pause of its own", async () => {
+    const floor = automation({
+      name: "The floor",
+      kind: "follow_up",
+      follow_id: "f1",
+      next_at: "2026-12-18T09:00:00Z",
+      waits: { said: "ada@example.com answers “The floor”", untrusted: true, unread: false },
+    });
+    jess([floor]);
+    renderAt("/automations");
+    const pane = await screen.findByRole("region", { name: "The floor" });
+    expect(pane).toHaveTextContent("If none comes, I put an email that asks again in your Inbox");
+    expect(within(pane).queryByRole("button", { name: "Pause" })).toBeNull();
   });
 
   it("stops the one that runs", async () => {

@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.followers import followers_of
 from jess.commands.refused import (  # noqa: F401 - with what a command raises, for those that write one
     RULE_KEYS,
     CommandError,
@@ -64,6 +65,8 @@ class Done[T]:
     summary: str
     value: T
     space_id: UUID | None = None
+    # In Activity even when it changed no recorded row, such as a deletion that can't be undone
+    entry: bool = False
 
 
 @dataclass(frozen=True)
@@ -185,8 +188,13 @@ async def recording(session: AsyncSession, row: ChangeSetRow) -> AsyncIterator[C
         before = await _written(session, row.id)
         await _name_change_set(session, row.id, row.actor)
         yield row
+        after = await _written(session, row.id)
+        if after != before:
+            tables = {(after.get(mark) or before[mark]) for mark in after.keys() ^ before.keys()}
+            for follower in followers_of(tables):
+                await follower(session)
         await _name_change_set(session, None, None)
-        if await _written(session, row.id) != before:
+        if after != before:
             await _write_change_set(session, user_id, row)
             row.recorded = True
         await check_rules(session)
@@ -206,11 +214,15 @@ async def _enter_run(session: AsyncSession, row: ChangeSetRow) -> None:
         row.id, row.of_turn = fence.change_set_id, True
 
 
-async def _written(session: AsyncSession, change_set_id: UUID) -> list[str]:
-    """What the change set holds, each change with the write that left it: a write of the same row leaves another."""
+async def _written(session: AsyncSession, change_set_id: UUID) -> dict[str, str]:
+    """
+    What the change set holds, each change by the write that left it, with its table.
+
+    A write of the same row leaves another.
+    """
     mark = Change.id.cast(Text) + literal(":") + literal_column("xmin").cast(Text)
-    query = select(mark).where(Change.change_set_id == change_set_id).order_by(Change.id)
-    return list((await session.execute(query)).scalars())
+    query = select(mark, Change.table_name).where(Change.change_set_id == change_set_id)
+    return {mark: table for mark, table in await session.execute(query)}  # noqa: C416 - typed rows
 
 
 async def _write_change_set(session: AsyncSession, user_id: UUID, row: ChangeSetRow) -> None:
@@ -254,7 +266,9 @@ async def _record[T](session: AsyncSession, command: Command[T], actor: Actor) -
         done = await command.apply(session)
         # Known once the command ran: the change set is written after it
         row.summary, row.space_id = done.summary, done.space_id
-    if not row.recorded:
+    if done.entry and not row.recorded:
+        await _write_change_set(session, await require_user(session), row)
+    elif not row.recorded:
         return Executed(change_set_id=None, value=done.value)
     return Executed(change_set_id=row.id, value=done.value, summary=row.summary[:SUMMARY_MAX_LENGTH])
 

@@ -18,9 +18,10 @@ from sqlalchemy import func, select
 from jess.commands.backups import nightly
 from jess.commands.runs.registry import RunResult
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.sources import files
 from jess.db.database import Database
 from jess.db.time_models import Routine, Run
-from jess.settings import BackupsSettings, DataSettings, JessSettings
+from jess.settings import BackupsSettings, DataSettings, JessSettings, SourcesSettings
 from jess.worker.first_backup import first_backup_pass
 from jess.worker.main import run_worker
 from jess_backups.nightly import is_due
@@ -40,7 +41,15 @@ class Server:
 
     def __init__(self, root: Path) -> None:
         self.root = root
-        for name in ("data", "vault", "backups/db/basebackups_005", "backups/vault", "backups/data"):
+        for name in (
+            "data",
+            "vault",
+            "backups/db/basebackups_005",
+            "backups/vault",
+            "backups/data",
+            "sources",
+            "backups/sources",
+        ):
             (root / name).mkdir(parents=True)
         self.key = new_key()
         self.vault = Vault.open(root / "vault" / "vault.db", self.key)
@@ -64,10 +73,14 @@ def server(tmp_path: Path) -> Server:
 
 
 @pytest.fixture
-def settings(migrated_database: ScratchDatabase, server: Server) -> JessSettings:
-    backups = BackupsSettings(data=server.root / "backups" / "data", database=server.root / "backups" / "db")
+def settings(migrated_database: ScratchDatabase, server: Server, monkeypatch: pytest.MonkeyPatch) -> JessSettings:
+    copies = server.root / "backups"
+    backups = BackupsSettings(data=copies / "data", database=copies / "db", sources=copies / "sources")
     data = DataSettings(root=server.root / "data")
-    return migrated_database.settings().model_copy(update={"backups": backups, "data": data})
+    kept = {"backups": backups, "data": data, "sources": SourcesSettings(root=server.root / "sources")}
+    settings = migrated_database.settings().model_copy(update=kept)
+    monkeypatch.setattr(files, "get_settings", lambda: settings)
+    return settings
 
 
 def _fail_half_way(folder: Path, now: datetime) -> None:

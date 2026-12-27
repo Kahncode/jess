@@ -118,6 +118,14 @@ class MailContract(ABC):
         assert [each.headers.ref.external_id for each in thread.emails] == [BUDGET, ANSWER]
         assert thread.labels == {MailLabel.TASK}
 
+    async def test_the_emails_with_a_label_of_jess_are_listed(self) -> None:
+        mail = self.provider(MailSituation.MAILBOX)
+        (first, *_) = await mail.labelled(MailLabel.TASK)
+        thread = await mail.read_thread(first.thread_id)
+        assert thread is not None
+        assert MailLabel.TASK in thread.labels
+        assert await mail.labelled(MailLabel.FOLLOW) == ()
+
     async def test_a_search_gives_headers_and_leaves_spam_out(self) -> None:
         found = await self.provider(MailSituation.MAILBOX).search("budget", 5)
 

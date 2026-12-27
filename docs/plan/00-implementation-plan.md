@@ -34,7 +34,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
     - **Leases and fence tokens, parked runs for background approvals, the stable/per-run context with its cache test, the capped human part of always-on context, flush before compaction** in M6, with the harness.
     - **Declines, target re-checks, the untrusted-source list, untrusted-text markers and the invariant tests** in M8. **Placeholders, per-run isolation and hardening** in M11b, the **sub-run denylist** in M14 (D116).
     - **Fact confidence and the core facts page** in M9, with the brain; GBrain's comparison with a plain Postgres baseline in the M9 brain spike.
-    - **"Never raise the same issue twice"** in M11, with the notification gate.
+    - **"Never raise the same issue twice"** in M11, with the notification gate (on the card, D161).
     - **Scripts first, the script library and the code curator** in M12, which is rewritten around them.
     - **Payments** stay unspecced until they are specced; that spec is a prerequisite of M19. **Budget** ideas stay parked; M6 builds the compute budget as currently specced.
 
@@ -308,37 +308,36 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Done when:** a week of real mail is triaged with drafts in the right language; a draft that quotes another client's notes is flagged on its card; a "Jess: follow" thread is chased on time; an email thread touching three projects becomes one review card that updates the existing items, and "what did they say about X?" finds the passage.
 
 ## M11 — Notifications, inbox and rituals
-**Goal:** Jess reaches the user only when it should, and runs their briefings and reviews.
+**Goal:** Jess reaches the user only when it should, and runs their briefings and reviews the way they want them.
 **Depends on:** M10.
 **Scope:**
-- **Web Push** (VAPID), `push_subscriptions`, in-app display instead of push on the focused device [tech §3.12].
-- Notification gate in code: the five allowed kinds as an enum, quiet hours from windows and current zone, daily cap (default 5, explicit reminders excluded), decision deadlines pushed only when the next check-in is too late, grouping, **already-raised check**, time-off hook (filled in M17) [tech §3.12; features §22].
-- **Never raise the same issue twice:** `issues` table with fingerprints and the material state each issue was raised with; a dismissed issue reopens only on a material change; failures follow the one-alert-per-incident rule from M2 [tech §2.4, §3.12; features §9].
-- `notifications` table, "why did you ping me?", "less of this" feeding the weekly session [tech §3.12].
+- **Web Push** (VAPID, the key and the sending in `secrets`), `push_subscriptions`, encrypted for each device, in-app display instead of push on the focused device [tech §3.12].
+- Notification gate in code: the five allowed kinds as an enum, each on or off, quiet hours from the windows and current zone (D162), a daily limit only if set (D157), decision deadlines pushed only when the next check-in is too late, grouping, already-raised check, time-off hook (filled in M17) [tech §3.12; features §22].
+- **Never raise the same issue twice:** on the card, as since M1 (D161); failures follow the one-alert-per-incident rule from M2 [tech §2.4, §3.12; features §9].
+- `notifications` table, "why did you ping me?", "less of this", at once (D154) [tech §3.12].
 - **Decide-by times** on every decision; check-in placement [features §9b].
 - Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].
-- **Slow burn, your part:** attention budget per week, WIP limit (1–2), filled by age, priority and hidden deadlines at the weekly review; untouched items proposed for dropping; leisure excluded; its settings (budget, WIP) [features §11].
-- **Rituals as routines:** morning brief (sections from Hermes), end-of-day wrap (done, slipped with reschedule proposals, first thing next, the send list at the time you choose [features §13], optional "took longer / about right / quicker"), weekly review (Jess does the prep; you answer decisions; last week's objectives scored and the new week's settled; plan my week; deletions of drafted lines as feedback), quarterly objectives review auto-booked with prep brief, journal from your template filling only designated parts [features §10; user-c §11].
-- "Did this happen?" one-tap in the wrap [features §12].
-- Model watch routine (script only) [tech §4.3].
-- The weekly review as a card that stays in the Inbox until done or skipped; projects with no next step raised in it [features §3, §10].
+- **Rituals made of parts** (D156): the morning brief, the evening wrap and the weekly review, parts of your own, rituals of your own, a page from your template; times that follow your hours [features §10; tech §3.13].
+- The weekly review as a page, and a card that stays in the Inbox until done or skipped; last week's objectives scored, projects with no next step, the new week's objectives, plan my week [features §3, §10].
+- **A task that slipped** moves by itself (D153), and put off three times gets a question (D159); "I did it" and "took longer / about right / quicker" in the wrap [features §12].
+- **Send list** in the wrap, or at a time you choose [features §13].
+- **Slow burn, your part** (D158): per space, one a week, at most two active; its settings [features §11].
+- The monthly look at models (D160, script only) [tech §4.3].
 - **Next step** beside progress on projects, objectives and tasks with steps [features §3; tech §2.2].
-- **Reading aloud:** the `text_to_speech` role, on replies and briefings [features §22; tech §6.5].
+- **Reading aloud:** the `text_to_speech` role, on replies, the brief, the wrap and the review [features §22; tech §6.5].
 
-**Onboarding and settings:** default routines step (morning brief, weekly review, weekly session with Jess on one card) [features §4b]; push permission on each device. Settings → Notifications.
-**Done when:** a week of use produces no more than the cap of pushes, each of an allowed kind with a reason; the weekly review runs from prep to a solved week; an issue dismissed on Monday doesn't come back on Tuesday unless its deadline moved.
+**Onboarding and settings:** default rituals step (morning brief, evening wrap, weekly review on one card) [features §4b]; push permission on each device; the voice as an optional pick in the models step. Settings → Notifications. A ritual's page in Automations.
+**Done when:** a week of use produces only pushes of an allowed kind, each with a reason, none in quiet hours but reminders and check-ins; the weekly review runs from prep to a solved week with a part of your own in it; an issue dismissed on Monday doesn't come back on Tuesday unless its deadline moved.
 
 ## M11b — Sandbox and egress
 **Goal:** a place to run code where a tricked or broken script can harm nothing and take no key with it.
 **Depends on:** M11. Moved out of M8 because its first user is M12 (D116).
-**Spikes first:**
-- **Egress spike:** evaluate Hermes's iron-proxy as the `egress` implementation (placeholder swapping, per-run policies, SSRF guard) before building our own [tech, Backlog].
-- **Sandbox isolation spike:** bubblewrap vs nsjail inside the hardened container; Playwright under per-run namespaces [tech, Backlog].
+**Spikes first:** done on 27/12/26 ([sandbox-spikes.md](../research/sandbox-spikes.md), D169).
 
 **Scope:**
-- `sandbox` container, **hardened**: read-only root, all capabilities dropped, `no-new-privileges`, a seccomp profile (never `unconfined`), pids/memory/CPU limits, bounded tmpfs, and a **validate step that refuses weaker settings**; baked dependencies (Playwright, git, Python); per-run `pip install` when allowed; nightly restart [tech §1.6].
-- **Per-run isolation** with bubblewrap (or nsjail): own process, mount and network namespaces, read-only base, per-run tmpfs folders, resource limits, own Unix user; **empty allowlisted environment** per run [tech §1.6].
-- `egress` proxy with per-run policies `none` / `internal` / `external`, per-run credentials, SSRF guard (private, loopback, link-local and metadata addresses refused; proxy and CA settings locked) [tech §1.4].
+- `sandbox` container, **hardened**: read-only root, all capabilities dropped, `no-new-privileges`, a seccomp and an AppArmor profile of our own (never `unconfined`), pids/memory/CPU limits, bounded tmpfs, and a **validate step that refuses weaker settings**; baked dependencies (Playwright, git, Python); per-run `pip install` when allowed; nightly restart [tech §1.6].
+- **Per-run isolation** with bubblewrap: own process, mount and network namespaces, read-only base, per-run tmpfs folders, resource limits, own Unix user; **empty allowlisted environment** per run [tech §1.6].
+- `egress`, iron-proxy, with per-run policies `none` / `named` / `external`, per-run credentials, SSRF guard (private, loopback, link-local and metadata addresses refused; proxy and CA settings locked) [tech §1.4].
 - **Placeholders for sandbox credentials:** scripts get sealed placeholders; `egress` swaps in the real secret (resolved through `secrets`) only for that secret's allowed hosts, fails closed otherwise, stops at run end; every swap logged as a secret use [tech §1.4, §6.1].
 - Workspaces: per-task folders owned by `jess`, streamed in and out, quotas, idle cleanup [tech §1.7].
 - Sandbox tool family for agent runs (Python/bash, files, git, downloads) [tech §4.1].
@@ -351,27 +350,27 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 ## M12 — Script library, skills and self-learning
 **Goal:** Jess turns repeatable work into tested scripts in one well-built codebase, keeps prose skills for judgment, and keeps both healthy.
 **Depends on:** M11b.
-**Spikes first:** **script library architecture**: package layout, shared modules, conventions (same as Jess's backend), how the code curator proposes and applies refactors [tech, Backlog].
 **Scope:**
-- **From M10:** going through mail and documents as routines you ask for, and reading any kind of file with code Jess writes (D149) [features §5b].
-- **Scripts first** [features §2, §17; tech §4.6]: anything scriptable becomes a script from the start; prose skills (SKILL.md) only for judgment or language.
-- **The script library:** one Python package in `data/skills/` with shared modules and reuse; uv, ruff, a type checker, pytest, a lockfile; runs in the sandbox. Never Jess's own internal code, which is maintained through fact and never modified by Jess [tech §4.6].
+- **Scripts first** [features §2, §17; tech §4.6]: whatever is deterministic is code; what you ask for twice, Jess offers to keep, as a script, a script with a skill, or a skill last (D170); prose skills (SKILL.md) only for judgment or language.
+- **The script library:** one Python package in `data/skills/` with shared modules and reuse; uv, ruff, a type checker, pytest, a lockfile; any published package, guarded by code (D163); runs in the sandbox. Never Jess's own internal code, which is maintained through fact and never modified by Jess [tech §4.6]. Its first task settles the layout.
+- **What a script reaches:** Jess's own tools, under the run's grants (D166); services you allowed, once each, the only card a script needs (D167).
 - Skill and script index in context, load on demand; tools list / read / run / write [tech §4.6].
-- **When new work is used for real:** scripts only after tests, lint and type checks pass in the sandbox; prose skills usable at once, loaded as untrusted guidance, retired after failing twice; skills used by routines or leading to effects need a recorded example checked first [tech §4.6].
-- "Make this a script?" (or a skill) offer; trust ladder for creating them without asking [features §17].
-- **Post-task reflection** with the review rules (grounded only, rule plus reason, patch before create, read before write enforced by the tool, a "do not capture" list, at most one change per reflection); **reflection over a tainted run produces only a quarantined draft** [tech §4.6, §1.3].
-- **Code curator** routine on the script library: merges duplicates into shared modules, refactors toward the library's architecture, updates dependencies and standards, fixes failing tests; every change through the same checks; behaviour-changing refactors to the session backlog [tech §4.6].
-- **Skill curator** (same routine): merge duplicates, stale then archive unused, propose pushing stable skills into scripts; never archives what a routine uses; pin and lock [tech §4.6].
+- **When new work is used for real:** scripts only after tests, lint and type checks pass in the sandbox; prose skills at once, as untrusted guidance; skills used by routines or leading to effects need a recorded example checked first [tech §4.6].
+- **A script that crashes is repaired and run again** (D171); a skill that fails twice in a row gets a drafted fix [tech §4.6].
+- **Looking back on work** when there is something to learn (D164), with the review rules; **from a tainted run, only a draft** [tech §4.6, §1.3].
+- **Drafts** beside the version in use, in the Brain [tech §4.6].
+- **Weekly curators,** each a run of its own: scripts, skills [tech §4.6], and, as its own routine, the brain (D172) [tech §6.2].
 - Lint limits: short descriptions, capped bodies, stacks of "never"/"IMPORTANT" flagged as rules that belong in code [tech §4.6].
-- Risky-skill and risky-script card; outside skills land in quarantine; installing outside skills is a conversation [features §17].
+- Outside skills land in quarantine; installing one is a conversation [features §17]. Shipped skills can be changed, and an update is put together with yours (D173).
 - Git history: "revert what you changed" by asking [features §17].
 - Skills and scripts browser and editor in the app; limited to a space when needed [features §17].
+- **One word, routine** (D165): the rename, scripts and skills as parts, and starting when something happens. Going through mail and documents is one you ask for [features §5b, §10].
+- **Any kind of file** read with code Jess writes (D149) [features §5b].
 - **Custom scheduling rules:** plain-language rule → small tested Python function in the script library, run in the sandbox, returning ranges for the solver [tech §3.6].
 - **Theme skill shipped:** Jess writes or changes the theme's draft when asked; the user previews and keeps it [features §23; tech §4.6].
-- Coaching skill shipped (factual, dated evidence, never shaming) [features §9c].
 
-**Onboarding and settings:** Settings → Skills and scripts (including curator frequency and autonomy).
-**Done when:** a task done twice by chat becomes a tested script in the shared library, reusing an existing module, on accepting the offer; "no calls on Friday afternoons" becomes a tested custom rule the solver respects; a reflection on a run that read an email produces a draft, not a live change; the code curator merges two near-duplicate helpers with tests passing.
+**Onboarding and settings:** Settings → Skills and scripts (what waits for you, how often the curators run, the services scripts may use, what is parked).
+**Done when:** a task asked for twice in a chat becomes, on accepting the offer, a tested script in the shared library that reuses an existing module; a script broken on purpose is repaired and runs again; "no calls on Friday afternoons" becomes a tested custom rule the solver respects; a reflection on a run that read an email produces a draft, not a live change; the code curator merges two near-duplicate helpers with tests passing.
 
 ## M13 — Import from other assistants and tools
 **Goal:** a power user moves their existing assistant into Jess in one sitting.
@@ -430,10 +429,10 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Capacity statistics:** nightly script comparing planned vs done per weekday, mode and window; outside-event slips separated from overcommitment; trip and time-off days excluded [tech §3.9].
 - Estimate learning from signals (blocks moved, split, extended, edited in Google; time to done; wrap feedback), ratio per mode and project, bigger buffer for more uncertainty [tech §3.8].
 - Solver uses realistic capacity plus buffer, replacing the conservative default; learning month ends [features §9c].
-- Drift raised in the working session with the coaching skill [features §9c].
+- Drift raised in the working session with the coaching skill, which ships here, with the numbers it rests on (factual, dated evidence, never shaming) [features §9c].
 - **Goals and objectives:** measures with targets and readings (script where possible, derived from tasks, or asked in review), serves-links, review rhythm, time boxes, key results as child items [features §3].
 - **Progress:** finite projects against their backlog with a growth indicator; ongoing projects as throughput; goals by measures [features §3].
-- Quarterly review prep upgraded with measures, at-risk items and stalled key results [features §10].
+- Quarterly objectives review, booked by itself, with its prep: measures, at-risk items and stalled key results [features §10].
 
 **Onboarding and settings:** none new.
 **Done when:** after four weeks of data the plan's daily load matches the done rate within the buffer; an objective with two measured key results shows progress and appears in its review.

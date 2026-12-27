@@ -37,6 +37,8 @@ class Area(StrEnum):
     SCRIPT = "script"
     FILES = "files"
     THEME = "theme"
+    # How you write (`jess.commands.writing`)
+    WRITING = "writing"
 
     @property
     def folder(self) -> str:

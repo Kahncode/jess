@@ -1,5 +1,5 @@
 """
-What the broker of `secrets` lets out to Gmail (tech §1.5, §5.1): reading and drafts, and never a send or a deletion.
+What the broker of `secrets` lets out to Gmail (tech §1.5, §5.1): no deletion, and no email nobody allowed.
 
 And the send probe, which says whether a token could.
 """
@@ -51,6 +51,7 @@ async def account(bench: Bench) -> SignedInAccount:
         "profile",
         "history?startHistoryId=1000&maxResults=500",
         "messages?q=in%3Asent&maxResults=10",
+        "messages?labelIds=Label_1&maxResults=500",
         "messages/18f1?format=metadata",
         "messages/18f1/attachments/ANGjdJ8",
         "threads/18f1?format=full",
@@ -116,6 +117,7 @@ async def test_a_claim_nothing_allows_or_of_another_action_sends_nothing(
         # Spam and the trash
         ("GET", "messages?includeSpamTrash=true", None),
         ("GET", "messages?labelIds=SPAM", None),
+        ("GET", "messages?labelIds=Label_1&labelIds=TRASH", None),
         # Another way in
         ("GET", "messages/18f1?alt=media", None),
         ("GET", "messages/..%2Fsettings", None),

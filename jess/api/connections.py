@@ -24,6 +24,7 @@ from jess.commands.connections.views import AccountKind, ConnectionView, list_co
 from jess.commands.mail.choosing import ChooseMail
 from jess.commands.mail.opening import wait_for_mail
 from jess.commands.mail.setup import MailTest, try_mail
+from jess.commands.people.looking_back import Back, LookBack
 from jess.commands.secrets.client import SecretsClient
 from jess.providers.problems import OF_THE_SIGN_IN
 from shared.sign_in_contract import MailChoice
@@ -58,6 +59,10 @@ class TriedConnection(BaseModel):
 class ChangedAccount(BaseModel):
     kind: AccountKind
     space_id: UUID
+
+
+class HowFarBack(BaseModel):
+    back: Back
 
 
 def _client(request: Request) -> SecretsClient:
@@ -97,6 +102,19 @@ async def choose_mail(session: Session, connection_id: UUID, body: MailChoice) -
     done = await execute(session, ChooseMail(connection_id=connection_id, choice=body), actor=Actor.YOU)
     view = await read_connection(session, connection_id)
     return Written(change_set_id=done.change_set_id, summary=done.summary, value=view)
+
+
+@router.put(
+    "/{connection_id}/people",
+    responses={
+        HTTPStatus.NOT_FOUND: _REFUSED[HTTPStatus.NOT_FOUND],
+        HTTPStatus.CONFLICT: {"description": "`mail_off`: it reads what you sent"},
+    },
+)
+async def look_for_people(session: Session, connection_id: UUID, body: HowFarBack) -> Written[None]:
+    """How far back to look for the people you wrote to. From then on, those you write to are added as you do."""
+    done = await execute(session, LookBack(connection_id=connection_id, back=body.back), actor=Actor.YOU)
+    return Written(change_set_id=done.change_set_id, summary=done.summary, value=None)
 
 
 @router.post("/{connection_id}/client/fields", responses=_REFUSED)

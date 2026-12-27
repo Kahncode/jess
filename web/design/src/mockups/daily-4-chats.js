@@ -14,6 +14,7 @@
     { state: 'Key caught', title: 'Web search', word: '', gist: 'I removed a key from your message', dot: '', right: '09:15' },
   ];
   LIST.push({ state: 'Voice interview', title: 'How you write', word: 'Needs an answer', gist: 'Which of these would you send?', dot: 'soon', right: '09:05' });
+  LIST.push({ state: 'Make this a script?', title: 'Invoices', word: 'Needs an answer', gist: 'Make this a script?', dot: 'soon', right: '08:58' });
   const OLDER = [['What did the banker say about rates?', '3.1% for ten years', 'Mon 14/12'], ['Ideas for the workshop', 'Three openings, one kept', 'Fri 11/12']];
   const table = (heads, rows) => `<table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>`;
   const task = (name, rows) => `<section class="d-sec" data-from="setup"><div class="d-head"><h3>Task</h3><a class="d-link small" href="#item">Open it</a></div><p>${name}</p>${facts(rows)}</section>`;
@@ -41,6 +42,9 @@
     'Voice interview': { makes: 'How you write',
       html: says('<p>I read 30 emails you sent. To clients you answer in the first line and ask one question at a time. Is that on purpose?</p>') + me('Yes. And never long, they read on their phone.') + says('<p>Noted. Now two ways to say no to a client:</p>') + question({ q: 'Which would you send?', why: 'A client asks for the work a week early.', options: ['"Hi Marta, next week is full. The 22nd works. Alex"', '"Hi Marta, thanks for asking. I would love to help, but next week is tricky. Could the 22nd work?"', 'Neither'], by: 'Question 4 of about 10. Stop whenever you like.' }),
       panel: `<section class="d-sec" data-from="jess"><h3>So far</h3>${facts([['Everywhere', 'Short sentences'], ['Work email, clients', 'The answer first. One question per email. Never long'], ['Work email, colleagues', 'Not asked yet'], ['WhatsApp, friends', 'Not asked yet']])}</section><p class="small muted" data-from="fixed">I add nothing to ${`<button class="d-link" data-go="settings:How you write">How you write</button>`} until you say so at the end.</p>` },
+    'Make this a script?': { makes: 'About',
+      html: me('Rename the invoices in my downloads by date and client, like last month.') + says(`<p>Done, 9 files.</p>${work('read 9 invoices<br>renamed 9 files<br>21 seconds · $0.04')}`) + question({ q: 'Make this a script?', why: 'You asked for the same on 16/11. Then I do it the same way each time, and it costs nothing.', options: ['Yes', 'Not this one'], by: 'You can go on without answering.' }),
+      panel: task('Sort the invoices', [['Space', 'Work'], ['When', 'Done today 08:57']]) },
     Stopped: { makes: 'About',
       html: me('Ask the ski hotel if we can check in at noon.') + says(`<p>I wrote a short email and asked for your yes.</p><p class="row small muted">${icon('close')}You said no to sending it, 09:48</p><p>Stopped because you declined the email. The draft is saved. I won't ask again unless you bring it up.</p>`),
       panel: quote('Draft to the ski hotel, not sent', 'Hello, could we check in at noon on 03/02? Our train arrives early.') + task('Arrive early at the hotel', [['Project', 'Ski week'], ['When', 'Not planned yet']]) },
@@ -76,7 +80,7 @@
   screen({
     id: 'chats', group: 'Every day', name: 'Chats', tab: null, desktop, phone: phoneView,
     note: 'The conversation in the middle, what it is making on the right. What comes out lives in its task, so a chat can be closed and forgotten.',
-    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'List'],
+    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'List'],
     ready(root, state) {
       count(root, DAILY.INBOX.ITEMS.length);
       if (state === 'Over the cap') root.querySelectorAll('.d-spend').forEach(m => { m.classList.add('over'); m.querySelector('span').textContent = '$20.40 / $20'; m.querySelector('i').style.width = '100%'; });

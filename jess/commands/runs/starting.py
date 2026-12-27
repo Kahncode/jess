@@ -37,7 +37,7 @@ from jess.commands.runs.cards import home_zone
 from jess.commands.runs.holds import pass_held_routines
 from jess.commands.runs.late import ALWAYS, chosen_limit, late_before, latest_time
 from jess.commands.runs.missed import Missed, record_missed
-from jess.commands.runs.registry import ROUTINES
+from jess.commands.runs.registry import every_routine, routine_named
 from jess.commands.runs.routines import registered
 from jess.commands.runs.running import run_routine
 from jess.commands.series.occurrences import occurrence_came
@@ -110,7 +110,7 @@ async def start_run(
 
 async def try_routine(session: AsyncSession, name: str) -> UUID:
     """Run a registered routine once now, whether it is on or not; a run that works turns it on. Return the run."""
-    return await start_run(session, registered(name).name, "test_fire")
+    return await start_run(session, (await registered(session, name)).name, "test_fire")
 
 
 async def _claim_occurrences(session: AsyncSession, now: datetime, limit: int) -> int:
@@ -148,7 +148,7 @@ async def _claim(session: AsyncSession, wake_id: UUID, routine: str, late_for: d
 
 async def _move_on(session: AsyncSession, wake_id: UUID, routine: str, now: datetime) -> None:
     """A missed wake: at the routine's next time after now, or gone when it has none."""
-    registered_routine = ROUTINES.get(routine)
+    registered_routine = await routine_named(session, routine)
     due_at = registered_routine.next_time(now) if registered_routine else None
     if due_at is None or due_at <= now:
         await session.execute(delete(Wake).where(Wake.id == wake_id))
@@ -167,7 +167,7 @@ async def _catch_up(
     missed: list[Missed] = []
     claimed = 0
     for wake_id, due_at, name, limit_set, within in late:
-        routine = ROUTINES.get(name)
+        routine = await routine_named(session, name)
         latest = latest_time(routine.next_time, due_at, now) if routine else due_at
         limit = chosen_limit(routine.late_limit if routine else ALWAYS, is_set=limit_set, within=within)
         deadline = limit.deadline(latest, zone)
@@ -196,7 +196,9 @@ async def claim_due_wakes(session: AsyncSession, now: datetime, restart: Restart
     to date; a reminder's, the job that delivers it; a condition's, its check.
     """
     await pass_held_routines(session, now, CLAIM_BATCH)
-    held = [] if now >= restart.models_from else [name for name, routine in ROUTINES.items() if routine.calls_model]
+    held: list[str] = []
+    if now < restart.models_from:
+        held = [name for name, routine in (await every_routine(session)).items() if routine.calls_model]
     before = late_before(now, restart.up_since)
     on_time = (await session.execute(_due_routines(now, held).where(Wake.due_at >= before))).all()
     for wake_id, _, name, _, _ in on_time:

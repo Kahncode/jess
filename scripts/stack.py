@@ -31,7 +31,7 @@ BRAIN_IMAGE = "jess-brain:local"
 DEFAULT_ADDRESS = "http://localhost:8080"
 
 # Shared folders: setgid, so new files get the group; owner and group read and write; nothing for others (tech §1.14)
-SHARED_FOLDERS = ("data", "backups", "backups/data", "captures", "workspaces")
+SHARED_FOLDERS = ("data", "backups", "backups/data", "backups/sources", "captures", "sources", "workspaces")
 SHARED_MODE = 0o2770
 # db/ belongs to the postgres image's user, which only needs to pass through it to its own data folder
 DB_MODE = 0o711

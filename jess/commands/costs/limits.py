@@ -22,7 +22,7 @@ from jess.commands.decisions.views import DecisionState, database_now
 from jess.commands.items.common import Preset, subtree
 from jess.commands.layer import Command, Done, NotFoundError
 from jess.commands.runs.cards import home_zone
-from jess.commands.runs.registry import ROUTINES, RoutineName
+from jess.commands.runs.registry import RoutineName, label_of, routine_named
 from jess.commands.spaces import SpaceNotFoundError
 from jess.db.model_models import Allowance, CostEntry
 from jess.db.models import Decision, Item, Space
@@ -153,13 +153,8 @@ async def limit_names(session: AsyncSession, target: Target) -> str:
             await session.execute(select(Item.title).where(Item.id == target.project_id))
         ).scalar_one_or_none() or ""
     if target.routine is not None:
-        return routine_name(target.routine)
+        return await label_of(session, target.routine)
     return "everything"
-
-
-def routine_name(name: str) -> str:
-    registered = ROUTINES.get(name)
-    return registered.label if registered else name
 
 
 async def _check(session: AsyncSession, target: Target) -> None:
@@ -169,7 +164,7 @@ async def _check(session: AsyncSession, target: Target) -> None:
         project = select(Item.id).where(Item.id == target.project_id, Item.preset == Preset.PROJECT)
         if (await session.execute(project)).first() is None:
             raise NoProjectError
-    if target.routine is not None and target.routine not in ROUTINES:
+    if target.routine is not None and await routine_named(session, target.routine) is None:
         known = select(Routine.id).where(Routine.name == target.routine)
         if (await session.execute(known)).first() is None:
             raise NoRoutineError

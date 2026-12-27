@@ -33,7 +33,7 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Wakes, recurrence, conditions, late wakes | [03-time.md](technical/03-time.md) | §3.1–3.4 |
 | Solver, windows, travel, estimates, capacity | [03-time.md](technical/03-time.md) | §3.5–3.9 |
 | Time zones, trips, time off | [03-time.md](technical/03-time.md) | §3.10–3.11 |
-| Notifications | [03-time.md](technical/03-time.md) | §3.12 |
+| Notifications, rituals and slow burn | [03-time.md](technical/03-time.md) | §3.12–3.13 |
 | Agent harness, model roles, checker, context, skills and scripts, import, office files | [04-ai.md](technical/04-ai.md) | §4.1–4.9 |
 | Google, MCP, Slack, web search, browser, setup guides, WhatsApp and LinkedIn, any API | [05-connectors.md](technical/05-connectors.md) | §5.1–5.8 |
 | Vault, brain, speech to text, wallet, spoken replies | [06-providers.md](technical/06-providers.md) | §6.1–6.5 |

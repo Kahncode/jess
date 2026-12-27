@@ -11,16 +11,19 @@ from jess.commands.brain.files import BrainUnavailableError
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.brain.keeping import NewFact, keep_fact, names_core_facts
 from jess.commands.brain.loaded import PageRead, pages_now
-from jess.commands.brain.pages import CreatePage
+from jess.commands.brain.pages import CreatePage, SeveralPeopleError
 from jess.commands.brain.paths import CORE_FACTS, PageKind, is_name
+from jess.commands.people.persons import StartPage
+from jess.commands.people.views import PersonNotFoundError
 from jess.db.brain_models import FactSource
 from jess.db.run_models import RunSource
 from jess.db.time_models import Run
 from jess.outside.gate import Gate
 from jess.outside.markers import cut
 from jess.tools.loaded import loaded_in, record_sources
+from shared.core.logging import get_logger
 
-KEEPS = frozenset({CreatePage.command, RememberFact.command})
+KEEPS = frozenset({CreatePage.command, RememberFact.command, StartPage.command})
 _MOST_PAGES, _PAGE_LENGTH = 20, 4_000
 
 
@@ -64,8 +67,15 @@ def cant_keep(facts: Sequence[NewFact]) -> str | None:
 
 
 async def keep_facts(session: AsyncSession, facts: Sequence[NewFact]) -> None:
-    """By the same rules as in a turn, each once. In a transaction that may run `KEEPS`."""
+    """
+    By the same rules as in a turn, each once. In a transaction that may run `KEEPS`.
+
+    One about nobody it can tell is left out: nobody is there to ask whose it is, and the chat is shortened all the same.
+    """
     run = await run_at_work(session)
     assert run is not None  # noqa: S101 - a chat is shortened by its turn
     for each in facts:
-        await keep_fact(session, run, each)
+        try:
+            await keep_fact(session, run, each)
+        except (SeveralPeopleError, PersonNotFoundError) as error:
+            get_logger().info("Left out a fact of a chat", reason=error.code)

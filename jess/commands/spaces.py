@@ -188,7 +188,7 @@ class RemoveSpace(Command[None]):
 
     async def _remove(self, session: AsyncSession, name: str, after: str) -> Done[None]:
         from jess.commands.agreement.working import forget_page  # noqa: PLC0415 - the agreement imports spaces
-        from jess.commands.effects.approving import close_cards_of  # noqa: PLC0415 - the effects import spaces
+        from jess.commands.effects.cards import close_cards_of  # noqa: PLC0415 - the effects import spaces
         from jess.commands.learning.trusting import forget_space  # noqa: PLC0415 - so does what Jess learns
 
         # Its own scheduling rules go with it: the space its things moved to has its own

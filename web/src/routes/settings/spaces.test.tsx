@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
@@ -57,7 +57,7 @@ it("offers to merge a label renamed to the name of another", async () => {
   const card = await screen.findByRole("region", { name: "Merge Fitness into Health?" });
   fireEvent.click(within(card).getByRole("button", { name: "Merge them" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(jess.writes).toEqual([["POST /api/labels/f/merge", { into_label_id: "h" }]]);
   });
 });

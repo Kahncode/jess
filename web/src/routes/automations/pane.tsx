@@ -14,6 +14,7 @@ import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { MoveCard, PauseCard } from "./cards";
 import { type Automation, KINDS } from "./data";
+import { SortedMail } from "./sorted-mail";
 import type { AutomationsState } from "./use-automations";
 import { runWhen, runWords, whatItDoes, whenWords } from "./words";
 import type { AutomationWrites } from "./writes";
@@ -152,6 +153,8 @@ function Buttons({ automation, state, writes }: PaneProps) {
         Try it now
       </Button>
     );
+  // Stopped by its label, its task or its space
+  if (automation.follow_id) return <OpenTask automation={automation} />;
   if (automation.kind === "routine")
     return <RoutineButtons automation={automation} state={state} writes={writes} />;
   return <PauseButton state={state} />;
@@ -243,6 +246,7 @@ export function AutomationPane({ automation, state, writes }: PaneProps) {
       <div className="aside">
         <div className="page">
           <p className="read">{whatItDoes(format, automation)}</p>
+          {automation.routine === "mail.sort" && <SortedMail />}
           <section className="sec">
             <h2>What happened</h2>
             <Runs automation={automation} />

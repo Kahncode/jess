@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Mapping
 from typing import Annotated, Any, Self
+from uuid import UUID
 
 from pydantic import AfterValidator, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.files import version_of
 from jess.commands.brain.identity import id_of, with_id
 from jess.commands.brain.in_runs import FactsOnlyError, refuse_unless_yours_to_change, run_at_work
-from jess.commands.brain.named import has_row
+from jess.commands.brain.named import has_row, without_page
 from jess.commands.brain.page import Page
 from jess.commands.brain.paths import (
     CORE_FACTS,
@@ -51,6 +52,19 @@ class PageExistsError(CommandError):
 
     def details(self) -> dict[str, Any]:
         return {"path": self.path}
+
+
+class SeveralPeopleError(CommandError):
+    """A page, or a fact, for a name several people have: whose it is isn't guessed."""
+
+    code = "several_people"
+
+    def __init__(self, name: str, people: list[UUID]) -> None:
+        super().__init__(f'Several people are named "{name}": say which one, by their id')
+        self.people = people
+
+    def details(self) -> dict[str, Any]:
+        return {"people": [str(each) for each in self.people]}
 
 
 class PageChangedError(CommandError):
@@ -106,6 +120,8 @@ class CreatePage(BrainCommand[PageView]):
         there = next((p for p in await in_files(files.pages) if same_name(p) == same_name(path)), None)
         if there is not None:
             raise PageExistsError(there)
+        if self.kind is PageKind.PERSON and len(waiting := await without_page(session, self.name)) > 1:
+            raise SeveralPeopleError(self.name, waiting)
         body = f"{self.text.strip()}\n" if self.text.strip() else ""
         page = Page.of(f"---\ntype: {self.kind}\n---\n{body}")
         page = page.with_new_facts_known(Page.of(""), await known_by_writing(session))
@@ -204,7 +220,7 @@ class RenamePage(BrainCommand[PageView]):
             there = next((p for p in pages if p != self.path and same_name(p) == same_name(to)), None)
             if there is not None:
                 raise PageExistsError(there)
-            linking = _linking(self.path, to, pages)
+            linking = linking_to(self.path, to, pages)
             await rename_page(session, self.path, to, linking, summary)
         return Done(summary, await page_view(session, to))
 
@@ -215,7 +231,7 @@ class RenamePage(BrainCommand[PageView]):
         return cls(path=page.path, name=f"Renamed {uuid.uuid7()}")
 
 
-def _linking(path: str, to: str, pages: Mapping[str, bytes]) -> dict[str, Page]:
+def linking_to(path: str, to: str, pages: Mapping[str, bytes]) -> dict[str, Page]:
     """The pages with a link to it, each naming where it is from now on."""
     after = [to if each == path else each for each in pages]
     found = {}

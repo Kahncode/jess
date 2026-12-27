@@ -4,30 +4,50 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 ## 10. Rituals and briefings
 
-- All rituals are routines with defaults offered at onboarding, changed by talking ("I'm off until Jan 6" sets time off, §7b).
+- **A ritual is a routine made of parts, and all of it is yours to change** (D156): its time, its days, which parts it has and in what order, on its page in Automations or by talking ("I'm off until Jan 6" sets time off, §7b). Jess ships the ones below, offered at onboarding.
+- **A part of your own** is a name and what you want, in your words: "Emotional check-in: ask me how the week felt, one question at a time". In the weekly review Jess does it with you as a short chat, at that point; in a brief or a wrap it is a few lines. It can keep what came out of it on a brain page, a new one each time if you like, from a template of yours: Jess fills the parts you marked for it and leaves the rest. That is how you keep a journal.
+- **Rituals are routines** (D165): from M12 the app has one word, routine, whose parts can also be a script or a skill, and which can start when something happens (new mail, a file added, a meeting that ended) as well as at a time.
+- **A ritual of your own** is parts and a time, such as a monthly look at your finances. Like any new routine, it stays off until it ran once and you saw the result.
+- **Their times follow your hours** until you set one: the brief when your first window of the day starts, the wrap when work ends (on a day without work, when your last window ends), the weekly review two hours before your last work window of the week ends. A day without any window has none. Change your windows and they move along.
 - **One briefing for you**, covering everything (work and personal).
-- Morning brief (reference sections from Hermes: today, plan, conflicts, slipped, needs you, drafts, waiting, ask me) [user-c §11].
-- End-of-day (or start-of-day) wrap: what got done, what slipped with proposed reschedules, first thing next, and the send list.
-- Weekly review: Jess does all prep (scores with evidence, capture sorting, slow-burn candidates, drafted objectives); you answer only the decisions; then "plan my week" runs the solver. It opens with last week's objectives, scored, and settles the new week's (§7). Your deletions of Jess's drafted lines count as feedback.
+- **Morning brief,** at the top of Today. Only the parts with something to say, in this order:
+  1. your day: the first thing in it, when to leave, and conflicts;
+  2. the three things that matter most, each with its next step (§3);
+  3. messages to answer, the most important ones, with the reply where it is written;
+  4. what to decide today;
+  5. since yesterday: what slipped and where it went, what came in, what Jess did;
+  6. who you are waiting on, when it takes too long (§13);
+  7. coming up: due dates of the next days that are at risk.
+
+  Code picks and orders all of it. A model only words it, and without one you get the same as a plain list.
+- **Evening wrap:** what got done, what slipped and where it went (§12), first thing next, and the send list.
+- **Weekly review,** a page of its own, one part after the other. Jess prepares it, you decide, and you can stop and go on later:
+  1. last week: its objectives, each done, partly done or not touched, with what shows it. A block in the calendar shows a plan, not that it was done;
+  2. loose ends: projects with no next step (§3), and one thing you never get to (§11);
+  3. next week's objectives (§7), those not done first, then what Jess suggests. One you take out isn't suggested the next week;
+  4. plan my week, which runs the planner.
+
+  Your own parts go where you want among them. Jess keeps 30 minutes for it in its calendar, which you can move.
 - **The weekly review doesn't go away by itself.** From its time on, it is a card in the Inbox until you do it or skip that week (D125). The Week's Replan works meanwhile.
 - **Briefings can be read aloud** (§22).
 - Quarterly objectives review: auto-booked, with a prep brief (progress per objective and key result, at-risk items, stalled key results, questions).
 - Return briefing after time off (§7b).
-- Journal: your template; Jess fills only designated parts and preserves its structure.
 
-## 11. Slow-burn work: your attention is the scarce resource
+## 11. Slow-burn work: what you never get to
 
+- **What it is** (D158): anything of yours, a task or a project, not planned, chosen or worked on for 4 weeks. Things to fix at home, paperwork, long projects: never urgent, and still to be done one day. It is mostly personal, since work has other people bringing it back. It is on for personal spaces and off for work, and you choose per space.
 - Jess's capacity is effectively infinite; yours isn't.
-- **Attention budget:** a fixed weekly allowance of your time for slow-burn work (default similar to Hermes's one rot item a week). Jess fills it by age, priority and looming hidden deadlines.
+- **Attention budget:** how much of it you take on each week, one thing by default. The weekly review suggests it, by age, priority and due dates that are far but need an early start; for a project, its next step.
 - **WIP limit:** 1–2 slow-burn items active; the rest queue.
 - **Jess does everything else between slots** (research, forms, documents) so your slot holds only human steps.
-- Items untouched through several reviews are proposed for dropping; leisure is never in this queue [user-c §2].
+- **Passed over at three reviews,** Jess asks what is in the way (§12). "Leave it alone" takes something out of this for good: leisure, or a someday you like to keep.
 
 ## 12. Following what you do
 
 - Shared comment thread per item; both of you write.
-- Completion detected from signals. Jess closes a task by itself only when code is certain, such as a task to answer a thread that you have answered, and tells you, with Undo; otherwise one-tap "did this happen?" in the wrap.
-- Slipped items get reschedule proposals by priority.
+- Completion detected from signals. Jess closes a task by itself only when code is certain, such as a task to answer a thread that you have answered, and tells you, with Undo; otherwise what isn't ticked counts as not done, and the wrap and the brief have "I did it" beside it.
+- **A task that slipped** is still in the week's plan, so Jess finds it the next free time and says so in the wrap, with Undo, Change and "I did it" (D153). Without a wrap that day, this happens in the next morning brief. Jess asks only when another task would have to move, the due date would be missed, or the week has no room left.
+- **Put off three times,** a task doesn't get another date by itself: Jess asks what is in the way (D159). The first step is unclear, you're avoiding it, or something else takes over: from your answer Jess suggests what fits (a smaller first step, a date, leaving it alone, dropping it), and talks it through in a chat if you like.
 
 ## 13. Follow-ups and the send list
 

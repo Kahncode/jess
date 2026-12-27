@@ -9,20 +9,22 @@ import hashlib
 import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, ClassVar, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.templates import Fact, PlainText
+from jess.commands.effects.emails import EmailTold, FrozenData, ThreadRef
 from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
 from shared.calendar_contract import EventChange
 from shared.effect_contract import ActionName, Address, Claim, Level, Target
-from shared.mail_contract import MailChange
+from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
 
@@ -50,11 +52,7 @@ class EffectFailedError(CommandError):
     code = "effect_failed"
 
 
-class _Data(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-
-class Recipient(_Data):
+class Recipient(FrozenData):
     address: Address
     name: PlainText | None = None
 
@@ -63,17 +61,19 @@ class Recipient(_Data):
         return f"{self.name} ({self.address})" if self.name else self.address
 
 
-class TargetState(_Data):
+class TargetState(FrozenData):
     """What an effect is about, as it is now: a new version each time it changes, and what a card says of it."""
 
     version: PlainText
     # By label: "When", "Thu 24 Dec, 10:00"
-    facts: dict[PlainText, PlainText] = {}
+    facts: dict[PlainText, PlainText] = Field(default_factory=dict)
     # Who hears of a change to it: an event's guests
     recipients: tuple[Recipient, ...] = ()
+    # Of a draft
+    email: EmailTold | None = None
 
 
-class YourEvent(_Data):
+class YourEvent(FrozenData):
     """An event of yours an effect changes: whoever it reaches has it already. By the provider's ids."""
 
     calendar_id: str
@@ -82,7 +82,14 @@ class YourEvent(_Data):
     title: str | None
 
 
-class Declared(_Data):
+class Answering(FrozenData):
+    """The message a reply is to: who it says wrote it, and where it asks for the answer."""
+
+    sender: Address
+    reply_to: Address
+
+
+class Declared(FrozenData):
     connection: Connection
     space_id: UUID
     # What it acts on, or what it makes, by a name that stays when the same is worded again: a no is about it
@@ -91,13 +98,23 @@ class Declared(_Data):
     # Free text a run wrote that goes with it: the confidentiality check asks what that run had read
     text: str | None = None
     changes: YourEvent | None = None
-    # Also when code can't name whom, as for a public link
-    reaches_others: bool
+    # Of a reply, from the headers of the message it answers
+    answering: Answering | None = None
+    # The thread an email goes in: it belongs to the people in it, and to the projects linked to it
+    thread: ThreadRef | None = None
+    files: tuple[str, ...] = ()  # The names of those that go with it
+    # Whom it is for, when no address says so: a text you send yourself
+    person_id: UUID | None = None
+    reaches_others: bool  # Also when code can't name whom, as for a public link
     undoable: bool
+    # You always see it first, whatever your rules say, and this is its no: "Wait a week"
+    asks: PlainText | None = None
     # To an event of yours: each value the request may write, which `secrets` compares with it
     event: EventChange | None = None
     # To where emails are: the change the request makes, compared in the same way
     mail: MailChange | None = None
+    # The email it sends, compared in the same way
+    send: MailSend | None = None
 
     @model_validator(mode="after")
     def _recipients_are_others(self) -> Self:
@@ -134,6 +151,8 @@ class Effect(BaseModel, ABC):
     does: ClassVar[str]
     # The same before a recipient's name, "email", when the tick is for that person; None: it is for the space
     does_for: ClassVar[str | None] = None
+    # Before an address on the card of a large warning
+    goes_to: ClassVar[str] = "This goes to"
     # What you answer when Jess can't tell: "It moved", "It didn't"
     happened: ClassVar[str]
     did_not: ClassVar[str]
@@ -145,6 +164,10 @@ class Effect(BaseModel, ABC):
     def for_target(self, target: TargetState | None) -> Effect:  # noqa: ARG002
         """The same as its target is now, when that makes it another action: what you allow for one isn't for the other."""
         return self
+
+    def readdressed(self, old: str, new: str) -> Effect | None:  # noqa: ARG002
+        """The same, to another address of the person: "Send to the usual address". None: whom it reaches isn't its to say."""
+        return None
 
     @abstractmethod
     def declare(self, target: TargetState | None) -> Declared:
@@ -174,8 +197,27 @@ class Effect(BaseModel, ABC):
         Exact values alone. Never words of a run or of someone else: say that there are some.
         """
 
+    can_look: ClassVar[bool] = False  # `was_made` can tell, so it is asked before anything is said
+
+    async def was_made(self, doing: Doing, since: datetime) -> bool:  # noqa: ARG002
+        """After no answer: whether it is found at the service, begun at `since`. False: it can't be told."""
+        return False
+
+    async def declined(self, session: AsyncSession, decision_id: UUID) -> None:
+        """What a plain no to this card, or no answer, leaves to do, in the no's own transaction."""
+
+    def told(self, target: TargetState | None) -> EmailTold | None:  # noqa: ARG002
+        """The whole message its card shows. None: its facts say it all."""
+        return None
+
+    def drafted(self) -> UUID | None:
+        """The draft of Jess's it is about, which its card can have changed."""
+        return None
+
     yes_label: ClassVar[str]
     no_label: ClassVar[str]
+    # Before "to the usual address": "Send". Needed only with `readdressed`
+    sends: ClassVar[str] = "Send"
 
     @abstractmethod
     async def perform(self, doing: Doing) -> None:
@@ -218,7 +260,7 @@ def allowable() -> dict[str, type[Effect] | OwnAction]:
     return {**EFFECTS, **OWN_ACTIONS}
 
 
-class EffectRef(_Data):
+class EffectRef(FrozenData):
     """The exact effect, as a card and the journal keep it."""
 
     action: ActionName
@@ -249,6 +291,7 @@ def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answe
         digest=EffectRef.of(effect).digest(declared.target, version),
         event=declared.event,
         mail=declared.mail,
+        send=declared.send,
         recipients=tuple(sorted({each.address for each in declared.recipients})),
         reaches_others=declared.reaches_others,
         undoable=declared.undoable,

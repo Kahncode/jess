@@ -5,6 +5,8 @@ What may go to them: the thing being changed, and what is in the same project, o
 same when the event's title names it: nothing else ties an event to one yet. A thing in no project may go too when your
 message names it. Anything else is another matter, and its warning says which, and who would get it.
 
+An email belongs to the people and companies in its thread, and to the projects of the items linked to it (`threads`).
+
 The pages of the brain it had read are `page_sources`'s, and the core facts `core_sharing`'s.
 """
 
@@ -17,7 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.actions import Declared
 from jess.commands.effects.deciding import Wanted, register_check
+from jess.commands.effects.emails import ThreadRef
 from jess.commands.effects.saying import bold, listed
+from jess.commands.effects.threads import Linked, linked_to, other_threads
 from jess.commands.effects.your_words import names, titled_by_you, your_words
 from jess.commands.items.common import Preset, Status
 from jess.db.calendar_models import CalendarEventRow
@@ -55,19 +59,38 @@ async def confidentiality(session: AsyncSession, wanted: Wanted) -> str | None:
     if declared.text is None or not declared.reaches_others or run_id is None:
         return None
     # Those of its chat's earlier turns are among them (`carry_sources`)
+    linked = await linked_to(session, declared.thread)
     query = select(RunSource).where(RunSource.run_id == run_id).order_by(RunSource.id)
     sources = (await session.execute(query)).scalars().all()
     of_yours = select(Item.id, Item.title).where(Item.preset == Preset.PROJECT, Item.status != Status.DROPPED)
     projects = {each.id: each.title for each in await session.execute(of_yours.order_by(Item.id))}
-    title = declared.changes.title if declared.changes else None
-    same = _named_in(title, projects)
+    same = _same(declared, projects, linked)
     meant = _Meant(declared, projects, same, "\n".join(await your_words(session, run_id)))
-    found = await _other_items(session, [each.item_id for each in sources if each.item_id], meant)
+    items = [each.item_id for each in sources if each.item_id and each.item_id not in linked.items]
+    found = await _other_items(session, items, meant)
+    threads = [
+        ThreadRef(connection_id=each.connection_id, thread_id=each.thread_id)
+        for each in sources
+        if each.connection_id and each.thread_id
+    ]
+    found += await other_threads(session, threads, declared, linked)
     events = [(each.calendar_id, each.event_id) for each in sources if each.calendar_id and each.event_id]
     found += await _other_events(session, events, meant)
     if not found:
         return None
     return f"The text uses {listed(dict.fromkeys(found))}, and this goes to {_whom(declared, same)}."
+
+
+def _same(declared: Declared, projects: dict[UUID, str], linked: Linked) -> dict[UUID, str]:
+    return _named_in(declared.changes.title if declared.changes else None, projects) | linked.projects
+
+
+async def meant_for(session: AsyncSession, declared: Declared, linked: Linked) -> frozenset[UUID]:
+    """The projects a text is for, and each one inside them."""
+    of_yours = select(Item.id, Item.title).where(Item.preset == Preset.PROJECT, Item.status != Status.DROPPED)
+    projects = {each.id: each.title for each in await session.execute(of_yours)}
+    same, known = _same(declared, projects, linked).keys(), await _known(session, list(projects))
+    return frozenset(each for each, item in known.items() if any(project in same for project, _ in item.projects))
 
 
 def _named_in(title: str | None, projects: dict[UUID, str]) -> dict[UUID, str]:

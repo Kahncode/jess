@@ -11,7 +11,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jess.commands.decisions.day_email import DayEmail
+from jess.commands.decisions.day_email import MailDayBeside
+from jess.commands.decisions.message import AskedIn, MessageBeside, MessageShown
+from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
@@ -199,8 +201,8 @@ class RuleBeside(_Beside):
 class FoundIn(BaseModel, frozen=True):
     """Where a text from outside is, and who wrote it, as far as Jess knows."""
 
-    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email"]
-    # The event's, the capture's, the task's, the label's; None: it has none
+    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source"]
+    # The event's, the capture's, the task's, the label's, the file's; None: it has none
     id: UUID | None = None
     # The event's or the task's title, the label's name, the path of a page of the brain, or how it came: `shared`, `pasted`. Someone else's words too
     name: str | None = None
@@ -237,28 +239,19 @@ class StrangersBeside(_Beside):
     found: list[StrangersPassage]
 
 
-class MailDayBeside(_Beside):
-    """How a day's mail was sorted, in two groups, with what you corrected already."""
-
-    kind: Literal["mail_day"] = "mail_day"
-    needs_you: list[DayEmail]
-    rest: list[DayEmail]
-
-
-class AskedIn(BaseModel, frozen=True):
-    """What you wrote that an approval comes from, and in which chat."""
-
-    chat_id: UUID
-    title: str
-    text: str
-    at: datetime
-
-
 class EffectBeside(_Beside):
     """What an approval comes from; None: no message of yours, such as a routine's."""
 
     kind: Literal["effect"] = "effect"
+    # Its name in code, such as `mail.write_reply`
+    action: str
     asked: AskedIn | None
+    # None: each address is known, or there are several with nothing wrong
+    recipient: RecipientBeside | None = None
+    # None: the effect sends no message
+    message: MessageShown | None = None
+    # The email it answers (`GET /api/mail/emails/{email_id}`)
+    email_id: UUID | None = None
 
 
 class UncertainBeside(_Beside):
@@ -289,6 +282,7 @@ type Beside = Annotated[
     | StrangersBeside
     | MailDayBeside
     | EffectBeside
+    | MessageBeside
     | UncertainBeside,
     Field(discriminator="kind"),
 ]

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from jess_host.go_back.files import SystemBackups, give_to_postgres
 from jess_host.install import layout
-from jess_host.restore_test.flow import Restored
+from jess_host.restore_test.flow import Fetched, Restored
 from jess_host.update.context import updates_folder
 from jess_host.update.database import DATABASE, postgres_exec, run_command
 from jess_host.update.ports import UpdateError
@@ -22,6 +22,7 @@ from jess_host.update.system import PROJECT, SystemInstance
 FETCH, RESTORE = "secrets-fetch", "postgres-restore-test"
 _LABEL = "label=com.docker.compose"
 _TIMELINE_DIGITS = 8
+_SOURCE = "source|"
 # `age` counts the transactions since: a row with an older `xmin` than the backup's end was there, as it is
 _UNCHANGED = """
     SELECT relname, (xpath('/row/rows/text()', query_to_xml(format(
@@ -44,17 +45,19 @@ class SystemServer:
         disk = self._instance.disk()
         return disk.snapshot_free < 2 * disk.database_size + MARGIN_BYTES
 
-    def fetch(self) -> str | None:
+    def fetch(self) -> Fetched | None:
         fetched = self._folder("fetched", self._jess())
         answer = self._backups().one_shot(FETCH, volumes=[f"{fetched}:/fetched"], given=json.dumps({"test": True}))
         try:
-            backup = json.loads(answer.strip().splitlines()[-1])["backup"]
+            told = json.loads(answer.strip().splitlines()[-1])
+            backup, sources = told["backup"], frozenset(told["sources"])
         except (ValueError, KeyError, IndexError, TypeError) as error:
             msg = "the backups fetched from the bucket can't be read"
             raise UpdateError(msg) from error
-        if backup is not None:
-            give_to_postgres(fetched)
-        return backup
+        if backup is None:
+            return None
+        give_to_postgres(fetched)
+        return Fetched(backup, sources)
 
     def restore(self, backup: str) -> Restored:
         database = self._folder("db", (layout.POSTGRES_ID, layout.POSTGRES_ID))
@@ -63,9 +66,9 @@ class SystemServer:
             environment={"BACKUP": backup},
             volumes=[f"{database}:/var/lib/postgresql", f"{self._work / 'fetched'}:/srv/jess/fetched:ro"],
         )
-        rows = parse_counts(counted)
+        rows, sources = parse_restored(counted)
         try:
-            return Restored(backup, rows.pop("next"), rows)
+            return Restored(backup, rows.pop("next"), rows, sources)
         except KeyError as error:
             msg = "the restored database's rows can't be counted"
             raise UpdateError(msg) from error
@@ -127,6 +130,13 @@ class SystemServer:
     def _query(self, sql: str) -> str:
         arguments = ("psql", "--no-psqlrc", "--tuples-only", "--no-align", "--dbname", DATABASE, "--command", sql)
         return run_command(postgres_exec(self._instance.root, *arguments)).strip()
+
+
+def parse_restored(told: str) -> tuple[dict[str, int], frozenset[str]]:
+    """The restored database's counts, and the files you added that it names, one a line as `source|<hash>`."""
+    lines = told.splitlines()
+    sources = frozenset(line.removeprefix(_SOURCE) for line in lines if line.startswith(_SOURCE))
+    return parse_counts("\n".join(line for line in lines if not line.startswith(_SOURCE))), sources
 
 
 def parse_counts(listed: str) -> dict[str, int]:

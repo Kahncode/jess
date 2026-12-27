@@ -13,8 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
-from jess.commands.decisions.beside import MailDayBeside
-from jess.commands.decisions.day_email import DayEmail
+from jess.commands.decisions.day_email import DayEmail, Learned, MailDayBeside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChoosePayload, Option, Template
@@ -31,6 +30,8 @@ _DAY = timedelta(days=1)
 # Days in a row with nothing to correct
 ENOUGH_DAYS = 5
 _MOST_EMAILS = 300
+# Of your corrections, looked at and shown
+_LATEST, _LEARNED = 50, 5
 
 
 async def last_evening(session: AsyncSession, now: datetime) -> datetime:
@@ -88,7 +89,7 @@ async def ask_about_the_day(session: AsyncSession, now: datetime) -> None:
     payload = ChoosePayload(
         title="Did I sort today's mail right?",
         line=f"{need} for you, {rest} not. Tell me which I got wrong.",
-        options=[Option(key="right", label="That's right"), Option(key=_STOP, label="Stop asking")],
+        options=[Option(key="right", label="All right"), Option(key=_STOP, label="Stop asking")],
     )
     command = RaiseDecision(
         kind=KIND,
@@ -98,6 +99,16 @@ async def ask_about_the_day(session: AsyncSession, now: datetime) -> None:
         about={"emails": [str(email.id) for email, _ in emails]},
     )
     await execute(session, command, actor=Actor.JESS)
+
+
+async def _learned(session: AsyncSession) -> list[Learned]:
+    """Your latest word on each sender, for the last few of them."""
+    query = select(MailCorrection).order_by(MailCorrection.id.desc()).limit(_LATEST)
+    latest: dict[str, Learned] = {}
+    for row in (await session.execute(query)).scalars():
+        who = row.sender_name or row.sender or "Nobody named"
+        latest.setdefault((row.sender or who).casefold(), Learned(sender=who, matters=row.matters, at=row.created_at))
+    return list(latest.values())[:_LEARNED]
 
 
 class MailDay(DecisionKind):
@@ -114,16 +125,17 @@ class MailDay(DecisionKind):
     async def beside(self, session: AsyncSession, card: DecisionView) -> MailDayBeside:
         ids = [UUID(each) for each in ((await get_decision(session, card.id)).about or {})["emails"]]
         query = (
-            select(EmailRow, SortedEmail.needs_you, MailCorrection.matters)
+            select(EmailRow, SortedEmail, MailCorrection.matters)
             .join(SortedEmail, SortedEmail.email_id == EmailRow.id)
             .outerjoin(MailCorrection, MailCorrection.email_id == EmailRow.id)
             .where(EmailRow.id.in_(ids))
         )
         groups: dict[bool, list[DayEmail]] = {True: [], False: []}
-        for email, needs_you, matters in await session.execute(query.order_by(EmailRow.at.desc(), EmailRow.id)):
-            shown = DayEmail.model_validate(email, from_attributes=True)
-            groups[bool(needs_you if matters is None else matters)].append(shown)
-        return MailDayBeside(needs_you=groups[True], rest=groups[False])
+        for email, made, matters in await session.execute(query.order_by(EmailRow.at.desc(), EmailRow.id)):
+            of_email = {name: getattr(email, name) for name in ("id", "sender", "sender_name", "subject", "at")}
+            shown = DayEmail(**of_email, calls_for=made.calls_for, corrected=matters)
+            groups[bool(made.needs_you if matters is None else matters)].append(shown)
+        return MailDayBeside(needs_you=groups[True], rest=groups[False], learned=await _learned(session))
 
 
 register_kind(MailDay())

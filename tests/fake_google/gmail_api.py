@@ -11,7 +11,7 @@ from typing import Any
 import httpx2
 
 from tests.fake_google.answers import answer, refused
-from tests.fake_google.mailbox import HistoryForgottenError, Mailbox
+from tests.fake_google.mailbox import HistoryForgottenError, Mailbox, plain_of
 from tests.fake_google.synced import Item
 
 GMAIL_HOST = "gmail.googleapis.com"
@@ -50,7 +50,11 @@ def _history(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> ht
 
 def _list(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> httpx2.Response:
     asked = request.url.params
-    found = [{"id": each["id"], "threadId": each["threadId"]} for each in box.search(asked.get("q", ""))]
+    found = [
+        {"id": each["id"], "threadId": each["threadId"]}
+        for each in box.search(asked.get("q", ""))
+        if "labelIds" not in asked or asked["labelIds"] in each["labelIds"]
+    ]
     size = int(asked.get("maxResults", 100))
     return httpx2.Response(200, json=_paged("messages", found, asked, size))
 
@@ -70,6 +74,10 @@ def _message(request: httpx2.Request, box: Mailbox, ids: tuple[str, ...]) -> htt
 
 def _shown(message: Item, asked: httpx2.QueryParams, box: Mailbox) -> Item:
     form = asked.get("format", "full")
+    if form == "raw":
+        box.given.append(message["id"])
+        shown = {name: value for name, value in message.items() if name not in {"payload", "raw"}}
+        return shown | {"raw": message.get("raw") or box.raw_of(message)}
     shown = {name: value for name, value in message.items() if name != "payload" or form != "minimal"}
     if form == "metadata":
         shown["payload"] = {"headers": message["payload"]["headers"]}
@@ -133,7 +141,8 @@ def _write_draft(request: httpx2.Request, box: Mailbox, ids: tuple[str, ...]) ->
     given = json.loads(request.content)["message"]
     email = message_from_bytes(urlsafe_b64decode(given["raw"]), policy=default)
     headers = {name: str(value) for name, value in email.items()}
-    draft_id = box.put_draft(ids[0] if ids else None, headers, email.get_content(), given.get("threadId"))
+    text = plain_of(email)
+    draft_id = box.put_draft(ids[0] if ids else None, headers, text, given.get("threadId"), given["raw"])
     message = box.messages[box.drafts[draft_id]]
     return httpx2.Response(200, json={"id": draft_id, "message": {name: message[name] for name in ("id", "threadId")}})
 
@@ -146,10 +155,16 @@ def _delete_draft(_request: httpx2.Request, box: Mailbox, ids: tuple[str, ...]) 
 
 
 def _send_message(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> httpx2.Response:
-    if not json.loads(request.content).get("raw"):
+    asked = json.loads(request.content)
+    if not asked.get("raw"):
         return refused(400, "invalidArgument", "'raw' RFC822 payload message string or uploading message required")
     box.sent.append(request.content)
-    return httpx2.Response(200, json={"id": "sent"})
+    if box.loses_sends:
+        raise httpx2.ReadError("cut")  # noqa: EM101
+    message = box.send(asked["raw"], asked.get("threadId"))
+    if box.loses_answers:
+        raise httpx2.ReadError("cut")  # noqa: EM101
+    return httpx2.Response(200, json={name: message[name] for name in ("id", "threadId")})
 
 
 def _send_draft(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> httpx2.Response:

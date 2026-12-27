@@ -7,7 +7,8 @@ Deleting old backups in your bucket, after your yes (tech §2.8): what may go, a
 - **What is kept can be restored.** The moment itself is reached from the last full backup before it, and the changes
   since that one: they stay, as do the vault's and the data's last ones before it. So backups that stopped long ago
   never all go.
-- **Only what is known goes:** a file that isn't named as a backup is left where it is.
+- **Only what is known goes:** a file that isn't named as a backup is left where it is. So are the files you added
+  (`sources/`): one sent long ago may still be in use. They count in the bucket's size.
 """
 
 import asyncio

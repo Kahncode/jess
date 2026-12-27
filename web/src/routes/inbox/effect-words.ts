@@ -18,6 +18,7 @@ const PLACES: Record<FoundIn["place"], [named: string, unnamed: string]> = {
   contact: ["The contact", "A contact"],
   page: ["The page", "A page"],
   email: ["The email", "An email"],
+  source: ["The file", "A file"],
   tool: ["Something I looked up", "Something I looked up"],
 };
 

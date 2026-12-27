@@ -4,9 +4,11 @@ The monthly restore test, in order (tech §2.8, D64).
 1. What a test cut short left is removed.
 2. The newest backups are fetched from the bucket, where the vault's snapshot must open with this server's key.
 3. The database is restored in a container of its own, without a network, down to the last change there is.
-4. Its rows are counted, and compared with the database in use, which has changed since: a table misses rows when it has
+4. The files you added that it names must be in the bucket, each found whole when the backups were fetched. One added
+   in the last day may not be there yet.
+5. Its rows are counted, and compared with the database in use, which has changed since: a table misses rows when it has
    fewer than the ones nothing has written since the backup.
-5. All of it is removed, whatever came of it, and Jess is told.
+6. All of it is removed, whatever came of it, and Jess is told.
 
 It changes nothing of Jess's, which runs all along. When it can't be made now, such as while Jess doesn't answer, that
 says nothing of the backups: it isn't a failure, and systemd tries again an hour later.
@@ -31,12 +33,22 @@ class NotNowError(Exception):
 
 
 @dataclass(frozen=True)
+class Fetched:
+    """The full backup to start from, and the files you added that the bucket has whole, by their hash."""
+
+    backup: str
+    sources: frozenset[str]
+
+
+@dataclass(frozen=True)
 class Restored:
-    """The database of the backup: the first transaction it knows nothing of, and each table's rows."""
+    """The database of the backup: the first transaction it knows nothing of, each table's rows, and your files."""
 
     backup: str
     next_transaction: int
     rows: dict[str, int]
+    # Those you added over a day ago, by their hash
+    sources: frozenset[str] = frozenset()
 
 
 class Server(Protocol):
@@ -48,8 +60,8 @@ class Server(Protocol):
 
     def lacks_space(self) -> bool: ...
 
-    def fetch(self) -> str | None:
-        """Bring back the newest backups; the name of the full one to start from. None: there is no bucket."""
+    def fetch(self) -> Fetched | None:
+        """Bring back the newest backups. None: there is no bucket."""
         ...
 
     def restore(self, backup: str) -> Restored: ...
@@ -115,14 +127,22 @@ def _test(server: Server) -> bool:
         msg = "there is too little free disk space to restore the backup beside Jess"
         raise UpdateError(msg)
     server.journal("Fetching the last backup from the bucket")
-    backup = server.fetch()
-    if backup is None:
+    fetched = server.fetch()
+    if fetched is None:
         return False
-    server.journal(f"Restoring {backup}")
-    restored = server.restore(backup)
+    server.journal(f"Restoring {fetched.backup}")
+    restored = server.restore(fetched.backup)
     if not restored.rows.get(MARKER):
         msg = "the restored database isn't Jess's: its tables aren't in it"
         raise UpdateError(msg)
+    if lost := restored.sources - fetched.sources:
+        msg = f"the bucket misses {len(lost)} of the files you added"
+        raise UpdateError(msg)
+    _check_rows(server, restored)
+    return True
+
+
+def _check_rows(server: Server, restored: Restored) -> None:
     try:
         expected = server.unchanged_rows(restored)
     except UpdateError as error:
@@ -137,7 +157,6 @@ def _test(server: Server) -> bool:
         more = f" and {len(missing) - _TABLES_NAMED} more" if len(missing) > _TABLES_NAMED else ""
         msg = f"the restored database misses rows: {', '.join(missing[:_TABLES_NAMED])}{more}"
         raise UpdateError(msg)
-    return True
 
 
 def tidy(server: Server, store: Store) -> None:

@@ -1,9 +1,12 @@
 """A Gmail mailbox. What a test does to it is done "in Gmail"."""
 
 import re
-from base64 import urlsafe_b64encode
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from email import message_from_bytes
+from email.message import EmailMessage
+from email.policy import SMTP, default
 from itertools import count
 
 from tests.fake_google.synced import Item
@@ -19,6 +22,11 @@ def coded(text: str | bytes) -> str:
     return urlsafe_b64encode(text.encode() if isinstance(text, str) else text).decode()
 
 
+def plain_of(email: EmailMessage) -> str:
+    body = email.get_body(("plain",))
+    return body.get_content() if body else ""
+
+
 @dataclass
 class Mailbox:
     messages: dict[str, Item] = field(default_factory=dict)
@@ -28,6 +36,9 @@ class Mailbox:
     drafts: dict[str, str] = field(default_factory=dict)
     # What left, by any way
     sent: list[bytes] = field(default_factory=list)
+    # A send cut short: before Gmail made it, or after
+    loses_sends: bool = False
+    loses_answers: bool = False
     # The messages whose headers or text were given, in order
     given: list[str] = field(default_factory=list)
     _history: list[Item] = field(default_factory=list)
@@ -110,18 +121,32 @@ class Mailbox:
             self._record({"labelsRemoved": [{"message": self._told(message), "labelIds": [take]}]})
 
     def search(self, query: str) -> list[Item]:
-        """`after:`, `in:`, `-in:` and words of the subject; the newest first. Asked for, it gives Spam and the trash."""
-        after = re.search(r"\bafter:(\d+)", query)
+        """
+        `after:`, `before:`, `from:`, `to:`, `list:`, `in:`, `-in:` and words of the subject; the newest first.
+
+        Asked for, it gives Spam and the trash.
+        """
+        before = re.search(r"\bbefore:(\d+)", query)
+        sender, of_list = re.search(r"\bfrom:(\S+)", query), re.search(r"\blist:(\S+)", query)
+        after, to = re.search(r"\bafter:(\d+)", query), re.search(r'\bto:"?([^\s"]+)', query)
         places = {each.upper() for each in re.findall(r"(?<!-)\bin:(\w+)", query)}
         words = [each.lower() for each in query.split() if ":" not in each]
 
         def matches(each: Item) -> bool:
             labels = set(each["labelIds"])
-            subject = next(one["value"] for one in each["payload"]["headers"] if one["name"] == "Subject").lower()
+            headers = {one["name"]: one["value"] for one in each["payload"]["headers"]}
+            subject = headers["Subject"].lower()
             return (
                 "DRAFT" not in labels
                 and (not after or int(each["internalDate"]) >= int(after[1]) * 1000)
-                and (bool(labels & places) if places else not labels & _NEVER_LISTED)
+                and (not before or int(each["internalDate"]) < int(before[1]) * 1000)
+                and (not sender or sender[1].lower() in headers["From"].lower())
+                and (not to or to[1].lower() in f"{headers.get('To')} {headers.get('Cc')}".lower())
+                and (
+                    not of_list or of_list[1].replace("@", ".") in headers.get("List-Id", "").lower().replace("@", ".")
+                )
+                and (not places or bool(labels & places))
+                and (bool(places & _NEVER_LISTED) or not labels & _NEVER_LISTED)
                 and all(word in subject for word in words)
             )
 
@@ -132,13 +157,46 @@ class Mailbox:
         self.labels[label_id] = name
         return label_id
 
-    def put_draft(self, draft_id: str | None, headers: dict[str, str], text: str, thread: str | None = None) -> str:
+    def raw_of(self, message: Item) -> str:
+        """The bytes of a draft you wrote in Gmail."""
+        email = EmailMessage(policy=SMTP)
+        for each in message["payload"]["headers"]:
+            email[each["name"]] = each["value"]
+        email.set_content(urlsafe_b64decode(message["payload"]["body"]["data"]).decode())
+        return coded(email.as_bytes())
+
+    def send(self, raw: str, thread: str | None) -> Item:
+        """An email leaves: it is in Sent."""
+        email = message_from_bytes(urlsafe_b64decode(raw), policy=default)
+        text = plain_of(email)
+        payload: Item = {"mimeType": "text/plain", "filename": "", "body": {"data": coded(text)}}
+        message = self._put({name: str(value) for name, value in email.items()}, payload, ("SENT",), thread, None)
+        message["payload"]["headers"].append({"name": "From", "value": "Alex Example <alex.example@gmail.com>"})
+        self._record({"messagesAdded": [{"message": self._told(message)}]})
+        return message
+
+    def sent_texts(self) -> list[str]:
+        sent = [each for each in self.messages.values() if "SENT" in each["labelIds"]]
+        return [urlsafe_b64decode(each["payload"]["body"]["data"]).decode().strip() for each in sent]
+
+    def text_of(self, draft_id: str) -> str:
+        return urlsafe_b64decode(self.messages[self.drafts[draft_id]]["payload"]["body"]["data"]).decode().strip()
+
+    def put_draft(
+        self,
+        draft_id: str | None,
+        headers: dict[str, str],
+        text: str,
+        thread: str | None = None,
+        raw: str | None = None,
+    ) -> str:
         """A draft written or changed, by Jess or by you: each time, another message takes its place."""
         draft_id = draft_id or f"r-{next(self._numbers)}"
         payload: Item = {"mimeType": "text/plain", "filename": "", "body": {"data": coded(text)}}
         old = self.messages.pop(self.drafts.get(draft_id, ""), None)
         thread = thread or (old["threadId"] if old else None)
         message = self._put({"Subject": ""} | headers, payload, ("DRAFT",), thread, None)
+        message["raw"] = raw
         self.drafts[draft_id] = message["id"]
         self._record({"messagesAdded": [{"message": self._told(message)}]})
         return draft_id

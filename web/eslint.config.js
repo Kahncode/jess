@@ -64,6 +64,20 @@ export default defineConfig([
     rules: { "react/no-unstable-nested-components": "error" },
   },
   {
+    // `vi.waitFor` and `vi.waitUntil` give up after 1 s, which no setting raises (docs/guides/frontend.md, Tests)
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        ...["waitFor", "waitUntil"].map((property) => ({
+          object: "vi",
+          property,
+          message: "Use Testing Library's waitFor: src/test/setup.ts sets its limit",
+        })),
+      ],
+    },
+  },
+  {
     // The pencil builds SVG paths and CSS values from numbers: a number in a template is what it means there
     files: ["src/pencil/**/*.ts"],
     rules: { "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }] },

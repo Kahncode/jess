@@ -1,0 +1,12 @@
+# How tare (.github/workflows/tare.yaml) groups Jess's code in its dashboard. By itself it makes a module of each folder
+# with a manifest, so `host` and `web` are found, and the rest would be one. Everything not named here (docs, deploy,
+# the root's files) stays in the root module, `.`. It applies to every day measured: a change here only reaches the days
+# already stored once they are measured again, with `tare collect --force`.
+modules:
+  jess: [/jess/]
+  jess_backups: [/jess_backups/]
+  jess_brain: [/jess_brain/]
+  jess_secrets: [/jess_secrets/]
+  shared: [/shared/]
+  tests: [/tests/]
+  scripts: [/scripts/]

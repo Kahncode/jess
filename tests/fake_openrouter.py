@@ -3,7 +3,7 @@
 import asyncio
 import json
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any
 
 import httpx2
@@ -119,6 +119,14 @@ def _to_check(asked: dict[str, Any]) -> list[str] | None:
     return re.findall(r"<<outside [0-9a-f]{16}>>(.*?)<<end outside", said[1], re.DOTALL)
 
 
+def _told(asked: dict[str, Any]) -> str:
+    """All that a model was given, as text."""
+    found = [each.get("content") or "" for each in asked["messages"]]
+    return "\n".join(
+        each if isinstance(each, str) else "\n".join(part.get("text", "") for part in each) for each in found
+    )
+
+
 class FakeOpenRouter:
     def __init__(self) -> None:
         self.key = KEY
@@ -136,8 +144,8 @@ class FakeOpenRouter:
         self.heard: list[dict[str, Any]] = []
         # What the next calls answer: a reply, or an error's status
         self.answer: Reply | int | httpx2.HTTPError = Reply(REPLY)
-        # Taken first, one a call
-        self.answers: list[Reply | int] = []
+        # Taken first, one a call: a reply, an error's status, or a function that is given what the model was told
+        self.answers: Sequence[Reply | int | Callable[[str], Reply]] = []
         self.calls: list[httpx2.Request] = []
         # The checks of texts from outside, apart from the calls: each text's words, by call. Those that hold one of
         # `orders` give orders; `unchecked` fails them all
@@ -180,7 +188,9 @@ class FakeOpenRouter:
         self.calls.append(request)
         if self._is_refused([request.content.decode()]):
             return httpx2.Response(400, json={"error": {"code": 400, "message": "no"}})
-        answer = self.answers.pop(0) if self.answers else self.answer
+        answer, self.answers = (self.answers[0], self.answers[1:]) if self.answers else (self.answer, [])
+        if callable(answer):
+            answer = answer(_told(json.loads(request.content)))
         if isinstance(answer, httpx2.HTTPError):
             raise answer
         if isinstance(answer, int):

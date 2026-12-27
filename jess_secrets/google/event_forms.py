@@ -43,8 +43,24 @@ class _ChangedProperties(Data):
     private: _ChangedPrivate
 
 
+class Guest(Data):
+    """Someone invited, as Google has them. A new one is an address and no more."""
+
+    email: Annotated[str, StringConstraints(pattern=r"^[^\s@]+@[^\s@]+$", max_length=320)]
+    displayName: str | None = None  # noqa: N815
+    optional: bool | None = None
+    resource: bool | None = None
+    responseStatus: str | None = None  # noqa: N815
+    comment: str | None = None
+    additionalGuests: int | None = None  # noqa: N815
+
+    @property
+    def address(self) -> str:
+        return self.email.lower()
+
+
 class Change(Data):
-    """Every field Jess may write. No guest, meeting room, attachment, colour or repetition."""
+    """Every field Jess may write. No attachment, colour or repetition."""
 
     summary: Annotated[str, StringConstraints(max_length=1000)] = ""
     description: Annotated[str, StringConstraints(max_length=8192)] = ""
@@ -55,6 +71,8 @@ class Change(Data):
     # Brings a deleted one back
     status: Literal["confirmed"] = "confirmed"
     extendedProperties: _ChangedProperties | None = None  # noqa: N815
+    # The whole list, as Google takes it: whom that adds or removes shows only beside the event as it is
+    attendees: Annotated[tuple[Guest, ...], Field(max_length=300)] | None = None
 
     @property
     def about_item(self) -> bool:
@@ -93,6 +111,10 @@ class NewEvent(Change):
     # None: an event of yours, never one of Jess's own
     extendedProperties: _Properties | None = None  # noqa: N815  # pyright: ignore[reportIncompatibleVariableOverride]
 
+    def says(self) -> EventChange:
+        added = tuple(sorted(each.address for each in self.attendees or ()))
+        return super().says().model_copy(update={"adds_guests": added})
+
 
 class NewCalendar(Data):
     summary: Annotated[str, StringConstraints(pattern=f"^{JESS_CALENDAR_NAME}$")]
@@ -110,17 +132,30 @@ class _Person(BaseModel):
     is_self: bool = Field(default=False, alias="self")
 
 
+class _Attendee(_Person):
+    displayName: str | None = None  # noqa: N815
+    optional: bool | None = None
+    resource: bool | None = None
+    responseStatus: str | None = None  # noqa: N815
+    comment: str | None = None
+    additionalGuests: int | None = None  # noqa: N815
+
+    def is_same(self, guest: Guest) -> bool:
+        return self.model_dump(exclude={"is_self"}) == guest.model_dump()
+
+
 class Kept(BaseModel):
     """An event as it is at Google: whose it is, and whether it has guests."""
 
     FIELDS: ClassVar = (
-        "etag,status,organizer(email,self),attendees(email,self),attendeesOmitted,extendedProperties(private)"
+        "etag,status,organizer(email,self),attendeesOmitted,extendedProperties(private),"
+        "attendees(email,self,displayName,optional,resource,responseStatus,comment,additionalGuests)"
     )
 
     etag: str
     status: str = "confirmed"
     organizer: _Person | None = None
-    attendees: list[_Person] = []
+    attendees: list[_Attendee] = []
     attendees_omitted: bool = Field(default=False, alias="attendeesOmitted")
     properties: _KeptProperties = Field(default=_KeptProperties(), alias="extendedProperties")
 
@@ -151,6 +186,8 @@ class Write:
     about_item: bool = False
     # The event is no longer marked as one Jess made for an item: in the Jess calendar only
     takes_item_off: bool = False
+    # Everyone invited once it is made; None: it leaves the guest list alone
+    attendees: tuple[Guest, ...] | None = None
 
     @property
     def headers(self) -> dict[str, str]:

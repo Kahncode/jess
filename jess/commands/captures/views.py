@@ -25,6 +25,8 @@ class Source(StrEnum):
     SHARED = "shared"
     # A thread of emails, sorted by the mail's routine: no device adds one
     MAIL = "mail"
+    # A file of any kind, which becomes a source of its own (`jess.commands.sources`)
+    FILE = "file"
 
 
 # Your own words. All else is outside material, a new source too until it is declared here (tech §1.3)
@@ -60,6 +62,8 @@ class Outcome(StrEnum):
     NOTHING = "nothing"
     # No model could read it: your words, as they were
     UNSORTED = "unsorted"
+    # A fact, kept in the brain: it has no item
+    REMEMBERED = "remembered"
 
 
 class CaptureView(BaseModel):
@@ -77,6 +81,8 @@ class CaptureView(BaseModel):
     label_ids: list[UUID]
     # The task a typed line became
     item_id: UUID | None
+    # What a file you added became, until you delete it
+    source_id: UUID | None
     # A code, and the same in words
     failure: str | None
     why: str | None

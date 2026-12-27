@@ -3,6 +3,7 @@ The brain (features §16, tech §6.2): linked Markdown pages in `brain/` of the 
 
 - `known`: a fact's line, and how Jess knows it. `page`: a page's text, the only module that knows its format.
 - `paths`: which paths are pages, and where links lead. `files`: the files, never outside `brain/`.
+- `marks`: the parts of a page you marked for Jess, the only ones a run writes in on such a page.
 - `recorded`: the files, the rows that record their versions and the commits, kept together.
 - `search`: finding pages, with GBrain's `index` or by the words in the files. `command`: the same from a terminal.
 - `pages` and `facts`: the commands. `read`: what the app reads.

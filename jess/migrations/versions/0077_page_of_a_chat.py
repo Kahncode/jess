@@ -1,9 +1,9 @@
 """
 The page of the brain a chat was opened on
 
-Revision ID: 0066
-Revises: 0065
-Create Date: 2026-12-26
+Revision ID: 0077
+Revises: 0076
+Create Date: 2026-12-27
 """
 
 from collections.abc import Sequence
@@ -11,8 +11,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0066"
-down_revision: str | None = "0065"
+revision: str = "0077"
+down_revision: str | None = "0076"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

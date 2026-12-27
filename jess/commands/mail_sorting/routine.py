@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.backups.first import try_first
 from jess.commands.decisions.views import database_now
 from jess.commands.injection.strangers import carry_over, is_late
+from jess.commands.mail_meetings.waiting import accounts_with_meetings
 from jess.commands.mail_sorting.daily import ask_about_the_day, is_day_due
 from jess.commands.mail_sorting.filing import is_filing_due
 from jess.commands.mail_sorting.waiting import accounts_waiting
@@ -29,10 +30,10 @@ _EVERY = timedelta(minutes=15)
 
 
 async def _accounts(session: AsyncSession, now: datetime) -> set[UUID]:
-    """Those whose mailbox has something to do: emails to sort, or to file."""
+    """Those whose mailbox has something to do: emails to sort, a meeting to look at, or emails to file."""
     boxes = select(Mailbox.connection_id).join(Connection, Connection.id == Mailbox.connection_id)
     there = set((await session.execute(boxes.where(Connection.mail))).scalars())
-    waiting = await accounts_waiting(session)
+    waiting = await accounts_waiting(session) | await accounts_with_meetings(session)
     return {each for each in there if each in waiting or await is_filing_due(session, each, now)}
 
 
@@ -49,7 +50,7 @@ async def _script(session: AsyncSession) -> Outcome:
     if await is_late(session):
         await carry_over(session)
     accounts = await _accounts(session, now)
-    started = [each for each in sorted(accounts) if await _start(session, each)]
+    started = [each for each in sorted(accounts) if await start_sorting(session, each)]
     # What came before the evening is sorted first
     if not accounts and await is_day_due(session, now):
         await ask_about_the_day(session, now)
@@ -59,7 +60,7 @@ async def _script(session: AsyncSession) -> Outcome:
     return Outcome(result=RunResult.PROGRESS, output=f"Sorting the new mail of {count}")
 
 
-async def _start(session: AsyncSession, connection_id: UUID) -> bool:
+async def start_sorting(session: AsyncSession, connection_id: UUID) -> bool:
     """One run of an account at a time."""
     from jess.commands.mail_sorting.sorting_run import sort_mail  # noqa: PLC0415 - it uses models, which use commands
     from jess.commands.runs.agents import queue_run  # noqa: PLC0415

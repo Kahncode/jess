@@ -7,7 +7,7 @@ first test, so it can't go untested.
 
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import LiteralString
 from uuid import UUID
@@ -33,35 +33,37 @@ from jess.commands.calendars.writes import Noted, WritableCalendar
 from jess.commands.connections.commands import SaveCalendars
 from jess.commands.connections.reading import mark_read
 from jess.commands.costs.ledger import Purpose, reserve
+from jess.commands.free_times.offers import note_offer
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
-from jess.commands.mail.finding import keep
-from jess.commands.mail.setup import save_mailbox
 from jess.commands.models.listing import keep_listed
 from jess.commands.models.roles import Role
+from jess.commands.people.looking_back import queue_looking_back
 from jess.commands.planning.starting import start_replan
 from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import NewRun, RunKind, open_run
+from jess.commands.scheduling.spans import Span
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace, list_spaces
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
-from jess.db.mail_models import MailDraftRow, MailLabelRow
 from jess.db.model_models import EmbeddingModel, SpeechModel
 from jess.db.run_models import ToolCall
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
-from jess.providers.mail import EmailRef, Headers
 from jess.providers.writing import EventContent
 from jess.settings import JessSettings
 from jess.tools.loaded import Loaded, record_sources
 from jess.worker.main import run_worker
 from shared.approval_contract import Action
 from tests.conftest import ScratchDatabase, signed_in_token
+from tests.mail_rows import fill_mail
 from tests.secrets_service import FakeVault, added, used
+from tests.source_rows import fill_sources
+from tests.writing_desk import fill_writing
 
 USER_TABLES: LiteralString = """
     SELECT table_name::text FROM information_schema.columns
@@ -87,6 +89,8 @@ KEYS: LiteralString = """
     SELECT a.attname::text FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
     WHERE i.indrelid = %s::regclass AND i.indisprimary
 """
+# Those the database computes are written by nobody
+GENERATED: LiteralString = "SELECT attname::text FROM pg_attribute WHERE attgenerated <> ''"
 
 
 async def fill(session: AsyncSession) -> None:
@@ -101,8 +105,10 @@ async def fill(session: AsyncSession) -> None:
     await fill_writes(session, undone.change_set_id)
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
+    await fill_sources(session, item.id)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
+    await fill_writing(session)
     await start_replan(session)
     await reserve(session, Purpose(Role.CHAT), "example/large", Decimal("0.01"), typed=False)
     await keep_listed(
@@ -140,18 +146,11 @@ async def fill_calendar(session: AsyncSession) -> None:
     )
     read = EventsRead(ReadEvents(events=(event,), token="1"), whole=period_to_copy(now))  # noqa: S106
     await save_events(session, calendar, read, frozenset(), now)
+    noted = "INSERT INTO meeting_notes (event_id, user_id, digest, run_id, tries)"
+    await session.execute(text(f"{noted} SELECT id, user_id, repeat('0', 64), id, 1 FROM calendar_events"))  # noqa: S608 - no input
     await fill_mail(session, account.connection_id, now)
-
-
-async def fill_mail(session: AsyncSession, connection_id: UUID, now: datetime) -> None:
-    """A mailbox with its labels, an email that was found and a draft Jess wrote."""
-    await save_mailbox(session, connection_id, {"next_read_at": now})
-    ref = EmailRef("18f1", "18f1")
-    headers = Headers(ref, now, None, (), (), "Kick-off", sent=False, follows=False, automatic=False)
-    await keep(session, connection_id, [headers])
-    ids = {"user_id": await require_user(session), "connection_id": connection_id, "external_id": "1"}
-    await session.execute(insert(MailLabelRow).values(label="task", **ids))
-    await session.execute(insert(MailDraftRow).values(id=uuid.uuid7(), thread_id="1", version="1", **ids))
+    await queue_looking_back(session, now)
+    await note_offer(session, [uuid.uuid7()], [Span(now, now + timedelta(hours=1))], now)
 
 
 async def fill_writes(session: AsyncSession, change_set_id: UUID) -> None:
@@ -225,6 +224,7 @@ def test_the_app_account_reads_and_writes_no_row_of_another_user(
             for t in tables
         }
         keys = {t: owner.execute(KEYS, (t,)).fetchone() for t in tables}
+        computed = _tables(owner, GENERATED)
     assert [t for t, row in rows.items() if row is None] == [], "fill() must write a row in every table of user data"
     if acting_for:
         app_connection.execute("SELECT set_config('jess.user_id', %s, false)", (str(uuid.uuid4()),))
@@ -234,14 +234,12 @@ def test_the_app_account_reads_and_writes_no_row_of_another_user(
         name, (key,) = sql.Identifier(table), (sql.Identifier(keys[table][0]),)  # pyright: ignore[reportOptionalSubscript]
         seen[table] = app_connection.execute(sql.SQL("SELECT count(*) FROM {}").format(name)).fetchone()
         row = rows[table][0]  # pyright: ignore[reportOptionalSubscript]
+        columns = sql.SQL(", ").join(sql.Identifier(each) for each in row if each not in computed)
+        added = sql.SQL("INSERT INTO {0} ({1}) SELECT {1} FROM jsonb_populate_record(NULL::{0}, %s::jsonb)")
         written[table] = [
             _refused(app_connection, sql.SQL("UPDATE {} SET {} = {}").format(name, key, key)),
             _refused(app_connection, sql.SQL("DELETE FROM {}").format(name)),
-            _refused(
-                app_connection,
-                sql.SQL("INSERT INTO {} SELECT * FROM jsonb_populate_record(NULL::{}, %s::jsonb)").format(name, name),
-                (Jsonb(row),),
-            ),
+            _refused(app_connection, added.format(name, columns), (Jsonb(row),)),
         ]
     assert seen == dict.fromkeys(tables, (0,))
     assert written == {table: [True, True, True] for table in tables}

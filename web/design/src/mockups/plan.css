@@ -71,6 +71,7 @@
 .p-group[open] > summary > .icon { transform: rotate(90deg); }
 .p-title { font-weight: 600; color: var(--ink); text-decoration: none; }
 .p-group .items { padding: 0 0 12px; }
+.p-nextstep { margin: -8px 0 8px 28px; }
 .p-progress { display: inline-flex; gap: 10px; align-items: center; width: 120px; }
 .p-progress .meter { flex: 1; }
 .p-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 72px 112px 42px 50px; gap: 12px; align-items: center; font-size: 14px; line-height: 20px; }

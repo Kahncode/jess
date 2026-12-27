@@ -76,11 +76,20 @@ def headers_of(message: Message, labels: Mapping[MailLabel, str]) -> Headers:
         subject=subject,
         sent=SENT in message.label_ids,
         follows=bool(answered) or subject.lower().startswith(_FORWARDED),
-        automatic=bool(part.header("list-unsubscribe")) or part.header("auto-submitted").lower() not in {"", "no"},
+        automatic=_is_automatic(part),
         message_id=part.header("message-id"),
         references=answered,
         labels=labels_of(message.label_ids, labels),
+        reply_to=next(iter(people(part, "reply-to")), None),
     )
+
+
+def _is_automatic(part: Part) -> bool:
+    """A list's, a machine's, or the answer of someone who is away: not every mailbox marks that one in the same way."""
+    away = part.header("x-autoreply") or part.header("x-autorespond")
+    replies = part.header("precedence").lower() in {"auto_reply", "auto-reply"}
+    submitted = part.header("auto-submitted").lower() not in {"", "no"}
+    return bool(part.header("list-unsubscribe") or away) or replies or submitted
 
 
 def labels_of(ids: frozenset[str], labels: Mapping[MailLabel, str]) -> frozenset[MailLabel]:
@@ -97,10 +106,6 @@ def email_of(message: Message, labels: Mapping[MailLabel, str]) -> Email:
         text=tuple(each for each in said if each.text),
         attachments=tuple(_attachments(message.payload)),
     )
-
-
-def whole_text(part: Part) -> str:
-    return "\n".join(each.strip("\r\n") for each in _split(part) if each.strip())
 
 
 def people(part: Part, name: str) -> tuple[Person, ...]:

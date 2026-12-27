@@ -96,6 +96,8 @@ class ApprovalGrant(Base):
     digest: Mapped[str] = mapped_column(Text)
     target: Mapped[str] = mapped_column(Text)
     target_version: Mapped[str | None] = mapped_column(Text)
+    # What its card said of the recipients (jess.commands.effects.recipients.findings)
+    recipient_findings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
@@ -168,6 +170,8 @@ class EffectRow(Base):
     level: Mapped[str] = mapped_column(Text)
     # What the checks said of it, in code's words: the warnings you said yes to, or that the safety checker agreed
     reasons: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # What was found of its recipients, whether or not a card said it
+    recipient_findings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     # The run that wanted it, and its token when it made it itself
     run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     fence_token: Mapped[int | None] = mapped_column(Integer)

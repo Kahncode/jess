@@ -18,7 +18,7 @@
   const routine = (name, when, sub) => J.line(name, sub, `<button class="btn sm num">${when}</button>${J.onOff(true, name)}`);
   const routines = {
     html: say('Three moments together', 'Between them I stay quiet unless something can\'t wait.')
-      + `<div class="card">${J.lines([routine('Morning brief', '07:00', 'Today, what changed, what needs you'), routine('Weekly review', 'Fri 16:00', 'I prepare it, you decide'), routine('Session with me', 'Wed 17:00', 'My questions and ideas, all at once')])}</div>`,
+      + `<div class="card">${J.lines([routine('Morning brief', '07:00', 'Today, what changed, what needs you'), routine('Evening wrap', '18:00', 'What got done, what moved, what is first tomorrow'), routine('Weekly review', 'Fri 16:00', 'I prepare it, you decide')])}</div><p class="small muted">The times follow your hours. Later you can change what is in each, and add your own.</p><div class="card"><h3>Let me reach you on this device</h3><p class="muted">For these three, your reminders, and what can\'t wait. Nothing else.</p><div class="row"><button class="btn">${icon('bell')}Allow notifications</button></div></div>`,
     go: 'Keep these',
   };
   const trust = {

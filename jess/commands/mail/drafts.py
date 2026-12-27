@@ -59,12 +59,17 @@ async def change_draft(
     await session.execute(update(MailDraftRow).where(MailDraftRow.id == row.id).values(**values))
 
 
-async def delete_draft(session: AsyncSession, client: SecretsClient, draft_id: UUID) -> None:
-    """Take it out of the mailbox. Raises `DraftChangedError` when you changed it: it is yours then."""
+async def delete_draft(session: AsyncSession, client: SecretsClient, draft_id: UUID, *, keep_row: bool = False) -> None:
+    """
+    Take it out of the mailbox. Raises `DraftChangedError` when you changed it: it is yours then.
+
+    `keep_row`: of one that was sent, whose row says so.
+    """
     row = await _row(session, draft_id)
     mail = await open_mail(session, client, row.connection_id, Permission.MAIL_DRAFTS)
     await mail.delete_draft(row.external_id, row.version)
-    await session.execute(delete(MailDraftRow).where(MailDraftRow.id == row.id))
+    if not keep_row:
+        await session.execute(delete(MailDraftRow).where(MailDraftRow.id == row.id))
 
 
 async def _row(session: AsyncSession, draft_id: UUID) -> MailDraftRow:

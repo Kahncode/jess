@@ -1,6 +1,6 @@
 # Mail
 
-Reading a connected account's mail and writing drafts in it, with only what you allowed (tech §5.1, features §14, D141, D142; migration 0060), in the API and on [its screens](frontend.md). Nothing is sent. What Jess makes of each email, in the API only: [Sorting new mail](mail-sorting.md).
+Reading a connected account's mail and writing drafts in it, with only what you allowed (tech §5.1, features §14, D141, D142; migration 0060), in the API and on [its screens](frontend.md). What it writes and sends: [Writing and sending emails](mail-replies.md). What Jess makes of each email: [Sorting new mail](mail-sorting.md).
 
 ## What you allow
 
@@ -15,7 +15,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 - **Turned on later:** the next sign-in asks for what is missing alone, and Google adds it to the rest (`include_granted_scopes`). Google adds all that was ever granted to the project, not only the last sign-in's, so `secrets` keeps what each connection was ever granted, and asks for all that is on, without adding, as soon as some of it is off. A sign-in that still comes back with more, as after an account was removed and connected again, isn't kept (`more_than_on`), and the next one asks for all that is on.
 - **Asked and granted:** a connection's `missing` lists what is on and wasn't granted. A permission of the mail left out never breaks the connection: the calendars work without it.
-- **Turned off,** mail is no longer read at once, whatever the sign-in still allows: turning it off waits for a read under way, so nothing is kept after it. What was found stays; turned on again, the mailbox starts as a new one.
+- **Turned off,** mail is no longer read at once, whatever the sign-in still allows: turning it off waits for a read under way, so nothing is kept after it. What was found stays; turned on again, the mailbox starts as a new one, and how far back to look for people is asked again.
 - **Any choice, on or off,** marks the feature `feature:mail` of the [onboarding](backend.md#onboarding) as met, unless it has a mark already, so the Inbox card that suggests mail isn't raised after it.
 - **The setup's test** (`POST /api/connections/{id}/test`) reads the mailbox, writes a draft and removes it, and finds or makes the labels. The one after each sign-in writes no draft. Both wait for a read under way before they write anything of the account, as each writes the same rows.
 
@@ -23,10 +23,10 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 [`jess_secrets/google/mail.py`](../../jess_secrets/google/mail.py) lists every request to Gmail. Gmail's host is allowed only for a sign-in with mail.
 
-- **Reads:** the mailbox's place in its history, the history, a search, a thread, an email, an attachment, the labels and a draft. The parameter that includes Spam and the trash is in none.
+- **Reads:** the mailbox's place in its history, the history, a search, a thread, an email, an attachment, the labels and a draft. The parameter that includes Spam and the trash is in none, and emails are listed by a label of yours at most, never by one of Gmail's.
 - **Writes:** a label with one of Jess's three names, a new draft, a change or deletion of a draft that names its version, and a change to where emails are. A body is written again from what was checked.
 - **Where emails are** changes only through `messages/batchModify`, with the permission to label and archive, and only by the very change your yes or your rule allowed, to its emails or fewer: out of the inbox, one label of yours on, or the exact reverse for an undo ([effects](effects.md#archiving-and-labelling-emails)).
-- **Sending is always refused** (`effect_not_allowed`), whatever the token allows and whatever the request claims: nothing compares an email with an approval yet.
+- **Sending** is `messages/send` alone, with the permission to send, and only the very email your yes or your rules allow: `secrets` reads it again and compares its draft, recipients, subject, text, HTML form and files ([how](mail-replies.md#sending)). `drafts/send` is always refused (`effect_not_allowed`), whatever the token allows.
 - **Everything else is refused**, so no email is deleted or moved to the trash or to Spam, and Gmail's settings are neither read nor changed.
 
 **The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could send. It is `yes` at once when Google granted a permission that sends, asked for or not. Otherwise it calls Gmail's two ways to send with nothing in them, so nothing can leave. A refusal for lack of permission to both is `no`; Google complaining of the empty request is `yes`; any other answer is `not_verified`. It runs once an account is connected, with each test, and for [`jess doctor --security`](stack.md#jess-doctor---security), through `python -m jess send-probe`.
@@ -43,7 +43,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 An address header nested too deep to be read names nobody: the email is kept without it, and those beside it are found.
 
-`emails` holds an email's ids, people, subject and date, whether you sent it, and whether its subject may hold someone else's words. Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids and version. No command writes them, so Activity and undo leave them alone. They go with the account when you remove it.
+`emails` holds an email's ids, people, subject and date, whether you sent it, whether it is automatic (a list's, a machine's, or the answer of someone away, by its headers), whether its subject may hold someone else's words, and, for one of yours, whether it [asks for something](mail-follow-ups.md#what-is-followed). Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids, its version and, until it left, [its text](mail-replies.md#kept). No command writes them, so Activity and undo leave them alone. They go with the account when you remove it. [Who you wrote to, and when](people.md#those-you-wrote-to), is taken from the same headers, and stays.
 
 ## Whose words
 
@@ -51,7 +51,7 @@ An email is someone else's words ([Other people's words](outside-words.md)), exc
 
 ## Labels
 
-"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. Nothing follows from them yet.
+"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. "Jess" has the thread [gone through](sources.md#going-through-it): the mailbox's history says which threads were given it. The other two [follow the thread](mail-follow-ups.md): each read that finds the mailbox changed lists the emails that have them, and keeps those Jess never read, however old.
 
 ## Drafts
 
@@ -63,7 +63,7 @@ An email is someone else's words ([Other people's words](outside-words.md)), exc
 
 ## Limits
 
-An attachment is read up to 7 MB, an email's text up to 200,000 characters. A draft is plain text.
+An attachment is read up to 7 MB, an email's text up to 200,000 characters. What Jess writes in a draft is plain text, with [files](mail-replies.md#the-draft) when you name some.
 
 ## Tests
 

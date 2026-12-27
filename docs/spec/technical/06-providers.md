@@ -37,6 +37,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
   - **Its embedding calls go to `jess`**, which makes them through `secrets` with the `embeddings` role's model, in the ledger. It has no key and no other way out.
   - **Only its typed results are read:** GBrain's notices and instructions for agents never reach a model.
   - When it doesn't answer, search falls back to the words in the files, and says so.
+- **The brain curator** (D172) is a weekly routine of its own. Code finds the candidates (dead links, pages about the same person or thing, facts that may contradict); a run then sees one group of pages at a time, so its context stays small. Links and merges of pages Jess wrote are applied through the brain's commands, with undo; the rest is a proposal on the page. A run that read claims is tainted, so its corrections are proposals too (D136).
 - **We use GBrain's search, not its skills or crons.** GBrain ships dozens of agent skills (ingest, enrichment, a daily task manager, a cron scheduler…) that overlap Jess's task model, time engine and trust rules. Jess writes through its own brain interface (remember, recall, link, correct, forget), with sources and confidence.
 - **Never overwritten blindly:** before writing a page, Jess checks the file hasn't changed since it read it; if it has, it reads it again and applies its change again. A save of yours over a newer version shows both.
 - **A change made on the server by hand** is committed as "outside edit" before Jess next writes to the brain, and each night. It counts as yours.
@@ -57,6 +58,6 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - Card numbers live only in the vault and are typed into checkout forms by the doer, never seen by the model. Checkouts prefer the local browser, since with a cloud browser the card passes through the provider.
 
 ### 6.5 Speech from text, and live conversation
-- **Reading aloud** (D132) [features §22]: a model role, `text_to_speech`, with the same rules as `speech_to_text` (§6.3): zero data retention, costs in the ledger. Audio is made when you press play, streamed, and not kept. A briefing's audio can be made in advance, as a setting.
+- **Reading aloud** (D132) [features §22]: a model role, `text_to_speech`, with the same rules as `speech_to_text` (§6.3): zero data retention, costs in the ledger. Several voices on OpenRouter keep nothing (checked on 26/12/26). It is an optional pick; without it there is no Listen button. Audio is made when you press play, streamed, and not kept. A briefing's audio can be made in advance, as a setting.
 - **Live conversation:** speech to text, the chat's own turn and speech from text, one after the other, so that tools, grants and limits are those of the chat (§1.3). You can interrupt it. A card that needs approval is read out and waits for a tap; a voice never approves.
 - **Spike before it is built:** the delay before Jess answers, on a computer and a phone, and a web app's microphone with the screen locked. A single speech-to-speech model is considered only if the chain is too slow and its tools can go through Jess's harness.

@@ -1,0 +1,64 @@
+"""
+The next wake of each ritual, kept at its next time (tech §3.13): your windows, your time zone or the ritual changed.
+
+Run at the end of every change set that wrote one of them, an undo's too. A time you moved by hand stays, and a wake
+that is due already runs. A ritual that ran today, or this week, waits for the next one.
+"""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import delete, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.followers import follow_tables
+from jess.commands.rituals.hours import your_hours
+from jess.commands.rituals.rows import list_rituals
+from jess.commands.rituals.schedule import Schedule, YourHours
+from jess.commands.runs.holds import holds_of
+from jess.commands.series import clock
+from jess.db.time_models import Routine, Run, Wake
+from jess.db.user import require_user
+
+
+async def follow_hours(session: AsyncSession) -> None:
+    rituals = {each.routine: each for each in await list_rituals(session) if each.is_on}
+    if not rituals:
+        return
+    hours, now = await your_hours(session), clock.now()
+    query = select(Routine).where(Routine.name.in_(rituals)).execution_options(populate_existing=True)
+    for row in (await session.execute(query)).scalars().all():
+        await _follow(session, row, hours, rituals[row.name].schedule, now)
+
+
+async def _follow(session: AsyncSession, row: Routine, hours: YourHours, schedule: Schedule, now: datetime) -> None:
+    query = select(Wake).where(Wake.routine_id == row.id).with_for_update()
+    wake = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
+    holds = await holds_of(session, row.id)
+    if wake is not None and (wake.run_id is not None or wake.due_at <= now or wake.due_at == holds.moved_to):
+        return
+    after = max(now, holds.moved_from) if holds.moved_from else now
+    due_at = hours.next_time(schedule, after)
+    if wake is not None and due_at == wake.due_at:
+        return
+    ran = select(Run.started_at, Run.result).where(Run.routine == row.name, Run.trigger == "wake")
+    last = ran.where(Run.status != "missed").order_by(Run.started_at.desc()).limit(1)
+    if (run := (await session.execute(last)).first()) is not None:
+        if run.result == "failed" and wake is not None and due_at is not None and wake.due_at < due_at:
+            return  # it is tried again before its next time
+        due_at = hours.next_time(schedule, max(after, hours.once_per(schedule, run.started_at)))
+    if wake is None:
+        if due_at is not None:
+            ids = {"id": uuid.uuid7(), "user_id": await require_user(session)}
+            await session.execute(insert(Wake).values(**ids, kind="routine", routine_id=row.id, due_at=due_at))
+        return
+    if due_at is None:
+        await session.execute(delete(Wake).where(Wake.id == wake.id))
+        return
+    await session.execute(update(Wake).where(Wake.id == wake.id).values(due_at=due_at))
+    if holds.skipped_at == wake.due_at:
+        # The one you skipped is still the next one
+        await session.execute(update(Routine).where(Routine.id == row.id).values(skipped_at=due_at))
+
+
+follow_tables({"windows", "time_ranges", "settings", "rituals"}, follow_hours)

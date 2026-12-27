@@ -23,11 +23,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.conditions.words import WaitsFor, waiting, zone
 from jess.commands.costs.views import routine_costs
 from jess.commands.items.common import Preset, Status
+from jess.commands.mail_follow_ups.views import list_followed
 from jess.commands.money import Dollars
 from jess.commands.pauses import PauseView
 from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
 from jess.commands.runs.read import RunView, last_runs
-from jess.commands.runs.registry import ROUTINES, RunResult
+from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.runs.routines import label
 from jess.commands.secrets.accounts import account_label
 from jess.commands.series import clock
@@ -82,6 +83,8 @@ class AutomationView(BaseModel):
     routine: str | None = None
     condition_id: UUID | None = None
     reminder_id: UUID | None = None
+    # A thread Jess follows by itself, or what a task waits on: stopped by its label, its task or its space
+    follow_id: UUID | None = None
     item_id: UUID | None = None
     # None: every space
     space_id: UUID | None = None
@@ -151,9 +154,11 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
     rows = {row.name: row for row in (await session.execute(query.outerjoin(Wake, Wake.routine_id == RoutineRow.id)))}
     holds, runs, broken = await routine_holds(session), await last_runs(session), await _broken_accounts(session)
     costs, views = await routine_costs(session), []
-    for name, routine in sorted(ROUTINES.items()):
+    for name, routine in sorted((await every_routine(session)).items()):
         row, its_runs = rows.get(name), runs.get(name, [])
-        view = AutomationView(kind=Kind.ROUTINE, group=Group.LATER, name=label(name), routine=name, runs=its_runs)
+        view = AutomationView(
+            kind=Kind.ROUTINE, group=Group.LATER, name=await label(session, name), routine=name, runs=its_runs
+        )
         view.last_result, view.cost = _last_result(its_runs), costs.get(name, Decimal(0))
         if row is not None:
             held = holds.get(row.id, Holds())
@@ -236,6 +241,27 @@ async def _reminders(session: AsyncSession, today_ends: datetime) -> list[Automa
     return views
 
 
+async def _followed(session: AsyncSession, today_ends: datetime) -> list[AutomationView]:
+    """The emails someone hasn't answered yet: next, when Jess asks you to send another."""
+    views = []
+    for each in await list_followed(session):
+        view = AutomationView(
+            kind=Kind.FOLLOW_UP,
+            group=Group.PAUSED,
+            name=each.name,
+            follow_id=each.id,
+            item_id=each.item_id,
+            space_id=each.space_id,
+            next_at=each.due,
+            paused=PauseView(until=None, by="item" if each.item_id else "space") if each.held else None,
+            waits=WaitsFor(said=each.said, untrusted=True, unread=False),
+        )
+        if not each.held:
+            view.group = _by_time(each.due, today_ends, timeless=Group.LATER)
+        views.append(view)
+    return views
+
+
 async def list_automations(session: AsyncSession) -> list[AutomationView]:
     """Every automation, in its group, the groups in order, then by next time."""
     now = clock.now()
@@ -245,6 +271,7 @@ async def list_automations(session: AsyncSession) -> list[AutomationView]:
         *await _routines(session, now, today_ends),
         *await _conditions(session, now, today_ends),
         *await _reminders(session, today_ends),
+        *await _followed(session, today_ends),
     ]
     latest = datetime.max.replace(tzinfo=now.tzinfo)
     return sorted(views, key=lambda view: (_ORDER[view.group], view.next_at or latest, view.name))

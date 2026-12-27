@@ -13,6 +13,8 @@ from jess.commands.brain.paths import SUFFIX
 from jess.commands.calendars.views import CalendarEventView, CalendarHealth
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.items.labels import LabelView
+from jess.commands.rituals.kinds import PartRow
+from jess.commands.sources.views import SourceFile, SourcePassage
 from jess.outside.sources import DECLARED, Whose, words_of
 
 # What holds words from outside, and its words
@@ -87,7 +89,7 @@ class _Walk:
         return self._each(thing, name) if isinstance(key, str) and thing is not None else name
 
 
-def _row(value: BaseModel) -> FoundIn:
+def _row(value: BaseModel) -> FoundIn:  # noqa: PLR0911 - one for each type
     if isinstance(value, CalendarEventView):
         starts_at: datetime = value.starts_at
         return FoundIn(place="event", id=value.id, name=value.title or None, who=value.author, at=starts_at)
@@ -95,6 +97,13 @@ def _row(value: BaseModel) -> FoundIn:
         return FoundIn(place="calendar", id=value.id, name=value.name or None)
     if isinstance(value, LoadedPage | LinkedPage):
         return FoundIn(place="page", name=value.path.removesuffix(SUFFIX))
+    if isinstance(value, SourceFile | SourcePassage):
+        # Each passage by itself: one that seems to give orders doesn't hold back the others
+        return FoundIn(place="source", id=getattr(value, "passage_id", value.source_id), name=value.name)
+    if isinstance(value, PartRow):
+        # Each by itself: one that seems to give orders doesn't hold back the others
+        place = value.link.to if value.link and value.link.to in {"item", "event"} else "tool"
+        return FoundIn.model_validate({"place": place, "name": value.text})
     if isinstance(value, LabelView):
         return FoundIn(place="label", id=value.id, name=value.name)
     return FoundIn(place="contact", id=getattr(value, "id", None), name=getattr(value, "name", None))
