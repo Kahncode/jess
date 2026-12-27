@@ -68,13 +68,18 @@ export function fakeReview(
   const settle =
     (outcome: Thing["outcome"]): Answer =>
     (url, { body }) => {
-      const { thing_ids: ids } = body as { thing_ids: string[] | null };
+      const { thing_ids: ids, skipped_ids: skipped = [] } = body as {
+        thing_ids: string[] | null;
+        skipped_ids?: string[];
+      };
       jess.writes.push([`POST ${url.pathname}`, body]);
-      change((each) =>
-        each.outcome === "proposed" && (ids?.includes(each.id) ?? true)
+      change((each) => {
+        if (each.outcome !== "proposed") return each;
+        if (skipped.includes(each.id)) return { ...each, outcome: "skipped" };
+        return (ids?.includes(each.id) ?? true)
           ? thing(each.id, each.reading.title, outcome)
-          : each,
-      );
+          : each;
+      });
       return written(review());
     };
   const jess = fakeCaptures({

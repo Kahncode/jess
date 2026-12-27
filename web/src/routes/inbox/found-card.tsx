@@ -7,15 +7,12 @@ import { type ReactNode, useState } from "react";
 import { DecideBy, type DecideByProps } from "@/components/decision";
 import { FoundCard } from "@/components/found";
 import { useAnswer } from "@/components/use-answer";
-import { useFoundGroups } from "@/routes/added/said";
+import { useFoundGroups } from "@/routes/added/use-found";
 import { isProposed, type Thing } from "@/routes/added/words";
 import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answering";
 import type { Card } from "@/routes/inbox/data";
 import { besideOf } from "@/routes/inbox/time-words";
 import { reviewQuery } from "@/shell/adding/queries";
-
-export const isFound = (card: Card) =>
-  card.kind === "captures.proposals" && besideOf(card, "capture") !== undefined;
 
 interface Given {
   answer: Answer;

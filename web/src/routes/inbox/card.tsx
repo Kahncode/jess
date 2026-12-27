@@ -16,12 +16,13 @@ import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answeri
 import {
   type Card,
   isAccount,
+  isFound,
   isInjection,
   isKit,
   isRestoreTest,
   isUncertain,
 } from "@/routes/inbox/data";
-import { FoundThings, isFound } from "@/routes/inbox/found-card";
+import { FoundThings } from "@/routes/inbox/found-card";
 import { InjectionWarning, Uncertain } from "@/routes/inbox/effect-cards";
 import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
 import { isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";

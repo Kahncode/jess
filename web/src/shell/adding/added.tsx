@@ -128,7 +128,7 @@ function SentFile({ id, name, sourceId }: { id: string; name: string; sourceId: 
   const around = useAround();
   const { data: source, error } = useQuery(sourceQuery(sourceId));
   const through = source?.going_through;
-  const card = (through?.state === "done" && through.capture_id) || null;
+  const card = through?.state === "done" ? through.capture_id : null;
   const { data: review } = useQuery({ ...reviewQuery(card ?? id), enabled: card !== null });
   if (error && !source) return <Line name={name} note="I don't have it any more" icon="file" />;
   const doing = source ? doingWords(source) : "Reading it";

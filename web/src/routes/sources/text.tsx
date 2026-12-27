@@ -6,14 +6,11 @@ import { Fragment, useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
-import { PASSAGES, sourceQuery } from "@/routes/sources/data";
+import { partOf, PASSAGES, sourceQuery } from "@/routes/sources/data";
 import { labelWords } from "@/routes/sources/words";
 import { useFormat } from "@/shell/format";
 
 type Passage = Schemas["PassageView"];
-
-/** The first position of the part that holds this passage. */
-export const partOf = (position: number) => Math.floor(position / PASSAGES) * PASSAGES;
 
 /** Those with the same place, one after the other: a heading for each place, and the passages' text under it. */
 function placesOf(passages: readonly Passage[]): Passage[][] {

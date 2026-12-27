@@ -9,14 +9,14 @@ const file = (name: string, type: string) =>
     arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
   });
 
-it("only queues what is shared, as outside material: its words once, and the pictures it can read", async () => {
+it("only queues what is shared, as outside material: its words once, its pictures, and any other file", async () => {
   const fetch = serve({});
   const form = new FormData();
   form.set("title", "Museum trip");
   form.set("text", "Pay by Friday https://school.example/trip");
   form.set("url", "https://school.example/trip");
-  form.append("pictures", file("trip.jpg", "image/jpeg"));
-  form.append("pictures", file("form.pdf", "application/pdf"));
+  form.append("files", file("trip.jpg", "image/jpeg"));
+  form.append("files", file("form.pdf", "application/pdf"));
 
   await queueShare(form);
 
@@ -28,6 +28,7 @@ it("only queues what is shared, as outside material: its words once, and the pic
       text: "Museum trip\nPay by Friday https://school.example/trip",
     },
     { kind: "picture", source: "shared", mediaType: "image/jpeg" },
+    { kind: "file", name: "form.pdf", size: 1 },
   ]);
   expect(fetch).not.toHaveBeenCalled();
 });

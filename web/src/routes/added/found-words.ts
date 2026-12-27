@@ -4,7 +4,7 @@
 import type { Formatter } from "@/lib/format";
 import { length } from "@/routes/projects/words";
 import { foundWords, type Thing } from "@/routes/added/words";
-import { whoSaid } from "@/routes/sources/words";
+import { isFile, whoSaid } from "@/routes/sources/words";
 import type { Around } from "@/shell/adding/words";
 
 const dayOf = (format: Formatter, day: string) => format.day(`${day}T12:00:00`);
@@ -27,6 +27,10 @@ export function sourcedWords(thing: Thing, around: Around): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** Over the passages it all comes from. */
+export const saidTitle = (things: readonly Thing[]) =>
+  things.some(({ passage }) => passage && isFile(passage)) ? "From the file" : "From the emails";
 
 export interface ByProject {
   id: string;

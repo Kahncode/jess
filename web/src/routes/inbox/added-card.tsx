@@ -14,11 +14,11 @@ import {
   sourceLine,
   type Thing,
 } from "@/routes/added/words";
-import { NothingToDo, Quotes, saidTitle } from "@/routes/added/said";
+import { saidTitle } from "@/routes/added/found-words";
+import { NothingToDo, Quotes } from "@/routes/added/said";
 import { useReviewWrites } from "@/routes/added/use-review";
 import { Part } from "@/routes/inbox/beside";
-import type { Card } from "@/routes/inbox/data";
-import { isFound } from "@/routes/inbox/found-card";
+import { type Card, isFound } from "@/routes/inbox/data";
 import { besideOf } from "@/routes/inbox/time-words";
 import { type Review, reviewQuery } from "@/shell/adding/queries";
 import { useAround } from "@/shell/adding/use-around";

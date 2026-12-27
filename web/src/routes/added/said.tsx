@@ -1,38 +1,13 @@
-// Where what was found was said (daily-1-mail.js, What a thread holds): its groups for the card, the passages beside it,
-// and the topics with nothing to do, folded, where one can still be added.
+// Beside what was found (daily-1-mail.js, What a thread holds): the passages it comes from, and the topics with nothing to
+// do, folded, where one can still be added.
 
 import { Button } from "@/components/button";
-import type { FoundGroup } from "@/components/found";
 import { Outside } from "@/components/surfaces";
-import { byProject, sourcedWords } from "@/routes/added/found-words";
 import type { useReviewWrites } from "@/routes/added/use-review";
 import { isNothing, type Thing } from "@/routes/added/words";
-import { PassageLink } from "@/routes/sources/passage-link";
-import { isFile, placeWords, quotedFrom } from "@/routes/sources/words";
+import { quotedFrom } from "@/routes/sources/words";
 import { count } from "@/shell/adding/words";
-import { useAround } from "@/shell/adding/use-around";
 import { useFormat } from "@/shell/format";
-
-/** What is proposed, as the card shows it. */
-export function useFoundGroups(proposed: readonly Thing[]): FoundGroup[] {
-  const around = useAround();
-  return byProject(proposed, around).map(({ things, ...group }) => ({
-    ...group,
-    things: things.map((thing) => ({
-      id: thing.id,
-      name: thing.reading.title,
-      became: sourcedWords(thing, around),
-      at: thing.passage && (
-        <PassageLink passage={thing.passage} about={thing.reading.title}>
-          {placeWords(around.format, thing.passage, thing.reading.source?.by)}
-        </PassageLink>
-      ),
-    })),
-  }));
-}
-
-export const saidTitle = (things: readonly Thing[]) =>
-  things.some(({ passage }) => passage && isFile(passage)) ? "From the file" : "From the emails";
 
 /** The words each came from, once each. */
 export function Quotes({ things }: { things: readonly Thing[] }) {

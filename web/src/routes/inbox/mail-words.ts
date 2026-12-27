@@ -2,7 +2,7 @@
 
 import type { IconName } from "@/components/actions";
 import type { Schemas } from "@/api/client";
-import type { Card } from "@/routes/inbox/data";
+import { type Card, isFound } from "@/routes/inbox/data";
 import { draftOf, isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
 import { besideOf } from "@/routes/inbox/time-words";
 import { count } from "@/shell/adding/words";
@@ -17,7 +17,7 @@ export function factOf({ payload }: Card, label: string): string | undefined {
 export function titleOf(card: Card): string {
   const whom = isWriteReply(card) && factOf(card, "To");
   if (whom) return `Write a reply to ${whom}?`;
-  const found = card.kind === "captures.proposals" ? besideOf(card, "capture") : undefined;
+  const found = isFound(card) ? besideOf(card, "capture") : undefined;
   // In a list it is what was found: the question is on the card
   if (found?.source) return `${count(found.said.length, "thing")} from "${found.source}"`;
   return card.payload.title;

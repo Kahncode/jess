@@ -10,6 +10,9 @@ export type PassageOf = Schemas["PassageOf"];
 /** How many passages the API gives at a time. */
 export const PASSAGES = 100;
 
+/** The first position of the part that holds this passage. */
+export const partOf = (position: number) => Math.floor(position / PASSAGES) * PASSAGES;
+
 /** A source, with the passages from this position. */
 export const sourceQuery = (id: string, position = 0) =>
   liveQuery({

@@ -13,7 +13,9 @@ import { FoundCard } from "@/components/found";
 import { Working } from "@/components/progress";
 import { Outside, Warning } from "@/components/surfaces";
 import type { KeptCapture } from "@/lib/captures-kept";
-import { NothingToDo, Quotes, saidTitle, useFoundGroups } from "@/routes/added/said";
+import { saidTitle } from "@/routes/added/found-words";
+import { NothingToDo, Quotes } from "@/routes/added/said";
+import { useFoundGroups } from "@/routes/added/use-found";
 import { useReviewWrites } from "@/routes/added/use-review";
 import {
   addedWhen,
