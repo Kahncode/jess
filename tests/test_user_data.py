@@ -50,7 +50,7 @@ from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
 from jess.db.model_models import EmbeddingModel, SpeechModel
-from jess.db.run_models import ToolCall
+from jess.db.run_models import RunReached, ToolCall
 from jess.db.user import BOOKKEEPING_TABLES, UserAlreadyExistsError, create_user, current_user, require_user
 from jess.jobs import defer, job
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
@@ -180,6 +180,9 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     await add_event(session, run_id, "status", {"status": "running"})
     call = {"user_id": await require_user(session), "run_id": run_id, "tool": "items_read", "arguments": {}}
     await session.execute(insert(ToolCall).values(id=uuid.uuid7(), status="running", **call))
+    asked = {"at": datetime.now(UTC), "host": "example.com", "method": "GET", "result": "reached", "status": 200}
+    owned = {"user_id": call["user_id"], "run_id": run_id}
+    await session.execute(insert(RunReached).values(id=uuid.uuid7(), **owned, **asked))
     await record_sources(session, run_id, Loaded(items={item_id}))
     async with recording(session, ChangeSetRow(actor=Actor.JESS, summary="Remembered a fact")):
         await note_source(

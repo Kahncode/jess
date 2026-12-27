@@ -1,5 +1,5 @@
-# Jess in production: PostgreSQL, its backups, the migrations, the API, the worker, `secrets` and `brain` (tech §1.2,
-# §1.8, §1.13, §1.14, §2.8, §6.2).
+# Jess in production: PostgreSQL, its backups, the migrations, the API, the worker, `secrets`, `brain` and `egress`, the
+# sandbox's way out (tech §1.2, §1.4, §1.8, §1.13, §1.14, §2.8, §6.2).
 #
 # Its variables come from config/.env, which the installer writes:
 #   JESS_ROOT   the instance's folder (default /srv/jess); development and CI use another one
@@ -11,9 +11,10 @@
 #   JESS_BACKUP_EVERY_MINUTES  optional, how often backups go to your bucket, 15 to 1440 (default 60)
 #   JESS_APP_PORT, JESS_ADMIN_PORT  optional, the host ports on 127.0.0.1 (default 8080 and 8081)
 # and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token, secrets_token,
-# brain_token.
+# brain_token, egress_token.
 # The vault's master key is in config/vault-key/, which only `secrets` and its one-shots `secrets-key` and
-# `secrets-rotate` mount.
+# `secrets-rotate` mount. The keys of the sandbox's way out are in config/egress-keys/, config/run-tokens/ and
+# config/sandbox-ca/, which `egress-keys` makes and one container each mounts.
 #
 # Start it with (`uv run scripts/stack.py up` prepares a development folder, builds the image and runs this):
 #   docker compose --env-file "$JESS_ROOT/config/.env" -f deploy/compose.yaml up --detach --wait
@@ -403,6 +404,34 @@ services:
         limits: {cpus: "0.5", memory: 256M}
     restart: "no"
 
+  # Before `secrets` and `egress`, at every start: the proxy's certificate authority and the key of the runs' tokens, made
+  # on the first start (jess_secrets.egress.keys). The only one that has all three folders, and it reaches no network
+  egress-keys:
+    <<: *jess
+    command: ["secrets", "create-egress-keys"]
+    environment: *secrets-config
+    volumes:
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/egress-keys
+        target: /run/jess/egress-keys
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/run-tokens
+        target: /run/jess/run-tokens
+        bind: {create_host_path: false}
+      # The authority's certificate alone, for the sandbox
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/sandbox-ca
+        target: /run/jess/sandbox-ca
+        bind: {create_host_path: false}
+    network_mode: none
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+    restart: "no"
+
   # The vault, secure fields and the broker: every credential (tech §1.2, §6.1). The only container that
   # runs with vault/, and the key read-only. Reached by Jess on the `secrets` network with the service credential; reaches
   # the internet itself
@@ -413,8 +442,14 @@ services:
       <<: *secrets-config
       # The passkey that confirms going back to a time is bound to it, and is checked here (D76)
       WEB__ADDRESS: ${JESS_ADDRESS:?set JESS_ADDRESS in config/.env}
-    secrets: [secrets_token]
+    secrets: [secrets_token, egress_token]
     volumes:
+      # What it signs the runs' tokens with
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/run-tokens
+        target: /run/jess/run-tokens
+        read_only: true
+        bind: {create_host_path: false}
       - type: bind
         source: ${JESS_ROOT:-/srv/jess}/vault
         target: /srv/jess/vault
@@ -434,9 +469,10 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/backups/vault
         target: /srv/jess/backups/vault
         bind: {create_host_path: false}
-    networks: [secrets, secrets-internet]
+    networks: [secrets, secrets-internet, egress-secrets]
     depends_on:
       secrets-key: {condition: service_completed_successfully}
+      egress-keys: {condition: service_completed_successfully}
     healthcheck:
       # Healthy while it serves, the vault open or not: Jess starts without its secrets (tech §2.8, level 4)
       # The standard library alone: loading the app takes several seconds under this container's half CPU
@@ -514,10 +550,48 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # The sandbox's only way out (tech §1.4): iron-proxy, the official image pinned by digest. It asks `secrets` what each
+  # run may reach, puts the keys in the place of their placeholders, and calls no private address (egress/config.yaml).
+  # A new release is a change of its own: tests/test_egress_proxy.py tries it, and says what Jess relies on
+  egress:
+    image: ironsh/iron-proxy:0.65.0@sha256:f27364d022e255a3454f997679f1d8a0eb103eeac56bd58735e20a46ac9488fe
+    entrypoint: ["sh", "/etc/jess/egress/start.sh"]
+    user: "${JESS_UID:?set JESS_UID in config/.env}:${JESS_GID:?set JESS_GID in config/.env}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    secrets: [egress_token]
+    volumes:
+      - ./egress/config.yaml:/etc/jess/egress/config.yaml:ro
+      - ./egress/start.sh:/etc/jess/egress/start.sh:ro
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/egress-keys
+        target: /run/jess/egress-keys
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [sandbox, egress-secrets, egress-internet]
+    depends_on:
+      egress-keys: {condition: service_completed_successfully}
+    healthcheck:
+      # Healthy while it serves, `secrets` answering or not: without it, it lets nothing through
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/healthz"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+    restart: unless-stopped
+    logging: *logging
+
 # Each network joins only the containers that table §1.2 lets talk. Docker networks go both ways, so each pair that
 # talks gets its own network, and a container on several never forwards between them. `internal` networks have no
-# way out of the host. `sandbox` and `egress` come in a later milestone (M11b) and join these networks
-# unchanged; Compose creates a network once a container uses it.
+# way out of the host. `sandbox` comes later in M11b and joins its networks unchanged; Compose creates a network
+# once a container uses it.
 networks:
   # jess ↔ postgres. Postgres is on no other network, so nothing else reaches it
   database:
@@ -569,3 +643,6 @@ secrets:
   # Jess's and `brain`'s to each other: the API, the worker and `brain`, nothing else
   brain_token:
     file: ${JESS_ROOT:-/srv/jess}/config/secrets/brain_token
+  # The proxy's to `secrets`: these two, nothing else
+  egress_token:
+    file: ${JESS_ROOT:-/srv/jess}/config/secrets/egress_token

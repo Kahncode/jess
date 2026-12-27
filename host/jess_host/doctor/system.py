@@ -104,7 +104,10 @@ class SystemHost:
         return parse_routes(_docker("exec", container, "python", "-m", "jess", "routes"))
 
     def write_rules(self, container: str) -> dict[str, bool]:
-        return parse_write_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"))
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"))
+
+    def egress_rules(self, container: str) -> dict[str, bool]:
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "egress-rules"))
 
     def send_probes(self, container: str) -> list[SendProbe]:
         return parse_send_probes(_docker("exec", container, "python", "-m", "jess", "send-probe"))
@@ -157,14 +160,14 @@ def parse_routes(text: str) -> list[ApiRoute]:
         raise FactUnavailableError(msg) from error
 
 
-def parse_write_rules(text: str) -> dict[str, bool]:
-    """What `python -m jess secrets write-rules` prints, as JSON on its last line. No rule at all is no answer."""
+def parse_rules(text: str) -> dict[str, bool]:
+    """What `python -m jess secrets write-rules` or `egress-rules` prints, as JSON on its last line. No rule at all is no answer."""
     try:
         rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}
     except IndexError, ValueError, AttributeError:
         rules = {}
     if not rules:
-        msg = "the broker didn't say which of its rules hold"
+        msg = "the secrets container didn't say which of its rules hold"
         raise FactUnavailableError(msg)
     return rules
 

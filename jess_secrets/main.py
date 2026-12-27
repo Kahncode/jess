@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | expect-passkey | fetch | write-rules]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | expect-passkey | fetch | write-rules | create-egress-keys | egress-rules]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -20,6 +20,10 @@
   `jess restore` and its monthly test on the host (`jess_secrets.fetch`).
 - `write-rules`: whether this release's broker refuses each write to a calendar it must, as JSON, for
   `jess doctor --security` (`jess_secrets.google.probe`). It needs neither the vault nor the network.
+- `create-egress-keys`: the one-shot step that makes the proxy's certificate authority and the key of the runs' tokens,
+  on the first start (`jess_secrets.egress.keys`).
+- `egress-rules`: whether `secrets` refuses a run each way out of the sandbox it must, as JSON, for the same check
+  (`jess_secrets.egress.probe`).
 """
 
 import asyncio
@@ -29,7 +33,7 @@ import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 
 from pydantic import SecretStr
 
@@ -43,6 +47,9 @@ from jess_secrets.store import has_encrypted_values, vault_lock
 from jess_secrets.vault import Vault
 from shared.core.logging import configure_logging, get_logger
 from shared.secrets_contract import Bucket
+
+if TYPE_CHECKING:
+    from jess_secrets.api import Proxy
 
 # Where a one-shot of `fetch` has the folder to fill
 FETCHED = Path("/fetched")
@@ -59,12 +66,15 @@ def main(command: str) -> int:
         "expect-passkey": lambda: expect_passkey(settings, sys.stderr),
         "fetch": lambda: fetch(settings, FETCHED, sys.stdin, sys.stdout, sys.stderr),
         "write-rules": lambda: write_rules(sys.stdout),
+        "egress-rules": lambda: egress_rules(sys.stdout),
     }
     if command in unlogged:
         return unlogged[command]()
     configure_logging(settings)
     if command == "create-key":
         return create_key(settings)
+    if command == "create-egress-keys":
+        return create_egress_keys(settings)
     return serve(settings)
 
 
@@ -84,6 +94,20 @@ def create_key(settings: SecretsSettings) -> int:
         return 0
     write_key(path, new_key())
     log.info("Made the vault's master key: save it in the recovery kit", key_file=str(path))
+    return 0
+
+
+def create_egress_keys(settings: SecretsSettings) -> int:
+    from jess_secrets.egress.keys import create_keys  # noqa: PLC0415 - for this command alone
+
+    if (egress := settings.egress) is None:
+        get_logger().error("The settings name no folder for the proxy's keys")
+        return 1
+    try:
+        create_keys(egress.proxy_folder, egress.signing_key_folder, egress.sandbox_folder)
+    except (KeyFileError, OSError) as error:
+        get_logger().error("The proxy's keys can't be made", problem=str(error))
+        return 1
     return 0
 
 
@@ -154,6 +178,13 @@ def write_rules(out: TextIO) -> int:
     return 0
 
 
+def egress_rules(out: TextIO) -> int:
+    from jess_secrets.egress.probe import probe  # noqa: PLC0415 - for this command alone
+
+    out.write(json.dumps(probe()) + "\n")
+    return 0
+
+
 def _alone(change: Callable[[], None], err: TextIO) -> int:
     """Run what changes the vault's key while nothing else holds the vault, saying why when it can't."""
     try:
@@ -211,13 +242,24 @@ def serve(settings: SecretsSettings) -> int:
         rp = settings.web.relying_party()
         fakes = {"google": settings.google, "openrouter": settings.openrouter}
         uvicorn.run(
-            create_app(vault, token, settings.vault.backups, rp=rp, **fakes),
+            create_app(vault, token, settings.vault.backups, rp=rp, proxy=_proxy(settings), **fakes),
             host=service.host,
             port=service.port,
             loop=UVICORN_LOOP,
             log_config=None,
         )
     return 0
+
+
+def _proxy(settings: SecretsSettings) -> Proxy | None:
+    from jess_secrets.api import Proxy  # noqa: PLC0415 - only `serve` runs it
+    from jess_secrets.egress.keys import TOKENS_KEY  # noqa: PLC0415
+
+    egress = settings.egress
+    if egress is None or (credential := _service_token(egress.token_file)) is None:
+        get_logger().warning("No credential for the sandbox's proxy: no run gets a way out")
+        return None
+    return Proxy(credential, egress.signing_key_folder / TOKENS_KEY)
 
 
 def _service_token(path: Path) -> SecretStr | None:

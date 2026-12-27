@@ -116,6 +116,10 @@ class Host(Protocol):
         """Whether each of the broker's rules for writing to your calendars holds, from the app in this container."""
         ...
 
+    def egress_rules(self, container: str) -> dict[str, bool]:
+        """Whether `secrets` refuses each way out of the sandbox it must, from the app in this container."""
+        ...
+
     def send_probes(self, container: str) -> list[SendProbe]:
         """Whether each mailbox's sign-in could send mail, from the app in this container. Nothing is sent."""
         ...
