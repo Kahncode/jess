@@ -21,8 +21,10 @@ READS = dict.fromkeys(
         "people_find",
         "people_history",
         "plan_read",
+        "read_source",
         "rituals_read",
         "rules_read",
+        "search_sources",
         "settings_read",
         "spaces_list",
     ),
@@ -109,6 +111,8 @@ class ModelRun:
 
 
 MODEL_RUNS = {
+    # The reader: all it does is write down the text of a file
+    ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
     ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
     # The reader (tech §1.3): private data beside someone else's words
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),

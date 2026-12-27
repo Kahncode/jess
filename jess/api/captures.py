@@ -11,24 +11,30 @@ from jess.api.dependencies import Session
 from jess.api.guard import unlogged
 from jess.api.items import REFUSED
 from jess.api.written import Written
-from jess.commands.captures.adding import MAX_LABELS, NewFile, NewText, Said, add_file, add_text
+from jess.commands.captures.adding import MAX_LABELS, NewFile, NewText, Said, add_any_file, add_file, add_text
 from jess.commands.captures.changing import delete_capture, send_text, try_now
 from jess.commands.captures.files import TYPES, CaptureFiles
 from jess.commands.captures.views import CaptureView, Source, list_captures, read_capture
 from jess.commands.items.common import Priority
+from jess.commands.sources.adding import FileName
 
 router = APIRouter(prefix="/captures", tags=["captures"])
 _FILE_REFUSED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.REQUEST_ENTITY_TOO_LARGE: {"description": "`too_large`"},
     HTTPStatus.UNSUPPORTED_MEDIA_TYPE: {
-        "description": "`wrong_type`: not a recording or a picture, or not what it says"
+        "description": "`wrong_type`: not a recording or a picture, or not what it says. Never for the source `file`"
     },
-    HTTPStatus.SERVICE_UNAVAILABLE: {"description": "`no_captures_folder`: Jess has nowhere to keep files"},
+    HTTPStatus.SERVICE_UNAVAILABLE: {
+        "description": "`no_captures_folder`, `no_sources_folder`: Jess has nowhere to keep files"
+    },
 }
 _FILE_BODY = {
     "requestBody": {
         "required": True,
-        "content": {each.media_type: {"schema": {"type": "string", "format": "binary"}} for each in TYPES},
+        "content": {
+            each: {"schema": {"type": "string", "format": "binary"}}
+            for each in (*(kind.media_type for kind in TYPES), "application/octet-stream")
+        },
     }
 }
 
@@ -61,14 +67,19 @@ async def add_a_file(  # noqa: PLR0913 - what is said beside it
     session: Session,
     capture_id: UUID,
     *,
-    source: Literal[Source.VOICE, Source.PICTURE, Source.SHARED],
+    source: Literal[Source.VOICE, Source.PICTURE, Source.SHARED, Source.FILE],
+    name: Annotated[FileName, Query(description="What the file is called, for the source `file`")] = "File",
     read_first: Annotated[bool, Query(description="Wait for you to read the text, once there")] = False,
     space_id: UUID | None = None,
     project_id: UUID | None = None,
     priority: Priority | None = None,
     label_id: Annotated[list[UUID], Query(), Field(max_length=MAX_LABELS)] = [],  # noqa: B006 - never changed
 ) -> Written[CaptureView]:
-    """Add a recording or a picture, its content as the body, with its type. Sent again, it adds nothing."""
+    """
+    Add a recording, a picture or, as `file`, a file of any kind, its content as the body. Sent again, it adds nothing.
+
+    A `file` is kept as it is, as a source (`source_id`), which Jess reads by itself. The same content is one source.
+    """
     new = NewFile(
         id=capture_id,
         source=source,
@@ -79,6 +90,8 @@ async def add_a_file(  # noqa: PLR0913 - what is said beside it
         priority=priority,
         label_ids=label_id,
     )
+    if source is Source.FILE:
+        return Written(change_set_id=None, value=await add_any_file(session, new, name, await request.body()))
     files = CaptureFiles(request.app.state.settings.captures.root)
     return Written(change_set_id=None, value=await add_file(session, files, new, await request.body()))
 

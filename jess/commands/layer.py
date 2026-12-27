@@ -65,6 +65,8 @@ class Done[T]:
     summary: str
     value: T
     space_id: UUID | None = None
+    # In Activity even when it changed no recorded row, such as a deletion that can't be undone
+    entry: bool = False
 
 
 @dataclass(frozen=True)
@@ -264,7 +266,9 @@ async def _record[T](session: AsyncSession, command: Command[T], actor: Actor) -
         done = await command.apply(session)
         # Known once the command ran: the change set is written after it
         row.summary, row.space_id = done.summary, done.space_id
-    if not row.recorded:
+    if done.entry and not row.recorded:
+        await _write_change_set(session, await require_user(session), row)
+    elif not row.recorded:
         return Executed(change_set_id=None, value=done.value)
     return Executed(change_set_id=row.id, value=done.value, summary=row.summary[:SUMMARY_MAX_LENGTH])
 

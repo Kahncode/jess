@@ -35,12 +35,12 @@ class Capture(Base):
 
     __tablename__ = "captures"
     __table_args__ = (
-        CheckConstraint("source IN ('typed', 'voice', 'pasted', 'picture', 'shared', 'mail')", name="source"),
+        CheckConstraint("source IN ('typed', 'voice', 'pasted', 'picture', 'shared', 'mail', 'file')", name="source"),
         # What isn't your own words is outside material, whatever the device says (tech §1.3)
         CheckConstraint("outside OR source IN ('typed', 'voice')", name="outside"),
         CheckConstraint("state IN ('waiting', 'failed', 'to_read', 'to_sort', 'sorted')", name="state"),
-        # An email's text is never kept: what is found in it is (tech §5.1)
-        CheckConstraint("text IS NOT NULL OR media_type IS NOT NULL OR source = 'mail'", name="content"),
+        # An email's text is never kept, what is found in it is (tech §5.1); and a file is a source of its own (§2.9)
+        CheckConstraint("text IS NOT NULL OR media_type IS NOT NULL OR source IN ('mail', 'file')", name="content"),
         CheckConstraint("state NOT IN ('waiting', 'failed') OR media_type IS NOT NULL", name="kept"),
         CheckConstraint(
             "(state <> 'failed' OR failure IS NOT NULL) AND (failure IS NULL OR state IN ('failed', 'to_sort'))"
@@ -68,6 +68,8 @@ class Capture(Base):
     label_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid), server_default="{}")
     # The candidate a typed line made
     item_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    # What a file you added became: gone once you delete it
+    source_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("sources.id", ondelete="SET NULL"), index=True)
     # `waiting` to be transcribed, `failed` to be for now, `to_read` by you, `to_sort` by Jess, `sorted`
     state: Mapped[str] = mapped_column(Text)
     # Why it couldn't be transcribed, or sorted: a code, and in words

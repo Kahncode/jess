@@ -73,11 +73,21 @@ class RunSource(Base):
 
     __tablename__ = "run_sources"
     __table_args__ = (
-        UniqueConstraint("run_id", "item_id", "calendar_id", "event_id", "page", postgresql_nulls_not_distinct=True),
+        UniqueConstraint(
+            "run_id",
+            "item_id",
+            "calendar_id",
+            "event_id",
+            "page",
+            "source_id",
+            "segment_id",
+            postgresql_nulls_not_distinct=True,
+        ),
         CheckConstraint(
             "(kind = 'item') = (item_id IS NOT NULL) AND (kind = 'event') = (event_id IS NOT NULL)"
             " AND (kind = 'event') = (calendar_id IS NOT NULL)"
-            " AND (kind = 'page') = (page IS NOT NULL) AND kind IN ('item', 'event', 'page')",
+            " AND (kind = 'page') = (page IS NOT NULL) AND (kind = 'source') = (source_id IS NOT NULL)"
+            " AND (segment_id IS NULL OR kind = 'source') AND kind IN ('item', 'event', 'page', 'source')",
             name="kind",
         ),
     )
@@ -95,6 +105,9 @@ class RunSource(Base):
     page: Mapped[str | None] = mapped_column(Text)
     projects: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     people: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # A source and its passage; no passage when it only read its name (tech §2.9)
+    source_id: Mapped[UUID | None] = mapped_column(Uuid)
+    segment_id: Mapped[UUID | None] = mapped_column(Uuid)
     # Someone else may have written its words: it tainted the run
     untrusted: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = created_at_column()

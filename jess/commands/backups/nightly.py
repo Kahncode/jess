@@ -1,5 +1,5 @@
 """
-Every night: what you changed by hand in the brain and in how you write committed, the data folder's bundle, the vault's snapshot, and a check that the database's backups go on (tech §2.8).
+Every night: what you changed by hand in the brain and in how you write committed, the data folder's bundle, the files you added, the vault's snapshot, and a check that the database's backups go on (tech §2.8).
 
 The database's own full backup is made an hour before by the `backups` container, which Jess can't ask anything: this
 only reads that it happened, so a backup that stops shows in Automations and in the Inbox like any failed routine. Each
@@ -33,9 +33,12 @@ def next_night(after: datetime) -> datetime:
 
 
 async def back_up(session: AsyncSession, settings: JessSettings, secrets: SecretsClient, now: datetime) -> Outcome:
+    from jess.commands.sources.keeping import back_up_files  # noqa: PLC0415 - sources use what uses the backups
+
     problems = [
         await _commit_outside_edits(session),
         await _back_up_data(settings, now),
+        await back_up_files(session),
         await _back_up_vault(secrets),
         await _check_database(session, settings.backups.database, now),
     ]
