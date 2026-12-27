@@ -10,24 +10,24 @@ Nothing you wait for is forgotten, and nothing is chased too early (features §3
 - **"Jess: follow"** on a thread follows it, whatever it says. **"Jess: manage"** does too, and [every reply](#a-managed-thread) is written. The labels are read with the mailbox, whenever something changed in it. Taking one off stops it.
 - **A task that waits on someone** (`waits.py`), when code finds where to ask again: an address in "who", or a person you know by that name with an address you confirmed, and the thread the task came from if they wrote in it. Otherwise nothing is asked again. Several tasks may wait on one thread: it is asked again as one, on the first of their days, for all whose day came, and an answer there ends every one of those waits. A new email leaves from the account of the task's space, or the only one there is.
 
-Each shows as one line in Automations (`views.py`, kind `follow_up`, with `follow_id`), and nowhere else, until it is time.
+Each shows as one line in Automations (`views.py`, kind `follow_up`, with `follow_id`), and nowhere else, until it is time. It has no pause of its own: its label, its task or its space stops it.
 
 ## Until when
 
 `standing.py` works it out each time from the emails, the tasks and the pauses, and counts nothing down. After an outage, what is due comes once.
 
 - **Since** your last email in the thread, or since the wait or the label when it came after the last answer.
-- **For** as long as that person [usually takes](people.md), a day at least, and a week when that isn't known. With several people, the slowest counts. A task waits until 09:00 of its day to chase.
+- **For** as long as that person [usually takes](people.md), a day at least, and a week when that isn't known. With several people, the slowest counts. A task waits until 09:00 of its day to chase, and as long as usual after an email you sent since it began to wait.
 - **An automatic answer isn't one.** When it says the day they are back, read as the email is [sorted](mail-sorting.md), the wait lasts until 09:00 the day after. A day more than 60 days away is ignored. One that just came is sorted first.
 - **Held** while Jess is paused on a task of the thread, or while the space of the account or the task is paused. **Dropped** with every task of the thread. An open card closes, and once the pause ends it is asked again.
 
 ## Asking again
 
-`routine.py`, the routine `mail.follow_up`, every 15 minutes, skipped when there is nothing to do. `chasing.py`, job `mail.chase_run`, one run for each.
+`routine.py`, the routine `mail.follow_up`, every 15 minutes, skipped when there is nothing to do. It turns itself on once a mailbox was read whole; turned off afterwards, it stays off. `chasing.py`, job `mail.chase_run`, one run for each.
 
 - **The mailbox itself is read** just before writing, and again just before the card. An answer Jess hadn't found yet leaves no card and no draft. One that comes later closes the card, and takes the draft away unless you edited it. A run cut short before its card, as when the mailbox can't be read, leaves no draft either, and it is tried again.
 - **One card,** always, whatever your rules say (`Declared.asks`), with no "Don't ask again": send, change, or "Wait a week". Where the account only has drafts, it opens in Gmail.
-- **Once each time:** a thread is asked again only after another email of yours, or once the week you said is over. A card that ended without an answer isn't raised again.
+- **Once each time:** a thread is asked again only after another email of yours, once the week you said is over, or for a task that began to wait, or whose day to chase came, since. A card that ended without an answer isn't raised again.
 - **Never beside a draft of Jess's** that waits for you in the same thread.
 
 ## A managed thread

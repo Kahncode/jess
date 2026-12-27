@@ -24,7 +24,7 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 
 - **To send:** the card shows the account, each recipient, the subject, the text and the files, read from the draft itself. The whole message is `beside`, in `message`. "Don't ask again" names the recipients.
 - **Drafts only:** with sending off or not granted, or a draft of more than 6 recipients or 3 files, or one Jess can't show whole, the card is no approval. It opens the draft in Gmail, and says the same warnings.
-- **No** takes Jess's draft out of the mailbox once Undo is no longer offered (`leaving.py`): 10 seconds later for a card to send, at the next read of the mailbox for one of drafts only. A draft you edited stays, and is yours.
+- **No** takes Jess's draft out of the mailbox once Undo is no longer offered (`leaving.py`): 10 seconds later for a card to send, at the next read of the mailbox for one of drafts only. A draft you edited stays, and is yours. On an email that [asks again](mail-follow-ups.md#asking-again), the no is "Wait a week".
 - **Unanswered,** a card to send ends after a week, which takes the draft out too. A card of drafts only stays until you answer it, or send or delete the draft.
 - **"Keep it in Gmail",** on a card of drafts only, leaves the draft to you: Jess no longer follows it.
 

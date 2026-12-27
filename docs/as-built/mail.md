@@ -43,7 +43,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 An address header nested too deep to be read names nobody: the email is kept without it, and those beside it are found.
 
-`emails` holds an email's ids, people, subject and date, whether you sent it, whether it is automatic, and whether its subject may hold someone else's words. Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids, its version and, until it left, [its text](mail-replies.md#kept). No command writes them, so Activity and undo leave them alone. They go with the account when you remove it. [Who you wrote to, and when](people.md#those-you-wrote-to), is taken from the same headers, and stays.
+`emails` holds an email's ids, people, subject and date, whether you sent it, whether it is automatic (a list's, a machine's, or the answer of someone away, by its headers), whether its subject may hold someone else's words, and, for one of yours, whether it [asks for something](mail-follow-ups.md#what-is-followed). Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids, its version and, until it left, [its text](mail-replies.md#kept). No command writes them, so Activity and undo leave them alone. They go with the account when you remove it. [Who you wrote to, and when](people.md#those-you-wrote-to), is taken from the same headers, and stays.
 
 ## Whose words
 
@@ -51,7 +51,7 @@ An email is someone else's words ([Other people's words](outside-words.md)), exc
 
 ## Labels
 
-"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. The last two [follow the thread](mail-follow-ups.md). Nothing follows from "Jess" yet.
+"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. The last two [follow the thread](mail-follow-ups.md): each read that finds the mailbox changed lists the emails that have them, and keeps those Jess never read, however old. Nothing follows from "Jess" yet.
 
 ## Drafts
 

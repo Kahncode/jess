@@ -253,7 +253,7 @@ register_check(Check(name="pages.changed", interval=timedelta(minutes=15), run=p
 ```
 
 - Register it at import, from a module `jess.commands` imports, such as the reminders package (`jess/commands/reminders/__init__.py`) or the calendars'. Its name is stored with each condition, in a check constraint of `conditions.kind` with the columns it reads: a new check is a migration too. Never rename one.
-- The state is a few KB at most (4,096 characters), compared in code; a check never calls a model. A check that raises is logged and waits for its next time; the deadline still holds.
+- The state is a few KB at most (4,096 characters), compared in code; a check never calls a model. A check that raises is logged and waits for its next time; the deadline still holds. `Checked(deadline=…)` moves the deadline (`conditions.move_deadline`).
 - A condition is written with `add_condition` in the change set of the command that sets it, and fires once (`conditions.fire`). What its firing does is its owner's: a reminder raises its card. Reminders are the only owner.
 - A reminder's wake is computed by the database from the rows it depends on ([as built](../as-built/backend.md#reminders-and-conditions)): a command never writes it. A new fact a reminder's moment depends on gets a trigger calling `jess_sync_reminder_wakes(item)`.
 
