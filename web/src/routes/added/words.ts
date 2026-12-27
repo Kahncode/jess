@@ -102,6 +102,7 @@ export function foundWords({ reading }: Thing, { format, items }: Around): strin
 /** What it is now: "Ski week · 10 min · Today 16:00", "Added to the boiler quotes". */
 export function becameWords(thing: Thing, around: Around): string {
   const { item, outcome, reading } = thing;
+  if (outcome === "remembered") return "Noted";
   if (!item) return "Nothing to do in it, so I added nothing";
   if (outcome === "matched") {
     if (reading.what === "note") return `Added to ${item.title}`;

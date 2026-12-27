@@ -26,6 +26,8 @@ export function thing(
     reading: { what: "task", title, said: title, ...reading } as Reading,
     item: isItem ? item(`item-${id}`, { title, estimate_min: reading.estimate_min ?? null }) : null,
     questions: [],
+    passage: null,
+    project_id: reading.project_id ?? null,
   };
 }
 

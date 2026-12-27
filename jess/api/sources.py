@@ -11,6 +11,7 @@ from jess.api.dependencies import Session
 from jess.api.guard import unlogged
 from jess.api.items import REFUSED
 from jess.api.written import Written
+from jess.commands.going_through.starting import go_through
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.sources.deleting import DeleteSource
 from jess.commands.sources.files import SourceFiles
@@ -78,6 +79,18 @@ async def download(session: Session, source_id: UUID) -> FileResponse:
 async def try_again(session: Session, source_id: UUID) -> Written[SourceView]:
     """Read it now. Refused with 409 `nothing_to_try` unless that failed."""
     return Written(change_set_id=None, value=await try_now(session, source_id))
+
+
+@router.post("/{source_id}/go-through", responses=REFUSED)
+@unlogged
+async def start_going_through(session: Session, source_id: UUID) -> Written[SourceText]:
+    """
+    Go through it now, or again: a document once it was, only if that failed; a thread for its new emails.
+
+    What is found comes on the card of its capture. Refused with 409 `not_ready` before its text is read.
+    """
+    await go_through(session, source_id)
+    return Written(change_set_id=None, value=await read_source(session, source_id))
 
 
 @router.delete("/{source_id}", responses=REFUSED)

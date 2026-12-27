@@ -1,5 +1,6 @@
 """One review for a capture (features §5): what was added, matched, asked and proposed, and Undo all."""
 
+from collections.abc import Collection, Mapping
 from datetime import datetime
 from uuid import UUID
 
@@ -14,15 +15,30 @@ from jess.commands.captures.reading import Reading
 from jess.commands.captures.views import CaptureState, CaptureView, Outcome, read_capture
 from jess.commands.changes import read_changes
 from jess.commands.decisions.views import DecisionState, DecisionView, card_view, database_now
-from jess.commands.items.common import OriginKind
+from jess.commands.items.common import OriginKind, Preset
 from jess.commands.items.lists import ItemSummary, listed, summaries
 from jess.commands.layer import Actor, CommandError
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.sources.views import SourcePassage, as_passage, thread_links
 from jess.db.capture_models import Capture
 from jess.db.models import ChangeSet, Decision, Item, PlannedBlock
+from jess.db.source_models import SourceRow, SourceSegment
 
 # The tables whose new rows something later may follow from
 _OF = ("items", "decisions")
+
+
+class PassageOf(BaseModel):
+    """Where a thing was said, for one a source gone through led to."""
+
+    source_id: UUID
+    segment_id: UUID
+    name: str
+    # Where in it: "Page 3"
+    label: str
+    excerpt: str
+    # To the passage of a file, or the thread in its mailbox
+    link: str
 
 
 class ThingView(BaseModel):
@@ -33,6 +49,10 @@ class ThingView(BaseModel):
     item: ItemSummary | None
     # What is still asked about it, each answered or left for later as any card
     questions: list[DecisionView]
+    # None too once its source was deleted
+    passage: PassageOf | None
+    # The project it goes with, to group them by: its item's, else as it was read
+    project_id: UUID | None
 
 
 class ReviewView(BaseModel):
@@ -62,6 +82,9 @@ async def read_review(session: AsyncSession, capture_id: UUID) -> ReviewView:
         card_view(row, await database_now(session))
         for row in (await session.execute(asked.order_by(Decision.id))).scalars()
     ]
+    readings = {each.id: Reading.model_validate(each.reading) for each in things}
+    passages = await _passages(session, readings.values())
+    projects = await _projects(session, readings.values())
     return ReviewView(
         capture=capture,
         change_set_id=await _change_set(session, capture),
@@ -69,13 +92,42 @@ async def read_review(session: AsyncSession, capture_id: UUID) -> ReviewView:
             ThingView(
                 id=each.id,
                 outcome=Outcome(each.outcome),
-                reading=Reading.model_validate(each.reading),
+                reading=(reading := readings[each.id]),
                 item=items.get(each.item_id) if each.item_id else None,
                 questions=[card for card in cards if f":{each.id}:" in card.matter_key],
+                passage=_passage(reading, passages),
+                project_id=reading.project_id or projects.get(each.item_id or reading.same_as),
             )
             for each in things
         ],
     )
+
+
+async def _passages(session: AsyncSession, readings: Collection[Reading]) -> dict[UUID, SourcePassage]:
+    ids = {each.source.segment_id for each in readings if each.source is not None}
+    query = select(SourceRow.name, SourceSegment).join(SourceRow, SourceRow.id == SourceSegment.source_id)
+    rows = (await session.execute(query.where(SourceSegment.id.in_(ids)))).all() if ids else []
+    links = await thread_links(session, {row.SourceSegment.source_id for row in rows})
+    return {
+        row.SourceSegment.id: as_passage(row.name, row.SourceSegment, links.get(row.SourceSegment.source_id))
+        for row in rows
+    }
+
+
+def _passage(reading: Reading, passages: Mapping[UUID, SourcePassage]) -> PassageOf | None:
+    if reading.source is None or (there := passages.get(reading.source.segment_id)) is None:
+        return None
+    where = {"name": there.name, "label": there.label, "link": there.link}
+    return PassageOf(source_id=there.source_id, segment_id=there.passage_id, excerpt=reading.said, **where)
+
+
+async def _projects(session: AsyncSession, readings: Collection[Reading]) -> dict[UUID | None, UUID | None]:
+    """Of each task news is about, the project it is in."""
+    ids = {each.same_as for each in readings if each.same_as is not None}
+    project = aliased(Item)
+    query = select(Item.id, project.id).join(project, project.id == Item.parent_id)
+    query = query.where(Item.id.in_(ids), project.preset == Preset.PROJECT)
+    return {row[0]: row[1] for row in await session.execute(query)} if ids else {}
 
 
 async def _change_set(session: AsyncSession, capture: CaptureView) -> UUID | None:

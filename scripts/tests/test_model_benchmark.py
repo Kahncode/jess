@@ -266,3 +266,31 @@ def test_an_email_is_asked_of_the_drafter(
     assert run(fake, "--models", LARGE, "--job", "drafting") == 0
 
     assert cells(capsys.readouterr().out, LARGE)[1] == "1 of 1"
+
+
+@pytest.mark.parametrize(
+    ("excerpt", "same_as", "passed"),
+    [("tiles come on Friday", "I1", "1 of 1"), ("tiles come on Friday", None, "0 of 1"), ("made up", "I1", "0 of 1")],
+)
+def test_a_source_is_gone_through_in_three_steps(  # noqa: PLR0913, PLR0917 - fixtures, and a case
+    run: Callable[..., int],
+    folder: Path,
+    capsys: pytest.CaptureFixture[str],
+    excerpt: str,
+    same_as: str | None,
+    passed: str,
+) -> None:
+    part = '{label: Page 1, text: "Hello. The tiles come on Friday."}'
+    expected = "{says: The tiles, kind: [your_task], same_as: I1}"
+    asked = f"{{name: tiles, language: en, today: 2027-01-04, parts: [{part}], tasks: {{I1: Tiles}}, expects: [{expected}]}}"
+    (folder / "sources.yaml").write_text(f"cases:\n  - {asked}\n", encoding="utf-8")
+    fake = FakeOpenRouter()
+    fake.answers = [
+        calls("final_result", topics=[{"summary": "The tiles", "first": 1, "last": 1, "excerpt": excerpt}]),
+        calls("final_result", topics=[{"number": 0, "kind": "your_task", "title": "Take in the tiles"}]),
+        calls("final_result", topics=[{"number": 0, "same_as": same_as}]),
+    ]
+
+    assert run(fake, "--models", LARGE, "--job", "sources") == 0
+
+    assert cells(capsys.readouterr().out, LARGE)[1] == passed

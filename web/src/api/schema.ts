@@ -3773,6 +3773,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/{source_id}/go-through": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Going Through
+         * @description Go through it now, or again: a document once it was, only if that failed; a thread for its new emails.
+         *
+         *     What is found comes on the card of its capture. Refused with 409 `not_ready` before its text is read.
+         */
+        post: operations["start_going_through_api_sources__source_id__go_through_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{source_id}/try": {
         parameters: {
             query?: never;
@@ -6797,6 +6819,25 @@ export interface components {
             undo: components["schemas"]["UndoView"] | null;
         };
         /**
+         * GoingThroughView
+         * @description The going through of a source, by its topics.
+         */
+        GoingThroughView: {
+            /** Capture Id */
+            capture_id: string | null;
+            /** Failure */
+            failure: string | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "failed" | "done";
+            /** Why */
+            why: string | null;
+        };
+        /**
          * GooglePlace
          * @description A suggestion of `GET /api/places/found`, with the `lookup` it came from, which this ends.
          */
@@ -8759,6 +8800,30 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * PassageOf
+         * @description Where a thing was said, for one a source gone through led to.
+         */
+        PassageOf: {
+            /** Excerpt */
+            excerpt: string;
+            /** Label */
+            label: string;
+            /** Link */
+            link: string;
+            /** Name */
+            name: string;
+            /**
+             * Segment Id
+             * Format: uuid
+             */
+            segment_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+        };
         /** PassageView */
         PassageView: {
             /** End */
@@ -9276,6 +9341,11 @@ export interface components {
             /** Estimate Min */
             estimate_min?: number | null;
             /**
+             * Fact
+             * @default false
+             */
+            fact: boolean;
+            /**
              * For This Week
              * @default false
              */
@@ -9323,6 +9393,7 @@ export interface components {
              * @default false
              */
             several_sessions: boolean;
+            source?: components["schemas"]["Said"] | null;
             /** Title */
             title: string;
             wait?: components["schemas"]["ReadingWait"] | null;
@@ -9855,6 +9926,19 @@ export interface components {
              */
             trigger: "wake" | "test_fire";
         };
+        /**
+         * Said
+         * @description Where it was said, for what a source gone through led to (features §5b).
+         */
+        Said: {
+            /** By */
+            by: string;
+            /**
+             * Segment Id
+             * Format: uuid
+             */
+            segment_id: string;
+        };
         /** SaidFact */
         SaidFact: {
             /** Path */
@@ -10305,7 +10389,7 @@ export interface components {
          * SourceKind
          * @enum {string}
          */
-        SourceKind: "document" | "photo" | "recording";
+        SourceKind: "document" | "photo" | "recording" | "thread";
         /**
          * SourceState
          * @enum {string}
@@ -10323,6 +10407,7 @@ export interface components {
             created_at: string;
             /** Failure */
             failure: string | null;
+            going_through: components["schemas"]["GoingThroughView"] | null;
             /**
              * Id
              * Format: uuid
@@ -10653,6 +10738,9 @@ export interface components {
             id: string;
             item: components["schemas"]["ItemSummary"] | null;
             outcome: components["schemas"]["jess__commands__captures__views__Outcome"];
+            passage: components["schemas"]["PassageOf"] | null;
+            /** Project Id */
+            project_id: string | null;
             /** Questions */
             questions: components["schemas"]["DecisionView"][];
             reading: components["schemas"]["Reading"];
@@ -11489,6 +11577,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["SoulView"];
         };
+        /** Written[SourceText] */
+        Written_SourceText_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["SourceText"];
+        };
         /** Written[SourceView] */
         Written_SourceView_: {
             /** Change Set Id */
@@ -11682,7 +11778,7 @@ export interface components {
          * @description What became of one thing found in a capture. Stored: never rename one.
          * @enum {string}
          */
-        jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted";
+        jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted" | "remembered";
         /**
          * Level
          * @enum {string}
@@ -20753,6 +20849,51 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_going_through_api_sources__source_id__go_through_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SourceText_"];
                 };
             };
             /** @description No such item */

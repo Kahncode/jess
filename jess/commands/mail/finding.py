@@ -39,6 +39,8 @@ class Found:
     headers: tuple[Headers, ...]
     # Where the next read starts, None when there is more to read from the same place
     position: str | None
+    # The threads given the label "Jess", once all of it is read
+    labelled: frozenset[str] = frozenset()
     # What stopped it. What was read before is good
     error: ProviderError | None = None
 
@@ -60,10 +62,10 @@ async def find_new(session: AsyncSession, mail: MailProvider, connection_id: UUI
         headers += [each for each in read if isinstance(each, Headers)]
         for each in read:
             if isinstance(each, ProviderError):
-                return Found(tuple(headers), None, each)
+                return Found(tuple(headers), None, error=each)
             if isinstance(each, BaseException):
                 raise each
-    return Found(tuple(headers), listed.position)
+    return Found(tuple(headers), listed.position, listed.labelled)
 
 
 async def _list(mail: MailProvider, position: str | None, since: datetime) -> NewMail:

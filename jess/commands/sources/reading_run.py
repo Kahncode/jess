@@ -25,6 +25,7 @@ from jess.commands.captures.files import MAX_PICTURE_BYTES, reader_of
 from jess.commands.captures.sound import UnreadableRecordingError, pieces
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
+from jess.commands.going_through.starting import go_through
 from jess.commands.injection.checked import Verdict
 from jess.commands.layer import CommandError
 from jess.commands.models.roles import Role, model_for
@@ -259,3 +260,5 @@ async def _check(held: HeldRun, taken: _Taken) -> None:
             raise RunStoppedError
         ready = update(SourceRow).where(SourceRow.id == taken.id).values(state=SourceState.READY, tries=0, **_FORGOTTEN)
         await session.execute(ready)
+        # A document is gone through once, by itself
+        await go_through(session, taken.id)

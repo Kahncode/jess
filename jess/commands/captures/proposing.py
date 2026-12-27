@@ -10,6 +10,7 @@ from jess.commands.captures.outside import answered
 from jess.commands.captures.placing import Placed, Placing
 from jess.commands.captures.reading import Changes, Reading, What
 from jess.commands.captures.sorting import lock_sorting
+from jess.commands.captures.sourced import ready_for_facts
 from jess.commands.captures.views import Outcome, get_capture
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import ItemClosedError, Preset, get_item
@@ -44,6 +45,13 @@ class CantBecomeError(CommandError):
         super().__init__("Open the task to change it into this")
 
 
+class RememberedError(CommandError):
+    code = "remembered"
+
+    def __init__(self) -> None:
+        super().__init__("Change this fact on its page")
+
+
 async def _proposed(session: AsyncSession, capture_id: UUID, ids: tuple[UUID, ...] | None) -> list[CaptureThing]:
     """Those named, each still proposed, or all that are."""
     found = await things_of(session, capture_id, Outcome.PROPOSED)
@@ -60,6 +68,10 @@ class AcceptThings(Command[None]):
     command = "captures.accept"
     capture_id: UUID
     thing_ids: tuple[UUID, ...] | None = None
+
+    async def prepare(self, session: AsyncSession) -> None:
+        things = await things_of(session, self.capture_id, Outcome.PROPOSED)
+        await ready_for_facts(session, [Reading.model_validate(each.reading) for each in things])
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         await lock_sorting(session)
@@ -121,6 +133,10 @@ class ChangeThing(Command[None]):
     thing_id: UUID
     changes: Changes
 
+    async def prepare(self, session: AsyncSession) -> None:
+        thing = await get_thing(session, self.thing_id)
+        await ready_for_facts(session, [Reading.model_validate(thing.reading)])
+
     async def apply(self, session: AsyncSession) -> Done[None]:
         await lock_sorting(session)
         thing = await get_thing(session, self.thing_id)
@@ -146,6 +162,8 @@ class ChangeThing(Command[None]):
             case Outcome.ADDED | Outcome.MATCHED:
                 assert thing.item_id is not None  # noqa: S101 - a constraint
                 await self._change_item(session, thing.item_id)
+            case Outcome.REMEMBERED:
+                raise RememberedError
             case Outcome.PROPOSED:
                 pass
         await save_thing(session, thing.id, reading, placed)

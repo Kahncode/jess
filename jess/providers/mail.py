@@ -50,6 +50,8 @@ class NewMail:
     found: tuple[EmailRef, ...]
     # Where the next read starts from
     position: str
+    # The threads given the label "Jess" since, by their ids
+    labelled: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)

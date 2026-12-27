@@ -11,7 +11,15 @@ from sqlalchemy import Text, cast, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import REGCONFIG, TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.sources.views import SourceFile, SourcePassage, SourceState, as_file, as_passage
+from jess.commands.sources.views import (
+    SourceFile,
+    SourceKind,
+    SourcePassage,
+    SourceState,
+    as_file,
+    as_passage,
+    thread_links,
+)
 from jess.db.source_models import LANGUAGES, SourceRow, SourceSegment
 
 _SIMPLE = cast(literal("simple"), REGCONFIG)
@@ -41,8 +49,15 @@ async def search_sources(session: AsyncSession, words: str, limit: int) -> Found
     )
     # "rates-2026_final.pdf" is one word to PostgreSQL
     name = func.to_tsvector(_SIMPLE, func.regexp_replace(SourceRow.name, "[^[:alnum:]]+", " ", "g"))
-    files = select(SourceRow).where(name.op("@@")(some)).order_by(SourceRow.id.desc()).limit(limit)
+    files = (
+        select(SourceRow)
+        .where(name.op("@@")(some), SourceRow.kind != SourceKind.THREAD)
+        .order_by(SourceRow.id.desc())
+        .limit(limit)
+    )
+    rows = (await session.execute(passages)).all()
+    links = await thread_links(session, {each.SourceSegment.source_id for each in rows})
     return Found(
-        [as_passage(each.name, each.SourceSegment) for each in await session.execute(passages)],
+        [as_passage(each.name, each.SourceSegment, links.get(each.SourceSegment.source_id)) for each in rows],
         [as_file(each) for each in (await session.execute(files)).scalars()],
     )

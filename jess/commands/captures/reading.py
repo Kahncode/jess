@@ -84,6 +84,14 @@ class Unclear(_Kept):
     answered: bool = False
 
 
+class Said(_Kept):
+    """Where it was said, for what a source gone through led to (features §5b)."""
+
+    segment_id: UUID
+    # Who said it, and where: "Ada, in the emails The move". Whose claim a fact is
+    by: Annotated[str, StringConstraints(max_length=300)]
+
+
 class Reading(_Kept):
     # The words it comes from
     said: str
@@ -113,6 +121,10 @@ class Reading(_Kept):
     area: LabelName | None = None
     # Clearly several sessions of work: it is split once it is added
     several_sessions: bool = False
+    # None: from a capture of its own words
+    source: Said | None = None
+    # Something to know that belongs in the brain, as a claim; it is a `note` that makes no item
+    fact: bool = False
     # The fields you gave since, by an answer or a change: they win over what is there
     yours: tuple[str, ...] = ()
 
@@ -120,6 +132,22 @@ class Reading(_Kept):
     def is_apart(self) -> bool:
         """You said that it is another one than any there is."""
         return "same_as" in self.yours and self.same_as is None
+
+    @property
+    def is_fact(self) -> bool:
+        """You may have said since that it is a task."""
+        return self.fact and self.what is What.NOTE
+
+    @property
+    def kind(self) -> str:
+        """What is counted of your answers (D134). `offer`: work for Jess, which is always asked."""
+        if self.is_fact:
+            return "fact"
+        if self.source is None or self.what is What.NOTHING:
+            return self.what
+        if self.owner is not Owner.YOU:
+            return "offer"
+        return self.what if self.same_as is None else "update"
 
     @property
     def is_clear(self) -> bool:

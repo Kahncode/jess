@@ -9,8 +9,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jess.db.base import Base, created_at_column, user_id_column
 
 ANSWER_CHECKS = {
-    "source": "source IN ('pasted', 'picture', 'shared', 'mail')",
-    "kind": "kind IN ('task', 'project', 'waiting', 'someday', 'note')",
+    "source": "source IN ('pasted', 'picture', 'shared', 'mail', 'file')",
+    "kind": "kind IN ('task', 'project', 'waiting', 'someday', 'note', 'fact', 'update')",
     "answer": "answer IN ('accepted', 'changed', 'refused')",
 }
 AREA_CHECKS = {"name": "name = btrim(name) AND length(name) BETWEEN 1 AND 40"}

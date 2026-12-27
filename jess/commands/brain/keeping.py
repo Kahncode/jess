@@ -113,7 +113,7 @@ async def _path_of(session: AsyncSession, new: NewFact, pages: Collection[str]) 
         return CORE_FACTS
     if new.kind is PageKind.PERSON and new.person_id is not None:
         return await page_of_person(session, new.person_id)
-    path = _page_of(new.kind, new.name, pages)
+    path = page_named(new.kind, new.name, pages)
     if new.kind is PageKind.PERSON and new.name not in pages:
         people = await without_page(session, new.name)
         if people and path is not None and kind_of(path) is PageKind.PERSON:
@@ -133,7 +133,7 @@ def names_core_facts(name: str) -> bool:
     return resolve(name, "", (CORE_FACTS,)) is not None
 
 
-def _page_of(kind: PageKind, name: str, pages: Collection[str]) -> str | None:
+def page_named(kind: PageKind, name: str, pages: Collection[str]) -> str | None:
     """
     The page there is, in its kind's folder or one you made. None: a new one, whose name is checked.
 

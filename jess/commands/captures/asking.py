@@ -36,7 +36,7 @@ from jess.db.capture_models import Capture, CaptureThing
 from jess.db.models import Decision, Item
 
 QUESTION, PROPOSALS = "captures.question", "captures.proposals"
-_WHERE: dict[str, str] = {Source.MAIL: "this email"}
+_WHERE: dict[str, str] = {Source.MAIL: "this email", Source.FILE: "this file"}
 _THING, _CAPTURE = "capture_thing:", "capture:"
 # A question is wanted within two days, and before the day its task is due
 _WITHIN = timedelta(days=2)

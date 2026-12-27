@@ -108,6 +108,31 @@ async def read_several[T: BaseModel](  # noqa: PLR0913 - what a model is asked
     return await structured(model, instructions, said, output, lambda answer: problem(answer, clear)), verdicts
 
 
+async def read_numbered[T: BaseModel](  # noqa: PLR0913 - what a model is asked
+    held: HeldRun,
+    model: Model,
+    instructions: str,
+    found_in: FoundIn,
+    output: type[T],
+    *,
+    texts: Sequence[tuple[str, str]],
+    beside: str,
+    problem: Callable[[T], str | None],
+) -> T:
+    """
+    One text in passages. Each comes as it is checked, the same as a tool quotes it, and as it is shown.
+
+    Shown, it is the same words, with the numbers that code puts before its sentences. Raises as `read_outside` does.
+    """
+    await _check_reader(held)
+    gate = Gate(held)
+    verdict = (await gate.verdicts({found_in: [checked for checked, _ in texts]}))[found_in]
+    if verdict is not Verdict.CLEAR:
+        raise HeldBackError if verdict is Verdict.HELD else UncheckedError
+    said = [beside, *(gate.say(shown, verdict) for _, shown in texts)]
+    return await structured(model, instructions, said, output, problem)
+
+
 async def _check_reader(held: HeldRun) -> None:
     async with held.record.transaction() as session:
         tainted = (await session.execute(select(Run.tainted).where(Run.id == held.id))).scalar_one()

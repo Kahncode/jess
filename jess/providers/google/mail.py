@@ -48,7 +48,8 @@ _HEADERS = {"format": "metadata", "fields": "id,threadId,labelIds,internalDate,p
 _WHOLE = {"format": "full", "fields": "id,threadId,labelIds,internalDate,payload"}
 _LABELS_ALONE = {"format": "minimal", "fields": "id,threadId,labelIds"}
 _CHANGE = "message(id,threadId,labelIds)"
-_CHANGES = f"nextPageToken,historyId,history(messagesAdded({_CHANGE}),labelsRemoved({_CHANGE},labelIds))"
+_CHANGES = f"nextPageToken,historyId,history(messagesAdded({_CHANGE}),labelsRemoved({_CHANGE},labelIds),"
+_CHANGES += f"labelsAdded({_CHANGE},labelIds))"
 
 
 class _Profile(BaseModel):
@@ -59,13 +60,14 @@ class _Added(BaseModel):
     message: Message
 
 
-class _Unlabelled(_Added):
+class _Labelled(_Added):
     label_ids: frozenset[str] = Field(default=frozenset(), alias="labelIds")
 
 
 class _Change(BaseModel):
     added: list[_Added] = Field(default=[], alias="messagesAdded")
-    unlabelled: list[_Unlabelled] = Field(default=[], alias="labelsRemoved")
+    unlabelled: list[_Labelled] = Field(default=[], alias="labelsRemoved")
+    labelled: list[_Labelled] = Field(default=[], alias="labelsAdded")
 
 
 class _Page(BaseModel):
@@ -116,15 +118,20 @@ class GoogleMail(Drafts, MailProvider):
     async def read_new(self, position: str) -> NewMail:
         asked = {"startHistoryId": position, "maxResults": _PAGE, "fields": _CHANGES}
         found: dict[str, EmailRef] = {}
+        for_jess = set[str]()
         async for page in self._pages("history", asked, _History):
             position = page.history_id
             for change in page.history:
+                for_jess |= {each.message.thread_id for each in change.labelled if self._is_for_jess(each)}
                 # One you took out of Spam or the trash is new to Jess
                 back = [each for each in change.unlabelled if each.label_ids & _NEVER_READ]
                 for message in (each.message for each in [*change.added, *back]):
                     if not message.label_ids & (_NEVER_READ | _NO_EMAIL):
                         found.setdefault(message.id, EmailRef(message.id, message.thread_id))
-        return NewMail(tuple(found.values()), position)
+        return NewMail(tuple(found.values()), position, frozenset(for_jess))
+
+    def _is_for_jess(self, change: _Labelled) -> bool:
+        return self._labels.get(MailLabel.TASK) in change.label_ids and not change.message.label_ids & _NEVER_READ
 
     @override
     async def list_since(self, at: datetime) -> tuple[EmailRef, ...]:
