@@ -129,6 +129,37 @@ async def test_what_is_unclear_is_asked_then_the_card_comes(desk: SortingMail) -
     assert await desk.cards("mail.meeting") == []
 
 
+async def test_an_unclear_time_is_asked_on_the_clocks_its_day_is_on(desk: SortingMail) -> None:
+    day = _day(desk)
+    await _settled(desk, agreed(day, None, zone="Asia/Tokyo"))
+
+    (when,) = await desk.cards("mail.meeting")
+    assert f"{day:%d/%m}" in when["payload"]["title"]
+    assert "Asia/Tokyo" in when["payload"]["field"]["label"]
+    await desk.answer(when, value="07:00")
+    await desk.work()
+
+    # The evening before, in Brussels
+    here = datetime.combine(day, time(7), ZoneInfo("Asia/Tokyo")).astimezone(ZoneInfo("Europe/Brussels"))
+    assert here.date() < day
+    assert f"{here:%d/%m, %H:%M} to " in (await _facts(desk))["When"]
+
+
+@pytest.mark.parametrize(("at", "kind"), [("15:00", "effects.approve"), (None, "mail.meeting")])
+async def test_a_meeting_called_off_closes_what_was_asked(desk: SortingMail, at: str | None, kind: str) -> None:
+    await _settled(desk, agreed(_day(desk), at))
+    assert len(await desk.cards(kind)) == 1
+
+    desk.now += timedelta(hours=2)
+    await desk.receive("Re: Budget", "I can't any more. Another day?", thread="budget")
+    await desk.wake(read({"needs_user": True, "calls_for": ["reply"], "proposes_time": True}))
+    sent = {"labels": ("SENT",), "headers": {"To": ADA}, "at": desk.now - timedelta(minutes=30)}
+    await desk.receive("Re: Budget", "OK, call it off.", sender=f"Me <{ME}>", thread="budget", **sent)
+    await desk.wake(calls("final_result", settled=False))
+
+    assert await desk.jess.cards() == []
+
+
 async def test_your_own_answer_to_a_time_proposed_settles_it_too(desk: SortingMail) -> None:
     earlier = desk.now - timedelta(hours=5)
     await desk.receive("Budget", "Tuesday at three?", thread="budget", at=earlier)

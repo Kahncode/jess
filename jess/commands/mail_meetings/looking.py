@@ -26,7 +26,7 @@ from jess.commands.mail_meetings.asking import fill_in, question
 from jess.commands.mail_meetings.closing import CloseMeetingCard
 from jess.commands.mail_meetings.matching import event_for, event_on
 from jess.commands.mail_meetings.reading import DETAILS, AgreedMeeting, letters_of, problem, told
-from jess.commands.mail_meetings.settling import When, moment_of, others_in, usual_minutes
+from jess.commands.mail_meetings.settling import When, clocks_of, moment_of, others_in, usual_minutes
 from jess.commands.mail_meetings.waiting import is_calendar_known, last_seen, to_look_at
 from jess.commands.own_events.finding import Found, find_main_calendar
 from jess.commands.own_events.inviting import MOST_INVITED, CreateEventWithGuests
@@ -60,23 +60,23 @@ async def _read(held: HeldRun, mail: MailProvider, model: Model, meeting: MailMe
 
     thread = await mail.read_thread(meeting.thread_id)
     if thread is None or not thread.emails:
-        await _keep(held, meeting.id, state="left")
+        await _drop(held, meeting.id, "left", "The emails are gone")
         return False
     last = thread.emails[-1]
     async with held.record.transaction() as session:
         people = others_in(last.headers, await own_addresses(session, [each.headers for each in thread.emails]))
         seen_at = await last_seen(session, meeting, last.headers.at)
     if not 0 < len(people) <= MOST_INVITED:
-        await _keep(held, meeting.id, state="left", seen_at=seen_at)
+        await _drop(held, meeting.id, "left", "The emails are with nobody to invite now", seen_at)
         return False
     try:
         said = await _ask_model(held, model, meeting, thread, last)
     except HeldBackError, InvalidOutputError, RequestRefusedError:
-        await _keep(held, meeting.id, state="unread", seen_at=seen_at)
+        await _drop(held, meeting.id, "unread", "The emails can't be read any more", seen_at)
         return False
     if not said.settled:
         # Your next answer may settle it
-        await _keep(held, meeting.id, state="proposed", seen_at=seen_at)
+        await _drop(held, meeting.id, "proposed", "The emails settle no meeting now", seen_at)
         return False
     await _keep_said(held, meeting.id, said, people, seen_at)
     return True
@@ -125,6 +125,14 @@ async def _keep(held: HeldRun, meeting_id: UUID, **values: object) -> None:
         await session.execute(update(MailMeeting).where(MailMeeting.id == meeting_id).values(**values))
 
 
+async def _drop(held: HeldRun, meeting_id: UUID, state: str, why: str, seen_at: datetime | None = None) -> None:
+    """The emails, read again, settle nothing to ask about: what was asked from them before is closed."""
+    async with held.work(_COMMANDS).transaction() as session:
+        meeting = await session.get_one(MailMeeting, meeting_id, populate_existing=True)
+        meeting.seen_at = seen_at or meeting.seen_at
+        await _end(session, meeting, state, why)
+
+
 async def _settle(held: HeldRun, meeting_id: UUID) -> None:
     async with held.work(_COMMANDS).transaction() as session:
         meeting = await session.get_one(MailMeeting, meeting_id, populate_existing=True)
@@ -156,7 +164,7 @@ async def _when(session: AsyncSession, meeting: MailMeeting, yours: ZoneInfo, no
     """None while its day or its time isn't clear."""
     if meeting.day is None or meeting.at_time is None:
         return None
-    starts_at = moment_of(meeting.day, meeting.at_time, ZoneInfo(meeting.zone) if meeting.zone else yours)
+    starts_at = moment_of(meeting.day, meeting.at_time, clocks_of(meeting, yours))
     if starts_at is None:
         meeting.at_time, meeting.unclear = None, ["time", *meeting.unclear]
         return None
@@ -168,13 +176,16 @@ async def _is_there(session: AsyncSession, meeting: MailMeeting, when: When | No
     if when is not None:
         found = await event_for(session, meeting.people, starts_at=when.starts_at, ends_at=when.ends_at)
         return found is not None
-    return meeting.day is not None and await event_on(session, meeting.people, meeting.day, zone) is not None
+    return (
+        meeting.day is not None
+        and await event_on(session, meeting.people, meeting.day, clocks_of(meeting, zone)) is not None
+    )
 
 
 def _is_over(meeting: MailMeeting, when: When | None, zone: ZoneInfo, now: datetime) -> bool:
     if when is not None:
         return when.starts_at <= now
-    return meeting.day is not None and meeting.day < now.astimezone(zone).date()
+    return meeting.day is not None and meeting.day < now.astimezone(clocks_of(meeting, zone)).date()
 
 
 async def _question(session: AsyncSession, meeting: MailMeeting, now: datetime) -> None:

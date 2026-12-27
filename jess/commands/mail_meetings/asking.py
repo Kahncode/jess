@@ -18,7 +18,7 @@ from jess.commands.decisions.templates import FillInAnswer, FillInField, FillInP
 from jess.commands.decisions.views import Answered, DecisionView, InvalidAnswerError, get_decision
 from jess.commands.layer import Command, Executed
 from jess.commands.mail_meetings.reading import Detail
-from jess.commands.own_events.saying import named, plain
+from jess.commands.own_events.saying import day_name, named, plain
 from jess.commands.secrets.client import SecretsClient
 from jess.db.mail_meeting_models import MailMeeting
 from jess.db.models import Decision
@@ -26,12 +26,6 @@ from jess.jobs import defer, job
 
 KIND = "mail.meeting"
 _LINE = "The emails agree to meet, but aren't clear on this. Once I know, I prepare the event and its invitation."
-_ASKS: dict[Detail, tuple[str, FillInField]] = {
-    "day": ("What day is {}?", FillInField(label="Day", kind="date")),
-    "time": ("What time is {}?", FillInField(label="Time, on your clock", kind="text")),
-    "length": ("How long is {}?", FillInField(label="Length", kind="number", unit="minutes")),
-    "place": ("Where is {}?", FillInField(label="Place", kind="text")),
-}
 # As people write it: with a colon, a dot or an h, or in halves of the day
 _TIME = re.compile(r"(\d{1,2})(?:[:.h](\d{2})?)?\s*(am|pm)?", re.IGNORECASE)
 _LONGEST_MINUTES = 1440
@@ -53,14 +47,31 @@ def read_time(said: str) -> time | None:
         return None
 
 
+def _asks(meeting: MailMeeting, detail: Detail) -> tuple[str, FillInField]:
+    """A day and a time are asked on the clocks the emails name, and say so: the other of the two is on them already."""
+    title = named(meeting.title)
+    match detail:
+        case "day":
+            label = f"Day, in the time zone {meeting.zone}" if meeting.zone else "Day"
+            return f"What day is {title}?", FillInField(label=label, kind="date")
+        case "time":
+            on = f" on {day_name(meeting.day)}" if meeting.day else ""
+            label = f"Time, in the time zone {meeting.zone}" if meeting.zone else "Time, on your clock"
+            return f"What time is {title}{on}?", FillInField(label=label, kind="text")
+        case "length":
+            return f"How long is {title}?", FillInField(label="Length", kind="number", unit="minutes")
+        case "place":
+            return f"Where is {title}?", FillInField(label="Place", kind="text")
+
+
 def question(meeting: MailMeeting, detail: Detail, now: datetime) -> RaiseDecision:
-    title, field = _ASKS[detail]
+    title, field = _asks(meeting, detail)
     return RaiseDecision(
         kind=KIND,
         matter_key=f"{KIND}:{meeting.id}",
         # Asked again once an email leaves it unclear anew
         material=f"{detail}:{meeting.seen_at.isoformat()}",
-        payload=FillInPayload(title=title.format(named(meeting.title)), line=_LINE, field=field),
+        payload=FillInPayload(title=title, line=_LINE, field=field),
         expires_at=now + _OPEN_FOR,
         about={"meeting_id": str(meeting.id), "detail": detail},
     )
@@ -84,8 +95,7 @@ def read_answer(detail: Detail, value: str) -> dict[str, Any]:
             if (at := read_time(value)) is None:
                 words = "Give a time, such as 16:00"
                 raise InvalidAnswerError(words)
-            # On your clock, whatever zone the emails name
-            return {"at_time": at, "zone": None}
+            return {"at_time": at}
         case "length":
             minutes = int(float(value))
             if not 5 <= minutes <= _LONGEST_MINUTES:  # noqa: PLR2004 - as short as a meeting gets

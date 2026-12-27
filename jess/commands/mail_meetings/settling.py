@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.people.from_mail import is_nobody
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
+from jess.db.mail_meeting_models import MailMeeting
 from jess.providers.calendars import Role
 from jess.providers.events import Reply
 from jess.providers.mail import Headers, Person
@@ -35,6 +36,11 @@ def moment_of(day: date, at: time, zone: ZoneInfo) -> datetime | None:
     if local.utcoffset() != local.replace(fold=1).utcoffset():
         return None
     return local.astimezone(UTC)
+
+
+def clocks_of(meeting: MailMeeting, yours: ZoneInfo) -> ZoneInfo:
+    """Those its day and its time are on: of the zone the emails name, else yours."""
+    return ZoneInfo(meeting.zone) if meeting.zone else yours
 
 
 async def usual_minutes(session: AsyncSession, people: Collection[str], now: datetime) -> int:

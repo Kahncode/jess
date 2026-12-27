@@ -79,13 +79,16 @@ def write_of(method: str, url: httpx2.URL, headers: Mapping[str, str], body: byt
 
 
 def _event_write(calendar_id: str, event_id: str | None, etag: str | None, given: Change, *, emails: bool) -> Write:
+    if "attendees" in given.model_fields_set and given.attendees is None:
+        raise RefusedAddressError  # it would clear the list, and be read as leaving it alone
     try:
         change = given.says()
     except ValidationError:
         raise RefusedAddressError from None  # no such day
     marks: dict[str, Any] = {"about_item": given.about_item, "takes_item_off": given.takes_item_off}
-    marks["attendees"] = given.attendees if "attendees" in given.model_fields_set else None
-    return Write(calendar_id, event_id, etag, _written(given), change, emails=emails, **marks)
+    return Write(
+        calendar_id, event_id, etag, _written(given), change, emails=emails, attendees=given.attendees, **marks
+    )
 
 
 def _checked[T: Data](form: type[T], body: bytes) -> T:

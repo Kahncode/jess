@@ -1,7 +1,7 @@
 """An event on a card: its title in quotes, its times where you are, and all the words a run wrote. Always plain text."""
 
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 from jess.commands.decisions.templates import Fact
@@ -25,12 +25,17 @@ def named(title: str) -> str:
     return f'"{title if len(title) <= _TITLE else title[: _TITLE - 1].rstrip() + "…"}"'
 
 
+def day_name(day: date) -> str:
+    """As "Thu 24/12"."""
+    return f"{_DAYS[day.weekday()]} {day:%d/%m}"
+
+
 def moment(time: EventTime, zone: ZoneInfo) -> str:
     """As "Thu 24/12, 16:00", or "Thu 24/12" for a whole day."""
     if time.at is not None:
         local = time.at.astimezone(zone)
         return f"{_DAYS[local.weekday()]} {local:%d/%m, %H:%M}"
-    return "" if time.on is None else f"{_DAYS[time.on.weekday()]} {time.on:%d/%m}"
+    return "" if time.on is None else day_name(time.on)
 
 
 def span(starts: EventTime, ends: EventTime, zone: ZoneInfo) -> str:

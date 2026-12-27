@@ -81,6 +81,14 @@ async def test_a_guest_list_that_differs_from_your_yes_never_leaves(desk: Desk, 
     assert desk.sent == 0
 
 
+async def test_a_move_never_clears_the_guest_list(desk: Desk) -> None:
+    claim = await desk.yes(_adding(desk, action=WITH_GUESTS, event=MOVED, recipients=(SAM,)))
+    with pytest.raises(RefusedAddressError):
+        await desk.send("PATCH", "review", claim, TIMES | {"attendees": None}, said=EVERYBODY)
+
+    assert desk.sent == 0
+
+
 async def test_a_grant_for_one_guest_isnt_one_for_another(desk: Desk) -> None:
     given = await desk.yes(_adding(desk), event=EventChange(adds_guests=("mallory@example.org",)))
     with pytest.raises(EffectNotAllowedError):

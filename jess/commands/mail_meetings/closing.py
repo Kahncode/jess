@@ -11,6 +11,7 @@ from jess.commands.decisions.effects import close
 from jess.commands.decisions.views import DecisionState
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.mail_meetings.matching import event_for, event_on
+from jess.commands.mail_meetings.settling import clocks_of
 from jess.db.mail_meeting_models import MailMeeting
 from jess.db.models import Decision
 
@@ -49,7 +50,7 @@ async def close_arrived(session: AsyncSession) -> None:
         if meeting.starts_at is not None and meeting.ends_at is not None:
             found = await event_for(session, meeting.people, starts_at=meeting.starts_at, ends_at=meeting.ends_at)
         elif meeting.day is not None:
-            found = await event_on(session, meeting.people, meeting.day, zone)
+            found = await event_on(session, meeting.people, meeting.day, clocks_of(meeting, zone))
         if found is not None and meeting.decision_id is not None:
             said = CloseMeetingCard(decision_id=meeting.decision_id, why="The meeting is in your calendar already")
             await execute(session, said, actor=Actor.JESS)

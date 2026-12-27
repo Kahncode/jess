@@ -43,9 +43,9 @@ They are proposed on one card for each thread (`proposing.py`, the command `mail
 - **Which threads:** one whose new email settles a time, or where you wrote back after an email that proposed one. Each has one row in `mail_meetings`, 20 are looked at in a run.
 - **Read once more, whole,** by one typed call with no tools (`agreed-meeting.md`): the day, the time, the place, the length and the time zone the emails name, and what they leave unclear. The guests are those of the last email, but you and machines.
 - **When it is** is worked out by code, in the zone named or yours. The length is the emails', else the usual one of your past meetings with all of them, from two on, else an hour.
-- **What is unclear is asked,** one thing on each card (`mail.meeting`), never guessed. So is a time the clocks skip or show twice that day. Your answer stays on the card, and a run starts at once to read it.
+- **What is unclear is asked,** one thing on each card (`mail.meeting`), never guessed. So is a time the clocks skip or show twice that day. A day and a time are asked in the zone the emails name, which the card says, else on your clock. Your answer stays on the card, and a run starts at once to read it.
 - **No card before the calendars say so:** each account's main calendar must have been read since the thread's last email. An event with one of them at that time, or one of yours without guests that starts then, is the meeting.
-- **An invitation that comes meanwhile** closes the card or the question after the next sync (`mail.close_meeting`), as does a thread that settles something else.
+- **An invitation that comes meanwhile** closes the card or the question after the next sync (`mail.close_meeting`), as does a thread that settles something else, calls the meeting off or can't be read any more.
 - **Not done:** a meeting moved by email gets a card for the new time, and the event at the old one stays.
 - **Tests:** `tests/test_mail_meetings.py`.
 
