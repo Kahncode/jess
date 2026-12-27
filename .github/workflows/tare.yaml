@@ -1,0 +1,33 @@
+name: tare
+
+# Jess's code over time, on GitHub Pages: https://kahncode.github.io/jess/. Each day, and by hand (Actions > tare > Run
+# workflow), the action of https://github.com/Kahncode/tare measures the days not stored yet, commits them to the orphan
+# branch `tare-data` (never `main`), builds the dashboard and deploys it. It only measures: it isn't part of `ci-ok`.
+#
+# It needs GitHub Pages on: Settings > Pages > Source: GitHub Actions. The action checks the repository out itself.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write # the data branch
+  pages: write
+  id-token: write # GitHub Pages' deploy
+
+concurrency:
+  group: tare
+  cancel-in-progress: false
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.tare.outputs.page-url }}
+    steps:
+      # Follows tare's main on purpose: it is the owner's own, and each run uses the latest
+      - id: tare
+        uses: Kahncode/tare@main
