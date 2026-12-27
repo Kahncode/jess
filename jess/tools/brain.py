@@ -31,6 +31,7 @@ from jess.commands.brain.recorded import brain_files
 from jess.commands.brain.search import QUERY_MAX_LENGTH, SearchWay, search_brain
 from jess.commands.decisions.raising import RaiseApproval
 from jess.commands.layer import Actor, execute
+from jess.commands.people.persons import StartPage
 from jess.commands.proposals.brain import propose_fact
 from jess.outside.sources import Whose, declare
 from jess.settings import get_settings
@@ -146,13 +147,14 @@ async def read(call: Call, wanted: PageWanted) -> Result:
 @tool(
     "brain_remember",
     "Keep one lasting fact, in a short sentence, on the page of the person, company, project or subject it is about."
-    " The page is made when there is none: search first for the name it has. When the user said it, copy their words in"
+    " The page is made when there is none: search first for the name it has. When several people have the name, give the"
+    " person's id. When the user said it, copy their words in"
     " `said`; otherwise say what it comes from in `source`. The core facts are only about the user, and for what most"
     " conversations need: when they are full, shorten them with brain_correct and brain_forget, then try again.",
     NewFact,
     given_to=NOT_SUB_RUNS,
     answers=(FactKept, Asked),
-    commands=(CreatePage, RememberFact, RaiseApproval),
+    commands=(CreatePage, StartPage, RememberFact, RaiseApproval),
 )
 async def remember(call: Call, new: NewFact) -> Result:
     async with call.transaction() as session:

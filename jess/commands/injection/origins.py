@@ -81,15 +81,18 @@ async def outside_labels(session: AsyncSession) -> set[UUID]:
 
 
 async def outside_people(session: AsyncSession) -> set[UUID]:
-    """The people and companies that a tainted run named, as it made their page."""
-    people = select(Person.id).where(Person.id.in_(_changed("people", "name")))
+    """The people and companies that a tainted run named, as it made their page, and the people an email or a contact did."""
+    people = select(Person.id).where(or_(Person.name_untrusted, Person.id.in_(_changed("people", "name"))))
     companies = select(Organisation.id).where(Organisation.id.in_(_changed("organisations", "name")))
     return set((await session.execute(union(people, companies))).scalars())
 
 
 async def outside_page_names(session: AsyncSession) -> set[str]:
-    """The paths of the brain's pages that a tainted run named, as it made them."""
-    named = select(BrainPage.path).where(BrainPage.id.in_(_changed("brain_pages", "path")))
+    """The paths of the brain's pages that a tainted run named, as it made them, or that have such a person's name."""
+    theirs = select(Person.page_id).where(Person.name_untrusted, Person.page_id.is_not(None))
+    named = select(BrainPage.path).where(
+        or_(BrainPage.id.in_(_changed("brain_pages", "path")), BrainPage.id.in_(theirs))
+    )
     return set((await session.execute(named)).scalars())
 
 

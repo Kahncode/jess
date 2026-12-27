@@ -150,8 +150,14 @@ def is_current(session: AsyncSession, path: str, base: str | None, content: byte
     return base == version_of(content) or (base is not None and base == settled.get(path))
 
 
-async def _write_row(
-    session: AsyncSession, path: str, version: str | None, new_id: UUID | None = None, *, moved_from: str | None = None
+async def _write_row(  # noqa: PLR0913 - the row and what it follows
+    session: AsyncSession,
+    path: str,
+    version: str | None,
+    new_id: UUID | None = None,
+    *,
+    moved_from: str | None = None,
+    person_id: UUID | None = None,
 ) -> None:
     """
     The page's row, and the person or company it is about. A page that is renamed keeps its row, so theirs too.
@@ -172,7 +178,7 @@ async def _write_row(
         await session.execute(update(BrainPage).where(BrainPage.id == there).values(path=path, version=version))
     if moved_from is not None:
         await move_sources(session, moved_from, path)
-    await follow(session, there, path)
+    await follow(session, there, path, person_id)
 
 
 def refuse_over_cap(path: str, page: Page) -> None:
@@ -180,11 +186,19 @@ def refuse_over_cap(path: str, page: Page) -> None:
         raise CoreFactsFullError(len(page.text))
 
 
-async def write_page(session: AsyncSession, path: str, was: bytes | None, now: Page | None, summary: str) -> None:
+async def write_page(  # noqa: PLR0913 - the page, and whose it is
+    session: AsyncSession,
+    path: str,
+    was: bytes | None,
+    now: Page | None,
+    summary: str,
+    *,
+    person_id: UUID | None = None,
+) -> None:
     """
     The page as it is from now on, None once deleted: its row, its file and one commit. Nothing when it is the same.
 
-    A new page's row has the id the page holds, if any.
+    A new page's row has the id the page holds, if any. `person_id`: who it is about, when they had none.
     """
     content = None if now is None else now.content()
     if content == was:
@@ -193,7 +207,8 @@ async def write_page(session: AsyncSession, path: str, was: bytes | None, now: P
         raise OutsideMarksError
     if now is not None:
         refuse_over_cap(path, now)
-    await _write_row(session, path, version_of(content), None if now is None else id_of(now))
+    page_id = None if now is None else id_of(now)
+    await _write_row(session, path, version_of(content), page_id, person_id=person_id)
     await _change_files(session, {path: (was, content)}, summary)
 
 

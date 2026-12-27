@@ -57,7 +57,7 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 | Tool | Given to | What it does |
 | --- | --- | --- |
 | `brain_search`, `brain_read` | every run | the pages that answer, each with a passage; a page whole, by its path or name |
-| `brain_remember` | all but sub-runs | a fact kept once on its page, made when there is none (`keeping.py`) |
+| `brain_remember` | all but sub-runs | a fact kept once on its page, made when there is none (`keeping.py`); of several people with the name, by the person's id |
 | `brain_link`, `brain_correct`, `brain_forget` | all but sub-runs | as the commands |
 
 - **How Jess knows a fact is set by code.** `stated` takes words of yours (`said`), which are looked for in your messages of the run's own chat; without them it is `inferred`. Words Jess wrote around your answer to a card, an option it wrote, a reply and another chat's messages don't count. Code finds your message; how the fact is reworded from it is the model's.

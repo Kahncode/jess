@@ -92,6 +92,8 @@ class CalendarEvent(BaseModel):
     # The addresses of who created it and of who runs it, None when the provider doesn't say
     author: str | None = None
     organizer: str | None = None
+    # The addresses of its other guests who didn't decline, without rooms
+    guests: tuple[str, ...] = ()
     # Its guests may rewrite it
     guests_can_edit: bool = False
 

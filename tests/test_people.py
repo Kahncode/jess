@@ -1,4 +1,4 @@
-"""People and companies (features §16c; tech §1.5, §2.2; D139, D140): one for each page, and only you say who is known."""
+"""People and companies (features §16c; tech §1.5, §2.2; D139, D140, D146): with or without a page, and only you say who is known."""
 
 import asyncio
 import shutil
@@ -41,9 +41,14 @@ async def write(api: AsyncClient, method: str, route: str, **body: Any) -> Any: 
     return ok(await api.request(method, f"/api{route}", json=body or None, headers=write_headers()))
 
 
-async def _known(api: AsyncClient, name: str) -> tuple[str, str]:
-    """A person with an address, hours and a call. Their id, and the call's."""
+async def _with_page(api: AsyncClient, name: str) -> dict[str, Any]:
     person = (await write(api, "POST", "/people", name=name))["value"]["id"]
+    return (await write(api, "POST", f"/people/{person}/page"))["value"]
+
+
+async def _known(api: AsyncClient, name: str) -> tuple[str, str]:
+    """A person with a page, an address, hours and a call. Their id, and the call's."""
+    person = (await _with_page(api, name))["id"]
     await write(api, "POST", f"/people/{person}/addresses", channel="email", address=MARTA)
     await write(api, "PUT", f"/people/{person}/hours", **HOURS)
     space = (await write(api, "POST", "/spaces", name="Work"))["value"]["id"]
@@ -131,7 +136,7 @@ async def test_empty_pages_by_hand_copied_then_renamed_are_never_mixed_up(
 
 
 async def test_a_save_that_drops_or_swaps_the_id_of_a_page_keeps_it(api: AsyncClient, data: Path) -> None:
-    pages = [(await write(api, "POST", "/people", name=name))["value"]["page"] for name in ("Marta", "Tom")]
+    pages = [(await _with_page(api, name))["page"] for name in ("Marta", "Tom")]
     marta, tom = [ok(await api.get("/api/brain/page", params={"path": path})) for path in pages]
 
     for text in ("Hers\n", tom["text"]):
@@ -157,7 +162,7 @@ async def test_files_older_than_the_database_after_a_restore_leave_the_brain_wor
     shutil.rmtree(data)
     shutil.copytree(bundle, data)
 
-    await write(api, "POST", "/people", name="Ana")
+    await _with_page(api, "Ana")
 
     people = {each["name"]: each for each in ok(await api.get("/api/people"))}
     assert people.keys() == {"Ana", "Marta"}

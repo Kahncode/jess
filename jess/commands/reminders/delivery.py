@@ -32,6 +32,10 @@ LATE_AFTER = timedelta(minutes=5)
 
 
 async def _why(session: AsyncSession, reminder: Reminder, condition: Condition | None, at: datetime) -> str:
+    from jess.commands.people.in_touch import why_now  # noqa: PLC0415 - it makes reminders
+
+    if reminder.snoozed_until is None and (said := await why_now(session, reminder.item_id)) is not None:
+        return said
     if condition is not None and reminder.snoozed_until is None:
         return await came_true(session, condition)
     return f"You asked for {await moment(session, at)}."

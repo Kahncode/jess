@@ -1245,6 +1245,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections/{connection_id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Look For People
+         * @description How far back to look for the people you wrote to. From then on, those you write to are added as you do.
+         */
+        put: operations["look_for_people_api_connections__connection_id__people_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections/{connection_id}/sign-in": {
         parameters: {
             query?: never;
@@ -2579,9 +2599,29 @@ export interface paths {
         put?: never;
         /**
          * Add Person
-         * @description With their page.
+         * @description With no page until there is something to say about them.
          */
         post: operations["add_person_api_people_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/looking-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Looking Back
+         * @description How far each look back at what you sent is, for the accounts you chose one for (`PUT /connections/{id}/people`).
+         */
+        get: operations["get_looking_back_api_people_looking_back_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2636,6 +2676,26 @@ export interface paths {
         get?: never;
         /** Set Company */
         put: operations["set_company_api_people__person_id__company_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description When you were in touch, the newest first, and how long they usually take to answer. `before`: the ones older.
+         */
+        get: operations["get_history_api_people__person_id__history_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2707,6 +2767,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/{person_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join People
+         * @description The other one is this person too, and goes. All they had, and what their page says, is this person's.
+         */
+        post: operations["join_people_api_people__person_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/keep-in-touch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep In Touch
+         * @description A follow-up comes when you weren't in touch for so many days.
+         */
+        put: operations["keep_in_touch_api_people__person_id__keep_in_touch_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{person_id}/name": {
         parameters: {
             query?: never;
@@ -2721,6 +2821,26 @@ export interface paths {
          */
         put: operations["rename_person_api_people__person_id__name_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Page
+         * @description Their page, empty, or the one they have.
+         */
+        post: operations["start_page_api_people__person_id__page_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4391,6 +4511,12 @@ export interface components {
             space_id?: string | null;
             waits?: components["schemas"]["WaitsFor"] | null;
         };
+        /**
+         * Back
+         * @description How far back. Stored: never rename one.
+         * @enum {string}
+         */
+        Back: "none" | "three_months" | "year" | "everything";
         /** BackupsView */
         BackupsView: {
             bucket: components["schemas"]["BucketView"] | null;
@@ -5424,6 +5550,11 @@ export interface components {
             ref: string;
         };
         /**
+         * ContactChannel
+         * @enum {string}
+         */
+        ContactChannel: "email" | "meeting";
+        /**
          * ContactPlace
          * @description A contact's address, as `GET /api/places/contacts` gave it: only now is it stored.
          */
@@ -5439,6 +5570,36 @@ export interface components {
              * @enum {string}
              */
             source: "contact";
+        };
+        /**
+         * ContactView
+         * @description An email, by its thread, or a meeting, by its event: the provider's ids.
+         */
+        ContactView: {
+            /** Address */
+            address: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Calendar Id */
+            calendar_id: string | null;
+            channel: components["schemas"]["ContactChannel"];
+            /** Connection Id */
+            connection_id: string | null;
+            direction: components["schemas"]["Direction"];
+            /** Email Id */
+            email_id: string | null;
+            /** Event Id */
+            event_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Thread Id */
+            thread_id: string | null;
         };
         /** ContactsFound */
         ContactsFound: {
@@ -5762,6 +5923,11 @@ export interface components {
             ways_out: components["schemas"]["WayOutKind"][];
             why: components["schemas"]["WhyNot"];
         };
+        /**
+         * Direction
+         * @enum {string}
+         */
+        Direction: "sent" | "received" | "met";
         /** DismissIn */
         DismissIn: {
             /** Version */
@@ -6481,6 +6647,10 @@ export interface components {
              */
             windows: string[];
         };
+        /** HowFarBack */
+        HowFarBack: {
+            back: components["schemas"]["Back"];
+        };
         /**
          * IfItSaid
          * @description What the item would say, and the period to look at.
@@ -6507,6 +6677,21 @@ export interface components {
         InSpace: {
             /** Space Id */
             space_id: string | null;
+        };
+        /**
+         * InTouch
+         * @description The rhythm you chose for a person, counted from the last contact.
+         */
+        InTouch: {
+            /** Every Days */
+            every_days: number;
+            /** Item Id */
+            item_id: string | null;
+            /**
+             * Next On
+             * Format: date
+             */
+            next_on: string;
         };
         /**
          * Inbox
@@ -7182,6 +7367,33 @@ export interface components {
             kind: "longest_without_break";
             /** Minutes */
             minutes: number;
+        };
+        /**
+         * LookState
+         * @enum {string}
+         */
+        LookState: "looking" | "done";
+        /** LookingBack */
+        LookingBack: {
+            back: components["schemas"]["Back"];
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Emails */
+            emails: number;
+            /** People */
+            people: number;
+            problem: components["schemas"]["Problem"] | null;
+            /**
+             * Reached At
+             * Format: date-time
+             */
+            reached_at: string;
+            state: components["schemas"]["LookState"];
+            /** Until */
+            until: string | null;
         };
         /**
          * MailChoice
@@ -8037,6 +8249,15 @@ export interface components {
          * @enum {string}
          */
         Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read" | "mail_read" | "mail_labels" | "mail_drafts" | "mail_send" | "mail_organize";
+        /** PersonHistory */
+        PersonHistory: {
+            /** Contacts */
+            contacts: components["schemas"]["ContactView"][];
+            /** Last Contact */
+            last_contact: string | null;
+            /** Usually Answers In Min */
+            usually_answers_in_min: number | null;
+        };
         /**
          * PersonHours
          * @description When a person can be reached, in their time zone.
@@ -8058,10 +8279,13 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            keep_in_touch: components["schemas"]["InTouch"] | null;
+            /** Last Contact */
+            last_contact: string | null;
             /** Name */
             name: string;
             /** Page */
-            page: string;
+            page: string | null;
         };
         /**
          * PickModels
@@ -8771,6 +8995,11 @@ export interface components {
             /** Things */
             things: components["schemas"]["ThingView"][];
         };
+        /** Rhythm */
+        Rhythm: {
+            /** Every Days */
+            every_days: number | null;
+        };
         /** RightFact */
         RightFact: {
             /** Fact Text */
@@ -8982,6 +9211,14 @@ export interface components {
             path: string;
             /** Text */
             text: string;
+        };
+        /** SamePerson */
+        SamePerson: {
+            /**
+             * Other Id
+             * Format: uuid
+             */
+            other_id: string;
         };
         /**
          * SavePage
@@ -13820,6 +14057,55 @@ export interface operations {
             };
         };
     };
+    look_for_people_api_connections__connection_id__people_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HowFarBack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mail_off`: it reads what you sent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sign_in_api_connections__connection_id__sign_in_post: {
         parameters: {
             query?: never;
@@ -17002,6 +17288,26 @@ export interface operations {
             };
         };
     };
+    get_looking_back_api_people_looking_back_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookingBack"][];
+                };
+            };
+        };
+    };
     get_person_api_people__person_id__get: {
         parameters: {
             query?: never;
@@ -17163,6 +17469,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history_api_people__person_id__history_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonHistory"];
                 };
             };
             /** @description No such person, company, address or claim */
@@ -17378,6 +17732,104 @@ export interface operations {
             };
         };
     };
+    join_people_api_people__person_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamePerson"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_in_touch_api_people__person_id__keep_in_touch_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rhythm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rename_person_api_people__person_id__name_put: {
         parameters: {
             query?: never;
@@ -17392,6 +17844,51 @@ export interface operations {
                 "application/json": components["schemas"]["jess__api__people__Name"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_page_api_people__person_id__page_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

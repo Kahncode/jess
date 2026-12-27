@@ -43,6 +43,7 @@ READS = dict.fromkeys(
         "items_search",
         "labels_list",
         "people_find",
+        "people_history",
         "plan_read",
         "rituals_read",
         "rules_read",
@@ -79,7 +80,7 @@ BRAIN = {
     "brain_correct": {"brain.correct", "decisions.raise_approval"},
     "brain_forget": {"brain.forget", "decisions.raise_approval"},
     "brain_link": {"brain.link"},
-    "brain_remember": {"brain.create_page", "brain.remember", "decisions.raise_approval"},
+    "brain_remember": {"brain.create_page", "brain.remember", "decisions.raise_approval", "people.start_page"},
 }
 # The way out of Jess: what these do is decided by the trust rules (`effects.request`)
 WAY_OUT = dict.fromkeys(
@@ -93,8 +94,8 @@ PLAN = {
     "plan_next_week": {"plan.next_week"},
     "plan_replan": {"decisions.raise", "plan.close_cards", "plan.write"},
 }
-# When a person can be reached, asked with a card: only what you say in a chat proposes it
-PERSON_HOURS = {"people_propose_hours": {"decisions.raise_approval"}}
+# When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a ritual
+OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
 CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
@@ -104,9 +105,9 @@ SUB_RUN: Tools = READS | ITEMS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | PERSON_HOURS | CHANGE_RITUALS,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS,
     # A part of your own in a ritual, by itself or as a chat
-    "ritual": UNWATCHED | PLAN | PERSON_HOURS | KEEP_IN_RITUAL,
+    "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,

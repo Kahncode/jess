@@ -110,18 +110,31 @@ class Mailbox:
             self._record({"labelsRemoved": [{"message": self._told(message), "labelIds": [take]}]})
 
     def search(self, query: str) -> list[Item]:
-        """`after:`, `in:`, `-in:` and words of the subject; the newest first. Asked for, it gives Spam and the trash."""
+        """
+        `after:`, `before:`, `from:`, `list:`, `in:`, `-in:` and words of the subject; the newest first.
+
+        Asked for, it gives Spam and the trash.
+        """
+        before = re.search(r"\bbefore:(\d+)", query)
+        sender, of_list = re.search(r"\bfrom:(\S+)", query), re.search(r"\blist:(\S+)", query)
         after = re.search(r"\bafter:(\d+)", query)
         places = {each.upper() for each in re.findall(r"(?<!-)\bin:(\w+)", query)}
         words = [each.lower() for each in query.split() if ":" not in each]
 
         def matches(each: Item) -> bool:
             labels = set(each["labelIds"])
-            subject = next(one["value"] for one in each["payload"]["headers"] if one["name"] == "Subject").lower()
+            headers = {one["name"]: one["value"] for one in each["payload"]["headers"]}
+            subject = headers["Subject"].lower()
             return (
                 "DRAFT" not in labels
                 and (not after or int(each["internalDate"]) >= int(after[1]) * 1000)
-                and (bool(labels & places) if places else not labels & _NEVER_LISTED)
+                and (not before or int(each["internalDate"]) < int(before[1]) * 1000)
+                and (not sender or sender[1].lower() in headers["From"].lower())
+                and (
+                    not of_list or of_list[1].replace("@", ".") in headers.get("List-Id", "").lower().replace("@", ".")
+                )
+                and (not places or bool(labels & places))
+                and (bool(places & _NEVER_LISTED) or not labels & _NEVER_LISTED)
                 and all(word in subject for word in words)
             )
 

@@ -41,6 +41,8 @@ _NO_EMAIL = frozenset({DRAFT, "CHAT"})
 _PAGE = "500"
 _MAX_PAGES = 200
 _AT_ONCE = 8
+# How many emails of an address tell whether it is a machine's
+_LATELY = 3
 # Without `snippet`, which holds the beginning of the text
 _HEADERS = {"format": "metadata", "fields": "id,threadId,labelIds,internalDate,payload(headers)"}
 _WHOLE = {"format": "full", "fields": "id,threadId,labelIds,internalDate,payload"}
@@ -130,6 +132,25 @@ class GoogleMail(Drafts, MailProvider):
         pages = self._pages("messages", asked | {"fields": "nextPageToken,messages(id,threadId)"}, _List)
         found = [each async for page in pages for each in page.messages]
         return tuple(EmailRef(each.id, each.thread_id) for each in reversed(found))
+
+    @override
+    async def list_sent(self, before: datetime, since: datetime | None, at_most: int) -> tuple[EmailRef, ...]:
+        after = "" if since is None else f" after:{int(since.timestamp())}"
+        asked = {"q": f"in:sent -in:drafts -in:chats before:{int(before.timestamp())}{after}"}
+        asked |= {"maxResults": str(at_most), "fields": "nextPageToken,messages(id,threadId)"}
+        found: list[EmailRef] = []
+        async for page in self._pages("messages", asked, _List):
+            found += [EmailRef(each.id, each.thread_id) for each in page.messages]
+            if len(found) >= at_most:
+                break
+        return tuple(found[:at_most])
+
+    @override
+    async def is_automatic(self, address: str) -> bool:
+        if await self.search(f"list:{address}", 1):
+            return True
+        lately = await self.search(f"from:{address}", _LATELY)
+        return bool(lately) and all(each.automatic for each in lately)
 
     @override
     async def search(self, text: str, at_most: int) -> tuple[Headers, ...]:

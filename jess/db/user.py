@@ -27,7 +27,7 @@ USER_SETTING = "jess.user_id"
 # which follows the provider (`jess.db.calendar_models`), the journal of what Jess writes there (`jess.db.calendar_write_models`), the planner's runs and
 # what it hasn't looked at yet or has already, the provider's models with their prices and what each call cost
 # (`jess.db.model_models`), what you add until it is sorted, whose recording is gone once its text is there
-# (`jess.db.capture_models`), what Jess keeps of your mail, which follows the provider (`jess.db.mail_models`), and what sign-in and
+# (`jess.db.capture_models`), what Jess keeps of your mail, which follows the provider (`jess.db.mail_models`), when you were in touch with whom, which follows both (`jess.db.contact_models`), and what sign-in and
 # idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
 # `user_id` is recorded, as tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
@@ -75,6 +75,8 @@ BOOKKEEPING_TABLES = frozenset(
         "emails",
         "sorted_emails",
         "mail_drafts",
+        "contacts_made",
+        "people_lookbacks",
     }
 )
 

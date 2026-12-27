@@ -17,6 +17,7 @@ from shared.mail_contract import MailLabel
 from shared.sign_in_contract import Permission, SignedInAccount
 
 _LOCK = "hashtextextended('mail:' || :id, 0)"
+_LOOK_BACK = "hashtextextended('look_back:' || :id, 0)"
 
 
 async def wait_for_mail(session: AsyncSession, connection_id: UUID) -> None:
@@ -31,6 +32,16 @@ async def wait_for_mail(session: AsyncSession, connection_id: UUID) -> None:
 async def hold_mail(session: AsyncSession, connection_id: UUID) -> bool:
     """As `wait_for_mail`, without waiting: whether it was free."""
     query = text(f"SELECT pg_try_advisory_xact_lock({_LOCK})")
+    return bool((await session.execute(query, {"id": str(connection_id)})).scalar_one())
+
+
+async def wait_for_look_back(session: AsyncSession, connection_id: UUID) -> None:
+    """Hold the reading of what you sent before (`jess.commands.people.looking_back`), as `wait_for_mail` does the mailbox's."""
+    await session.execute(text(f"SELECT pg_advisory_xact_lock({_LOOK_BACK})"), {"id": str(connection_id)})
+
+
+async def hold_look_back(session: AsyncSession, connection_id: UUID) -> bool:
+    query = text(f"SELECT pg_try_advisory_xact_lock({_LOOK_BACK})")
     return bool((await session.execute(query, {"id": str(connection_id)})).scalar_one())
 
 
