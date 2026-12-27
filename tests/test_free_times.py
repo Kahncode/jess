@@ -26,6 +26,7 @@ from jess.commands.scheduling.opening import NewOpening
 from jess.commands.travel.between import Around as Travel
 from jess.commands.travel.rules import TravelRules
 from jess.db.database import Database
+from jess.db.decision_models import Decision
 from jess.db.offered_time_models import OfferedTimes
 from jess.providers.mail import EmailRef, Headers, Person
 from jess.settings import JessSettings
@@ -176,9 +177,9 @@ async def _ask(desk: PlanningDesk, **more: Any) -> dict[str, Any]:  # noqa: ANN4
 
 
 async def _told(desk: PlanningDesk) -> list[str]:
-    inbox = (await desk.api.api.get("/api/decisions")).json()
-    every = [*inbox["today"], *inbox["this_week"], *inbox["no_rush"]]
-    return [each["payload"]["title"] for each in every if each["kind"] == "meetings.time_taken"]
+    """Not from the Inbox: it hides a card once its times are past on the real clock, not the desk's."""
+    cards = await desk.desk.rows(Decision)
+    return [each.payload["title"] for each in cards if each.kind == "meetings.time_taken"]
 
 
 async def test_the_times_fit_your_calendar_and_theirs_and_nothing_is_held(desk: PlanningDesk) -> None:
