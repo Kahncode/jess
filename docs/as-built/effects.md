@@ -41,7 +41,7 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 
 `core_sharing.py` (D139), in `effects.request` too. Having read them is no cause for a warning; the text is compared with them, whether or not a card asks anyway.
 
-- **How:** the command begins nothing and gives back the `comparison`; `doing.py` asks the `classifier` role outside any transaction, by the prompt `give-away.md`, and requests again with what it said. It is sent your messages the run answers, the facts by number and the text, marked as someone else's words. With nothing on the page, no model is asked.
+- **How:** the command begins nothing and gives back the `comparison`, among the `questions` of `checking.py`; `doing.py` asks the `classifier` role outside any transaction, by the prompt `give-away.md`, and requests again with what it said. It is sent your messages the run answers, the facts by number and the text, marked as someone else's words. With nothing on the page, no model is asked.
 - **What it says** is numbers of facts, never words. Code writes the warning from the page, and drops a number that is no fact's.
 - **A card with a reason in code's words** comes of a failure, a spending limit, no answer in 20 seconds, an invalid answer (asked again once), numbers of which none is a fact's, a page that can't be read, and an answer on another text, page or message than the ones that stand now.
 - **It can only add a warning:** nothing else reads the answer, and the rules, the other checks and the safety checker decide as if it wasn't there.
