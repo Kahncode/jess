@@ -27,6 +27,10 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 - **Asked again** after its target changed, an effect is checked again: an event may have guests since.
 - It says what the run had read, not what the text repeats, so a run that looked through a whole week is warned about it.
 
+### Files you added
+
+`file_sources.py`. Nothing says yet whom a [file](sources.md) is about, so one the run had read goes to nobody else without a warning, unless a message of yours that the run answers names it.
+
 ### Pages of the brain
 
 `page_sources.py`. Each [page](brain.md#in-runs) a search or a read gave the run, but the core facts.

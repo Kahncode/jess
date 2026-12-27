@@ -161,6 +161,7 @@ Granted per run, checked three times:
 - **AI:** Pydantic AI (v2) as the agent library under Jess's own harness; OpenRouter for models by default, through `secrets` (§4).
 - **Solver:** Google OR-Tools CP-SAT (§3.6).
 - **Sound:** PyAV, which reads and cuts the recordings (§6.3, D114).
+- **Files you add** (§2.9, D152), read only in the confined process: **pypdf** (Python, BSD) for a PDF's text; **PDFium** through **pypdfium2** (C++, BSD and Apache) to draw the pages that have none, for the vision role, since no Python package draws a page; **openpyxl** (Python, MIT) for Excel, whose dates, numbers and shared texts are more than plain XML. Word, PowerPoint, HTML, CSV and saved emails are read with Python's standard library.
 - **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2).
 - **Sandbox isolation:** bubblewrap (or nsjail) inside the `sandbox` container (§1.6).
 - **Database access:** plain SQLAlchemy sessions with one transaction per request or job, and psycopg as the only driver. Two accounts: the owner, used only by migrations, and a restricted one for the app, so row-level security applies to it (§2.1). Migrations run as their own step before the app starts.
@@ -205,7 +206,7 @@ Problem seen with Hermes: files written by a container appear owned by the conta
 
 - **One host user, `jess`, owns `/srv/jess/`.** The install script creates it and writes its UID and GID to `config/.env`.
 - **Everything that writes shared folders runs as that UID:GID:** the `jess` and `secrets` containers, and `brain` for its index (`user:` in Compose, from `.env`). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
-- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
+- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `sources/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
 - **Sandbox per-run users never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders (`brain`: `index/`, and `data/` read-only), and for the database, `postgres` and `backups` (§2.8).
 - **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`. `backups/db/` is written by that user too (wal-g), and read by the `jess` group.
 - **Checks:** the host updater verifies owner, group and mode of the shared folders at every start and repairs them, logging a warning in Activity when it had to. CI has a test that writes a file from each container and asserts it comes out owned by `jess` and group-readable (§1.17).

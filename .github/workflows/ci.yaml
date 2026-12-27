@@ -261,9 +261,9 @@ jobs:
       - name: The process that reads a file reaches no network, secret, other file or program
         run: |
           # The worker can read both: its secrets, and what you add
-          $COMPOSE exec --no-TTY worker sh -c 'echo invented > /srv/jess/captures/probe &&
-            python -m jess confined /run/secrets/db_app_password /run/secrets/secrets_token /srv/jess/captures/probe;
-            code=$?; rm /srv/jess/captures/probe; exit $code'
+          $COMPOSE exec --no-TTY worker sh -c 'echo invented > /srv/jess/sources/probe &&
+            python -m jess confined /run/secrets/db_app_password /run/secrets/secrets_token /srv/jess/sources/probe;
+            code=$?; rm /srv/jess/sources/probe; exit $code'
       - name: The image's version and commit, in its labels and in /health
         env:
           COMMIT: ${{ github.sha }}

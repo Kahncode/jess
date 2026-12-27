@@ -691,6 +691,11 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* the server's own DNS with a DNS library, for the same lookups; a service that gathers registration data, which would learn every new address's domain.
 *Became:* [tech §1.5].
 
+**D152. A file is read by a process of the worker that the kernel holds to its own memory, and its text is kept in the database.** (27/12/26) The process gets the file on its standard input, with an empty environment, limits, and a seccomp filter that leaves it no way to open a file, a socket or a program. Where the filter can't be set, no file is read. The parsers are pypdf, PDFium to draw scanned pages, openpyxl, and Python's standard library. Amends [tech §2.9], where the extracted text was a file beside the original.
+*Why:* a parser taken over by a file has nothing to take and nowhere to send it. The text in one place is deleted, backed up and gone back to with its row.
+*Rejected:* a container for parsing, one more to run and update, still with a network and files of its own to take away; bubblewrap in the worker, which needs user namespaces its container doesn't have; LibreOffice or Tika, large programs in other languages; PyMuPDF, under the AGPL; a library for each of Word and PowerPoint, which add little to reading their XML.
+*Became:* [tech §1.11, §2.9].
+
 ---
 
 ## Visual direction (06–13/12/26)
