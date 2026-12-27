@@ -11,7 +11,9 @@ from zoneinfo import ZoneInfo
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions import views
 from jess.commands.free_times.finding import find_times
 from jess.commands.free_times.gathering import Around, rules_for
 from jess.commands.mail.finding import keep
@@ -207,7 +209,14 @@ async def test_a_calendar_that_cannot_be_read_gives_no_time(desk: PlanningDesk) 
     assert (found["times"], found["refusal"]["why"]) == ([], "calendar_unread")
 
 
-async def test_a_time_taken_before_they_answer_is_told_once(desk: PlanningDesk) -> None:
+async def test_a_time_taken_before_they_answer_is_told_once(
+    desk: PlanningDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def now(_: AsyncSession) -> datetime:
+        return desk.now
+
+    # The Inbox drops the card once the last time offered is past: by the desk's clock, not the database's
+    monkeypatch.setattr(views, "database_now", now)
     await desk.task("Outline")
     await _marta(desk)
     await _ask(desk)
