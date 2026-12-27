@@ -47,12 +47,22 @@ class OwnEventAction(StrEnum):
     MOVE_WITH_GUESTS = "calendar.move_with_guests"
     CHANGE_WITH_GUESTS = "calendar.change_with_guests"
     CANCEL_WITH_GUESTS = "calendar.cancel_with_guests"
+    CREATE_WITH_GUESTS = "calendar.create_with_guests"
+    ADD_GUESTS = "calendar.add_guests"
+    REMOVE_GUESTS = "calendar.remove_guests"
     # Your undo, on its own grant: never by a rule, and never for an event with guests
     PUT_BACK = "calendar.put_back"
 
 
 WITH_GUESTS = frozenset(
-    {OwnEventAction.MOVE_WITH_GUESTS, OwnEventAction.CHANGE_WITH_GUESTS, OwnEventAction.CANCEL_WITH_GUESTS}
+    {
+        OwnEventAction.MOVE_WITH_GUESTS,
+        OwnEventAction.CHANGE_WITH_GUESTS,
+        OwnEventAction.CANCEL_WITH_GUESTS,
+        OwnEventAction.CREATE_WITH_GUESTS,
+        OwnEventAction.ADD_GUESTS,
+        OwnEventAction.REMOVE_GUESTS,
+    }
 )
 
 
@@ -78,6 +88,9 @@ class EventChange(Data):
     busy: bool | None = None
     brings_back: bool = False
     deletes: bool = False
+    # By address, in lower case and in order. Whoever else is invited stays, as they answered
+    adds_guests: tuple[str, ...] = ()
+    removes_guests: tuple[str, ...] = ()
 
 
 def event_target(calendar: str, event_id: str | None, starts: EventTime | None = None) -> str:

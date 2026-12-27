@@ -94,6 +94,13 @@ class Written:
     summary: str
     space_id: UUID
     told: bool
+    adds_guests: tuple[str, ...] = ()
+    removes_guests: tuple[str, ...] = ()
+
+    def is_made(self, now: KeptEvent | None) -> bool:
+        """Whether the event says it was, the guests included."""
+        guests = {each.lower() for each in (now.guests or ())} if now else set[str]()
+        return says(now, self.after) and guests.issuperset(self.adds_guests) and guests.isdisjoint(self.removes_guests)
 
 
 async def write_once(
@@ -111,7 +118,7 @@ async def write_once(
         now = await provider.read_event(written.calendar.ref, written.event_id)
     except ProviderError:
         raise NoAnswerFromCalendarError from None
-    if not says(now, written.after):
+    if not written.is_made(now):
         raise NoAnswerFromCalendarError
     return now.etag if now and written.after else None
 

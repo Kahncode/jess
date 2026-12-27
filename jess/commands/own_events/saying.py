@@ -11,6 +11,8 @@ from shared.calendar_contract import EventTime
 
 _DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _TITLE, _VALUE = 60, 200
+# Of an action, on its card
+MOST_FACTS = 12
 
 
 def plain(text: str) -> str:
@@ -82,6 +84,11 @@ def guest_facts(guests: Sequence[Recipient], most: int) -> list[Fact]:
     count = f"{len(guests)} {'guest' if len(guests) == 1 else 'guests'}"
     # By address: a name may be anyone's
     return [Fact(label="Google emails", value=count), *_who([each.address for each in guests], most)]
+
+
+def people(label: str, addresses: Sequence[str]) -> list[Fact]:
+    """All of them: whom you invite is never cut."""
+    return [Fact(label=label, value=each.value) for each in _who(addresses, len(addresses))]
 
 
 def _who(addresses: Sequence[str], most: int) -> list[Fact]:

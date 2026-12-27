@@ -74,17 +74,26 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 
 ## Your own events
 
-What Jess does to events you own (features §9, tech §5.1, D119; migration 0055; `jess/commands/own_events/`): create, move, change (title, description, place, and times with them) and cancel, by the tools `event_create`, `event_move`, `event_change` and `event_cancel` (`jess/tools/own_events.py`), which every run but a sub-run has.
+What Jess does to events you own (features §9, tech §5.1, D119; migration 0055; `jess/commands/own_events/`): create, move, change (title, description, place, and times with them), cancel, and [invite or remove guests](#guests), by the tools `event_create`, `event_move`, `event_change` and `event_cancel` (`jess/tools/own_events.py`), `event_invite` and `event_remove_guests` (`jess/tools/event_guests.py`), which every run but a sub-run has.
 
-- **Two actions for each but create:** without guests (`calendar.move`), only you are concerned, and it can be undone. With guests (`calendar.move_with_guests`), Google emails them, so it reaches others and can't. Google's own guest list decides which, when it is asked and again before it is made. A rule for the first never covers the second.
+- **Two actions for each:** without guests (`calendar.move`), only you are concerned, and it can be undone. With guests (`calendar.move_with_guests`), Google emails them, so it reaches others and can't. Google's own guest list decides which, when it is asked and again before it is made. A rule for the first never covers the second.
 - **The card** has the event, from, to, what changes, for a repeating event which part, and how many guests Google emails, with as many of their addresses as fit in its 12 lines, then how many more there are. When Jess asks again, what changed comes first, in lines of its own (up to 8, beside the action's 12), so it never hides the guests. A title is shown in quotes, as plain text on one line.
-- **What can't be changed**, and says why: an event someone else organizes, one in a calendar you don't own, a block of Jess's, one whose guest list Google hides, and one that holds more than an undo could put back. No tool touches the guest list.
+- **What can't be changed**, and says why: an event someone else organizes, one in a calendar you don't own, a block of Jess's, one whose guest list Google hides, and one that holds more than an undo could put back.
 - **A repeating event:** `this_date` or `whole_series` must be said (`say_which`). One date changes alone. A whole series changes its time of day and its length only (`other_day`), counted from its first date on the clocks of its own time zone.
 - **What is sent** holds only the changed fields, with the version read in `If-Match`. A write without an answer isn't made again: the event is read, and when that doesn't tell, the effect is `uncertain`.
-- **What `secrets` checks itself** (`jess_secrets/google/own_events.py`): the calendar is yours, you organize the event, it isn't marked as Jess's, its guests are those the claim names, `sendUpdates` is `all` with guests and `none` without, and every value written is the one your yes or the run's claim has. Changing the guest list is never let out.
+- **What `secrets` checks itself** (`jess_secrets/google/own_events.py`): the calendar is yours, you organize the event, it isn't marked as Jess's, its guests are those the claim names, `sendUpdates` is `all` with guests and `none` without, and every value written is the one your yes or the run's claim has. A guest list is let out only for the three actions of [Guests](#guests).
 - **Undo:** a change to an event without guests leaves a row in `event_changes`, in the turn's change set, and a note in `calendar_writes`, so the turn's one Undo puts the event back ([undo](backend.md#writing-in-the-calendars)). Your undo makes a grant of its own, for `calendar.put_back` (`calendars/putting_back.py`). A change guests were emailed about is recorded in a change set apart, which has no undo.
 - **The calendar's copy** follows at its next sync, asked for at once.
-- **Tests:** `tests/test_own_events.py` (from the tool to the fake Google and back), `tests/test_own_events_outside.py` (what a run wrote after reading someone else) and `tests/test_own_event_writes.py` (what `secrets` refuses).
+- **Tests:** `tests/test_own_events.py` and `tests/test_own_event_guests.py` (from the tool to the fake Google and back), `tests/test_own_events_outside.py` (what a run wrote after reading someone else), `tests/test_own_event_writes.py` and `tests/test_guest_writes.py` (what `secrets` refuses).
+
+### Guests
+
+`inviting.py` (features §14, D39): three effects that always reach others and can't be undone, 20 people at most at once.
+
+- **The actions:** `calendar.create_with_guests`, `calendar.add_guests` and `calendar.remove_guests`, each with its own permission. A whole series changes its guests at once, or one date alone.
+- **Whom it reaches** is everyone Google emails: those added or removed, and those on the list already. So "Don't ask again" names them all, and a rule for one guest never covers an event with another beside them. The [check of who it goes to](#is-it-really-them) reads the same people.
+- **What `secrets` compares:** Google takes a guest list whole, so the claim says who is added and who is removed, and `secrets` compares the list to be written with the one Google has. Anyone else added, missing or changed is refused, as is a write that doesn't ask Google to email them. The guests who stay keep their answer.
+- **An event made with guests** holds exactly the people of the claim. An [agreed meeting](mail-sorting.md#agreed-meetings) is asked this way.
 
 ## Archiving and labelling emails
 

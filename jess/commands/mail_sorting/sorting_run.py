@@ -26,10 +26,12 @@ from jess.commands.injection.checked import Verdict, digest_of
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.mail.opening import open_mail
 from jess.commands.mail.organizing import own_labels
+from jess.commands.mail_meetings.looking import look_at_meetings
+from jess.commands.mail_meetings.waiting import note_meeting
 from jess.commands.mail_sorting.filing import file_away
 from jess.commands.mail_sorting.learning import corrections_for, told_of
 from jess.commands.mail_sorting.proposing import ProposeFromMail
-from jess.commands.mail_sorting.reading import Beside, EmailRead, MailRead, label_of, problem, words_of
+from jess.commands.mail_sorting.reading import Beside, CallsFor, EmailRead, MailRead, label_of, problem, words_of
 from jess.commands.mail_sorting.routine import NAME
 from jess.commands.mail_sorting.waiting import note_sorted, to_sort
 from jess.commands.models.roles import Role
@@ -81,6 +83,7 @@ async def sort_mail(held: HeldRun) -> Outcome:
         if (account := await _open(held)) is None:
             return Outcome(result=RunResult.SILENT, output="Its mail was turned off")
         await _sort_all(held, account, counted)
+        await look_at_meetings(held, account.id, account.mail, account.model)
         await file_away(held, account.id, await _now(held))
     except (ProviderError, ModelCallError, CommandError) as error:
         why = str(error) if isinstance(error, CommandError) else "The mailbox couldn't be read"
@@ -230,6 +233,9 @@ async def _carry_out(
     if not await note_sorted(session, row.id, await database_now(session), "sorted", read=read, label=label):
         return
     counted.sorted, counted.for_you = counted.sorted + 1, counted.for_you + read.needs_user
+    settles = CallsFor.MEETING in read.calls_for
+    if settles or read.proposes_time:
+        await note_meeting(session, row, settles=settles)
     if read.to_do:
         said = f"{row.sender_name or row.sender or 'Someone'}: {row.subject}"
         readings = tuple(each.reading(said) for each in read.to_do)

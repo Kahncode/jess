@@ -21,12 +21,13 @@ from jess.commands.effects.actions import (
     Doing,
     Effect,
     EffectFailedError,
+    Recipient,
     TargetState,
     YourEvent,
 )
 from jess.commands.own_events.finding import Part
 from jess.commands.own_events.making import Written, read_yours, record, write_once
-from jess.commands.own_events.saying import guest_facts, named, span, state_of
+from jess.commands.own_events.saying import MOST_FACTS, guest_facts, named, span, state_of
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
 from jess.db.models import Connection as ConnectionRow
@@ -38,7 +39,6 @@ from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
 
 _PARTS: dict[Part, str] = {"this_date": "This date only", "whole_series": "The whole series"}
-_MOST_FACTS = 12
 
 
 class OwnEvent(Effect):
@@ -150,8 +150,10 @@ class ExistingEvent(OwnEvent):
         found = [Fact(label="Event", value=said.get("Event", named(self.name))), *self._news(said)]
         if self.part is not None:
             found.append(Fact(label="Repeats", value=_PARTS[self.part]))
-        guests = target.recipients if target else ()
-        return [*found, *guest_facts(guests, _MOST_FACTS - len(found) - 1)]
+        return [*found, *guest_facts(self._emailed(target), MOST_FACTS - len(found) - 1)]
+
+    def _emailed(self, target: TargetState | None) -> tuple[Recipient, ...]:
+        return target.recipients if target else ()
 
     def for_checker(self, target: TargetState | None) -> list[Fact]:
         event = named(self.name) if self.named_by_you else "Its title may be someone else's words"
@@ -172,10 +174,10 @@ class ExistingEvent(OwnEvent):
         if kept.etag != doing.version:
             words = "The event changed meanwhile, so I left it as it is"
             raise EffectFailedError(words)
-        after, told = self._after(before), bool(kept.guests)
-        written = Written(
-            self.calendar, self.event_id, before, after, kept.etag, self._done(), self.space_id, told=told
-        )
+        change, told = self.change(), bool(kept.guests) or bool(self.change().adds_guests)
+        guests = {"adds_guests": change.adds_guests, "removes_guests": change.removes_guests}
+        where = self.calendar, self.event_id, before, self._after(before), kept.etag
+        written = Written(*where, self._done(), self.space_id, told=told, **guests)
         etag = await write_once(provider, written, lambda: self._send(provider, kept.etag, tell_guests=told))
         await record(doing, written, etag, started)
 

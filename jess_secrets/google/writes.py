@@ -16,7 +16,7 @@ What is sent is written again from what was checked, so nothing is read one way 
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from http import HTTPStatus
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import quote, unquote
 from uuid import UUID
 
@@ -83,7 +83,8 @@ def _event_write(calendar_id: str, event_id: str | None, etag: str | None, given
         change = given.says()
     except ValidationError:
         raise RefusedAddressError from None  # no such day
-    marks = {"about_item": given.about_item, "takes_item_off": given.takes_item_off}
+    marks: dict[str, Any] = {"about_item": given.about_item, "takes_item_off": given.takes_item_off}
+    marks["attendees"] = given.attendees if "attendees" in given.model_fields_set else None
     return Write(calendar_id, event_id, etag, _written(given), change, emails=emails, **marks)
 
 
@@ -115,7 +116,11 @@ class WriteRules:
             check_named(write, effect)
             if not await self._is_yours(write.calendar_id, ask):
                 raise RefusedAddressError
-        elif write.emails or not await self._is_jesss_place(write, write.calendar_id, user, ask):
+        elif (
+            write.emails
+            or write.attendees is not None
+            or not await self._is_jesss_place(write, write.calendar_id, user, ask)
+        ):
             raise RefusedAddressError
         if write.event_id is None:
             return None

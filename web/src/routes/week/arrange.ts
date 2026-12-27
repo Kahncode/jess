@@ -3,7 +3,7 @@
 // change is drawn as any other.
 
 import type { Formatter } from "@/lib/format";
-import type { Block, Calendar, CalendarEvent, Period, Trip } from "./data";
+import type { Block, Calendar, CalendarEvent, Trip } from "./data";
 
 /** Where a block was until something came there. */
 export interface Ghost {
@@ -57,8 +57,14 @@ const DAY_HOURS = 24;
 export const SHORTEST = 0.45;
 const USUAL = { start: 8, end: 20 };
 
+interface Shown {
+  events: CalendarEvent[];
+  blocks: Block[];
+  calendars: Calendar[];
+}
+
 /** What is on the days, from the API's answer: an invitation you declined isn't. */
-export function entriesOf(period: Period): Entry[] {
+export function entriesOf(period: Shown): Entry[] {
   const calendars = new Map(period.calendars.map((calendar) => [calendar.id, calendar]));
   const events = period.events
     .filter((event) => event.reply !== "declined")

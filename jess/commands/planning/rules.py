@@ -7,7 +7,7 @@ nothing relaxes is where a task is `allowed`: in some window of yours, whichever
 
 import uuid
 from collections import defaultdict
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from uuid import UUID
@@ -178,12 +178,23 @@ def where_allowed(book: Book, item: Placed) -> tuple[spans.Span, ...]:
 
 
 async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
-    session: AsyncSession, item_ids: Collection[UUID], days: _Days, until: datetime, now: datetime, zone: ZoneInfo
+    session: AsyncSession,
+    item_ids: Collection[UUID],
+    days: _Days,
+    until: datetime,
+    now: datetime,
+    zone: ZoneInfo,
+    *,
+    also: Sequence[Placed] = (),
 ) -> Hours:
-    """For these items, on the days planned; where each is allowed goes on until `until`, for due dates further out."""
+    """
+    For these items, on the days planned; where each is allowed goes on until `until`, for due dates further out.
+
+    `also`: what is to be placed and is no item, such as a meeting that isn't agreed yet.
+    """
     period = Period(starts_at=comes_at(days[0], None, zone), ends_at=until)
     book = await read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
-    items = await read_placed(session, item_ids)
+    items = [*await read_placed(session, item_ids), *also]
     made = _Translation(zone, days, items)
     for rule in await list_rules(session):
         made.add(rule)

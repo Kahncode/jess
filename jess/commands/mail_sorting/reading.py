@@ -52,6 +52,8 @@ class EmailRead(_Said):
     number: int
     needs_user: bool
     calls_for: Annotated[list[CallsFor], Field(max_length=4)] = []
+    # A day or a time to meet is proposed in it: the user's answer, which isn't sorted, may settle it
+    proposes_time: bool = False
     to_do: Annotated[list[ToDo], Field(max_length=10)] = []
     # The user is done with it: it can leave the inbox
     archive: bool = False

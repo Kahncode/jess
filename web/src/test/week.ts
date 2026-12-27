@@ -25,14 +25,15 @@ export function event(
   id: string,
   starts: string,
   ends: string,
-  more: Partial<Schemas["CalendarEventView"]> = {},
-): Schemas["CalendarEventView"] {
+  more: Partial<Schemas["EventWithNotes"]> = {},
+): Schemas["EventWithNotes"] {
   const whole = starts.length === "2026-12-16".length;
   return {
     id,
     calendar_id: "Work",
     title: id,
     description: "",
+    notes: null,
     place: "",
     starts_at: whole ? `${starts}T00:00:00Z` : starts,
     ends_at: whole ? `${ends}T00:00:00Z` : ends,
