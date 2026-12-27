@@ -100,6 +100,14 @@ async def find_calendar(session: AsyncSession, calendar_id: UUID) -> Found:
     return Found(vault_name(connection), connection.space_id, where, calendar.name, zone)
 
 
+async def find_main_calendar(session: AsyncSession, connection_id: UUID) -> Found:
+    """The account's own. Raises as `find_calendar` does."""
+    main = select(CalendarRow.id).where(CalendarRow.connection_id == connection_id, CalendarRow.main)
+    if (calendar_id := (await session.execute(main)).scalar_one_or_none()) is None:
+        raise CalendarNotFoundError
+    return await find_calendar(session, calendar_id)
+
+
 async def find_event(session: AsyncSession, event_id: UUID) -> Found:
     query = select(CalendarEventRow).where(CalendarEventRow.id == event_id).execution_options(populate_existing=True)
     if (event := (await session.execute(query)).scalar_one_or_none()) is None:

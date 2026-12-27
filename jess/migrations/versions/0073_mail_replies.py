@@ -1,8 +1,8 @@
 """
 Drafts that follow what becomes of them, and the replies asked about
 
-Revision ID: 0070
-Revises: 0069
+Revision ID: 0073
+Revises: 0072
 Create Date: 2026-12-27
 """
 
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision: str = "0070"
-down_revision: str | None = "0069"
+revision: str = "0073"
+down_revision: str | None = "0072"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

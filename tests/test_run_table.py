@@ -1,7 +1,5 @@
 """
-The table of runs (tech §1.3, §1.4): what each kind of run that exists may use, run and send, checked against the code.
-
-It is written out on purpose. A new kind of run, tool, command of a tool or way out fails here until its row says it.
+The table of runs (tech §1.3, §1.4), checked against the code. Its rows are in `tests/run_rows.py`.
 """
 
 import json
@@ -29,6 +27,7 @@ from tests.capture_desk import Capturing, capture_desk
 from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
+from tests.meeting_notes_desk import Noting, notes
 from tests.ritual_desk import EVERY_DAY, GREETING, built_in
 from tests.run_rows import AGENT_JOBS, AGENT_RUNS, CHATS_OF_THEIR_OWN, MODEL_RUNS, OF_MAIL, WAY_OUT, ModelRun
 from tests.sorting_desk import add, there
@@ -142,7 +141,10 @@ async def mail(
 async def test_so_does_the_sorting_of_mail(mail: SortingMail, asked: list[frozenset[str]]) -> None:
     await mail.receive("The move")
     await mail.receive("Spring sale")
-    await mail.wake(read(to_do("Book the van"), {"archive": True}))
+    await mail.receive("Lunch")
+    settles = {"needs_user": True, "calls_for": ["meeting"]}
+    agreed = calls("final_result", settled=True, title="Lunch", day="2099-01-05", time="12:00")
+    await mail.wake(read(to_do("Book the van"), {"archive": True}, settles), agreed)
     assert len(await mail.cards("effects.approve")) == 1
     await _held_to(MODEL_RUNS["mail.sort_run", "shared"], mail, asked)
 
@@ -154,6 +156,13 @@ async def test_so_does_the_reading_of_what_you_sent(mail: SortingMail, asked: li
     await mail.work()
     assert mail.models.answers == []
     await _held_to(MODEL_RUNS["writing.read_sent", "yours"], mail, asked)
+
+
+async def test_so_do_the_notes_before_a_meeting(mail: SortingMail, asked: list[frozenset[str]]) -> None:
+    noting = Noting(mail)
+    await noting.meet("Kick-off", with_=("ada@example.com",))
+    await noting.wake(notes(about=[("A kick-off", 0)]))
+    await _held_to(MODEL_RUNS["calendar.notes_run", "shared"], mail, asked)
 
 
 async def _reply_drafted(mail: SortingMail) -> None:

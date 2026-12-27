@@ -108,6 +108,17 @@ New tasks take free time, appointments push blocks aside, and the rest is asked 
 - **A yes** (`answering.py`) reads the calendars and writes in the request, as one change set with the answer: `plan.answer` for times, `plan.way_out` for next week and drop. It does exactly what the card kept (`decisions.about`). When a time was taken meanwhile, nothing is written, the answer says so, and the card stays open as a new version with what is free now. The same goes for an exception allowed in the Week that is refused as `no_longer_free`: the task's open card shows what is free now. 409 `calendar_unread` when a calendar can't be read.
 - **Tests:** `tests/test_between_replans.py` (the two cases, the invariant that nothing else moves or is placed, calendars unread), `tests/test_between_replans_travel.py` (trips) and `tests/test_plan_cards.py` (one card for each matter, settling on both sides, each answer).
 
+## Free times for a meeting
+
+Three times to offer someone in a message ([features §14](../spec/features/05-rituals-and-daily-work.md); migration 0071): `jess/commands/free_times/`, given by the tool `calendar_free_times` (`jess/tools/free_times.py`) to every run but a sub-run. Code finds them, on the [solver](#the-solver): no model does.
+
+- **What it takes:** how long, the space, whom it is with (by name or id), the place when you go somewhere, and the days, from tomorrow and for two weeks when not said, 32 at most. A name that is nobody's, or several people's, is asked about, and nothing is looked for.
+- **What a time respects:** one of your windows, the hours of each person whose hours are known, your calendars after a sync, every planned block, which stays where it is, the trips of all that, and the way there and back. The rules are those of a task of that space. The gap you want after each meeting is after this one too, and the most you work on one task in one go isn't about it. Rules that are always so or ask first hold, as do your hours, days and no-go times whatever their strength. A limit or a break you want when possible gives way only when nothing else is left, and the time says so (`over_a_wish`).
+- **Which three:** the soonest, each on a day of its own while other days have room, from a quarter of an hour when that day has one.
+- **When there is none,** the answer says why: a calendar that can't be read (`refusal`), or whose hours never meet (`unmet`). It also says whose hours aren't known, and when no travel was counted for the place.
+- **Nothing is held.** What was found for someone is kept in `offered_times`, in the place of what the same people were offered before. After each sync, an email from an address you know of theirs, or an event they are invited to, new or at one of these times, ends the offer. Otherwise, once an event of yours is on one of the times, a card says it is taken (`meetings.time_taken`, neither of whose answers changes anything), once for the offer. A block of a task isn't told, as a replan moves it. It counts from when the tool gave the times: Jess can't tell whether you sent them.
+- **Tests:** `tests/test_free_times.py` (a property test of the rules, everyone's hours and the days, across a clock change; the tool; told once, and not after an answer).
+
 ## What the Week reads
 
 From Jess's copy of your calendars alone: nothing here is asked of Google, nor written ([features §7, §19b](../spec/features/03-planning-and-time.md)).

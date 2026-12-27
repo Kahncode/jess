@@ -25,7 +25,12 @@ from jess.db.time_models import Run
 from shared.calendar_contract import OwnEventAction
 
 # What writes an event's words, not its time alone
-_WRITES_WORDS = (OwnEventAction.CREATE, OwnEventAction.CHANGE, OwnEventAction.CHANGE_WITH_GUESTS)
+_WRITES_WORDS = (
+    OwnEventAction.CREATE,
+    OwnEventAction.CREATE_WITH_GUESTS,
+    OwnEventAction.CHANGE,
+    OwnEventAction.CHANGE_WITH_GUESTS,
+)
 
 
 def _changed(table: str, *columns: str) -> Any:  # noqa: ANN401 - a query of ids

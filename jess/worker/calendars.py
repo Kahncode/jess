@@ -1,4 +1,4 @@
-"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the sorting of new mail and keeping in touch (`jess.commands.calendars`)."""
+"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the sorting of new mail, the notes before meetings and keeping in touch (`jess.commands.calendars`)."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -7,6 +7,7 @@ from jess.commands.calendars.polling import queue_due
 from jess.commands.calendars.settling import queue_settling
 from jess.commands.mail.polling import queue_due_mail
 from jess.commands.mail_sorting.routine import turn_on as sort_mail
+from jess.commands.meeting_notes.routine import turn_on as make_notes
 from jess.commands.people.looking_back import queue_looking_back
 from jess.commands.people.touch_routine import turn_on as keep_in_touch
 from jess.commands.planning.checking import turn_on
@@ -28,6 +29,7 @@ async def poll_pass(database: Database, now: datetime) -> None:
             await queue_settling(session, now)
             await turn_on(session, now)
             await sort_mail(session, now)
+            await make_notes(session, now)
             await keep_in_touch(session, now)
 
 

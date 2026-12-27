@@ -715,7 +715,7 @@ export interface paths {
         };
         /**
          * Get Events
-         * @description The events that touch a period, as last read, with every calendar's last read and what stops it.
+         * @description The events that touch a period, as last read, with every calendar's last read and what stops it, and the notes before each meeting.
          */
         get: operations["get_events_api_calendar_events_get"];
         put?: never;
@@ -4953,15 +4953,6 @@ export interface components {
             /** Untrusted */
             untrusted: boolean;
         };
-        /** CalendarPeriod */
-        CalendarPeriod: {
-            /** Blocks */
-            blocks: components["schemas"]["BlockView"][];
-            /** Calendars */
-            calendars: components["schemas"]["CalendarHealth"][];
-            /** Events */
-            events: components["schemas"]["CalendarEventView"][];
-        };
         /** CalendarView */
         CalendarView: {
             /** Color */
@@ -6203,6 +6194,23 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** EmailSource */
+        EmailSource: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "email";
+            /** Link */
+            link: string | null;
+            /** Subject */
+            subject: string;
+        };
         /**
          * EmbeddingModelView
          * @description A model that finds by meaning, with its price in dollars for a million tokens read.
@@ -6295,6 +6303,22 @@ export interface components {
          */
         EventKind: "normal" | "out_of_office" | "focus_time" | "working_location" | "birthday" | "from_mail" | "other";
         /**
+         * EventSource
+         * @description The meeting's own event.
+         */
+        EventSource: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "event";
+        };
+        /**
          * EventStatus
          * @description A cancelled event is a deleted one: it is never given. Stored: never rename one.
          * @enum {string}
@@ -6323,6 +6347,56 @@ export interface components {
             /** Text */
             text: string | null;
             to_status: components["schemas"]["Status"] | null;
+        };
+        /**
+         * EventWithNotes
+         * @description What the app shows of an event. Never an agent's tool: the notes would reach whom it writes to.
+         */
+        EventWithNotes: {
+            /** Author */
+            author: string | null;
+            /** Busy */
+            busy: boolean;
+            /**
+             * Calendar Id
+             * Format: uuid
+             */
+            calendar_id: string;
+            /** Description */
+            description: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["EventKind"];
+            /** Link */
+            link: string | null;
+            /** Made By Jess */
+            made_by_jess: boolean;
+            notes: components["schemas"]["MeetingNotes"] | null;
+            /** Place */
+            place: string;
+            reply: components["schemas"]["Reply"] | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Starts On */
+            starts_on: string | null;
+            status: components["schemas"]["EventStatus"];
+            /** Title */
+            title: string;
+            /** Untrusted */
+            untrusted: boolean;
         };
         /** EventsAhead */
         EventsAhead: {
@@ -7110,6 +7184,21 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ItemSource */
+        ItemSource: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "item";
+            /** Title */
+            title: string;
+        };
         /**
          * ItemStatusIs
          * @description When an item's status changes: to `status` ("when Book the room is done"), or, with none, to any other.
@@ -7397,6 +7486,21 @@ export interface components {
             why: string;
             /** Wrong */
             wrong: string;
+        };
+        /** LastContact */
+        LastContact: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "meeting";
+            /** Link */
+            link: string | null;
         };
         LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed" | "stopped");
         /**
@@ -7713,6 +7817,22 @@ export interface components {
          * @enum {string}
          */
         MarkState: "met" | "skipped" | "confirmed";
+        /** MeetingNotes */
+        MeetingNotes: {
+            /** About */
+            about: components["schemas"]["NoteLine"][];
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** More People */
+            more_people: number;
+            /** Open */
+            open: components["schemas"]["NoteLine"][];
+            /** People */
+            people: components["schemas"]["NotePerson"][];
+        };
         /** Merge */
         Merge: {
             /**
@@ -8204,6 +8324,23 @@ export interface components {
              */
             starts: string;
         };
+        /** NoteLine */
+        NoteLine: {
+            source: components["schemas"]["NoteSource"];
+            /** Text */
+            text: string;
+        };
+        /** NotePerson */
+        NotePerson: {
+            /** Address */
+            address: string;
+            last_contact: components["schemas"]["LastContact"] | null;
+            /** Name */
+            name: string | null;
+            /** Person Id */
+            person_id: string | null;
+        };
+        NoteSource: components["schemas"]["EventSource"] | components["schemas"]["ItemSource"] | components["schemas"]["EmailSource"];
         /** Objective */
         Objective: {
             item: components["schemas"]["ItemSummary"];
@@ -8577,6 +8714,15 @@ export interface components {
             person_ids: string[];
             /** Reach People */
             reach_people?: boolean | null;
+        };
+        /** PeriodShown */
+        PeriodShown: {
+            /** Blocks */
+            blocks: components["schemas"]["BlockView"][];
+            /** Calendars */
+            calendars: components["schemas"]["CalendarHealth"][];
+            /** Events */
+            events: components["schemas"]["EventWithNotes"][];
         };
         /**
          * Permission
@@ -12953,7 +13099,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CalendarPeriod"];
+                    "application/json": components["schemas"]["PeriodShown"];
                 };
             };
             /** @description Validation Error */

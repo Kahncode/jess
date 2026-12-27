@@ -1,4 +1,9 @@
-"""The rows of the table of runs (tests/test_run_table.py): what each kind of run may use, run and send."""
+"""
+The rows of the table of runs (tech §1.3, §1.4): what each kind of run that exists may use, run and send.
+
+They are written out on purpose. A new kind of run, tool, command of a tool or way out fails `tests/test_run_table.py`
+until its row says it.
+"""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -55,7 +60,7 @@ BRAIN = {
 }
 # The way out of Jess: what these do is decided by the trust rules (`effects.request`)
 WAY_OUT = dict.fromkeys(
-    ("event_cancel", "event_change", "event_create", "event_move"),
+    ("event_cancel", "event_change", "event_create", "event_invite", "event_move", "event_remove_guests"),
     frozenset({"effects.request", "own_events.record", "own_events.record_told"}),
 )
 # Jess's own blocks, on its own calendar
@@ -80,9 +85,12 @@ KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
 INTERVIEW = {"writing_ask": {"decisions.raise"}, "writing_propose": {"decisions.raise_approval"}}
 
+# Finds times to offer, and remembers them until they are answered. Never for a sub-run, which writes to nobody
+OFFERS = {"calendar_free_times": frozenset[str]()}
+
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT
+UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL,
@@ -117,7 +125,14 @@ MODEL_RUNS = {
     # Your sent emails: what it saw is for the interview, never for the page
     ("writing.read_sent", "yours"): ModelRun(frozenset()),
     # The reader again: what it files away is decided by the trust rules
-    ("mail.sort_run", "shared"): ModelRun(frozenset({"mail.propose", "effects.request"}), tainted=True),
+    ("mail.sort_run", "shared"): ModelRun(
+        frozenset(
+            {"mail.propose", "effects.request", "decisions.raise", "mail.close_meeting", "own_events.record_told"}
+        ),
+        tainted=True,
+    ),
+    # The reader once more: all it leaves is the notes, which no command writes and no tool answers
+    ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
     # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
     ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
     # What you changed in a draft: a line to offer for your page
@@ -125,7 +140,7 @@ MODEL_RUNS = {
 }
 
 
-# Those that need a mailbox
-OF_MAIL = {"mail.sort_run", "mail.write_run", "mail.learn_run", "writing.read_sent"}
+# Those that need an account
+OF_MAIL = {"mail.sort_run", "mail.write_run", "mail.learn_run", "writing.read_sent", "calendar.notes_run"}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
 AGENT_JOBS = {"rituals.part_run"}
