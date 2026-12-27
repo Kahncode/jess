@@ -102,7 +102,7 @@ async def _companies_of(session: AsyncSession, addresses: Collection[str]) -> di
         .where(func.lower(ContactAddress.address).in_(addresses), ContactAddress.claimed_by.is_(None))
         .where(ContactAddress.channel == Channel.EMAIL, company.is_not(None))
     )
-    return dict((await session.execute(query)).tuples().all())
+    return {address: company_id for address, company_id in await session.execute(query)}
 
 
 @register_check
