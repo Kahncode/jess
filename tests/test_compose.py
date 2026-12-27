@@ -151,3 +151,29 @@ def test_the_brain_reads_the_pages_writes_its_index_and_reaches_jess_alone(
     assert not [name for name, service in services.items() if "brain" in service.get("depends_on", {})]
     networks = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["networks"]
     assert networks["brain"]["internal"] is True
+
+
+def test_the_sandbox_mounts_nothing_of_yours_and_shares_its_networks_with_jess_alone(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    sandbox = services["sandbox"]
+    assert not {"volumes", "ports", "cap_add", "env_file"} & set(sandbox)
+    assert (sandbox["secrets"], set(sandbox["environment"])) == (["sandbox_token"], {"JESS_SANDBOX_RUNS"})
+    assert set(sandbox["networks"]) == {"sandbox", "jess-sandbox"}
+    # No other container's user: what a run that got out could open is nobody's
+    assert sandbox["user"] not in {service.get("user") for name, service in services.items() if name != "sandbox"}
+    assert not [
+        option for option in sandbox["security_opt"] if option.endswith(("seccomp=unconfined", "apparmor=unconfined"))
+    ]
+    assert {name for name, service in services.items() if "jess-sandbox" in service.get("networks", [])} == {
+        "api",
+        "worker",
+        "sandbox",
+    }
+    assert {name for name, service in services.items() if "sandbox_token" in service.get("secrets", [])} == {
+        "api",
+        "worker",
+        "sandbox",
+    }
+    networks = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["networks"]
+    assert all(networks[name]["internal"] for name in sandbox["networks"])

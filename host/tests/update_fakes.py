@@ -30,7 +30,7 @@ class FakeInstance:
     tools: set[str] = field(default_factory=set)
     link: str = ""
     pulled: set[str] = field(default_factory=set)
-    brains: set[str] = field(default_factory=set)  # the brain's images here
+    parts: set[str] = field(default_factory=set)  # the brain's and the sandbox's images here
     failing_checks: set[str] = field(default_factory=set)  # failing before any update
     repairs: list[str] = field(default_factory=list)
     jobs_until: float = 0.0  # when the running jobs end
@@ -95,7 +95,7 @@ class FakeInstance:
         self.step("stage")
         (self.root / "updates" / "releases" / target.version).mkdir(parents=True, exist_ok=True)
         self.tools.add(target.version)
-        self.brains |= {self.registry[target.version].brain or ""} - {""}
+        self.parts |= self.registry[target.version].parts
 
     def notes(self, target: Release) -> str:
         self.step("notes")
@@ -267,12 +267,12 @@ class FakeInstance:
             LocalImage(self.registry[version].digest, (f"{repository}:{version}",)) for version in sorted(self.pulled)
         ]
 
-    def unused_brain_images(self, kept: list[Release]) -> list[str]:
-        return sorted(self.brains - {self.registry[release.version].brain for release in kept})
+    def unused_part_images(self, kept: list[Release]) -> list[str]:
+        return sorted(self.parts.difference(*(self.registry[release.version].parts for release in kept)))
 
     def remove_image(self, reference: str) -> None:
         self.step("remove_image")
-        self.brains.discard(reference)
+        self.parts.discard(reference)
         self.pulled.discard(reference.rpartition(":")[2])
 
     def tool_versions(self) -> list[str]:

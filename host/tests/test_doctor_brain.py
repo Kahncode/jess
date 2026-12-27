@@ -34,7 +34,7 @@ def test_the_shipped_brain_container_passes() -> None:
     [
         ({"networks": ("jess_app", "jess_brain")}, "jess_app"),
         ({"networks": ("bridge",)}, "bridge"),
-        ({"networks": ()}, "isn't on its own network"),
+        ({"networks": ()}, "isn't on the network jess_brain"),
         ({"ports": (PublishedPort("127.0.0.1", 8084, "8084/tcp"),)}, "8084"),
         ({"mounts": (ROOT / "config" / "secrets" / "secrets_token",)}, "secrets_token"),
         ({"mounts": (ROOT / "vault",)}, "vault"),

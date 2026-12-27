@@ -120,6 +120,14 @@ class Host(Protocol):
         """Whether each mailbox's sign-in could send mail, from the app in this container. Nothing is sent."""
         ...
 
+    def sandbox_settings(self, container: str) -> dict[str, str | None]:
+        """Each setting the sandbox needs, tried in its container, with what is wrong with it."""
+        ...
+
+    def sandbox_rules(self, container: str) -> dict[str, bool]:
+        """Whether each rule that keeps a run apart holds, tried by runs the app in this container starts."""
+        ...
+
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
         """The status a request gets, without following a redirect."""
         ...

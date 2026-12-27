@@ -41,6 +41,8 @@ class FakeHost:
     networks: dict[str, Network] = field(default_factory=dict)
     logged: dict[str, str] = field(default_factory=dict)
     rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
+    settings: dict[str, str | None] = field(default_factory=lambda: {"seccomp": None, "apparmor": None})
+    apart: dict[str, bool] = field(default_factory=lambda: {"a run can't read another's files": True})
     probes: list[SendProbe] = field(
         default_factory=lambda: [SendProbe("Google, work account", chosen=False, can_send="no")]
     )
@@ -82,6 +84,14 @@ class FakeHost:
     def send_probes(self, container: str) -> list[SendProbe]:
         assert container == "jess-api-1"
         return self.probes
+
+    def sandbox_settings(self, container: str) -> dict[str, str | None]:
+        assert container == "jess-sandbox-1"
+        return self.settings
+
+    def sandbox_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-api-1"
+        return self.apart
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:  # noqa: ARG002
         self.asked.append((method, url, headers))
@@ -125,9 +135,18 @@ def safe_host() -> FakeHost:
                 networks=("jess_brain",),
             ),
             Container(
+                "jess-sandbox-1",
+                mounts=(ROOT / "config" / "secrets" / "sandbox_token",),
+                networks=("jess_jess-sandbox", "jess_sandbox"),
+            ),
+            Container(
                 "jess-postgres-1", {"PGDATA": "/var/lib/postgresql/18/docker", "POSTGRES_HOST_AUTH_METHOD": "trust"}
             ),
         ],
-        networks={"jess_brain": Network(internal=True, containers=("jess-api-1", "jess-brain-1", "jess-worker-1"))},
+        networks={
+            "jess_brain": Network(internal=True, containers=("jess-api-1", "jess-brain-1", "jess-worker-1")),
+            "jess_jess-sandbox": Network(internal=True, containers=("jess-api-1", "jess-sandbox-1", "jess-worker-1")),
+            "jess_sandbox": Network(internal=True, containers=("jess-sandbox-1",)),
+        },
         routes=list(ROUTES),
     )

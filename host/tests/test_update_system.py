@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from install_fakes import FakeMachine
-from jess_host.install import layout
+from jess_host.install import apparmor, layout
 from jess_host.install.machine import Completed, InstallError
 from jess_host.update import api, registry, timer
 from jess_host.update.folders import repair
@@ -150,6 +150,27 @@ def test_a_shared_folder_with_the_wrong_owner_or_mode_is_repaired_and_reported()
 
     assert machine.folders[root / "data"] == (990, 990, 0o2770)
     assert fixed == [f"Fix the owner and mode of {root / 'data'}"]
+    assert repair(machine, root) == []
+
+
+def test_the_sandbox_s_profile_is_loaded_again_when_it_isn_t_and_replaced_when_it_changed() -> None:
+    machine = FakeMachine(users={"root": (0, 0), "jess": (990, 990)}, groups={"root": 0, "jess": 990})
+    machine.write_file(apparmor.ENABLED, b"Y\n", user=0, group=0, mode=0o444)
+    root = Path("/srv/jess é")
+    machine.tools.discard("apparmor_parser")
+    with pytest.raises(UpdateError, match="install apparmor"):
+        repair(machine, root)
+
+    machine.tools.add("apparmor_parser")
+    machine.files.pop(apparmor.TARGET)
+    repair(machine, root)
+    assert machine.files[apparmor.TARGET].content == apparmor.SOURCE.read_bytes()
+    assert repair(machine, root) == []
+
+    del machine.files[apparmor.LOADED]  # unloaded since
+    assert len(repair(machine, root)) == 1
+    machine.files[apparmor.TARGET].content = b"an older release's"
+    assert len(repair(machine, root)) == 2
     assert repair(machine, root) == []
 
 

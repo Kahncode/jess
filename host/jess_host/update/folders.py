@@ -1,22 +1,23 @@
 """
 The instance's folders and secrets, as the layout of these host tools wants them (tech §1.14).
 
-At every start, `repair` gives the folders back their owner, group and mode. During an update, `apply_layout` creates
-what the new release's layout adds: only that release's host tools know it, so `jess layout` runs it from them.
+At every start, `repair` gives the folders back their owner, group and mode, and loads the sandbox's AppArmor profile
+if it isn't. During an update, `apply_layout` creates what the new release's layout adds: only that release's host tools
+know it, so `jess layout` runs it from them.
 """
 
 from collections.abc import Sequence
 from pathlib import Path
 
-from jess_host.install import layout
+from jess_host.install import apparmor, layout
 from jess_host.install.actions import Action, apply
 from jess_host.install.machine import InstallError, Machine
 from jess_host.update.ports import UpdateError
 
 
 def repair(machine: Machine, root: Path) -> list[str]:
-    """Fix each folder that differs, and say what was fixed. Never what is inside them."""
-    return _apply(layout.folders(machine, root, layout.ids(machine)), machine)
+    """Fix each folder that differs, and the sandbox's profile, and say what was fixed. Never what is inside them."""
+    return _apply([*layout.folders(machine, root, layout.ids(machine)), *apparmor.actions(machine)], machine)
 
 
 def apply_layout(machine: Machine, root: Path) -> list[str]:

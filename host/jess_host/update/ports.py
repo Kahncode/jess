@@ -100,7 +100,7 @@ class Instance(Protocol):
         """
         Copy the Compose file out of the verified image, and install its host tools in their own folder.
 
-        The brain's image, which that file names by digest, is verified and pulled too.
+        The brain's and the sandbox's images, which that file names by digest, are verified and pulled too.
         """
         ...
 
@@ -112,7 +112,7 @@ class Instance(Protocol):
 
     # The instance's folders and its self-check
     def repair_folders(self) -> list[str]:
-        """Fix the owner, group and mode of the instance's folders; say what was fixed."""
+        """Fix the owner, group and mode of the instance's folders, and load the sandbox's profile; say what was fixed."""
         ...
 
     def apply_layout(self, version: str) -> list[str]:
@@ -196,8 +196,8 @@ class Instance(Protocol):
     # Cleanup
     def images(self, repository: str) -> list[LocalImage]: ...
 
-    def unused_brain_images(self, kept: list[Release]) -> list[str]:
-        """The references of the brain's images that none of these releases names."""
+    def unused_part_images(self, kept: list[Release]) -> list[str]:
+        """The references of the brain's and the sandbox's images that none of these releases names."""
         ...
 
     def remove_image(self, reference: str) -> None: ...

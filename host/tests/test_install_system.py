@@ -15,10 +15,11 @@ from jess_host.update.system import SystemInstance
 NEW_TOOLS = """
 import os, sys
 from jess_host import cli
-from jess_host.install import layout
+from jess_host.install import apparmor, layout
 
 me = os.getuid(), os.getgid()
 layout.account = lambda machine: []
+apparmor.actions = lambda machine: []
 layout.FOLDERS = tuple(layout.Spec(name, *me, 0o700) for name in ("data", "config", "config/secrets", "vault"))
 layout.SECRETS = tuple(layout.Spec(f"config/secrets/{name}", *me, 0o400) for name in ("old", "new"))
 sys.exit(cli.main())

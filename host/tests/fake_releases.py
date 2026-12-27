@@ -20,7 +20,7 @@ class Image:
     breaks_previous: bool = False  # its migration leaves a database the previous image can't start on
     doctor_failures: tuple[str, ...] = ()
     layout: dict[str, int] = field(default_factory=lambda: {"data": 0o2770})  # the folders it needs, with their modes
-    brain: str | None = None  # the brain's image its Compose file names
+    parts: frozenset[str] = frozenset()  # the brain's and the sandbox's images its Compose file names
     build: int = 0  # another build of the same version: the tag now points to another image
 
     @property

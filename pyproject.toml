@@ -91,7 +91,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "jess/migrations/versions/*" = ["D400", "D415", "INP001", "S608"] # revision files: their SQL is built from their own constants
 
 [tool.importlinter]
-root_packages = ["jess", "jess_backups", "jess_brain", "jess_secrets", "shared", "jess_host"]
+root_packages = ["jess", "jess_backups", "jess_brain", "jess_sandbox", "jess_secrets", "shared", "jess_host"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -119,6 +119,12 @@ source_modules = ["jess_brain"]
 forbidden_modules = ["jess", "shared"]
 
 [[tool.importlinter.contracts]]
+name = "sandbox is its own image, of the standard library and the frames of its connection alone: it never imports the app (tech §1.6)"
+type = "forbidden"
+source_modules = ["jess_sandbox", "shared.sandbox_frames"]
+forbidden_modules = ["jess", "shared.core", "pydantic"]
+
+[[tool.importlinter.contracts]]
 name = "only the registry knows a provider's adapter: the rest uses Jess's own interfaces (tech §5.1, D67)"
 type = "protected"
 protected_modules = ["jess.providers.google"]
@@ -136,7 +142,7 @@ type = "forbidden"
 source_modules = ["jess.parsing"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
-    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.settings",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.sandbox", "jess.settings",
     "jess.solver", "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
@@ -147,7 +153,7 @@ type = "forbidden"
 source_modules = ["jess.solver"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
-    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.settings",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.sandbox", "jess.settings",
     "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
@@ -159,7 +165,7 @@ source_modules = ["jess_host"]
 forbidden_modules = ["jess", "shared"]
 
 [tool.pyright]
-include = ["jess", "jess_backups", "jess_brain", "jess_secrets", "shared", "host", "tests"]
+include = ["jess", "jess_backups", "jess_brain", "jess_sandbox", "jess_secrets", "shared", "host", "tests"]
 pythonVersion = "3.14"
 typeCheckingMode = "standard"
 # The host tools' tests import their fakes as pytest does, from their own folder

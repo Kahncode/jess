@@ -1,5 +1,5 @@
-# Jess in production: PostgreSQL, its backups, the migrations, the API, the worker, `secrets` and `brain` (tech §1.2,
-# §1.8, §1.13, §1.14, §2.8, §6.2).
+# Jess in production: PostgreSQL, its backups, the migrations, the API, the worker, `secrets`, `brain` and `sandbox` (tech §1.2,
+# §1.6, §1.8, §1.13, §1.14, §2.8, §6.2).
 #
 # Its variables come from config/.env, which the installer writes:
 #   JESS_ROOT   the instance's folder (default /srv/jess); development and CI use another one
@@ -8,10 +8,13 @@
 #   JESS_IMAGE  the image of the API, the worker and the migrations
 #   JESS_ADDRESS  Jess's address, https://<server>.<tailnet>.ts.net: passkeys are bound to it (tech §1.9)
 #   JESS_BRAIN_IMAGE  optional, the image of `brain`: a release's Compose file names its own, by digest
+#   JESS_SANDBOX_IMAGE  optional, the image of `sandbox`, as for `brain`
+#   JESS_SANDBOX_RUNS  optional, how many programs run at once in `sandbox`, at least 2 (default 4): background work
+#                      gets half of them, so a chat always finds a place
 #   JESS_BACKUP_EVERY_MINUTES  optional, how often backups go to your bucket, 15 to 1440 (default 60)
 #   JESS_APP_PORT, JESS_ADMIN_PORT  optional, the host ports on 127.0.0.1 (default 8080 and 8081)
 # and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token, secrets_token,
-# brain_token.
+# brain_token, sandbox_token.
 # The vault's master key is in config/vault-key/, which only `secrets` and its one-shots `secrets-key` and
 # `secrets-rotate` mount.
 #
@@ -239,8 +242,8 @@ services:
       # The worker's, for Settings to say it
       BACKUPS__OFF_SITE_EVERY_MINUTES: ${JESS_BACKUP_EVERY_MINUTES:-60}
     # The updater token authenticates the host updater on the admin port (tech §1.10); the service credential, Jess
-    # to `secrets`; the brain token, Jess and `brain` to each other
-    secrets: [db_app_password, updater_token, secrets_token, brain_token]
+    # to `secrets`; the brain token, Jess and `brain` to each other; the sandbox token, Jess to `sandbox`
+    secrets: [db_app_password, updater_token, secrets_token, brain_token, sandbox_token]
     volumes:
       - &data
         type: bind
@@ -297,7 +300,7 @@ services:
     environment:
       # How often what changed is copied to your bucket, from 15 minutes to a day (1440)
       BACKUPS__OFF_SITE_EVERY_MINUTES: ${JESS_BACKUP_EVERY_MINUTES:-60}
-    secrets: [db_app_password, secrets_token, brain_token]
+    secrets: [db_app_password, secrets_token, brain_token, sandbox_token]
     volumes:
       - *data
       - *captures
@@ -514,10 +517,49 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # Where programs run for Jess, each apart from the others (jess_sandbox, tech §1.6, D169). It mounts nothing of yours,
+  # holds one token, and refuses to start when a setting below is weaker (jess_sandbox/checks.py). Nothing waits for it
+  sandbox:
+    image: ${JESS_SANDBOX_IMAGE:-jess-sandbox:local}
+    # Its own user, which owns no file of the server: not the one of the other containers
+    user: "47610:47610"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's own profile, and the calls bubblewrap needs
+      - seccomp=./sandbox/seccomp.json
+      # The host tools load it (host/jess_host/install/jess-sandbox.apparmor). A server without AppArmor ignores it
+      - apparmor=jess-sandbox
+      # Docker covers parts of /proc, and the kernel then refuses a run a /proc of its own. The AppArmor profile closes
+      # those parts, and a run sees only its own /proc
+      - systempaths=unconfined
+    environment:
+      JESS_SANDBOX_RUNS: ${JESS_SANDBOX_RUNS:-4}
+    secrets: [sandbox_token]
+    networks:
+      sandbox: {}
+      jess-sandbox:
+        # The one address it listens on
+        aliases: [runs]
+    healthcheck:
+      test: ["CMD", "python", "-m", "jess_sandbox", "healthcheck"]
+      interval: 10s
+      timeout: 30s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 2G, pids: 1024}
+    # It ends by itself each night, when no run is going on, and starts clean
+    restart: unless-stopped
+    logging: *logging
+
 # Each network joins only the containers that table §1.2 lets talk. Docker networks go both ways, so each pair that
 # talks gets its own network, and a container on several never forwards between them. `internal` networks have no
-# way out of the host. `sandbox` and `egress` come in a later milestone (M11b) and join these networks
-# unchanged; Compose creates a network once a container uses it.
+# way out of the host. `egress` comes later in M11b and joins these networks unchanged; Compose creates a network once a container uses it.
 networks:
   # jess ↔ postgres. Postgres is on no other network, so nothing else reaches it
   database:
@@ -532,12 +574,16 @@ networks:
     internal: true
   # egress → the open web: external policy
   egress-internet: {}
-  # sandbox → egress, its only way out
+  # sandbox → egress, its only way out. The host has no address on it, as on `brain`
   sandbox:
     internal: true
-  # jess → sandbox: tool runs
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+  # jess → sandbox: tool runs. The host has no address on it either
   jess-sandbox:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
   # jess ↔ brain: the search index, which reaches nothing else. The host has no address on it either, so what listens
   # there is out of reach too
   brain:
@@ -569,3 +615,6 @@ secrets:
   # Jess's and `brain`'s to each other: the API, the worker and `brain`, nothing else
   brain_token:
     file: ${JESS_ROOT:-/srv/jess}/config/secrets/brain_token
+  # Jess's to `sandbox`: the API, the worker and `sandbox`. Its own user reads it, so the folder closes it to others
+  sandbox_token:
+    file: ${JESS_ROOT:-/srv/jess}/config/secrets/sandbox_token

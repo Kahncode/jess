@@ -10,6 +10,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from jess_host.doctor.answers import parse_routes, parse_rules, parse_send_probes, parse_settings
 from jess_host.doctor.facts import (
     ApiRoute,
     Container,
@@ -26,6 +27,8 @@ _LISTEN = "0A"
 # Enough for a day of a quiet instance, and quick to read
 _LOG_LINES = 5000
 _DOCKER_TIMEOUT_SECONDS = 30
+# The sandbox's probe starts several runs and waits for the limits that end them
+_PROBE_TIMEOUT_SECONDS = 120
 _BLOCK, _LONGEST_CREDENTIAL = 1024 * 1024, 4096
 _HTTP_TIMEOUT_SECONDS = 10
 
@@ -104,10 +107,17 @@ class SystemHost:
         return parse_routes(_docker("exec", container, "python", "-m", "jess", "routes"))
 
     def write_rules(self, container: str) -> dict[str, bool]:
-        return parse_write_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"))
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"), "the broker")
 
     def send_probes(self, container: str) -> list[SendProbe]:
         return parse_send_probes(_docker("exec", container, "python", "-m", "jess", "send-probe"))
+
+    def sandbox_settings(self, container: str) -> dict[str, str | None]:
+        return parse_settings(_docker("exec", container, "python", "-m", "jess_sandbox", "check", answers=True))
+
+    def sandbox_rules(self, container: str) -> dict[str, bool]:
+        command = ("exec", container, "python", "-m", "jess", "sandbox-probe")
+        return parse_rules(_docker(*command, answers=True, timeout=_PROBE_TIMEOUT_SECONDS), "the sandbox's probe")
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
         request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310 - our own URL
@@ -145,38 +155,6 @@ def _text_has(file: Path, pattern: re.Pattern[bytes]) -> bool:
     except FileNotFoundError:
         pass
     return False
-
-
-def parse_routes(text: str) -> list[ApiRoute]:
-    """The routes `python -m jess routes` prints, as JSON on its last line."""
-    lines = text.strip().splitlines()
-    try:
-        return [ApiRoute(item["method"], item["path"], bool(item["public"])) for item in json.loads(lines[-1])]
-    except (IndexError, ValueError, KeyError, TypeError) as error:
-        msg = "the API didn't list its routes"
-        raise FactUnavailableError(msg) from error
-
-
-def parse_write_rules(text: str) -> dict[str, bool]:
-    """What `python -m jess secrets write-rules` prints, as JSON on its last line. No rule at all is no answer."""
-    try:
-        rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}
-    except IndexError, ValueError, AttributeError:
-        rules = {}
-    if not rules:
-        msg = "the broker didn't say which of its rules hold"
-        raise FactUnavailableError(msg)
-    return rules
-
-
-def parse_send_probes(text: str) -> list[SendProbe]:
-    """What `python -m jess send-probe` prints, as JSON on its last line."""
-    try:
-        found = json.loads(text.strip().splitlines()[-1])
-        return [SendProbe(str(each["account"]), each["chosen"] is True, str(each["can_send"])) for each in found]
-    except (IndexError, ValueError, KeyError, TypeError) as error:
-        msg = "the API didn't say whether a mailbox could send"
-        raise FactUnavailableError(msg) from error
 
 
 def parse_proc_net(text: str) -> list[tuple[str, int, str]]:
@@ -246,23 +224,29 @@ def _socket_programs() -> dict[str, str]:
     return programs
 
 
-def _docker(*args: str, with_errors: bool = False) -> str:
-    """The command's output. `with_errors`: and its standard error, where `docker logs` puts a container's."""
+def _docker(
+    *args: str, with_errors: bool = False, answers: bool = False, timeout: int = _DOCKER_TIMEOUT_SECONDS
+) -> str:
+    """
+    The command's output. `with_errors`: and its standard error, where `docker logs` puts a container's.
+
+    `answers`: a command that exits 1 to say that something is wrong still answered, unless it printed nothing.
+    """
     try:
         completed = subprocess.run(  # noqa: S603 - fixed arguments, no shell
             ["docker", *args],  # noqa: S607 - docker is found on PATH, as the updater finds it
             capture_output=True,
             text=True,
-            timeout=_DOCKER_TIMEOUT_SECONDS,
+            timeout=timeout,
             check=False,
         )
     except FileNotFoundError as error:
         msg = "docker isn't installed, or isn't on PATH"
         raise FactUnavailableError(msg) from error
     except subprocess.TimeoutExpired as error:
-        msg = f"`docker {args[0]}` didn't answer within {_DOCKER_TIMEOUT_SECONDS} seconds"
+        msg = f"`docker {args[0]}` didn't answer within {timeout} seconds"
         raise FactUnavailableError(msg) from error
-    if completed.returncode != 0:
+    if completed.returncode != 0 and not (answers and completed.returncode == 1 and completed.stdout.strip()):
         msg = f"`docker {args[0]}` failed: {completed.stderr.strip()}"
         raise FactUnavailableError(msg)
     return completed.stdout + (completed.stderr if with_errors else "")

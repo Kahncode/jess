@@ -61,6 +61,7 @@ class FakeMachine:
     folders: dict[Path, tuple[int, int, int]] = field(default_factory=dict)
     links: dict[Path, Path] = field(default_factory=dict)
     image_present: bool = False
+    parts: set[str] = field(default_factory=set)  # the other images pulled
     stack_up: bool = False
     serve: dict[str, object] = field(default_factory=dict)
     commands: list[tuple[str, ...]] = field(default_factory=list)
@@ -176,6 +177,8 @@ class FakeMachine:
             return self._docker(argv[1:])
         if argv[0] == "tailscale":
             return self._tailscale(argv[1:])
+        if argv[0] == "apparmor_parser":
+            return self._load_profile(Path(argv[-1]))
         return self._system(argv, env, cwd)
 
     def _docker(self, args: tuple[str, ...]) -> Completed:
@@ -186,9 +189,10 @@ class FakeMachine:
                 return Completed(0, "28.0.0\n")
             case ("compose", "version", *_):
                 return Completed(0, "2.40.0\n")
-            case ("image", "inspect", *_):
-                return Completed(0, json.dumps([f"{REPOSITORY}@{DIGEST}"])) if self.image_present else Completed(1)
-            case ("pull", _):
+            case ("image", "inspect", *_, image):
+                return self._inspect(image)
+            case ("pull", image):
+                self.parts.add(image)
                 self.image_present = True
             case ("create", *_):
                 return Completed(0, "container-1\n")
@@ -204,12 +208,17 @@ class FakeMachine:
                     return Completed(0, "")
                 lines = [
                     {"Service": name, "State": "running", "Health": "healthy"}
-                    for name in ("postgres", "api", "worker", "secrets", "backups", "brain")
+                    for name in ("postgres", "api", "worker", "secrets", "backups", "brain", "sandbox")
                 ]
                 return Completed(0, "\n".join(json.dumps(line) for line in lines))
             case ("compose", *rest) if "up" in rest:
                 self.stack_up = True
         return Completed(0)
+
+    def _inspect(self, image: str) -> Completed:
+        if not image.startswith((f"{REPOSITORY}:", f"{REPOSITORY}@")):
+            return Completed(0 if image in self.parts else 1)
+        return Completed(0, json.dumps([f"{REPOSITORY}@{DIGEST}"])) if self.image_present else Completed(1)
 
     def _tailscale(self, args: tuple[str, ...]) -> Completed:
         match args:
@@ -226,6 +235,14 @@ class FakeMachine:
                     "TCP": {port: {"HTTPS": True}},
                     "Web": {f"jess-host.example.ts.net:{port}": {"Handlers": {"/": {"Proxy": target}}}},
                 }
+        return Completed(0)
+
+    def _load_profile(self, path: Path) -> Completed:
+        if "apparmor_parser" not in self.tools:
+            return Completed(127, "", "apparmor_parser: not found")
+        self.files[Path("/sys/kernel/security/apparmor/profiles")] = File(
+            f"{path.name} (enforce)\n".encode(), 0, 0, 0o444
+        )
         return Completed(0)
 
     def _system(self, argv: tuple[str, ...], env: dict[str, str], cwd: Path | None) -> Completed:
