@@ -152,6 +152,8 @@ function Buttons({ automation, state, writes }: PaneProps) {
         Try it now
       </Button>
     );
+  // Stopped by its label, its task or its space
+  if (automation.follow_id) return <OpenTask automation={automation} />;
   if (automation.kind === "routine")
     return <RoutineButtons automation={automation} state={state} writes={writes} />;
   return <PauseButton state={state} />;

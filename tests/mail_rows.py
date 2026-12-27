@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.mail.finding import keep
 from jess.commands.mail.setup import save_mailbox
+from jess.commands.mail_follow_ups.following import follow_thread
 from jess.commands.people.history import note_mail
 from jess.db.mail_models import MailDraftRow, MailLabelRow
 from jess.db.user import require_user
@@ -26,4 +27,5 @@ async def fill_mail(session: AsyncSession, connection_id: UUID, now: datetime) -
     await note_mail(session, "1001", [headers])
     ids = {"user_id": await require_user(session), "connection_id": connection_id, "external_id": "1"}
     await session.execute(insert(MailLabelRow).values(label="task", **ids))
+    await follow_thread(session, connection_id, "1", label="follow", labelled_at=now)
     await session.execute(insert(MailDraftRow).values(id=uuid.uuid7(), thread_id="1", version="1", **ids))

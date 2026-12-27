@@ -23,7 +23,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 [`jess_secrets/google/mail.py`](../../jess_secrets/google/mail.py) lists every request to Gmail. Gmail's host is allowed only for a sign-in with mail.
 
-- **Reads:** the mailbox's place in its history, the history, a search, a thread, an email, an attachment, the labels and a draft. The parameter that includes Spam and the trash is in none.
+- **Reads:** the mailbox's place in its history, the history, a search, a thread, an email, an attachment, the labels and a draft. The parameter that includes Spam and the trash is in none, and emails are listed by a label of yours at most, never by one of Gmail's.
 - **Writes:** a label with one of Jess's three names, a new draft, a change or deletion of a draft that names its version, and a change to where emails are. A body is written again from what was checked.
 - **Where emails are** changes only through `messages/batchModify`, with the permission to label and archive, and only by the very change your yes or your rule allowed, to its emails or fewer: out of the inbox, one label of yours on, or the exact reverse for an undo ([effects](effects.md#archiving-and-labelling-emails)).
 - **Sending** is `messages/send` alone, with the permission to send, and only the very email your yes or your rules allow: `secrets` reads it again and compares its draft, recipients, subject, text, HTML form and files ([how](mail-replies.md#sending)). `drafts/send` is always refused (`effect_not_allowed`), whatever the token allows.
@@ -51,7 +51,7 @@ An email is someone else's words ([Other people's words](outside-words.md)), exc
 
 ## Labels
 
-"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. Nothing follows from them yet.
+"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. The last two [follow the thread](mail-follow-ups.md). Nothing follows from "Jess" yet.
 
 ## Drafts
 

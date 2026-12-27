@@ -1,12 +1,12 @@
 # Writing and sending emails
 
-A reply ready when someone expects one, in Gmail and on its card, sent only as you allow (features §14, §18; tech §1.5, §5.1; D120, D142, D145; migration 0073; `jess/commands/mail_replies/`, `jess/tools/mail.py`, `jess/api/mail.py`), in the API. It has no screens yet. What the mailbox lets Jess do: [Mail](mail.md).
+A reply ready when someone expects one, in Gmail and on its card, sent only as you allow (features §14, §18; tech §1.5, §5.1; D120, D142, D145; migration 0073; `jess/commands/mail_replies/`, `jess/tools/mail.py`, `jess/api/mail.py`), in the API. It has no screens yet. An email nobody answered is [asked again](mail-follow-ups.md). What the mailbox lets Jess do: [Mail](mail.md).
 
 ## Whether Jess writes
 
 `replies.py`, the effect `mail.write_reply`, on the [trust ladder](effects.md).
 
-- **Asked once for each thread:** a new email [sorted](mail-sorting.md) as waiting for an answer raises a card, up to 10 at once, and none for an email older than 3 days. A yes holds for the thread's later emails, and a no until you bring the thread up. "Don't ask again" allows it for the space.
+- **Asked once for each thread:** a new email [sorted](mail-sorting.md) as waiting for an answer raises a card, up to 10 at once, and none for an email older than 3 days. A yes holds for the thread's later emails, and a no until you bring the thread up. "Don't ask again" allows it for the space, and the label "Jess: manage" for the thread ([following up](mail-follow-ups.md#a-managed-thread)).
 - **A yes begins a run** (`reply_run.py`, kind `model`): tainted, no tools, one typed answer.
 - **In a chat,** `mail_write` writes at once, as you asked. With `mail_find` and `message_hand_off`, it is given to chats alone.
 

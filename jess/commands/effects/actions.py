@@ -102,13 +102,13 @@ class Declared(FrozenData):
     answering: Answering | None = None
     # The thread an email goes in: it belongs to the people in it, and to the projects linked to it
     thread: ThreadRef | None = None
-    # The names of the files that go with it
-    files: tuple[str, ...] = ()
+    files: tuple[str, ...] = ()  # The names of those that go with it
     # Whom it is for, when no address says so: a text you send yourself
     person_id: UUID | None = None
-    # Also when code can't name whom, as for a public link
-    reaches_others: bool
+    reaches_others: bool  # Also when code can't name whom, as for a public link
     undoable: bool
+    # You always see it first, whatever your rules say, and this is its no: "Wait a week"
+    asks: PlainText | None = None
     # To an event of yours: each value the request may write, which `secrets` compares with it
     event: EventChange | None = None
     # To where emails are: the change the request makes, compared in the same way

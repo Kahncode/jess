@@ -33,7 +33,7 @@ from jess.commands.effects.reshowing import show_as_it_is
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.mail.opening import signed_in_for
 from jess.commands.mail_replies.kept import draft_row
-from jess.commands.mail_replies.sending import CantSendError, SendEmail
+from jess.commands.mail_replies.sending import WAIT_A_WEEK, CantSendError, SendEmail
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.parking import UNDO_FOR
 from jess.commands.secrets.client import SecretsClient
@@ -93,7 +93,7 @@ async def show_draft(work: Work, client: SecretsClient, effect: SendEmail, asker
         title=f"Ready in Gmail: {title}"[:_TITLE],
         line="\n\n".join(warnings) or None,
         yes_label="Keep it in Gmail",
-        no_label="Delete the draft",
+        no_label=WAIT_A_WEEK if effect.chase else "Delete the draft",
     )
     about = {"draft_id": str(effect.draft_id), "effect": EffectRef.of(effect).model_dump(mode="json")}
     raised = RaiseDecision(
@@ -115,6 +115,8 @@ class DraftKind(DecisionKind):
 
     async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:  # noqa: ARG002
         keep = isinstance(answer, ConfirmAnswer) and answer.confirmed
+        if not keep and card.payload.template is Template.CONFIRM and card.payload.no_label == WAIT_A_WEEK:
+            return "I'll ask you again in a week"
         return "It stays in Gmail, for you to send" if keep else "Deleting the draft, unless you edited it"
 
     async def held(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> int:  # noqa: ARG002

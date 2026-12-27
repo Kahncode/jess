@@ -4632,6 +4632,8 @@ export interface components {
              * @default 0
              */
             cost: number;
+            /** Follow Id */
+            follow_id?: string | null;
             group: components["schemas"]["Group"];
             /** Item Id */
             item_id?: string | null;
@@ -5551,7 +5553,7 @@ export interface components {
             /** Value */
             value: components["schemas"]["Piece"][];
         };
-        ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"];
+        ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
         /** ConditionView */
         ConditionView: {
             /** At */
@@ -9462,6 +9464,24 @@ export interface components {
          * @enum {string}
          */
         Reply: "accepted" | "tentative" | "declined" | "waiting";
+        /**
+         * ReplyArrives
+         * @description When someone else writes in a thread of emails. An automatic answer isn't one: its return date moves the deadline.
+         */
+        ReplyArrives: {
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "mail.replied";
+            /** Thread Id */
+            thread_id: string;
+        };
         /**
          * ReplyWork
          * @description What a reply took, behind "Show work".

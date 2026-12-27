@@ -73,6 +73,7 @@ BOOKKEEPING_TABLES = frozenset(
         "mailboxes",
         "mail_labels",
         "mail_meetings",
+        "mail_follows",
         "emails",
         "sorted_emails",
         "mail_drafts",

@@ -86,13 +86,14 @@ class RequestEffect(Command[Requested]):
             return Done("To be looked into first", Requested(questions=questions), space_id=declared.space_id)
         said, doubt, reasons = await said_of(session, wanted, self.answers), None, ()
         # Last, and only for what would begin: whatever it says, a card stays a card
-        if verdict.does == "act" and not said.asks and claim.reaches_others:
+        asks = verdict.does == "ask" or declared.asks is not None or said.asks
+        if not asks and claim.reaches_others:
             question = await question_of(session, wanted, verdict.rule)
             if self.opinion is None:
                 return Done("To be checked first", Requested(question=question), space_id=declared.space_id)
             doubt = self.opinion.doubt if self.opinion.about == question.digest else Doubt.CHANGED
             reasons = (AGREED,)
-        if verdict.does == "ask" or said.asks or doubt is not None:
+        if asks or doubt is not None:
             raised = await ask(session, wanted, said, doubt=doubt and doubt.words)
             return Done(raised.summary, Requested(card=raised.value), space_id=declared.space_id)
         rule_id = next((key for key, rule in rules.items() if rule == verdict.rule), None)

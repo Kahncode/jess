@@ -37,6 +37,8 @@ class Wish:
     # Another language than the email's, by its code
     language: str | None = None
     files: tuple[DraftFile, ...] | None = None
+    # It asks again after an email nobody answered: you always see it first
+    chase: bool = False
 
 
 @dataclass(frozen=True)

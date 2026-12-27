@@ -2,7 +2,8 @@
 Whether Jess writes a reply by itself (features §14): on the trust ladder, asked once for each thread.
 
 New emails sorted as waiting for an answer are looked at once each. A yes begins the run that writes, and holds for the
-thread: its later emails are answered without asking again. A no is final for the thread, until you bring it up.
+thread: its later emails are answered without asking again. A no is final for the thread, until you bring it up. The
+label "Jess: manage" is a yes too (`jess.commands.mail_follow_ups`).
 Asked for in a chat, a reply is written at once (`jess.tools.mail`).
 """
 
@@ -27,6 +28,7 @@ from jess.commands.effects.actions import (
 )
 from jess.commands.effects.doing import act
 from jess.commands.effects.requesting import DeclinedError, RequestEffect
+from jess.commands.mail_follow_ups.standing import managed_in
 from jess.commands.runs.agents import queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind
 from jess.db.connection_models import Connection
@@ -108,10 +110,12 @@ async def offer_replies(held: HeldRun, connection_id: UUID, now: datetime) -> No
         account = await read_row(session, connection_id)
         if not (account.mail and Permission.MAIL_DRAFTS.value in account.granted):
             return
-        waiting = await _waiting(session, connection_id, now)
+        # Your label on a thread is a yes, unless you paused it
+        managed = await managed_in(session, connection_id)
+        waiting = [e for e in await _waiting(session, connection_id, now) if e.thread_id not in managed.held]
         asked = update(SortedEmail).where(SortedEmail.email_id.in_([each.id for each in waiting]))
         await session.execute(asked.values(reply_asked_at=now))
-        allowed = await _allowed(session, vault_name(account), waiting)
+        allowed = managed.threads | await _allowed(session, vault_name(account), waiting)
         for each in waiting:
             if each.thread_id in allowed:
                 await begin(session, each.id)
