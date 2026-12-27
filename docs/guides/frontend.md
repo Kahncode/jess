@@ -231,7 +231,7 @@ The testing rules of the run apply: a test earns its place. Vitest, with jsdom f
 
 ## End-to-end journeys
 
-A journey is what a person does, on the real stack: the image, PostgreSQL, the worker and `secrets`, against a fake Google and a fake OpenRouter. `uv run scripts/e2e.py` starts a stack of its own, runs every journey on a computer and on a phone, and removes it (Linux or macOS, Docker); `-- --project desktop task` runs one file on one of them, and `--keep` leaves the stack up at <http://localhost:18080>. The Nightly workflow runs them each night, and by hand from Actions; it isn't part of `ci-ok`.
+A journey is what a person does, on the real stack: the image, PostgreSQL, the worker and `secrets`, against a fake Google, OpenRouter and push service. `uv run scripts/e2e.py` starts a stack of its own, runs every journey on a computer and on a phone, and removes it (Linux or macOS, Docker); `-- --project desktop task` runs one file on one of them, and `--keep` leaves the stack up at <http://localhost:18080>. The Nightly workflow runs them each night, and by hand from Actions; it isn't part of `ci-ok`.
 
 A journey costs seconds each night: write one for a milestone's main flow, and leave the cases to the screens' own tests above.
 
