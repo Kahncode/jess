@@ -62,6 +62,8 @@ class Outcome(StrEnum):
     NOTHING = "nothing"
     # No model could read it: your words, as they were
     UNSORTED = "unsorted"
+    # A fact, kept in the brain: it has no item
+    REMEMBERED = "remembered"
 
 
 class CaptureView(BaseModel):

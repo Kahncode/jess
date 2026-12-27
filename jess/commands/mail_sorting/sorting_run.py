@@ -21,7 +21,9 @@ from jess.commands.brain.core import core_facts
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
+from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.views import database_now
+from jess.commands.going_through.offering import offer_to_go_through
 from jess.commands.injection.checked import Verdict, digest_of
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.mail.opening import open_mail
@@ -50,7 +52,7 @@ from shared.sign_in_contract import Permission
 
 # In one call, and in one run: the next one goes on
 _AT_ONCE, _MOST = 10, 100
-_COMMANDS = frozenset({ProposeFromMail.command})
+_COMMANDS = frozenset({ProposeFromMail.command, RaiseDecision.command})
 
 
 @dataclass(frozen=True)
@@ -247,3 +249,5 @@ async def _carry_out(
         answers = tuple(each.answers for each in read.to_do)
         proposed = ProposeFromMail(email_id=row.id, readings=readings, answers=answers)
         await execute(session, proposed, actor=Actor.JESS)
+    if read.several:
+        await offer_to_go_through(session, row)

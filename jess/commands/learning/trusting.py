@@ -31,12 +31,16 @@ from shared.effect_contract import Level
 OFFER = "trust.offer"
 ENOUGH_YESES = 5
 _SOURCES = {"pasted": "text you paste", "picture": "your pictures", "shared": "what you share", "mail": "your mail"}
+_SOURCES |= {"file": "the files you add"}
 _KINDS = {
     "task": "tasks",
     "project": "projects",
     "waiting": "things you wait for",
     "someday": "ideas for later",
     "note": "notes",
+    # Of a source gone through: what someone claims, for the brain, and what is new on a task there is
+    "fact": "facts",
+    "update": "updates to your tasks",
 }
 
 

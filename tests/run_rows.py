@@ -82,6 +82,8 @@ MAIL = {
     "mail_write": {"decisions.raise", "effects.request"},
     "message_hand_off": {"decisions.raise"},
 }
+# Starts the reader on a file or a thread, which proposes on a card
+GO_THROUGH = {"sources_go_through": frozenset[str]()}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -95,7 +97,7 @@ SUB_RUN: Tools = READS | ITEMS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,
     # A part of your own in a ritual, by itself or as a chat
     "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
     "wake": UNWATCHED,
@@ -119,6 +121,8 @@ class ModelRun:
 MODEL_RUNS = {
     # The reader: all it does is write down the text of a file
     ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # It goes through one: what it finds is proposed, and only what you allowed is added
+    ("sources.go_run", "shared"): ModelRun(frozenset({"sources.propose"}), tainted=True),
     ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
     # The reader (tech §1.3): private data beside someone else's words
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
@@ -158,5 +162,7 @@ OF_MAIL = {
     "writing.read_sent",
     "calendar.notes_run",
 }
+# The two of a file, one after the other
+OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
 AGENT_JOBS = {"rituals.part_run"}

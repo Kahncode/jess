@@ -15,9 +15,23 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.captures.details import as_said, choose, more_of, still, where_and_when, with_whom
+from jess.commands.captures.details import (
+    NoSpaceError,
+    Placed,
+    as_said,
+    choose,
+    more_of,
+    news_of,
+    noted_in,
+    preset_of,
+    still,
+    takes_priority,
+    where_and_when,
+    with_whom,
+)
 from jess.commands.captures.matching import project_named, same_title
 from jess.commands.captures.reading import PROJECT, Reading, What, note_of
+from jess.commands.captures.sourced import chase_promise, link_said, remember
 from jess.commands.captures.views import Outcome
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem
@@ -26,26 +40,12 @@ from jess.commands.items.create import CreateItem
 from jess.commands.items.labels import LabelItem, UnlabelItem
 from jess.commands.items.lifecycle import Drop
 from jess.commands.items.structure import ChangeParent
-from jess.commands.layer import CommandError
 from jess.commands.planning.arriving import look_again
 from jess.db.capture_models import Capture
 from jess.db.models import Item, Label, Space
 
 # What you gave since that replaces what the one there says
 _YOURS = frozenset({"title", "owner", "due", "estimate_min", "mode"})
-
-
-class NoSpaceError(CommandError):
-    code = "no_space"
-
-    def __init__(self) -> None:
-        super().__init__("You have no space yet for me to put this in")
-
-
-@dataclass(frozen=True)
-class Placed:
-    outcome: Outcome
-    item_id: UUID | None
 
 
 @dataclass
@@ -61,8 +61,17 @@ class Placing:
         """
         `candidate`: the item made for it already, as a line you typed has.
 
-        With a question still open, the item stays a candidate, with what is clear of it.
+        With a question still open, the item stays a candidate, with what is clear of it. What a source led to is
+        linked to where it was said.
         """
+        if reading.is_fact:
+            placed = Placed(Outcome.REMEMBERED, None, await remember(self.session, reading))
+        else:
+            placed = await self._place(reading, candidate)
+        await link_said(self.session, reading, item_id=placed.item_id, page=placed.page, outcome=placed.outcome)
+        return placed
+
+    async def _place(self, reading: Reading, candidate: UUID | None) -> Placed:
         if not reading.is_clear:
             return Placed(Outcome.ASKED, await self._ask_about(reading, candidate))
         if reading.what is What.NOTHING:
@@ -95,6 +104,8 @@ class Placing:
 
     async def space_of(self, reading: Reading) -> UUID:
         """The space it goes in, its project's first. Raises `NoSpaceError` while you have none."""
+        if reading.source is not None and reading.same_as is not None and await self._is_open(reading.same_as):
+            return (await get_item(self.session, reading.same_as)).space_id
         project_id = await self._project(reading.model_copy(update={"new_project": None}))
         return (await get_item(self.session, project_id)).space_id if project_id else await self._space()
 
@@ -140,10 +151,12 @@ class Placing:
         """
         The one you typed first, then the one it named, then a new one, once however many things go in it.
 
-        One you gave since, in its review, comes before the one you typed.
+        One you gave since, in its review, comes before the one you typed. So does the one a topic of a source is
+        about: what you added a file with is for the topics that match none.
         """
         typed = None if PROJECT & set(reading.yours) else self.capture.project_id
-        for each in (typed, reading.project_id):
+        first = (typed, reading.project_id) if reading.source is None else (reading.project_id, typed)
+        for each in first:
             if each is not None and await self._is_open(each):
                 return each
         if reading.new_project is None or reading.what is What.PROJECT:
@@ -178,7 +191,7 @@ class Placing:
         where = {"parent_id": project_id} if project_id else {"space_id": await self._space()}
         new = CreateItem(
             title=reading.title,
-            preset=_preset(reading),
+            preset=preset_of(reading),
             body=reading.notes,
             owner=reading.owner,
             due=reading.due,
@@ -207,7 +220,7 @@ class Placing:
             for name, value in given.items()
             if name in fresh or (value is not None and getattr(item, name) is None)
         }
-        if self.capture.priority is not None and item.priority is None and _takes_priority(item):
+        if self.capture.priority is not None and item.priority is None and takes_priority(item):
             values["priority"] = self.capture.priority
         # Any other title than Jess's is yours, and stays
         called = None if self.before is None else self.before.title
@@ -235,19 +248,17 @@ class Placing:
         item, yours = await get_item(self.session, item_id), set(reading.yours)
         values: dict[str, Any] = {}
         if reading.what is not What.NOTE:
-            values = {name: getattr(reading, name) for name in _YOURS & yours}
-            if reading.due is not None:
-                values["due"] = reading.due
-            for name in ("estimate_min", "mode"):
-                if getattr(item, name) is None and getattr(reading, name) is not None:
-                    values[name] = getattr(reading, name)
-            if self.capture.priority is not None and _takes_priority(item):
+            values = {name: getattr(reading, name) for name in _YOURS & yours} | news_of(item, reading)
+            if self.capture.priority is not None and takes_priority(item):
                 values["priority"] = self.capture.priority
             await with_whom(self.session, item_id, reading)
         if values := {name: value for name, value in values.items() if value != getattr(item, name)}:
             await ChangeItem(item_id=item_id, **values).apply(self.session)
         await self._move(item, reading, project_id)
-        if noted := _noted(reading, item):
+        if reading.source is not None:
+            # Its link has the words: they never go into the item
+            await chase_promise(self.session, item, reading)
+        elif noted := noted_in(reading, item):
             if await self._is_only_yours(item_id):
                 await self.place(note_of(noted, about=item_id))
             elif noted not in item.body:
@@ -256,9 +267,14 @@ class Placing:
         await choose(self.session, item_id, reading)
 
     async def _move(self, item: Item, reading: Reading, project_id: UUID | None) -> None:
-        """Into the project you typed or gave, unless one is in the other already, under a part of it too."""
+        """
+        Into the project you typed or gave, unless one is in the other already, under a part of it too.
+
+        News from a source moves nothing: the project its file was added with isn't said of each task in it.
+        """
         given = bool(PROJECT & set(reading.yours))
-        if item.preset == Preset.PROJECT or not (given or (project_id and project_id == self.capture.project_id)):
+        typed = reading.source is None and project_id is not None and project_id == self.capture.project_id
+        if item.preset == Preset.PROJECT or not (given or typed):
             return
         if project_id is not None:
             for around, inside in ((project_id, item.id), (item.id, project_id)):
@@ -280,19 +296,3 @@ class Placing:
     async def _drop(self, item_id: UUID | None) -> None:
         if item_id is not None and await self._is_open(item_id):
             await Drop(item_id=item_id).apply(self.session)
-
-
-def _preset(reading: Reading) -> Preset:
-    return Preset.PROJECT if reading.what is What.PROJECT else Preset.TASK
-
-
-def _takes_priority(item: Item) -> bool:
-    """A candidate from outside has none until you say what it is (features §3)."""
-    return not (item.state == "candidate" and item.tainted)
-
-
-def _noted(reading: Reading, item: Item) -> str:
-    """What to write in the notes of the one there is. A note's title is what it says, and its notes the details."""
-    if reading.what is not What.NOTE or reading.title in reading.notes or reading.title == item.title:
-        return reading.notes.strip()
-    return f"{reading.title}\n\n{reading.notes}".strip()

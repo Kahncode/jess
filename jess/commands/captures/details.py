@@ -1,6 +1,7 @@
 """Where, when and in what state a new item is, as its reading says: the last part of placing it (`placing`)."""
 
 from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
@@ -10,9 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.reading import Reading, What
+from jess.commands.captures.views import Outcome
 from jess.commands.items.change import ChangeItem
-from jess.commands.items.common import get_item
+from jess.commands.items.common import Preset, get_item
 from jess.commands.items.waiting import SetAside, SetWaiting
+from jess.commands.layer import CommandError
 from jess.commands.learning.areas import note_area
 from jess.commands.objectives.commands import ChooseForWeek
 from jess.commands.objectives.weeks import in_formats
@@ -22,12 +25,27 @@ from jess.commands.places.views import PlaceSource
 from jess.commands.scheduling.item_hours import ItemHours, SetItemHours
 from jess.commands.series import clock
 from jess.commands.settings import read_settings
-from jess.db.models import ItemPerson, Person, Place
+from jess.db.models import Item, ItemPerson, Person, Place
 from jess.db.scheduling_models import Window
 
 # When to chase what you wait for, when nothing was said
-_CHASE = timedelta(days=7)
+CHASE = timedelta(days=7)
 _NEAR = timedelta(days=3)
+
+
+class NoSpaceError(CommandError):
+    code = "no_space"
+
+    def __init__(self) -> None:
+        super().__init__("You have no space yet for me to put this in")
+
+
+@dataclass(frozen=True)
+class Placed:
+    outcome: Outcome
+    item_id: UUID | None
+    # Of the brain, for a fact
+    page: str | None = None
 
 
 async def still(session: AsyncSession, table: Any, ids: Collection[UUID]) -> list[UUID]:  # noqa: ANN401 - a model
@@ -77,7 +95,7 @@ async def as_said(session: AsyncSession, item_id: UUID, reading: Reading) -> Non
     if reading.what in {What.SOMEDAY, What.NOTE}:
         await SetAside(item_id=item_id).apply(session)
     elif reading.what is What.WAITING and reading.wait is not None:
-        wait, chase_on = reading.wait, reading.wait.chase_on or (clock.now() + _CHASE).date()
+        wait, chase_on = reading.wait, reading.wait.chase_on or (clock.now() + CHASE).date()
         await SetWaiting(item_id=item_id, who=wait.who, what=wait.what, chase_on=chase_on).apply(session)
 
 
@@ -89,3 +107,25 @@ async def more_of(session: AsyncSession, item_id: UUID, reading: Reading) -> Non
         await note_area(session, item_id, reading.area)
     if reading.several_sessions and reading.what in {What.TASK, What.PROJECT}:
         await queue_split(session, item_id)
+
+
+def preset_of(reading: Reading) -> Preset:
+    return Preset.PROJECT if reading.what is What.PROJECT else Preset.TASK
+
+
+def news_of(item: Item, reading: Reading) -> dict[str, Any]:
+    """A due day said anew, and what the item lacks."""
+    given = {name: getattr(reading, name) for name in ("estimate_min", "mode") if getattr(item, name) is None}
+    return {name: value for name, value in (given | {"due": reading.due}).items() if value is not None}
+
+
+def takes_priority(item: Item) -> bool:
+    """A candidate from outside has none until you say what it is (features §3)."""
+    return not (item.state == "candidate" and item.tainted)
+
+
+def noted_in(reading: Reading, item: Item) -> str:
+    """What to write in the notes of the one there is. A note's title is what it says, and its notes the details."""
+    if reading.what is not What.NOTE or reading.title in reading.notes or reading.title == item.title:
+        return reading.notes.strip()
+    return f"{reading.title}\n\n{reading.notes}".strip()

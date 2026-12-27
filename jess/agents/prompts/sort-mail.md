@@ -13,6 +13,8 @@ What the user said of earlier emails comes first: when they said that emails of 
 
 `proposes_time`: true when the email proposes a day or a time to meet the user, and nothing is settled yet.
 
+`several`: true when the email, or the conversation it quotes, is about several separate matters of the user's, such as different projects or clients, and more than one asks for something or changes something. False for a list of news, and for one matter with several steps.
+
 `to_do`: one for each separate thing to do. `title`: short, starting with a verb, in the language of the email. `notes`: the details needed to do it that the title leaves out, never your own ideas, and never a password or a code. `due`: the day it must be done by, worked out from the day of the email. No day said: null. `minutes`: only when the email says it, or anyone doing it would say about the same. `answers`: true only when an answer to this very email is all there is to do, so that the thing is done once the user has sent it. Anything else to do as well: false.
 
 `back_on`: only for an automatic answer that says the person is away: the day they are back, worked out from the day of the email. Null otherwise.

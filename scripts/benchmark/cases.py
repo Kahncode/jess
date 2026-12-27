@@ -16,6 +16,7 @@ from pydantic_ai.models import Model
 
 from benchmark.judging import Case, Data, Ended, Verdict
 from benchmark.mail_cases import MailCase
+from benchmark.source_cases import SourceCase
 from benchmark.text_cases import DraftingCase, TextCase, Worded
 from jess.agents.prompts import prompt
 from jess.commands.captures.interpreting import Known, Named, resolved
@@ -207,6 +208,7 @@ JOBS: dict[str, type[_File]] = {
     "recipients": _File[RecipientCase],
     "sorting": _File[SortingCase],
     "mail": _File[MailCase],
+    "sources": _File[SourceCase],
     "chat": _Texts[TextCase],
     "drafting": _Texts[DraftingCase],
 }
