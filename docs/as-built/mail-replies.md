@@ -60,4 +60,4 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 
 ## Tests
 
-`tests/test_mail_replies.py` (from the email to the fake Gmail and back: one draft, edits, sending once, a send cut short, drafts only), `tests/test_mail_confidentiality.py` (another client's notes, files, what is learned, the hand-off) and `tests/test_google_mail_broker.py` (what `secrets` refuses). How well models write: the job `drafting` of the [model benchmark](../guides/model-benchmark.md).
+`tests/test_mail_replies.py` (from the email to the fake Gmail and back: one draft, edits, sending once, a send cut short, drafts only), `tests/test_mail_confidentiality.py` (another client's notes, files, what is learned, the hand-off) and `tests/test_google_mail_sends.py` (what `secrets` refuses). How well models write: the job `drafting` of the [model benchmark](../guides/model-benchmark.md).
