@@ -67,7 +67,7 @@ An email that seems to give Jess orders is `held_back`: no other model reads it,
 
 ## API
 
-- `GET /api/mail/sorted`: what came of each email, the newest first, with `before` and `limit`: whether it needs you as it stands, what you corrected, what it calls for, and the review of its thread's tasks (`capture_id`), and whether a reply is ready or sent.
+- `GET /api/mail/sorted`: what came of each email, the newest first, with `before` and `limit`: whether it needs you as it stands, what you corrected, what it calls for, the review of its thread's tasks (`capture_id`), and whether Jess's reply is ready or sent (`reply`).
 - `PUT /api/mail/sorted/{email_id}/correction`: `matters`, true or false.
 - `POST /api/mail/sorted/{email_id}/read-anyway`.
 
