@@ -1,8 +1,8 @@
 """
 Sources: the files you add, their text in segments, and what each led to
 
-Revision ID: 0073
-Revises: 0072
+Revision ID: 0074
+Revises: 0073
 Create Date: 2026-12-27
 """
 
@@ -22,8 +22,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0073"
-down_revision: str | None = "0072"
+revision: str = "0074"
+down_revision: str | None = "0073"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -51,10 +51,12 @@ EVENTS = """
 """
 CAPTURE_SOURCES = "'typed', 'voice', 'pasted', 'picture', 'shared', 'mail'"
 CONTENT = "text IS NOT NULL OR media_type IS NOT NULL OR source"
-OLD_KEY = ["run_id", "item_id", "calendar_id", "event_id", "page"]
+READ_ONCE = op.f("uq_run_sources_once")
+OLD_KEY = ["run_id", "item_id", "calendar_id", "event_id", "page", "connection_id", "thread_id"]
 READ_KIND = (
     "(kind = 'item') = (item_id IS NOT NULL) AND (kind = 'event') = (event_id IS NOT NULL)"
     " AND (kind = 'event') = (calendar_id IS NOT NULL) AND (kind = 'page') = (page IS NOT NULL)"
+    " AND (kind = 'thread') = (thread_id IS NOT NULL) AND (kind = 'thread') = (connection_id IS NOT NULL)"
 )
 
 
@@ -191,9 +193,9 @@ def _links() -> None:
     op.create_index(op.f(f"ix_{table}_item_id"), table, ["item_id"])
 
 
-def _read_key(old: list[str], new: list[str]) -> None:
-    op.drop_constraint(op.f(f"uq_{READ}_{'_'.join(old)}"), READ, type_="unique")
-    op.create_unique_constraint(op.f(f"uq_{READ}_{'_'.join(new)}"), READ, new, postgresql_nulls_not_distinct=True)
+def _read_key(key: list[str]) -> None:
+    op.drop_constraint(READ_ONCE, READ, type_="unique")
+    op.create_unique_constraint(READ_ONCE, READ, key, postgresql_nulls_not_distinct=True)
 
 
 def upgrade() -> None:
@@ -216,15 +218,15 @@ def upgrade() -> None:
         READ,
         "kind",
         f"{READ_KIND} AND (kind = 'source') = (source_id IS NOT NULL) AND (segment_id IS NULL OR kind = 'source')"
-        " AND kind IN ('item', 'event', 'page', 'source')",
+        " AND kind IN ('item', 'event', 'page', 'thread', 'source')",
     )
-    _read_key(OLD_KEY, [*OLD_KEY, "source_id", "segment_id"])
+    _read_key([*OLD_KEY, "source_id", "segment_id"])
 
 
 def downgrade() -> None:
     op.execute("DELETE FROM run_sources WHERE kind = 'source'")
-    _read_key([*OLD_KEY, "source_id", "segment_id"], OLD_KEY)
-    _replace_check(READ, "kind", f"{READ_KIND} AND kind IN ('item', 'event', 'page')")
+    _read_key(OLD_KEY)
+    _replace_check(READ, "kind", f"{READ_KIND} AND kind IN ('item', 'event', 'page', 'thread')")
     op.drop_column(READ, "segment_id")
     op.drop_column(READ, "source_id")
     op.execute("DELETE FROM captures WHERE source = 'file'")

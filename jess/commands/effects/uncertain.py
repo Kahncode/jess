@@ -113,6 +113,10 @@ def _built(row: EffectRow) -> Effect | None:
     return EffectRef(action=row.action, arguments=row.arguments).build() if row.action in EFFECTS else None
 
 
+def matter_of(effect_id: UUID) -> str:
+    return f"{_MATTER}{effect_id}"
+
+
 async def ask_what_happened(session: AsyncSession, row: EffectRow) -> None:
     effect = _built(row)
     payload = ConfirmPayload(
@@ -121,7 +125,7 @@ async def ask_what_happened(session: AsyncSession, row: EffectRow) -> None:
         yes_label=effect.happened if effect else "It was done",
         no_label=effect.did_not if effect else "It wasn't",
     )
-    card = RaiseDecision(kind=KIND.name, matter_key=f"{_MATTER}{row.id}", payload=payload)
+    card = RaiseDecision(kind=KIND.name, matter_key=matter_of(row.id), payload=payload)
     await execute(session, card, actor=Actor.JESS)
 
 
@@ -132,15 +136,19 @@ async def settle(session: AsyncSession, process: Literal["api", "worker"], up_si
     A chat's turns run in the API, everything else in the worker.
     """
     from jess.commands.effects.doing import carry_out, end  # noqa: PLC0415 - which asks what happened with this module
-    from jess.jobs import defer_at  # noqa: PLC0415
+    from jess.commands.effects.looking import can_look, look_for  # noqa: PLC0415
+    from jess.jobs import defer, defer_at  # noqa: PLC0415
 
     in_chat = exists().where(Run.id == EffectRow.run_id, Run.chat_id.is_not(None)) & (
         EffectRow.allowed_by != "approval"
     )
     mine = in_chat if process == "api" else ~in_chat
-    cut = select(EffectRow.id).where(EffectRow.state == "running", EffectRow.started_at < up_since, mine)
-    for effect_id in (await session.execute(cut.order_by(EffectRow.id))).scalars().all():
-        await end(session, effect_id, "uncertain", "I was cut off while doing it")
+    cut = select(EffectRow).where(EffectRow.state == "running", EffectRow.started_at < up_since, mine)
+    for row in (await session.execute(cut.order_by(EffectRow.id))).scalars().all():
+        if can_look(row.action):
+            await defer(session, look_for, effect_id=str(row.id))
+        else:
+            await end(session, row.id, "uncertain", "I was cut off while doing it")
     if process == "worker":
         waiting = select(EffectRow).where(EffectRow.state == "waiting", EffectRow.not_before < up_since)
         for row in (await session.execute(waiting.order_by(EffectRow.id))).scalars().all():

@@ -68,3 +68,10 @@ def day_page(provider: Provider, day: date, address: str) -> str:
     match provider:
         case Provider.GOOGLE:
             return page_for(f"https://calendar.google.com/calendar/r/day/{day.year}/{day.month}/{day.day}", address)
+
+
+def mail_page(provider: Provider, thread_id: str, address: str) -> str:
+    """The provider's page of a thread, with its draft open in it."""
+    match provider:
+        case Provider.GOOGLE:
+            return page_for(f"https://mail.google.com/mail/#all/{thread_id}", address)

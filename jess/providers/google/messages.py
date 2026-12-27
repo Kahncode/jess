@@ -80,6 +80,7 @@ def headers_of(message: Message, labels: Mapping[MailLabel, str]) -> Headers:
         message_id=part.header("message-id"),
         references=answered,
         labels=labels_of(message.label_ids, labels),
+        reply_to=next(iter(people(part, "reply-to")), None),
     )
 
 
@@ -97,10 +98,6 @@ def email_of(message: Message, labels: Mapping[MailLabel, str]) -> Email:
         text=tuple(each for each in said if each.text),
         attachments=tuple(_attachments(message.payload)),
     )
-
-
-def whole_text(part: Part) -> str:
-    return "\n".join(each.strip("\r\n") for each in _split(part) if each.strip())
 
 
 def people(part: Part, name: str) -> tuple[Person, ...]:

@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 from jess.commands import Actor, execute
 from jess.commands.agreement.working import SaveWorking
+from jess.commands.effects import doing
 from jess.commands.runs.leases import HeldRun, RunKind
 from jess.db.database import Database
 from jess.db.time_models import RUN_KINDS, TRIGGERS
@@ -53,7 +54,9 @@ def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -
     assert row is not None
     given = {name: TOOLS[name].commands for name in grants_for(RunKind.AGENT, trigger)}
     assert given == row
-    assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & WAY_OUT.keys()
+    assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & (
+        WAY_OUT.keys() | {"mail_write"}
+    )
 
 
 @pytest.fixture
@@ -164,6 +167,31 @@ async def test_so_do_the_notes_before_a_meeting(mail: SortingMail, asked: list[f
     await noting.meet("Kick-off", with_=("ada@example.com",))
     await noting.wake(notes(about=[("A kick-off", 0)]))
     await _held_to(MODEL_RUNS["calendar.notes_run", "shared"], mail, asked)
+
+
+async def _reply_drafted(mail: SortingMail) -> None:
+    """You allow the reply, and the run writes it."""
+    await mail.receive("The floor", "Can you come on Monday?")
+    await mail.wake(read({"needs_user": True, "calls_for": ["reply"]}))
+    (card,) = await mail.cards("effects.approve")
+    await mail.answer(card, approved=True)
+    mail.models.answers = [calls("final_result", subject="", text="Monday works.", to_everyone=False)]
+
+
+async def test_so_does_the_writing_of_a_reply(
+    mail: SortingMail, asked: list[frozenset[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(doing, "SecretsClient", lambda _: mail.jess.secrets)
+    await _reply_drafted(mail)
+    asked.clear()
+    await mail.work()
+    # The account sends nothing, so its card is only a draft's
+    assert len(await mail.cards("mail.draft")) == 1
+    row = MODEL_RUNS["mail.write_run", "shared"]
+    assert frozenset().union(*asked) <= row.commands
+    runs = (await mail.run("SELECT kind, grants, tainted, result FROM runs WHERE kind <> 'script' ORDER BY id")).all()
+    assert tuple(runs[-1]) == ("model", [], row.tainted, "deliver")
+    assert _offered(mail.models.calls[-1].content) == ["final_result"]
 
 
 def _offered(content: bytes) -> list[str]:

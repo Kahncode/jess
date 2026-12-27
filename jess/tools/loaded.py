@@ -1,5 +1,5 @@
 """
-What a tool's answer holds of yours (tech §1.5): every item, event, page of the brain and file you added in it, found by its types, whatever the tool.
+What a tool's answer holds of yours (tech §1.5): every item, event, page of the brain, file you added and email thread in it, found by its types, whatever the tool.
 
 So a tool can't forget to name a source. `untrusted`: some of its words may be someone else's, as `jess.outside.gate`
 finds them: whose words each type holds is declared in `jess.outside.sources`.
@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.loaded import LoadedPage
 from jess.commands.brain.paths import CORE_FACTS
 from jess.commands.calendars.views import CalendarEventView
+from jess.commands.effects.emails import ThreadRef
 from jess.commands.injection.origins import event_is_outside, outside_items
 from jess.commands.items.common import ItemFields, QuotesItemError
 from jess.commands.items.read import ItemRef
@@ -44,6 +45,8 @@ class Loaded:
     pages: dict[str, LoadedPage] = field(default_factory=dict)
     # The sources, each with the passages it holds: none for its name alone
     sources: dict[UUID, set[UUID]] = field(default_factory=dict)
+    # Of an account's mail
+    threads: set[ThreadRef] = field(default_factory=set)
     untrusted: bool = False
 
 
@@ -66,6 +69,8 @@ def loaded_in(content: BaseModel) -> Loaded:
             found.sources.setdefault(model.source_id, set())
         elif isinstance(model, SourcePassage):
             found.sources.setdefault(model.source_id, set()).add(model.passage_id)
+        elif isinstance(model, ThreadRef):
+            found.threads.add(model)
         for name in _ITEM_FIELDS & type(model).model_fields.keys():
             found.items.update(_ids(getattr(model, name)))
         found.untrusted |= getattr(model, "untrusted", False) is True
@@ -99,8 +104,8 @@ def _ids(value: object) -> set[UUID]:
 async def record_sources(session: AsyncSession, run_id: UUID, loaded: Loaded) -> None:
     """Add them to the run's sources, once each, and taint the run when some words may be someone else's."""
     shared = {"user_id": await require_user(session), "run_id": run_id}
-    none = {"item_id": None, "calendar_id": None, "event_id": None, "page": None}
-    none |= {"source_id": None, "segment_id": None, "projects": [], "people": []}
+    none = {"item_id": None, "calendar_id": None, "event_id": None, "page": None, "projects": [], "people": []}
+    none |= {"connection_id": None, "thread_id": None, "source_id": None, "segment_id": None}
     tainted = await outside_items(session, loaded.items, loaded.whole)
     rows = [
         {"kind": "item", **none, "item_id": item_id, "untrusted": item_id in tainted}
@@ -123,6 +128,10 @@ async def record_sources(session: AsyncSession, run_id: UUID, loaded: Loaded) ->
         {"kind": "source", **none, "source_id": source_id, "segment_id": segment_id, "untrusted": True}
         for source_id, segments in sorted(loaded.sources.items())
         for segment_id in sorted(segments) or [None]
+    ]
+    # Someone else is in it
+    rows += [
+        {"kind": "thread", **none, **each.model_dump(), "untrusted": True} for each in sorted(loaded.threads, key=str)
     ]
     if rows:
         values = [{"id": uuid.uuid7(), **shared, **row} for row in rows]

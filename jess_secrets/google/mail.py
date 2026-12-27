@@ -6,13 +6,17 @@ The only requests the broker sends to Gmail (tech §5.1, D141, D142), checked he
 - a new draft, and a change or the deletion of one, which names the version it is of (`If-Match`). Gmail has no such
   check: the draft is read just before, here, and refused as Google would when it is another version;
 - emails archived, or given one label of yours, in one request, only as the very effect that your yes or a rule allows
-  (`jess_secrets.effects`), for a sign-in with that permission; and the reverse, only as your undo.
+  (`jess_secrets.effects`), for a sign-in with that permission; and the reverse, only as your undo;
+- an email sent, only as the very effect that your yes or a rule allows, and only while its draft is as you saw it: its
+  recipients, subject, text and files are read here from the bytes that leave, and are those that were allowed. Only
+  `messages/send`, which says all of it: `drafts/send` names a draft alone, and Google lists no permission of ours for it.
 
-Sending is refused, whatever the token allows: nothing here can compare an email with what you allowed yet. No other
-request is listed, so an email is never deleted or moved to the trash, and Gmail's settings are never read or changed.
+No other request is listed, so an email is never deleted or moved to the trash, and Gmail's settings are never read or
+changed.
 """
 
 import re
+from base64 import urlsafe_b64decode
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -25,8 +29,9 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints, Valida
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.google.allowlist import GMAIL_HOST, Address
 from shared.effect_contract import Claim
+from shared.email_content import read_email
 from shared.forward_contract import ForwardResponse
-from shared.mail_contract import INBOX, LABEL_NAMES, OWN_LABEL, MailAction, MailChange
+from shared.mail_contract import INBOX, LABEL_NAMES, OWN_LABEL, SEND_MAIL, MailAction, MailChange
 from shared.secrets_contract import Data
 from shared.sign_in_contract import Permission
 
@@ -57,7 +62,8 @@ _NEW_LABEL = _address("labels")
 _NEW_DRAFT = _address("drafts")
 _DRAFT = _address("drafts", _ID)
 _ORGANIZE = _address("messages", "batchModify")
-_SENDS = (_address("messages", "send"), _address("drafts", "send"))
+_SEND = _address("messages", "send")
+_SENDS = (_SEND, _address("drafts", "send"))
 _API = f"https://{GMAIL_HOST}/{'/'.join(_ME)}"
 
 
@@ -103,7 +109,7 @@ class MailRequest:
     """
     A request that may go out.
 
-    `draft` and `version`: the draft it changes, only while this is its version. `needs`: what the sign-in must allow.
+    `draft` and `version`: the draft it changes or sends, only while this is its version. `needs`: what the sign-in must allow.
     """
 
     method: Literal["GET", "POST", "PUT", "DELETE"]
@@ -124,10 +130,12 @@ def is_mail(url: httpx2.URL) -> bool:
 def mail_request(
     method: str, url: httpx2.URL, headers: Mapping[str, str], body: bytes, effect: Claim | None = None
 ) -> MailRequest:
-    """`effect`: the one it is for, already found allowed. Raises `EffectNotAllowedError` for one that sends, `RefusedAddressError` for any other that isn't listed."""
-    if any(send.host == url.host and url.path == f"/{'/'.join(map(str, send.path))}" for send in _SENDS):
-        raise EffectNotAllowedError
+    """`effect`: the one it is for, already found allowed. Raises `EffectNotAllowedError` for one that sends anything else, `RefusedAddressError` for any other that isn't listed."""
     given = {name.lower(): value for name, value in headers.items()}
+    if any(send.host == url.host and url.path == f"/{'/'.join(map(str, send.path))}" for send in _SENDS):
+        if method != "POST" or not _SEND.allows(url) or len(given) != len(headers):
+            raise EffectNotAllowedError
+        return _sent(given, body, effect)
     if len(given) != len(headers):
         raise RefusedAddressError
     if method == "GET":
@@ -155,6 +163,24 @@ def _write(method: str, url: httpx2.URL, given: Mapping[str, str], body: bytes) 
         if method == "DELETE" and not body:
             return MailRequest("DELETE", b"", draft, version)
     raise RefusedAddressError
+
+
+def _sent(given: Mapping[str, str], body: bytes, effect: Claim | None) -> MailRequest:
+    """The request is the effect: this draft, to these people, with this subject, text and files, and no others."""
+    if effect is None or effect.send is None or effect.action != SEND_MAIL:
+        raise EffectNotAllowedError
+    if not given.keys() <= _WRITE_HEADERS or effect.version is None or given.get("if-match") != effect.version:
+        raise RefusedAddressError
+    checked = _checked(_DraftMessage, body)
+    try:
+        email = read_email(urlsafe_b64decode(_DraftMessage.model_validate_json(checked).raw))
+        said = email.sending(effect.send.draft)
+    except ValueError:
+        raise RefusedAddressError from None
+    declared = frozenset(effect.recipients), effect.reaches_others, effect.undoable
+    if said != effect.send or not said.everyone or declared != (said.everyone, True, False):
+        raise EffectNotAllowedError
+    return MailRequest("POST", checked, effect.send.draft, effect.version, Permission.MAIL_SEND)
 
 
 def _organized(body: bytes, effect: Claim | None) -> bytes:
@@ -203,7 +229,7 @@ def _checked(form: type[Data], body: bytes) -> bytes:
 
 async def stops(request: MailRequest, ask: Callable[[str], Awaitable[ForwardResponse]]) -> ForwardResponse | None:
     """
-    The answer that ends a change to a draft before it is sent, None when it may go.
+    The answer that ends a change to a draft, or its sending, before it leaves, None when it may go.
 
     What you write between this read and the change would be lost: Gmail offers nothing to close that moment.
     """

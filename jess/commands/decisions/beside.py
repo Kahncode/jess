@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.day_email import DayEmail
+from jess.commands.decisions.message import AskedIn, MessageShown
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.scheduling.kinds import Parameters
@@ -246,13 +247,11 @@ class MailDayBeside(_Beside):
     rest: list[DayEmail]
 
 
-class AskedIn(BaseModel, frozen=True):
-    """What you wrote that an approval comes from, and in which chat."""
+class MessageBeside(_Beside):
+    """A text Jess wrote that you send yourself."""
 
-    chat_id: UUID
-    title: str
-    text: str
-    at: datetime
+    kind: Literal["message"] = "message"
+    message: MessageShown
 
 
 class EffectBeside(_Beside):
@@ -262,6 +261,8 @@ class EffectBeside(_Beside):
     asked: AskedIn | None
     # None: each address is known, or there are several with nothing wrong
     recipient: RecipientBeside | None = None
+    # None: the effect sends no message
+    message: MessageShown | None = None
 
 
 class UncertainBeside(_Beside):
@@ -292,6 +293,7 @@ type Beside = Annotated[
     | StrangersBeside
     | MailDayBeside
     | EffectBeside
+    | MessageBeside
     | UncertainBeside,
     Field(discriminator="kind"),
 ]

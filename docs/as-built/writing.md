@@ -1,6 +1,6 @@
 # How you write
 
-The page that says how to write in your name, the interview that fills it, and what a draft is given ([features §14](../spec/features/05-rituals-and-daily-work.md), [tech §5.1](../spec/technical/05-connectors.md); D145; migration 0069). Part of the [backend](backend.md); in the API only: there is no screen yet, and nothing drafts with it yet. `jess/commands/writing/`, `jess/tools/writing.py`, `jess/chat/interview.py`, `jess/db/writing_models.py`, `jess/api/writing.py`.
+The page that says how to write in your name, the interview that fills it, and what a draft is given ([features §14](../spec/features/05-rituals-and-daily-work.md), [tech §5.1](../spec/technical/05-connectors.md); D145; migration 0069). Part of the [backend](backend.md); in the API only: there is no screen yet. [Emails](mail-replies.md) are written with it. `jess/commands/writing/`, `jess/tools/writing.py`, `jess/chat/interview.py`, `jess/db/writing_models.py`, `jess/api/writing.py`.
 
 ## The page
 

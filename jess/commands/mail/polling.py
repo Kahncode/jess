@@ -14,6 +14,7 @@ from jess.commands.calendars.syncing import INTERVAL, LONGEST_ASKED, LONGEST_WAI
 from jess.commands.mail.finding import find_new, keep
 from jess.commands.mail.opening import hold_mail, open_mail
 from jess.commands.mail.setup import save_mailbox, set_up_rest
+from jess.commands.mail_replies.following import follow_later, mark_untrusted, sent_by_jess
 from jess.commands.people.from_mail import Written, add_people, people_written
 from jess.commands.people.looking_back import added_from, contacts_for
 from jess.commands.secrets.client import SecretsClient
@@ -67,15 +68,20 @@ async def poll_mailbox(session: AsyncSession, client: SecretsClient, connection_
         await set_up_rest(session, client, connection_id, now)
         mail = await open_mail(session, client, connection_id)
         found = await find_new(session, mail, connection_id, now)
-        written = await _new_people(session, client, connection_id, mail, found.headers)
+        ids = {each.ref.external_id: each.ref.thread_id for each in found.headers if each.sent}
+        by_jess = await sent_by_jess(session, connection_id, ids)
+        yours = tuple(each for each in found.headers if each.ref.external_id not in by_jess)
+        written = await _new_people(session, client, connection_id, mail, yours)
     except ProviderError as error:
         await _failed(session, connection_id, error, now)
         return
     await keep(session, connection_id, found.headers)
+    await mark_untrusted(session, connection_id, by_jess)
     await _note_people(session, connection_id, written, found.headers)
     if found.error is not None:
         await _failed(session, connection_id, found.error, now)
         return
+    await follow_later(session, connection_id)
     # With more to read, at once
     done = {"next_read_at": now, "failures": 0, "problem": None}
     if found.position is not None:

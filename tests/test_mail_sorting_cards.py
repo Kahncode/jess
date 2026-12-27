@@ -79,7 +79,9 @@ async def test_the_daily_card_shows_two_groups_and_stops_after_enough_days_with_
         assert len(await _a_day(desk, day)) == 1
     assert await _a_day(desk, ENOUGH_DAYS + 1) == []
     kinds = set((await desk.run("SELECT kind FROM decisions")).scalars())
-    assert kinds == {"mail.day"}
+    # Beside it, whether to write the reply each email waits for, and nothing else
+    assert kinds == {"mail.day", "effects.approve"}
+    assert {each["payload"]["title"] for each in await desk.cards("effects.approve")} == {"Write a reply"}
 
 
 async def test_stop_asking_ends_the_daily_card(desk: SortingMail) -> None:

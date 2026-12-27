@@ -1,6 +1,6 @@
 # Mail
 
-Reading a connected account's mail and writing drafts in it, with only what you allowed (tech §5.1, features §14, D141, D142; migration 0060), in the API and on [its screens](frontend.md). Nothing is sent. What Jess makes of each email, in the API only: [Sorting new mail](mail-sorting.md).
+Reading a connected account's mail and writing drafts in it, with only what you allowed (tech §5.1, features §14, D141, D142; migration 0060), in the API and on [its screens](frontend.md). What it writes and sends: [Writing and sending emails](mail-replies.md). What Jess makes of each email, in the API only: [Sorting new mail](mail-sorting.md).
 
 ## What you allow
 
@@ -26,7 +26,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 - **Reads:** the mailbox's place in its history, the history, a search, a thread, an email, an attachment, the labels and a draft. The parameter that includes Spam and the trash is in none.
 - **Writes:** a label with one of Jess's three names, a new draft, a change or deletion of a draft that names its version, and a change to where emails are. A body is written again from what was checked.
 - **Where emails are** changes only through `messages/batchModify`, with the permission to label and archive, and only by the very change your yes or your rule allowed, to its emails or fewer: out of the inbox, one label of yours on, or the exact reverse for an undo ([effects](effects.md#archiving-and-labelling-emails)).
-- **Sending is always refused** (`effect_not_allowed`), whatever the token allows and whatever the request claims: nothing compares an email with an approval yet.
+- **Sending** is `messages/send` alone, with the permission to send, and only the very email your yes or your rules allow: `secrets` reads it again and compares its draft, recipients, subject, text, HTML form and files ([how](mail-replies.md#sending)). `drafts/send` is always refused (`effect_not_allowed`), whatever the token allows.
 - **Everything else is refused**, so no email is deleted or moved to the trash or to Spam, and Gmail's settings are neither read nor changed.
 
 **The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could send. It is `yes` at once when Google granted a permission that sends, asked for or not. Otherwise it calls Gmail's two ways to send with nothing in them, so nothing can leave. A refusal for lack of permission to both is `no`; Google complaining of the empty request is `yes`; any other answer is `not_verified`. It runs once an account is connected, with each test, and for [`jess doctor --security`](stack.md#jess-doctor---security), through `python -m jess send-probe`.
@@ -43,7 +43,7 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 An address header nested too deep to be read names nobody: the email is kept without it, and those beside it are found.
 
-`emails` holds an email's ids, people, subject and date, whether you sent it, whether it is automatic, and whether its subject may hold someone else's words. Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids and version. No command writes them, so Activity and undo leave them alone. They go with the account when you remove it. [Who you wrote to, and when](people.md#those-you-wrote-to), is taken from the same headers, and stays.
+`emails` holds an email's ids, people, subject and date, whether you sent it, whether it is automatic, and whether its subject may hold someone else's words. Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids, its version and, until it left, [its text](mail-replies.md#kept). No command writes them, so Activity and undo leave them alone. They go with the account when you remove it. [Who you wrote to, and when](people.md#those-you-wrote-to), is taken from the same headers, and stays.
 
 ## Whose words
 
@@ -63,7 +63,7 @@ An email is someone else's words ([Other people's words](outside-words.md)), exc
 
 ## Limits
 
-An attachment is read up to 7 MB, an email's text up to 200,000 characters. A draft is plain text.
+An attachment is read up to 7 MB, an email's text up to 200,000 characters. What Jess writes in a draft is plain text, with [files](mail-replies.md#the-draft) when you name some.
 
 ## Tests
 

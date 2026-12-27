@@ -79,15 +79,19 @@ class RunSource(Base):
             "calendar_id",
             "event_id",
             "page",
+            "connection_id",
+            "thread_id",
             "source_id",
             "segment_id",
+            name="uq_run_sources_once",
             postgresql_nulls_not_distinct=True,
         ),
         CheckConstraint(
             "(kind = 'item') = (item_id IS NOT NULL) AND (kind = 'event') = (event_id IS NOT NULL)"
             " AND (kind = 'event') = (calendar_id IS NOT NULL)"
-            " AND (kind = 'page') = (page IS NOT NULL) AND (kind = 'source') = (source_id IS NOT NULL)"
-            " AND (segment_id IS NULL OR kind = 'source') AND kind IN ('item', 'event', 'page', 'source')",
+            " AND (kind = 'page') = (page IS NOT NULL) AND (kind = 'thread') = (thread_id IS NOT NULL)"
+            " AND (kind = 'thread') = (connection_id IS NOT NULL) AND (kind = 'source') = (source_id IS NOT NULL)"
+            " AND (segment_id IS NULL OR kind = 'source') AND kind IN ('item', 'event', 'page', 'thread', 'source')",
             name="kind",
         ),
     )
@@ -105,6 +109,9 @@ class RunSource(Base):
     page: Mapped[str | None] = mapped_column(Text)
     projects: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     people: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # A thread of an account's mail, by the provider's id
+    connection_id: Mapped[UUID | None] = mapped_column(Uuid)
+    thread_id: Mapped[str | None] = mapped_column(Text)
     # A source and its passage; no passage when it only read its name (tech §2.9)
     source_id: Mapped[UUID | None] = mapped_column(Uuid)
     segment_id: Mapped[UUID | None] = mapped_column(Uuid)

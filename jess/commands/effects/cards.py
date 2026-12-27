@@ -9,9 +9,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.beside import AskedIn, EffectBeside
+from jess.commands.decisions.beside import EffectBeside
 from jess.commands.decisions.effects import ActionRef, close
 from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, register_kind
+from jess.commands.decisions.message import AskedIn, MessageShown
 from jess.commands.decisions.raising import Card, raise_card
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, Template
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView, database_now
@@ -82,9 +83,21 @@ class EffectKind(ApprovalKind):
     async def beside(self, session: AsyncSession, card: DecisionView) -> EffectBeside:
         """Your last message its run answers: the reason it asks at all."""
         asked = await asked_of(session, card.id)
-        recipient = await recipient_beside(session, asked.checked)
+        effect, recipient = asked.effect.build(), await recipient_beside(session, asked.checked)
+        told, message = effect.told(asked.target), None
+        if told is not None:
+            message = MessageShown(
+                draft_id=effect.drafted(),
+                to=list(told.to),
+                cc=list(told.cc),
+                bcc=list(told.bcc),
+                subject=told.subject,
+                text=told.text,
+                files=[each.name for each in told.files],
+                link=await effect.page(session),
+            )
         if asked.run_id is None or asked.chat_id is None:
-            return EffectBeside(asked=None, recipient=recipient)
+            return EffectBeside(asked=None, recipient=recipient, message=message)
         query = (
             select(Message.text, Message.created_at, Chat.title)
             .join(Chat, Chat.id == Message.chat_id)
@@ -93,9 +106,9 @@ class EffectKind(ApprovalKind):
             .limit(1)
         )
         if (row := (await session.execute(query)).first()) is None:
-            return EffectBeside(asked=None, recipient=recipient)
+            return EffectBeside(asked=None, recipient=recipient, message=message)
         said = AskedIn(chat_id=asked.chat_id, title=row.title, text=row.text, at=row.created_at)
-        return EffectBeside(asked=said, recipient=recipient)
+        return EffectBeside(asked=said, recipient=recipient, message=message)
 
     async def carry_out(
         self,
@@ -115,7 +128,11 @@ KIND = register_kind(EffectKind())
 
 def matter_of(wanted: Wanted) -> str:
     """The matter of its card: this action on this target, however it is worded."""
-    matter = json.dumps([wanted.declared.connection, wanted.claim.action, wanted.claim.target])
+    return matter_named(wanted.declared.connection, wanted.claim.action, wanted.claim.target)
+
+
+def matter_named(connection: str, action: str, target: str) -> str:
+    matter = json.dumps([connection, action, target])
     return f"effect:{hashlib.sha256(matter.encode()).hexdigest()}"
 
 

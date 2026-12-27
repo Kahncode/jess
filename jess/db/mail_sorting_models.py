@@ -44,6 +44,9 @@ class SortedEmail(Base):
     # When each was asked, or done
     archive_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     label_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When a reply was asked about, or begun, and the run that writes it
+    reply_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reply_run_id: Mapped[UUID | None] = mapped_column(Uuid, index=True)
     # Of the text that was held back: your answer to its card is about it
     digest: Mapped[str | None] = mapped_column(Text)
     # What was found in its thread
