@@ -6,10 +6,11 @@ They follow the provider, so no command writes them, and no undo touches them:
 - `mailboxes`: where the reading of each account's mail is, and whether its token could send.
 - `mail_labels`: the provider's id of each of Jess's labels, so one you renamed is found again.
 - `emails`: each email Jess found: its ids, people, subject and date.
-- `mail_drafts`: the drafts Jess wrote, each with the version it wrote last.
+- `mail_drafts`: the drafts Jess wrote, each with the version it wrote last, and what it says until it is sent.
 """
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -24,7 +25,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -45,7 +46,10 @@ EMAIL_CHECKS = {
     "sender": "length(sender) BETWEEN 1 AND 320 AND length(sender_name) <= 200",
     "subject": "length(subject) <= 1000",
 }
-DRAFT_CHECKS = {"ids": "length(external_id) BETWEEN 1 AND 255 AND length(thread_id) BETWEEN 1 AND 255"}
+DRAFT_CHECKS = {
+    "ids": "length(external_id) BETWEEN 1 AND 255 AND length(thread_id) BETWEEN 1 AND 255",
+    "state": "state IN ('open', 'sending', 'sent')",
+}
 
 
 def _checks(checks: dict[str, str]) -> tuple[CheckConstraint, ...]:
@@ -128,4 +132,20 @@ class MailDraftRow(Base):
     thread_id: Mapped[str] = mapped_column(Text)
     # The one Jess wrote last: another one in the mailbox is your edit
     version: Mapped[str] = mapped_column(Text)
+    # The run that wrote it last, whose sources its text may use, and the chat it was asked in
+    run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    chat_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The email it answers. None: it is a new one
+    email_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("emails.id", ondelete="SET NULL"), index=True)
+    # The part of your page it was written by, and Jess's own text: what you change in it is learned from
+    part_id: Mapped[UUID | None] = mapped_column(Uuid)
+    wrote: Mapped[str] = mapped_column(Text, server_default="")
+    # The version its card shows, and what that one says (`EmailTold`). Shown only: what is sent is read again
+    seen_version: Mapped[str | None] = mapped_column(Text)
+    shown: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # `sending`: by the effect named beside it, whose end may not be known yet
+    state: Mapped[str] = mapped_column(Text, server_default="open")
+    effect_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The email it became, when Jess sent it
+    sent_id: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_column()

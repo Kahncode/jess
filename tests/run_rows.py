@@ -74,6 +74,12 @@ PLAN = {
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
 CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
+# Your mail, only in a chat: found, and written for you to approve. A message Jess can't send is a card
+MAIL = {
+    "mail_find": set[str](),
+    "mail_write": {"decisions.raise", "effects.request"},
+    "message_hand_off": {"decisions.raise"},
+}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -87,7 +93,7 @@ SUB_RUN: Tools = READS | ITEMS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL,
     # A part of your own in a ritual, by itself or as a chat
     "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
     "wake": UNWATCHED,
@@ -127,10 +133,14 @@ MODEL_RUNS = {
     ),
     # The reader once more: all it leaves is the notes, which no command writes and no tool answers
     ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
+    ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
+    # What you changed in a draft: a line to offer for your page
+    ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
 }
 
 
 # Those that need an account
-OF_MAIL = {"mail.sort_run", "writing.read_sent", "calendar.notes_run"}
+OF_MAIL = {"mail.sort_run", "mail.write_run", "mail.learn_run", "writing.read_sent", "calendar.notes_run"}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
 AGENT_JOBS = {"rituals.part_run"}

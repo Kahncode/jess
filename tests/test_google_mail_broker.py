@@ -1,5 +1,5 @@
 """
-What the broker of `secrets` lets out to Gmail (tech §1.5, §5.1): reading and drafts, and never a send or a deletion.
+What the broker of `secrets` lets out to Gmail (tech §1.5, §5.1): no deletion, and no email nobody allowed.
 
 And the send probe, which says whether a token could.
 """

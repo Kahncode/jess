@@ -154,6 +154,7 @@ class DeclineEffect(Command[None]):
             "created_at": card.expires_at if expired else func.clock_timestamp(),
         }
         await session.execute(insert(Decline).values(**values))
+        await wanted.effect.declined(session, self.decision_id)
         said = f"Declined: {wanted.effect.title()}. I won't ask again unless you bring it up"
         return Done(said, None, space_id=wanted.declared.space_id)
 

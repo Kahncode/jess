@@ -9,20 +9,22 @@ import hashlib
 import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, ClassVar, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.templates import Fact, PlainText
+from jess.commands.effects.emails import EmailTold, FrozenData, ThreadRef
 from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
 from shared.calendar_contract import EventChange
 from shared.effect_contract import ActionName, Address, Claim, Level, Target
-from shared.mail_contract import MailChange
+from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
 
@@ -50,10 +52,6 @@ class EffectFailedError(CommandError):
     code = "effect_failed"
 
 
-class FrozenData(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-
 class Recipient(FrozenData):
     address: Address
     name: PlainText | None = None
@@ -68,9 +66,11 @@ class TargetState(FrozenData):
 
     version: PlainText
     # By label: "When", "Thu 24 Dec, 10:00"
-    facts: dict[PlainText, PlainText] = {}
+    facts: dict[PlainText, PlainText] = Field(default_factory=dict)
     # Who hears of a change to it: an event's guests
     recipients: tuple[Recipient, ...] = ()
+    # Of a draft
+    email: EmailTold | None = None
 
 
 class YourEvent(FrozenData):
@@ -100,6 +100,12 @@ class Declared(FrozenData):
     changes: YourEvent | None = None
     # Of a reply, from the headers of the message it answers
     answering: Answering | None = None
+    # The thread an email goes in: it belongs to the people in it, and to the projects linked to it
+    thread: ThreadRef | None = None
+    # The names of the files that go with it
+    files: tuple[str, ...] = ()
+    # Whom it is for, when no address says so: a text you send yourself
+    person_id: UUID | None = None
     # Also when code can't name whom, as for a public link
     reaches_others: bool
     undoable: bool
@@ -107,6 +113,8 @@ class Declared(FrozenData):
     event: EventChange | None = None
     # To where emails are: the change the request makes, compared in the same way
     mail: MailChange | None = None
+    # The email it sends, compared in the same way
+    send: MailSend | None = None
 
     @model_validator(mode="after")
     def _recipients_are_others(self) -> Self:
@@ -189,6 +197,23 @@ class Effect(BaseModel, ABC):
         Exact values alone. Never words of a run or of someone else: say that there are some.
         """
 
+    can_look: ClassVar[bool] = False  # `was_made` can tell, so it is asked before anything is said
+
+    async def was_made(self, doing: Doing, since: datetime) -> bool:  # noqa: ARG002
+        """After no answer: whether it is found at the service, begun at `since`. False: it can't be told."""
+        return False
+
+    async def declined(self, session: AsyncSession, decision_id: UUID) -> None:
+        """What a plain no to this card, or no answer, leaves to do, in the no's own transaction."""
+
+    def told(self, target: TargetState | None) -> EmailTold | None:  # noqa: ARG002
+        """The whole message its card shows. None: its facts say it all."""
+        return None
+
+    def drafted(self) -> UUID | None:
+        """The draft of Jess's it is about, which its card can have changed."""
+        return None
+
     yes_label: ClassVar[str]
     no_label: ClassVar[str]
     # Before "to the usual address": "Send". Needed only with `readdressed`
@@ -266,6 +291,7 @@ def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answe
         digest=EffectRef.of(effect).digest(declared.target, version),
         event=declared.event,
         mail=declared.mail,
+        send=declared.send,
         recipients=tuple(sorted({each.address for each in declared.recipients})),
         reaches_others=declared.reaches_others,
         undoable=declared.undoable,

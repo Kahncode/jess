@@ -22,6 +22,7 @@ from jess.commands.effects.checker import look
 from jess.commands.effects.checking import Answers, answers_to, questions_of, said_of
 from jess.commands.effects.deciding import Wanted, rules_of
 from jess.commands.effects.journal import EndEffect, NotWaitingError, StartEffect, read_effect
+from jess.commands.effects.looking import is_there, look_for
 from jess.commands.effects.recipients.findings import first_large
 from jess.commands.effects.requesting import Requested, RequestEffect
 from jess.commands.effects.uncertain import ask_what_happened
@@ -30,7 +31,7 @@ from jess.commands.secrets.calling import Sent
 from jess.commands.secrets.client import SecretsClient
 from jess.db.effect_models import ApprovalGrant
 from jess.db.fencing import RunStoppedError
-from jess.jobs import Work, defer_at, long_job
+from jess.jobs import Work, defer, defer_at, long_job
 from jess.settings import get_settings
 from shared.core.logging import get_logger
 from shared.effect_contract import Claim, Grant, TrustRules
@@ -85,19 +86,41 @@ async def _make(
 ) -> tuple[State, str | None]:
     """Make it, and write down how it ended, also when the run or this process is stopped meanwhile."""
     outside, sent = doing.work.outside_run(), Sent()
+    async with outside.transaction() as session:
+        began = await database_now(session)
     try:
         await _tell_secrets(outside, doing.client.outside_run(), doing.user_id, grant)
         await effect.perform(replace(doing, client=doing.client.for_effect(claim, sent)))
     except RunStoppedError, asyncio.CancelledError:
-        await _end(outside, effect_id, "uncertain" if sent.maybe else "failed", "It was stopped")
+        await _stopped(outside, effect, effect_id, maybe=sent.maybe)
         raise
     except Exception as error:  # noqa: BLE001 - whatever it is, what it left behind decides
         state: State = "uncertain" if sent.maybe and not isinstance(error, EffectFailedError) else "failed"
         problem = _problem(error, effect_id)
-        await _end(outside, effect_id, state, problem)
-        return state, problem
+        plain = replace(doing, work=outside, client=doing.client.outside_run())
+        try:
+            found = state == "uncertain" and await is_there(effect, plain, began)
+        except asyncio.CancelledError:
+            await _stopped(outside, effect, effect_id, maybe=True)
+            raise
+        if not found:
+            await _end(outside, effect_id, state, problem)
+            return state, problem
     await _end(outside, effect_id, "done", None)
     return "done", None
+
+
+async def _stopped(work: Work, effect: Effect, effect_id: UUID, *, maybe: bool) -> None:
+    """What can be looked for is, by a job: this run or process has no time left."""
+    if not (maybe and effect.can_look):
+        await _end(work, effect_id, "uncertain" if maybe else "failed", "It was stopped")
+        return
+
+    async def later() -> None:
+        async with work.transaction() as session:
+            await defer(session, look_for, effect_id=str(effect_id))
+
+    await asyncio.shield(asyncio.create_task(later()))
 
 
 def _problem(error: Exception, effect_id: UUID) -> str:
@@ -264,6 +287,7 @@ def _as_grant(row: ApprovalGrant, claim: Claim) -> Grant:
         version=row.target_version,
         event=claim.event,
         mail=claim.mail,
+        send=claim.send,
         expires_at=row.expires_at,
     )
 

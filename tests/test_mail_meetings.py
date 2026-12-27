@@ -56,8 +56,20 @@ async def _settled(desk: SortingMail, said: Reply) -> None:
     await desk.wake(read(SETTLES), said)
 
 
+async def _besides_the_reply(desk: SortingMail) -> list[dict[str, Any]]:
+    """The cards but the one that asks whether to write the reply an email waits for, which is there once."""
+    cards = await desk.jess.cards()
+    others = [each for each in cards if each["payload"]["title"] != "Write a reply"]
+    assert len(cards) == len(others) + 1
+    return others
+
+
 async def _facts(desk: SortingMail) -> dict[str, str]:
     (card,) = await desk.cards("effects.approve")
+    return _said(card)
+
+
+def _said(card: dict[str, Any]) -> dict[str, str]:
     return {each["label"]: each["value"] for each in card["payload"]["facts"]}
 
 
@@ -157,7 +169,7 @@ async def test_a_meeting_called_off_closes_what_was_asked(desk: SortingMail, at:
     await desk.receive("Re: Budget", "OK, call it off.", sender=f"Me <{ME}>", thread="budget", **sent)
     await desk.wake(calls("final_result", settled=False))
 
-    assert await desk.jess.cards() == []
+    assert await _besides_the_reply(desk) == []
 
 
 async def test_your_own_answer_to_a_time_proposed_settles_it_too(desk: SortingMail) -> None:
@@ -165,14 +177,15 @@ async def test_your_own_answer_to_a_time_proposed_settles_it_too(desk: SortingMa
     await desk.receive("Budget", "Tuesday at three?", thread="budget", at=earlier)
     await _sync(desk)
     await desk.wake(read({"needs_user": True, "calls_for": ["reply"], "proposes_time": True}))
-    assert await desk.jess.cards() == []
+    assert await _besides_the_reply(desk) == []
 
     sent = {"labels": ("SENT",), "headers": {"To": ADA}}
     await desk.receive("Re: Budget", "Fine for me.", sender=f"Me <{ME}>", thread="budget", **sent)
     await _sync(desk)
     await desk.wake(agreed(_day(desk)))
 
-    assert (await _facts(desk))["Google emails"] == ADA
+    (card,) = await _besides_the_reply(desk)
+    assert _said(card)["Google emails"] == ADA
 
 
 async def test_it_lasts_as_long_as_meetings_with_them_usually_do(desk: SortingMail) -> None:

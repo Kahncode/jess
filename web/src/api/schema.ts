@@ -2093,6 +2093,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/drafts/{draft_id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Draft
+         * @description What you want changed in a draft, from its card: Jess writes the same draft again, and nothing is sent by this.
+         */
+        post: operations["change_draft_api_mail_drafts__draft_id__change_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mail/sorted": {
         parameters: {
             query?: never;
@@ -4676,7 +4696,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["UncertainBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -5098,6 +5118,17 @@ export interface components {
             at?: string | null;
             /** Undoes */
             undoes?: string | null;
+        };
+        /**
+         * ChangeAsked
+         * @description The chat your words are in, which shows the draft once it is changed.
+         */
+        ChangeAsked: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
         };
         /**
          * ChangeChat
@@ -6106,6 +6137,11 @@ export interface components {
          * @enum {string}
          */
         DoneKind: "finite" | "ongoing";
+        /** DraftChange */
+        DraftChange: {
+            /** Change */
+            change: string;
+        };
         /**
          * EffectBeside
          * @description What an approval comes from; None: no message of yours, such as a routine's.
@@ -6117,6 +6153,7 @@ export interface components {
              * @enum {string}
              */
             kind: "effect";
+            message?: components["schemas"]["MessageShown"] | null;
             recipient?: components["schemas"]["RecipientBeside"] | null;
         };
         /**
@@ -7803,6 +7840,52 @@ export interface components {
              * Format: uuid
              */
             into_label_id: string;
+        };
+        /**
+         * MessageBeside
+         * @description A text Jess wrote that you send yourself.
+         */
+        MessageBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "message";
+            message: components["schemas"]["MessageShown"];
+        };
+        /**
+         * MessageShown
+         * @description The message a card is about, whole, as plain text: what a yes sends, or the draft as it is in the mailbox.
+         */
+        MessageShown: {
+            /**
+             * Bcc
+             * @default []
+             */
+            bcc: string[];
+            /**
+             * Cc
+             * @default []
+             */
+            cc: string[];
+            /** Draft Id */
+            draft_id?: string | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** Link */
+            link?: string | null;
+            /** Subject */
+            subject?: string | null;
+            /** Text */
+            text: string;
+            /**
+             * To
+             * @default []
+             */
+            to: string[];
         };
         /** MessageView */
         MessageView: {
@@ -16716,6 +16799,48 @@ export interface operations {
             };
             /** @description Refused: `error` says why */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_draft_api_mail_drafts__draft_id__change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeAsked"];
+                };
+            };
+            /** @description No such draft */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

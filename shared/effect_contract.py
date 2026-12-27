@@ -14,7 +14,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BeforeValidator, StringConstraints
 
 from shared.calendar_contract import EventChange
-from shared.mail_contract import MailChange
+from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection, Data
 
 # The `error` code of an effect nothing allows
@@ -80,6 +80,8 @@ class Grant(Data):
     event: EventChange | None = None
     # Of where emails are: the one change it is for
     mail: MailChange | None = None
+    # The one email it lets out
+    send: MailSend | None = None
     expires_at: AwareDatetime
 
 
@@ -96,6 +98,8 @@ class Claim(Data):
     event: EventChange | None = None
     # What it changes of where emails are, compared in the same way
     mail: MailChange | None = None
+    # The email it sends, compared in the same way
+    send: MailSend | None = None
     recipients: tuple[Address, ...] = ()
     reaches_others: bool
     undoable: bool

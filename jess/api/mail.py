@@ -1,14 +1,18 @@
-"""`/api/mail`: what the sorting of new mail did with each email, and your corrections (features §14, D144), with undo."""
+"""`/api/mail`: what the sorting of new mail did, with your corrections (features §14, D144), and changes to Jess's drafts."""
 
 from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict
 
 from jess.api.dependencies import Session
+from jess.api.guard import unlogged
 from jess.api.written import Written
+from jess.chat.instead import change_in
+from jess.chat.sending import Words
+from jess.chat.turns import Turns
 from jess.commands import Actor, execute
 from jess.commands.mail_sorting.learning import CorrectSorting
 from jess.commands.mail_sorting.letting_in import ReadEmailAnyway
@@ -25,6 +29,18 @@ class Correction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # "It matters", or "It doesn't matter"
     matters: bool
+
+
+class DraftChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # As you say it: "Shorter, and Thursday instead"
+    change: Words
+
+
+class ChangeAsked(BaseModel):
+    """The chat your words are in, which shows the draft once it is changed."""
+
+    chat_id: UUID
 
 
 @router.get("/sorted")
@@ -48,3 +64,13 @@ async def correct(session: Session, email_id: UUID, body: Correction) -> Written
 async def read_anyway(session: Session, email_id: UUID) -> Written[None]:
     """Let Jess read one that seemed to give it orders. It is sorted within a quarter of an hour."""
     return Written.of(await execute(session, ReadEmailAnyway(email_id=email_id), actor=Actor.YOU))
+
+
+@router.post("/drafts/{draft_id}/change", responses={HTTPStatus.NOT_FOUND: {"description": "No such draft"}})
+@unlogged
+async def change_draft(request: Request, session: Session, draft_id: UUID, body: DraftChange) -> ChangeAsked:
+    """What you want changed in a draft, from its card: Jess writes the same draft again, and nothing is sent by this."""
+    chat_id, run_id = await change_in(session, draft_id, body.change)
+    turns: Turns = request.app.state.turns
+    await turns.start_after(session, run_id)
+    return ChangeAsked(chat_id=chat_id)
