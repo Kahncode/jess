@@ -18,6 +18,7 @@ from jess.tools.executor import Answered, call_tool
 from tests.fake_calendar import ME, SAM
 from tests.items import item, run
 from tests.own_events_desk import Yours, january, own_events_desk
+from tests.source_rows import fill_sources
 
 GUESTS: dict[str, Any] = {"attendees": [{"email": ME}, {"email": SAM}]}
 
@@ -119,6 +120,22 @@ async def test_what_may_go_with_it(  # noqa: PLR0913, PLR0917 - the table's colu
         assert "The text uses" not in shown  # the safety checker's doubt: it has no model here
     else:
         assert shown == f"The text uses {warns}, and this goes to **Contoso**."
+
+
+@pytest.mark.parametrize(("said", "warns"), [("Describe it", True), ("Describe it with offer.pdf", False)])
+async def test_a_file_you_added_goes_to_nobody_else_unless_you_name_it(
+    yours: Yours,
+    said: str,
+    warns: bool,  # noqa: FBT001
+) -> None:
+    item_id = await note(yours, "Agenda", "Contoso")
+    async with yours.effects.work.transaction() as session:
+        await fill_sources(session, UUID(item_id))
+    async with yours.turn(said=said) as held:
+        await call_tool(held, "search_sources", {"words": "rate"})
+        await describe(yours, held)
+    shown = await warning(yours) or ""
+    assert ("The text uses the file **offer.pdf**, and this goes to " in shown) is warns
 
 
 async def test_another_event_is_another_matter_and_the_dates_of_a_series_are_one(yours: Yours) -> None:

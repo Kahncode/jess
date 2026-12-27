@@ -155,6 +155,7 @@ function Approving({ asked, recipient, ticks }: ApprovingProps) {
 const KEPT: Partial<Record<BesideOf<"injection">["found_in"]["place"], string>> = {
   event: "The event stays in your calendar. I don't use this text",
   capture: "What you added stays. I don't use this text",
+  source: "The file stays. I don't use this text",
   page: "The page stays in the Brain. I don't use this text",
 };
 

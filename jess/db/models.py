@@ -1,7 +1,7 @@
 """
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
-Change sets are in `jess.db.change_models`, what you add in `jess.db.capture_models`, items and their side tables in `jess.db.item_models`, decision cards in
+Change sets are in `jess.db.change_models`, what you add in `jess.db.capture_models`, the files among it in `jess.db.source_models`, items and their side tables in `jess.db.item_models`, decision cards in
 `jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models`,
 your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the
 soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in
@@ -73,6 +73,7 @@ from jess.db.run_models import RunEvent, RunSource, ToolCall
 from jess.db.scheduling_models import OpeningHours, RuleWindow, SchedulingRule, TimeRange, TravelRulesRow, Window
 from jess.db.secret_models import SecretRow, SecretUse
 from jess.db.series_models import Occurrence, Series
+from jess.db.source_models import SourceLink, SourceRow, SourceSegment
 from jess.db.time_models import Routine, Run, Wake
 from jess.db.update_models import UpdateOffer, UpdateResult
 
@@ -142,6 +143,9 @@ __all__ = [
     "SetupCode",
     "Shortcut",
     "SignInSession",
+    "SourceLink",
+    "SourceRow",
+    "SourceSegment",
     "Space",
     "TimeRange",
     "ToolCall",

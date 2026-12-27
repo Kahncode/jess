@@ -49,6 +49,7 @@ from jess.api.runs import router as runs_router
 from jess.api.scheduling import router as scheduling_router
 from jess.api.secrets import router as secrets_router
 from jess.api.series import router as series_router
+from jess.api.sources import router as sources_router
 from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
 from jess.api.travel import router as travel_router
@@ -102,6 +103,7 @@ def add_routes(app: FastAPI) -> None:
         activity_router,
         events_router,
         captures_router,
+        sources_router,
         capture_review_router,
         items_router,
         labels_router,

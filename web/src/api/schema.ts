@@ -805,7 +805,9 @@ export interface paths {
         put?: never;
         /**
          * Add A File
-         * @description Add a recording or a picture, its content as the body, with its type. Sent again, it adds nothing.
+         * @description Add a recording, a picture or, as `file`, a file of any kind, its content as the body. Sent again, it adds nothing.
+         *
+         *     A `file` is kept as it is, as a source (`source_id`), which Jess reads by itself. The same content is one source.
          */
         post: operations["add_a_file_api_captures__capture_id__file_post"];
         delete?: never;
@@ -3707,6 +3709,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sources
+         * @description The files you added, the newest first, 200 at most. `before`: those added before this one.
+         */
+        get: operations["get_sources_api_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get One
+         * @description A source with its text, 100 passages from this position.
+         */
+        get: operations["get_one_api_sources__source_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete
+         * @description For good, with its file and what Jess read in it.
+         */
+        delete: operations["delete_api_sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download
+         * @description The file as you added it, to save. Refused with 404 `file_missing` when it is gone.
+         */
+        get: operations["download_api_sources__source_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Again
+         * @description Read it now. Refused with 409 `nothing_to_try` unless that failed.
+         */
+        post: operations["try_again_api_sources__source_id__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/spaces": {
         parameters: {
             query?: never;
@@ -5064,6 +5150,8 @@ export interface components {
             /** Read First */
             read_first: boolean;
             source: components["schemas"]["Source"];
+            /** Source Id */
+            source_id: string | null;
             /** Space Id */
             space_id: string | null;
             state: components["schemas"]["CaptureState"];
@@ -6596,7 +6684,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source";
             /** Who */
             who?: string | null;
         };
@@ -8669,6 +8757,24 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** PassageView */
+        PassageView: {
+            /** End */
+            end: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Position */
+            position: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
         /**
          * PasskeyView
          * @description A passkey: never its key. `multi_device`: synced by a password manager; `aaguid` names its maker.
@@ -10174,7 +10280,82 @@ export interface components {
          * Source
          * @enum {string}
          */
-        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail";
+        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail" | "file";
+        /**
+         * SourceKind
+         * @enum {string}
+         */
+        SourceKind: "document" | "photo" | "recording";
+        /**
+         * SourceState
+         * @enum {string}
+         */
+        SourceState: "waiting" | "failed" | "to_check" | "ready" | "unreadable";
+        /**
+         * SourceText
+         * @description A source with some of its passages.
+         */
+        SourceText: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string;
+            /** Next Position */
+            next_position: number | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Passages */
+            passages: components["schemas"]["PassageView"][];
+            /** Size Bytes */
+            size_bytes: number;
+            /** Space Id */
+            space_id: string | null;
+            state: components["schemas"]["SourceState"];
+            /** Why */
+            why: string | null;
+        };
+        /** SourceView */
+        SourceView: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Space Id */
+            space_id: string | null;
+            state: components["schemas"]["SourceState"];
+            /** Why */
+            why: string | null;
+        };
         /** SpaceListed */
         SpaceListed: {
             /**
@@ -11287,6 +11468,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["SoulView"];
+        };
+        /** Written[SourceView] */
+        Written_SourceView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["SourceView"];
         };
         /** Written[SpaceView] */
         Written_SpaceView_: {
@@ -13308,7 +13497,9 @@ export interface operations {
     add_a_file_api_captures__capture_id__file_post: {
         parameters: {
             query: {
-                source: "voice" | "picture" | "shared";
+                source: "voice" | "picture" | "shared" | "file";
+                /** @description What the file is called, for the source `file` */
+                name?: string;
                 /** @description Wait for you to read the text, once there */
                 read_first?: boolean;
                 space_id?: string | null;
@@ -13324,6 +13515,7 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/octet-stream": string;
                 "audio/aac": string;
                 "audio/flac": string;
                 "audio/mp4": string;
@@ -13355,7 +13547,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `wrong_type`: not a recording or a picture, or not what it says */
+            /** @description `wrong_type`: not a recording or a picture, or not what it says. Never for the source `file` */
             415: {
                 headers: {
                     [name: string]: unknown;
@@ -13371,7 +13563,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description `no_captures_folder`: Jess has nowhere to keep files */
+            /** @description `no_captures_folder`, `no_sources_folder`: Jess has nowhere to keep files */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -20396,6 +20588,219 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+        };
+    };
+    get_sources_api_sources_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_one_api_sources__source_id__get: {
+        parameters: {
+            query?: {
+                position?: number;
+            };
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceText"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_sources__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_sources__source_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_again_api_sources__source_id__try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SourceView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

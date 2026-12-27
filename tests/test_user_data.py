@@ -62,6 +62,7 @@ from shared.approval_contract import Action
 from tests.conftest import ScratchDatabase, signed_in_token
 from tests.mail_rows import fill_mail
 from tests.secrets_service import FakeVault, added, used
+from tests.source_rows import fill_sources
 from tests.writing_desk import fill_writing
 
 USER_TABLES: LiteralString = """
@@ -88,6 +89,8 @@ KEYS: LiteralString = """
     SELECT a.attname::text FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
     WHERE i.indrelid = %s::regclass AND i.indisprimary
 """
+# Those the database computes are written by nobody
+GENERATED: LiteralString = "SELECT attname::text FROM pg_attribute WHERE attgenerated <> ''"
 
 
 async def fill(session: AsyncSession) -> None:
@@ -102,6 +105,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_writes(session, undone.change_set_id)
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
+    await fill_sources(session, item.id)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
     await fill_writing(session)
@@ -220,6 +224,7 @@ def test_the_app_account_reads_and_writes_no_row_of_another_user(
             for t in tables
         }
         keys = {t: owner.execute(KEYS, (t,)).fetchone() for t in tables}
+        computed = _tables(owner, GENERATED)
     assert [t for t, row in rows.items() if row is None] == [], "fill() must write a row in every table of user data"
     if acting_for:
         app_connection.execute("SELECT set_config('jess.user_id', %s, false)", (str(uuid.uuid4()),))
@@ -229,14 +234,12 @@ def test_the_app_account_reads_and_writes_no_row_of_another_user(
         name, (key,) = sql.Identifier(table), (sql.Identifier(keys[table][0]),)  # pyright: ignore[reportOptionalSubscript]
         seen[table] = app_connection.execute(sql.SQL("SELECT count(*) FROM {}").format(name)).fetchone()
         row = rows[table][0]  # pyright: ignore[reportOptionalSubscript]
+        columns = sql.SQL(", ").join(sql.Identifier(each) for each in row if each not in computed)
+        added = sql.SQL("INSERT INTO {0} ({1}) SELECT {1} FROM jsonb_populate_record(NULL::{0}, %s::jsonb)")
         written[table] = [
             _refused(app_connection, sql.SQL("UPDATE {} SET {} = {}").format(name, key, key)),
             _refused(app_connection, sql.SQL("DELETE FROM {}").format(name)),
-            _refused(
-                app_connection,
-                sql.SQL("INSERT INTO {} SELECT * FROM jsonb_populate_record(NULL::{}, %s::jsonb)").format(name, name),
-                (Jsonb(row),),
-            ),
+            _refused(app_connection, added.format(name, columns), (Jsonb(row),)),
         ]
     assert seen == dict.fromkeys(tables, (0,))
     assert written == {table: [True, True, True] for table in tables}

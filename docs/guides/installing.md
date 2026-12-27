@@ -164,10 +164,11 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | Path | Owner:group | Mode | |
 | --- | --- | --- | --- |
 | `/srv/jess/` | `jess:jess` | `750` | |
-| `data/`, `backups/`, `captures/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
+| `data/`, `backups/`, `captures/`, `sources/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
 | `backups/db/` | `999:jess` | `2750` | the database's backups, written by PostgreSQL's image user and read by the group (tech §2.8) |
 | `backups/vault/` | `jess:jess` | `700` | the vault's nightly snapshots, still encrypted, and those of the heartbeat's addresses |
 | `backups/data/` | `jess:jess` | `2770` | the nightly bundles of `data/` |
+| `backups/sources/` | `jess:jess` | `2770` | a copy of each file of `sources/`, the files you added (tech §2.9) |
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |
 | `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`; other lines you add are kept |
@@ -196,7 +197,7 @@ Backups also go to a bucket you own once you set it up in Settings, Backups, eve
 
 ## Running it again
 
-Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `captures/`, `workspaces/` or the three folders of `backups/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
+Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `captures/`, `sources/`, `workspaces/` or the four folders of `backups/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
 
 ## Updates
 

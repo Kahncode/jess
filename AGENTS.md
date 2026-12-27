@@ -75,6 +75,7 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 | AI         | Pydantic AI under Jess's own harness, OpenRouter for models | Typed outputs that code applies; no LangChain (D7)     |
 | Scheduling | OR-Tools CP-SAT                                             | A solver places time slots, never a model              |
 | Recordings | PyAV (FFmpeg's libraries)                                   | Decoded and cut on the server for any speech model (D114) |
+| Files      | pypdf, PDFium (pypdfium2), openpyxl; the standard library for the rest | Read in a process that can reach nothing (D152) |
 | Front end  | React and Vite PWA, Tailwind, TanStack Router and Query, Web Push | One home on desktop and phone, no app stores (D12, D51) |
 | Live data  | REST and Server-Sent Events                                 | Streams replay from an event log (§1.16)               |
 | Deployment | Docker Compose on a VPS, Tailscale, images on GHCR          | Self-hosted, with a host updater that can roll back    |
@@ -105,6 +106,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess secrets [expect-passkey | fetch | write-rules]` and `uv run python -m jess data [save | go-back TIME | return-to COMMIT | restore BUNDLE]`: what the host tools run in Jess's containers for a setup code, going back to a time, a restore and the self-check; you never need them by hand.
 - `uv run python -m jess backups [now]`: the `backups` container's nightly full backup of the database, or one now: `sudo docker compose … exec backups python -m jess backups now` on a server. It needs wal-g and PostgreSQL's files, so it runs in the production stack only.
 - `uv run python -m jess brain-search "words"`: search the brain's pages as Jess does, as JSON: how it searched (`meaning`, `words` or `files`), and the pages.
+- `uv run python -m jess confined [PATH…]`: whether the process that reads files can reach the network, a program or each file given, tried from inside it. Exits 1 if anything got through. Linux only.
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
 - `uv run python -m jess setup-code`: a setup code, to create a passkey in development at <http://localhost:5173> (Use a code). On a server, `sudo jess setup-code` runs it in the `api` container.
@@ -123,13 +125,13 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
 
-- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `backups/` and its three folders, `index/`, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the two images (`jess:local`, and `jess-brain:local` from `jess_brain/Dockerfile`) and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker, `secrets`, `backups` and `brain`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
+- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `backups/` and its folders, `index/`, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the two images (`jess:local`, and `jess-brain:local` from `jess_brain/Dockerfile`) and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker, `secrets`, `backups` and `brain`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
 - On a server, the same stack: `docker compose --env-file /srv/jess/config/.env -f deploy/compose.yaml up --detach --wait`.
 
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
-- `uv run lint-imports`: `shared`, `jess_backups`, `jess_brain`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription (`jess/commands/captures/transcribing.py`) and the chat's turn (`jess/chat/turn.py`) import `jess/ai/typed.py`; `jess/solver` imports nothing else of Jess.
+- `uv run lint-imports`: `shared`, `jess_backups`, `jess_brain`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription (`jess/commands/captures/transcribing.py`) and the chat's turn (`jess/chat/turn.py`) import `jess/ai/typed.py`; `jess/solver` and `jess/parsing` import nothing else of Jess.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. They run in four processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
 - `uv run actionlint`: the workflows.

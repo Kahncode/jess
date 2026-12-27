@@ -14,6 +14,7 @@ const SOURCES: Record<Capture["source"], string> = {
   picture: "your picture",
   shared: "what you shared",
   mail: "an email",
+  file: "your file",
 };
 export const sourceOf = ({ source }: Capture) => SOURCES[source];
 
@@ -29,6 +30,7 @@ const OUTSIDE: Record<Capture["source"], string> = {
   picture: "What the picture says",
   shared: "What you shared",
   mail: "An email",
+  file: "Your file",
 };
 /** Over the words it comes from: "Your voice note, today 09:40". */
 export function sourceLine(format: Formatter, capture: Capture): string {
