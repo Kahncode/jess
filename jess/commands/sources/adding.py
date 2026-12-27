@@ -53,6 +53,8 @@ async def add_source(session: AsyncSession, name: str, content: bytes, space_id:
     await lock_file(session, sha256)
     query = select(SourceRow).where(SourceRow.sha256 == sha256)
     if (there := (await session.execute(query)).scalar_one_or_none()) is not None:
+        # Nothing to do unless it was lost
+        await asyncio.to_thread(files.save, sha256, content)
         return there
     source_id, (kind, media_type) = uuid.uuid7(), kind_of(content)
     values = {

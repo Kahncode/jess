@@ -60,4 +60,4 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 
 ## Tests
 
-`tests/test_sources.py` (adding, reading, deleting, downloads, backups), `tests/test_source_tools.py` (finding, taint, orders held back, confidentiality), `tests/test_parsing.py` (each kind, a name that lies, zip bombs, a parser that hangs or takes too much memory), `tests/test_parsing_confined.py` (what the process can't reach). `tests/file_samples.py` makes the files.
+`tests/test_sources.py` (adding, reading, deleting, downloads, backups), `tests/test_source_tools.py` (finding, taint, orders held back), `tests/test_confidentiality.py`, `tests/test_parsing.py` (each kind, a name that lies, zip bombs, a parser that hangs or takes too much memory), `tests/test_parsing_confined.py` (what the process can't reach). `tests/file_samples.py` makes the files.
