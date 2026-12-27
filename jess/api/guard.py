@@ -46,6 +46,8 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Keys of the request's state: the signed-in user, and the write's open transaction (jess.api.dependencies)
 USER_STATE = "user_id"
 WRITE_SESSION_STATE = "write_session"
+# The most of a body too large that is read all the same: the largest `sources.max_file_mb` there is, and some more
+_HEARD_OUT = 210 * MEGABYTE
 _PUBLIC = "__jess_public__"
 _RELAYED = "__jess_relayed__"
 _UNLOGGED = "__jess_unlogged__"
@@ -225,13 +227,22 @@ class ApiGuard:
 
 
 async def _read(request: Request, limit: int) -> bytes | None:
-    """The request's body; None when it is too large, which is known without holding it all."""
-    body = bytearray()
+    """
+    The request's body; None when it is too large, which is known without holding it all.
+
+    What is over is heard out and thrown away, as far as any file may go: a browser cut off while it sends sees a
+    network that failed, never the 413, and would send it again.
+    """
+    body, came = bytearray(), 0
     async for chunk in request.stream():
-        body += chunk
-        if len(body) > limit:
-            return None
-    return bytes(body)
+        came += len(chunk)
+        if came <= limit:
+            body += chunk
+        elif came > _HEARD_OUT:
+            break
+        else:
+            body.clear()
+    return bytes(body) if came <= limit else None
 
 
 def _replay(body: bytes, receive: Receive) -> Callable[[], Awaitable[Message]]:

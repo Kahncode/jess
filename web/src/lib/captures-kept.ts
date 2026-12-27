@@ -55,7 +55,15 @@ export interface KeptRecording extends Kept {
   chat: ForChat | null;
 }
 
-export type KeptCapture = KeptText | KeptPicture | KeptRecording;
+/** A file of any kind. What is in it is a piece of its own, so that reading the list never reads files. */
+export interface KeptFile extends Kept {
+  kind: "file";
+  name: string;
+  size: number;
+  spaceId: string | null;
+}
+
+export type KeptCapture = KeptText | KeptPicture | KeptRecording | KeptFile;
 
 let last = 0;
 
@@ -153,11 +161,24 @@ export async function keepPiece(
   changed();
 }
 
-/** A recording whole, from its pieces. */
-export async function soundOf(id: string): Promise<Uint8Array<ArrayBuffer>> {
+/** A file with what is in it: written together. */
+export async function keepFile(file: KeptFile, content: ArrayBuffer): Promise<void> {
+  await run([CAPTURES, PIECES], "readwrite", (t) => {
+    t.objectStore(CAPTURES).put(file);
+    t.objectStore(PIECES).put(content, [file.id, 0]);
+    return undefined;
+  });
+  changed();
+}
+
+/** A recording or a file whole, from its pieces. */
+export async function contentOf(id: string): Promise<Uint8Array<ArrayBuffer>> {
   const pieces = ((await run([PIECES], "readonly", (t) =>
     t.objectStore(PIECES).getAll(piecesOf(id)),
   )) ?? []) as ArrayBuffer[];
+  // A file: never held twice
+  const [only] = pieces;
+  if (only && pieces.length === 1) return new Uint8Array(only);
   const whole = new Uint8Array(pieces.reduce((sum, piece) => sum + piece.byteLength, 0));
   let at = 0;
   for (const piece of pieces) {
