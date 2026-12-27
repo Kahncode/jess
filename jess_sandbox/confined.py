@@ -23,6 +23,10 @@ _READ = 64 * 1024
 @dataclass
 class Confined:
     process: Process
+    # What it prints. Not through asyncio's own pipes: on some Python 3.14 releases, 3.14.4 among them, `process.wait()`
+    # waits for their end too (gh-119710), which never comes once nobody reads a full one
+    out: asyncio.StreamReader
+    err: asyncio.StreamReader
     # The run's end of the channel is its open file JESS_CHANNEL
     messages: asyncio.StreamReader
     to_run: asyncio.StreamWriter
@@ -36,18 +40,23 @@ class Confined:
     @classmethod
     async def start(cls, asked: Asked, command: Command = confine.command) -> Self:
         ours, theirs = socket.socketpair()
-        with _pipe() as (told, telling), _pipe() as (left, leaving), theirs:
+        with (
+            _pipe() as (told, telling),
+            _pipe() as (left, leaving),
+            _pipe() as (out, outing),
+            _pipe() as (err, erring),
+            theirs,
+        ):
             files = {"told": telling, "channel": theirs.fileno(), "left": leaving}
             try:
                 process = await asyncio.create_subprocess_exec(
                     *command(asked.program, asked.limits, **files),
                     stdin=PIPE,
-                    stdout=PIPE,
-                    stderr=PIPE,
+                    stdout=outing,
+                    stderr=erring,
                     # Never the service's own: a run can read what its first process was started with
                     env=confine.environment(asked.environment),
                     pass_fds=tuple(files.values()),
-                    limit=_READ,
                 )
             except BaseException:
                 ours.close()
@@ -55,7 +64,10 @@ class Confined:
             messages, to_run = await asyncio.open_connection(sock=ours, limit=MOST_BYTES)
             status, status_end = await _reading(told)
             files_left, left_end = await _reading(left)
-        run = cls(process, messages, to_run, files_left, _open=[status_end, left_end])
+            printed, out_end = await _reading(out)
+            errors, err_end = await _reading(err)
+        ends = [status_end, left_end, out_end, err_end]
+        run = cls(process, printed, errors, messages, to_run, files_left, _open=ends)
         try:
             run.first = await _first_process(status)
         except BaseException:

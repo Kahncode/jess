@@ -118,8 +118,7 @@ class Session:
             # Each to its end, which comes once every process of the run is gone
             async with asyncio.TaskGroup() as printed:
                 printed.create_task(self._messages(run))
-                for stream, kind in ((run.process.stdout, Kind.OUT), (run.process.stderr, Kind.ERR)):
-                    assert stream is not None  # noqa: S101 - both are pipes
+                for stream, kind in ((run.out, Kind.OUT), (run.err, Kind.ERR)):
                     printed.create_task(self._output(stream, kind, asked.limits.output_kb * 1024))
                 printed.create_task(self._left(run.left, asked.limits.files_mb * 1024 * 1024 + _TAR_SPARE))
             code = await run.process.wait()
