@@ -21,9 +21,10 @@ from jess.commands.runs.leases import HeldRun, RunKind
 from jess.db.database import Database
 from jess.db.time_models import RUN_KINDS, TRIGGERS
 from jess.jobs import AGENTS, Work, job_app
-from jess.settings import JessSettings
+from jess.settings import DataSettings, JessSettings
 from jess.tools.grants import grants_for
 from jess.tools.registry import TOOLS
+from tests.brain_desk import data_folder
 from tests.capture_desk import Capturing, capture_desk
 from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
@@ -31,6 +32,7 @@ from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.ritual_desk import EVERY_DAY, GREETING, built_in
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
+from tests.writing_desk import send
 
 # Each tool, with the commands it runs
 READS = dict.fromkeys(
@@ -246,7 +248,8 @@ async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
 async def mail(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[SortingMail]:
-    async with sorting_mail(settings, database, user_id, tmp_path, monkeypatch, organize=True) as desk:
+    kept = settings.model_copy(update={"data": DataSettings(root=data_folder(tmp_path))})
+    async with sorting_mail(kept, database, user_id, tmp_path, monkeypatch, organize=True) as desk:
         yield desk
 
 
@@ -259,11 +262,11 @@ async def test_so_does_the_sorting_of_mail(mail: SortingMail, asked: list[frozen
 
 
 async def test_so_does_the_reading_of_what_you_sent(mail: SortingMail, asked: list[frozenset[str]]) -> None:
-    headers = {"From": "alex.example@gmail.com", "To": "ada@example.com"}
-    mail.box.receive("Boxes", "The boxes are packed and wait in the hall.", labels=("SENT",), headers=headers)
+    send(mail, "ada@example.com", "The boxes are packed and wait in the hall.", days_ago=2)
     mail.models.answers = [calls("final_result", everywhere="Short sentences.")]
     assert (await mail.jess.write("/api/writing/interview")).is_success
     await mail.work()
+    assert mail.models.answers == []
     await _held_to(MODEL_RUNS["writing.read_sent", "yours"], mail, asked)
 
 
