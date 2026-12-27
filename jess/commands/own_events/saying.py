@@ -69,7 +69,9 @@ def state_of(kept: KeptEvent, content: EventContent, zone: ZoneInfo) -> TargetSt
     return TargetState(
         version=kept.etag,
         facts=facts,
-        recipients=tuple(Recipient(address=each) for each in guests),
+        recipients=tuple(
+            Recipient(address=each, name=plain(kept.guest_names.get(each, "")) or None) for each in guests
+        ),
     )
 
 

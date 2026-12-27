@@ -34,8 +34,12 @@ LADDER = (Level.ASK, Level.TELL, Level.SILENT)
 
 
 def address_key(address: object) -> object:
-    """One address, however it is written: a rule for `Marta@example.com` is one for `marta@example.com`."""
-    return address.strip().casefold() if isinstance(address, str) else address
+    """
+    One address, however it is written: a rule for `Marta@example.com` is one for `marta@example.com`.
+
+    Lower case, not `casefold`, which makes one of two domains: `straße.example` and `strasse.example`.
+    """
+    return address.strip().lower() if isinstance(address, str) else address
 
 
 ActionName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", max_length=80)]

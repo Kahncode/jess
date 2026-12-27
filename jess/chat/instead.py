@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.chat.sending import NewChat, create_chat
 from jess.chat.store import add_message, close_lost, lock_chat, open_turn, touch, turn_at_work
 from jess.commands.decisions.templates import ANSWER, PAYLOAD, ApproveAnswer
-from jess.commands.effects.approving import KIND, asked_of
+from jess.commands.effects.approving import asked_of
+from jess.commands.effects.cards import KIND
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
 from jess.outside.markers import marked, new_mark

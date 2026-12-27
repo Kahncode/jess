@@ -686,6 +686,11 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Why:* the agents that build Jess can't read anyone's real mail.
 *Became:* [tech §1.5].
 
+**D151. Domains are looked up at Google's public DNS and at their own registry, by the part someone registered.** (27/12/26) `secrets` asks DNS over HTTPS (`dns.google`), and the registration data where IANA says that ending is kept. For `anna@mail.contoso.example`, only `contoso.example` is asked for, so whether a name under it gets mail stays "couldn't check".
+*Why:* a run chooses the address, and a lookup of a whole name would reach its owner's servers before you said yes: a way to send data out. HTTPS needs no new library, and Google has your calendars and mail already.
+*Rejected:* the server's own DNS with a DNS library, for the same lookups; a service that gathers registration data, which would learn every new address's domain.
+*Became:* [tech §1.5].
+
 ---
 
 ## Visual direction (06–13/12/26)

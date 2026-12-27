@@ -72,6 +72,8 @@ class KeptEvent(BaseModel):
     made_by_jess: bool = False
     # Whom else it invites, by address. None: the provider didn't name them all
     guests: tuple[str, ...] | None = ()
+    # By address, as the provider has them: anyone may have written them
+    guest_names: dict[str, str] = {}
     # A whole series, by its first date
     repeats: bool = False
     # Of a series: its times follow this time zone's clocks

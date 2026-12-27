@@ -16,6 +16,7 @@ import { UndoLine } from "@/components/undo-line";
 import { BUCKET_GUIDES } from "@/guides/bucket";
 import { Answerable, Part } from "@/gallery/frame";
 import { DENTIST, EMAIL, FAILED, GIFT, INJECTION, LISBON, MOVE, WEEKLY } from "@/gallery/data";
+import { FIRST, IMITATED, UNKNOWN } from "@/gallery/data-warnings";
 
 const ignore = () => undefined;
 const ACTIONS = Object.keys(ACTION_ICONS) as Action[];
@@ -192,6 +193,21 @@ export function Approvals() {
               onDone={onDone}
             />
           )}
+        />
+      </Part>
+      <Part name="Large warning: not the address you know, and only no has a key">
+        <Answerable
+          render={(onDone) => <ApprovalCard {...IMITATED} onAnswer={ignore} onDone={onDone} />}
+        />
+      </Part>
+      <Part name="Large warning: no address you know to send it to">
+        <Answerable
+          render={(onDone) => <ApprovalCard {...UNKNOWN} onAnswer={ignore} onDone={onDone} />}
+        />
+      </Part>
+      <Part name="Approval with a note under a fact">
+        <Answerable
+          render={(onDone) => <ApprovalCard {...FIRST} onAnswer={ignore} onDone={onDone} />}
         />
       </Part>
     </>

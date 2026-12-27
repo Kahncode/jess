@@ -12,7 +12,7 @@ from httpx2 import AsyncClient
 from jess.commands import Actor, execute
 from jess.commands.brain.recorded import settle
 from jess.commands.layer import Command, OnlyYoursError
-from jess.commands.people.addresses import AddAddress, ClaimAddress, ConfirmAddress, NewAddress, Whose, is_known
+from jess.commands.people.addresses import AddAddress, ClaimAddress, ConfirmAddress, NewAddress, Whose
 from jess.commands.people.hours import ClaimNotFoundError, ClaimPersonHours, ConfirmPersonHours, SetPersonHours
 from jess.commands.people.views import Channel, read_person
 from jess.commands.scheduling.opening import NewOpening, list_opening_hours
@@ -20,7 +20,7 @@ from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder, ok
 from tests.conftest import ScratchDatabase, write_headers
-from tests.items import run
+from tests.items import is_known, run
 
 MARTA = "marta@example.com"
 WEEKLY = [{"day": 0, "starts": "09:00:00", "ends": "17:00:00"}]

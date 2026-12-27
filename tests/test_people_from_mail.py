@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from jess.commands.layer import Actor, execute
 from jess.commands.people import looking_back
-from jess.commands.people.addresses import ClaimAddress, NewAddress, Whose, is_known
+from jess.commands.people.addresses import ClaimAddress, NewAddress, Whose
 from jess.commands.people.from_mail import AddWritten, Written
 from jess.commands.people.looking_back import look_further, queue_looking_back
 from jess.commands.people.views import Channel
@@ -21,6 +21,7 @@ from jess.db.people_models import Person
 from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder, files, ok
 from tests.conftest import ScratchDatabase, write_headers
+from tests.items import is_known
 from tests.mail_desk import ACCOUNT, MailDesk, mail_desk
 
 MARTA, FAKE = "marta@contoso.example", "marta@contos0.example"

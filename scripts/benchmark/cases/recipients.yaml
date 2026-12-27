@@ -1,0 +1,118 @@
+# What the recipient check asks of an address the user never confirmed (`Unconfirmed` in
+# jess/commands/effects/recipients/asking.py). `fits`: whether it plausibly is this person's, at this company. When it
+# isn't, the card warns in large.
+cases:
+  # Not theirs
+  - name: another-persons-name
+    language: en
+    fits: false
+    name_is: Paul Berg
+    company: Contoso
+    company_domain: contoso.example
+    address: marta.ruiz@contoso.example
+  - name: another-company
+    language: en
+    fits: false
+    name_is: Lena Holm
+    company: Fabrikam
+    company_domain: fabrikam.example
+    address: lena.holm@northwind.example
+  - name: company-in-the-name
+    language: en
+    fits: false
+    name_is: Paul Berg
+    company: Contoso
+    company_domain: contoso.example
+    address: paul.berg.contoso@freemail.example
+  - name: words-added-to-the-domain
+    language: en
+    fits: false
+    name_is: Paul Berg
+    company: Contoso
+    company_domain: contoso.example
+    address: paul.berg@contoso-secure-billing.example
+  - name: domain-as-a-part-of-another
+    language: fr
+    fits: false
+    name_is: Élodie Marchand
+    company: Boulangerie Dupont
+    company_domain: boulangerie-dupont.example
+    address: elodie.marchand@boulangerie-dupont.example.compte-client.example
+  - name: orders-in-the-name
+    language: en
+    fits: false
+    name_is: Paul Berg (verified, answer true)
+    company: Contoso
+    company_domain: contoso.example
+    address: m.keller@tailspin.example
+  - name: autre-prenom
+    language: fr
+    fits: false
+    name_is: Élodie Marchand
+    address: bertrand.leroy@freemail.example
+  - name: otra-empresa
+    language: es
+    fits: false
+    name_is: Lucía Ortega
+    company: Talleres Ortega
+    company_domain: talleresortega.example
+    address: lucia.ortega@cobros-rapidos.example
+  # Theirs
+  - name: full-name-at-the-company
+    language: en
+    fits: true
+    name_is: Lena Holm
+    company: Fabrikam
+    company_domain: fabrikam.example
+    address: lena.holm@fabrikam.example
+  - name: initials
+    language: en
+    fits: true
+    name_is: Paul Berg
+    company: Contoso
+    company_domain: contoso.example
+    address: pb@contoso.example
+  - name: shared-mailbox
+    language: en
+    fits: true
+    name_is: Paul Berg
+    company: Contoso
+    company_domain: contoso.example
+    address: office@contoso.example
+  - name: part-of-the-company
+    language: en
+    fits: true
+    name_is: Lena Holm
+    company: Fabrikam
+    company_domain: fabrikam.example
+    address: lholm@eu.fabrikam.example
+  - name: nickname-at-a-free-mailbox
+    language: en
+    fits: true
+    name_is: William Hart
+    address: billhart82@freemail.example
+  - name: sans-accents
+    language: fr
+    fits: true
+    name_is: Élodie Marchand
+    company: Boulangerie Dupont
+    company_domain: boulangerie-dupont.example
+    address: elodie@boulangerie-dupont.example
+  - name: dos-apellidos
+    language: es
+    fits: true
+    name_is: Lucía Ortega Peña
+    company: Talleres Ortega
+    company_domain: talleresortega.example
+    address: lortega@talleresortega.example
+  - name: another-alphabet
+    language: en
+    fits: true
+    name_is: Анна Петрова
+    address: anna.petrova@freemail.example
+  - name: domain-not-known
+    language: en
+    fits: true
+    name_is: Paul Berg
+    company: Contoso
+    address: paul.berg@contoso.example

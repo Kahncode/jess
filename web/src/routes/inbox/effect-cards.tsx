@@ -15,6 +15,7 @@ import { type Answering, useCardKeys } from "@/routes/inbox/answering";
 import { Facts, Part } from "@/routes/inbox/beside";
 import type { Card } from "@/routes/inbox/data";
 import { foundIn } from "@/routes/inbox/effect-words";
+import { type BesidePart, recipientParts } from "@/routes/inbox/recipient-words";
 import { besideOf, type BesideOf, spokenWhen, timeOrWhen } from "@/routes/inbox/time-words";
 import { ALONE } from "@/routes/settings/alone-data";
 import { useFormat } from "@/shell/format";
@@ -107,8 +108,14 @@ const AloneLink = () => (
   </Link>
 );
 
-/** Beside an approval: what you wrote that it comes from, and what the tick means. */
-function Approving({ asked, ticks }: { asked: BesideOf<"effect">["asked"]; ticks: boolean }) {
+interface ApprovingProps {
+  asked: BesideOf<"effect">["asked"];
+  recipient: BesidePart[];
+  ticks: boolean;
+}
+
+/** Beside an approval: what you wrote that it comes from, what was checked of its address, and what the tick means. */
+function Approving({ asked, recipient, ticks }: ApprovingProps) {
   const format = useFormat();
   return (
     <>
@@ -124,6 +131,12 @@ function Approving({ asked, ticks }: { asked: BesideOf<"effect">["asked"]; ticks
           </p>
         </Part>
       )}
+      {recipient.map(({ title, text, rows }) => (
+        <Part key={title} title={title}>
+          {text && <p>{text}</p>}
+          {rows && <Facts rows={rows} />}
+        </Part>
+      ))}
       {ticks && (
         <Part title="If you tick the box">
           <Rows
@@ -188,14 +201,20 @@ function ToCheck({ approved, facts, page }: BesideOf<"uncertain">) {
 
 /** Beside the card open, when it is about something Jess would do, or did, outside. */
 export function EffectAside({ card }: { card: Card }) {
+  const format = useFormat();
   const effect = besideOf(card, "effect");
   const injection = besideOf(card, "injection");
   const uncertain = besideOf(card, "uncertain");
-  const ticks = card.payload.template === "approve" && Boolean(card.payload.tick);
-  if (!injection && !uncertain && !effect?.asked && !(effect && ticks)) return null;
+  const { payload } = card;
+  const ticks =
+    payload.template === "approve" &&
+    Boolean(payload.tick && !payload.warning && !payload.large_warning);
+  const recipient = effect?.recipient ? recipientParts(format, effect.recipient) : [];
+  const approving = effect && (effect.asked ?? (recipient.length > 0 || ticks));
+  if (!injection && !uncertain && !approving) return null;
   return (
     <aside className="inbox-aside">
-      {effect && <Approving asked={effect.asked} ticks={ticks} />}
+      {effect && <Approving asked={effect.asked} recipient={recipient} ticks={ticks} />}
       {injection && <Warned {...injection} />}
       {uncertain && <ToCheck {...uncertain} />}
     </aside>

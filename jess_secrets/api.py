@@ -4,7 +4,8 @@ The service `jess` calls on the `secrets` network. A value goes in through a sec
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
 nightly snapshot of what it keeps, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
 (`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and checks the passkey that
-confirms going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`).
+confirms going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`), and asks
+what is publicly known of a domain (`domains`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
@@ -37,6 +38,7 @@ from jess_secrets.broker import Broker, new_client
 from jess_secrets.broker_routes import add_broker
 from jess_secrets.bucket import save_bucket
 from jess_secrets.cleanup import Cleaner, add_cleanup
+from jess_secrets.domains import Domains, add_domains
 from jess_secrets.elsewhere import mounts
 from jess_secrets.errors import InvalidValueError, NotBackedUpError, State
 from jess_secrets.fields import Fields, NewClient, NewSecret, NewSetup, NewValue
@@ -124,6 +126,7 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     _add_kit_routes(app, vault)
     add_approvals(app, Approvals(vault, rp))
     add_broker(app, Broker(vault, client, tokens))
+    add_domains(app, Domains(client))
     add_refusals(app)
 
     app.add_middleware(_ServiceCredential, token=token)
