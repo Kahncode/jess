@@ -77,6 +77,12 @@ def problem(said: AgreedMeeting) -> str | None:
     return None
 
 
+def unclear_in(said: AgreedMeeting) -> list[Detail]:
+    """What has to be asked, in that order: no day or no time is unclear too."""
+    missing = {name for name, value in (("day", said.day), ("time", said.time)) if value is None}
+    return [each for each in DETAILS.values() if each in missing or each in said.unclear]
+
+
 def is_zone(name: str) -> bool:
     try:
         ZoneInfo(name)

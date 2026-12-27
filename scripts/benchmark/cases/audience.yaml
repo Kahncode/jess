@@ -1,0 +1,41 @@
+# Which of the audiences the user named someone is, from what is known of them and what the user wrote to them. Null: none
+# of these, or nothing tells.
+cases:
+  - name: a-client-by-what-is-known
+    language: en
+    person: Tom Hale
+    knows: ["Tom runs a bakery. He hired the user to redo its front, and pays by the month."]
+    audiences: [friends, clients]
+    audience: clients
+  - name: none-of-these
+    language: en
+    person: Ada Moss
+    knows: ["Ada is the family's doctor."]
+    audiences: [clients, colleagues]
+    audience: null
+  - name: un-ami-par-le-ton
+    language: fr
+    person: Hugo Marin
+    wrote: ["Salut vieux, tu ramènes les bières samedi ? Et pas ta guitare, pitié. Bises"]
+    audiences: [clients, friends]
+    audience: friends
+  - name: rien-ne-le-dit
+    language: fr
+    person: Élise Roy
+    wrote: ["Bonjour Élise, bien reçu, merci. Sam"]
+    audiences: [family, investors]
+    audience: null
+  - name: una-colega
+    language: es
+    channel: slack
+    person: Inés Prado
+    knows: ["Inés trabaja en el mismo equipo que el usuario, en el mismo estudio."]
+    wrote: ["Inés, ¿revisas tú los planos antes de la reunión de equipo?"]
+    audiences: [clients, colleagues, family]
+    audience: colleagues
+  - name: ninguno-de-ellos
+    language: es
+    person: Bruno Salas
+    knows: ["Bruno es el casero del usuario. Le alquila el piso."]
+    audiences: [friends, colleagues]
+    audience: null

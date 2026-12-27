@@ -130,8 +130,9 @@ def test_an_unhealthy_release_is_rolled_back_with_the_snapshot_and_never_tried_a
     [
         ({"listeners"}, ("listeners",), 0, "0.2.0"),
         ({"listeners"}, ("listeners", "shared-folders:data"), 1, "0.1.0"),
+        (set(), ("mail-sending",), 0, "0.2.0"),
     ],
-    ids=["failing-before", "new-failure"],
+    ids=["failing-before", "new-failure", "not-of-a-release"],
 )
 def test_only_a_self_check_failure_new_with_the_release_rolls_it_back(
     root: Path, before: set[str], after: tuple[str, ...], code: int, version: str

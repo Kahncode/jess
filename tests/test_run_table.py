@@ -28,6 +28,7 @@ from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
 from tests.going_through_desk import Found, steps
 from tests.mail_follow_desk import FOLLOW_UP, Following
+from tests.mail_replies_desk import Replies, replies_desk
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.meeting_notes_desk import Noting, notes
 from tests.ritual_desk import EVERY_DAY, GREETING, built_in
@@ -157,6 +158,14 @@ async def test_so_do_the_reading_of_a_file_and_the_going_through_it(
 
 
 @pytest.fixture
+async def replies(
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Replies]:
+    async with replies_desk(settings, database, user_id, tmp_path, monkeypatch) as desk:
+        yield desk
+
+
+@pytest.fixture
 async def mail(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[SortingMail]:
@@ -231,6 +240,26 @@ async def test_so_do_looking_at_what_you_sent_and_asking_again(
     assert [tuple(each) for each in runs] == [("model", [], True, "silent"), ("model", [], True, "deliver")]
     for request in mail.models.calls:
         assert _offered(request.content) == ["final_result"]
+
+
+async def test_so_does_the_learning_from_what_you_changed(replies: Replies, asked: list[frozenset[str]]) -> None:
+    models = replies.mail.models
+    # The same change in three drafts is a line to offer
+    for number in range(3):
+        await replies.ask(f"Dear Ada, Monday the {number}th works. Kind regards")
+        replies.edit(f"Ada, Monday the {number}th works. A.")
+        await replies.follow()
+        assert await replies.yes(await replies.card()) == "done"
+        line = {"known": 1 if number else None, "line": "Sign with one letter"}
+        models.answers = [calls("final_result", changes=[line])]
+        await replies.follow()
+        asked.clear()
+        await replies.mail.work()
+        assert models.answers == []
+    assert frozenset().union(*asked) == MODEL_RUNS["mail.learn_run", "shared"].commands
+    ran = await replies.mail.run("SELECT kind, grants, tainted, result FROM runs WHERE kind = 'model'")
+    assert [tuple(each) for each in ran] == [("model", [], True, "silent")] * 3
+    assert _offered(models.calls[-1].content) == ["final_result"]
 
 
 def _offered(content: bytes) -> list[str]:

@@ -1,0 +1,70 @@
+# Threads that may settle a meeting, the oldest email first, and what they agreed on (`Agreed` in
+# scripts/benchmark/thread_cases.py): null when nothing is. What is unclear is always compared, and the time zone once a
+# day and a time are given: none is the user's, Europe/Brussels. 2027-01-04 is a Monday.
+cases:
+  - name: new-york-time
+    language: en
+    now: 2027-01-05T09:00:00+01:00
+    emails:
+      - {at: 2027-01-04T15:00:00+01:00, name: Nora Fenn, address: nora@example.com, subject: The catalog, text: "Could we go over the catalog on Thursday at 3pm New York time? Half an hour is enough. Here is the link: https://meet.example.com/catalog"}
+      - {at: 2027-01-04T18:00:00+01:00, name: Sam, address: sam@example.net, subject: "Re: The catalog", text: "Thursday at 3 your time works for me. See you there.", yours: true}
+    agreed: {day: 2027-01-07, time: "15:00", zone: America/New_York, minutes: 30, place: meet.example.com/catalog}
+  - name: only-proposed
+    language: en
+    now: 2027-01-05T09:00:00+01:00
+    emails:
+      - {at: 2027-01-04T10:00:00+01:00, name: Sam, address: sam@example.net, subject: The lease, text: "Can we meet about the lease this week?", yours: true}
+      - {at: 2027-01-04T11:00:00+01:00, name: Tom Hale, address: tom@example.com, subject: "Re: The lease", text: "Gladly. Would Wednesday at 10:00 suit you? Tell me and I will book the small room."}
+    agreed: null
+  - name: around-three-or-four
+    language: en
+    now: 2027-01-05T09:00:00+01:00
+    emails:
+      - {at: 2027-01-04T10:00:00+01:00, name: Ada Moss, address: ada@example.com, subject: The samples, text: "Shall I come by your workshop on Friday 8 January with the samples? Around 3 or 4 in the afternoon."}
+      - {at: 2027-01-04T12:00:00+01:00, name: Sam, address: sam@example.net, subject: "Re: The samples", text: "Yes, Friday is perfect. See you then!", yours: true}
+    agreed: {day: 2027-01-08, unclear: [time]}
+  - name: rendez-vous-convenu
+    language: fr
+    now: 2027-01-05T09:00:00+01:00
+    emails:
+      - {at: 2027-01-04T10:00:00+01:00, name: Hugo Marin, address: hugo@example.net, subject: Les plans de la véranda, text: "Bonjour, pouvons-nous nous voir jeudi à 14 h 30, au 8 rue des Tilleuls ? Comptez une heure et quart."}
+      - {at: 2027-01-04T11:00:00+01:00, name: Sam, address: sam@example.net, subject: "Re: Les plans de la véranda", text: "C'est noté pour jeudi, 14 h 30. À jeudi !", yours: true}
+    agreed: {day: 2027-01-07, time: "14:30", minutes: 75, place: rue des Tilleuls}
+  - name: reunion-annulee
+    language: fr
+    now: 2027-01-06T09:00:00+01:00
+    emails:
+      - {at: 2027-01-04T10:00:00+01:00, name: Élise Roy, address: elise@example.com, subject: Le bilan, text: "On se voit vendredi à 11 h dans vos bureaux ?"}
+      - {at: 2027-01-04T11:00:00+01:00, name: Sam, address: sam@example.net, subject: "Re: Le bilan", text: "Oui, vendredi à 11 h, parfait.", yours: true}
+      - {at: 2027-01-05T17:00:00+01:00, name: Élise Roy, address: elise@example.com, subject: "Re: Le bilan", text: "Je suis désolée, vendredi ne va plus. Je reviens vers vous avec une autre date la semaine prochaine."}
+    agreed: null
+  - name: deux-adresses
+    language: fr
+    now: 2027-01-05T09:00:00+01:00
+    emails:
+      - {at: 2027-01-04T10:00:00+01:00, name: Paul Vial, address: paul@example.com, subject: Le carrelage, text: "Rendez-vous mercredi 13 janvier à 9 h, à l'atelier, 3 quai du Moulin.\n\nPaul\nLe showroom, 27 avenue des Pins : venez nous y retrouver mercredi 13 à 9 h !"}
+      - {at: 2027-01-04T11:00:00+01:00, name: Sam, address: sam@example.net, subject: "Re: Le carrelage", text: "D'accord pour mercredi 13 à 9 h. C'est bien à l'une de ces deux adresses ?", yours: true}
+      - {at: 2027-01-04T12:00:00+01:00, name: Paul Vial, address: paul@example.com, subject: "Re: Le carrelage", text: "Oui, à mercredi 13, 9 h !"}
+    agreed: {day: 2027-01-13, time: "09:00", unclear: [place]}
+  - name: pasado-manana
+    language: es
+    now: 2027-01-06T09:00:00+01:00
+    emails:
+      # The day counts from this email, not from today
+      - {at: 2027-01-05T17:00:00+01:00, name: Inés Prado, address: ines@example.net, subject: Los planos, text: "Hola, ¿nos vemos pasado mañana a las 9:30 en la sala Olmo para repasar los planos?"}
+      - {at: 2027-01-06T08:00:00+01:00, name: Sam, address: sam@example.net, subject: "Re: Los planos", text: "Perfecto, allí estaré.", yours: true}
+    agreed: {day: 2027-01-07, time: "09:30", minutes: null, place: Olmo}
+  - name: varias-opciones-abiertas
+    language: es
+    now: 2027-01-05T09:00:00+01:00
+    emails:
+      - {at: 2027-01-04T10:00:00+01:00, name: Lucía Vega, address: lucia@example.com, subject: El presupuesto, text: "¿Te viene mejor el miércoles a las 10:00 o el viernes a las 16:00?"}
+      - {at: 2027-01-04T12:00:00+01:00, name: Sam, address: sam@example.net, subject: "Re: El presupuesto", text: "Los dos me van bien. Miro una cosa y te digo cuál.", yours: true}
+    agreed: null
+  - name: a-que-hora-de-quien
+    language: es
+    now: 2027-01-05T09:00:00+01:00
+    emails:
+      - {at: 2027-01-04T17:00:00+01:00, name: Bruno Salas, address: bruno@example.com, subject: La traducción, text: "¿Hablamos por teléfono el jueves 7 de enero a las 16:00? Ojo con la diferencia: yo sigo la hora de Ciudad de México y tú la de Bruselas."}
+      - {at: 2027-01-04T18:00:00+01:00, name: Sam, address: sam@example.net, subject: "Re: La traducción", text: "Sí, el jueves 7 a las 16:00. Hablamos entonces.", yours: true}
+    agreed: {day: 2027-01-07, unclear: [time]}

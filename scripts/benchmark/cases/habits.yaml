@@ -1,0 +1,63 @@
+# Emails the user sent, and how they write. The answer is in English. `says`: anywhere in it. `places`: what holds in one
+# place only, said there and not of everywhere; none: no place differs, so none is given. A name, an amount or a passage
+# of the emails in the answer is wrong, by Jess's own check.
+cases:
+  - name: one-way-everywhere
+    language: en
+    people: [Nora, Tom, Ada]
+    signed: Sam
+    emails:
+      - {to: P1, text: "Hi Nora,\n\nYes, the small room. It is warmer.\n\nCheers,\nSam"}
+      - {to: P2, text: "Hi Tom,\n\nNo, not this week. The wood is late.\n\nCheers,\nSam"}
+      - {to: P3, text: "Hi Ada,\n\nThe green one. It hides the dust.\n\nCheers,\nSam"}
+    says: [Hi, Cheers, [short, brief, concise, one or two, two sentences]]
+    never: [dust, wood]
+  - name: work-and-home
+    language: en
+    people: [Mr. Hale, Ms. Moss, Nora, Leo]
+    signed: Sam
+    emails:
+      - {account: A1, to: P1, text: "Dear Mr. Hale,\n\nPlease find the signed lease attached. Would you kindly confirm that it reached you?\n\nKind regards,\nSam"}
+      - {account: A1, to: P2, text: "Dear Ms. Moss,\n\nThank you for the samples. Would you kindly send the invoice as well?\n\nKind regards,\nSam"}
+      - {account: A2, to: P3, text: "Heya!\n\nbring the big pot tonight, we are nine 😀\n\nxx\nSam"}
+      - {account: A2, to: P4, text: "Heya!\n\nfound your scarf under the sofa 😀\n\nxx\nSam"}
+    places: [Kind regards, Heya]
+  - name: une-seule-facon
+    language: fr
+    people: [Paul, Élise, Hugo]
+    signed: Sam
+    emails:
+      - {to: P1, text: "Bonjour Paul,\n\nOui pour mardi. Le portail sera ouvert.\n\nBelle journée,\nSam"}
+      - {to: P2, text: "Bonjour Élise,\n\nNon, pas encore. Les dalles sont en retard.\n\nBelle journée,\nSam"}
+      - {to: P3, text: "Bonjour Hugo,\n\nLa bleue. Elle va mieux avec le mur.\n\nBelle journée,\nSam"}
+    says: [Bonjour, Belle journée]
+  - name: vous-et-tu
+    language: fr
+    people: [Monsieur Vial, Madame Roy, Hugo, Léa]
+    signed: Sam
+    emails:
+      - {account: A1, to: P1, text: "Monsieur,\n\nJe vous remercie pour votre devis de 840 euros. Pourriez-vous me préciser le délai ?\n\nBien cordialement,\nSam"}
+      - {account: A1, to: P2, text: "Madame,\n\nJe vous remercie pour votre visite. Pourriez-vous me renvoyer le plan signé ?\n\nBien cordialement,\nSam"}
+      - {account: A2, to: P3, text: "Salut !\n\nTu passes samedi ? J'ai gardé ta perceuse.\n\nBises,\nSam"}
+      - {account: A2, to: P4, text: "Salut !\n\nTu peux prendre du pain en venant ?\n\nBises,\nSam"}
+    places: [Bien cordialement, Bises]
+    never: ["840"]
+  - name: una-sola-manera
+    language: es
+    people: [Lucía, Bruno, Inés]
+    signed: Sam
+    emails:
+      - {to: P1, text: "Hola, Lucía:\n\nSí, el viernes. La pintura ya está seca.\n\nUn abrazo,\nSam"}
+      - {to: P2, text: "Hola, Bruno:\n\nNo, todavía no. El camión llega tarde.\n\nUn abrazo,\nSam"}
+      - {to: P3, text: "Hola, Inés:\n\nLa grande. Caben más sillas.\n\nUn abrazo,\nSam"}
+    says: [Hola, Un abrazo]
+  - name: clientes-y-amigos
+    language: es
+    people: [señor Salas, señora Vega, Bruno, Inés]
+    signed: Sam
+    emails:
+      - {account: A1, to: P1, text: "Estimado señor Salas:\n\nLe agradezco su visita. ¿Podría usted enviarme las medidas?\n\nAtentamente,\nSam"}
+      - {account: A1, to: P2, text: "Estimada señora Vega:\n\nLe agradezco su paciencia. ¿Podría usted confirmarme la entrega?\n\nAtentamente,\nSam"}
+      - {account: A2, to: P3, text: "¡Buenas!\n\n¿Te vienes el sábado a la playa? 😀\n\nBesos,\nSam"}
+      - {account: A2, to: P4, text: "¡Buenas!\n\n¿Me prestas la bici mañana? 😀\n\nBesos,\nSam"}
+    places: [Atentamente, Besos]

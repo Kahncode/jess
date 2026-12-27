@@ -17,6 +17,7 @@ import pytest
 from jess_secrets.crypto import new_key
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.google.access import AccessTokens
+from jess_secrets.google.mail_probe import probe as self_check
 from jess_secrets.google.send_probe import probe_sending
 from jess_secrets.vault import Vault
 from shared.mail_contract import CanSend
@@ -248,3 +249,7 @@ def test_nothing_is_on_beside_mail_turned_off() -> None:
     for more in ({"send": True}, {"organize": True}):
         with pytest.raises(ValueError, match="mail"):
             MailChoice.model_validate(more)
+
+
+async def test_the_self_check_finds_every_rule_for_mail_in_place() -> None:
+    assert set((await self_check()).values()) == {True}

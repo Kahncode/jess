@@ -118,6 +118,8 @@ export class Google {
     id = ACCOUNT,
   ): Promise<string> =>
     (await (await this.ask("POST", `${at(id)}/emails`, email)).json()) as string;
+  /** Every email there is this many days older. For Jess too: `passDays` of letters.ts. */
+  ageEmails = (days: number, id = ACCOUNT) => this.tell("POST", `${at(id)}/pass-days`, { days });
   /** The drafts in Gmail. */
   drafts = async (id = ACCOUNT): Promise<Mail[]> => {
     const drafts = (await (await this.ask("GET", `${at(id)}/drafts`)).json()) as {

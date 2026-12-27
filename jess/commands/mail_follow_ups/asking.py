@@ -7,6 +7,7 @@ Only the last email of a thread, sent lately: any other has its answer, or was l
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Select, exists, func, or_, select, update
@@ -128,9 +129,8 @@ async def _read(held: HeldRun, connection_id: UUID, rows: Sequence[EmailRow]) ->
             await _note(held, row, asks=False)
             continue
         found_in = FoundIn(place="email", id=row.id, name=row.subject)
-        label = f"Email the user sent on {row.at.astimezone(zone):%A %Y-%m-%d}"
         there.append(row)
-        materials.append(Material(found_in, label, f"Subject: {row.subject}\n\n{words}"))
+        materials.append(Material(found_in, label_of(row.at, zone), words_of(row.subject, words)))
     if not materials:
         return 0
     user_id = held.record.user_id
@@ -138,7 +138,7 @@ async def _read(held: HeldRun, connection_id: UUID, rows: Sequence[EmailRow]) ->
     purpose = Purpose(Role.CLASSIFIER, space_id=space_id, routine=NAME, run_id=held.id)
     model = await ModelCalls(held.record.database, held.client).model(user_id, purpose)
     answer, verdicts = await read_several(
-        held, model, prompt("sent-mail", name), materials, SentMail, beside="", problem=_problem
+        held, model, prompt("sent-mail", name), materials, SentMail, beside="", problem=problem
     )
     waits = {each.number for each in answer.emails if each.waits_for_answer} if answer else set[int]()
     for number, (row, verdict) in enumerate(zip(there, verdicts, strict=True)):
@@ -148,7 +148,15 @@ async def _read(held: HeldRun, connection_id: UUID, rows: Sequence[EmailRow]) ->
     return len(waits)
 
 
-def _problem(answer: SentMail, numbers: Sequence[int]) -> str | None:
+def label_of(at: datetime, zone: ZoneInfo) -> str:
+    return f"Email the user sent on {at.astimezone(zone):%A %Y-%m-%d}"
+
+
+def words_of(subject: str, text: str) -> str:
+    return f"Subject: {subject}\n\n{text}"
+
+
+def problem(answer: SentMail, numbers: Sequence[int]) -> str | None:
     if sorted(each.number for each in answer.emails) != list(numbers):
         return f"Give one answer for each email, by its number: {list(numbers)}"
     return None
