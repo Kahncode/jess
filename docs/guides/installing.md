@@ -199,7 +199,7 @@ Backups also go to a bucket you own once you set it up in Settings, Backups, eve
 
 ## Running it again
 
-Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `captures/`, `sources/`, `workspaces/` or the four folders of `backups/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
+Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/`, `captures/`, `sources/`, `workspaces/` or the four folders of `backups/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
 
 ## Updates
 
