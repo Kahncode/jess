@@ -1,0 +1,3977 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "commit": {
+    "sha": "1eab24cb6f73f8550cf0b35c0384cda928909d14",
+    "date": "2026-12-23T23:19:32Z"
+  },
+  "tare": "0.1.0",
+  "tools": {
+    "@typescript-eslint/parser": "missing",
+    "complexipy": "9.0.0",
+    "dependency-cruiser": "18.9.1",
+    "deptry": "0.25.1",
+    "eslint": "missing",
+    "eslint-plugin-sonarjs": "missing",
+    "git": "2.56.1",
+    "grimp": "3.20",
+    "jscpd": "5.4.3",
+    "knip": "missing",
+    "lizard": "1.26.1",
+    "mccabe": "0.7.0",
+    "node": "22.24.0",
+    "scc": "4.1.0",
+    "type-coverage": "missing",
+    "typescript": "6.0.3",
+    "vulture": "2.16"
+  },
+  "layout": {
+    "languages": {
+      "Python": {
+        "files": 365,
+        "manifests": [
+          "host/pyproject.toml",
+          "pyproject.toml",
+          "scripts/setup.py"
+        ]
+      },
+      "TypeScript": {
+        "files": 240,
+        "manifests": [
+          "web/tsconfig.json"
+        ]
+      },
+      "Markdown": {
+        "files": 65,
+        "manifests": []
+      },
+      "JavaScript": {
+        "files": 51,
+        "manifests": [
+          "web/package.json"
+        ]
+      },
+      "CSS": {
+        "files": 13,
+        "manifests": []
+      },
+      "SQL": {
+        "files": 9,
+        "manifests": []
+      },
+      "HTML": {
+        "files": 5,
+        "manifests": []
+      }
+    },
+    "modules": {
+      "jess": {
+        "paths": [
+          "/jess/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python",
+          "SQL"
+        ],
+        "files": 194
+      },
+      "jess_backups": {
+        "paths": [
+          "/jess_backups/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 5
+      },
+      "jess_secrets": {
+        "paths": [
+          "/jess_secrets/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 22
+      },
+      "shared": {
+        "paths": [
+          "/shared/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 11
+      },
+      "tests": {
+        "paths": [
+          "/tests/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 63
+      },
+      "scripts": {
+        "paths": [
+          "/scripts/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 11
+      },
+      "host": {
+        "paths": [
+          "host"
+        ],
+        "manifests": [
+          "host/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 73
+      },
+      ".": {
+        "paths": [
+          "."
+        ],
+        "manifests": [
+          "pyproject.toml"
+        ],
+        "languages": [
+          "HTML",
+          "Markdown",
+          "Python",
+          "SQL"
+        ],
+        "files": 97
+      },
+      "web": {
+        "paths": [
+          "web"
+        ],
+        "manifests": [
+          "web/package.json"
+        ],
+        "languages": [
+          "CSS",
+          "HTML",
+          "JavaScript",
+          "TypeScript"
+        ],
+        "files": 330
+      }
+    },
+    "tests": {
+      "files": 137,
+      "folders": [
+        "host/tests",
+        "scripts/tests",
+        "tests",
+        "web/src/test",
+        "web/tests"
+      ],
+      "patterns": {
+        "*.test.*": 38,
+        "*_test.py": 1,
+        "conftest.py": 1
+      }
+    },
+    "generated": {
+      "files": 36,
+      "reasons": {
+        "header": 4,
+        "lockfile": 2,
+        "migration": 30
+      },
+      "paths": [
+        "jess/migrations/",
+        "uv.lock",
+        "web/design/mockups.html",
+        "web/design/src/mockups/page.html",
+        "web/design/tokens.css",
+        "web/pnpm-lock.yaml",
+        "web/src/api/schema.ts"
+      ]
+    },
+    "docs": {
+      "files": 65,
+      "paths": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "docs/README.md",
+        "docs/as-built/",
+        "docs/brand/README.md",
+        "docs/brand/image-prompts.md",
+        "docs/brand/modules/",
+        "docs/brand/voice-patterns.md",
+        "docs/brand/voice.md",
+        "docs/design/",
+        "docs/guides/",
+        "docs/plan/",
+        "docs/research/00-summary.md",
+        "docs/research/code-critique.md",
+        "docs/research/dots.md",
+        "docs/research/duet.md",
+        "docs/research/google-setup.md",
+        "docs/research/grokbot.md",
+        "docs/research/hermes.md",
+        "docs/research/muse-town.md",
+        "docs/research/nod.md",
+        "docs/research/openclaw.md",
+        "docs/research/others.md",
+        "docs/research/saner.md",
+        "docs/research/themes.md",
+        "docs/research/user-research/user-a-agent-second-brain.md",
+        "docs/research/user-research/user-c-hermes-setup-analysis.md",
+        "docs/spec/"
+      ]
+    },
+    "excluded": {
+      "files": 0,
+      "paths": []
+    },
+    "config": {
+      "exclude": [],
+      "generated": [],
+      "tests": [],
+      "modules": {
+        "jess": [
+          "/jess/"
+        ],
+        "jess_backups": [
+          "/jess_backups/"
+        ],
+        "jess_brain": [
+          "/jess_brain/"
+        ],
+        "jess_secrets": [
+          "/jess_secrets/"
+        ],
+        "shared": [
+          "/shared/"
+        ],
+        "tests": [
+          "/tests/"
+        ],
+        "scripts": [
+          "/scripts/"
+        ]
+      }
+    }
+  },
+  "lines": {
+    "total": {
+      "files": 786,
+      "lines": 90718,
+      "code": 70963,
+      "comment": 7847,
+      "blank": 11908,
+      "bytes": 4966492
+    },
+    "by_category": {
+      "app": {
+        "files": 550,
+        "lines": 51582,
+        "code": 39751,
+        "comment": 5127,
+        "blank": 6704,
+        "bytes": 2288943
+      },
+      "test": {
+        "files": 137,
+        "lines": 15943,
+        "code": 12609,
+        "comment": 500,
+        "blank": 2834,
+        "bytes": 652065
+      },
+      "docs": {
+        "files": 65,
+        "lines": 8483,
+        "code": 6683,
+        "comment": 0,
+        "blank": 1800,
+        "bytes": 950006
+      },
+      "generated": {
+        "files": 34,
+        "lines": 14710,
+        "code": 11920,
+        "comment": 2220,
+        "blank": 570,
+        "bytes": 1075478
+      }
+    },
+    "by_language": {
+      "Python": {
+        "files": 365,
+        "lines": 39335,
+        "code": 27786,
+        "comment": 4045,
+        "blank": 7504,
+        "bytes": 1628229,
+        "categories": {
+          "test": {
+            "files": 82,
+            "lines": 11251,
+            "code": 8521,
+            "comment": 388,
+            "blank": 2342,
+            "bytes": 479774
+          },
+          "app": {
+            "files": 259,
+            "lines": 25902,
+            "code": 17592,
+            "comment": 3418,
+            "blank": 4892,
+            "bytes": 1059053
+          },
+          "generated": {
+            "files": 24,
+            "lines": 2182,
+            "code": 1673,
+            "comment": 239,
+            "blank": 270,
+            "bytes": 89402
+          }
+        }
+      },
+      "TypeScript": {
+        "files": 240,
+        "lines": 30764,
+        "code": 25675,
+        "comment": 3221,
+        "blank": 1868,
+        "bytes": 1004235,
+        "categories": {
+          "test": {
+            "files": 53,
+            "lines": 4651,
+            "code": 4055,
+            "comment": 110,
+            "blank": 486,
+            "bytes": 171524
+          },
+          "app": {
+            "files": 186,
+            "lines": 18475,
+            "code": 15883,
+            "comment": 1211,
+            "blank": 1381,
+            "bytes": 607927
+          },
+          "generated": {
+            "files": 1,
+            "lines": 7638,
+            "code": 5737,
+            "comment": 1900,
+            "blank": 1,
+            "bytes": 224784
+          }
+        }
+      },
+      "Markdown": {
+        "files": 65,
+        "lines": 8483,
+        "code": 6683,
+        "comment": 0,
+        "blank": 1800,
+        "bytes": 950006,
+        "categories": {
+          "docs": {
+            "files": 65,
+            "lines": 8483,
+            "code": 6683,
+            "comment": 0,
+            "blank": 1800,
+            "bytes": 950006
+          }
+        }
+      },
+      "HTML": {
+        "files": 5,
+        "lines": 4363,
+        "code": 4123,
+        "comment": 7,
+        "blank": 233,
+        "bytes": 851130,
+        "categories": {
+          "app": {
+            "files": 3,
+            "lines": 628,
+            "code": 602,
+            "comment": 2,
+            "blank": 24,
+            "bytes": 135393
+          },
+          "generated": {
+            "files": 2,
+            "lines": 3735,
+            "code": 3521,
+            "comment": 5,
+            "blank": 209,
+            "bytes": 715737
+          }
+        }
+      },
+      "JavaScript": {
+        "files": 51,
+        "lines": 2735,
+        "code": 2411,
+        "comment": 154,
+        "blank": 170,
+        "bytes": 276380,
+        "categories": {
+          "app": {
+            "files": 51,
+            "lines": 2735,
+            "code": 2411,
+            "comment": 154,
+            "blank": 170,
+            "bytes": 276380
+          }
+        }
+      },
+      "YAML": {
+        "files": 16,
+        "lines": 1512,
+        "code": 1263,
+        "comment": 188,
+        "blank": 61,
+        "bytes": 68824,
+        "categories": {
+          "app": {
+            "files": 15,
+            "lines": 1501,
+            "code": 1255,
+            "comment": 187,
+            "blank": 59,
+            "bytes": 68535
+          },
+          "test": {
+            "files": 1,
+            "lines": 11,
+            "code": 8,
+            "comment": 1,
+            "blank": 2,
+            "bytes": 289
+          }
+        }
+      },
+      "CSS": {
+        "files": 13,
+        "lines": 1361,
+        "code": 1187,
+        "comment": 100,
+        "blank": 74,
+        "bytes": 93635,
+        "categories": {
+          "test": {
+            "files": 1,
+            "lines": 30,
+            "code": 25,
+            "comment": 1,
+            "blank": 4,
+            "bytes": 478
+          },
+          "app": {
+            "files": 11,
+            "lines": 1228,
+            "code": 1062,
+            "comment": 98,
+            "blank": 68,
+            "bytes": 90385
+          },
+          "generated": {
+            "files": 1,
+            "lines": 103,
+            "code": 100,
+            "comment": 1,
+            "blank": 2,
+            "bytes": 2772
+          }
+        }
+      },
+      "SQL": {
+        "files": 9,
+        "lines": 1059,
+        "code": 891,
+        "comment": 86,
+        "blank": 82,
+        "bytes": 44214,
+        "categories": {
+          "app": {
+            "files": 4,
+            "lines": 33,
+            "code": 20,
+            "comment": 11,
+            "blank": 2,
+            "bytes": 2012
+          },
+          "generated": {
+            "files": 5,
+            "lines": 1026,
+            "code": 871,
+            "comment": 75,
+            "blank": 80,
+            "bytes": 42202
+          }
+        }
+      },
+      "JSON": {
+        "files": 11,
+        "lines": 339,
+        "code": 336,
+        "comment": 0,
+        "blank": 3,
+        "bytes": 11673,
+        "categories": {
+          "app": {
+            "files": 11,
+            "lines": 339,
+            "code": 336,
+            "comment": 0,
+            "blank": 3,
+            "bytes": 11673
+          }
+        }
+      },
+      "License": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 201,
+            "code": 169,
+            "comment": 0,
+            "blank": 32,
+            "bytes": 11357
+          }
+        }
+      },
+      "Plain Text": {
+        "files": 2,
+        "lines": 186,
+        "code": 150,
+        "comment": 0,
+        "blank": 36,
+        "bytes": 8807,
+        "categories": {
+          "app": {
+            "files": 2,
+            "lines": 186,
+            "code": 150,
+            "comment": 0,
+            "blank": 36,
+            "bytes": 8807
+          }
+        }
+      },
+      "TOML": {
+        "files": 3,
+        "lines": 158,
+        "code": 124,
+        "comment": 12,
+        "blank": 22,
+        "bytes": 5400,
+        "categories": {
+          "app": {
+            "files": 3,
+            "lines": 158,
+            "code": 124,
+            "comment": 12,
+            "blank": 22,
+            "bytes": 5400
+          }
+        }
+      },
+      "Dockerfile": {
+        "files": 2,
+        "lines": 115,
+        "code": 69,
+        "comment": 31,
+        "blank": 15,
+        "bytes": 5658,
+        "categories": {
+          "app": {
+            "files": 2,
+            "lines": 115,
+            "code": 69,
+            "comment": 31,
+            "blank": 15,
+            "bytes": 5658
+          }
+        }
+      },
+      "SVG": {
+        "files": 1,
+        "lines": 51,
+        "code": 51,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 5828,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 51,
+            "code": 51,
+            "comment": 0,
+            "blank": 0,
+            "bytes": 5828
+          }
+        }
+      },
+      "Docker ignore": {
+        "files": 1,
+        "lines": 30,
+        "code": 27,
+        "comment": 3,
+        "blank": 0,
+        "bytes": 535,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 30,
+            "code": 27,
+            "comment": 3,
+            "blank": 0,
+            "bytes": 535
+          }
+        }
+      },
+      "Mako": {
+        "files": 1,
+        "lines": 26,
+        "code": 18,
+        "comment": 0,
+        "blank": 8,
+        "bytes": 581,
+        "categories": {
+          "generated": {
+            "files": 1,
+            "lines": 26,
+            "code": 18,
+            "comment": 0,
+            "blank": 8,
+            "bytes": 581
+          }
+        }
+      }
+    },
+    "by_module": {
+      ".": {
+        "files": 90,
+        "lines": 11017,
+        "code": 8909,
+        "comment": 189,
+        "blank": 1919,
+        "bytes": 1171786
+      },
+      "host": {
+        "files": 73,
+        "lines": 7664,
+        "code": 5688,
+        "comment": 598,
+        "blank": 1378,
+        "bytes": 307845
+      },
+      "jess": {
+        "files": 194,
+        "lines": 19650,
+        "code": 13543,
+        "comment": 2550,
+        "blank": 3557,
+        "bytes": 808296
+      },
+      "jess_backups": {
+        "files": 5,
+        "lines": 164,
+        "code": 94,
+        "comment": 38,
+        "blank": 32,
+        "bytes": 6351
+      },
+      "jess_secrets": {
+        "files": 22,
+        "lines": 2289,
+        "code": 1533,
+        "comment": 353,
+        "blank": 403,
+        "bytes": 92799
+      },
+      "scripts": {
+        "files": 11,
+        "lines": 1318,
+        "code": 911,
+        "comment": 165,
+        "blank": 242,
+        "bytes": 56533
+      },
+      "shared": {
+        "files": 11,
+        "lines": 904,
+        "code": 557,
+        "comment": 161,
+        "blank": 186,
+        "bytes": 33712
+      },
+      "tests": {
+        "files": 63,
+        "lines": 8641,
+        "code": 6501,
+        "comment": 309,
+        "blank": 1831,
+        "bytes": 375260
+      },
+      "web": {
+        "files": 317,
+        "lines": 39071,
+        "code": 33227,
+        "comment": 3484,
+        "blank": 2360,
+        "bytes": 2113910
+      }
+    },
+    "file_size": {
+      "avg": 76.22,
+      "p95": 197,
+      "max": 578,
+      "distribution": {
+        "1-50": 299,
+        "51-100": 193,
+        "101-200": 163,
+        "201-300": 30,
+        "301-500": 1,
+        ">500": 1
+      }
+    }
+  },
+  "functions": {
+    "functions": 5604,
+    "length": {
+      "avg": 8.16,
+      "p95": 28,
+      "max": 156,
+      "distribution": {
+        "1-10": 4263,
+        "11-25": 986,
+        "26-50": 320,
+        "51-100": 27,
+        ">100": 8
+      }
+    },
+    "cyclomatic": {
+      "avg": 2.0,
+      "p95": 6,
+      "max": 24,
+      "distribution": {
+        "1-5": 5307,
+        "6-10": 259,
+        "11-20": 36,
+        "21-50": 2,
+        ">50": 0
+      }
+    },
+    "by_category": {
+      "app": {
+        "functions": 4111,
+        "length": {
+          "avg": 8.12,
+          "p95": 29,
+          "max": 156,
+          "distribution": {
+            "1-10": 3145,
+            "11-25": 682,
+            "26-50": 259,
+            "51-100": 20,
+            ">100": 5
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.16,
+          "p95": 6,
+          "max": 24,
+          "distribution": {
+            "1-5": 3851,
+            "6-10": 227,
+            "11-20": 31,
+            "21-50": 2,
+            ">50": 0
+          }
+        }
+      },
+      "test": {
+        "functions": 1493,
+        "length": {
+          "avg": 8.26,
+          "p95": 25,
+          "max": 138,
+          "distribution": {
+            "1-10": 1118,
+            "11-25": 304,
+            "26-50": 61,
+            "51-100": 7,
+            ">100": 3
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.56,
+          "p95": 4,
+          "max": 19,
+          "distribution": {
+            "1-5": 1456,
+            "6-10": 32,
+            "11-20": 5,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    },
+    "by_language": {
+      "JavaScript": {
+        "functions": 698,
+        "length": {
+          "avg": 5.94,
+          "p95": 24,
+          "max": 129,
+          "distribution": {
+            "1-10": 617,
+            "11-25": 47,
+            "26-50": 15,
+            "51-100": 15,
+            ">100": 4
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.95,
+          "p95": 5,
+          "max": 15,
+          "distribution": {
+            "1-5": 665,
+            "6-10": 27,
+            "11-20": 6,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "Python": {
+        "functions": 2442,
+        "length": {
+          "avg": 7.91,
+          "p95": 22,
+          "max": 64,
+          "distribution": {
+            "1-10": 1834,
+            "11-25": 536,
+            "26-50": 70,
+            "51-100": 2,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.26,
+          "p95": 6,
+          "max": 24,
+          "distribution": {
+            "1-5": 2272,
+            "6-10": 153,
+            "11-20": 15,
+            "21-50": 2,
+            ">50": 0
+          }
+        }
+      },
+      "TypeScript": {
+        "functions": 2464,
+        "length": {
+          "avg": 9.03,
+          "p95": 34,
+          "max": 156,
+          "distribution": {
+            "1-10": 1812,
+            "11-25": 403,
+            "26-50": 235,
+            "51-100": 10,
+            ">100": 4
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.76,
+          "p95": 5,
+          "max": 15,
+          "distribution": {
+            "1-5": 2370,
+            "6-10": 79,
+            "11-20": 15,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    }
+  },
+  "duplication": {
+    "percentage": 0.44,
+    "duplicated_lines": 287,
+    "lines": 64497,
+    "blocks": 24,
+    "largest_blocks": [
+      {
+        "format": "txt",
+        "lines": 91,
+        "first": "web/design/assets/besley.LICENSE.txt:3-93",
+        "second": "web/design/assets/source-sans-3.LICENSE.txt:3-93"
+      },
+      {
+        "format": "python",
+        "lines": 14,
+        "first": "host/tests/test_update_vault.py:34-47",
+        "second": "tests/test_backups.py:98-111"
+      },
+      {
+        "format": "typescript",
+        "lines": 14,
+        "first": "web/src/routes/activity/use-activity.ts:25-38",
+        "second": "web/src/routes/automations/use-automations.ts:36-49"
+      },
+      {
+        "format": "tsx",
+        "lines": 12,
+        "first": "web/src/routes/activity/activity.test.tsx:61-72",
+        "second": "web/src/routes/automations/automations.test.tsx:84-95"
+      },
+      {
+        "format": "tsx",
+        "lines": 12,
+        "first": "web/src/routes/automations/automations.test.tsx:87-98",
+        "second": "web/src/routes/projects/projects.test.tsx:25-36"
+      },
+      {
+        "format": "tsx",
+        "lines": 10,
+        "first": "web/src/routes/projects/adding.tsx:210-219",
+        "second": "web/src/routes/projects/page/tasks.tsx:54-63"
+      },
+      {
+        "format": "python",
+        "lines": 9,
+        "first": "tests/test_reconnect.py:44-52",
+        "second": "tests/test_secrets_kit.py:56-64"
+      },
+      {
+        "format": "python",
+        "lines": 9,
+        "first": "tests/test_run_failures.py:64-72",
+        "second": "tests/test_update_pause.py:141-149"
+      },
+      {
+        "format": "python",
+        "lines": 9,
+        "first": "tests/test_run_failures.py:64-72",
+        "second": "tests/test_wakes.py:90-98"
+      },
+      {
+        "format": "tsx",
+        "lines": 9,
+        "first": "web/src/routes/activity/activity.test.tsx:64-72",
+        "second": "web/src/routes/projects/projects.test.tsx:25-33"
+      },
+      {
+        "format": "typescript",
+        "lines": 9,
+        "first": "web/src/routes/activity/use-activity.ts:26-34",
+        "second": "web/src/routes/projects/use-projects.ts:35-43"
+      },
+      {
+        "format": "python",
+        "lines": 8,
+        "first": "tests/test_run_failures.py:155-162",
+        "second": "tests/test_run_failures.py:263-270"
+      },
+      {
+        "format": "tsx",
+        "lines": 8,
+        "first": "web/src/gallery/moments.tsx:82-89",
+        "second": "web/src/gallery/today.tsx:72-79"
+      },
+      {
+        "format": "typescript",
+        "lines": 8,
+        "first": "web/src/routes/settings/recovery-kit.ts:74-81",
+        "second": "web/src/routes/setup/step.ts:87-94"
+      },
+      {
+        "format": "python",
+        "lines": 7,
+        "first": "jess/commands/items/lifecycle.py:116-122",
+        "second": "jess/commands/items/lifecycle.py:178-184"
+      },
+      {
+        "format": "python",
+        "lines": 7,
+        "first": "jess/commands/reminders/delivery.py:103-109",
+        "second": "jess/commands/runs/starting.py:116-122"
+      },
+      {
+        "format": "python",
+        "lines": 7,
+        "first": "jess/commands/runs/routines.py:148-154",
+        "second": "jess/commands/runs/routines.py:199-205"
+      },
+      {
+        "format": "python",
+        "lines": 7,
+        "first": "jess/commands/series/occurrences.py:92-98",
+        "second": "jess/commands/series/occurrences.py:152-158"
+      },
+      {
+        "format": "python",
+        "lines": 7,
+        "first": "tests/test_off_site.py:190-196",
+        "second": "tests/test_recovery_kit.py:44-50"
+      },
+      {
+        "format": "python",
+        "lines": 6,
+        "first": "tests/test_items.py:107-112",
+        "second": "tests/test_items.py:127-135"
+      }
+    ],
+    "by_format": {
+      "css": {
+        "percentage": 0.48,
+        "duplicated_lines": 6,
+        "lines": 1258,
+        "blocks": 1
+      },
+      "docker": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 115,
+        "blocks": 0
+      },
+      "javascript": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 2735,
+        "blocks": 0
+      },
+      "json": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 297,
+        "blocks": 0
+      },
+      "markup": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 679,
+        "blocks": 0
+      },
+      "python": {
+        "percentage": 0.26,
+        "duplicated_lines": 96,
+        "lines": 37111,
+        "blocks": 12
+      },
+      "sql": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 29,
+        "blocks": 0
+      },
+      "toml": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 158,
+        "blocks": 0
+      },
+      "tsx": {
+        "percentage": 0.42,
+        "duplicated_lines": 63,
+        "lines": 14995,
+        "blocks": 7
+      },
+      "txt": {
+        "percentage": 48.92,
+        "duplicated_lines": 91,
+        "lines": 186,
+        "blocks": 1
+      },
+      "typescript": {
+        "percentage": 0.38,
+        "duplicated_lines": 31,
+        "lines": 8068,
+        "blocks": 3
+      },
+      "yaml": {
+        "percentage": 4.44,
+        "duplicated_lines": 63,
+        "lines": 1419,
+        "blocks": 6
+      }
+    }
+  },
+  "markdown": {
+    "files": 65,
+    "lines": 8483,
+    "bytes": 950006,
+    "agent_instructions": {
+      "files": {
+        "AGENTS.md": {
+          "bytes": 19242,
+          "lines": 235,
+          "tokens": 4810
+        },
+        "CLAUDE.md": {
+          "bytes": 11,
+          "lines": 1,
+          "tokens": 2
+        }
+      },
+      "bytes": 19253,
+      "tokens": 4812,
+      "token_estimate": "bytes / 4"
+    }
+  },
+  "plugins": {
+    "python": {
+      "files": 341,
+      "cognitive_complexity": {
+        "avg": 1.09,
+        "p95": 5,
+        "max": 23,
+        "distribution": {
+          "1-5": 2297,
+          "6-10": 79,
+          "11-20": 16,
+          "21-50": 1,
+          ">50": 0
+        },
+        "functions": 2393,
+        "limit": 15,
+        "over_limit": 1
+      },
+      "dead_code": {
+        "items": 238,
+        "lines": 848,
+        "by_type": {
+          "attribute": 3,
+          "class": 1,
+          "function": 90,
+          "method": 15,
+          "variable": 129
+        },
+        "min_confidence": 60
+      },
+      "suppressions": {
+        "noqa": 267,
+        "type_ignore": 14
+      },
+      "complexity_cap": {
+        "cap": 10,
+        "source": "pyproject.toml (ruff's default)",
+        "functions": 2250,
+        "at_cap": 2,
+        "over_cap": 0
+      },
+      "type_looseness": {
+        "functions": 2322,
+        "annotated": 2321,
+        "annotated_share": 0.9996,
+        "any": 187,
+        "casts": 3
+      },
+      "dependencies": {
+        "tool": "deptry",
+        "projects": {
+          ".": {
+            "missing": [
+              "PIL",
+              "app_icons",
+              "dateutil",
+              "design_system",
+              "dotenv",
+              "nacl",
+              "numpy",
+              "pydantic",
+              "release",
+              "starlette"
+            ],
+            "unused": [
+              "pynacl",
+              "python-dateutil"
+            ],
+            "transitive": [],
+            "misplaced_dev": [
+              "pytest"
+            ],
+            "standard_library": []
+          },
+          "host": {
+            "missing": [],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          }
+        }
+      },
+      "import_graph": {
+        "tool": "grimp",
+        "packages": {
+          "jess": {
+            "package": "jess",
+            "path": "jess",
+            "modules": 163,
+            "edges": 773,
+            "fan_in": {
+              "max": 56,
+              "module": "jess.commands.layer"
+            },
+            "fan_out": {
+              "max": 29,
+              "module": "jess.api.main"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "jess.__main__": [
+                "jess.access.command",
+                "jess.api.listing",
+                "jess.healthcheck",
+                "jess.migrate",
+                "jess.settings",
+                "jess.worker.main"
+              ],
+              "jess.access.command": [
+                "jess.access.setup_codes",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.settings"
+              ],
+              "jess.access.devices": [
+                "jess.commands",
+                "jess.db.access_tables"
+              ],
+              "jess.access.passkeys": [
+                "jess.db.access_tables",
+                "jess.db.user",
+                "jess.settings"
+              ],
+              "jess.api.access": [
+                "jess.access.devices",
+                "jess.access.passkeys",
+                "jess.access.setup_codes",
+                "jess.api.dependencies",
+                "jess.api.guard",
+                "jess.api.sessions",
+                "jess.api.written",
+                "jess.commands",
+                "jess.db.user"
+              ],
+              "jess.api.activity": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.activity",
+                "jess.commands.undo",
+                "jess.db.models"
+              ],
+              "jess.api.admin": [
+                "jess.api.admin_updates",
+                "jess.api.errors",
+                "jess.commands",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.settings"
+              ],
+              "jess.api.admin_updates": [
+                "jess.commands",
+                "jess.commands.settings",
+                "jess.commands.updates.offers",
+                "jess.commands.updates.results",
+                "jess.db.database",
+                "jess.db.user"
+              ],
+              "jess.api.automations": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.automations",
+                "jess.commands.conditions.pausing",
+                "jess.commands.runs.pausing",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.routines"
+              ],
+              "jess.api.backups": [
+                "jess.api.dependencies",
+                "jess.api.secrets",
+                "jess.commands.backups.off_site",
+                "jess.commands.backups.read",
+                "jess.commands.secrets.client",
+                "jess.commands.secrets.reconnect",
+                "jess.db.user",
+                "jess.settings"
+              ],
+              "jess.api.decisions": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.decisions.answering",
+                "jess.commands.decisions.inbox",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views"
+              ],
+              "jess.api.dependencies": [
+                "jess.api.guard",
+                "jess.db.database"
+              ],
+              "jess.api.errors": [
+                "jess.commands"
+              ],
+              "jess.api.events": [
+                "jess.api.guard",
+                "jess.api.sessions",
+                "jess.db.database",
+                "jess.db.events"
+              ],
+              "jess.api.guard": [
+                "jess.api.idempotency",
+                "jess.api.sessions",
+                "jess.api.web_app",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.api.health": [
+                "jess.db.database",
+                "jess.settings",
+                "jess.worker.tick"
+              ],
+              "jess.api.idempotency": [
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.api.items": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.items.body",
+                "jess.commands.items.change",
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.items.lifecycle",
+                "jess.commands.items.lists",
+                "jess.commands.items.log",
+                "jess.commands.items.read",
+                "jess.commands.items.structure",
+                "jess.commands.items.waiting"
+              ],
+              "jess.api.labels": [
+                "jess.api.dependencies",
+                "jess.api.items",
+                "jess.api.written",
+                "jess.commands.items.labels",
+                "jess.commands.items.links"
+              ],
+              "jess.api.listing": [
+                "jess.api.guard",
+                "jess.api.main",
+                "jess.api.web_app"
+              ],
+              "jess.api.main": [
+                "jess.api.access",
+                "jess.api.activity",
+                "jess.api.admin",
+                "jess.api.automations",
+                "jess.api.backups",
+                "jess.api.decisions",
+                "jess.api.errors",
+                "jess.api.events",
+                "jess.api.guard",
+                "jess.api.health",
+                "jess.api.items",
+                "jess.api.labels",
+                "jess.api.manifest",
+                "jess.api.onboarding",
+                "jess.api.recovery_kit",
+                "jess.api.reminders",
+                "jess.api.secrets",
+                "jess.api.series",
+                "jess.api.spaces",
+                "jess.api.theme",
+                "jess.api.updates",
+                "jess.api.user_settings",
+                "jess.api.web_app",
+                "jess.commands",
+                "jess.commands.secrets.client",
+                "jess.data_repo",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.settings"
+              ],
+              "jess.api.manifest": [
+                "jess.api.guard",
+                "jess.api.sessions",
+                "jess.assistant",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.theme",
+                "jess.theme_json"
+              ],
+              "jess.api.onboarding": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.onboarding.helping",
+                "jess.commands.onboarding.news",
+                "jess.commands.onboarding.progress"
+              ],
+              "jess.api.recovery_kit": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.secrets.client",
+                "jess.commands.secrets.recovery_kit",
+                "jess.db.pause"
+              ],
+              "jess.api.reminders": [
+                "jess.api.dependencies",
+                "jess.api.items",
+                "jess.api.written",
+                "jess.commands.items.common",
+                "jess.commands.reminders.commands",
+                "jess.commands.reminders.views"
+              ],
+              "jess.api.secrets": [
+                "jess.api.dependencies",
+                "jess.api.guard",
+                "jess.api.web_app",
+                "jess.api.written",
+                "jess.commands.secrets.client",
+                "jess.commands.secrets.inventory",
+                "jess.commands.secrets.reconnect",
+                "jess.commands.secrets.recording",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.api.series": [
+                "jess.api.dependencies",
+                "jess.api.items",
+                "jess.api.written",
+                "jess.commands.series.commands",
+                "jess.commands.series.occurrences",
+                "jess.commands.series.views"
+              ],
+              "jess.api.sessions": [
+                "jess.db.access_tables",
+                "jess.db.user"
+              ],
+              "jess.api.spaces": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.items.structure",
+                "jess.commands.pauses",
+                "jess.commands.spaces"
+              ],
+              "jess.api.theme": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.layer",
+                "jess.commands.settings",
+                "jess.theme",
+                "jess.theme_json"
+              ],
+              "jess.api.updates": [
+                "jess.api.dependencies",
+                "jess.commands.updates.read",
+                "jess.settings"
+              ],
+              "jess.api.user_settings": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.settings"
+              ],
+              "jess.api.written": [
+                "jess.commands"
+              ],
+              "jess.assistant": [
+                "jess.commands.settings",
+                "jess.theme",
+                "jess.theme_json"
+              ],
+              "jess.commands": [
+                "jess.commands.backups",
+                "jess.commands.decisions",
+                "jess.commands.items",
+                "jess.commands.layer",
+                "jess.commands.onboarding",
+                "jess.commands.pauses",
+                "jess.commands.reminders",
+                "jess.commands.runs",
+                "jess.commands.secrets",
+                "jess.commands.series",
+                "jess.commands.settings",
+                "jess.commands.spaces",
+                "jess.commands.undo",
+                "jess.commands.updates"
+              ],
+              "jess.commands.activity": [
+                "jess.commands.changes",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.automations": [
+                "jess.commands.conditions.words",
+                "jess.commands.items.common",
+                "jess.commands.pauses",
+                "jess.commands.runs.holds",
+                "jess.commands.runs.read",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.routines",
+                "jess.commands.series.clock",
+                "jess.db.models",
+                "jess.db.reminder_models",
+                "jess.db.time_models"
+              ],
+              "jess.commands.backups": [
+                "jess.commands.backups.nightly",
+                "jess.commands.backups.off_site",
+                "jess.commands.backups.read"
+              ],
+              "jess.commands.backups.first": [
+                "jess.commands.runs.registry",
+                "jess.commands.runs.starting",
+                "jess.db.time_models"
+              ],
+              "jess.commands.backups.nightly": [
+                "jess.commands.backups.read",
+                "jess.commands.layer",
+                "jess.commands.runs.registry",
+                "jess.commands.secrets.client",
+                "jess.data_repo",
+                "jess.settings"
+              ],
+              "jess.commands.backups.off_site": [
+                "jess.commands.layer",
+                "jess.commands.runs.registry",
+                "jess.commands.secrets.client",
+                "jess.commands.secrets.inventory",
+                "jess.commands.secrets.reconnect",
+                "jess.db.user",
+                "jess.settings"
+              ],
+              "jess.commands.backups.read": [
+                "jess.commands.layer",
+                "jess.commands.secrets.client",
+                "jess.db.user",
+                "jess.settings"
+              ],
+              "jess.commands.changes": [
+                "jess.db.models"
+              ],
+              "jess.commands.conditions.checks": [
+                "jess.commands.conditions.registry",
+                "jess.db.models",
+                "jess.db.reminder_models"
+              ],
+              "jess.commands.conditions.pausing": [
+                "jess.commands.conditions.specs",
+                "jess.commands.conditions.words",
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.commands.pauses",
+                "jess.commands.series.clock",
+                "jess.db.models",
+                "jess.db.reminder_models"
+              ],
+              "jess.commands.conditions.polling": [
+                "jess.commands.conditions.pausing",
+                "jess.commands.conditions.registry",
+                "jess.commands.conditions.words",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.commands.reminders.examples",
+                "jess.commands.series.clock",
+                "jess.db.reminder_models",
+                "jess.db.time_models",
+                "jess.jobs"
+              ],
+              "jess.commands.conditions.registry": [
+                "jess.db.reminder_models"
+              ],
+              "jess.commands.conditions.setting": [
+                "jess.commands.conditions.checks",
+                "jess.commands.conditions.registry",
+                "jess.commands.conditions.specs",
+                "jess.commands.conditions.words",
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.commands.series.clock",
+                "jess.db.reminder_models",
+                "jess.db.user"
+              ],
+              "jess.commands.conditions.specs": [
+                "jess.commands.items.common"
+              ],
+              "jess.commands.conditions.words": [
+                "jess.commands.conditions.checks",
+                "jess.commands.series.clock",
+                "jess.commands.settings",
+                "jess.db.models",
+                "jess.db.reminder_models"
+              ],
+              "jess.commands.decisions": [
+                "jess.commands.decisions.answering",
+                "jess.commands.decisions.expiry",
+                "jess.commands.decisions.raising"
+              ],
+              "jess.commands.decisions.answering": [
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.examples",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.decisions.effects": [
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.decisions.examples": [
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.items.change",
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.items.lifecycle",
+                "jess.commands.layer"
+              ],
+              "jess.commands.decisions.expiry": [
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.examples",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.jobs"
+              ],
+              "jess.commands.decisions.inbox": [
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.views"
+              ],
+              "jess.commands.decisions.kinds": [
+                "jess.commands.decisions.beside",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer"
+              ],
+              "jess.commands.decisions.raising": [
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.examples",
+                "jess.commands.decisions.expiry",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user",
+                "jess.jobs"
+              ],
+              "jess.commands.decisions.views": [
+                "jess.commands.decisions.beside",
+                "jess.commands.decisions.templates",
+                "jess.commands.layer",
+                "jess.commands.settings",
+                "jess.db.models"
+              ],
+              "jess.commands.items": [
+                "jess.commands.items.body",
+                "jess.commands.items.change",
+                "jess.commands.items.create",
+                "jess.commands.items.labels",
+                "jess.commands.items.lifecycle",
+                "jess.commands.items.links",
+                "jess.commands.items.structure",
+                "jess.commands.items.waiting"
+              ],
+              "jess.commands.items.body": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.items.change": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.items.common": [
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.items.create": [
+                "jess.commands.conditions.specs",
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.commands.reminders.rows",
+                "jess.commands.spaces",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.items.labels": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.items.lifecycle": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.items.waiting",
+                "jess.commands.layer",
+                "jess.commands.series.engine",
+                "jess.db.models"
+              ],
+              "jess.commands.items.links": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.items.lists": [
+                "jess.commands.items.common",
+                "jess.commands.items.labels",
+                "jess.commands.series.views",
+                "jess.db.models"
+              ],
+              "jess.commands.items.log": [
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.items.read": [
+                "jess.commands.items.common",
+                "jess.commands.items.labels",
+                "jess.commands.items.links",
+                "jess.commands.items.lists",
+                "jess.commands.items.log",
+                "jess.commands.series.views",
+                "jess.db.models"
+              ],
+              "jess.commands.items.structure": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.items.lifecycle",
+                "jess.commands.layer",
+                "jess.commands.spaces",
+                "jess.db.models"
+              ],
+              "jess.commands.items.waiting": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.layer": [
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.onboarding": [
+                "jess.commands.onboarding.helping",
+                "jess.commands.onboarding.news",
+                "jess.commands.onboarding.progress"
+              ],
+              "jess.commands.onboarding.helping": [
+                "jess.commands.items.labels",
+                "jess.commands.layer",
+                "jess.commands.spaces",
+                "jess.db.models"
+              ],
+              "jess.commands.onboarding.news": [
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.commands.onboarding.progress",
+                "jess.db.models"
+              ],
+              "jess.commands.onboarding.progress": [
+                "jess.commands.layer",
+                "jess.db.onboarding_models",
+                "jess.db.user"
+              ],
+              "jess.commands.pauses": [
+                "jess.commands.conditions.words",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.commands.series.clock",
+                "jess.commands.spaces",
+                "jess.db.models"
+              ],
+              "jess.commands.reminders": [
+                "jess.commands.conditions.checks",
+                "jess.commands.conditions.pausing",
+                "jess.commands.conditions.polling",
+                "jess.commands.conditions.setting",
+                "jess.commands.reminders.card",
+                "jess.commands.reminders.commands",
+                "jess.commands.reminders.delivery"
+              ],
+              "jess.commands.reminders.card": [
+                "jess.commands.conditions.words",
+                "jess.commands.decisions.beside",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.items.common",
+                "jess.commands.items.lifecycle",
+                "jess.commands.layer",
+                "jess.commands.reminders.commands",
+                "jess.commands.reminders.examples",
+                "jess.commands.reminders.rows",
+                "jess.commands.reminders.views",
+                "jess.commands.series.clock",
+                "jess.commands.series.engine",
+                "jess.commands.series.rules",
+                "jess.db.models",
+                "jess.db.reminder_models",
+                "jess.db.series_models"
+              ],
+              "jess.commands.reminders.commands": [
+                "jess.commands.conditions.setting",
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.views",
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.commands.reminders.examples",
+                "jess.commands.reminders.rows",
+                "jess.commands.reminders.views",
+                "jess.commands.series.clock",
+                "jess.db.models",
+                "jess.db.reminder_models"
+              ],
+              "jess.commands.reminders.delivery": [
+                "jess.commands.conditions.words",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.views",
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.commands.reminders.card",
+                "jess.commands.reminders.commands",
+                "jess.commands.reminders.examples",
+                "jess.commands.series.engine",
+                "jess.db.reminder_models",
+                "jess.db.time_models",
+                "jess.jobs"
+              ],
+              "jess.commands.reminders.examples": [
+                "jess.commands.conditions.specs",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.commands.reminders.commands",
+                "jess.commands.reminders.views",
+                "jess.commands.series.clock"
+              ],
+              "jess.commands.reminders.rows": [
+                "jess.commands.conditions.setting",
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.commands.reminders.views",
+                "jess.commands.series.engine",
+                "jess.db.models",
+                "jess.db.reminder_models",
+                "jess.db.user"
+              ],
+              "jess.commands.reminders.views": [
+                "jess.commands.conditions.specs",
+                "jess.commands.conditions.words",
+                "jess.commands.items.common",
+                "jess.db.reminder_models",
+                "jess.db.time_models"
+              ],
+              "jess.commands.runs": [
+                "jess.commands.runs.alerts",
+                "jess.commands.runs.cards",
+                "jess.commands.runs.holds",
+                "jess.commands.runs.late",
+                "jess.commands.runs.missed",
+                "jess.commands.runs.pausing",
+                "jess.commands.runs.policy",
+                "jess.commands.runs.read",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.routines",
+                "jess.commands.runs.running",
+                "jess.commands.runs.starting"
+              ],
+              "jess.commands.runs.alerts": [
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.commands.runs.cards",
+                "jess.commands.runs.failing",
+                "jess.commands.runs.policy",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.routines",
+                "jess.db.models",
+                "jess.db.time_models",
+                "jess.jobs"
+              ],
+              "jess.commands.runs.cards": [
+                "jess.commands.decisions.beside",
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.commands.runs.failing",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.routines",
+                "jess.commands.settings",
+                "jess.db.models"
+              ],
+              "jess.commands.runs.failing": [
+                "jess.commands.decisions.beside",
+                "jess.commands.runs.policy",
+                "jess.commands.runs.registry",
+                "jess.db.time_models"
+              ],
+              "jess.commands.runs.holds": [
+                "jess.commands.pauses",
+                "jess.commands.runs.registry",
+                "jess.db.models",
+                "jess.db.time_models"
+              ],
+              "jess.commands.runs.missed": [
+                "jess.commands.decisions.beside",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.commands.runs.cards",
+                "jess.commands.runs.routines",
+                "jess.db.models",
+                "jess.db.time_models",
+                "jess.db.user"
+              ],
+              "jess.commands.runs.pausing": [
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.commands.pauses",
+                "jess.commands.runs.holds",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.routines",
+                "jess.commands.series.clock",
+                "jess.commands.spaces",
+                "jess.db.models",
+                "jess.db.time_models"
+              ],
+              "jess.commands.runs.policy": [
+                "jess.commands.runs.registry",
+                "jess.db.time_models"
+              ],
+              "jess.commands.runs.read": [
+                "jess.commands.runs.registry",
+                "jess.db.time_models"
+              ],
+              "jess.commands.runs.registry": [
+                "jess.commands.runs.late",
+                "jess.db.time_models"
+              ],
+              "jess.commands.runs.routines": [
+                "jess.commands.layer",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.running",
+                "jess.commands.runs.starting",
+                "jess.db.time_models",
+                "jess.db.user"
+              ],
+              "jess.commands.runs.running": [
+                "jess.commands.layer",
+                "jess.commands.runs.alerts",
+                "jess.commands.runs.holds",
+                "jess.commands.runs.policy",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.routines",
+                "jess.db.time_models",
+                "jess.jobs"
+              ],
+              "jess.commands.runs.starting": [
+                "jess.commands.conditions.polling",
+                "jess.commands.reminders.delivery",
+                "jess.commands.runs.cards",
+                "jess.commands.runs.holds",
+                "jess.commands.runs.late",
+                "jess.commands.runs.missed",
+                "jess.commands.runs.registry",
+                "jess.commands.runs.routines",
+                "jess.commands.runs.running",
+                "jess.commands.series.occurrences",
+                "jess.db.time_models",
+                "jess.db.user",
+                "jess.jobs",
+                "jess.settings"
+              ],
+              "jess.commands.secrets": [
+                "jess.commands.secrets.client",
+                "jess.commands.secrets.expiring",
+                "jess.commands.secrets.inventory",
+                "jess.commands.secrets.reconnect",
+                "jess.commands.secrets.recording",
+                "jess.commands.secrets.recovery_kit"
+              ],
+              "jess.commands.secrets.client": [
+                "jess.commands.layer",
+                "jess.settings"
+              ],
+              "jess.commands.secrets.expiring": [
+                "jess.commands.decisions.answering",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.commands.runs.cards",
+                "jess.db.models",
+                "jess.db.secret_models",
+                "jess.jobs"
+              ],
+              "jess.commands.secrets.inventory": [
+                "jess.commands.secrets.client",
+                "jess.db.secret_models"
+              ],
+              "jess.commands.secrets.reconnect": [
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.commands.runs.registry",
+                "jess.commands.secrets.client",
+                "jess.commands.secrets.inventory",
+                "jess.commands.secrets.recording",
+                "jess.db.secret_models",
+                "jess.db.user"
+              ],
+              "jess.commands.secrets.recording": [
+                "jess.commands.layer",
+                "jess.commands.secrets.client",
+                "jess.commands.secrets.expiring",
+                "jess.db.models",
+                "jess.db.secret_models",
+                "jess.db.user"
+              ],
+              "jess.commands.secrets.recovery_kit": [
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.series": [
+                "jess.commands.series.commands",
+                "jess.commands.series.occurrences"
+              ],
+              "jess.commands.series.commands": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.commands.series.clock",
+                "jess.commands.series.engine",
+                "jess.commands.series.rules",
+                "jess.commands.series.views",
+                "jess.commands.settings",
+                "jess.db.models",
+                "jess.db.series_models",
+                "jess.db.user"
+              ],
+              "jess.commands.series.engine": [
+                "jess.commands.layer",
+                "jess.commands.series.clock",
+                "jess.commands.series.rules",
+                "jess.commands.settings",
+                "jess.db.series_models",
+                "jess.db.user"
+              ],
+              "jess.commands.series.occurrences": [
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.commands.series.clock",
+                "jess.commands.series.commands",
+                "jess.commands.series.engine",
+                "jess.commands.series.rules",
+                "jess.commands.series.views",
+                "jess.db.models",
+                "jess.db.series_models",
+                "jess.jobs"
+              ],
+              "jess.commands.series.views": [
+                "jess.commands.series.engine",
+                "jess.commands.series.rules",
+                "jess.db.series_models"
+              ],
+              "jess.commands.settings": [
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.spaces": [
+                "jess.commands.layer",
+                "jess.commands.series.clock",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.undo": [
+                "jess.commands.changes",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.updates": [
+                "jess.commands.updates.offers",
+                "jess.commands.updates.read",
+                "jess.commands.updates.results"
+              ],
+              "jess.commands.updates.offers": [
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.update_models",
+                "jess.db.user"
+              ],
+              "jess.commands.updates.read": [
+                "jess.commands.settings",
+                "jess.commands.updates.offers",
+                "jess.commands.updates.results",
+                "jess.db.update_models"
+              ],
+              "jess.commands.updates.results": [
+                "jess.commands.decisions.answering",
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.commands.updates.offers",
+                "jess.db.models",
+                "jess.db.update_models",
+                "jess.db.user"
+              ],
+              "jess.db.access_tables": [
+                "jess.db.base"
+              ],
+              "jess.db.database": [
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.db.decision_models": [
+                "jess.db.base"
+              ],
+              "jess.db.event_models": [
+                "jess.db.base"
+              ],
+              "jess.db.events": [
+                "jess.db.models"
+              ],
+              "jess.db.item_models": [
+                "jess.db.base"
+              ],
+              "jess.db.models": [
+                "jess.db.access_tables",
+                "jess.db.base",
+                "jess.db.decision_models",
+                "jess.db.event_models",
+                "jess.db.item_models",
+                "jess.db.onboarding_models",
+                "jess.db.planning_models",
+                "jess.db.reminder_models",
+                "jess.db.secret_models",
+                "jess.db.series_models",
+                "jess.db.time_models",
+                "jess.db.update_models"
+              ],
+              "jess.db.onboarding_models": [
+                "jess.db.base"
+              ],
+              "jess.db.planning_models": [
+                "jess.db.base"
+              ],
+              "jess.db.reminder_models": [
+                "jess.db.base",
+                "jess.db.item_models"
+              ],
+              "jess.db.secret_models": [
+                "jess.db.base"
+              ],
+              "jess.db.series_models": [
+                "jess.db.base"
+              ],
+              "jess.db.time_models": [
+                "jess.db.base"
+              ],
+              "jess.db.update_models": [
+                "jess.db.base"
+              ],
+              "jess.db.user": [
+                "jess.db.models"
+              ],
+              "jess.healthcheck": [
+                "jess.settings"
+              ],
+              "jess.jobs": [
+                "jess.jobs.queue"
+              ],
+              "jess.jobs.queue": [
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.migrations.env": [
+                "jess.db.database",
+                "jess.db.models",
+                "jess.migrate",
+                "jess.settings"
+              ],
+              "jess.theme": [
+                "jess.commands.layer",
+                "jess.data_repo",
+                "jess.theme_json"
+              ],
+              "jess.theme_json": [
+                "jess.commands.layer"
+              ],
+              "jess.worker.first_backup": [
+                "jess.commands.backups.first",
+                "jess.commands.backups.nightly",
+                "jess.commands.backups.off_site",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.worker.main": [
+                "jess.commands.runs.starting",
+                "jess.commands.secrets.client",
+                "jess.db.database",
+                "jess.jobs.queue",
+                "jess.settings",
+                "jess.worker.first_backup",
+                "jess.worker.secret_events",
+                "jess.worker.tick",
+                "jess.worker.wakes"
+              ],
+              "jess.worker.secret_events": [
+                "jess.commands.secrets.client",
+                "jess.commands.secrets.reconnect",
+                "jess.commands.secrets.recovery_kit",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.worker.tick": [
+                "jess.db.database"
+              ],
+              "jess.worker.wakes": [
+                "jess.commands.runs.starting",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.db.user"
+              ]
+            }
+          },
+          "jess_backups": {
+            "package": "jess_backups",
+            "path": "jess_backups",
+            "modules": 4,
+            "edges": 3,
+            "fan_in": {
+              "max": 2,
+              "module": "jess_backups.settings"
+            },
+            "fan_out": {
+              "max": 2,
+              "module": "jess_backups.main"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "jess_backups.main": [
+                "jess_backups.nightly",
+                "jess_backups.settings"
+              ],
+              "jess_backups.nightly": [
+                "jess_backups.settings"
+              ]
+            }
+          },
+          "jess_host": {
+            "package": "jess_host",
+            "path": "host/jess_host",
+            "modules": 58,
+            "edges": 168,
+            "fan_in": {
+              "max": 18,
+              "module": "jess_host.update.ports"
+            },
+            "fan_out": {
+              "max": 16,
+              "module": "jess_host.update.system"
+            },
+            "cycle_breakers": [
+              [
+                "jess_host.install.jess",
+                "jess_host.update.timer"
+              ]
+            ],
+            "cycles": [
+              [
+                "jess_host.install",
+                "jess_host.update"
+              ]
+            ],
+            "imports": {
+              "jess_host.cli": [
+                "jess_host.doctor.run",
+                "jess_host.doctor.system",
+                "jess_host.image_signature",
+                "jess_host.install.prompts",
+                "jess_host.install.release",
+                "jess_host.install.run",
+                "jess_host.install.system",
+                "jess_host.recovery_kit",
+                "jess_host.rotate_key",
+                "jess_host.setup_code",
+                "jess_host.update.command",
+                "jess_host.update.flow",
+                "jess_host.update.folders",
+                "jess_host.update.ports"
+              ],
+              "jess_host.doctor.checks": [
+                "jess_host.doctor.checks.access",
+                "jess_host.doctor.checks.environment",
+                "jess_host.doctor.checks.folders",
+                "jess_host.doctor.checks.listeners"
+              ],
+              "jess_host.doctor.checks.access": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.checks.environment": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.checks.folders": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.checks.listeners": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.core": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.report": [
+                "jess_host.doctor.core"
+              ],
+              "jess_host.doctor.run": [
+                "jess_host.doctor.checks",
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts",
+                "jess_host.doctor.report"
+              ],
+              "jess_host.doctor.system": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.install.access": [
+                "jess_host.install.actions",
+                "jess_host.install.layout",
+                "jess_host.install.run",
+                "jess_host.install.server",
+                "jess_host.install.ssh"
+              ],
+              "jess_host.install.actions": [
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.fixes": [
+                "jess_host.install.actions",
+                "jess_host.install.platforms"
+              ],
+              "jess_host.install.host_tools": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.jess": [
+                "jess_host.install.actions",
+                "jess_host.install.host_tools",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.install.release",
+                "jess_host.install.review",
+                "jess_host.install.run",
+                "jess_host.install.server",
+                "jess_host.install.ssh",
+                "jess_host.install.stack",
+                "jess_host.install.tailnet",
+                "jess_host.update.timer"
+              ],
+              "jess_host.install.layout": [
+                "jess_host.doctor.facts",
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.machine": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.install.platforms": [
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.release": [
+                "jess_host.image_signature",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.review": [
+                "jess_host.install.actions",
+                "jess_host.install.fixes",
+                "jess_host.install.server",
+                "jess_host.install.ssh"
+              ],
+              "jess_host.install.run": [
+                "jess_host.install.access",
+                "jess_host.install.actions",
+                "jess_host.install.jess",
+                "jess_host.install.machine",
+                "jess_host.install.platforms",
+                "jess_host.install.prompts",
+                "jess_host.install.release",
+                "jess_host.install.review",
+                "jess_host.install.server",
+                "jess_host.install.tailnet"
+              ],
+              "jess_host.install.server": [
+                "jess_host.doctor.facts",
+                "jess_host.install.machine",
+                "jess_host.install.platforms"
+              ],
+              "jess_host.install.ssh": [
+                "jess_host.install.actions",
+                "jess_host.install.server"
+              ],
+              "jess_host.install.stack": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.system": [
+                "jess_host.doctor.facts",
+                "jess_host.doctor.system",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.tailnet": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.recovery_kit": [
+                "jess_host.install.stack"
+              ],
+              "jess_host.rotate_key": [
+                "jess_host.install.stack",
+                "jess_host.recovery_kit",
+                "jess_host.update.command",
+                "jess_host.update.context",
+                "jess_host.update.state"
+              ],
+              "jess_host.setup_code": [
+                "jess_host.doctor.facts",
+                "jess_host.install.stack"
+              ],
+              "jess_host.update.api": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.asking": [
+                "jess_host.update.context",
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.cleanup": [
+                "jess_host.update.context",
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.command": [
+                "jess_host.install.actions",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.update.context",
+                "jess_host.update.flow",
+                "jess_host.update.state",
+                "jess_host.update.status",
+                "jess_host.update.system",
+                "jess_host.update.timer"
+              ],
+              "jess_host.update.config_folder": [
+                "jess_host.install.layout"
+              ],
+              "jess_host.update.context": [
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.database": [
+                "jess_host.install.stack",
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.flow": [
+                "jess_host.update.asking",
+                "jess_host.update.context",
+                "jess_host.update.health",
+                "jess_host.update.pause",
+                "jess_host.update.ports",
+                "jess_host.update.results",
+                "jess_host.update.snapshot",
+                "jess_host.update.state",
+                "jess_host.update.switch",
+                "jess_host.update.versions"
+              ],
+              "jess_host.update.folders": [
+                "jess_host.install.actions",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.health": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.pause": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.registry": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.results": [
+                "jess_host.update.context",
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.snapshot": [
+                "jess_host.update.context",
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.state": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.status": [
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.switch": [
+                "jess_host.update.cleanup",
+                "jess_host.update.context",
+                "jess_host.update.health",
+                "jess_host.update.ports",
+                "jess_host.update.snapshot",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.system": [
+                "jess_host.image_signature",
+                "jess_host.install.actions",
+                "jess_host.install.host_tools",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.install.release",
+                "jess_host.install.stack",
+                "jess_host.install.system",
+                "jess_host.update.api",
+                "jess_host.update.config_folder",
+                "jess_host.update.context",
+                "jess_host.update.database",
+                "jess_host.update.folders",
+                "jess_host.update.ports",
+                "jess_host.update.registry",
+                "jess_host.update.vault_file"
+              ],
+              "jess_host.update.timer": [
+                "jess_host.install.actions",
+                "jess_host.install.host_tools",
+                "jess_host.install.machine"
+              ],
+              "jess_host.update.vault_file": [
+                "jess_host.update.ports"
+              ]
+            }
+          },
+          "jess_secrets": {
+            "package": "jess_secrets",
+            "path": "jess_secrets",
+            "modules": 20,
+            "edges": 51,
+            "fan_in": {
+              "max": 10,
+              "module": "jess_secrets.errors"
+            },
+            "fan_out": {
+              "max": 9,
+              "module": "jess_secrets.main"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "jess_secrets.api": [
+                "jess_secrets.broker",
+                "jess_secrets.bucket",
+                "jess_secrets.errors",
+                "jess_secrets.fields",
+                "jess_secrets.kit",
+                "jess_secrets.off_site",
+                "jess_secrets.vault"
+              ],
+              "jess_secrets.broker": [
+                "jess_secrets.errors",
+                "jess_secrets.vault"
+              ],
+              "jess_secrets.bucket": [
+                "jess_secrets.bucket_test",
+                "jess_secrets.errors",
+                "jess_secrets.kit",
+                "jess_secrets.s3",
+                "jess_secrets.vault"
+              ],
+              "jess_secrets.bucket_test": [
+                "jess_secrets.s3"
+              ],
+              "jess_secrets.fields": [
+                "jess_secrets.errors",
+                "jess_secrets.vault"
+              ],
+              "jess_secrets.fresh": [
+                "jess_secrets.crypto",
+                "jess_secrets.errors",
+                "jess_secrets.key_file",
+                "jess_secrets.store",
+                "jess_secrets.vault"
+              ],
+              "jess_secrets.key_file": [
+                "jess_secrets.crypto"
+              ],
+              "jess_secrets.kit": [
+                "jess_secrets.errors"
+              ],
+              "jess_secrets.main": [
+                "jess_secrets.api",
+                "jess_secrets.crypto",
+                "jess_secrets.errors",
+                "jess_secrets.fresh",
+                "jess_secrets.key_file",
+                "jess_secrets.rotation",
+                "jess_secrets.settings",
+                "jess_secrets.store",
+                "jess_secrets.vault"
+              ],
+              "jess_secrets.off_site": [
+                "jess_secrets.bucket",
+                "jess_secrets.off_site_state",
+                "jess_secrets.s3",
+                "jess_secrets.vault"
+              ],
+              "jess_secrets.rotation": [
+                "jess_secrets.crypto",
+                "jess_secrets.errors",
+                "jess_secrets.key_file",
+                "jess_secrets.store",
+                "jess_secrets.vault"
+              ],
+              "jess_secrets.store": [
+                "jess_secrets.crypto",
+                "jess_secrets.errors",
+                "jess_secrets.events",
+                "jess_secrets.kit"
+              ],
+              "jess_secrets.vault": [
+                "jess_secrets.crypto",
+                "jess_secrets.errors",
+                "jess_secrets.events",
+                "jess_secrets.kit",
+                "jess_secrets.store"
+              ]
+            }
+          },
+          "shared": {
+            "package": "shared",
+            "path": "shared",
+            "modules": 11,
+            "edges": 5,
+            "fan_in": {
+              "max": 1,
+              "module": "shared.core.app_environment"
+            },
+            "fan_out": {
+              "max": 3,
+              "module": "shared.core.logging"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "shared.core.catch_exception_middleware": [
+                "shared.core.logging"
+              ],
+              "shared.core.config": [
+                "shared.core.app_environment"
+              ],
+              "shared.core.logging": [
+                "shared.core.config",
+                "shared.core.log_masking",
+                "shared.core.request_context"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "typescript": {
+      "projects": {
+        "web": {
+          "files": 290,
+          "manifest": "web/package.json",
+          "packages": {
+            "status": "failed",
+            "command": "pnpm install --frozen-lockfile --ignore-scripts",
+            "error": "pnpm is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "suppressions": {
+            "eslint_disable": 1,
+            "ts_ignore": 0,
+            "ts_expect_error": 1,
+            "ts_nocheck": 0
+          },
+          "cognitive_complexity": {
+            "error": "eslint is not installed globally: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "complexity_cap": {
+            "error": "eslint is not installed globally: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "dead_code": {
+            "error": "knip is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "type_looseness": {
+            "type_coverage": {
+              "error": "type-coverage is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+            },
+            "as_casts": null,
+            "non_null_assertions": null
+          },
+          "import_graph": {
+            "tool": "dependency-cruiser",
+            "modules": 237,
+            "edges": 804,
+            "fan_in": {
+              "max": 48,
+              "module": "src/components/button.tsx"
+            },
+            "fan_out": {
+              "max": 22,
+              "module": "src/routes/projects/page/page.tsx"
+            },
+            "cycle_breakers": [
+              [
+                "src/components/decision.tsx",
+                "src/components/answer-buttons.tsx"
+              ],
+              [
+                "src/routes/inbox/inbox.tsx",
+                "src/routes/inbox/card.tsx"
+              ],
+              [
+                "src/routes/setup/backups-step.tsx",
+                "src/screens.ts"
+              ]
+            ],
+            "cycles": [
+              [
+                "src/routes/inbox/inbox.tsx",
+                "src/routes/inbox/screen.tsx",
+                "src/routes/settings/pages.ts",
+                "src/routes/settings/setup.tsx",
+                "src/routes/settings/you.tsx",
+                "src/routes/setup/backups-step.tsx",
+                "src/routes/setup/data.ts",
+                "src/routes/setup/steps.ts",
+                "src/screens.ts"
+              ],
+              [
+                "src/components/answer-buttons.tsx",
+                "src/components/decision.tsx"
+              ]
+            ],
+            "imports": {
+              "src/api/client.ts": [
+                "src/lib/api.ts"
+              ],
+              "src/components/answer-buttons.tsx": [
+                "src/components/button.tsx",
+                "src/components/decision.tsx"
+              ],
+              "src/components/approval.tsx": [
+                "src/components/answer-buttons.tsx",
+                "src/components/decision.tsx",
+                "src/components/icon.tsx",
+                "src/components/use-answer.ts"
+              ],
+              "src/components/button.tsx": [
+                "src/components/actions.ts",
+                "src/components/icon.tsx"
+              ],
+              "src/components/capture.tsx": [
+                "src/components/button.tsx",
+                "src/components/decision.tsx"
+              ],
+              "src/components/command.tsx": [
+                "src/components/icon.tsx"
+              ],
+              "src/components/confirm.tsx": [
+                "src/components/button.tsx"
+              ],
+              "src/components/connections.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx"
+              ],
+              "src/components/decision.tsx": [
+                "src/components/actions.ts",
+                "src/components/answer-buttons.tsx",
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/use-answer.ts",
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/components/failure.tsx": [
+                "src/components/answer-buttons.tsx",
+                "src/components/decision.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/use-answer.ts"
+              ],
+              "src/components/field.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx"
+              ],
+              "src/components/guide.tsx": [
+                "src/components/button.tsx",
+                "src/components/command.tsx",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/guides/guide.ts"
+              ],
+              "src/components/icon.tsx": [
+                "src/components/actions.ts"
+              ],
+              "src/components/item.tsx": [
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/components/markdown.tsx": [
+                "src/lib/markdown.ts"
+              ],
+              "src/components/nav.tsx": [
+                "src/components/actions.ts",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/theme.ts",
+                "src/pencil/draw.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/components/notification.tsx": [
+                "src/components/nav.tsx"
+              ],
+              "src/components/pencil-image.tsx": [
+                "src/components/pencil-images.ts",
+                "src/lib/theme.ts"
+              ],
+              "src/components/progress.tsx": [
+                "src/components/icon.tsx",
+                "src/pencil/draw.ts",
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/components/stop.tsx": [
+                "src/components/button.tsx",
+                "src/lib/theme.ts"
+              ],
+              "src/components/surfaces.tsx": [
+                "src/components/icon.tsx"
+              ],
+              "src/components/undo-line.tsx": [
+                "src/components/button.tsx"
+              ],
+              "src/components/use-answer.ts": [
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/gallery/data.ts": [
+                "src/components/approval.tsx",
+                "src/components/capture.tsx",
+                "src/components/connections.tsx",
+                "src/components/decision.tsx",
+                "src/components/failure.tsx",
+                "src/components/item.tsx",
+                "src/components/nav.tsx",
+                "src/components/timeline.tsx",
+                "src/components/week.tsx"
+              ],
+              "src/gallery/frame.tsx": [
+                "src/components/button.tsx"
+              ],
+              "src/gallery/gallery.tsx": [
+                "src/components/segmented.tsx",
+                "src/gallery/frame.tsx",
+                "src/gallery/moments.tsx",
+                "src/gallery/parts-decide.tsx",
+                "src/gallery/parts-other.tsx",
+                "src/gallery/today.tsx",
+                "src/gallery/tokens.tsx"
+              ],
+              "src/gallery/moments.tsx": [
+                "src/components/button.tsx",
+                "src/components/decision.tsx",
+                "src/components/item.tsx",
+                "src/components/progress.tsx",
+                "src/gallery/data.ts",
+                "src/gallery/state.ts"
+              ],
+              "src/gallery/parts-decide.tsx": [
+                "src/components/actions.ts",
+                "src/components/approval.tsx",
+                "src/components/button.tsx",
+                "src/components/decision.tsx",
+                "src/components/fact.tsx",
+                "src/components/failure.tsx",
+                "src/components/field.tsx",
+                "src/components/guide.tsx",
+                "src/components/markdown.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/undo-line.tsx",
+                "src/gallery/data.ts",
+                "src/gallery/frame.tsx",
+                "src/guides/bucket.ts"
+              ],
+              "src/gallery/parts-other.tsx": [
+                "src/components/button.tsx",
+                "src/components/capture.tsx",
+                "src/components/chat.tsx",
+                "src/components/command.tsx",
+                "src/components/confirm.tsx",
+                "src/components/connections.tsx",
+                "src/components/item.tsx",
+                "src/components/nav.tsx",
+                "src/components/notification.tsx",
+                "src/components/pencil-image.tsx",
+                "src/components/segmented.tsx",
+                "src/components/stop.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/switch.tsx",
+                "src/components/timeline.tsx",
+                "src/components/week.tsx",
+                "src/gallery/data.ts",
+                "src/gallery/frame.tsx",
+                "src/gallery/state.ts"
+              ],
+              "src/gallery/state.ts": [
+                "src/components/item.tsx"
+              ],
+              "src/gallery/today.tsx": [
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/components/item.tsx",
+                "src/components/progress.tsx",
+                "src/gallery/data.ts",
+                "src/gallery/state.ts"
+              ],
+              "src/gallery/tokens.tsx": [
+                "src/gallery/contrast.ts"
+              ],
+              "src/guides/all.ts": [
+                "src/guides/bucket.ts",
+                "src/guides/guide.ts"
+              ],
+              "src/guides/bucket.ts": [
+                "src/api/client.ts",
+                "src/guides/guide.ts"
+              ],
+              "src/lib/api.ts": [
+                "src/lib/updating.ts"
+              ],
+              "src/lib/offline.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/passkeys.ts": [
+                "src/lib/api.ts"
+              ],
+              "src/lib/secure-field.ts": [
+                "src/api/client.ts",
+                "src/lib/api.ts",
+                "src/lib/updating.ts"
+              ],
+              "src/lib/session.ts": [
+                "src/api/client.ts",
+                "src/lib/offline.ts",
+                "src/lib/theme.ts"
+              ],
+              "src/main.tsx": [
+                "src/lib/theme.ts",
+                "src/router.ts"
+              ],
+              "src/pencil/draw.ts": [
+                "src/pencil/motion.ts",
+                "src/pencil/shapes.ts"
+              ],
+              "src/pencil/moments.ts": [
+                "src/pencil/draw.ts",
+                "src/pencil/motion.ts",
+                "src/pencil/shapes.ts"
+              ],
+              "src/pencil/use-marks.ts": [
+                "src/pencil/motion.ts"
+              ],
+              "src/router.ts": [
+                "src/gallery/gallery.tsx",
+                "src/routes/setup/data.ts",
+                "src/routes/setup/wizard.tsx",
+                "src/routes/sign-in.tsx",
+                "src/screens.ts",
+                "src/shell/frame-route.ts",
+                "src/shell/frame.tsx",
+                "src/shell/settings-routes.tsx"
+              ],
+              "src/routes/activity/activity.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/segmented.tsx",
+                "src/lib/theme.ts",
+                "src/routes/activity/data.ts",
+                "src/routes/activity/entry.tsx",
+                "src/routes/activity/use-activity.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts",
+                "src/shell/space-switcher.tsx"
+              ],
+              "src/routes/activity/data.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts"
+              ],
+              "src/routes/activity/entry.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/activity/data.ts",
+                "src/shell/format.tsx",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/activity/screen.tsx": [
+                "src/routes/activity/activity.tsx",
+                "src/shell/frame-route.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/activity/use-activity.ts": [
+                "src/routes/activity/data.ts",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/space.ts"
+              ],
+              "src/routes/automations/automations.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/routes/automations/cards.tsx",
+                "src/routes/automations/data.ts",
+                "src/routes/automations/list.tsx",
+                "src/routes/automations/pane.tsx",
+                "src/routes/automations/use-automations.ts",
+                "src/routes/automations/words.ts",
+                "src/routes/automations/writes.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/automations/cards.tsx": [
+                "src/components/button.tsx",
+                "src/components/segmented.tsx",
+                "src/routes/automations/data.ts",
+                "src/routes/automations/words.ts",
+                "src/routes/automations/writes.ts",
+                "src/routes/projects/page/panels.tsx",
+                "src/routes/projects/repeats.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts",
+                "src/shell/space.ts"
+              ],
+              "src/routes/automations/data.ts": [
+                "src/api/client.ts",
+                "src/components/actions.ts",
+                "src/shell/live.ts"
+              ],
+              "src/routes/automations/list.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/segmented.tsx",
+                "src/routes/automations/data.ts",
+                "src/routes/automations/use-automations.ts",
+                "src/routes/automations/words.ts",
+                "src/shell/format.tsx",
+                "src/shell/space-switcher.tsx"
+              ],
+              "src/routes/automations/pane.tsx": [
+                "src/components/button.tsx",
+                "src/routes/automations/cards.tsx",
+                "src/routes/automations/data.ts",
+                "src/routes/automations/use-automations.ts",
+                "src/routes/automations/words.ts",
+                "src/routes/automations/writes.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/automations/screen.tsx": [
+                "src/routes/automations/automations.tsx",
+                "src/shell/frame-route.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/automations/use-automations.ts": [
+                "src/routes/automations/data.ts",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/space.ts"
+              ],
+              "src/routes/automations/words.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts",
+                "src/routes/automations/data.ts"
+              ],
+              "src/routes/automations/writes.ts": [
+                "src/api/client.ts",
+                "src/routes/automations/data.ts",
+                "src/routes/automations/words.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/inbox/beside.tsx": [
+                "src/components/chat.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/format.ts",
+                "src/routes/inbox/data.ts",
+                "src/routes/inbox/time-words.ts",
+                "src/routes/projects/words.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/inbox/card.tsx": [
+                "src/components/approval.tsx",
+                "src/components/decision.tsx",
+                "src/components/failure.tsx",
+                "src/components/markdown.tsx",
+                "src/lib/format.ts",
+                "src/lib/theme.ts",
+                "src/routes/inbox/data.ts",
+                "src/routes/inbox/kit-card.tsx",
+                "src/routes/inbox/time-words.ts",
+                "src/shell/format.tsx",
+                "src/shell/shortcut-registry.ts"
+              ],
+              "src/routes/inbox/data.ts": [
+                "src/api/client.ts",
+                "src/lib/offline.ts",
+                "src/shell/answers-context.ts",
+                "src/shell/live.ts"
+              ],
+              "src/routes/inbox/inbox.tsx": [
+                "src/components/nav.tsx",
+                "src/lib/updating.ts",
+                "src/routes/inbox/beside.tsx",
+                "src/routes/inbox/card.tsx",
+                "src/routes/inbox/data.ts",
+                "src/routes/inbox/kit-card.tsx",
+                "src/routes/inbox/parts.tsx",
+                "src/routes/inbox/update-card.tsx",
+                "src/routes/settings/connections-data.ts",
+                "src/routes/setup/data.ts",
+                "src/shell/answers-context.ts",
+                "src/shell/keys.ts",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/inbox/kit-card.tsx": [
+                "src/components/button.tsx",
+                "src/components/command.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/inbox/data.ts",
+                "src/routes/settings/recovery-kit.ts"
+              ],
+              "src/routes/inbox/parts.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/markdown.ts",
+                "src/routes/inbox/data.ts",
+                "src/routes/inbox/time-words.ts",
+                "src/shell/answers-send.ts",
+                "src/shell/format.tsx",
+                "src/shell/shortcut-registry.ts"
+              ],
+              "src/routes/inbox/screen.tsx": [
+                "src/routes/inbox/inbox.tsx",
+                "src/shell/frame-route.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/inbox/time-words.ts": [
+                "src/components/actions.ts",
+                "src/lib/format.ts",
+                "src/routes/inbox/data.ts"
+              ],
+              "src/routes/inbox/update-card.tsx": [
+                "src/routes/inbox/data.ts",
+                "src/routes/settings/release-notes.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/not-found.tsx": [
+                "src/lib/theme.ts"
+              ],
+              "src/routes/projects/adding.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/segmented.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/words.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/data.ts": [
+                "src/api/client.ts",
+                "src/routes/projects/search.ts",
+                "src/shell/live.ts"
+              ],
+              "src/routes/projects/filters.tsx": [
+                "src/components/icon.tsx",
+                "src/lib/theme.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/search.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/list.tsx": [
+                "src/components/icon.tsx",
+                "src/lib/theme.ts",
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/words.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/menu.tsx": [
+                "src/components/actions.ts",
+                "src/components/icon.tsx"
+              ],
+              "src/routes/projects/page/facts.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/theme.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/repeats.ts",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/words.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/page/finish-question.tsx": [
+                "src/components/button.tsx",
+                "src/routes/projects/use-finish.ts"
+              ],
+              "src/routes/projects/page/jess-part.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/theme.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/page/more.ts",
+                "src/routes/projects/time-writes.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/page/log.tsx": [
+                "src/api/client.ts",
+                "src/components/surfaces.tsx",
+                "src/lib/theme.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/words.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/page/more.ts": [
+                "src/components/actions.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/repeats.ts",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-finish.ts",
+                "src/routes/projects/writes.ts"
+              ],
+              "src/routes/projects/page/notes.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/markdown.tsx",
+                "src/routes/projects/page/drafts.ts",
+                "src/routes/projects/writes.ts"
+              ],
+              "src/routes/projects/page/page.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/page/facts.tsx",
+                "src/routes/projects/page/finish-question.tsx",
+                "src/routes/projects/page/jess-part.tsx",
+                "src/routes/projects/page/log.tsx",
+                "src/routes/projects/page/more.ts",
+                "src/routes/projects/page/notes.tsx",
+                "src/routes/projects/page/panels.tsx",
+                "src/routes/projects/page/remind-panel.tsx",
+                "src/routes/projects/page/repeat-panel.tsx",
+                "src/routes/projects/page/tasks.tsx",
+                "src/routes/projects/page/times.tsx",
+                "src/routes/projects/repeats.ts",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-finish.ts",
+                "src/routes/projects/words.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/page/panels.tsx": [
+                "src/components/button.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/page/more.ts",
+                "src/routes/projects/search.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/page/remind-panel.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/segmented.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/format.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/page/more.ts",
+                "src/routes/projects/page/panels.tsx",
+                "src/routes/projects/repeats.ts",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/time-writes.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/page/repeat-panel.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/segmented.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/format.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/page/more.ts",
+                "src/routes/projects/page/panels.tsx",
+                "src/routes/projects/repeats.ts",
+                "src/routes/projects/time-writes.ts",
+                "src/routes/settings/zone-select.tsx",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/page/tasks.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-finish.ts",
+                "src/routes/projects/words.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/page/times.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/format.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/page/more.ts",
+                "src/routes/projects/page/panels.tsx",
+                "src/routes/projects/repeats.ts",
+                "src/routes/projects/time-writes.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/page/whole.tsx": [
+                "src/routes/projects/page/page.tsx",
+                "src/routes/projects/use-finish.ts"
+              ],
+              "src/routes/projects/projects.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/adding.tsx",
+                "src/routes/projects/filters.tsx",
+                "src/routes/projects/list.tsx",
+                "src/routes/projects/page/page.tsx",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-projects.ts",
+                "src/routes/projects/views.tsx"
+              ],
+              "src/routes/projects/repeats.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts"
+              ],
+              "src/routes/projects/screen.tsx": [
+                "src/routes/projects/page/whole.tsx",
+                "src/routes/projects/projects.tsx",
+                "src/routes/projects/search.ts",
+                "src/shell/frame-route.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/projects/search.ts": [
+                "src/api/client.ts"
+              ],
+              "src/routes/projects/time-writes.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts",
+                "src/routes/projects/repeats.ts",
+                "src/shell/format.tsx",
+                "src/shell/live.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/projects/use-finish.ts": [
+                "src/lib/format.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/repeats.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/use-projects.ts": [
+                "src/routes/projects/data.ts",
+                "src/routes/projects/list.tsx",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-finish.ts",
+                "src/shell/format.tsx",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/space.ts"
+              ],
+              "src/routes/projects/views.tsx": [
+                "src/components/icon.tsx",
+                "src/lib/theme.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/search.ts",
+                "src/shell/keys.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/words.ts": [
+                "src/components/surfaces.tsx",
+                "src/lib/format.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/search.ts"
+              ],
+              "src/routes/projects/writes.ts": [
+                "src/api/client.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/root.tsx": [
+                "src/components/icon.tsx"
+              ],
+              "src/routes/settings/backups-data.ts": [
+                "src/api/client.ts",
+                "src/guides/bucket.ts",
+                "src/lib/format.ts",
+                "src/lib/secure-field.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/recovery-kit.ts",
+                "src/shell/live.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/settings/backups-page.ts": [
+                "src/routes/settings/backups.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/settings/backups-setup.tsx": [
+                "src/components/guide.tsx",
+                "src/components/progress.tsx",
+                "src/components/segmented.tsx",
+                "src/components/surfaces.tsx",
+                "src/guides/bucket.ts",
+                "src/routes/settings/backups-data.ts",
+                "src/routes/settings/kit-section.tsx",
+                "src/routes/settings/section.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/settings/backups.tsx": [
+                "src/components/button.tsx",
+                "src/components/command.tsx",
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/backups-data.ts",
+                "src/routes/settings/backups-setup.tsx",
+                "src/routes/settings/connections-data.ts",
+                "src/routes/settings/kit-section.tsx",
+                "src/routes/settings/section.tsx",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/settings/connections-data.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts",
+                "src/routes/settings/device-names.ts",
+                "src/shell/live.ts"
+              ],
+              "src/routes/settings/connections-page.ts": [
+                "src/routes/settings/connections.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/settings/connections.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/confirm.tsx",
+                "src/components/field.tsx",
+                "src/components/icon.tsx",
+                "src/lib/secure-field.ts",
+                "src/routes/settings/backups-data.ts",
+                "src/routes/settings/connections-data.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/parts.tsx",
+                "src/routes/settings/reconnect.tsx",
+                "src/shell/format.tsx",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/data.ts": [
+                "src/api/client.ts",
+                "src/shell/live.ts",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/devices.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/command.tsx",
+                "src/components/confirm.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/passkeys.ts",
+                "src/lib/theme.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/device-names.ts",
+                "src/routes/settings/parts.tsx",
+                "src/shell/format.tsx",
+                "src/shell/signed-out.ts"
+              ],
+              "src/routes/settings/formats.tsx": [
+                "src/routes/settings/data.ts",
+                "src/routes/settings/parts.tsx",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/settings/home-address-field.tsx": [
+                "src/components/field.tsx"
+              ],
+              "src/routes/settings/keys.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/switch.tsx",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/formats.tsx",
+                "src/routes/settings/parts.tsx",
+                "src/shell/keys.ts",
+                "src/shell/queries.ts",
+                "src/shell/shortcut-registry.ts"
+              ],
+              "src/routes/settings/kit-section.tsx": [
+                "src/components/button.tsx",
+                "src/components/command.tsx",
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/format.ts",
+                "src/routes/settings/recovery-kit.ts",
+                "src/routes/settings/section.tsx",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/settings/labels.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/parts.tsx",
+                "src/routes/settings/rename.tsx",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/pages.ts": [
+                "src/routes/settings/devices.tsx",
+                "src/routes/settings/keys.tsx",
+                "src/routes/settings/spaces.tsx",
+                "src/routes/settings/you.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/settings/reconnect.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/command.tsx",
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/secure-field.ts",
+                "src/routes/settings/backups-data.ts",
+                "src/routes/settings/connections-data.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/recovery-kit.ts",
+                "src/routes/settings/section.tsx",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/recovery-kit.ts": [
+                "src/api/client.ts",
+                "src/routes/settings/data.ts",
+                "src/shell/live.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/rename.tsx": [
+                "src/components/button.tsx",
+                "src/components/field.tsx"
+              ],
+              "src/routes/settings/setup.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/parts.tsx",
+                "src/routes/setup/data.ts"
+              ],
+              "src/routes/settings/spaces.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/labels.tsx",
+                "src/routes/settings/parts.tsx",
+                "src/routes/settings/rename.tsx",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/theme-files.tsx": [
+                "src/api/client.ts",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/api.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/settings/theme-page.ts": [
+                "src/routes/settings/theme.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/settings/theme.tsx": [
+                "src/api/client.ts",
+                "src/components/command.tsx",
+                "src/components/segmented.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/theme.ts",
+                "src/routes/settings/section.tsx",
+                "src/routes/settings/theme-files.tsx",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/updates-page.ts": [
+                "src/routes/settings/updates.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/settings/updates.tsx": [
+                "src/api/client.ts",
+                "src/components/command.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/release-notes.tsx",
+                "src/routes/settings/section.tsx",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/you.tsx": [
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/lib/format.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/home-address-field.tsx",
+                "src/routes/settings/parts.tsx",
+                "src/routes/settings/setup.tsx",
+                "src/routes/settings/zone-select.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/settings/zone-select.tsx": [
+                "src/lib/format.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/setup/about-you-step.tsx": [
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/format.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/home-address-field.tsx",
+                "src/routes/settings/zone-select.tsx",
+                "src/routes/setup/frame.tsx",
+                "src/routes/setup/step.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/setup/backups-step.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/backups-data.ts",
+                "src/routes/setup/frame.tsx",
+                "src/routes/setup/step.ts",
+                "src/screens.ts"
+              ],
+              "src/routes/setup/data.ts": [
+                "src/api/client.ts",
+                "src/routes/setup/step.ts",
+                "src/routes/setup/steps.ts",
+                "src/shell/live.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/setup/frame.tsx": [
+                "src/components/actions.ts",
+                "src/components/button.tsx",
+                "src/components/progress.tsx",
+                "src/routes/setup/step.ts"
+              ],
+              "src/routes/setup/help-step.tsx": [
+                "src/api/client.ts",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/data.ts",
+                "src/routes/setup/frame.tsx",
+                "src/routes/setup/step.ts",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/setup/kit-step.tsx": [
+                "src/components/command.tsx",
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/recovery-kit.ts",
+                "src/routes/setup/frame.tsx",
+                "src/routes/setup/step.ts"
+              ],
+              "src/routes/setup/news.ts": [
+                "src/lib/api.ts",
+                "src/routes/setup/data.ts"
+              ],
+              "src/routes/setup/sign-in-step.tsx": [
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/passkeys.ts",
+                "src/lib/session.ts",
+                "src/routes/setup/frame.tsx",
+                "src/routes/setup/step.ts",
+                "src/routes/sign-in-words.ts"
+              ],
+              "src/routes/setup/steps.ts": [
+                "src/routes/settings/backups-data.ts",
+                "src/routes/settings/recovery-kit.ts",
+                "src/routes/setup/about-you-step.tsx",
+                "src/routes/setup/backups-step.tsx",
+                "src/routes/setup/help-step.tsx",
+                "src/routes/setup/kit-step.tsx",
+                "src/routes/setup/sign-in-step.tsx",
+                "src/routes/setup/step.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/setup/wizard.tsx": [
+                "src/api/client.ts",
+                "src/components/surfaces.tsx",
+                "src/lib/return-to.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/setup/data.ts",
+                "src/routes/setup/frame.tsx",
+                "src/routes/setup/step.ts",
+                "src/screens.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/sign-in-words.ts": [
+                "src/lib/passkeys.ts"
+              ],
+              "src/routes/sign-in.tsx": [
+                "src/components/button.tsx",
+                "src/components/command.tsx",
+                "src/components/field.tsx",
+                "src/components/nav.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/passkeys.ts",
+                "src/lib/return-to.ts",
+                "src/lib/session.ts",
+                "src/routes/sign-in-words.ts"
+              ],
+              "src/screens.ts": [
+                "src/routes/activity/screen.tsx",
+                "src/routes/automations/screen.tsx",
+                "src/routes/inbox/data.ts",
+                "src/routes/inbox/screen.tsx",
+                "src/routes/projects/screen.tsx",
+                "src/routes/settings/backups-page.ts",
+                "src/routes/settings/connections-page.ts",
+                "src/routes/settings/pages.ts",
+                "src/routes/settings/theme-page.ts",
+                "src/routes/settings/updates-page.ts",
+                "src/shell/navigation.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/shell/answers-context.ts": [
+                "src/api/client.ts",
+                "src/lib/offline.ts",
+                "src/shell/answers-send.ts"
+              ],
+              "src/shell/answers-send.ts": [
+                "src/api/client.ts",
+                "src/lib/api.ts",
+                "src/lib/offline.ts",
+                "src/lib/updating.ts"
+              ],
+              "src/shell/answers.tsx": [
+                "src/lib/offline.ts",
+                "src/lib/updating.ts",
+                "src/shell/answers-context.ts",
+                "src/shell/answers-send.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/shell/device.ts": [
+                "src/api/client.ts",
+                "src/lib/api.ts",
+                "src/lib/format.ts"
+              ],
+              "src/shell/format.tsx": [
+                "src/lib/format.ts"
+              ],
+              "src/shell/frame-route.ts": [
+                "src/lib/session.ts",
+                "src/routes/not-found.tsx",
+                "src/routes/root.tsx"
+              ],
+              "src/shell/frame.tsx": [
+                "src/components/icon.tsx",
+                "src/components/nav.tsx",
+                "src/lib/format.ts",
+                "src/lib/session.ts",
+                "src/lib/theme.ts",
+                "src/lib/updating.ts",
+                "src/routes/setup/news.ts",
+                "src/screens.ts",
+                "src/shell/answers.tsx",
+                "src/shell/device.ts",
+                "src/shell/format.tsx",
+                "src/shell/keys.ts",
+                "src/shell/live.ts",
+                "src/shell/menu.tsx",
+                "src/shell/navigation.ts",
+                "src/shell/queries.ts",
+                "src/shell/shortcuts.tsx",
+                "src/shell/signed-out.ts",
+                "src/shell/theme-preview.tsx",
+                "src/shell/undo.tsx",
+                "src/shell/use-theme.ts"
+              ],
+              "src/shell/live.ts": [
+                "src/lib/updating.ts"
+              ],
+              "src/shell/menu.tsx": [
+                "src/components/icon.tsx",
+                "src/lib/theme.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/shell/navigation.ts": [
+                "src/shell/registry.ts"
+              ],
+              "src/shell/queries.ts": [
+                "src/api/client.ts",
+                "src/shell/live.ts"
+              ],
+              "src/shell/registry.ts": [
+                "src/components/actions.ts"
+              ],
+              "src/shell/settings-routes.tsx": [
+                "src/screens.ts",
+                "src/shell/frame-route.ts",
+                "src/shell/settings.tsx"
+              ],
+              "src/shell/settings.tsx": [
+                "src/components/icon.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/shell/shortcut-registry.ts": [
+                "src/shell/keys.ts"
+              ],
+              "src/shell/shortcuts.tsx": [
+                "src/shell/shortcut-registry.ts"
+              ],
+              "src/shell/signed-out.ts": [
+                "src/lib/session.ts"
+              ],
+              "src/shell/space-switcher.tsx": [
+                "src/components/segmented.tsx",
+                "src/shell/queries.ts",
+                "src/shell/space.ts"
+              ],
+              "src/shell/space.ts": [
+                "src/shell/queries.ts"
+              ],
+              "src/shell/theme-preview.tsx": [
+                "src/api/client.ts",
+                "src/lib/theme.ts",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/shell/undo-context.ts": [
+                "src/lib/api.ts"
+              ],
+              "src/shell/undo.tsx": [
+                "src/api/client.ts",
+                "src/components/undo-line.tsx",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/shell/use-theme.ts": [
+                "src/api/client.ts",
+                "src/lib/theme.ts",
+                "src/shell/queries.ts"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "git": {
+    "commits": 25,
+    "added": 28653,
+    "removed": 1889,
+    "net": 26764,
+    "files_changed": 380,
+    "largest_commit": 3288
+  }
+}

@@ -1,0 +1,286 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "commit": {
+    "sha": "ff0011949d725341ca0778ba9a39417aa4a25021",
+    "date": "2026-12-15T17:20:41+01:00"
+  },
+  "tare": "0.1.0",
+  "tools": {
+    "@typescript-eslint/parser": "missing",
+    "complexipy": "9.0.0",
+    "dependency-cruiser": "18.9.1",
+    "deptry": "0.25.1",
+    "eslint": "missing",
+    "eslint-plugin-sonarjs": "missing",
+    "git": "2.56.1",
+    "grimp": "3.20",
+    "jscpd": "5.4.3",
+    "knip": "missing",
+    "lizard": "1.26.1",
+    "mccabe": "0.7.0",
+    "node": "22.24.0",
+    "scc": "4.1.0",
+    "type-coverage": "missing",
+    "typescript": "6.0.3",
+    "vulture": "2.16"
+  },
+  "layout": {
+    "languages": {},
+    "modules": {
+      ".": {
+        "paths": [
+          "."
+        ],
+        "manifests": [],
+        "languages": [],
+        "files": 1
+      }
+    },
+    "tests": {
+      "files": 0,
+      "folders": [],
+      "patterns": {}
+    },
+    "generated": {
+      "files": 0,
+      "reasons": {},
+      "paths": []
+    },
+    "docs": {
+      "files": 0,
+      "paths": []
+    },
+    "excluded": {
+      "files": 0,
+      "paths": []
+    },
+    "config": {
+      "exclude": [],
+      "generated": [],
+      "tests": [],
+      "modules": {
+        "jess": [
+          "/jess/"
+        ],
+        "jess_backups": [
+          "/jess_backups/"
+        ],
+        "jess_brain": [
+          "/jess_brain/"
+        ],
+        "jess_secrets": [
+          "/jess_secrets/"
+        ],
+        "shared": [
+          "/shared/"
+        ],
+        "tests": [
+          "/tests/"
+        ],
+        "scripts": [
+          "/scripts/"
+        ]
+      }
+    }
+  },
+  "lines": {
+    "total": {
+      "files": 1,
+      "lines": 201,
+      "code": 169,
+      "comment": 0,
+      "blank": 32,
+      "bytes": 11357
+    },
+    "by_category": {
+      "app": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357
+      },
+      "test": {
+        "files": 0,
+        "lines": 0,
+        "code": 0,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 0
+      },
+      "docs": {
+        "files": 0,
+        "lines": 0,
+        "code": 0,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 0
+      },
+      "generated": {
+        "files": 0,
+        "lines": 0,
+        "code": 0,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 0
+      }
+    },
+    "by_language": {
+      "License": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 201,
+            "code": 169,
+            "comment": 0,
+            "blank": 32,
+            "bytes": 11357
+          }
+        }
+      }
+    },
+    "by_module": {
+      ".": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357
+      }
+    },
+    "file_size": {
+      "avg": 169.0,
+      "p95": 169,
+      "max": 169,
+      "distribution": {
+        "1-50": 0,
+        "51-100": 0,
+        "101-200": 1,
+        "201-300": 0,
+        "301-500": 0,
+        ">500": 0
+      }
+    }
+  },
+  "functions": {
+    "functions": 0,
+    "length": {
+      "avg": 0,
+      "p95": 0,
+      "max": 0,
+      "distribution": {
+        "1-10": 0,
+        "11-25": 0,
+        "26-50": 0,
+        "51-100": 0,
+        ">100": 0
+      }
+    },
+    "cyclomatic": {
+      "avg": 0,
+      "p95": 0,
+      "max": 0,
+      "distribution": {
+        "1-5": 0,
+        "6-10": 0,
+        "11-20": 0,
+        "21-50": 0,
+        ">50": 0
+      }
+    },
+    "by_category": {
+      "app": {
+        "functions": 0,
+        "length": {
+          "avg": 0,
+          "p95": 0,
+          "max": 0,
+          "distribution": {
+            "1-10": 0,
+            "11-25": 0,
+            "26-50": 0,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 0,
+          "p95": 0,
+          "max": 0,
+          "distribution": {
+            "1-5": 0,
+            "6-10": 0,
+            "11-20": 0,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "test": {
+        "functions": 0,
+        "length": {
+          "avg": 0,
+          "p95": 0,
+          "max": 0,
+          "distribution": {
+            "1-10": 0,
+            "11-25": 0,
+            "26-50": 0,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 0,
+          "p95": 0,
+          "max": 0,
+          "distribution": {
+            "1-5": 0,
+            "6-10": 0,
+            "11-20": 0,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    },
+    "by_language": {}
+  },
+  "duplication": {
+    "percentage": 0,
+    "duplicated_lines": 0,
+    "lines": 0,
+    "blocks": 0,
+    "largest_blocks": [],
+    "by_format": {}
+  },
+  "markdown": {
+    "files": 0,
+    "lines": 0,
+    "bytes": 0,
+    "agent_instructions": {
+      "files": {},
+      "bytes": 0,
+      "tokens": 0,
+      "token_estimate": "bytes / 4"
+    }
+  },
+  "plugins": {},
+  "git": {
+    "commits": 1,
+    "added": 201,
+    "removed": 0,
+    "net": 201,
+    "files_changed": 1,
+    "largest_commit": 201
+  }
+}

@@ -1,0 +1,1372 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "commit": {
+    "sha": "fb305a54e44029d8f5bc2f75a510a4f57948f62e",
+    "date": "2026-12-19T23:37:08Z"
+  },
+  "tare": "0.1.0",
+  "tools": {
+    "@typescript-eslint/parser": "missing",
+    "complexipy": "9.0.0",
+    "dependency-cruiser": "18.9.1",
+    "deptry": "0.25.1",
+    "eslint": "missing",
+    "eslint-plugin-sonarjs": "missing",
+    "git": "2.56.1",
+    "grimp": "3.20",
+    "jscpd": "5.4.3",
+    "knip": "missing",
+    "lizard": "1.26.1",
+    "mccabe": "0.7.0",
+    "node": "22.24.0",
+    "scc": "4.1.0",
+    "type-coverage": "missing",
+    "typescript": "6.0.3",
+    "vulture": "2.16"
+  },
+  "layout": {
+    "languages": {
+      "Python": {
+        "files": 95,
+        "manifests": [
+          "host/pyproject.toml",
+          "pyproject.toml",
+          "scripts/setup.py"
+        ]
+      },
+      "Markdown": {
+        "files": 64,
+        "manifests": []
+      },
+      "JavaScript": {
+        "files": 43,
+        "manifests": [
+          "web/package.json"
+        ]
+      },
+      "TypeScript": {
+        "files": 11,
+        "manifests": [
+          "web/tsconfig.json"
+        ]
+      },
+      "CSS": {
+        "files": 9,
+        "manifests": []
+      },
+      "HTML": {
+        "files": 8,
+        "manifests": []
+      },
+      "SQL": {
+        "files": 5,
+        "manifests": []
+      }
+    },
+    "modules": {
+      "jess": {
+        "paths": [
+          "/jess/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python",
+          "SQL"
+        ],
+        "files": 30
+      },
+      "shared": {
+        "paths": [
+          "/shared/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 9
+      },
+      "tests": {
+        "paths": [
+          "/tests/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 18
+      },
+      "scripts": {
+        "paths": [
+          "/scripts/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 8
+      },
+      "host": {
+        "paths": [
+          "host"
+        ],
+        "manifests": [
+          "host/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 37
+      },
+      ".": {
+        "paths": [
+          "."
+        ],
+        "manifests": [
+          "pyproject.toml"
+        ],
+        "languages": [
+          "HTML",
+          "Markdown",
+          "Python",
+          "SQL"
+        ],
+        "files": 96
+      },
+      "web": {
+        "paths": [
+          "web"
+        ],
+        "manifests": [
+          "web/package.json"
+        ],
+        "languages": [
+          "CSS",
+          "HTML",
+          "JavaScript",
+          "TypeScript"
+        ],
+        "files": 91
+      }
+    },
+    "tests": {
+      "files": 32,
+      "folders": [
+        "host/tests",
+        "scripts/tests",
+        "tests",
+        "web/src/test",
+        "web/tests"
+      ],
+      "patterns": {
+        "*.test.*": 2,
+        "conftest.py": 1
+      }
+    },
+    "generated": {
+      "files": 13,
+      "reasons": {
+        "header": 5,
+        "lockfile": 2,
+        "migration": 6
+      },
+      "paths": [
+        "jess/migrations/",
+        "uv.lock",
+        "web/design/index.html",
+        "web/design/mockups.html",
+        "web/design/src/mockups/page.html",
+        "web/design/src/page.html",
+        "web/design/tokens.css",
+        "web/pnpm-lock.yaml"
+      ]
+    },
+    "docs": {
+      "files": 64,
+      "paths": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "docs/README.md",
+        "docs/as-built/",
+        "docs/brand/README.md",
+        "docs/brand/image-prompts.md",
+        "docs/brand/modules/",
+        "docs/brand/voice-patterns.md",
+        "docs/brand/voice.md",
+        "docs/design/",
+        "docs/guides/",
+        "docs/plan/",
+        "docs/research/00-summary.md",
+        "docs/research/code-critique.md",
+        "docs/research/dots.md",
+        "docs/research/duet.md",
+        "docs/research/google-setup.md",
+        "docs/research/grokbot.md",
+        "docs/research/hermes.md",
+        "docs/research/muse-town.md",
+        "docs/research/nod.md",
+        "docs/research/openclaw.md",
+        "docs/research/others.md",
+        "docs/research/saner.md",
+        "docs/research/themes.md",
+        "docs/research/user-research/user-a-agent-second-brain.md",
+        "docs/research/user-research/user-c-hermes-setup-analysis.md",
+        "docs/spec/"
+      ]
+    },
+    "excluded": {
+      "files": 0,
+      "paths": []
+    },
+    "config": {
+      "exclude": [],
+      "generated": [],
+      "tests": [],
+      "modules": {
+        "jess": [
+          "/jess/"
+        ],
+        "jess_backups": [
+          "/jess_backups/"
+        ],
+        "jess_brain": [
+          "/jess_brain/"
+        ],
+        "jess_secrets": [
+          "/jess_secrets/"
+        ],
+        "shared": [
+          "/shared/"
+        ],
+        "tests": [
+          "/tests/"
+        ],
+        "scripts": [
+          "/scripts/"
+        ]
+      }
+    }
+  },
+  "lines": {
+    "total": {
+      "files": 269,
+      "lines": 26895,
+      "code": 21995,
+      "comment": 1086,
+      "blank": 3814,
+      "bytes": 3523550
+    },
+    "by_category": {
+      "app": {
+        "files": 161,
+        "lines": 11114,
+        "code": 8905,
+        "comment": 902,
+        "blank": 1307,
+        "bytes": 740751
+      },
+      "test": {
+        "files": 32,
+        "lines": 2832,
+        "code": 2174,
+        "comment": 98,
+        "blank": 560,
+        "bytes": 114407
+      },
+      "docs": {
+        "files": 64,
+        "lines": 7562,
+        "code": 5994,
+        "comment": 0,
+        "blank": 1568,
+        "bytes": 762289
+      },
+      "generated": {
+        "files": 12,
+        "lines": 5387,
+        "code": 4922,
+        "comment": 86,
+        "blank": 379,
+        "bytes": 1906103
+      }
+    },
+    "by_language": {
+      "Markdown": {
+        "files": 64,
+        "lines": 7562,
+        "code": 5994,
+        "comment": 0,
+        "blank": 1568,
+        "bytes": 762289,
+        "categories": {
+          "docs": {
+            "files": 64,
+            "lines": 7562,
+            "code": 5994,
+            "comment": 0,
+            "blank": 1568,
+            "bytes": 762289
+          }
+        }
+      },
+      "Python": {
+        "files": 95,
+        "lines": 7706,
+        "code": 5560,
+        "comment": 669,
+        "blank": 1477,
+        "bytes": 311195,
+        "categories": {
+          "app": {
+            "files": 64,
+            "lines": 4798,
+            "code": 3362,
+            "comment": 540,
+            "blank": 896,
+            "bytes": 192925
+          },
+          "test": {
+            "files": 26,
+            "lines": 2610,
+            "code": 1992,
+            "comment": 88,
+            "blank": 530,
+            "bytes": 106344
+          },
+          "generated": {
+            "files": 5,
+            "lines": 298,
+            "code": 206,
+            "comment": 41,
+            "blank": 51,
+            "bytes": 11926
+          }
+        }
+      },
+      "HTML": {
+        "files": 8,
+        "lines": 5018,
+        "code": 4721,
+        "comment": 11,
+        "blank": 286,
+        "bytes": 2009021,
+        "categories": {
+          "app": {
+            "files": 4,
+            "lines": 676,
+            "code": 651,
+            "comment": 1,
+            "blank": 24,
+            "bytes": 140864
+          },
+          "generated": {
+            "files": 4,
+            "lines": 4342,
+            "code": 4070,
+            "comment": 10,
+            "blank": 262,
+            "bytes": 1868157
+          }
+        }
+      },
+      "JavaScript": {
+        "files": 43,
+        "lines": 2570,
+        "code": 2277,
+        "comment": 127,
+        "blank": 166,
+        "bytes": 252508,
+        "categories": {
+          "app": {
+            "files": 43,
+            "lines": 2570,
+            "code": 2277,
+            "comment": 127,
+            "blank": 166,
+            "bytes": 252508
+          }
+        }
+      },
+      "CSS": {
+        "files": 9,
+        "lines": 978,
+        "code": 870,
+        "comment": 52,
+        "blank": 56,
+        "bytes": 66398,
+        "categories": {
+          "app": {
+            "files": 8,
+            "lines": 901,
+            "code": 796,
+            "comment": 51,
+            "blank": 54,
+            "bytes": 64389
+          },
+          "generated": {
+            "files": 1,
+            "lines": 77,
+            "code": 74,
+            "comment": 1,
+            "blank": 2,
+            "bytes": 2009
+          }
+        }
+      },
+      "YAML": {
+        "files": 13,
+        "lines": 945,
+        "code": 787,
+        "comment": 120,
+        "blank": 38,
+        "bytes": 39845,
+        "categories": {
+          "app": {
+            "files": 12,
+            "lines": 937,
+            "code": 781,
+            "comment": 119,
+            "blank": 37,
+            "bytes": 39593
+          },
+          "test": {
+            "files": 1,
+            "lines": 8,
+            "code": 6,
+            "comment": 1,
+            "blank": 1,
+            "bytes": 252
+          }
+        }
+      },
+      "SQL": {
+        "files": 5,
+        "lines": 677,
+        "code": 574,
+        "comment": 45,
+        "blank": 58,
+        "bytes": 25442,
+        "categories": {
+          "app": {
+            "files": 4,
+            "lines": 33,
+            "code": 20,
+            "comment": 11,
+            "blank": 2,
+            "bytes": 2012
+          },
+          "generated": {
+            "files": 1,
+            "lines": 644,
+            "code": 554,
+            "comment": 34,
+            "blank": 56,
+            "bytes": 23430
+          }
+        }
+      },
+      "TypeScript": {
+        "files": 11,
+        "lines": 452,
+        "code": 376,
+        "comment": 23,
+        "blank": 53,
+        "bytes": 16142,
+        "categories": {
+          "test": {
+            "files": 5,
+            "lines": 214,
+            "code": 176,
+            "comment": 9,
+            "blank": 29,
+            "bytes": 7811
+          },
+          "app": {
+            "files": 6,
+            "lines": 238,
+            "code": 200,
+            "comment": 14,
+            "blank": 24,
+            "bytes": 8331
+          }
+        }
+      },
+      "JSON": {
+        "files": 11,
+        "lines": 311,
+        "code": 308,
+        "comment": 0,
+        "blank": 3,
+        "bytes": 10659,
+        "categories": {
+          "app": {
+            "files": 11,
+            "lines": 311,
+            "code": 308,
+            "comment": 0,
+            "blank": 3,
+            "bytes": 10659
+          }
+        }
+      },
+      "License": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 201,
+            "code": 169,
+            "comment": 0,
+            "blank": 32,
+            "bytes": 11357
+          }
+        }
+      },
+      "Plain Text": {
+        "files": 2,
+        "lines": 186,
+        "code": 150,
+        "comment": 0,
+        "blank": 36,
+        "bytes": 8807,
+        "categories": {
+          "app": {
+            "files": 2,
+            "lines": 186,
+            "code": 150,
+            "comment": 0,
+            "blank": 36,
+            "bytes": 8807
+          }
+        }
+      },
+      "TOML": {
+        "files": 3,
+        "lines": 142,
+        "code": 110,
+        "comment": 12,
+        "blank": 20,
+        "bytes": 4873,
+        "categories": {
+          "app": {
+            "files": 3,
+            "lines": 142,
+            "code": 110,
+            "comment": 12,
+            "blank": 20,
+            "bytes": 4873
+          }
+        }
+      },
+      "Dockerfile": {
+        "files": 2,
+        "lines": 91,
+        "code": 54,
+        "comment": 24,
+        "blank": 13,
+        "bytes": 3898,
+        "categories": {
+          "app": {
+            "files": 2,
+            "lines": 91,
+            "code": 54,
+            "comment": 24,
+            "blank": 13,
+            "bytes": 3898
+          }
+        }
+      },
+      "Docker ignore": {
+        "files": 1,
+        "lines": 30,
+        "code": 27,
+        "comment": 3,
+        "blank": 0,
+        "bytes": 535,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 30,
+            "code": 27,
+            "comment": 3,
+            "blank": 0,
+            "bytes": 535
+          }
+        }
+      },
+      "Mako": {
+        "files": 1,
+        "lines": 26,
+        "code": 18,
+        "comment": 0,
+        "blank": 8,
+        "bytes": 581,
+        "categories": {
+          "generated": {
+            "files": 1,
+            "lines": 26,
+            "code": 18,
+            "comment": 0,
+            "blank": 8,
+            "bytes": 581
+          }
+        }
+      }
+    },
+    "by_module": {
+      ".": {
+        "files": 89,
+        "lines": 9590,
+        "code": 7778,
+        "comment": 137,
+        "blank": 1675,
+        "bytes": 957297
+      },
+      "host": {
+        "files": 37,
+        "lines": 3534,
+        "code": 2686,
+        "comment": 226,
+        "blank": 622,
+        "bytes": 141573
+      },
+      "jess": {
+        "files": 30,
+        "lines": 2026,
+        "code": 1418,
+        "comment": 274,
+        "blank": 334,
+        "bytes": 79317
+      },
+      "scripts": {
+        "files": 8,
+        "lines": 810,
+        "code": 578,
+        "comment": 78,
+        "blank": 154,
+        "bytes": 33155
+      },
+      "shared": {
+        "files": 9,
+        "lines": 565,
+        "code": 378,
+        "comment": 88,
+        "blank": 99,
+        "bytes": 22614
+      },
+      "tests": {
+        "files": 18,
+        "lines": 1583,
+        "code": 1161,
+        "comment": 68,
+        "blank": 354,
+        "bytes": 63817
+      },
+      "web": {
+        "files": 78,
+        "lines": 8787,
+        "code": 7996,
+        "comment": 215,
+        "blank": 576,
+        "bytes": 2225777
+      }
+    },
+    "file_size": {
+      "avg": 57.4,
+      "p95": 171,
+      "max": 462,
+      "distribution": {
+        "1-50": 111,
+        "51-100": 49,
+        "101-200": 30,
+        "201-300": 1,
+        "301-500": 2,
+        ">500": 0
+      }
+    }
+  },
+  "functions": {
+    "functions": 1283,
+    "length": {
+      "avg": 6.72,
+      "p95": 22,
+      "max": 129,
+      "distribution": {
+        "1-10": 1064,
+        "11-25": 169,
+        "26-50": 33,
+        "51-100": 13,
+        ">100": 4
+      }
+    },
+    "cyclomatic": {
+      "avg": 2.15,
+      "p95": 6,
+      "max": 19,
+      "distribution": {
+        "1-5": 1195,
+        "6-10": 77,
+        "11-20": 11,
+        "21-50": 0,
+        ">50": 0
+      }
+    },
+    "by_category": {
+      "app": {
+        "functions": 1009,
+        "length": {
+          "avg": 6.73,
+          "p95": 23,
+          "max": 129,
+          "distribution": {
+            "1-10": 833,
+            "11-25": 135,
+            "26-50": 24,
+            "51-100": 13,
+            ">100": 4
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.28,
+          "p95": 6,
+          "max": 16,
+          "distribution": {
+            "1-5": 930,
+            "6-10": 71,
+            "11-20": 8,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "test": {
+        "functions": 274,
+        "length": {
+          "avg": 6.71,
+          "p95": 21,
+          "max": 39,
+          "distribution": {
+            "1-10": 231,
+            "11-25": 34,
+            "26-50": 9,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.71,
+          "p95": 4,
+          "max": 19,
+          "distribution": {
+            "1-5": 265,
+            "6-10": 6,
+            "11-20": 3,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    },
+    "by_language": {
+      "JavaScript": {
+        "functions": 680,
+        "length": {
+          "avg": 5.68,
+          "p95": 21,
+          "max": 129,
+          "distribution": {
+            "1-10": 604,
+            "11-25": 47,
+            "26-50": 12,
+            "51-100": 13,
+            ">100": 4
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.95,
+          "p95": 5,
+          "max": 15,
+          "distribution": {
+            "1-5": 647,
+            "6-10": 27,
+            "11-20": 6,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "Python": {
+        "functions": 552,
+        "length": {
+          "avg": 7.94,
+          "p95": 23,
+          "max": 50,
+          "distribution": {
+            "1-10": 422,
+            "11-25": 111,
+            "26-50": 19,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.48,
+          "p95": 6,
+          "max": 19,
+          "distribution": {
+            "1-5": 497,
+            "6-10": 50,
+            "11-20": 5,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "TypeScript": {
+        "functions": 51,
+        "length": {
+          "avg": 7.57,
+          "p95": 25,
+          "max": 31,
+          "distribution": {
+            "1-10": 38,
+            "11-25": 11,
+            "26-50": 2,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.41,
+          "p95": 4,
+          "max": 5,
+          "distribution": {
+            "1-5": 51,
+            "6-10": 0,
+            "11-20": 0,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    }
+  },
+  "duplication": {
+    "percentage": 0.78,
+    "duplicated_lines": 91,
+    "lines": 11716,
+    "blocks": 1,
+    "largest_blocks": [
+      {
+        "format": "txt",
+        "lines": 91,
+        "first": "web/design/assets/besley.LICENSE.txt:3-93",
+        "second": "web/design/assets/source-sans-3.LICENSE.txt:3-93"
+      }
+    ],
+    "by_format": {
+      "css": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 901,
+        "blocks": 0
+      },
+      "docker": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 91,
+        "blocks": 0
+      },
+      "javascript": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 2570,
+        "blocks": 0
+      },
+      "json": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 269,
+        "blocks": 0
+      },
+      "markup": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 676,
+        "blocks": 0
+      },
+      "python": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 7497,
+        "blocks": 0
+      },
+      "sql": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 29,
+        "blocks": 0
+      },
+      "toml": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 142,
+        "blocks": 0
+      },
+      "tsx": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 103,
+        "blocks": 0
+      },
+      "txt": {
+        "percentage": 48.92,
+        "duplicated_lines": 91,
+        "lines": 186,
+        "blocks": 1
+      },
+      "typescript": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 339,
+        "blocks": 0
+      },
+      "yaml": {
+        "percentage": 1.58,
+        "duplicated_lines": 14,
+        "lines": 887,
+        "blocks": 1
+      }
+    }
+  },
+  "markdown": {
+    "files": 64,
+    "lines": 7562,
+    "bytes": 762289,
+    "agent_instructions": {
+      "files": {
+        "AGENTS.md": {
+          "bytes": 15784,
+          "lines": 220,
+          "tokens": 3946
+        },
+        "CLAUDE.md": {
+          "bytes": 11,
+          "lines": 1,
+          "tokens": 2
+        }
+      },
+      "bytes": 15795,
+      "tokens": 3948,
+      "token_estimate": "bytes / 4"
+    }
+  },
+  "plugins": {
+    "python": {
+      "files": 91,
+      "cognitive_complexity": {
+        "avg": 1.34,
+        "p95": 6,
+        "max": 15,
+        "distribution": {
+          "1-5": 503,
+          "6-10": 24,
+          "11-20": 5,
+          "21-50": 0,
+          ">50": 0
+        },
+        "functions": 532,
+        "limit": 15,
+        "over_limit": 0
+      },
+      "dead_code": {
+        "items": 29,
+        "lines": 175,
+        "by_type": {
+          "attribute": 2,
+          "class": 2,
+          "function": 11,
+          "method": 3,
+          "variable": 11
+        },
+        "min_confidence": 60
+      },
+      "suppressions": {
+        "noqa": 78,
+        "type_ignore": 1
+      },
+      "complexity_cap": {
+        "cap": 10,
+        "source": "pyproject.toml (ruff's default)",
+        "functions": 513,
+        "at_cap": 1,
+        "over_cap": 0
+      },
+      "type_looseness": {
+        "functions": 535,
+        "annotated": 535,
+        "annotated_share": 1.0,
+        "any": 21,
+        "casts": 3
+      },
+      "dependencies": {
+        "tool": "deptry",
+        "projects": {
+          ".": {
+            "missing": [
+              "PIL",
+              "app_icons",
+              "design_system",
+              "dotenv",
+              "numpy",
+              "pydantic",
+              "release",
+              "starlette"
+            ],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [
+              "pytest"
+            ],
+            "standard_library": []
+          },
+          "host": {
+            "missing": [],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          }
+        }
+      },
+      "import_graph": {
+        "tool": "grimp",
+        "packages": {
+          "jess": {
+            "package": "jess",
+            "path": "jess",
+            "modules": 22,
+            "edges": 31,
+            "fan_in": {
+              "max": 8,
+              "module": "jess.db.database"
+            },
+            "fan_out": {
+              "max": 6,
+              "module": "jess.api.main"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "jess.__main__": [
+                "jess.healthcheck",
+                "jess.migrate",
+                "jess.settings",
+                "jess.worker.main"
+              ],
+              "jess.api.admin": [
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.settings"
+              ],
+              "jess.api.dependencies": [
+                "jess.db.database"
+              ],
+              "jess.api.health": [
+                "jess.db.database",
+                "jess.settings",
+                "jess.worker.tick"
+              ],
+              "jess.api.main": [
+                "jess.api.admin",
+                "jess.api.health",
+                "jess.api.web_app",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.settings"
+              ],
+              "jess.db.database": [
+                "jess.db.pause"
+              ],
+              "jess.healthcheck": [
+                "jess.settings"
+              ],
+              "jess.jobs": [
+                "jess.jobs.queue"
+              ],
+              "jess.jobs.queue": [
+                "jess.db.database",
+                "jess.db.pause"
+              ],
+              "jess.migrations.env": [
+                "jess.db.database",
+                "jess.db.models",
+                "jess.migrate",
+                "jess.settings"
+              ],
+              "jess.worker.main": [
+                "jess.db.database",
+                "jess.jobs.queue",
+                "jess.settings",
+                "jess.worker.tick"
+              ],
+              "jess.worker.tick": [
+                "jess.db.database"
+              ]
+            }
+          },
+          "jess_host": {
+            "package": "jess_host",
+            "path": "host/jess_host",
+            "modules": 31,
+            "edges": 77,
+            "fan_in": {
+              "max": 11,
+              "module": "jess_host.install.machine"
+            },
+            "fan_out": {
+              "max": 11,
+              "module": "jess_host.install.jess"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "jess_host.cli": [
+                "jess_host.doctor.run",
+                "jess_host.doctor.system",
+                "jess_host.image_signature",
+                "jess_host.install.prompts",
+                "jess_host.install.release",
+                "jess_host.install.run",
+                "jess_host.install.system"
+              ],
+              "jess_host.doctor.checks": [
+                "jess_host.doctor.checks.environment",
+                "jess_host.doctor.checks.folders",
+                "jess_host.doctor.checks.listeners"
+              ],
+              "jess_host.doctor.checks.environment": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.checks.folders": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.checks.listeners": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.core": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.report": [
+                "jess_host.doctor.core"
+              ],
+              "jess_host.doctor.run": [
+                "jess_host.doctor.checks",
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts",
+                "jess_host.doctor.report"
+              ],
+              "jess_host.doctor.system": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.install.access": [
+                "jess_host.install.actions",
+                "jess_host.install.layout",
+                "jess_host.install.run",
+                "jess_host.install.server",
+                "jess_host.install.ssh"
+              ],
+              "jess_host.install.actions": [
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.fixes": [
+                "jess_host.install.actions",
+                "jess_host.install.platforms"
+              ],
+              "jess_host.install.host_tools": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.jess": [
+                "jess_host.install.actions",
+                "jess_host.install.host_tools",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.install.release",
+                "jess_host.install.review",
+                "jess_host.install.run",
+                "jess_host.install.server",
+                "jess_host.install.ssh",
+                "jess_host.install.stack",
+                "jess_host.install.tailnet"
+              ],
+              "jess_host.install.layout": [
+                "jess_host.doctor.facts",
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.machine": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.install.platforms": [
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.release": [
+                "jess_host.image_signature",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.review": [
+                "jess_host.install.actions",
+                "jess_host.install.fixes",
+                "jess_host.install.server",
+                "jess_host.install.ssh"
+              ],
+              "jess_host.install.run": [
+                "jess_host.install.access",
+                "jess_host.install.actions",
+                "jess_host.install.jess",
+                "jess_host.install.machine",
+                "jess_host.install.platforms",
+                "jess_host.install.prompts",
+                "jess_host.install.release",
+                "jess_host.install.review",
+                "jess_host.install.server",
+                "jess_host.install.tailnet"
+              ],
+              "jess_host.install.server": [
+                "jess_host.doctor.facts",
+                "jess_host.install.machine",
+                "jess_host.install.platforms"
+              ],
+              "jess_host.install.ssh": [
+                "jess_host.install.actions",
+                "jess_host.install.server"
+              ],
+              "jess_host.install.stack": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.system": [
+                "jess_host.doctor.facts",
+                "jess_host.doctor.system",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.tailnet": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ]
+            }
+          },
+          "shared": {
+            "package": "shared",
+            "path": "shared",
+            "modules": 9,
+            "edges": 5,
+            "fan_in": {
+              "max": 1,
+              "module": "shared.core.app_environment"
+            },
+            "fan_out": {
+              "max": 3,
+              "module": "shared.core.logging"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "shared.core.catch_exception_middleware": [
+                "shared.core.logging"
+              ],
+              "shared.core.config": [
+                "shared.core.app_environment"
+              ],
+              "shared.core.logging": [
+                "shared.core.config",
+                "shared.core.log_masking",
+                "shared.core.request_context"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "typescript": {
+      "projects": {
+        "web": {
+          "files": 54,
+          "manifest": "web/package.json",
+          "packages": {
+            "status": "failed",
+            "command": "pnpm install --frozen-lockfile --ignore-scripts",
+            "error": "pnpm is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "suppressions": {
+            "eslint_disable": 1,
+            "ts_ignore": 0,
+            "ts_expect_error": 0,
+            "ts_nocheck": 0
+          },
+          "cognitive_complexity": {
+            "error": "eslint is not installed globally: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "complexity_cap": {
+            "error": "eslint is not installed globally: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "dead_code": {
+            "error": "knip is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "type_looseness": {
+            "type_coverage": {
+              "error": "type-coverage is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+            },
+            "as_casts": null,
+            "non_null_assertions": null
+          },
+          "import_graph": {
+            "tool": "dependency-cruiser",
+            "modules": 49,
+            "edges": 4,
+            "fan_in": {
+              "max": 1,
+              "module": "src/lib/readiness.ts"
+            },
+            "fan_out": {
+              "max": 2,
+              "module": "src/router.ts"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "src/main.tsx": [
+                "src/router.ts"
+              ],
+              "src/router.ts": [
+                "src/routes/home.tsx",
+                "src/routes/not-found.tsx"
+              ],
+              "src/routes/home.tsx": [
+                "src/lib/readiness.ts"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "git": {
+    "commits": 8,
+    "added": 18896,
+    "removed": 252,
+    "net": 18644,
+    "files_changed": 188,
+    "largest_commit": 7426
+  }
+}

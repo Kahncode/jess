@@ -1,0 +1,2591 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "commit": {
+    "sha": "f6bb1bccf6f2b754f2a98b3a113d3114a9f88965",
+    "date": "2026-12-20T21:47:52+01:00"
+  },
+  "tare": "0.1.0",
+  "tools": {
+    "@typescript-eslint/parser": "missing",
+    "complexipy": "9.0.0",
+    "dependency-cruiser": "18.9.1",
+    "deptry": "0.25.1",
+    "eslint": "missing",
+    "eslint-plugin-sonarjs": "missing",
+    "git": "2.56.1",
+    "grimp": "3.20",
+    "jscpd": "5.4.3",
+    "knip": "missing",
+    "lizard": "1.26.1",
+    "mccabe": "0.7.0",
+    "node": "22.24.0",
+    "scc": "4.1.0",
+    "type-coverage": "missing",
+    "typescript": "6.0.3",
+    "vulture": "2.16"
+  },
+  "layout": {
+    "languages": {
+      "Python": {
+        "files": 209,
+        "manifests": [
+          "host/pyproject.toml",
+          "pyproject.toml",
+          "scripts/setup.py"
+        ]
+      },
+      "TypeScript": {
+        "files": 168,
+        "manifests": [
+          "web/tsconfig.json"
+        ]
+      },
+      "Markdown": {
+        "files": 65,
+        "manifests": []
+      },
+      "JavaScript": {
+        "files": 44,
+        "manifests": [
+          "web/package.json"
+        ]
+      },
+      "CSS": {
+        "files": 13,
+        "manifests": []
+      },
+      "SQL": {
+        "files": 8,
+        "manifests": []
+      },
+      "HTML": {
+        "files": 5,
+        "manifests": []
+      }
+    },
+    "modules": {
+      "jess": {
+        "paths": [
+          "/jess/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python",
+          "SQL"
+        ],
+        "files": 99
+      },
+      "shared": {
+        "paths": [
+          "/shared/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 9
+      },
+      "tests": {
+        "paths": [
+          "/tests/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 38
+      },
+      "scripts": {
+        "paths": [
+          "/scripts/"
+        ],
+        "manifests": [],
+        "languages": [
+          "Python"
+        ],
+        "files": 11
+      },
+      "host": {
+        "paths": [
+          "host"
+        ],
+        "manifests": [
+          "host/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 62
+      },
+      ".": {
+        "paths": [
+          "."
+        ],
+        "manifests": [
+          "pyproject.toml"
+        ],
+        "languages": [
+          "HTML",
+          "Markdown",
+          "Python",
+          "SQL"
+        ],
+        "files": 97
+      },
+      "web": {
+        "paths": [
+          "web"
+        ],
+        "manifests": [
+          "web/package.json"
+        ],
+        "languages": [
+          "CSS",
+          "HTML",
+          "JavaScript",
+          "TypeScript"
+        ],
+        "files": 251
+      }
+    },
+    "tests": {
+      "files": 89,
+      "folders": [
+        "host/tests",
+        "scripts/tests",
+        "tests",
+        "web/src/test",
+        "web/tests"
+      ],
+      "patterns": {
+        "*.test.*": 25,
+        "conftest.py": 1
+      }
+    },
+    "generated": {
+      "files": 23,
+      "reasons": {
+        "header": 4,
+        "lockfile": 2,
+        "migration": 17
+      },
+      "paths": [
+        "jess/migrations/",
+        "uv.lock",
+        "web/design/mockups.html",
+        "web/design/src/mockups/page.html",
+        "web/design/tokens.css",
+        "web/pnpm-lock.yaml",
+        "web/src/api/schema.ts"
+      ]
+    },
+    "docs": {
+      "files": 65,
+      "paths": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "docs/README.md",
+        "docs/as-built/",
+        "docs/brand/README.md",
+        "docs/brand/image-prompts.md",
+        "docs/brand/modules/",
+        "docs/brand/voice-patterns.md",
+        "docs/brand/voice.md",
+        "docs/design/",
+        "docs/guides/",
+        "docs/plan/",
+        "docs/research/00-summary.md",
+        "docs/research/code-critique.md",
+        "docs/research/dots.md",
+        "docs/research/duet.md",
+        "docs/research/google-setup.md",
+        "docs/research/grokbot.md",
+        "docs/research/hermes.md",
+        "docs/research/muse-town.md",
+        "docs/research/nod.md",
+        "docs/research/openclaw.md",
+        "docs/research/others.md",
+        "docs/research/saner.md",
+        "docs/research/themes.md",
+        "docs/research/user-research/user-a-agent-second-brain.md",
+        "docs/research/user-research/user-c-hermes-setup-analysis.md",
+        "docs/spec/"
+      ]
+    },
+    "excluded": {
+      "files": 0,
+      "paths": []
+    },
+    "config": {
+      "exclude": [],
+      "generated": [],
+      "tests": [],
+      "modules": {
+        "jess": [
+          "/jess/"
+        ],
+        "jess_backups": [
+          "/jess_backups/"
+        ],
+        "jess_brain": [
+          "/jess_brain/"
+        ],
+        "jess_secrets": [
+          "/jess_secrets/"
+        ],
+        "shared": [
+          "/shared/"
+        ],
+        "tests": [
+          "/tests/"
+        ],
+        "scripts": [
+          "/scripts/"
+        ]
+      }
+    }
+  },
+  "lines": {
+    "total": {
+      "files": 547,
+      "lines": 59934,
+      "code": 47863,
+      "comment": 4415,
+      "blank": 7656,
+      "bytes": 3618990
+    },
+    "by_category": {
+      "app": {
+        "files": 372,
+        "lines": 33119,
+        "code": 26260,
+        "comment": 2833,
+        "blank": 4026,
+        "bytes": 1528624
+      },
+      "test": {
+        "files": 89,
+        "lines": 8726,
+        "code": 6891,
+        "comment": 302,
+        "blank": 1533,
+        "bytes": 352784
+      },
+      "docs": {
+        "files": 65,
+        "lines": 7957,
+        "code": 6285,
+        "comment": 0,
+        "blank": 1672,
+        "bytes": 834739
+      },
+      "generated": {
+        "files": 21,
+        "lines": 10132,
+        "code": 8427,
+        "comment": 1280,
+        "blank": 425,
+        "bytes": 902843
+      }
+    },
+    "by_language": {
+      "TypeScript": {
+        "files": 168,
+        "lines": 19769,
+        "code": 16526,
+        "comment": 1970,
+        "blank": 1273,
+        "bytes": 631279,
+        "categories": {
+          "test": {
+            "files": 36,
+            "lines": 2744,
+            "code": 2361,
+            "comment": 73,
+            "blank": 310,
+            "bytes": 99123
+          },
+          "app": {
+            "files": 131,
+            "lines": 12558,
+            "code": 10790,
+            "comment": 806,
+            "blank": 962,
+            "bytes": 402264
+          },
+          "generated": {
+            "files": 1,
+            "lines": 4467,
+            "code": 3375,
+            "comment": 1091,
+            "blank": 1,
+            "bytes": 129892
+          }
+        }
+      },
+      "Python": {
+        "files": 209,
+        "lines": 21113,
+        "code": 15121,
+        "comment": 1962,
+        "blank": 4030,
+        "bytes": 856476,
+        "categories": {
+          "test": {
+            "files": 51,
+            "lines": 5941,
+            "code": 4497,
+            "comment": 227,
+            "blank": 1217,
+            "bytes": 252894
+          },
+          "app": {
+            "files": 146,
+            "lines": 14020,
+            "code": 9738,
+            "comment": 1615,
+            "blank": 2667,
+            "bytes": 556099
+          },
+          "generated": {
+            "files": 12,
+            "lines": 1152,
+            "code": 886,
+            "comment": 120,
+            "blank": 146,
+            "bytes": 47483
+          }
+        }
+      },
+      "Markdown": {
+        "files": 65,
+        "lines": 7957,
+        "code": 6285,
+        "comment": 0,
+        "blank": 1672,
+        "bytes": 834739,
+        "categories": {
+          "docs": {
+            "files": 65,
+            "lines": 7957,
+            "code": 6285,
+            "comment": 0,
+            "blank": 1672,
+            "bytes": 834739
+          }
+        }
+      },
+      "HTML": {
+        "files": 5,
+        "lines": 4149,
+        "code": 3921,
+        "comment": 6,
+        "blank": 222,
+        "bytes": 822331,
+        "categories": {
+          "app": {
+            "files": 3,
+            "lines": 626,
+            "code": 601,
+            "comment": 1,
+            "blank": 24,
+            "bytes": 135193
+          },
+          "generated": {
+            "files": 2,
+            "lines": 3523,
+            "code": 3320,
+            "comment": 5,
+            "blank": 198,
+            "bytes": 687138
+          }
+        }
+      },
+      "JavaScript": {
+        "files": 44,
+        "lines": 2544,
+        "code": 2251,
+        "comment": 134,
+        "blank": 159,
+        "bytes": 248459,
+        "categories": {
+          "app": {
+            "files": 44,
+            "lines": 2544,
+            "code": 2251,
+            "comment": 134,
+            "blank": 159,
+            "bytes": 248459
+          }
+        }
+      },
+      "CSS": {
+        "files": 13,
+        "lines": 1318,
+        "code": 1152,
+        "comment": 93,
+        "blank": 73,
+        "bytes": 90641,
+        "categories": {
+          "test": {
+            "files": 1,
+            "lines": 30,
+            "code": 25,
+            "comment": 1,
+            "blank": 4,
+            "bytes": 478
+          },
+          "app": {
+            "files": 11,
+            "lines": 1185,
+            "code": 1027,
+            "comment": 91,
+            "blank": 67,
+            "bytes": 87391
+          },
+          "generated": {
+            "files": 1,
+            "lines": 103,
+            "code": 100,
+            "comment": 1,
+            "blank": 2,
+            "bytes": 2772
+          }
+        }
+      },
+      "YAML": {
+        "files": 13,
+        "lines": 1124,
+        "code": 944,
+        "comment": 137,
+        "blank": 43,
+        "bytes": 50638,
+        "categories": {
+          "app": {
+            "files": 12,
+            "lines": 1113,
+            "code": 936,
+            "comment": 136,
+            "blank": 41,
+            "bytes": 50349
+          },
+          "test": {
+            "files": 1,
+            "lines": 11,
+            "code": 8,
+            "comment": 1,
+            "blank": 2,
+            "bytes": 289
+          }
+        }
+      },
+      "SQL": {
+        "files": 8,
+        "lines": 894,
+        "code": 748,
+        "comment": 74,
+        "blank": 72,
+        "bytes": 36989,
+        "categories": {
+          "app": {
+            "files": 4,
+            "lines": 33,
+            "code": 20,
+            "comment": 11,
+            "blank": 2,
+            "bytes": 2012
+          },
+          "generated": {
+            "files": 4,
+            "lines": 861,
+            "code": 728,
+            "comment": 63,
+            "blank": 70,
+            "bytes": 34977
+          }
+        }
+      },
+      "JSON": {
+        "files": 11,
+        "lines": 339,
+        "code": 336,
+        "comment": 0,
+        "blank": 3,
+        "bytes": 11673,
+        "categories": {
+          "app": {
+            "files": 11,
+            "lines": 339,
+            "code": 336,
+            "comment": 0,
+            "blank": 3,
+            "bytes": 11673
+          }
+        }
+      },
+      "License": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 201,
+            "code": 169,
+            "comment": 0,
+            "blank": 32,
+            "bytes": 11357
+          }
+        }
+      },
+      "Plain Text": {
+        "files": 2,
+        "lines": 186,
+        "code": 150,
+        "comment": 0,
+        "blank": 36,
+        "bytes": 8807,
+        "categories": {
+          "app": {
+            "files": 2,
+            "lines": 186,
+            "code": 150,
+            "comment": 0,
+            "blank": 36,
+            "bytes": 8807
+          }
+        }
+      },
+      "TOML": {
+        "files": 3,
+        "lines": 143,
+        "code": 111,
+        "comment": 12,
+        "blank": 20,
+        "bytes": 4896,
+        "categories": {
+          "app": {
+            "files": 3,
+            "lines": 143,
+            "code": 111,
+            "comment": 12,
+            "blank": 20,
+            "bytes": 4896
+          }
+        }
+      },
+      "Dockerfile": {
+        "files": 2,
+        "lines": 91,
+        "code": 54,
+        "comment": 24,
+        "blank": 13,
+        "bytes": 3898,
+        "categories": {
+          "app": {
+            "files": 2,
+            "lines": 91,
+            "code": 54,
+            "comment": 24,
+            "blank": 13,
+            "bytes": 3898
+          }
+        }
+      },
+      "SVG": {
+        "files": 1,
+        "lines": 50,
+        "code": 50,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 5691,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 50,
+            "code": 50,
+            "comment": 0,
+            "blank": 0,
+            "bytes": 5691
+          }
+        }
+      },
+      "Docker ignore": {
+        "files": 1,
+        "lines": 30,
+        "code": 27,
+        "comment": 3,
+        "blank": 0,
+        "bytes": 535,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 30,
+            "code": 27,
+            "comment": 3,
+            "blank": 0,
+            "bytes": 535
+          }
+        }
+      },
+      "Mako": {
+        "files": 1,
+        "lines": 26,
+        "code": 18,
+        "comment": 0,
+        "blank": 8,
+        "bytes": 581,
+        "categories": {
+          "generated": {
+            "files": 1,
+            "lines": 26,
+            "code": 18,
+            "comment": 0,
+            "blank": 8,
+            "bytes": 581
+          }
+        }
+      }
+    },
+    "by_module": {
+      ".": {
+        "files": 90,
+        "lines": 10148,
+        "code": 8219,
+        "comment": 149,
+        "blank": 1780,
+        "bytes": 1039918
+      },
+      "host": {
+        "files": 62,
+        "lines": 6242,
+        "code": 4683,
+        "comment": 447,
+        "blank": 1112,
+        "bytes": 248706
+      },
+      "jess": {
+        "files": 99,
+        "lines": 10025,
+        "code": 7008,
+        "comment": 1191,
+        "blank": 1826,
+        "bytes": 395562
+      },
+      "scripts": {
+        "files": 11,
+        "lines": 1308,
+        "code": 905,
+        "comment": 161,
+        "blank": 242,
+        "bytes": 55904
+      },
+      "shared": {
+        "files": 9,
+        "lines": 567,
+        "code": 379,
+        "comment": 89,
+        "blank": 99,
+        "bytes": 22688
+      },
+      "tests": {
+        "files": 38,
+        "lines": 4017,
+        "code": 2989,
+        "comment": 173,
+        "blank": 855,
+        "bytes": 175109
+      },
+      "web": {
+        "files": 238,
+        "lines": 27627,
+        "code": 23680,
+        "comment": 2205,
+        "blank": 1742,
+        "bytes": 1681103
+      }
+    },
+    "file_size": {
+      "avg": 71.91,
+      "p95": 183,
+      "max": 469,
+      "distribution": {
+        "1-50": 219,
+        "51-100": 121,
+        "101-200": 107,
+        "201-300": 12,
+        "301-500": 2,
+        ">500": 0
+      }
+    }
+  },
+  "functions": {
+    "functions": 3662,
+    "length": {
+      "avg": 8.0,
+      "p95": 28,
+      "max": 156,
+      "distribution": {
+        "1-10": 2815,
+        "11-25": 624,
+        "26-50": 193,
+        "51-100": 23,
+        ">100": 7
+      }
+    },
+    "cyclomatic": {
+      "avg": 1.96,
+      "p95": 6,
+      "max": 19,
+      "distribution": {
+        "1-5": 3466,
+        "6-10": 169,
+        "11-20": 27,
+        "21-50": 0,
+        ">50": 0
+      }
+    },
+    "by_category": {
+      "app": {
+        "functions": 2786,
+        "length": {
+          "avg": 8.03,
+          "p95": 29,
+          "max": 156,
+          "distribution": {
+            "1-10": 2146,
+            "11-25": 449,
+            "26-50": 167,
+            "51-100": 19,
+            ">100": 5
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.09,
+          "p95": 6,
+          "max": 16,
+          "distribution": {
+            "1-5": 2610,
+            "6-10": 153,
+            "11-20": 23,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "test": {
+        "functions": 876,
+        "length": {
+          "avg": 7.9,
+          "p95": 24,
+          "max": 138,
+          "distribution": {
+            "1-10": 669,
+            "11-25": 175,
+            "26-50": 26,
+            "51-100": 4,
+            ">100": 2
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.55,
+          "p95": 4,
+          "max": 19,
+          "distribution": {
+            "1-5": 856,
+            "6-10": 16,
+            "11-20": 4,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    },
+    "by_language": {
+      "JavaScript": {
+        "functions": 644,
+        "length": {
+          "avg": 6.03,
+          "p95": 23,
+          "max": 129,
+          "distribution": {
+            "1-10": 569,
+            "11-25": 44,
+            "26-50": 13,
+            "51-100": 14,
+            ">100": 4
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.0,
+          "p95": 5,
+          "max": 15,
+          "distribution": {
+            "1-5": 612,
+            "6-10": 26,
+            "11-20": 6,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "Python": {
+        "functions": 1345,
+        "length": {
+          "avg": 7.79,
+          "p95": 22,
+          "max": 51,
+          "distribution": {
+            "1-10": 1013,
+            "11-25": 298,
+            "26-50": 33,
+            "51-100": 1,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.26,
+          "p95": 6,
+          "max": 19,
+          "distribution": {
+            "1-5": 1239,
+            "6-10": 95,
+            "11-20": 11,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "TypeScript": {
+        "functions": 1673,
+        "length": {
+          "avg": 8.92,
+          "p95": 33,
+          "max": 156,
+          "distribution": {
+            "1-10": 1233,
+            "11-25": 282,
+            "26-50": 147,
+            "51-100": 8,
+            ">100": 3
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.7,
+          "p95": 5,
+          "max": 15,
+          "distribution": {
+            "1-5": 1615,
+            "6-10": 48,
+            "11-20": 10,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    }
+  },
+  "duplication": {
+    "percentage": 0.39,
+    "duplicated_lines": 152,
+    "lines": 39269,
+    "blocks": 9,
+    "largest_blocks": [
+      {
+        "format": "txt",
+        "lines": 91,
+        "first": "web/design/assets/besley.LICENSE.txt:3-93",
+        "second": "web/design/assets/source-sans-3.LICENSE.txt:3-93"
+      },
+      {
+        "format": "tsx",
+        "lines": 10,
+        "first": "web/src/routes/projects/adding.tsx:210-219",
+        "second": "web/src/routes/projects/page/tasks.tsx:54-63"
+      },
+      {
+        "format": "tsx",
+        "lines": 9,
+        "first": "web/src/routes/activity/activity.test.tsx:64-72",
+        "second": "web/src/routes/projects/projects.test.tsx:25-33"
+      },
+      {
+        "format": "typescript",
+        "lines": 9,
+        "first": "web/src/routes/activity/use-activity.ts:26-34",
+        "second": "web/src/routes/projects/use-projects.ts:35-43"
+      },
+      {
+        "format": "tsx",
+        "lines": 8,
+        "first": "web/src/gallery/moments.tsx:82-89",
+        "second": "web/src/gallery/today.tsx:72-79"
+      },
+      {
+        "format": "python",
+        "lines": 7,
+        "first": "jess/commands/items/lifecycle.py:107-113",
+        "second": "jess/commands/items/lifecycle.py:169-175"
+      },
+      {
+        "format": "python",
+        "lines": 6,
+        "first": "jess/db/item_models.py:163-168",
+        "second": "jess/db/models.py:120-125"
+      },
+      {
+        "format": "python",
+        "lines": 6,
+        "first": "tests/test_items.py:107-112",
+        "second": "tests/test_items.py:127-135"
+      },
+      {
+        "format": "css",
+        "lines": 6,
+        "first": "web/design/src/mockups/plan.css:60-65",
+        "second": "web/src/styles/plan.css:22-27"
+      }
+    ],
+    "by_format": {
+      "css": {
+        "percentage": 0.49,
+        "duplicated_lines": 6,
+        "lines": 1215,
+        "blocks": 1
+      },
+      "docker": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 91,
+        "blocks": 0
+      },
+      "javascript": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 2544,
+        "blocks": 0
+      },
+      "json": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 297,
+        "blocks": 0
+      },
+      "markup": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 676,
+        "blocks": 0
+      },
+      "python": {
+        "percentage": 0.1,
+        "duplicated_lines": 19,
+        "lines": 19926,
+        "blocks": 3
+      },
+      "sql": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 29,
+        "blocks": 0
+      },
+      "toml": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 143,
+        "blocks": 0
+      },
+      "tsx": {
+        "percentage": 0.27,
+        "duplicated_lines": 27,
+        "lines": 9860,
+        "blocks": 3
+      },
+      "txt": {
+        "percentage": 48.92,
+        "duplicated_lines": 91,
+        "lines": 186,
+        "blocks": 1
+      },
+      "typescript": {
+        "percentage": 0.17,
+        "duplicated_lines": 9,
+        "lines": 5418,
+        "blocks": 1
+      },
+      "yaml": {
+        "percentage": 3.98,
+        "duplicated_lines": 43,
+        "lines": 1080,
+        "blocks": 4
+      }
+    }
+  },
+  "markdown": {
+    "files": 65,
+    "lines": 7957,
+    "bytes": 834739,
+    "agent_instructions": {
+      "files": {
+        "AGENTS.md": {
+          "bytes": 17152,
+          "lines": 227,
+          "tokens": 4288
+        },
+        "CLAUDE.md": {
+          "bytes": 11,
+          "lines": 1,
+          "tokens": 2
+        }
+      },
+      "bytes": 17163,
+      "tokens": 4290,
+      "token_estimate": "bytes / 4"
+    }
+  },
+  "plugins": {
+    "python": {
+      "files": 197,
+      "cognitive_complexity": {
+        "avg": 1.11,
+        "p95": 5,
+        "max": 23,
+        "distribution": {
+          "1-5": 1270,
+          "6-10": 50,
+          "11-20": 9,
+          "21-50": 1,
+          ">50": 0
+        },
+        "functions": 1330,
+        "limit": 15,
+        "over_limit": 1
+      },
+      "dead_code": {
+        "items": 189,
+        "lines": 733,
+        "by_type": {
+          "attribute": 3,
+          "function": 51,
+          "method": 41,
+          "variable": 94
+        },
+        "min_confidence": 60
+      },
+      "suppressions": {
+        "noqa": 136,
+        "type_ignore": 13
+      },
+      "complexity_cap": {
+        "cap": 10,
+        "source": "pyproject.toml (ruff's default)",
+        "functions": 1302,
+        "at_cap": 1,
+        "over_cap": 0
+      },
+      "type_looseness": {
+        "functions": 1341,
+        "annotated": 1341,
+        "annotated_share": 1.0,
+        "any": 115,
+        "casts": 3
+      },
+      "dependencies": {
+        "tool": "deptry",
+        "projects": {
+          ".": {
+            "missing": [
+              "PIL",
+              "app_icons",
+              "design_system",
+              "dotenv",
+              "numpy",
+              "pydantic",
+              "release",
+              "starlette"
+            ],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [
+              "pytest"
+            ],
+            "standard_library": []
+          },
+          "host": {
+            "missing": [],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          }
+        }
+      },
+      "import_graph": {
+        "tool": "grimp",
+        "packages": {
+          "jess": {
+            "package": "jess",
+            "path": "jess",
+            "modules": 81,
+            "edges": 273,
+            "fan_in": {
+              "max": 28,
+              "module": "jess.db.models"
+            },
+            "fan_out": {
+              "max": 18,
+              "module": "jess.api.main"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "jess.__main__": [
+                "jess.access.command",
+                "jess.api.listing",
+                "jess.healthcheck",
+                "jess.migrate",
+                "jess.settings",
+                "jess.worker.main"
+              ],
+              "jess.access.command": [
+                "jess.access.setup_codes",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.settings"
+              ],
+              "jess.access.devices": [
+                "jess.commands",
+                "jess.db.access_tables"
+              ],
+              "jess.access.passkeys": [
+                "jess.db.access_tables",
+                "jess.db.user",
+                "jess.settings"
+              ],
+              "jess.api.access": [
+                "jess.access.devices",
+                "jess.access.passkeys",
+                "jess.access.setup_codes",
+                "jess.api.dependencies",
+                "jess.api.guard",
+                "jess.api.sessions",
+                "jess.api.written",
+                "jess.commands",
+                "jess.db.user"
+              ],
+              "jess.api.activity": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.activity",
+                "jess.commands.undo",
+                "jess.db.models"
+              ],
+              "jess.api.admin": [
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.settings"
+              ],
+              "jess.api.decisions": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.decisions.answering",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views"
+              ],
+              "jess.api.dependencies": [
+                "jess.api.guard",
+                "jess.db.database"
+              ],
+              "jess.api.errors": [
+                "jess.commands"
+              ],
+              "jess.api.events": [
+                "jess.api.guard",
+                "jess.api.sessions",
+                "jess.db.database",
+                "jess.db.events"
+              ],
+              "jess.api.guard": [
+                "jess.api.idempotency",
+                "jess.api.sessions",
+                "jess.api.web_app",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.api.health": [
+                "jess.db.database",
+                "jess.settings",
+                "jess.worker.tick"
+              ],
+              "jess.api.idempotency": [
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.api.items": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.items.body",
+                "jess.commands.items.change",
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.items.lifecycle",
+                "jess.commands.items.lists",
+                "jess.commands.items.log",
+                "jess.commands.items.read",
+                "jess.commands.items.structure",
+                "jess.commands.items.waiting"
+              ],
+              "jess.api.labels": [
+                "jess.api.dependencies",
+                "jess.api.items",
+                "jess.api.written",
+                "jess.commands.items.labels",
+                "jess.commands.items.links"
+              ],
+              "jess.api.listing": [
+                "jess.api.guard",
+                "jess.api.main",
+                "jess.api.web_app"
+              ],
+              "jess.api.main": [
+                "jess.api.access",
+                "jess.api.activity",
+                "jess.api.admin",
+                "jess.api.decisions",
+                "jess.api.errors",
+                "jess.api.events",
+                "jess.api.guard",
+                "jess.api.health",
+                "jess.api.items",
+                "jess.api.labels",
+                "jess.api.spaces",
+                "jess.api.theme",
+                "jess.api.user_settings",
+                "jess.api.web_app",
+                "jess.commands",
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.settings"
+              ],
+              "jess.api.sessions": [
+                "jess.db.access_tables",
+                "jess.db.user"
+              ],
+              "jess.api.spaces": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.items.structure",
+                "jess.commands.spaces"
+              ],
+              "jess.api.theme": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.layer",
+                "jess.commands.settings",
+                "jess.theme"
+              ],
+              "jess.api.user_settings": [
+                "jess.api.dependencies",
+                "jess.api.written",
+                "jess.commands",
+                "jess.commands.settings"
+              ],
+              "jess.api.written": [
+                "jess.commands"
+              ],
+              "jess.commands": [
+                "jess.commands.decisions",
+                "jess.commands.items",
+                "jess.commands.layer",
+                "jess.commands.settings",
+                "jess.commands.spaces",
+                "jess.commands.undo"
+              ],
+              "jess.commands.activity": [
+                "jess.commands.changes",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.changes": [
+                "jess.db.models"
+              ],
+              "jess.commands.decisions": [
+                "jess.commands.decisions.answering",
+                "jess.commands.decisions.expiry",
+                "jess.commands.decisions.raising"
+              ],
+              "jess.commands.decisions.answering": [
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.examples",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.decisions.effects": [
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.decisions.examples": [
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.raising",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.items.change",
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.items.lifecycle",
+                "jess.commands.layer"
+              ],
+              "jess.commands.decisions.expiry": [
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.examples",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.jobs"
+              ],
+              "jess.commands.decisions.kinds": [
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer"
+              ],
+              "jess.commands.decisions.raising": [
+                "jess.commands.decisions.effects",
+                "jess.commands.decisions.examples",
+                "jess.commands.decisions.expiry",
+                "jess.commands.decisions.kinds",
+                "jess.commands.decisions.templates",
+                "jess.commands.decisions.views",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user",
+                "jess.jobs"
+              ],
+              "jess.commands.decisions.views": [
+                "jess.commands.decisions.templates",
+                "jess.commands.layer",
+                "jess.commands.settings",
+                "jess.db.models"
+              ],
+              "jess.commands.items": [
+                "jess.commands.items.body",
+                "jess.commands.items.change",
+                "jess.commands.items.create",
+                "jess.commands.items.labels",
+                "jess.commands.items.lifecycle",
+                "jess.commands.items.links",
+                "jess.commands.items.structure",
+                "jess.commands.items.waiting"
+              ],
+              "jess.commands.items.body": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.items.change": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.items.common": [
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.items.create": [
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.commands.spaces",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.items.labels": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.items.lifecycle": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.items.waiting",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.items.links": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.items.lists": [
+                "jess.commands.items.common",
+                "jess.commands.items.labels",
+                "jess.db.models"
+              ],
+              "jess.commands.items.log": [
+                "jess.commands.items.common",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.commands.items.read": [
+                "jess.commands.items.common",
+                "jess.commands.items.labels",
+                "jess.commands.items.links",
+                "jess.commands.items.lists",
+                "jess.commands.items.log",
+                "jess.db.models"
+              ],
+              "jess.commands.items.structure": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.items.lifecycle",
+                "jess.commands.layer",
+                "jess.commands.spaces",
+                "jess.db.models"
+              ],
+              "jess.commands.items.waiting": [
+                "jess.commands.items.common",
+                "jess.commands.items.create",
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.layer": [
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.settings": [
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.spaces": [
+                "jess.commands.layer",
+                "jess.db.models",
+                "jess.db.user"
+              ],
+              "jess.commands.undo": [
+                "jess.commands.changes",
+                "jess.commands.layer",
+                "jess.db.models"
+              ],
+              "jess.db.access_tables": [
+                "jess.db.base"
+              ],
+              "jess.db.database": [
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.db.decision_models": [
+                "jess.db.base"
+              ],
+              "jess.db.event_models": [
+                "jess.db.base"
+              ],
+              "jess.db.events": [
+                "jess.db.models"
+              ],
+              "jess.db.item_models": [
+                "jess.db.base"
+              ],
+              "jess.db.models": [
+                "jess.db.access_tables",
+                "jess.db.base",
+                "jess.db.decision_models",
+                "jess.db.event_models",
+                "jess.db.item_models",
+                "jess.db.planning_models"
+              ],
+              "jess.db.planning_models": [
+                "jess.db.base"
+              ],
+              "jess.db.user": [
+                "jess.db.models"
+              ],
+              "jess.healthcheck": [
+                "jess.settings"
+              ],
+              "jess.jobs": [
+                "jess.jobs.queue"
+              ],
+              "jess.jobs.queue": [
+                "jess.db.database",
+                "jess.db.pause",
+                "jess.db.user"
+              ],
+              "jess.migrations.env": [
+                "jess.db.database",
+                "jess.db.models",
+                "jess.migrate",
+                "jess.settings"
+              ],
+              "jess.theme": [
+                "jess.commands.layer"
+              ],
+              "jess.worker.main": [
+                "jess.db.database",
+                "jess.jobs.queue",
+                "jess.settings",
+                "jess.worker.tick"
+              ],
+              "jess.worker.tick": [
+                "jess.db.database"
+              ]
+            }
+          },
+          "jess_host": {
+            "package": "jess_host",
+            "path": "host/jess_host",
+            "modules": 52,
+            "edges": 146,
+            "fan_in": {
+              "max": 15,
+              "module": "jess_host.install.machine"
+            },
+            "fan_out": {
+              "max": 14,
+              "module": "jess_host.update.system"
+            },
+            "cycle_breakers": [
+              [
+                "jess_host.install.jess",
+                "jess_host.update.timer"
+              ]
+            ],
+            "cycles": [
+              [
+                "jess_host.install",
+                "jess_host.update"
+              ]
+            ],
+            "imports": {
+              "jess_host.cli": [
+                "jess_host.doctor.run",
+                "jess_host.doctor.system",
+                "jess_host.image_signature",
+                "jess_host.install.prompts",
+                "jess_host.install.release",
+                "jess_host.install.run",
+                "jess_host.install.system",
+                "jess_host.setup_code",
+                "jess_host.update.command"
+              ],
+              "jess_host.doctor.checks": [
+                "jess_host.doctor.checks.access",
+                "jess_host.doctor.checks.environment",
+                "jess_host.doctor.checks.folders",
+                "jess_host.doctor.checks.listeners"
+              ],
+              "jess_host.doctor.checks.access": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.checks.environment": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.checks.folders": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.checks.listeners": [
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.core": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.doctor.report": [
+                "jess_host.doctor.core"
+              ],
+              "jess_host.doctor.run": [
+                "jess_host.doctor.checks",
+                "jess_host.doctor.core",
+                "jess_host.doctor.facts",
+                "jess_host.doctor.report"
+              ],
+              "jess_host.doctor.system": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.install.access": [
+                "jess_host.install.actions",
+                "jess_host.install.layout",
+                "jess_host.install.run",
+                "jess_host.install.server",
+                "jess_host.install.ssh"
+              ],
+              "jess_host.install.actions": [
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.fixes": [
+                "jess_host.install.actions",
+                "jess_host.install.platforms"
+              ],
+              "jess_host.install.host_tools": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.jess": [
+                "jess_host.install.actions",
+                "jess_host.install.host_tools",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.install.release",
+                "jess_host.install.review",
+                "jess_host.install.run",
+                "jess_host.install.server",
+                "jess_host.install.ssh",
+                "jess_host.install.stack",
+                "jess_host.install.tailnet",
+                "jess_host.update.timer"
+              ],
+              "jess_host.install.layout": [
+                "jess_host.doctor.facts",
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.machine": [
+                "jess_host.doctor.facts"
+              ],
+              "jess_host.install.platforms": [
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.release": [
+                "jess_host.image_signature",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.review": [
+                "jess_host.install.actions",
+                "jess_host.install.fixes",
+                "jess_host.install.server",
+                "jess_host.install.ssh"
+              ],
+              "jess_host.install.run": [
+                "jess_host.install.access",
+                "jess_host.install.actions",
+                "jess_host.install.jess",
+                "jess_host.install.machine",
+                "jess_host.install.platforms",
+                "jess_host.install.prompts",
+                "jess_host.install.release",
+                "jess_host.install.review",
+                "jess_host.install.server",
+                "jess_host.install.tailnet"
+              ],
+              "jess_host.install.server": [
+                "jess_host.doctor.facts",
+                "jess_host.install.machine",
+                "jess_host.install.platforms"
+              ],
+              "jess_host.install.ssh": [
+                "jess_host.install.actions",
+                "jess_host.install.server"
+              ],
+              "jess_host.install.stack": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.system": [
+                "jess_host.doctor.facts",
+                "jess_host.doctor.system",
+                "jess_host.install.machine"
+              ],
+              "jess_host.install.tailnet": [
+                "jess_host.install.actions",
+                "jess_host.install.machine"
+              ],
+              "jess_host.setup_code": [
+                "jess_host.doctor.facts",
+                "jess_host.install.stack"
+              ],
+              "jess_host.update.api": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.cleanup": [
+                "jess_host.update.context",
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.command": [
+                "jess_host.install.actions",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.update.context",
+                "jess_host.update.flow",
+                "jess_host.update.state",
+                "jess_host.update.status",
+                "jess_host.update.system",
+                "jess_host.update.timer"
+              ],
+              "jess_host.update.context": [
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.database": [
+                "jess_host.install.stack",
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.flow": [
+                "jess_host.update.context",
+                "jess_host.update.health",
+                "jess_host.update.pause",
+                "jess_host.update.ports",
+                "jess_host.update.snapshot",
+                "jess_host.update.state",
+                "jess_host.update.switch",
+                "jess_host.update.versions"
+              ],
+              "jess_host.update.folders": [
+                "jess_host.install.actions",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.health": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.pause": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.registry": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.snapshot": [
+                "jess_host.update.context",
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.state": [
+                "jess_host.update.ports"
+              ],
+              "jess_host.update.status": [
+                "jess_host.update.ports",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.switch": [
+                "jess_host.update.cleanup",
+                "jess_host.update.context",
+                "jess_host.update.health",
+                "jess_host.update.ports",
+                "jess_host.update.snapshot",
+                "jess_host.update.state"
+              ],
+              "jess_host.update.system": [
+                "jess_host.image_signature",
+                "jess_host.install.actions",
+                "jess_host.install.host_tools",
+                "jess_host.install.layout",
+                "jess_host.install.machine",
+                "jess_host.install.release",
+                "jess_host.install.stack",
+                "jess_host.install.system",
+                "jess_host.update.api",
+                "jess_host.update.context",
+                "jess_host.update.database",
+                "jess_host.update.folders",
+                "jess_host.update.ports",
+                "jess_host.update.registry"
+              ],
+              "jess_host.update.timer": [
+                "jess_host.install.actions",
+                "jess_host.install.host_tools",
+                "jess_host.install.machine"
+              ]
+            }
+          },
+          "shared": {
+            "package": "shared",
+            "path": "shared",
+            "modules": 9,
+            "edges": 5,
+            "fan_in": {
+              "max": 1,
+              "module": "shared.core.app_environment"
+            },
+            "fan_out": {
+              "max": 3,
+              "module": "shared.core.logging"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "shared.core.catch_exception_middleware": [
+                "shared.core.logging"
+              ],
+              "shared.core.config": [
+                "shared.core.app_environment"
+              ],
+              "shared.core.logging": [
+                "shared.core.config",
+                "shared.core.log_masking",
+                "shared.core.request_context"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "typescript": {
+      "projects": {
+        "web": {
+          "files": 211,
+          "manifest": "web/package.json",
+          "packages": {
+            "status": "failed",
+            "command": "pnpm install --frozen-lockfile --ignore-scripts",
+            "error": "pnpm is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "suppressions": {
+            "eslint_disable": 1,
+            "ts_ignore": 0,
+            "ts_expect_error": 1,
+            "ts_nocheck": 0
+          },
+          "cognitive_complexity": {
+            "error": "eslint is not installed globally: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "complexity_cap": {
+            "error": "eslint is not installed globally: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "dead_code": {
+            "error": "knip is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "type_looseness": {
+            "type_coverage": {
+              "error": "type-coverage is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+            },
+            "as_casts": null,
+            "non_null_assertions": null
+          },
+          "import_graph": {
+            "tool": "dependency-cruiser",
+            "modules": 175,
+            "edges": 456,
+            "fan_in": {
+              "max": 31,
+              "module": "src/components/button.tsx"
+            },
+            "fan_out": {
+              "max": 19,
+              "module": "src/shell/frame.tsx"
+            },
+            "cycle_breakers": [
+              [
+                "src/components/decision.tsx",
+                "src/components/answer-buttons.tsx"
+              ]
+            ],
+            "cycles": [
+              [
+                "src/components/answer-buttons.tsx",
+                "src/components/decision.tsx"
+              ]
+            ],
+            "imports": {
+              "src/api/client.ts": [
+                "src/lib/api.ts"
+              ],
+              "src/components/answer-buttons.tsx": [
+                "src/components/button.tsx",
+                "src/components/decision.tsx"
+              ],
+              "src/components/approval.tsx": [
+                "src/components/answer-buttons.tsx",
+                "src/components/decision.tsx",
+                "src/components/icon.tsx",
+                "src/components/use-answer.ts"
+              ],
+              "src/components/button.tsx": [
+                "src/components/actions.ts",
+                "src/components/icon.tsx"
+              ],
+              "src/components/capture.tsx": [
+                "src/components/button.tsx",
+                "src/components/decision.tsx"
+              ],
+              "src/components/confirm.tsx": [
+                "src/components/button.tsx"
+              ],
+              "src/components/connections.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx"
+              ],
+              "src/components/decision.tsx": [
+                "src/components/actions.ts",
+                "src/components/answer-buttons.tsx",
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/use-answer.ts",
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/components/field.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx"
+              ],
+              "src/components/icon.tsx": [
+                "src/components/actions.ts"
+              ],
+              "src/components/item.tsx": [
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/components/markdown.tsx": [
+                "src/lib/markdown.ts"
+              ],
+              "src/components/nav.tsx": [
+                "src/components/actions.ts",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/pencil/draw.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/components/notification.tsx": [
+                "src/components/nav.tsx"
+              ],
+              "src/components/pencil-image.tsx": [
+                "src/components/pencil-images.ts"
+              ],
+              "src/components/progress.tsx": [
+                "src/components/icon.tsx",
+                "src/pencil/draw.ts",
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/components/stop.tsx": [
+                "src/components/button.tsx"
+              ],
+              "src/components/surfaces.tsx": [
+                "src/components/icon.tsx"
+              ],
+              "src/components/undo-line.tsx": [
+                "src/components/button.tsx"
+              ],
+              "src/components/use-answer.ts": [
+                "src/pencil/moments.ts",
+                "src/pencil/use-marks.ts"
+              ],
+              "src/gallery/data.ts": [
+                "src/components/approval.tsx",
+                "src/components/capture.tsx",
+                "src/components/connections.tsx",
+                "src/components/decision.tsx",
+                "src/components/item.tsx",
+                "src/components/nav.tsx",
+                "src/components/timeline.tsx",
+                "src/components/week.tsx"
+              ],
+              "src/gallery/frame.tsx": [
+                "src/components/button.tsx"
+              ],
+              "src/gallery/gallery.tsx": [
+                "src/components/segmented.tsx",
+                "src/gallery/frame.tsx",
+                "src/gallery/moments.tsx",
+                "src/gallery/parts-decide.tsx",
+                "src/gallery/parts-other.tsx",
+                "src/gallery/today.tsx",
+                "src/gallery/tokens.tsx"
+              ],
+              "src/gallery/moments.tsx": [
+                "src/components/button.tsx",
+                "src/components/decision.tsx",
+                "src/components/item.tsx",
+                "src/components/progress.tsx",
+                "src/gallery/data.ts",
+                "src/gallery/state.ts"
+              ],
+              "src/gallery/parts-decide.tsx": [
+                "src/components/actions.ts",
+                "src/components/approval.tsx",
+                "src/components/button.tsx",
+                "src/components/decision.tsx",
+                "src/components/fact.tsx",
+                "src/components/field.tsx",
+                "src/components/markdown.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/undo-line.tsx",
+                "src/gallery/data.ts",
+                "src/gallery/frame.tsx"
+              ],
+              "src/gallery/parts-other.tsx": [
+                "src/components/button.tsx",
+                "src/components/capture.tsx",
+                "src/components/chat.tsx",
+                "src/components/confirm.tsx",
+                "src/components/connections.tsx",
+                "src/components/item.tsx",
+                "src/components/nav.tsx",
+                "src/components/notification.tsx",
+                "src/components/pencil-image.tsx",
+                "src/components/segmented.tsx",
+                "src/components/stop.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/switch.tsx",
+                "src/components/timeline.tsx",
+                "src/components/week.tsx",
+                "src/gallery/data.ts",
+                "src/gallery/frame.tsx",
+                "src/gallery/state.ts"
+              ],
+              "src/gallery/state.ts": [
+                "src/components/item.tsx"
+              ],
+              "src/gallery/today.tsx": [
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/components/item.tsx",
+                "src/components/progress.tsx",
+                "src/gallery/data.ts",
+                "src/gallery/state.ts"
+              ],
+              "src/gallery/tokens.tsx": [
+                "src/gallery/contrast.ts"
+              ],
+              "src/lib/api.ts": [
+                "src/lib/updating.ts"
+              ],
+              "src/lib/offline.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/passkeys.ts": [
+                "src/lib/api.ts"
+              ],
+              "src/lib/session.ts": [
+                "src/lib/offline.ts",
+                "src/lib/theme.ts"
+              ],
+              "src/main.tsx": [
+                "src/lib/theme.ts",
+                "src/router.ts"
+              ],
+              "src/pencil/draw.ts": [
+                "src/pencil/motion.ts",
+                "src/pencil/shapes.ts"
+              ],
+              "src/pencil/moments.ts": [
+                "src/pencil/draw.ts",
+                "src/pencil/motion.ts",
+                "src/pencil/shapes.ts"
+              ],
+              "src/pencil/use-marks.ts": [
+                "src/pencil/motion.ts"
+              ],
+              "src/router.ts": [
+                "src/gallery/gallery.tsx",
+                "src/routes/sign-in.tsx",
+                "src/screens.ts",
+                "src/shell/frame-route.ts",
+                "src/shell/frame.tsx",
+                "src/shell/settings-routes.tsx"
+              ],
+              "src/routes/activity/activity.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/segmented.tsx",
+                "src/routes/activity/data.ts",
+                "src/routes/activity/entry.tsx",
+                "src/routes/activity/use-activity.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts",
+                "src/shell/space-switcher.tsx"
+              ],
+              "src/routes/activity/data.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts"
+              ],
+              "src/routes/activity/entry.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/activity/data.ts",
+                "src/shell/format.tsx",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/activity/screen.tsx": [
+                "src/routes/activity/activity.tsx",
+                "src/shell/frame-route.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/activity/use-activity.ts": [
+                "src/routes/activity/data.ts",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/space.ts"
+              ],
+              "src/routes/inbox/card.tsx": [
+                "src/components/approval.tsx",
+                "src/components/decision.tsx",
+                "src/components/markdown.tsx",
+                "src/lib/format.ts",
+                "src/routes/inbox/data.ts",
+                "src/shell/format.tsx",
+                "src/shell/shortcut-registry.ts"
+              ],
+              "src/routes/inbox/data.ts": [
+                "src/api/client.ts",
+                "src/lib/offline.ts",
+                "src/shell/answers-context.ts",
+                "src/shell/live.ts"
+              ],
+              "src/routes/inbox/inbox.tsx": [
+                "src/components/nav.tsx",
+                "src/lib/updating.ts",
+                "src/routes/inbox/card.tsx",
+                "src/routes/inbox/data.ts",
+                "src/routes/inbox/parts.tsx",
+                "src/shell/answers-context.ts",
+                "src/shell/keys.ts",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/inbox/parts.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/markdown.ts",
+                "src/routes/inbox/data.ts",
+                "src/shell/answers-send.ts",
+                "src/shell/format.tsx",
+                "src/shell/shortcut-registry.ts"
+              ],
+              "src/routes/inbox/screen.tsx": [
+                "src/routes/inbox/inbox.tsx",
+                "src/shell/frame-route.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/projects/adding.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/segmented.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/words.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/data.ts": [
+                "src/api/client.ts",
+                "src/routes/projects/search.ts",
+                "src/shell/live.ts"
+              ],
+              "src/routes/projects/filters.tsx": [
+                "src/components/icon.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/search.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/list.tsx": [
+                "src/components/icon.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/words.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/menu.tsx": [
+                "src/components/actions.ts",
+                "src/components/icon.tsx"
+              ],
+              "src/routes/projects/page/facts.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/words.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/page/finish-question.tsx": [
+                "src/components/button.tsx",
+                "src/routes/projects/use-finish.ts"
+              ],
+              "src/routes/projects/page/log.tsx": [
+                "src/api/client.ts",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/words.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/page/more.ts": [
+                "src/components/actions.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-finish.ts",
+                "src/routes/projects/writes.ts"
+              ],
+              "src/routes/projects/page/notes.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/markdown.tsx",
+                "src/routes/projects/page/drafts.ts",
+                "src/routes/projects/writes.ts"
+              ],
+              "src/routes/projects/page/page.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/page/facts.tsx",
+                "src/routes/projects/page/finish-question.tsx",
+                "src/routes/projects/page/log.tsx",
+                "src/routes/projects/page/more.ts",
+                "src/routes/projects/page/notes.tsx",
+                "src/routes/projects/page/panels.tsx",
+                "src/routes/projects/page/tasks.tsx",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-finish.ts",
+                "src/routes/projects/words.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/page/panels.tsx": [
+                "src/components/button.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/page/more.ts",
+                "src/routes/projects/search.ts",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/page/tasks.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-finish.ts",
+                "src/routes/projects/words.ts",
+                "src/routes/projects/writes.ts",
+                "src/shell/format.tsx"
+              ],
+              "src/routes/projects/page/whole.tsx": [
+                "src/routes/projects/page/page.tsx",
+                "src/routes/projects/use-finish.ts"
+              ],
+              "src/routes/projects/projects.tsx": [
+                "src/components/button.tsx",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/projects/adding.tsx",
+                "src/routes/projects/filters.tsx",
+                "src/routes/projects/list.tsx",
+                "src/routes/projects/page/page.tsx",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-projects.ts",
+                "src/routes/projects/views.tsx"
+              ],
+              "src/routes/projects/screen.tsx": [
+                "src/routes/projects/page/whole.tsx",
+                "src/routes/projects/projects.tsx",
+                "src/routes/projects/search.ts",
+                "src/shell/frame-route.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/projects/search.ts": [
+                "src/api/client.ts"
+              ],
+              "src/routes/projects/use-finish.ts": [
+                "src/routes/projects/data.ts",
+                "src/routes/projects/writes.ts"
+              ],
+              "src/routes/projects/use-projects.ts": [
+                "src/routes/projects/data.ts",
+                "src/routes/projects/list.tsx",
+                "src/routes/projects/search.ts",
+                "src/routes/projects/use-finish.ts",
+                "src/shell/format.tsx",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/space.ts"
+              ],
+              "src/routes/projects/views.tsx": [
+                "src/components/icon.tsx",
+                "src/routes/projects/menu.tsx",
+                "src/routes/projects/search.ts",
+                "src/shell/keys.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/projects/words.ts": [
+                "src/components/surfaces.tsx",
+                "src/lib/format.ts",
+                "src/routes/projects/data.ts",
+                "src/routes/projects/search.ts"
+              ],
+              "src/routes/projects/writes.ts": [
+                "src/api/client.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/root.tsx": [
+                "src/components/icon.tsx"
+              ],
+              "src/routes/settings/data.ts": [
+                "src/api/client.ts",
+                "src/shell/live.ts",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/devices.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/confirm.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/passkeys.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/device-names.ts",
+                "src/routes/settings/parts.tsx",
+                "src/shell/format.tsx",
+                "src/shell/signed-out.ts"
+              ],
+              "src/routes/settings/formats.tsx": [
+                "src/routes/settings/data.ts",
+                "src/routes/settings/parts.tsx",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/settings/keys.tsx": [
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/components/switch.tsx",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/formats.tsx",
+                "src/routes/settings/parts.tsx",
+                "src/shell/keys.ts",
+                "src/shell/queries.ts",
+                "src/shell/shortcut-registry.ts"
+              ],
+              "src/routes/settings/labels.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/parts.tsx",
+                "src/routes/settings/rename.tsx",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/pages.ts": [
+                "src/routes/settings/devices.tsx",
+                "src/routes/settings/keys.tsx",
+                "src/routes/settings/spaces.tsx",
+                "src/routes/settings/you.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/settings/rename.tsx": [
+                "src/components/button.tsx",
+                "src/components/field.tsx"
+              ],
+              "src/routes/settings/spaces.tsx": [
+                "src/api/client.ts",
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/components/surfaces.tsx",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/labels.tsx",
+                "src/routes/settings/parts.tsx",
+                "src/routes/settings/rename.tsx",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/theme-files.tsx": [
+                "src/api/client.ts",
+                "src/components/icon.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/api.ts",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/settings/theme-page.ts": [
+                "src/routes/settings/theme.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/routes/settings/theme.tsx": [
+                "src/api/client.ts",
+                "src/components/segmented.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/theme.ts",
+                "src/routes/settings/theme-files.tsx",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/routes/settings/you.tsx": [
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/lib/format.ts",
+                "src/routes/settings/data.ts",
+                "src/routes/settings/parts.tsx",
+                "src/shell/format.tsx",
+                "src/shell/queries.ts"
+              ],
+              "src/routes/sign-in.tsx": [
+                "src/components/button.tsx",
+                "src/components/field.tsx",
+                "src/components/nav.tsx",
+                "src/components/surfaces.tsx",
+                "src/lib/passkeys.ts",
+                "src/lib/return-to.ts",
+                "src/lib/session.ts"
+              ],
+              "src/screens.ts": [
+                "src/routes/activity/screen.tsx",
+                "src/routes/inbox/data.ts",
+                "src/routes/inbox/screen.tsx",
+                "src/routes/projects/screen.tsx",
+                "src/routes/settings/pages.ts",
+                "src/routes/settings/theme-page.ts",
+                "src/shell/navigation.ts",
+                "src/shell/registry.ts"
+              ],
+              "src/shell/answers-context.ts": [
+                "src/api/client.ts",
+                "src/lib/offline.ts",
+                "src/shell/answers-send.ts"
+              ],
+              "src/shell/answers-send.ts": [
+                "src/api/client.ts",
+                "src/lib/api.ts",
+                "src/lib/offline.ts",
+                "src/lib/updating.ts"
+              ],
+              "src/shell/answers.tsx": [
+                "src/lib/offline.ts",
+                "src/lib/updating.ts",
+                "src/shell/answers-context.ts",
+                "src/shell/answers-send.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/shell/device.ts": [
+                "src/api/client.ts",
+                "src/lib/api.ts",
+                "src/lib/format.ts"
+              ],
+              "src/shell/format.tsx": [
+                "src/lib/format.ts"
+              ],
+              "src/shell/frame-route.ts": [
+                "src/lib/session.ts",
+                "src/routes/not-found.tsx",
+                "src/routes/root.tsx"
+              ],
+              "src/shell/frame.tsx": [
+                "src/components/icon.tsx",
+                "src/components/nav.tsx",
+                "src/lib/format.ts",
+                "src/lib/session.ts",
+                "src/lib/updating.ts",
+                "src/screens.ts",
+                "src/shell/answers.tsx",
+                "src/shell/device.ts",
+                "src/shell/format.tsx",
+                "src/shell/keys.ts",
+                "src/shell/live.ts",
+                "src/shell/menu.tsx",
+                "src/shell/navigation.ts",
+                "src/shell/queries.ts",
+                "src/shell/shortcuts.tsx",
+                "src/shell/signed-out.ts",
+                "src/shell/theme-preview.tsx",
+                "src/shell/undo.tsx",
+                "src/shell/use-theme.ts"
+              ],
+              "src/shell/live.ts": [
+                "src/lib/updating.ts"
+              ],
+              "src/shell/menu.tsx": [
+                "src/components/icon.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/shell/navigation.ts": [
+                "src/shell/registry.ts"
+              ],
+              "src/shell/queries.ts": [
+                "src/api/client.ts",
+                "src/shell/live.ts"
+              ],
+              "src/shell/registry.ts": [
+                "src/components/actions.ts"
+              ],
+              "src/shell/settings-routes.tsx": [
+                "src/screens.ts",
+                "src/shell/frame-route.ts",
+                "src/shell/settings.tsx"
+              ],
+              "src/shell/settings.tsx": [
+                "src/components/icon.tsx",
+                "src/shell/registry.ts"
+              ],
+              "src/shell/shortcut-registry.ts": [
+                "src/shell/keys.ts"
+              ],
+              "src/shell/shortcuts.tsx": [
+                "src/shell/shortcut-registry.ts"
+              ],
+              "src/shell/signed-out.ts": [
+                "src/lib/session.ts"
+              ],
+              "src/shell/space-switcher.tsx": [
+                "src/components/segmented.tsx",
+                "src/shell/queries.ts",
+                "src/shell/space.ts"
+              ],
+              "src/shell/space.ts": [
+                "src/shell/queries.ts"
+              ],
+              "src/shell/theme-preview.tsx": [
+                "src/api/client.ts",
+                "src/lib/theme.ts",
+                "src/shell/queries.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/shell/undo-context.ts": [
+                "src/lib/api.ts"
+              ],
+              "src/shell/undo.tsx": [
+                "src/api/client.ts",
+                "src/components/undo-line.tsx",
+                "src/shell/shortcut-registry.ts",
+                "src/shell/undo-context.ts"
+              ],
+              "src/shell/use-theme.ts": [
+                "src/api/client.ts",
+                "src/lib/theme.ts",
+                "src/shell/queries.ts"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "git": {
+    "commits": 12,
+    "added": 36157,
+    "removed": 2757,
+    "net": 33400,
+    "files_changed": 383,
+    "largest_commit": 8141
+  }
+}
