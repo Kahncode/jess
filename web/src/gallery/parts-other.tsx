@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Command } from "@/components/command";
 
 import { Button, LinkButton } from "@/components/button";
-import { CapturedList, FoundCard } from "@/components/capture";
+import { CapturedList } from "@/components/capture";
+import { FoundCard } from "@/components/found";
 import { Message, ShowWork } from "@/components/chat";
 import { ConfirmDialog } from "@/components/confirm";
 import { ConnectionRow } from "@/components/connections";
@@ -93,7 +94,19 @@ export function Lists() {
       </Part>
       <Part name="What a note became: added at once, or found in outside material">
         <CapturedList title="Added" things={CAPTURED} onChange={ignore} onUndoAll={ignore} />
-        <FoundCard things={CAPTURED} onKeep={ignore} onDiscard={ignore} />
+        <FoundCard groups={[{ id: "all", things: CAPTURED }]} onKeep={ignore} onDiscard={ignore} />
+        <FoundCard
+          title='Keep these from "Next quarter"?'
+          note="Nothing is added until you say so."
+          groups={CAPTURED.map((thing, i) => ({
+            id: thing.id,
+            label: `Project ${String(i + 1)}`,
+            things: [thing],
+          }))}
+          discard="Skip all"
+          onKeep={ignore}
+          onDiscard={ignore}
+        />
       </Part>
       <Part name="Connections: a failure says what it stops">
         <div className="card">

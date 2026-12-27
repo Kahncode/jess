@@ -20,6 +20,7 @@
 @import "./capture.css" layer(components);
 @import "./added.css" layer(components);
 @import "./brain.css" layer(components);
+@import "./sources.css" layer(components);
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
 
 @font-face {

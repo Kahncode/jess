@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import type { Card } from "@/routes/inbox/data";
 import { draftOf, isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
 import { besideOf } from "@/routes/inbox/time-words";
+import { count } from "@/shell/adding/words";
 
 /** One of an approval's facts, as code wrote it. */
 export function factOf({ payload }: Card, label: string): string | undefined {
@@ -15,7 +16,11 @@ export function factOf({ payload }: Card, label: string): string | undefined {
 /** A card's title, in a list and as its question. */
 export function titleOf(card: Card): string {
   const whom = isWriteReply(card) && factOf(card, "To");
-  return whom ? `Write a reply to ${whom}?` : card.payload.title;
+  if (whom) return `Write a reply to ${whom}?`;
+  const found = card.kind === "captures.proposals" ? besideOf(card, "capture") : undefined;
+  // In a list it is what was found: the question is on the card
+  if (found?.source) return `${count(found.said.length, "thing")} from "${found.source}"`;
+  return card.payload.title;
 }
 
 /** The line under a mail card's title in a list. */
@@ -25,6 +30,8 @@ export function mailGist(card: Card): string | undefined {
     const need = day.needs_you.length;
     return `${String(need)} ${need === 1 ? "needs" : "need"} you, ${String(day.rest.length)} ${day.rest.length === 1 ? "needs" : "need"} nothing`;
   }
+  const thread = besideOf(card, "thread");
+  if (thread) return `${count(thread.emails, "email")} about several things`;
   const strangers = besideOf(card, "injections");
   if (strangers)
     return `${strangers.found.length === 1 ? "It seems" : "They seem"} to give me orders`;
@@ -39,6 +46,8 @@ export function mailGist(card: Card): string | undefined {
 
 export function mailIcon(card: Card): IconName | undefined {
   if (besideOf(card, "injections")) return "warn";
+  if (besideOf(card, "thread")) return "mail";
+  if (besideOf(card, "capture")?.source) return "file";
   if (isHandOff(card)) return "chat";
   if (besideOf(card, "mail_day") || isMailDraft(card) || isWriteReply(card) || draftOf(card))
     return "mail";

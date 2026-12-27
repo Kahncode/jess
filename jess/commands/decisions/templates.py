@@ -182,7 +182,7 @@ class ConfirmAnswer(_Data):
     template: Literal[Template.CONFIRM] = Template.CONFIRM
     confirmed: bool
     # With a yes, on a card that lists several things (`captures.proposals`): those it leaves out
-    left_out: Annotated[tuple[UUID, ...], Field(max_length=100)] = ()
+    left_out: Annotated[tuple[UUID, ...], Field(max_length=100)] | None = None
 
 
 class FillInAnswer(_Data):

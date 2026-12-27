@@ -5802,11 +5802,8 @@ export interface components {
         ConfirmAnswer: {
             /** Confirmed */
             confirmed: boolean;
-            /**
-             * Left Out
-             * @default []
-             */
-            left_out: string[];
+            /** Left Out */
+            left_out?: string[] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}

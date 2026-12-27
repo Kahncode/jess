@@ -29,6 +29,7 @@ import { PlacePanel } from "./place-panel";
 import { RemindPanel } from "./remind-panel";
 import { RepeatPanel } from "./repeat-panel";
 import { MoveOnePanel, TimesPart } from "./times";
+import { SourcesPart } from "./sources-part";
 import { type Split, useSplit } from "./split";
 import { ProgressPart, TasksPart } from "./tasks";
 import { WhenPanel } from "./when-panel";
@@ -216,6 +217,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
         <div className="p-scroller">
           <JessPart item={item} />
           <Facts item={item} />
+          <SourcesPart item={item} />
           <CostPart item={item} />
         </div>
       </div>
@@ -225,6 +227,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
       {top}
       <JessPart item={item} />
       <Facts item={item} />
+      <SourcesPart item={item} />
       <CostPart item={item} />
       {middle}
       <LogPart item={item} />

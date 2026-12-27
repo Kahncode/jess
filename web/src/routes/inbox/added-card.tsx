@@ -4,10 +4,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import { Line, Lines, Outside } from "@/components/surfaces";
+import { Line, Lines, Outside, Warning } from "@/components/surfaces";
 import {
   becameWords,
-  foundWords,
   isProposed,
   isSettled,
   nameOf,
@@ -15,8 +14,11 @@ import {
   sourceLine,
   type Thing,
 } from "@/routes/added/words";
+import { NothingToDo, Quotes, saidTitle } from "@/routes/added/said";
+import { useReviewWrites } from "@/routes/added/use-review";
 import { Part } from "@/routes/inbox/beside";
 import type { Card } from "@/routes/inbox/data";
+import { isFound } from "@/routes/inbox/found-card";
 import { besideOf } from "@/routes/inbox/time-words";
 import { type Review, reviewQuery } from "@/shell/adding/queries";
 import { useAround } from "@/shell/adding/use-around";
@@ -64,7 +66,6 @@ function Beside({ review, said }: { review: Review; said: string[] }) {
   const [about = ""] = said;
   return (
     <>
-      <List title="What I found" things={things.filter(isProposed)} words={foundWords} />
       <Part title={capture.outside ? "Where it comes from" : "What you said"}>
         <Outside source={sourceLine(format, capture)}>
           <p className="note-text">
@@ -75,9 +76,24 @@ function Beside({ review, said }: { review: Review; said: string[] }) {
       <List title="Already sorted" things={things.filter(isSettled)} words={becameWords} />
       <p className="small">
         <Link className="link" to="/added/$captureId" params={{ captureId: capture.id }}>
-          {capture.outside ? "Keep or skip each one" : "See all of it"}
+          See all of it
         </Link>
       </p>
+    </>
+  );
+}
+
+/** Beside what was found in a file or a thread: the words it comes from, and what it made nothing of. */
+function Said({ review }: { review: Review }) {
+  const writes = useReviewWrites(review.capture.id);
+  const proposed = review.things.filter(isProposed);
+  return (
+    <>
+      <Part title={saidTitle(proposed)}>
+        <Quotes things={proposed} />
+      </Part>
+      {writes.refused && <Warning>{writes.refused}</Warning>}
+      <NothingToDo things={review.things} writes={writes} />
     </>
   );
 }
@@ -92,7 +108,11 @@ export function AddedAside({ card }: { card: Card }) {
   if (!beside || !data) return null;
   return (
     <aside className="inbox-aside">
-      <Beside review={data} said={beside.said} />
+      {isFound(card) && data.things.some((thing) => isProposed(thing) && thing.passage) ? (
+        <Said review={data} />
+      ) : (
+        <Beside review={data} said={beside.said} />
+      )}
     </aside>
   );
 }

@@ -258,7 +258,7 @@ class CaptureProposals(_AboutACapture):
 
         capture_id = UUID(card.matter_key.removeprefix(_CAPTURE))
         if isinstance(answer, ConfirmAnswer) and answer.confirmed:
-            return AcceptThings(capture_id=capture_id, skipped_ids=answer.left_out)
+            return AcceptThings(capture_id=capture_id, skipped_ids=answer.left_out or ())
         return SkipThings(capture_id=capture_id)
 
 
