@@ -62,6 +62,8 @@ class Answered(BaseModel):
     summary: str
     # What leaves Jess waits this many seconds after your yes, while Undo takes it back; 0: nothing waits
     held_s: int = 0
+    # The chat the answer opened, to go on in
+    chat_id: UUID | None = None
 
 
 class Inbox(BaseModel):

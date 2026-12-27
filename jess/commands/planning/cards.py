@@ -38,6 +38,8 @@ NO_FIT, MOVES = "plan.no_fit", "plan.moves"
 CONFLICTS = "plan.conflicts"
 # An answer comes this long before the time it is about, so that there is time to get there
 _AHEAD = timedelta(minutes=30)
+# Of what has no time at all, and so none that decides
+_A_DAY = timedelta(days=1)
 # Six in the evening of its due date, when nothing sooner decides
 _EVENING = timedelta(hours=6)
 
@@ -61,7 +63,7 @@ def _decide_by(about: Offer | NoPlace, now: datetime) -> datetime:
         first = [about.due_at - _EVENING, *([about.at.starts_at - _AHEAD] if about.at else [])]
     else:
         times = [time for each in (*about.moves, *about.stuck) for time in (each.was, each.now) if time]
-        first = [each.starts_at - _AHEAD for each in times]
+        first = [now + _A_DAY] if about.slipped and not about.moves else [each.starts_at - _AHEAD for each in times]
     return max(now, min(first))
 
 

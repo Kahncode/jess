@@ -63,10 +63,12 @@ class FollowGoogle(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         from jess.commands.planning.cards import follow_blocks  # noqa: PLC0415 - travel uses this, and a plan travel
+        from jess.commands.planning.passed import keep_moved_on  # noqa: PLC0415
 
         for each in self.blocks:
             this = PlannedBlock.id == each.block_id
             if not each.deleted:
+                await keep_moved_on(session, each.block_id, each.starts_at)
                 values = each.model_dump(exclude={"block_id"}) | {"pinned": True}
                 await session.execute(update(PlannedBlock).where(this).values(**values))
                 continue

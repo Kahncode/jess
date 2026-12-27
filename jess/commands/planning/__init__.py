@@ -14,8 +14,11 @@ The plan (features §7; tech §2.3, §3.6): replanning, moving a block, and the 
 
 A run plans the week, and only you start one. Between two of them:
 
+- `passed`: what slipped, kept once, and how often a task was put off. `slipping`, `slipped_words`: its new time, or what
+  to ask. `end_of_day`: when that is looked at. `slipped_day`: what slipped on a day, and where it went.
+- `in_the_way`: the question about a task put off three times.
 - `arriving`: a new task, or an appointment on top of a block, queues the job of `keeping`, which places the one and
-  moves the other. Nothing else is ever placed or moved without your yes.
+  moves the other, and gives what slipped a new time. Nothing else is ever placed or moved without your yes.
 - `beside`: a place for one thing in a plan that stays as it is. `checking`: the daily check.
 - `offers`, `offer_words`, `cards`: what a card offers, its words, and one card for each matter.
 - `answering`, `taking`, `beside_card`: your yes, with its events, and what the Inbox shows beside the card.
@@ -25,8 +28,10 @@ from jess.commands.planning import (
     answering,
     cards,
     checking,
+    end_of_day,
     following,
     freeing,
+    in_the_way,
     keeping,
     moving,
     replanning,
@@ -39,8 +44,10 @@ __all__ = [
     "answering",
     "cards",
     "checking",
+    "end_of_day",
     "following",
     "freeing",
+    "in_the_way",
     "keeping",
     "moving",
     "replanning",

@@ -12,6 +12,8 @@ from jess.db.models import Decision
 
 # A task's one matter: it, then the task
 TASK = "plan.task:"
+# The other: what is in the way of one put off three times (D159)
+IN_THE_WAY = "plan.in_the_way:"
 
 
 async def close_open(session: AsyncSession, matters: Collection[str], *, over: bool = False) -> int:
@@ -30,3 +32,11 @@ async def close_open(session: AsyncSession, matters: Collection[str], *, over: b
 async def settle(session: AsyncSession, item_ids: Collection[UUID], *, over: bool = False) -> None:
     """In a command that settles these tasks elsewhere: their cards close with it, and its undo opens them again."""
     await close_open(session, [f"{TASK}{each}" for each in item_ids], over=over)
+
+
+async def asked_about(session: AsyncSession) -> frozenset[UUID]:
+    """The tasks whose question about what is in the way waits for you: none gets a time by itself until then."""
+    query = select(Decision.item_id).where(
+        Decision.matter_key.startswith(IN_THE_WAY, autoescape=True), Decision.state == DecisionState.OPEN
+    )
+    return frozenset(each for each in (await session.execute(query)).scalars() if each is not None)
