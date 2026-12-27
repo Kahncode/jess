@@ -235,13 +235,13 @@ async def test_the_third_time_asks_once_and_gives_no_date_until_it_is_answered(d
     assert await desk.cards() == []
 
 
-@pytest.mark.parametrize("finished", [False, True])
-async def test_ended_then_open_again_it_is_asked_again_before_any_date(desk: PlanningDesk, finished: bool) -> None:
+@pytest.mark.parametrize("ended", ["dropped", "finished"])
+async def test_ended_then_open_again_it_is_asked_again_before_any_date(desk: PlanningDesk, ended: str) -> None:
     await desk.task("Boiler", 60)
     await desk.replan()
     for _ in range(3):
         await slip(desk, "Boiler")
-    boiler = desk.ids["Boiler"]
+    boiler, finished = desk.ids["Boiler"], ended == "finished"
     await desk.run(Complete(item_id=boiler) if finished else Drop(item_id=boiler))
     assert await desk.cards() == []
     await desk.run(ChangeItem(item_id=boiler, status=Status.NOT_STARTED) if finished else BringBack(item_id=boiler))
