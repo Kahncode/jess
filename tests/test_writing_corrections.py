@@ -75,6 +75,10 @@ async def test_a_line_you_refused_isnt_offered_again_whatever_its_words(desk: So
         await change(desk, draft, part_id, {"known": None, "line": LINE})
     (card,) = await desk.cards(KIND)
     await desk.answer(card, confirmed=False)
+    # However many were noted since
+    newer = "SELECT uuidv7(), :user, :part, 'Line ' || n FROM generate_series(1, 60) n"
+    into = "INSERT INTO writing_corrections (id, user_id, part_id, line)"
+    await desk.run(f"{into} {newer}", user=desk.user, part=part_id)
 
     for draft in ("4", "5", "6"):
         # The model is told of it still, with its number

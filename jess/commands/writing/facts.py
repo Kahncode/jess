@@ -21,8 +21,10 @@ _MONEY = r"(?:[$€£¥₹]|\b(?:USD|EUR|GBP|CHF|JPY|CAD|AUD|euros?|dollars?|pou
 _NUMBER = r"\d(?:[\d.,' \u00a0\u202f]*\d)?"
 _AMOUNT = re.compile(rf"{_MONEY}\s?{_NUMBER}|{_NUMBER}\s?(?:k\b|m\b)?\s?{_MONEY}|{_NUMBER}\s?%", re.IGNORECASE)
 _DATE = re.compile(r"\b\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b")
-_LONG_NUMBER = re.compile(r"\d(?:[\s().+-]?\d){3,}")
+_LONG_NUMBER = re.compile(r"\d(?:[\s().,'\u2019+-]?\d){3,}")
 _WORD = re.compile(r"[^\W\d_]+(?:['\u2019-][^\W\d_]+)*")
+# "Marta's" and "Marta-style" hold a name as well as "Marta"
+_INSIDE_A_WORD = re.compile(r"['\u2019-]")
 _SENTENCE = re.compile(r"(?<=[.!?:;…])\s+|\n+")
 # A greeting or a sign-off is shorter: its capitals are no names, but for those of whom you write to
 _WORDS_OF_A_SENTENCE = 5
@@ -39,16 +41,24 @@ def words(text: str) -> list[str]:
     return _WORD.findall(text)
 
 
+def _pieces(word: str) -> list[str]:
+    return _INSIDE_A_WORD.split(word)
+
+
+def _holds_a_name(word: str, names: Collection[str]) -> bool:
+    return any(not each.islower() and each.casefold() in names for each in _pieces(word))
+
+
 def private_in(text: str, names: Collection[str] = ()) -> list[str]:
     """What of it can't be on the page, as written. `names`: in lower case; one counts with its capital only."""
     found = [each[0].strip() for kind in (_ADDRESS, _AMOUNT, _DATE, _LONG_NUMBER) for each in kind.finditer(text)]
-    found += [each for each in words(text) if not each.islower() and each.casefold() in names]
+    found += [each for each in words(text) if _holds_a_name(each, names)]
     return list(dict.fromkeys(found))
 
 
 def name_words(names: Iterable[str], own: Collection[str] = ()) -> set[str]:
     """Each word of the names, less those of yours, which you sign with."""
-    every = {word.casefold() for name in names for word in words(name)}
+    every = {each.casefold() for name in names for word in words(name) for each in _pieces(word)}
     return {each for each in every if len(each) >= _SHORTEST_NAME} - set(own)
 
 
@@ -60,13 +70,13 @@ def names_in(texts: Iterable[str]) -> set[str]:
     """
     capital, small = set[str](), set[str]()
     for text in texts:
-        small |= {each for each in words(text) if each.islower()}
+        small |= {each for word in words(text) for each in _pieces(word) if each.islower()}
         if language_of(text) == "de":
             continue
         for sentence in _SENTENCE.split(text):
             said = words(sentence)
             if len(said) >= _WORDS_OF_A_SENTENCE:
-                capital |= {each.casefold() for each in said[1:] if each[0].isupper()}
+                capital |= {each.casefold() for word in said[1:] for each in _pieces(word) if each[0].isupper()}
     return {each for each in capital - small - _NO_NAMES if len(each) >= _SHORTEST_NAME}
 
 

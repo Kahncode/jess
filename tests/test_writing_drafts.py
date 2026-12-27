@@ -24,7 +24,7 @@ from tests.fake_openrouter import calls
 from tests.mail_sorting_desk import SortingMail, sorting_mail
 from tests.writing_desk import YOU, add_part, send
 
-ADA, BOB = "ada@example.com", "bob@example.com"
+ADA, BOB, FAMILY = "ada@example.com", "bob@example.com", "family@home.example"
 WORK, HOME, PERSON, COMPANY = uuid7(), uuid7(), uuid7(), uuid7()
 
 
@@ -114,7 +114,8 @@ async def test_a_client_and_a_friend_on_the_same_day_get_different_parts(desk: S
 
 
 async def test_a_draft_holds_no_email_to_anyone_but_its_reader(desk: SortingMail) -> None:
-    await person(desk, "Ada", ADA, "ada@home.example")
+    await person(desk, "Ada", ADA, "ada@home.example", FAMILY)
+    await person(desk, "Bob", FAMILY)
     async with desk.session() as session:
         claimed = await execute(session, AddPerson(name="Claimed"), actor=Actor.YOU)
         new = NewAddress(channel=Channel.EMAIL, address=BOB)
@@ -127,6 +128,7 @@ async def test_a_draft_holds_no_email_to_anyone_but_its_reader(desk: SortingMail
     send(desk, "ada@home.example", "At your home address.", Cc=YOU)
     send(desk, f"ada@home.example, {BOB}", "For both.", days_ago=3)
     send(desk, BOB, "For Bob alone.")
+    send(desk, FAMILY, "For Bob, at an address Ada has too.")
     desk.box.receive("Hello", "What Ada wrote.", sender=ADA)
 
     given = await written(desk, ADA)

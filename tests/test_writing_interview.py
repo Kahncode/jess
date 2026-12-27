@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 
+from jess.api.sessions import SESSION_COOKIE
 from jess.commands.layer import Actor, execute
 from jess.commands.models.prices import read_prices
 from jess.commands.people.persons import AddPerson
@@ -16,7 +17,7 @@ from jess.commands.writing.facts import private_in
 from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder, ok, text_of
-from tests.chat_desk import WAIT, words_of
+from tests.chat_desk import WAIT, following, until, words_of
 from tests.conftest import ScratchDatabase, write_headers
 from tests.fake_openrouter import LARGE, SMALL, calls, listed, says
 from tests.mail_sorting_desk import SortingMail, sorting_mail
@@ -60,12 +61,13 @@ async def replied(desk: SortingMail) -> None:
     await asyncio.wait_for(desk.jess.turns.idle(), WAIT)
 
 
-async def asked(desk: SortingMail) -> dict[str, Any]:
-    """The interview's card, once it waits for you."""
-    async with asyncio.timeout(WAIT):
-        while not (cards := await desk.cards("runs.choose")):  # noqa: ASYNC110 - the turn tells nobody
-            await asyncio.sleep(0.02)
-    return cards[0]
+async def asked(desk: SortingMail, run_id: str) -> dict[str, Any]:
+    """The card of the interview's turn, once it waits for you."""
+    token = desk.jess.api.cookies[SESSION_COOKIE]
+    async with following(desk.settings, desk.database, run_id, user=desk.user, token=token) as events:
+        await until(events, "question")
+    (card,) = await desk.cards("runs.choose")
+    return card
 
 
 def told(desk: SortingMail, number: int = -1) -> str:
@@ -77,13 +79,15 @@ async def test_a_name_or_an_amount_of_your_emails_never_reaches_the_page(desk: S
     send(
         desk,
         "Marta Silva <marta@contoso.example>",
-        "Hi Marta,\nWe agreed the budget of Falcon at 12,500 EUR.\nAlex",
+        "Hi Marta,\nWe agreed Falcon's budget at 12,500 EUR.\nAlex",
         days_ago=2,
     )
     send(desk, "Bob <bob@example.com>", "Hey Bob,\nThe keys are under the mat, and the dog is out.\nAlex", days_ago=3)
     leaks = [
         "Greets with Hi Marta.",
+        "Greets Marta's team warmly.",
         "Mentions Falcon first.",
+        "Says 12,500 in full.",
         "Says 12,500 EUR in full.",
         "Copies marta@contoso.example.",
         "Says the keys are under the mat and more.",
@@ -130,7 +134,9 @@ async def test_a_name_or_an_amount_of_your_emails_never_reaches_the_page(desk: S
         ("Answer in two or three sentences, under 100 words.", []),
         ("Marks the end with a dash. You may ask twice.", []),
         ("Hi mark, says Mark", ["Mark"]),
-        ("Asks for 20% off, or $1,200.", ["20%", "$1,200"]),
+        ("Asks for 20% off, or $1,200.", ["20%", "$1,200", "1,200"]),
+        ("Says 12,500 or 1,250,000 in full.", ["12,500", "1,250,000"]),
+        ("Greets Mark's team, Mark\u2019s boss, Mark-style.", ["Mark's", "Mark\u2019s", "Mark-style"]),
         ("By 24/12/26, call +32 470 12 34 56", ["24/12/26", "32 470 12 34 56"]),
         ("See https://example.com/a or a@b.example", ["https://example.com/a", "a@b.example"]),
     ],
@@ -146,7 +152,7 @@ async def test_left_halfway_it_goes_on_and_asks_nothing_twice(desk: SortingMail,
     desk.models.answers = [calls("writing_ask", **QUESTION), says("Noted. More when you are back.")]
     opened = ok(await desk.jess.write(INTERVIEW))
     chat = opened["interview"]["chat_id"]
-    await desk.answer(await asked(desk), option="hi")
+    await desk.answer(await asked(desk, opened["run_id"]), option="hi")
     await replied(desk)
     offered = json.loads(desk.models.calls[0].content)["tools"]
     assert {each["function"]["name"] for each in offered} == {"writing_ask", "writing_propose"}
@@ -183,8 +189,11 @@ async def test_left_halfway_it_goes_on_and_asks_nothing_twice(desk: SortingMail,
 async def test_a_change_is_refused_once_the_part_is_another(desk: SortingMail) -> None:
     ok(await desk.jess.write(INTERVIEW))
     await desk.work()
+    short = {"name": "everywhere", "text": "Short."}
     desk.models.answers = [
-        calls("writing_propose", parts=[{"name": "everywhere", "text": "Short."}]),
+        # Its yes could never be saved
+        calls("writing_propose", parts=[short, short | {"name": "Everywhere"}]),
+        calls("writing_propose", parts=[short]),
         says("It waits for your tap."),
     ]
     ok(await desk.jess.write(INTERVIEW))

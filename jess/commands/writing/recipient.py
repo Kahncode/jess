@@ -4,8 +4,9 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.commands.people.from_mail import is_nobody
 from jess.commands.people.views import Channel
@@ -30,7 +31,7 @@ class Recipient:
 @dataclass(frozen=True)
 class Known:
     place: Place
-    # Every address known to be theirs, in lower case, the one written to included
+    # Every address known to be theirs alone, in lower case, and the one written to
     addresses: frozenset[str]
 
 
@@ -53,10 +54,18 @@ async def who_is(session: AsyncSession, to: Recipient) -> Known:
     if person_id is not None:
         theirs = select(Person.organisation_id).where(Person.id == person_id)
         company_id = (await session.execute(theirs)).scalar_one_or_none() or company_id
+        other = aliased(ContactAddress)
+        shared = exists().where(
+            other.channel == ContactAddress.channel,
+            func.lower(other.address) == func.lower(ContactAddress.address),
+            other.claimed_by.is_(None),
+            other.person_id.is_distinct_from(person_id),
+        )
         query = select(func.lower(ContactAddress.address)).where(
             ContactAddress.person_id == person_id,
             ContactAddress.channel == Channel.EMAIL,
             ContactAddress.claimed_by.is_(None),
+            ~shared,
         )
         addresses |= set((await session.execute(query)).scalars())
     return Known(Place(to.channel, to.connection_id, person_id, company_id), frozenset(addresses))

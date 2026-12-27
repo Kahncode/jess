@@ -31,11 +31,11 @@ One file, `writing/How you write.md` of the [data repository](backend.md#data-re
 3. **The end:** one card (`writing.change`) with each part that changes. Your yes saves them; a part you changed meanwhile refuses it (`changed_since_asked`).
 
 - **Nothing is asked twice** (`interviews.py`, table `writing_questions`): each topic once for each part. The chat is told what was asked and answered, and code refuses it a second time (`already_asked`), also when you come back another day.
-- **Never what your emails say** (`facts.py`): addresses, links, amounts, dates, long numbers, the names of those you wrote to, words that look like names, and six words in a row that only one email has. The reading is asked again once, then each line that still has one is left out. A proposal with a known person's name, an address, an amount or a date is refused (`422 holds_facts`). A name code can't tell from a word is left to the prompt and to you, who read the card. What you write on the page yourself isn't checked.
+- **Never what your emails say** (`facts.py`): addresses, links, amounts, dates, long numbers, the names of those you wrote to, words that look like names (also inside another, as in "Marta's"), and six words in a row that only one email has. The reading is asked again once, then each line that still has one is left out. A proposal with a known person's name, an address, an amount or a date is refused (`422 holds_facts`). A name code can't tell from a word is left to the prompt and to you, who read the card. What you write on the page yourself isn't checked.
 
 ## From your corrections
 
-`learn_from_edit` (`corrections.py`) takes a draft as Jess wrote it and as you left it. A model says what changed in how it is written, and which of the changes noted before it is the same as. Once a change is in 3 drafts, one card (`writing.line`) offers its line for the part the draft used. Your yes adds it. A no is final, also in other words: the model is still given the refused lines with their numbers. The same draft counts once, and a line with a name or an amount is never noted.
+`learn_from_edit` (`corrections.py`) takes a draft as Jess wrote it and as you left it. A model says what changed in how it is written, and which of the changes noted before it is the same as. Once a change is in 3 drafts, one card (`writing.line`) offers its line for the part the draft used. Your yes adds it. A no is final, also in other words: the model is given every line offered before, however old, with its number, beside the 50 newest that never were. The same draft counts once, and a line with a name or an amount is never noted.
 
 ## Tests
 

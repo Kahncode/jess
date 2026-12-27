@@ -9,7 +9,7 @@ import textwrap
 from typing import Annotated, Any, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,6 +62,13 @@ class PartWanted(BaseModel):
 class WritingWanted(BaseModel):
     model_config = ConfigDict(extra="forbid")
     parts: Annotated[list[PartWanted], Field(min_length=1, max_length=8)]
+
+    @model_validator(mode="after")
+    def _each_part_once(self) -> Self:
+        if len({each.name.casefold() for each in self.parts}) != len(self.parts):
+            msg = "Give each part once, with its whole new text"
+            raise ValueError(msg)
+        return self
 
 
 class PartChange(BaseModel):
