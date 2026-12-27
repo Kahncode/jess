@@ -26,6 +26,8 @@ export type Delivered =
       title: string;
       /** What leaves Jess waits until then, in ms since the epoch; null when nothing waits. */
       heldUntil: number | null;
+      /** The chat Jess opened from the answer, where it goes on. */
+      chatId: string | null;
     }
   | { kind: "refused"; because: RefusedBecause; card: Card | null }
   /** The card no longer exists. */
@@ -74,6 +76,7 @@ export async function deliver(entry: QueuedAnswer): Promise<Delivered> {
         summary: data.summary ?? data.value.summary,
         title: data.value.card.payload.title,
         heldUntil: data.value.held_s ? from + data.value.held_s * 1000 : null,
+        chatId: data.value.chat_id ?? null,
       };
     return refused(response.status, error);
   } catch {

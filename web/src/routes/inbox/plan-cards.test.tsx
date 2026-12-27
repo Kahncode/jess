@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { renderAt } from "@/test/app";
@@ -39,6 +39,31 @@ const NUMBERS = card(
   },
 );
 
+const IN_THE_WAY = card(
+  "quotes",
+  {
+    template: "choose",
+    title: 'What is in the way of "Compare the quotes"?',
+    line: "It had a time three times.",
+    options: [
+      { key: "first_step", label: "The first step is unclear", suggested: false },
+      { key: "avoiding", label: "I'm avoiding it", suggested: false },
+      { key: "something_else", label: "Something else takes over", suggested: false },
+    ],
+  },
+  {
+    kind: "plan.in_the_way",
+    beside: {
+      kind: "put_off",
+      item_id: "quotes",
+      times: [
+        { starts_at: "2026-12-14T09:00:00Z", event_there: true },
+        { starts_at: "2026-12-15T09:00:00Z", event_there: false },
+      ],
+    },
+  },
+);
+
 describe("the cards about the plan", () => {
   it("show the task that doesn't fit, and why the days until then are full", async () => {
     fakeJess([NUMBERS]);
@@ -70,5 +95,20 @@ describe("the cards about the plan", () => {
     expect(
       await screen.findByRole("heading", { name: "Now it fits today 19:30" }),
     ).toBeInTheDocument();
+  });
+
+  it("ask what is in the way, with the times it had, and go on in a chat", async () => {
+    const jess = fakeJess([IN_THE_WAY]);
+    jess.state.chats.quotes = "c1";
+    const { router } = renderAt("/inbox");
+    expect(await screen.findByText("Planned, something else was there")).toBeInTheDocument();
+    expect(screen.getByText("Planned, not done")).toBeInTheDocument();
+
+    tap(/^I'm avoiding it/);
+
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ open: "c1" });
+    });
+    expect(router.state.location.pathname).toBe("/chats");
   });
 });

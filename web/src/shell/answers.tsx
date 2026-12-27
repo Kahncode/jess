@@ -4,6 +4,7 @@
 // queue. Jess refuses an answer to a card that changed or expired since: the card comes back, with why.
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { type QueuedAnswer, queueAnswer, queuedAnswers, unqueueAnswer } from "@/lib/offline";
@@ -13,6 +14,9 @@ import { deliver, type Delivered } from "@/shell/answers-send";
 import { useDone, useSay } from "@/shell/undo-context";
 
 const ignore = () => undefined;
+
+/** How long after the tap the chat an answer opens is still shown at once: later, it waits in Chats. */
+const STILL_HERE_MS = 10_000;
 
 /** What each answer runs when Undo takes it back, by its key: known until the app is closed. */
 type PutBacks = Map<string, () => void>;
@@ -48,6 +52,7 @@ const afterOf = ({ answer }: QueuedAnswer) =>
 /** What follows from an answer that went: the line with Undo, or the card back with why. */
 function useSettle(putBacks: PutBacks) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const say = useSay();
   const line = useDone();
   const [sentAt, setSentAt] = useState<Readonly<Record<string, number>>>({});
@@ -61,11 +66,13 @@ function useSettle(putBacks: PutBacks) {
         const read = lastRead();
         if (done.open) void queryClient.invalidateQueries({ queryKey: ["inbox"] });
         else setSentAt((all) => ({ ...all, [entry.decisionId]: read }));
-        const { changeSetId, summary, title, heldUntil } = done;
+        const { changeSetId, summary, title, heldUntil, chatId } = done;
         void queryClient.invalidateQueries({ queryKey: ["chat"] });
         if (!changeSetId) say(summary);
         else if (heldUntil === null) line({ text: summary, changeSetId, onUndone });
         else line({ text: title, after: afterOf(entry), changeSetId, heldUntil, onUndone });
+        if (chatId && Date.now() - entry.at < STILL_HERE_MS)
+          void router.navigate({ to: "/chats", search: { open: chatId } });
         return;
       }
       if (done.kind === "refused")
@@ -75,7 +82,7 @@ function useSettle(putBacks: PutBacks) {
         }));
       for (const key of ["inbox", "chat"]) void queryClient.invalidateQueries({ queryKey: [key] });
     },
-    [line, putBacks, queryClient, say],
+    [line, putBacks, queryClient, router, say],
   );
   return { sentAt, refused, setRefused, settle };
 }
