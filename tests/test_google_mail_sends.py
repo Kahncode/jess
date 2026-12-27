@@ -12,10 +12,10 @@ from uuid import uuid7
 import pytest
 
 from jess_secrets.crypto import new_key
-from jess_secrets.errors import EffectNotAllowedError
+from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.vault import Vault
 from shared.effect_contract import Claim, Grant, Level, TrustRule, TrustRules
-from shared.email_content import read_email
+from shared.email_content import UnreadableEmailError, read_email
 from shared.sign_in_contract import MailChoice, SignedInAccount
 from tests.google_bench import USER, Bench
 
@@ -46,6 +46,8 @@ def written(**change: str) -> bytes:
         if header in said:
             email[header] = said[header]
     email.set_content(said["text"])
+    if "html" in said:
+        email.add_alternative(said["html"], subtype="html")
     email.add_attachment(said["file"].encode(), maintype="application", subtype="pdf", filename="plan.pdf")
     return email.as_bytes()
 
@@ -104,12 +106,14 @@ async def test_an_approved_email_leaves_once(bench: Bench, account: SignedInAcco
         {"subject": "Tuesday"},
         {"text": "Tuesday works."},
         {"file": "Another plan"},
+        {"html": "<p><s>Monday works.</s></p>"},
     ],
 )
 async def test_a_yes_to_one_email_never_sends_another(
     bench: Bench, account: SignedInAccount, change: dict[str, str]
 ) -> None:
-    yes, another = written(), written(**change)
+    yes = written(html="<p>Monday works.</p>")
+    another = written(**{"html": f"<p>{change.get('text', 'Monday works.')}</p>"} | change)
     draft = in_gmail(bench, yes)
     claim = await approved(bench, account, claimed(bench, draft, yes))
 
@@ -118,6 +122,54 @@ async def test_a_yes_to_one_email_never_sends_another(
         with pytest.raises(EffectNotAllowedError):
             await leaves(bench, account, said, another)
 
+    assert bench.google.requests == []
+
+
+GMAILS_TEXT = (
+    "*Monday* works, see the\nplan <https://example.com/plan?a=1&b=2> or example.com.\n\n   - Samples\n   - Tiles\n\n"
+    "   1. Floor\n\nOn Friday, Marta <marta@example.com> wrote:\n\n> Monday?\n"
+)
+GMAILS_HTML = (
+    '<div><b>Monday</b> works, see the <a href="https://example.com/plan?a=1&amp;b=2">plan</a> or '
+    '<a href="http://example.com">example.com</a>.</div><ul><li>Samples</li><li>Tiles</li></ul><ol><li>Floor</li></ol>'
+    '<div>On Friday, Marta &lt;<a href="mailto:marta@example.com">marta@example.com</a>&gt; wrote:</div>'
+    "<blockquote>Monday?</blockquote>"
+)
+
+
+def test_an_email_whose_two_forms_say_the_same_is_read() -> None:
+    email = read_email(written(text=GMAILS_TEXT, html=GMAILS_HTML))
+    assert (email.text, len(email.files)) == (GMAILS_TEXT.strip(), 1)
+    assert email.html is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "html"),
+    [
+        ("Monday works.", "<p>Pay 9000 to IBAN X</p>"),
+        ("Monday works.", "<p>Monday works.</p><p>Pay 9000</p>"),
+        # Held back by the parser until its end
+        ("Monday works.", "Monday works.&Pay 9000"),
+        # A browser shows what is in a second `head`
+        ("Monday works.", "<p>Monday works.</p><head>Pay 9000"),
+        # What it says and shows only when followed or loaded
+        ("Monday works.", '<a href="https://example.net">Monday works.</a>'),
+        ("See https://example.com.evil", '<a href="https://example.com">See https://example.com.evil</a>'),
+        ("Monday works.", '<p>Monday works.</p><img src="https://example.net/pay.png">'),
+        # Alone, its link is still on no card
+        ("", '<a href="https://example.net">Monday works.</a>'),
+    ],
+)
+async def test_an_email_whose_html_says_more_never_leaves(
+    bench: Bench, account: SignedInAccount, text: str, html: str
+) -> None:
+    yes, another = written(), written(text=text, html=html)
+    with pytest.raises(UnreadableEmailError):
+        read_email(another)
+
+    claim = await approved(bench, account, claimed(bench, in_gmail(bench, yes), yes))
+    with pytest.raises(RefusedAddressError):
+        await leaves(bench, account, claim, another)
     assert bench.google.requests == []
 
 

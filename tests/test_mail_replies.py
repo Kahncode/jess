@@ -1,11 +1,13 @@
 """Writing and sending emails (features §14, D142): one draft in Gmail and on its card, sent only as you allow."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 
+from jess.commands.mail_replies.sending import SendEmail
 from jess.db.database import Database
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
@@ -139,6 +141,32 @@ async def test_a_send_cut_short_is_looked_for_in_sent_and_never_made_twice(
     assert (len(desk.sends), len(desk.sent)) == (1, int(arrived))
     # Not found, only you can tell: Jess asks, and still doesn't send
     assert len(await desk.mail.cards("effects.uncertain")) == int(not arrived)
+
+
+async def test_a_stop_during_the_look_in_sent_leaves_it_to_a_job(
+    desk: Replies, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await desk.effects.allow(ADA, action="mail.send", connection=desk.connection)
+    email_id, looking, was_made = str(await desk.receive()), asyncio.Event(), SendEmail.was_made
+
+    async def held_up(*_: object) -> bool:
+        looking.set()
+        return await asyncio.Event().wait()
+
+    monkeypatch.setattr(SendEmail, "was_made", held_up)
+    desk.mail.box.loses_answers = True
+    async with desk.chat() as held:
+        writing = asyncio.create_task(desk.write(held, "Monday works.", email_id=email_id))
+        async with asyncio.timeout(20):
+            await looking.wait()
+            writing.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await writing
+    monkeypatch.setattr(SendEmail, "was_made", was_made)
+    desk.mail.box.loses_answers = False
+    await desk.later()
+
+    assert ([each.state for each in await desk.effects.effects()], len(desk.sends)) == (["done"], 1)
 
 
 async def test_everyone_the_email_was_addressed_to_and_a_file_you_named_are_on_the_card(desk: Replies) -> None:

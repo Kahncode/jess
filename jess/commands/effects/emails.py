@@ -20,6 +20,8 @@ class EmailTold(FrozenData):
     bcc: tuple[Address, ...] = ()
     subject: str
     text: str
+    # The digest of its HTML form, which says the same
+    html: str | None = None
     files: tuple[SentFile, ...] = ()
 
 

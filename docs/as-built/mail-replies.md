@@ -14,7 +14,7 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 
 - **Whom it goes to** (`wanted.py`) is found by code: whoever the email asks answers for. Everyone is answered when you say so, or when the email was addressed to several and the model says the answer is for all of them. In a chat you can name To, Cc, Bcc, a subject, a language and up to 3 files of Jess's `files/` folder, 5 MB together.
 - **From** the account the thread is in. A new email leaves from the account of its item's space, or the only one there is; otherwise Jess asks.
-- **What the writer is told** (`writing.py`, `knowing.py`): the last 8 emails of the thread, each checked for [orders](outside-words.md), the pages of the people it goes to and of their companies, the items linked to the thread with their projects' pages, and [how you write](writing.md). Each is noted among the run's sources. When the email it answers seems to give orders, or can't be checked, nothing is written.
+- **What the writer is told** (`writing.py`, `knowing.py`): the last 8 emails of the thread, each checked for [orders](outside-words.md), the pages of the people it goes to and of their companies, the items linked to the thread with their projects' pages, and [how you write](writing.md). Each is noted among the run's sources, and a run that finds the draft again with `mail_find` takes them as its own. When the email it answers seems to give orders, or can't be checked, nothing is written.
 - **The language** is that of the email it answers. Code looks at the answer, and has it written again once when it is in another.
 - **One draft for a thread:** a change is made to the draft there is, from its text as it is in Gmail now, by the version read. `POST /api/mail/drafts/{id}/change` with what to change opens the chat that does it.
 
@@ -28,10 +28,10 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 
 ## Sending
 
-- **What a yes is for:** the draft, its version, everyone it goes to, the subject, the text and the files (`MailSend` in `shared/mail_contract.py`). Any edit is another version, so an edit between your yes and the sending asks again.
-- **`secrets` reads the email itself** (`shared/email_content.py`): what it says must be what the grant or the claim holds, and every recipient must be declared. Without a yes, once the run has read an email, only rules naming every recipient let it out.
+- **What a yes is for:** the draft, its version, everyone it goes to, the subject, the text, the HTML form and the files (`MailSend` in `shared/mail_contract.py`). Any edit is another version, so an edit between your yes and the sending asks again.
+- **`secrets` reads the email itself** (`shared/email_content.py`): what it says must be what the grant or the claim holds, and every recipient must be declared. An email with an HTML form is read only when that form has the same words as the plain one, and each of its links written out in it. Otherwise it can't be shown whole, and is yours to send from Gmail. Without a yes, once the run has read an email, only rules naming every recipient let it out.
 - **How it leaves:** by Gmail's `messages/send`, with the bytes of the draft that was checked. `drafts/send` would send whatever the draft says by then, and is always refused. The draft is then deleted.
-- **Once:** the draft is marked `sending` before anything leaves. After no answer, the email is [looked for](effects.md) in Sent before you are told anything, and is never sent again.
+- **Once:** the draft is marked `sending` before anything leaves. After no answer, the email is [looked for](effects.md) in Sent before you are told anything, by a job when the run is stopped meanwhile, and is never sent again.
 
 ## In your mailbox
 

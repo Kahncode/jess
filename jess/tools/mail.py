@@ -24,6 +24,7 @@ from jess.commands.mail_replies.offering import offer
 from jess.commands.mail_replies.wanted import CantWriteError, Wish, held_files
 from jess.commands.mail_replies.writing import write_email
 from jess.commands.people.views import Channel, get_person
+from jess.commands.runs.parking import carry_sources
 from jess.db.connection_models import Connection
 from jess.db.database import data_root
 from jess.db.mail_models import EmailRow, MailDraftRow
@@ -127,7 +128,12 @@ async def find(call: Call, wanted: EmailsWanted) -> Result:
             columns = EmailRow.subject, EmailRow.sender_name, EmailRow.sender, cast(EmailRow.to_addresses, String)
             query = query.where(or_(*(each.icontains(wanted.words, autoescape=True) for each in columns)))
         rows = (await session.execute(query.order_by(EmailRow.at.desc()).limit(_FOUND))).scalars().all()
-        drafts = [each for each in (_found(row) for row in (await left_open(session))[:_FOUND]) if each]
+        drafts = []
+        for row in (await left_open(session))[:_FOUND]:
+            if (draft := _found(row)) is not None and row.run_id is not None:
+                drafts.append(draft)
+                # Its text may say what the run that wrote it had read
+                await carry_sources(session, row.run_id, call.held.id)
     emails = [
         EmailFound(
             email_id=row.id,

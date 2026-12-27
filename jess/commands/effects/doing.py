@@ -98,7 +98,12 @@ async def _make(
         state: State = "uncertain" if sent.maybe and not isinstance(error, EffectFailedError) else "failed"
         problem = _problem(error, effect_id)
         plain = replace(doing, work=outside, client=doing.client.outside_run())
-        if state != "uncertain" or not await is_there(effect, plain, began):
+        try:
+            found = state == "uncertain" and await is_there(effect, plain, began)
+        except asyncio.CancelledError:
+            await _stopped(outside, effect, effect_id, maybe=True)
+            raise
+        if not found:
             await _end(outside, effect_id, state, problem)
             return state, problem
     await _end(outside, effect_id, "done", None)

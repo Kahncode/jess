@@ -15,7 +15,8 @@ from shared.mail_contract import SentFile
 
 def told(email: EmailContent) -> EmailTold:
     files = tuple(SentFile(name=each.name, digest=digest_of(each.content)) for each in email.files)
-    return EmailTold(to=email.to, cc=email.cc, bcc=email.bcc, subject=email.subject, text=email.text, files=files)
+    said = {"subject": email.subject, "text": email.text, "html": email.html, "files": files}
+    return EmailTold.model_validate({"to": email.to, "cc": email.cc, "bcc": email.bcc} | said)
 
 
 async def draft_row(session: AsyncSession, draft_id: UUID, *, lock: bool = False) -> MailDraftRow | None:

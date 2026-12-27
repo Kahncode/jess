@@ -62,6 +62,21 @@ async def test_another_clients_notes_in_an_email_ask_whatever_the_rules_say(desk
     assert f"**{ADA}**" in warning
 
 
+async def test_a_draft_found_again_brings_what_it_was_written_from(desk: Replies) -> None:
+    await desk.effects.allow(TOM, action="mail.send", connection=desk.connection)
+    rates = await note(desk, "Rates", "Northwind")
+    async with desk.chat("Write to Ada") as held:
+        await call_tool(held, "items_read", {"item_id": rates})
+        await desk.write(held, "We ask 900 a day.", to=[ADA], subject="Rates")
+    async with desk.chat("Write to Tom") as held:
+        found = await call_tool(held, "mail_find", {"words": "nothing like it"})
+        assert "We ask 900 a day." in found.content["drafts"][0]["text"]
+        answer = await desk.write(held, "They ask 900 a day.", to=[TOM], subject="Rates")
+    assert (answer["state"], desk.sends) == ("asked", [])
+    warnings = [each["payload"]["warning"] for each in await desk.mail.cards("effects.approve")]
+    assert ["notes from **Northwind**" in each for each in warnings] == [True, True]
+
+
 async def test_the_project_of_an_item_taken_from_the_thread_may_go_to_the_people_in_it(desk: Replies) -> None:
     await desk.effects.allow(ADA, action="mail.send", connection=desk.connection)
     rates, email_id = await note(desk, "Rates", "Kitchen"), await desk.receive()

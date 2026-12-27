@@ -81,7 +81,7 @@ class SentFile(Data):
 
 
 class MailSend(Data):
-    """One draft sent as it is: whom it goes to, its subject, its text and its files (`shared.email_content`)."""
+    """One draft sent as it is: whom it goes to, its subject, its text in both forms and its files (`shared.email_content`)."""
 
     draft: _EmailId
     to: _SentTo = ()
@@ -90,6 +90,8 @@ class MailSend(Data):
     subject: str
     # Of the text
     text: _Digest
+    # Of the HTML form as it is written, when it has one: what most people read
+    html: _Digest | None = None
     files: tuple[SentFile, ...] = ()
 
     @property

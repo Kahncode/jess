@@ -125,6 +125,7 @@ class SendEmail(Effect):
             bcc=email.bcc,
             subject=email.subject,
             text=digest_of(email.text.encode()),
+            html=email.html,
             files=email.files,
         )
 
