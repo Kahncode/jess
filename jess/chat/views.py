@@ -13,6 +13,7 @@ from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals
 from jess.chat.pictures import PictureRef, picture_refs
 from jess.chat.sending import GuideContext
 from jess.chat.store import ChatNotFoundError, turn_at_work
+from jess.commands.brain.read import PageName, named
 from jess.commands.costs.limits import Target
 from jess.commands.decisions.views import DecisionView, read_decision
 from jess.commands.items.read import ItemRef
@@ -81,6 +82,8 @@ class ChatView(BaseModel):
     # Its own; None: the one conversations use
     model: str | None
     guide: GuideContext | None
+    # The page of the brain it is about
+    page: PageName | None
     items: list[ItemRef]
     messages: list[MessageView]
     # The turn at work: its stream is `GET /api/runs/{id}/events`
@@ -146,6 +149,7 @@ async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
         id=chat.id,
         title=chat.title,
         model=chat.model,
+        page=None if chat.page is None else named(chat.page),
         guide=None if chat.guide is None else GuideContext.model_validate(chat.guide),
         items=[ItemRef(id=i, title=title) for i, title in (await session.execute(items.order_by(ChatItem.id))).all()],
         messages=await _messages(session, chat_id),

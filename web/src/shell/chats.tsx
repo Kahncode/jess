@@ -34,7 +34,7 @@ const toSend = (pictures: readonly File[]) =>
   );
 
 async function post(
-  { chatId, itemIds = [], guide }: Place,
+  { chatId, itemIds = [], guide, page }: Place,
   text: string,
   sendAnyway: boolean,
   key: string | undefined,
@@ -45,7 +45,7 @@ async function post(
     (init) =>
       chatId === null
         ? api.POST("/api/chats", {
-            body: { ...said, item_ids: itemIds, ...(guide && { guide }) },
+            body: { ...said, item_ids: itemIds, ...(guide && { guide }), ...(page && { page }) },
             ...init,
           })
         : api.POST("/api/chats/{chat_id}/messages", {

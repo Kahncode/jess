@@ -502,6 +502,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brain/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Answer
+         * @description What the pages found say of it, in one call of a model, which costs money: only when you ask.
+         */
+        get: operations["get_answer_api_brain_answer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brain/page": {
         parameters: {
             query?: never;
@@ -4642,6 +4662,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** AnswerView */
+        AnswerView: {
+            /** Answer */
+            answer: string | null;
+            confidence: components["schemas"]["Confidence"] | null;
+            /** Files */
+            files: components["schemas"]["PageName"][];
+            /** Left Out */
+            left_out: boolean;
+            /** Source */
+            source: string | null;
+        };
         /**
          * Answered
          * @description The card as the answer left it, and the line that says what happened, which Undo goes with.
@@ -5538,6 +5570,7 @@ export interface components {
             messages: components["schemas"]["MessageView"][];
             /** Model */
             model: string | null;
+            page: components["schemas"]["PageName"] | null;
             question: components["schemas"]["DecisionView"] | null;
             /** Replying */
             replying: string | null;
@@ -8309,6 +8342,8 @@ export interface components {
             item_ids: string[];
             /** Model */
             model?: string | null;
+            /** Page */
+            page?: string | null;
             /**
              * Pictures
              * @default []
@@ -12998,6 +13033,52 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BrainView"];
                 };
+            };
+        };
+    };
+    get_answer_api_brain_answer_get: {
+        parameters: {
+            query: {
+                /** @description What you want to know */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerView"];
+                };
+            };
+            /** @description `over_limit`, `no_model`, `no_model_key` or `model_gone` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Why the model gave no answer, such as `model_down` */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

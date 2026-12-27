@@ -11,75 +11,7 @@ import type { Detail } from "../data";
 import { Markdown } from "../markdown";
 import { useItemWrites } from "../writes";
 import { type Draft, forgetDraft, keepDraft, readDraft } from "./drafts";
-
-interface VersionProps {
-  title: string;
-  note: string;
-  text: string;
-  /** The other version: what this one doesn't share with it is marked. */
-  other: string;
-  keep: string;
-  onKeep: () => void;
-}
-
-function Version({ title, note, text, other, keep, onKeep }: VersionProps) {
-  return (
-    <div className="card" role="group" aria-label={title}>
-      <div>
-        <h3>{title}</h3>
-        <p className="small muted">{note}</p>
-      </div>
-      <Markdown text={text} other={other} />
-      <div>
-        <Button action="confirm" onClick={onKeep}>
-          {keep}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-interface ConflictProps {
-  draft: Draft;
-  saved: string;
-  onKeepMine: () => void;
-  onKeepSaved: () => void;
-  onBoth: () => void;
-}
-
-function Conflict({ draft, saved, onKeepMine, onKeepSaved, onBoth }: ConflictProps) {
-  return (
-    <section className="p-section" aria-label="Notes">
-      <h2>Notes</h2>
-      <p>
-        These notes changed while you were writing. Yours aren&apos;t saved yet: which do you keep?
-      </p>
-      <div className="p-versions">
-        <Version
-          title="Yours"
-          note="Not saved"
-          text={draft.body}
-          other={saved}
-          keep="Keep yours"
-          onKeep={onKeepMine}
-        />
-        <Version
-          title="Saved since"
-          note="Saved while you were writing"
-          text={saved}
-          other={draft.body}
-          keep="Keep this one"
-          onKeep={onKeepSaved}
-        />
-      </div>
-      <div>
-        <Button action="edit" onClick={onBoth}>
-          Edit both together
-        </Button>
-      </div>
-    </section>
-  );
-}
+import { Versions } from "./versions";
 
 function Editor({
   draft,
@@ -152,8 +84,10 @@ export function Notes({ item }: { item: Detail }) {
     <Warning>I couldn&apos;t save the notes. They are kept here: try again.</Warning>
   );
   const shown = draft?.conflict ? (
-    <Conflict
-      draft={draft}
+    <Versions
+      title="Notes"
+      question="These notes changed while you were writing. Yours aren't saved yet: which do you keep?"
+      mine={draft.body}
       saved={item.body}
       onKeepMine={() => void save(draft.body, item.body_revision_id)}
       onKeepSaved={() => {

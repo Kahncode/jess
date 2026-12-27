@@ -32,7 +32,13 @@ function useMoving(chats: Listed[], open: string | undefined, onOpen: Open) {
   });
 }
 
-export function ChatsScreen({ open }: { open?: string | undefined }) {
+export function ChatsScreen({
+  open,
+  page,
+}: {
+  open?: string | undefined;
+  page?: string | undefined;
+}) {
   const navigate = useNavigate();
   const list = useChatList();
   const onOpen: Open = (id, replace = false) =>
@@ -57,6 +63,8 @@ export function ChatsScreen({ open }: { open?: string | undefined }) {
         <Conversation key={open} id={open} onBack={onBack} />
       ) : (
         <NewChat
+          key={page}
+          page={page}
           onBack={onBack}
           onStarted={(id) => {
             onOpen(id, true);

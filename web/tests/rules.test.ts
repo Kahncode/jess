@@ -66,7 +66,7 @@ describe("the approval frame", () => {
 
 // The components' own code: not the gallery, whose invented data has a calendar's own colors
 const COMPONENTS = files(src).filter((path) =>
-  /^(components|pencil)\/|^styles\/(components|screens|plan|today|chats|capture)\.css$/.test(
+  /^(components|pencil)\/|^styles\/(components|screens|plan|today|chats|capture|brain)\.css$/.test(
     name(path),
   ),
 );
