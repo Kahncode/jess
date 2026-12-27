@@ -1,5 +1,6 @@
 """The interface for calendars: what any provider gives, in Jess's own types."""
 
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Annotated, Protocol
 from uuid import UUID
@@ -68,11 +69,13 @@ class CalendarProvider(Protocol):
         """The event as it is now, a deleted one included. None: there never was one, or it is forgotten."""
         ...
 
-    # No write below changes who the guests are. `tell_guests`: the provider emails them; otherwise nobody. Each raises a `WriteError`: nothing was written; or a
+    # `tell_guests`: the provider emails them; otherwise nobody. Each raises a `WriteError`: nothing was written; or a
     # `ProviderError`. After `UnreachableError` it may have been written all the same: only reading the event tells
 
-    async def create_event(self, calendar: CalendarRef, event_id: str, content: EventContent) -> str:
-        """A new event, under an id Jess chose (letters a to v and digits). Its version."""
+    async def create_event(
+        self, calendar: CalendarRef, event_id: str, content: EventContent, *, guests: Sequence[str] = ()
+    ) -> str:
+        """A new event, under an id Jess chose (letters a to v and digits). Its guests are emailed. Its version."""
         ...
 
     async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> str:
@@ -82,7 +85,7 @@ class CalendarProvider(Protocol):
     async def change_own_event(
         self, calendar: CalendarRef, event_id: str, etag: str, change: EventChange, *, tell_guests: bool
     ) -> str:
-        """Change only this of an event of yours, if this is still its version. Its new version."""
+        """Change only this of an event of yours, if this is still its version. A guest who stays keeps their answer."""
         ...
 
     async def delete_event(self, calendar: CalendarRef, event_id: str, etag: str, *, tell_guests: bool = False) -> None:

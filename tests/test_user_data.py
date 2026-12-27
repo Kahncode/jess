@@ -7,7 +7,7 @@ first test, so it can't go untested.
 
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import LiteralString
 from uuid import UUID
@@ -33,6 +33,7 @@ from jess.commands.calendars.writes import Noted, WritableCalendar
 from jess.commands.connections.commands import SaveCalendars
 from jess.commands.connections.reading import mark_read
 from jess.commands.costs.ledger import Purpose, reserve
+from jess.commands.free_times.offers import note_offer
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import OUTSIDE_THE_COMMAND_LAYER, ChangeSetRow, record_failure, recording
@@ -42,6 +43,7 @@ from jess.commands.people.looking_back import queue_looking_back
 from jess.commands.planning.starting import start_replan
 from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import NewRun, RunKind, open_run
+from jess.commands.scheduling.spans import Span
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace, list_spaces
 from jess.commands.updates.results import ReportedResult, record_result
@@ -140,8 +142,11 @@ async def fill_calendar(session: AsyncSession) -> None:
     )
     read = EventsRead(ReadEvents(events=(event,), token="1"), whole=period_to_copy(now))  # noqa: S106
     await save_events(session, calendar, read, frozenset(), now)
+    noted = "INSERT INTO meeting_notes (event_id, user_id, digest, run_id, tries)"
+    await session.execute(text(f"{noted} SELECT id, user_id, repeat('0', 64), id, 1 FROM calendar_events"))  # noqa: S608 - no input
     await fill_mail(session, account.connection_id, now)
     await queue_looking_back(session, now)
+    await note_offer(session, [uuid.uuid7()], [Span(now, now + timedelta(hours=1))], now)
 
 
 async def fill_writes(session: AsyncSession, change_set_id: UUID) -> None:

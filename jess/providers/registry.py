@@ -56,6 +56,13 @@ def event_page(provider: Provider, link: str, address: str) -> str:
             return page_for(link, address)
 
 
+def thread_page(provider: Provider, thread_id: str, address: str) -> str:
+    """The provider's page of a thread of emails, for the same account."""
+    match provider:
+        case Provider.GOOGLE:
+            return page_for(f"https://mail.google.com/mail/#all/{thread_id}", address)
+
+
 def day_page(provider: Provider, day: date, address: str) -> str:
     """The provider's page of a day of the calendar, for the same account."""
     match provider:

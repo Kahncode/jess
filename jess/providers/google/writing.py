@@ -1,6 +1,6 @@
 """Writing one event to a Google calendar, or the Jess calendar itself. What may be written is the broker's to say."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from http import HTTPStatus
 from typing import Any
@@ -34,6 +34,22 @@ class _Changed(_Made):
     etag: str
 
 
+class _Attendee(BaseModel):
+    """All of a guest that a write may say."""
+
+    email: str = ""
+    displayName: str | None = None  # noqa: N815 - Google's names
+    optional: bool | None = None
+    resource: bool | None = None
+    responseStatus: str | None = None  # noqa: N815
+    comment: str | None = None
+    additionalGuests: int | None = None  # noqa: N815
+
+
+class _Invited(_Changed):
+    attendees: list[_Attendee] = []
+
+
 class Writing:
     def __init__(self, link: Link, project: str) -> None:
         self._link = link
@@ -55,9 +71,14 @@ class Writing:
         event = self._read(answer, OneEvent, Permission.EVENTS_READ)
         return kept_event(event)
 
-    async def create_event(self, calendar: CalendarRef, event_id: str, content: EventContent) -> str:
+    async def create_event(
+        self, calendar: CalendarRef, event_id: str, content: EventContent, *, guests: Sequence[str] = ()
+    ) -> str:
         body = {"id": event_id} | _body(content)
-        answer = await self._link.send("POST", _address(calendar), _NOBODY_EMAILED, body)
+        if guests:
+            body["attendees"] = [{"email": each} for each in guests]
+        told = _GUESTS_EMAILED if guests else _NOBODY_EMAILED
+        answer = await self._link.send("POST", _address(calendar), told, body)
         return self._done(answer, calendar, _Changed).etag
 
     async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> str:
@@ -73,9 +94,25 @@ class Writing:
     async def change_own_event(
         self, calendar: CalendarRef, event_id: str, etag: str, change: EventChange, *, tell_guests: bool
     ) -> str:
-        told = _GUESTS_EMAILED if tell_guests else _NOBODY_EMAILED
-        answer = await self._link.send("PATCH", _address(calendar, event_id), told, _changed(change), etag=etag)
+        told, body = _GUESTS_EMAILED if tell_guests else _NOBODY_EMAILED, _changed(change)
+        if change.adds_guests or change.removes_guests:
+            body["attendees"] = await self._guests_after(calendar, event_id, etag, change)
+        answer = await self._link.send("PATCH", _address(calendar, event_id), told, body, etag=etag)
         return self._done(answer, calendar, _Changed).etag
+
+    async def _guests_after(
+        self, calendar: CalendarRef, event_id: str, etag: str, change: EventChange
+    ) -> list[dict[str, Any]]:
+        """The whole list, as Google takes no part of one: a guest who stays is given back with their answer."""
+        answer = await self._link.get(_address(calendar, event_id), {})
+        event = self._read(answer, _Invited, Permission.EVENTS_READ)
+        if event.etag != etag:
+            raise EventChangedError
+        stay = [each for each in event.attendees if each.email.lower() not in change.removes_guests]
+        return [
+            *(each.model_dump(exclude_unset=True) for each in stay),
+            *({"email": each} for each in change.adds_guests),
+        ]
 
     async def delete_event(self, calendar: CalendarRef, event_id: str, etag: str, *, tell_guests: bool = False) -> None:
         told = _GUESTS_EMAILED if tell_guests else _NOBODY_EMAILED

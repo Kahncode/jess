@@ -2,21 +2,25 @@
 The tools that change the user's own events (features §9b, D119): each is an effect, made at once or asked with a card.
 
 The model names an event by its id in Jess and gives the new values. Everything else, whose event it is and who hears of
-it, is read by code. No tool touches the guest list, and a sub-run has none of these: it can't ask you anything.
+it, is read by code. Its guests change by `jess.tools.event_guests`. A sub-run has none of these: it can't ask you anything.
 """
 
+from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Annotated, Any, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.effects.actions import Doing
+from jess.commands.calendars.saving import your_addresses
+from jess.commands.effects.actions import Doing, Recipient
 from jess.commands.effects.requesting import RequestEffect
 from jess.commands.layer import CommandError
 from jess.commands.own_events.actions import CancelEvent, ChangeEvent, CreateEvent, MoveEvent
 from jess.commands.own_events.finding import Found, Part, find_calendar, find_event, times_of_series
+from jess.commands.own_events.inviting import MOST_INVITED, CreateEventWithGuests
 from jess.commands.own_events.making import read_yours
 from jess.commands.own_events.recording import RecordEventChange, RecordToldChange
 from jess.db.user import require_user
@@ -30,7 +34,19 @@ type Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=_KEPT)]
 # Short enough for its card to show it whole
 type Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=800, pattern=_KEPT)]
-_COMMANDS = (RequestEffect, RecordEventChange, RecordToldChange)
+# As people write one: the address a card shows whole
+type EmailAddress = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=200, pattern=r"^[^\s@<>,;]+@[^\s@<>,;]+$")
+]
+WRITES = (RequestEffect, RecordEventChange, RecordToldChange)
+
+
+class Invited(BaseModel):
+    """`name`: whose address it is, as the user calls them."""
+
+    model_config = ConfigDict(extra="forbid")
+    address: EmailAddress
+    name: Name | None = None
 
 
 class Times(BaseModel):
@@ -77,6 +93,7 @@ class NewEvent(Times):
     title: Name
     description: Text = ""
     place: Line = ""
+    guests: Annotated[list[Invited], Field(max_length=MOST_INVITED)] = []
 
     @model_validator(mode="after")
     def _timed(self) -> Self:
@@ -119,6 +136,13 @@ class EventChanged(EventNamed, Times):
         return self
 
 
+class NobodyElseError(CommandError):
+    code = "nobody_else"
+
+    def __init__(self) -> None:
+        super().__init__("Those are the user's own addresses: name someone else")
+
+
 class NeedsEndError(CommandError):
     code = "needs_end"
 
@@ -128,19 +152,22 @@ class NeedsEndError(CommandError):
 
 @tool(
     "event_create",
-    "Create an event without guests in one of the user's own calendars, with the calendar's id from calendar_read."
-    " For something they attend: time to work on a task is planned, never an event.",
+    "Create an event in one of the user's own calendars, with the calendar's id from calendar_read. For something they"
+    " attend: time to work on a task is planned, never an event. With guests, it asks with a card, as they are emailed"
+    " an invitation: name only people the user wants there.",
     NewEvent,
     answers=EffectResult,
     given_to=NOT_SUB_RUNS,
-    commands=_COMMANDS,
+    commands=WRITES,
 )
 async def create(call: Call, new: NewEvent) -> Result:
     async with call.transaction() as session:
         found = await find_calendar(session, new.calendar_id)
+        guests = await others(session, new.guests)
     starts, ends = new.whole()
     texts: dict[str, Any] = {"calendar_name": found.calendar_name, "description": new.description, "place": new.place}
-    return await run_effect(call, CreateEvent(**_shared(found, new.title), **texts, starts=starts, ends=ends))
+    given: dict[str, Any] = shared(found, new.title) | texts | {"starts": starts, "ends": ends}
+    return await run_effect(call, CreateEventWithGuests(**given, guests=guests) if new.guests else CreateEvent(**given))
 
 
 @tool(
@@ -150,28 +177,29 @@ async def create(call: Call, new: NewEvent) -> Result:
     EventMoved,
     answers=EffectResult,
     given_to=NOT_SUB_RUNS,
-    commands=_COMMANDS,
+    commands=WRITES,
 )
 async def move(call: Call, to: EventMoved) -> Result:
-    found = await _found(call, to.event_id)
+    found = await found_event(call, to.event_id)
     starts, ends = await _times(call, found, to, to.part)
-    return await run_effect(call, MoveEvent(**_existing(found, to.part), starts=starts, ends=ends))
+    return await run_effect(call, MoveEvent(**existing(found, to.part), starts=starts, ends=ends))
 
 
 @tool(
     "event_change",
     "Change the title, the description or the place of one of the user's own events, and its time with them. Done at"
-    " once, or asked with a card, as when it has guests. It can't add or remove guests.",
+    " once, or asked with a card, as when it has guests. Its guests change by event_invite"
+    " and event_remove_guests.",
     EventChanged,
     answers=EffectResult,
     given_to=NOT_SUB_RUNS,
-    commands=_COMMANDS,
+    commands=WRITES,
 )
 async def change(call: Call, to: EventChanged) -> Result:
-    found = await _found(call, to.event_id)
+    found = await found_event(call, to.event_id)
     starts, ends = await _times(call, found, to, to.part) if to.given else (None, None)
     texts: dict[str, Any] = {"new_title": to.title, "new_description": to.description, "new_place": to.place}
-    return await run_effect(call, ChangeEvent(**_existing(found, to.part), **texts, starts=starts, ends=ends))
+    return await run_effect(call, ChangeEvent(**existing(found, to.part), **texts, starts=starts, ends=ends))
 
 
 @tool(
@@ -181,18 +209,28 @@ async def change(call: Call, to: EventChanged) -> Result:
     EventNamed,
     answers=EffectResult,
     given_to=NOT_SUB_RUNS,
-    commands=_COMMANDS,
+    commands=WRITES,
 )
 async def cancel(call: Call, named: EventNamed) -> Result:
-    return await run_effect(call, CancelEvent(**_existing(await _found(call, named.event_id), named.part)))
+    return await run_effect(call, CancelEvent(**existing(await found_event(call, named.event_id), named.part)))
 
 
-async def _found(call: Call, event_id: UUID) -> Found:
+async def others(session: AsyncSession, given: Sequence[Invited]) -> tuple[Recipient, ...]:
+    """Without the user, who is there already. Raises `NobodyElseError` when that leaves none of them."""
+    yours = await your_addresses(session)
+    found = tuple(Recipient(address=each.address, name=each.name) for each in given)
+    left = tuple(each for each in found if each.address not in yours)
+    if given and not left:
+        raise NobodyElseError
+    return left
+
+
+async def found_event(call: Call, event_id: UUID) -> Found:
     async with call.transaction() as session:
         return await find_event(session, event_id)
 
 
-def _shared(found: Found, name: str) -> dict[str, Any]:
+def shared(found: Found, name: str) -> dict[str, Any]:
     return {
         "connection": found.connection,
         "space_id": found.space_id,
@@ -202,10 +240,10 @@ def _shared(found: Found, name: str) -> dict[str, Any]:
     }
 
 
-def _existing(found: Found, part: Part | None) -> dict[str, Any]:
+def existing(found: Found, part: Part | None) -> dict[str, Any]:
     part = part if found.yours.series_id else None
     event = {"event_id": found.id_of(part), "part": part, "named_by_you": found.named_by_you}
-    return _shared(found, found.yours.title) | event
+    return shared(found, found.yours.title) | event
 
 
 async def _times(call: Call, found: Found, to: Times, part: Part | None) -> tuple[EventTime, EventTime]:

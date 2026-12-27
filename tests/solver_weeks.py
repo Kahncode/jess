@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
+from fractions import Fraction
 from itertools import pairwise
 from typing import Any
 from uuid import UUID, uuid5
@@ -188,7 +189,20 @@ def _within_limit(week: Week, mine: list[Block], rule: Limit, each: Span) -> boo
         more = {block.task_id for block in here} - there
         return not more or len(there | more) <= rule.max_tasks
     meetings = [busy for busy in week.busy if busy.is_meeting] if rule.counts_meetings else []
-    return sum(_shared(block, each) for block in (*here, *pinned, *meetings)) <= (rule.minutes or 0)
+    # Two meetings at once are counted once
+    joined = [Span(starts_at=start, ends_at=end) for start, end in _joined([*here, *pinned, *meetings])]
+    used = Fraction(sum(_shared(block, each) for block in joined))
+    return used * (1 + (_earned(week) if rule.counts_meetings else 0)) <= (rule.minutes or 0)
+
+
+def _earned(week: Week) -> Fraction:
+    """The break each minute of work earns, by the strictest rule on everything: a limit with meetings counts it too."""
+    everything = [rule for rule in week.rules if rule.tasks is None]
+    shares = [
+        Fraction(each.break_minutes, each.minutes) for each in everything if isinstance(each, LongestWithoutBreak)
+    ]
+    shares += [Fraction(each.break_minutes, 60) for each in everything if isinstance(each, BreakPerHour)]
+    return max(shares, default=Fraction(0))
 
 
 def broken(week: Week, plan: Plan) -> list[str]:

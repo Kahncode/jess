@@ -103,6 +103,8 @@ async def sync_accounts(
         await session.execute(text("SELECT jess_calendar_changed()"))
     await _follow_travel(session, now)
     await _note_meetings(session, now)
+    await _close_agreed(session)
+    await _follow_offers(session, now)
     return unread
 
 
@@ -190,6 +192,18 @@ async def _note_meetings(session: AsyncSession, now: datetime) -> None:
     from jess.commands.people.history import note_meetings  # noqa: PLC0415 - it reads the copy the syncs write
 
     await note_meetings(session, now)
+
+
+async def _follow_offers(session: AsyncSession, now: datetime) -> None:
+    from jess.commands.free_times.offers import follow_offers  # noqa: PLC0415 - as above
+
+    await follow_offers(session, now)
+
+
+async def _close_agreed(session: AsyncSession) -> None:
+    from jess.commands.mail_meetings.closing import close_arrived  # noqa: PLC0415 - as above
+
+    await close_arrived(session)
 
 
 def _stopped(read: AccountRead) -> ProviderError | None:

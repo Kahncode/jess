@@ -76,9 +76,21 @@ _YOURS = f"{MAIN}/events/yours{_NOBODY}"
 _RENAMED: dict[str, object] = {"summary": "Bike"}
 _HOSTED = f"{MAIN}/events/hosted?sendUpdates"
 _WITH_SAM = _yes_to("hosted", "sam@example.org")
+_EVE = {"email": "eve@example.org"}
+_ADDS_EVE = _WITH_SAM.model_copy(
+    update={
+        "action": OwnEventAction.ADD_GUESTS,
+        "event": EventChange(adds_guests=("eve@example.org",)),
+        "recipients": ("eve@example.org", "sam@example.org"),
+    }
+)
 _APPROVED: dict[str, tuple[_Request, Claim]] = {
     "a change you approved goes out": (("PATCH", _YOURS, _VERSION, _RENAMED), _yes_to("yours")),
     "a change with guests you approved goes out": (("PATCH", f"{_HOSTED}=all", _VERSION, _RENAMED), _WITH_SAM),
+    "an invitation you approved goes out": (
+        ("PATCH", f"{_HOSTED}=all", _VERSION, {"attendees": [{"email": "sam@example.org"}, _EVE]}),
+        _ADDS_EVE,
+    ),
 }
 _NOT_APPROVED: dict[str, tuple[_Request, Claim]] = {
     "a yes used for another event": (("PATCH", _YOURS, _VERSION, _RENAMED), _yes_to("ours")),
@@ -100,6 +112,15 @@ _NOT_APPROVED: dict[str, tuple[_Request, Claim]] = {
     "a yes used to invite a guest": (
         ("PATCH", _YOURS, _VERSION, _RENAMED | {"attendees": [{"email": "sam@example.org"}]}),
         _yes_to("yours"),
+    ),
+    "a yes used to invite someone else too": (
+        (
+            "PATCH",
+            f"{_HOSTED}=all",
+            _VERSION,
+            {"attendees": [{"email": "sam@example.org"}, _EVE, {"email": "mallory@example.org"}]},
+        ),
+        _ADDS_EVE,
     ),
 }
 _CONNECTION = "google:00000000-0000-4000-8000-000000000002"

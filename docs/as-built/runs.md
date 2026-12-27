@@ -18,7 +18,7 @@ What an agent's run is, whatever it does: the [chat](chat.md) has the loop that 
 
 ## The table of runs
 
-`tests/test_run_table.py` has a row for each kind of run (tech §1.3): for an agent's, by what started it, its tools with the commands each may give, and its way out; for a model's, by its job, its commands and that it has no tool; a script's is given none. It is compared with the code, so a new job, trigger, tool or command without its row fails.
+`tests/run_rows.py` has a row for each kind of run (tech §1.3): for an agent's, by what started it, its tools with the commands each may give, and its way out; for a model's, by its job, its commands and that it has no tool; a script's is given none. `tests/test_run_table.py` compares it with the code, so a new job, trigger, tool or command without its row fails.
 
 ## What no run may do
 

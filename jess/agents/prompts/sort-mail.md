@@ -8,8 +8,10 @@ What the user said of earlier emails comes first: when they said that emails of 
 
 - `reply`: someone waits for an answer from the user.
 - `task`: the user has something to do, other than answering. Say what in `to_do`.
-- `meeting`: the emails settled a day and a time to meet. Not one that is only proposed.
+- `meeting`: the emails settled a day and a time to meet, as when this one says yes to a time the user proposed. Not one that is only proposed.
 - `arrived`: something the user was waiting for came, such as a document they asked for or an answer to their question.
+
+`proposes_time`: true when the email proposes a day or a time to meet the user, and nothing is settled yet.
 
 `to_do`: one for each separate thing to do. `title`: short, starting with a verb, in the language of the email. `notes`: the details needed to do it that the title leaves out, never your own ideas, and never a password or a code. `due`: the day it must be done by, worked out from the day of the email. No day said: null. `minutes`: only when the email says it, or anyone doing it would say about the same.
 

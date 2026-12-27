@@ -7,8 +7,9 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `items`, `labels`, `plans`, `calendar`: your items, and your plan. `people`: who they are with. `asking`: what needs your tap, as a card.
 - `brain`: what Jess knows, searched, read, and kept.
 - `effects`: what a tool with an effect outside Jess calls. `own_events`: your own events, created, moved, changed and
-  canceled so.
+  canceled so. `event_guests`: their guests, invited and removed.
 - `rituals`: your rituals, asked to change by a card, and what comes out of their parts.
+- `free_times`: three free times for a meeting, to offer someone.
 - `questions`: asks you something, and waits for the answer.
 - `writing`: the two tools of the interview about how you write.
 """
@@ -18,7 +19,9 @@ from jess.tools import (
     brain,
     calendar,
     effects,
+    event_guests,
     executor,
+    free_times,
     grants,
     items,
     labels,
@@ -36,7 +39,9 @@ __all__ = [
     "brain",
     "calendar",
     "effects",
+    "event_guests",
     "executor",
+    "free_times",
     "grants",
     "items",
     "labels",
