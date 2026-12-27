@@ -20,8 +20,10 @@ ROOT = "root"
 POSTGRES_ID = 999
 # Never copied into a snapshot (tech §1.10)
 VAULT_KEY_FOLDER = "config/vault-key"
-# The local backups, by who writes them (tech §2.8): PostgreSQL's user, `secrets` and Jess's worker
+# The local backups, by who writes them (tech §2.8): PostgreSQL's user, `secrets`, and Jess's worker for the last two
 DATABASE_BACKUPS, VAULT_BACKUPS, DATA_BACKUPS = "backups/db", "backups/vault", "backups/data"
+# A copy of each file of sources/, which the worker puts back there when one is missing (tech §2.9)
+SOURCE_BACKUPS = "backups/sources"
 
 
 # The brain's search index, made again from data/ when it is missing: in no backup and no snapshot (tech §6.2)
@@ -52,7 +54,9 @@ FOLDERS = (
     Spec(DATABASE_BACKUPS, POSTGRES_ID, GROUP, 0o2750),
     Spec(VAULT_BACKUPS, USER, GROUP, 0o700),
     Spec(DATA_BACKUPS, USER, GROUP, 0o2770),
+    Spec(SOURCE_BACKUPS, USER, GROUP, 0o2770),
     Spec("captures", USER, GROUP, 0o2770),
+    Spec("sources", USER, GROUP, 0o2770),
     Spec("workspaces", USER, GROUP, 0o2770),
     Spec("vault", USER, GROUP, 0o700),
     Spec(INDEX, USER, GROUP, 0o700),

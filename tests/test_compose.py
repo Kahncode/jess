@@ -92,6 +92,16 @@ def test_the_database_s_backups_are_made_with_no_network_and_never_written_by_je
     assert files["read_only"]
 
 
+def test_only_jess_reaches_the_files_you_add(services: dict[str, dict[str, Any]]) -> None:
+    holders = {
+        (name, mount["source"].rsplit("}/", 1)[1])
+        for name, service in services.items()
+        for mount in _mounts(service)
+        if mount["source"].endswith("/sources")
+    }
+    assert holders == {("api", "sources"), ("worker", "sources"), ("worker", "backups/sources")}
+
+
 def test_the_restored_database_runs_on_the_same_postgresql(services: dict[str, dict[str, Any]]) -> None:
     assert services["postgres-restore"]["image"] == services["postgres"]["image"]
 

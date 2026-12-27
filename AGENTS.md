@@ -123,7 +123,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
 
-- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `backups/` and its three folders, `index/`, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the two images (`jess:local`, and `jess-brain:local` from `jess_brain/Dockerfile`) and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker, `secrets`, `backups` and `brain`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
+- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `backups/` and its folders, `index/`, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the two images (`jess:local`, and `jess-brain:local` from `jess_brain/Dockerfile`) and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker, `secrets`, `backups` and `brain`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
 - On a server, the same stack: `docker compose --env-file /srv/jess/config/.env -f deploy/compose.yaml up --detach --wait`.
 
 **Check** (CI runs all of them, behind the single required check `ci-ok`)

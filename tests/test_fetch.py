@@ -1,5 +1,6 @@
 """Backups fetched back from the bucket (tech §2.8), as `python -m jess secrets fetch` does for the host tools."""
 
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -32,6 +33,13 @@ def _full(bucket: FakeBucket, name: str, ended: datetime, last_segment: int, *, 
     bucket.objects[f"{folder}/tar_partitions/part_1.tar.zst"] = name.encode()
     bucket.objects[f"{folder}_backup_stop_sentinel.json"] = json.dumps(ending).encode()
     bucket.stored_at[f"{folder}_backup_stop_sentinel.json"] = ended + copied
+
+
+def _sources(bucket: FakeBucket, *contents: bytes) -> list[str]:
+    """Files you added, in the bucket under their hash."""
+    names = [hashlib.sha256(content).hexdigest() for content in contents]
+    bucket.objects |= {f"jess/sources/{name}": content for name, content in zip(names, contents, strict=True)}
+    return names
 
 
 @pytest.fixture
@@ -81,6 +89,16 @@ async def test_a_moment_gets_the_full_backup_before_it_and_the_changes_up_to_the
     assert not (tmp_path / "escaped").exists()
 
 
+async def test_a_moment_gets_the_files_you_added_that_this_server_no_longer_has(
+    bucket: FakeBucket, tmp_path: Path
+) -> None:
+    here, deleted = _sources(bucket, b"a contract", b"an invoice")
+
+    await _fetch(bucket, tmp_path, Asked(until=DAY + timedelta(hours=10), sources_here=frozenset({here})))
+
+    assert [(path.name, path.read_bytes()) for path in (tmp_path / "sources").iterdir()] == [(deleted, b"an invoice")]
+
+
 async def test_a_moment_before_every_full_backup_fetches_nothing(bucket: FakeBucket, tmp_path: Path) -> None:
     with pytest.raises(NothingToFetchError):
         await _fetch(bucket, tmp_path, Asked(until=DAY - timedelta(minutes=1)))
@@ -119,6 +137,7 @@ def _lost_server(bucket: FakeBucket, folder: Path) -> tuple[str, bytes]:
 
 async def test_a_new_server_gets_the_newest_of_everything_with_its_kit(bucket: FakeBucket, tmp_path: Path) -> None:
     kit, key = _lost_server(bucket, tmp_path)
+    [source] = _sources(bucket, b"a contract")
     to = tmp_path / "fetched é"
     to.mkdir()
 
@@ -131,6 +150,7 @@ async def test_a_new_server_gets_the_newest_of_everything_with_its_kit(bucket: F
     assert Vault.open(to / "vault.db", read_key(to / "master.key")).bucket() == BUCKET
     assert read_key(to / "master.key") == key
     assert (to / "data.bundle").read_bytes() == b"files"
+    assert (to / "sources" / source).read_bytes() == b"a contract"
 
 
 async def test_a_kit_that_is_old_or_cut_short_is_refused_before_anything_is_used(
@@ -149,12 +169,13 @@ async def test_the_test_gets_the_newest_backup_and_leaves_the_vault_where_it_ope
     bucket: FakeBucket, tmp_path: Path
 ) -> None:
     _, key = _lost_server(bucket, tmp_path)
+    [source] = _sources(bucket, b"a contract")
     to = tmp_path / "fetched é"
     to.mkdir()
 
     fetched = await _fetch(bucket, to, Asked(test=True), key)
 
-    assert fetched.backup == OTHER_LINE
+    assert (fetched.backup, fetched.sources) == (OTHER_LINE, [source])
     assert [path.name for path in to.iterdir()] == ["db"]
 
 
@@ -171,6 +192,17 @@ async def test_a_vault_in_the_bucket_that_does_not_open_fails_the_test(
 
     with pytest.raises(NothingToFetchError, match="doesn't open"):
         await _fetch(bucket, tmp_path / "fetched é", Asked(test=True), key)
+
+
+async def test_a_file_you_added_that_is_damaged_in_the_bucket_fails_the_test(
+    bucket: FakeBucket, tmp_path: Path
+) -> None:
+    _, key = _lost_server(bucket, tmp_path)
+    [source] = _sources(bucket, b"a contract")
+    bucket.objects[f"jess/sources/{source}"] = b"a contrac"
+
+    with pytest.raises(NothingToFetchError, match="damaged"):
+        await _fetch(bucket, tmp_path, Asked(test=True), key)
 
 
 async def test_without_a_bucket_there_is_nothing_to_test(tmp_path: Path) -> None:

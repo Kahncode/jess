@@ -258,6 +258,12 @@ jobs:
         run: $COMPOSE up --detach --wait --wait-timeout 180
       - name: Ready, with the worker ticking
         run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
+      - name: The process that reads a file reaches no network, secret, other file or program
+        run: |
+          # The worker can read both: its secrets, and what you add
+          $COMPOSE exec --no-TTY worker sh -c 'echo invented > /srv/jess/captures/probe &&
+            python -m jess confined /run/secrets/db_app_password /run/secrets/secrets_token /srv/jess/captures/probe;
+            code=$?; rm /srv/jess/captures/probe; exit $code'
       - name: The image's version and commit, in its labels and in /health
         env:
           COMMIT: ${{ github.sha }}
@@ -601,6 +607,7 @@ jobs:
             "$JESS_ROOT/backups/db 999:$(id -g jess) 2750"
             "$JESS_ROOT/backups/vault $jess 700"
             "$JESS_ROOT/backups/data $jess 2770"
+            "$JESS_ROOT/backups/sources $jess 2770"
             "$JESS_ROOT/config 0:$(id -g jess) 750"
             "$JESS_ROOT/config/secrets 0:0 700"
             "$JESS_ROOT/config/secrets/db_app_password 0:0 444"
@@ -613,13 +620,14 @@ jobs:
             "$JESS_ROOT/data $jess 2770"
             "$JESS_ROOT/db 999:999 700"
             "$JESS_ROOT/index $jess 700"
+            "$JESS_ROOT/sources $jess 2770"
             "$JESS_ROOT/vault $jess 700"
             "$JESS_ROOT/workspaces $jess 2770"
           )
           diff <(printf '%s\n' "${expected[@]}") \
-            <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,backups/db,backups/vault,backups/data,config,config/secrets} \
+            <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,backups/db,backups/vault,backups/data,backups/sources,config,config/secrets} \
             "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token} \
-            "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,index,vault,workspaces})
+            "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,index,sources,vault,workspaces})
           # The user who ran sudo joined the group
           grep -qw jess <<<"$(id -nG "$USER")"
           sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"
@@ -636,15 +644,26 @@ jobs:
           query "CREATE TABLE ci_data (note text); INSERT INTO ci_data VALUES ('then')"
           echo 'then' | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
           compose run --rm --no-TTY --no-deps worker data save
+          # A file you added, with its local copy, which the worker makes in use
+          file=$(printf 'An invented contract' | sha256sum | cut -d' ' -f1)
+          for folder in sources backups/sources; do
+            printf 'An invented contract' | sudo -u jess tee "$JESS_ROOT/$folder/$file" > /dev/null
+          done
+          query "INSERT INTO sources (id, user_id, sha256, name, media_type, size_bytes, state) SELECT gen_random_uuid(), id, '$file', 'contract.txt', 'text/plain', 20, 'ready' FROM users"
           sleep 2
           moment=$(date --utc +%Y-%m-%dT%H:%M:%SZ)
           sleep 2
-          query "UPDATE ci_data SET note = 'now'"
+          query "UPDATE ci_data SET note = 'now'; DELETE FROM sources"
+          sudo rm "$JESS_ROOT/sources/$file"
           echo now | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
           passkey go-back "$RUNNER_TEMP/passkey.json" "$moment"
           [ "$(state)" = "then then" ] || { state >&2; exit 1; }
+          # The file deleted since is back, from its local copy
+          [ "$(query "SELECT sha256 FROM sources")" = "$file" ]
+          timeout 60 sudo bash -c "until [ -e $JESS_ROOT/sources/$file ]; do sleep 1; done"
           passkey undo "$RUNNER_TEMP/passkey.json"
           [ "$(state)" = "now now" ] || { state >&2; exit 1; }
+          [ "$(query "SELECT count(*) FROM sources")" = 0 ]
           # Its approval is used once, and what it left is gone
           sudo test ! -e "$JESS_ROOT/vault/go-back.json"
           [ -z "$(sudo find "$JESS_ROOT/updates/left" "$JESS_ROOT/updates/going-back" -mindepth 1 2> /dev/null)" ]
@@ -722,8 +741,13 @@ jobs:
           query "UPDATE ci_data SET note = 'last'"
           echo last | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
           compose run --rm --no-TTY --no-deps worker data save
+          # A file added two days ago, which the restore test looks for in the bucket: the nightly backup copies it
+          file=$(printf 'Another invented contract' | sha256sum | cut -d' ' -f1)
+          printf 'Another invented contract' | sudo -u jess tee "$JESS_ROOT/sources/$file" > /dev/null
+          query "INSERT INTO sources (id, user_id, sha256, name, media_type, size_bytes, state, created_at) SELECT gen_random_uuid(), id, '$file', 'contract.txt', 'text/plain', 25, 'ready', now() - interval '2 days' FROM users"
           sudo bash -c "rm $JESS_ROOT/backups/data/data-*.bundle $JESS_ROOT/backups/vault/vault-*.db"
           passkey nightly "$RUNNER_TEMP/passkey.json"
+          timeout 60 sudo bash -c "until [ -e $JESS_ROOT/backups/sources/$file ]; do sleep 1; done"
           timeout 60 sudo bash -c "until ls $JESS_ROOT/backups/data/data-*.bundle $JESS_ROOT/backups/vault/vault-*.db; do sleep 1; done"
           query "SELECT pg_switch_wal()"
           # The copy takes only what hasn't changed for a minute
@@ -763,6 +787,8 @@ jobs:
           rm "$RUNNER_TEMP/kit"
           restored="$(query "SELECT note FROM ci_data") $(sudo cat "$JESS_ROOT/data/ci-note.md")"
           [ "$restored" = "last last" ] || { echo "::error::restored: $restored"; exit 1; }
+          timeout 60 sudo bash -c "until [ -e $JESS_ROOT/sources/$file ]; do sleep 1; done"
+          [ "$(sudo cat "$JESS_ROOT/sources/$file")" = 'Another invented contract' ]
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready
           passkey sign-in "$RUNNER_TEMP/passkey.json"
           # The vault came back with its key: it still has the bucket, and copies to it

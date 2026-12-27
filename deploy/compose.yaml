@@ -253,6 +253,12 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/captures
         target: /srv/jess/captures
         bind: {create_host_path: false}
+      # The files you add, kept (tech §2.9). No other container has them
+      - &sources
+        type: bind
+        source: ${JESS_ROOT:-/srv/jess}/sources
+        target: /srv/jess/sources
+        bind: {create_host_path: false}
       # When the database's last backup was
       - &database-backups
         type: bind
@@ -295,11 +301,17 @@ services:
     volumes:
       - *data
       - *captures
+      - *sources
       - *database-backups
       # The data folder's nightly bundles
       - type: bind
         source: ${JESS_ROOT:-/srv/jess}/backups/data
         target: /srv/jess/backups/data
+        bind: {create_host_path: false}
+      # A copy of each file of sources/, from which one that is missing comes back, as after a restore
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/backups/sources
+        target: /srv/jess/backups/sources
         bind: {create_host_path: false}
     networks: [app, database, secrets, jess-sandbox, brain]
     depends_on: *after-migrations

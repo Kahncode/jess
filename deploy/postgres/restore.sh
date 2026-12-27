@@ -7,7 +7,8 @@
 #   UNTIL      the moment, as `2026-12-21 18:00:00+00`; empty: every change there is
 #   OLDER      a folder of backups fetched from the bucket, for a moment older than the ones on this server; or empty
 #   TEST       `yes` for a database that is thrown away: it saves nothing among the backups, gets no password, must have
-#              reached the last change there is, and has its rows counted, on the standard output
+#              reached the last change there is, and has its rows counted, on the standard output, with the files you
+#              added that it names
 #
 # PostgreSQL recovers with no network, then becomes a server of its own again: that starts a new timeline, which it
 # saves among the local backups like any other change. Its two accounts get this server's passwords: on a new server,
@@ -72,6 +73,10 @@ FROM (SELECT pg_snapshot_xmax(pg_current_snapshot())::text::bigint AS ended) AS 
     generate_series(greatest(ended - 1000, 3), ended - 1) AS each;
 SELECT format('SELECT %L, count(*) FROM public.%I', relname, relname) FROM pg_class
 WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY relname \gexec
+-- The files you added, for the bucket to have: not those of the last day, whose copy may still be on its way. A
+-- backup of a release without them has no such table
+SELECT $$SELECT 'source', sha256 FROM public.sources WHERE sha256 IS NOT NULL AND created_at < now() - interval '1 day' ORDER BY sha256$$
+WHERE to_regclass('public.sources') IS NOT NULL \gexec
 SQL
     pg_ctl --pgdata "$PGDATA" --wait --timeout 600 --mode fast stop >/dev/null
     exit
