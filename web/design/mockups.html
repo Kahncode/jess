@@ -1937,6 +1937,23 @@ DAILY.INBOX = (() => {
 })();
 </script>
 <script>
+// Every day: a script that reads your data wants to reach a service for the first time. The only card a script needs.
+(() => {
+  const { quote, facts, approvalCard } = DAILY;
+  const { MOMENTS, LINES } = DAILY.INBOX;
+  const part = (title, html) => `<section class="d-sec"><h3>${title}</h3>${html}</section>`;
+  MOMENTS['A service a script wants'] = {
+    key: 'service', group: 'This week', ic: 'plug', title: 'Let my scripts use Ledgerly', gist: 'To file your invoices', right: '',
+    main: approvalCard({
+      title: 'Let my scripts send to this service', rows: [['Service', 'api.ledgerly.example'], ['Wanted by', 'File invoices, a new script'], ['It reads', 'Your mail, your files'], ['Key', 'None saved']],
+      foot: 'Expires in a week. No answer means no.', options: ['Allow it', "Don't allow it"],
+    }),
+    context: part('What you asked', quote('You, in "Invoices", today 10:12', 'Put every invoice in Ledgerly too.')) + part('If you allow it', facts([['From then on', 'Any script of mine can send your data there, without asking'], ['Still asks', 'Emails, invitations and payments'], ['Take it back', '<button class="d-link" data-go="settings:Skills and scripts">Skills and scripts</button>']])),
+  };
+  Object.assign(LINES, { 'Allow it': ['Allowed. File invoices is on.'], "Don't allow it": ['Not allowed. File invoices stays off.'] });
+})();
+</script>
+<script>
 // Every day: a Google sign-in that ended. Jess plans on every calendar or not at all (tech §2.3), so this comes first.
 (() => {
   const { facts, work } = DAILY;
@@ -2246,7 +2263,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'An approval you can allow', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'A meeting agreed by email', 'A message for WhatsApp', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'A meeting agreed by email', 'A message for WhatsApp', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -2268,6 +2285,7 @@ DAILY.INBOX = (() => {
     { state: 'Key caught', title: 'Web search', word: '', gist: 'I removed a key from your message', dot: '', right: '09:15' },
   ];
   LIST.push({ state: 'Voice interview', title: 'How you write', word: 'Needs an answer', gist: 'Which of these would you send?', dot: 'soon', right: '09:05' });
+  LIST.push({ state: 'Make this a script?', title: 'Invoices', word: 'Needs an answer', gist: 'Make this a script?', dot: 'soon', right: '08:58' });
   const OLDER = [['What did the banker say about rates?', '3.1% for ten years', 'Mon 14/12'], ['Ideas for the workshop', 'Three openings, one kept', 'Fri 11/12']];
   const table = (heads, rows) => `<table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>`;
   const task = (name, rows) => `<section class="d-sec" data-from="setup"><div class="d-head"><h3>Task</h3><a class="d-link small" href="#item">Open it</a></div><p>${name}</p>${facts(rows)}</section>`;
@@ -2295,6 +2313,9 @@ DAILY.INBOX = (() => {
     'Voice interview': { makes: 'How you write',
       html: says('<p>I read 30 emails you sent. To clients you answer in the first line and ask one question at a time. Is that on purpose?</p>') + me('Yes. And never long, they read on their phone.') + says('<p>Noted. Now two ways to say no to a client:</p>') + question({ q: 'Which would you send?', why: 'A client asks for the work a week early.', options: ['"Hi Marta, next week is full. The 22nd works. Alex"', '"Hi Marta, thanks for asking. I would love to help, but next week is tricky. Could the 22nd work?"', 'Neither'], by: 'Question 4 of about 10. Stop whenever you like.' }),
       panel: `<section class="d-sec" data-from="jess"><h3>So far</h3>${facts([['Everywhere', 'Short sentences'], ['Work email, clients', 'The answer first. One question per email. Never long'], ['Work email, colleagues', 'Not asked yet'], ['WhatsApp, friends', 'Not asked yet']])}</section><p class="small muted" data-from="fixed">I add nothing to ${`<button class="d-link" data-go="settings:How you write">How you write</button>`} until you say so at the end.</p>` },
+    'Make this a script?': { makes: 'About',
+      html: me('Rename the invoices in my downloads by date and client, like last month.') + says(`<p>Done, 9 files.</p>${work('read 9 invoices<br>renamed 9 files<br>21 seconds · $0.04')}`) + question({ q: 'Make this a script?', why: 'You asked for the same on 16/11. Then I do it the same way each time, and it costs nothing.', options: ['Yes', 'Not this one'], by: 'You can go on without answering.' }),
+      panel: task('Sort the invoices', [['Space', 'Work'], ['When', 'Done today 08:57']]) },
     Stopped: { makes: 'About',
       html: me('Ask the ski hotel if we can check in at noon.') + says(`<p>I wrote a short email and asked for your yes.</p><p class="row small muted">${icon('close')}You said no to sending it, 09:48</p><p>Stopped because you declined the email. The draft is saved. I won't ask again unless you bring it up.</p>`),
       panel: quote('Draft to the ski hotel, not sent', 'Hello, could we check in at noon on 03/02? Our train arrives early.') + task('Arrive early at the hotel', [['Project', 'Ski week'], ['When', 'Not planned yet']]) },
@@ -2330,7 +2351,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'chats', group: 'Every day', name: 'Chats', tab: null, desktop, phone: phoneView,
     note: 'The conversation in the middle, what it is making on the right. What comes out lives in its task, so a chat can be closed and forgotten.',
-    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'List'],
+    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'List'],
     ready(root, state) {
       count(root, DAILY.INBOX.ITEMS.length);
       if (state === 'Over the cap') root.querySelectorAll('.d-spend').forEach(m => { m.classList.add('over'); m.querySelector('span').textContent = '$20.40 / $20'; m.querySelector('i').style.width = '100%'; });
@@ -2717,6 +2738,19 @@ J.guide = (() => {
   const ownTime = `<div class="card" data-from="setup"><h3>When</h3><div class="row"><span class="seg"><button aria-pressed="true">Follows my hours</button><button aria-pressed="false">At a time I set</button></span></div><p class="muted">Two hours before your last work window of the week ends: Fridays 16:00. Change your windows, and it moves along.</p></div>`;
   /* A ritual of the user's own: parts and a time */
   const fresh = `<div class="card" data-from="fixed"><h3>A ritual of your own</h3>${J.field('Name', 'Monthly look at money')}<div class="row">${field('Every', 'First Saturday')}${field('At', '10:00')}</div>${J.lines([J.line('What did I spend on', 'Yours: "Go through my spending list with me"', `<button class="btn sm">${icon('edit')}Edit</button>`)])}<div class="row"><button class="btn">${icon('plus')}Add a part</button></div><p class="small muted">It stays off until it ran once and you saw what it does.</p><div class="row"><button class="btn primary">${icon('run')}Try it now</button><button class="btn" data-go="automations:All">${icon('close')}Leave it</button></div></div>`;
+  /* A routine of the user's own, from M12: parts can be scripts and skills, and it can start when something happens. */
+  const STARTS = ['New mail', 'A file is added', 'A meeting ends', 'Something I describe'];
+  const starts = on => `<div class="card" data-from="fixed"><h3>When</h3><div class="row"><span class="seg"><button aria-pressed="false">Follows my hours</button><button aria-pressed="false">At a time I set</button><button aria-pressed="true">When something happens</button></span></div><div class="row">${STARTS.map(s => `<button class="j-pick" aria-pressed="${s === on}">${s}</button>`).join('')}</div>${field('Only', 'With Northwind')}</div>`;
+  const STEPS = [['Read a meeting', 'A skill', 'brain:A skill'], ['Update the project page', 'A script', 'brain:A script'], ['What to answer them', 'Yours: "Suggest one next step, in a line"', '']];
+  const steps = J.section('What it does', `${J.from('setup', J.lines(STEPS.map(([name, sub, go], i) => J.line(name, sub, `${go ? `<button class="btn sm" data-go="${go}">Open</button>` : `<button class="btn sm">${icon('edit')}Edit</button>`}${J.onOff(true, name)}`))))}<div class="card" data-from="fixed"><h3>Add a part</h3><div class="row"><button class="btn">Something I already do</button><button class="btn">A skill or a script</button><button class="btn">In your words</button></div></div>`, 'In this order. Each part gets what the ones before it found.');
+  const routine = `<div><h2>After every Northwind call</h2><p class="muted">Routine · Work</p></div><div class="row" data-from="fixed"><button class="btn">Run now</button><button class="btn">Skip next</button>${`<button class="btn">${icon('pause')}Pause</button>`}</div>
+    <div class="j-aside"><div class="j-page">${J.from('jess', '<p class="j-read">Reads the transcript of each call, updates the project, and suggests one next step.</p>')}<div class="field"><input aria-label="Change it" placeholder="Change it: say what should be different">${icon('mic')}</div>${starts('A meeting ends')}${steps}${J.section('What happened', J.from('setup', runs({ runs: [['Mon 14/12', '5 things found', '$0.12'], ['Mon 07/12', '3 things found', '$0.10']] })))}</div>
+    <dl class="j-facts one" data-from="setup"><dt class="small">When</dt><dd>A meeting with Northwind ends</dd><dt class="small">Uses</dt><dd>1 skill, 1 script</dd><dt class="small">Cost</dt><dd>$0.12 a call</dd></dl></div>`;
+  /* A script that broke: Jess repairs it, and asks for nothing. */
+  const fixing = `<div><h2>Check for new invoices</h2><p class="muted">Routine · Work</p></div><div class="card"><div class="row"><span class="dot active"></span><h3>It broke at 14:00. I'm fixing it</h3></div><p data-from="jess">An invoice had no due date, which my script didn't expect. I'm changing it, then I run it again.</p><p class="small muted" data-from="fixed">Nothing to do. I tell you if I can't.</p></div>
+    ${J.section('What happened', J.from('setup', runs({ runs: [['Today 14:01', 'Fixing it, first try', '$0.03'], ['Today 14:00', 'Broke', '$0'], ['Yesterday', '1 saved', '$0']] })))}`;
+  const stuck = `<div><h2>Check for new invoices</h2><p class="muted">Routine · Work</p></div><div class="card"><div class="row"><span class="dot failed"></span><h3>I can't read one invoice</h3></div><p data-from="jess">The one from Northwind, 14/12, is a scan I can't make out. I tried 3 times. The other 4 are saved.</p><div class="row" data-from="fixed"><button class="btn">Leave this one out</button><button class="btn">Try again</button><button class="btn">${icon('pause')}Pause</button></div></div>
+    ${J.section('What happened', J.from('setup', runs({ runs: [['Today 14:09', 'Third try failed', '$0.03'], ['Today 14:00', 'Broke', '$0'], ['Yesterday', '1 saved', '$0']] })))}`;
   const RITUAL = ['A ritual', 'Writing a part'];
 
   const pane = (a, state) => `<div><h2>${a.name}</h2><p class="muted">${a.kind} · ${a.space === 'Both' ? 'Work and Personal' : a.space}</p></div>
@@ -2725,20 +2759,20 @@ J.guide = (() => {
       ${a.fixed ? '' : `<div class="field"><input aria-label="Change it" placeholder="Change it: say what should be different">${icon('mic')}</div>`}
       ${a.id === 'mail' ? sorted : ''}${a.id === 'review' && RITUAL.includes(state) ? (state === 'A ritual' ? ownTime : '') + parts(state) : ''}${J.section('What happened', J.from('setup', runs(a)))}</div>
     <dl class="j-facts one" data-from="setup">${facts(a).map(([k, v]) => `<dt class="small">${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
-  const items = state => ({ ...Object.fromEntries(A.map(a => [a.id, pane(a, state)])), new: fresh });
+  const items = state => ({ ...Object.fromEntries(A.map(a => [a.id, pane(a, state)])), new: fresh, ...(state === 'A routine of yours' ? { notes: routine } : {}), ...(state === 'Fixing itself' ? { invoices: fixing } : {}), ...(state === "Couldn't fix it" ? { invoices: stuck } : {}) });
 
   const top_ = `<div class="j-top"><div class="grow"><h1>Automations</h1><p class="small muted" data-from="setup">2 running, 14 waiting, 1 failed. $3.90 this month.</p></div><div class="row" data-from="fixed"><button class="btn" data-go="automations:Adding a ritual">${icon('plus')}Add a ritual</button><button class="btn" data-go="automations:Pausing a space">${icon('pause')}Pause a space</button></div></div>`;
   const away = `<div class="j-top"><div class="grow"><h1>Personal is paused</h1><p class="muted">Until Mon 04/01. Its routines skip their times and catch nothing up. Your reminders still come.</p></div><button class="btn primary" data-go="automations:All">Resume Personal</button></div>`;
   const spaces = `<div class="j-top" data-from="fixed"><div class="card grow"><h3>Pause everything in a space</h3><div class="row"><span class="seg"><button aria-pressed="false">Work</button><button aria-pressed="true">Personal</button></span><button class="btn">Until I resume</button>${field('Or until', '04/01/27')}</div><p class="small muted">Your reminders still come. Work goes on as usual.</p><div class="row"><button class="btn" data-go="automations:${AWAY}">${icon('pause')}Pause Personal</button><button class="btn" data-go="automations:All">Leave it</button></div></div></div>`;
   const HEAD = { [AWAY]: away, 'Pausing a space': top_ + spaces };
-  const OPEN = { All: 'skis', 'One open': 'invoices', 'Sort new mail': 'mail', 'A failed one': 'slack', 'A reminder': 'bank', 'Not on yet': 'newsletter', Pausing: 'invoices', 'Moving one': 'review', 'A ritual': 'review', 'Writing a part': 'review', 'Adding a ritual': 'new', [AWAY]: 'prices', 'Pausing a space': 'skis' };
+  const OPEN = { All: 'skis', 'One open': 'invoices', 'Sort new mail': 'mail', 'A failed one': 'slack', 'A reminder': 'bank', 'Not on yet': 'newsletter', Pausing: 'invoices', 'Moving one': 'review', 'A ritual': 'review', 'Writing a part': 'review', 'Adding a ritual': 'new', 'A routine of yours': 'notes', 'Fixing itself': 'invoices', "Couldn't fix it": 'invoices', [AWAY]: 'prices', 'Pausing a space': 'skis' };
   function whole(state, on) {
     return `<div class="j-screen"><div>${HEAD[state] || top_}</div>${J.panes({ list: list(on, state), items: items(state), on, back: 'Automations' })}</div>`;
   }
   screen({
     id: 'automations', group: 'Jess', name: 'Automations', tab: null,
     note: 'Everything Jess does by itself, from one task to every morning, and what stops it: stop the one running, pause one or pause a space. Reminders you set always come.',
-    states: ['All', 'One open', 'Sort new mail', 'A ritual', 'Writing a part', 'Adding a ritual', 'Moving one', 'Pausing', 'A reminder', 'Not on yet', 'Pausing a space', AWAY, 'A failed one'],
+    states: ['All', 'One open', 'Sort new mail', 'A ritual', 'Writing a part', 'Adding a ritual', 'A routine of yours', 'Fixing itself', "Couldn't fix it", 'Moving one', 'Pausing', 'A reminder', 'Not on yet', 'Pausing a space', AWAY, 'A failed one'],
     desktop: state => `<div class="body full">${whole(state, OPEN[state])}</div>`,
     phone: state => whole(state, ['All', 'Pausing a space'].includes(state) ? '' : OPEN[state]),
   });
@@ -2840,6 +2874,30 @@ J.brain = (() => {
 })();
 </script>
 <script>
+// Jess: a change to a skill or a script that waits for you, beside the one in use.
+(() => {
+  const { FILES } = J.brain;
+  const draft = ({ title, why, change, note }) => `<div class="card"><div><h3>${title}</h3><p class="muted" data-from="jess">${why}</p></div>
+    <div class="j-doc j-read" data-from="jess">${change}</div><p class="small muted" data-from="fixed">${note}</p>
+    <div class="row" data-from="fixed"><button class="btn">${icon('check')}Use it</button><button class="btn">${icon('edit')}Edit</button><button class="btn">${icon('trash')}Drop it</button></div></div>`;
+  J.brain.skillDraft = () => draft({
+    title: 'One change waits for you', why: 'Marta wrote that prices without tax confuse her accounting. I learned this from her email, so I ask first.',
+    change: '<p>3. Give one price<ins>, with and without tax</ins>. Offer an option only when they asked.</p>', note: 'Until you choose, I use the page below as it is.',
+  }) + FILES.skill.page;
+  /* A skill that came with Jess, changed by you and by an update: put together, yours first. */
+  FILES.theme = { path: 'Skills', name: 'Write a theme', kind: 'Skill, came with me. You changed it on 02/12/26', links: [],
+    page: '<div class="j-md" data-from="jess"><p>How I write or change a theme: both modes, the phone too, and approvals always readable.</p></div>' };
+  J.brain.skillUpdate = () => `<div class="card"><div><h3>I put the update into your version</h3><p class="muted" data-from="fixed">Until you choose, I use yours as it was.</p></div>
+    <div data-from="jess">${J.lines([J.line('New', 'I check the contrast of each pair of colors'), J.line('Stays yours', 'I always start from your green. The update wanted to ask each time')])}</div>
+    <div class="row" data-from="fixed"><button class="btn">${icon('check')}Use it</button><button class="btn">${icon('edit')}Edit</button><button class="btn">${icon('close')}Keep mine as it was</button></div></div>` + FILES.theme.page;
+  /* Two facts that can't both be true, on the page they are on. */
+  J.brain.contradiction = page => `<div class="card" data-from="fixed"><div><h3>Which is right?</h3><p class="muted">Two lines on this page say different things.</p></div><button class="opt" aria-pressed="false"><i></i><span class="grow">Prefers email over calls<br><span class="small muted">You said so, 03/11/26</span></span></button><button class="opt" aria-pressed="false"><i></i><span class="grow">Prefers a call for anything urgent<br><span class="small muted">Her email says so, 10/12/26</span></span></button><button class="opt" aria-pressed="false"><i></i><span class="grow">Both</span></button></div>${page}`;
+  J.brain.scriptDraft = () => `<div class="card"><div><h3>One change waits for you</h3><p class="muted" data-from="jess">You asked twice this month about an invoice I hadn't mentioned yet. I could tell you earlier.</p></div>
+    <div data-from="jess">${J.lines([J.line('Now', 'I tell you a week before an invoice is due'), J.line('With the change', 'I tell you two weeks before'), J.line('This week', 'You would also have heard about Northwind, €480, due 28/12')])}</div>
+    <div class="row" data-from="fixed"><button class="btn">${icon('check')}Use it</button><button class="btn">${icon('trash')}Drop it</button></div></div>` + FILES.invoice.page;
+})();
+</script>
+<script>
 // Jess: Brain. Every file Jess knows from: a tree, the open file, and what it links to.
 (() => {
   const { FILES, FOLDERS } = J.brain;
@@ -2868,8 +2926,8 @@ J.brain = (() => {
 
   const typing = `<section class="j-sec"><h2>3 files</h2><div class="j-group" data-from="setup" style="margin:0 -10px">${HITS.map(hit).join('')}</div><p class="small muted">Press Enter to ask me instead.</p></section>`;
   const items = { ...Object.fromEntries(Object.entries(FILES).map(([id, f]) => [id, doc(f)])), search, typing, create: J.brain.create() };
-  const ON = { Browse: 'contoso', 'A page': 'contoso', 'A skill': 'skill', 'A script': 'invoice', Search: 'search', 'Core facts': 'core', 'Search, typing': 'typing', 'No search model': 'typing', 'A person': 'marta', "A person's hours": 'marta', Editing: 'contoso', 'New page': 'create' };
-  const CHANGED = { 'No search model': () => ({ typing: typing + noModel }), "A person's hours": () => ({ marta: doc({ ...FILES.marta, page: J.brain.person(true) }) }), Editing: () => ({ contoso: J.brain.write(FILES.contoso) }) };
+  const ON = { Browse: 'contoso', 'A page': 'contoso', 'A skill': 'skill', 'A draft of a skill': 'skill', 'A script': 'invoice', 'A draft of a script': 'invoice', 'A skill with an update': 'theme', 'Two facts disagree': 'marta', Search: 'search', 'Core facts': 'core', 'Search, typing': 'typing', 'No search model': 'typing', 'A person': 'marta', "A person's hours": 'marta', Editing: 'contoso', 'New page': 'create' };
+  const CHANGED = { 'No search model': () => ({ typing: typing + noModel }), "A person's hours": () => ({ marta: doc({ ...FILES.marta, page: J.brain.person(true) }) }), Editing: () => ({ contoso: J.brain.write(FILES.contoso) }), 'A draft of a skill': () => ({ skill: doc({ ...FILES.skill, page: J.brain.skillDraft() }) }), 'A skill with an update': () => ({ theme: doc({ ...FILES.theme, page: J.brain.skillUpdate() }) }), 'Two facts disagree': () => ({ marta: doc({ ...FILES.marta, page: J.brain.contradiction(FILES.marta.page) }) }), 'A draft of a script': () => ({ invoice: doc({ ...FILES.invoice, page: J.brain.scriptDraft() }) }) };
   const TYPED = { Search: 'What did the bank say about the rate?', 'Search, typing': 'bank rate', 'No search model': 'bank rate' };
   const noModel = `<div class="card" data-from="fixed" style="margin-top:24px"><p>These hold the exact words you typed. With a search model, I also find files that say it another way.</p><div><button class="btn" data-go="settings:Tools and models">Pick a model</button></div></div>`;
   const top_ = state => `<div class="j-top"><h1>Brain</h1><div class="field grow" style="max-width:640px;min-width:240px">${icon('search')}<input aria-label="Ask or search" placeholder="Ask, or search every file" value="${TYPED[state] || ''}"></div><span class="grow j-wide-only"></span><button class="btn">${icon('plus')}New page</button></div>`;
@@ -2877,7 +2935,7 @@ J.brain = (() => {
   screen({
     id: 'brain', group: 'Jess', name: 'Brain', tab: null,
     note: 'Every file Jess knows from, to browse, read and correct: people, projects, notes, skills, scripts and sources.',
-    states: ['Browse', 'A skill', 'A script', 'Search', 'Core facts', 'A page', 'A person', "A person's hours", 'Editing', 'New page', 'Search, typing', 'No search model'],
+    states: ['Browse', 'A skill', 'A draft of a skill', 'A script', 'A draft of a script', 'A skill with an update', 'Two facts disagree', 'Search', 'Core facts', 'A page', 'A person', "A person's hours", 'Editing', 'New page', 'Search, typing', 'No search model'],
     desktop: state => `<div class="body full">${whole(state, ON[state])}</div>`,
     phone: state => whole(state, state === 'Browse' ? '' : ON[state]),
   });
@@ -4329,17 +4387,17 @@ KEYS.now = { ...KEYS.defaults };
 <script>
 // Set up: Settings, the frame around its pages. Each page registers itself in J.pages.
 (() => {
-  const NAV = ['You', 'How to work with me', 'How you write', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Devices', 'Updates', 'Backups'];
+  const NAV = ['You', 'How to work with me', 'How you write', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Skills and scripts', 'Devices', 'Updates', 'Backups'];
   /* States that show a page at another moment */
   const OF = { 'How you write, empty': 'How you write', 'A rule you wrote': 'How to work with me', 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Connect Google, with help': 'Connections', 'Google connected': 'Connections', 'Google reconnected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections', 'Remove Google': 'Connections', 'Google Maps key': 'Connections' };
-  const ABOUT = ['Your name, home and time zone', 'What I should know, and my character', 'For what I write in your name', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
+  const ABOUT = ['Your name, home and time zone', 'What I should know, and my character', 'For what I write in your name', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'What I learned to do, and how it is kept in order', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
   const pageOf = state => (NAV.includes(state) ? state : OF[state] || 'Connections');
   const nav = on => `<nav class="j-nav" aria-label="Settings" data-from="fixed"><h1>Settings</h1>${NAV.map(p => `<button data-go="settings:${p}" ${p === on ? 'aria-current="page"' : ''}>${p}</button>`).join('')}</nav>`;
   const list = `<h1>Settings</h1><div class="j-lines">${NAV.map((p, i) => `<a class="j-line" data-go="settings:${p}"><span>${p}${J.note(ABOUT[i])}</span>${icon('right')}</a>`).join('')}</div>`;
   screen({
     id: 'settings', group: 'Set up', name: 'Settings', tab: null,
     note: 'How Jess plans, what it may do alone, what it is connected to and when it may interrupt. The defaults work without a visit.',
-    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Connect Google, with help', 'Google connected', 'Google reconnected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'How to work with me', 'A rule you wrote', 'How you write', 'How you write, empty', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Go back', 'Reconnect after a restore', 'Phone list'],
+    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Connect Google, with help', 'Google connected', 'Google reconnected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'Skills and scripts', 'How to work with me', 'A rule you wrote', 'How you write', 'How you write, empty', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Go back', 'Reconnect after a restore', 'Phone list'],
     desktop: state => { const s = state === 'Phone list' ? NAV[0] : state; return `<div class="body full"><div class="j-set">${nav(pageOf(s))}<div class="j-body">${J.pages[s](false)}</div></div></div>`; },
     phone: state => (state === 'Phone list' ? list : `<div class="j-phone-head">${J.back('Settings', 'settings:Phone list')}<h1>${pageOf(state)}</h1></div>${J.pages[state](true)}`),
     ready(root, state) { J.fillChosen(root); J.themePreview(state); },
@@ -4371,6 +4429,22 @@ KEYS.now = { ...KEYS.defaults };
     note: 'Once on each device. Jess asks again after 90 days without use.',
     states: Object.keys(STATES), desktop: page, phone: page,
   });
+})();
+</script>
+<script>
+// Set up: Settings, Skills and scripts. What looks after them, the services scripts may use, and what is parked.
+(() => {
+  const open = state => `<button class="btn sm" data-go="brain:${state}">Open</button>`;
+  J.pages['Skills and scripts'] = () => `<div class="j-two"><div class="j-page">
+    ${J.section('Waiting for you', J.from('setup', J.lines([J.line('Write a quote', 'A skill. Learned from an email, so I ask first', open('A draft of a skill')), J.line('Invoice check', 'A script. It would do something new', open('A draft of a script')), J.line('Write a theme', 'A skill that came with me. I put the update into your version', open('A skill with an update'))])), 'Changes I want to make. What is in use stays as it is until you choose.')}
+    ${J.section('Keeping things in order', J.from('fixed', J.lines([
+      J.line('Skills and scripts', 'Sundays 04:00. I merge what is double, update and test. Nothing changes what they do', J.seg(['Weekly', 'Monthly', 'Off'], 'Weekly'), true),
+      J.line('The brain', 'Sundays 05:00. I mend links and merge double pages. I never change a line you wrote', J.seg(['Weekly', 'Monthly', 'Off'], 'Weekly'), true),
+      J.line('Learn from our work', 'When you correct me, or when something took several tries', J.onOff(true, 'Learn from our work')),
+    ])) + J.from('setup', `<p class="small muted">Last time, Sun 13/12: 2 scripts now share one part, 1 package updated, 312 tests pass. ${J.link('See what changed', 'activity')}</p>`))}</div>
+    <div class="j-page">${J.section('Services scripts may use', J.from('setup', J.lines([J.line('api.ledgerly.example', 'Allowed on 15/12/26', '<button class="btn sm">Take back</button>'), J.line('api.parcels.example', 'With a key you saved, 02/11/26', '<button class="btn sm">Take back</button>')])), 'Scripts that read your data reach only these.')}
+    ${J.section('Parked', J.from('setup', J.lines([J.line('Plan a move', 'A skill, last used 03/08/26', '<button class="btn sm">Bring back</button>'), J.line('Compare phone plans', 'A skill, last used 21/07/26', '<button class="btn sm">Bring back</button>')])), 'Not used for 90 days. Nothing is deleted, and I bring one back when it is needed.')}
+    <p class="small muted">All of them are in the ${J.link('Brain', 'brain:A skill')}: 14 skills, 23 scripts.</p></div></div>`;
 })();
 </script>
 <script>

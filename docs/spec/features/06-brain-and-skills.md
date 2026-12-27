@@ -15,6 +15,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - Each fact has one owner system; Jess links instead of copying (e.g. CRM owns contacts). Raw outside sources follow §5b: linked when the provider keeps them, copied into the source store otherwise, never into the brain.
 - Facts from outside content are stored at once as "claimed by source X", never as something you said. After reading outside content, Jess asks before it corrects or deletes a fact or changes the core facts (D136).
 - Correction means deletion, not a "this is wrong" note [user-c §6].
+- **A weekly routine keeps the brain in order** (D172), apart from the one for skills and scripts. It mends dead links and merges duplicate pages Jess wrote, with Undo. It never changes a line you wrote. Two facts that contradict each other are shown on their page, for you to choose.
 
 ### 16b. Always-on context
 Search only finds what something asks for, so a few things are in Jess's mind in every conversation. Two parts, each with a size cap:
@@ -45,11 +46,13 @@ Jess keeps track of the people and companies around you, as a light CRM (D128).
 - **Scripts first.** Anything that can be scripted is a script from the start, never a prose skill first. Skills (SKILL.md, Hermes style, loaded on demand) are only for work that genuinely needs judgment or language.
 - **One shared, well-architected codebase.** Jess's scripts live in one Python codebase with shared modules and reuse, not a collection of isolated one-off scripts. Same standards as Jess's own code: linting, type checks, tests. Jess learns its own skills and scripts; this self-learning loop is core to Jess.
 - **A code curator** (a routine, part of Jess) keeps that codebase healthy: merges duplicates into shared modules, refactors, keeps dependencies and standards current, and fixes failing tests. It works only on the code Jess writes for you; Jess's own internal code is built and maintained outside Jess (in fact) and Jess never modifies it.
-- When something looks repeatable, Jess offers "Make this a script?" (or a skill, when judgment is needed); after non-trivial or corrected work it proposes improvements to the scripts and skills involved.
-- **When new work is used for real:** a new or changed script is used only once its tests and checks pass, like any code change; no pull-request reviews for the user. A prose skill can be used straight away but is treated with caution and retired after failing twice; skills that run in routines or act on the world first need a recorded example checked.
+- **Anything that can be worked out by code is**, and most of that code ends with the task. **The second time you ask for the same thing, Jess offers to keep it** (D170): "Make this a script?", or a skill when it needs judgment, often a script with a short skill around it. It asks each time. After non-trivial or corrected work it improves the scripts and skills involved.
+- **When a script breaks, Jess fixes it** (D171), runs it again and says so. You hear about it as a problem only when it can't, with a choice such as leaving that one out.
+- **You are never asked to review code.** A change that needs your yes is said in plain words, with an example of before and after.
+- **When new work is used for real:** a new or changed script is used only once its tests and checks pass, like any code change; no pull-request reviews for the user. A prose skill can be used straight away but is treated with caution, and gets a fix to look at after failing twice in a row; skills that run in routines or act on the world first need a recorded example checked.
 - **Learning from outside content stays a draft.** When the work Jess learns from had read outside content (an email, a web page, an import), the resulting skill or script change lands as a draft for review, never live.
-- Jess asks only when a new script or skill would let it act on its own on something risky, as a plain-language card.
-- A curator also regularly merges duplicate skills, retires dead ones, and pushes stable skills down into scripts (frequency and autonomy adjustable).
+- **A new script needs your yes in one case:** it reads your data and wants to reach a service you haven't allowed yet. You are asked once per service. What a script then does outside Jess, such as a send, asks as always (§9).
+- A curator also regularly merges duplicate skills, parks those unused for 90 days, and pushes stable skills down into scripts (frequency and autonomy adjustable).
 - Code Jess writes lives in git, with tests; git history allows "revert what you changed" by asking.
 - Installing outside skills is a conversation; they land in quarantine first. Imported skills and scripts are re-evaluated and refactored into the shared codebase, never taken as they are (§4b).
-- Skills and scripts are browsable and editable in the app.
+- Skills and scripts are browsable and editable in the app. Those shipped with Jess too: when a new release changes one you changed, Jess puts the two together, yours first, and shows you what is new (D173).

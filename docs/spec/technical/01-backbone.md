@@ -19,7 +19,7 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 | `postgres` | The database engine | Only `jess` |
 | `backups` | wal-g: the database's nightly full backup (§2.8, D72) | Nothing: no network, `postgres` through its socket |
 | `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the APIs you connect (§5.8), `whatsapp-bridge`, the heartbeat service, public DNS and the domain registries (D151) |
-| `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (internal policy and placeholder resolution) or the open web (external policy) |
+| `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (what each run may reach, and the keys' values) and the web |
 | `sandbox` | All tool execution: bash, git, downloads, Jess-written scripts, Playwright | Only `egress` |
 | `brain` | GBrain: the search index of the brain, over `data/`, read-only (§6.2) | Only `jess`, for embeddings; reached only by `jess` |
 
@@ -46,6 +46,7 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 | Web researcher | no: gets only a question written by core | yes | yes, through `egress` (external) | `sandbox` |
 | Code doer | yes | no: approved arguments only | one action | `jess`, one call through `secrets` |
 | LLM doer (e.g. browser checkout) | yes | no: approved arguments only | one tool | `sandbox` |
+| Script (§4.6) | through Jess's tools, under its grants | when what it reads has some: no text can change what it does | only services you allowed; any public address when it has none of Jess's tools (D167) | `sandbox`, its calls in `jess` |
 | Chat | yes | no, unless you bring outside content in | through Jess's tools under trust rules; once tainted, unseen only to recipients you allowed by name | loop in `jess` API |
 
 - **Readers return typed schemas.** Enums, dates, amounts, validated addresses and IDs can be acted on by code. Free-text fields are tainted and shown to you or stored as "claimed by source X" [features §16].
@@ -72,11 +73,11 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 Granted per run, checked three times:
 1. **Offered:** code builds the run's tool list from its job type; that list is all the model sees.
 2. **Executed:** every tool call goes through `jess`'s executor, which rejects anything outside the grant.
-3. **Network:** `egress` applies the run's policy: `none` (no network at all), `internal` (only `secrets`, with a narrow per-run grant), or `external` (open web, no tokens). An `external` run also has a **route**: `direct` (from the VPS) or `home` (forwarded to `home-exit` after the policy and SSRF checks, §5.5).
+3. **Network:** `egress` applies the run's policy: `none` (no network at all), `named` (only the hosts listed for this run, with placeholders for their keys), or `external` (open web, no tokens, and none of Jess's tools). Google and what else Jess holds are never reached this way: code in the sandbox calls Jess's tools, over the connection `jess` opened to run it, and the executor checks each call (D166). An `external` run also has a **route**: `direct` (from the VPS) or `home` (forwarded to `home-exit` after the policy and SSRF checks, §5.5).
 
 - **Sub-runs have a fixed denylist on top of their grant:** a sub-run can never start further sub-runs, message you or post anywhere, sign in, pay, or create or change routines and schedules (nod, Hermes). Only the parent run can.
-- **Credentials for sandbox code: placeholders, not keys.** A script that calls an authenticated API gets a sealed placeholder in its environment, never the real value. `egress` swaps the placeholder for the real secret (resolved through `secrets`) in headers and URLs **only when the destination is one of that secret's allowed hosts** (recorded in the secret inventory, §6.1); otherwise the request is refused. Unknown placeholders fail closed; placeholders stop working when the run ends. Every swap is logged as a secret use. (OpenClaw's job egress does this; Hermes's iron-proxy is a ready-made implementation to evaluate before building our own.)
-- **SSRF guard in `egress`:** private, loopback, link-local and cloud-metadata addresses are always refused; the sandbox can't change its proxy or CA settings.
+- **Credentials for sandbox code: placeholders, not keys.** A script that calls an authenticated API gets a sealed placeholder in its environment, never the real value. `egress` swaps the placeholder for the real secret (resolved through `secrets`) in headers and URLs **only when the destination is one of that secret's allowed hosts** (recorded in the secret inventory, §6.1); otherwise the request is refused. A request to such a host without its right placeholder is refused; placeholders stop working when the run ends. Every swap is logged as a secret use. The proxy is iron-proxy (D169): each run has a signed token, and `secrets` answers what that token may reach, for a second at most, so ending a run closes its way out.
+- **SSRF guard in `egress`**, on the address a name resolves to: private, loopback, link-local and cloud-metadata addresses are always refused; the sandbox can't change its proxy or CA settings.
 
 ### 1.5 Effects, credentials, confidentiality and the checker
 - **`secrets` holds every credential, not the logic.** The MCP client lives in `jess`. Its HTTP requests go through `secrets`, which injects the token, refreshes it, and checks the tool name (for a REST API such as Google's, the method and address) against the connection's allowlist. Google, OpenRouter, search and Composio go the same way. Remote (HTTP) MCP servers are preferred; stdio servers run in the sandbox only as an exception.
@@ -108,8 +109,8 @@ Granted per run, checked three times:
 
 ### 1.6 Sandbox
 - One container. Dependencies (Playwright, git, common Python packages, what makes and renders office files, §4.9) are baked into the image; a run can `pip install` into its own space (when its network policy allows), and frequent installs move into the image.
-- **Container hardening** (Compose): read-only root filesystem, all capabilities dropped, `no-new-privileges`, a seccomp profile (never `unconfined`), pids, memory and CPU limits, size-bounded tmpfs. A validate step at startup refuses to run the sandbox with weaker settings (OpenClaw's defaults when its sandbox is on).
-- **Per-run isolation inside the container:** each run is started in its own namespaces with **bubblewrap** (or nsjail): its own process, mount and network namespaces, a read-only view of the base system, its own per-run folders on a tmpfs (deleted at run end), resource limits, its own Unix user, and its own proxy credential carrying its network policy. Runs can't see each other's processes or files. Spawning a container per run is not used, because it would give `jess` the Docker socket.
+- **Container hardening** (Compose): read-only root filesystem, all capabilities dropped, `no-new-privileges`, a seccomp and an AppArmor profile of our own (never `unconfined`; Docker's own refuse the namespaces and mounts bubblewrap needs, D169), the host tools loading the second, pids, memory and CPU limits, size-bounded tmpfs. A validate step at startup refuses to run the sandbox with weaker settings (OpenClaw's defaults when its sandbox is on).
+- **Per-run isolation inside the container:** each run is started in its own namespaces with **bubblewrap**: its own process, mount and network namespaces, a read-only view of the base system, its own per-run folders on a tmpfs (deleted at run end), resource limits, its own Unix user, and its own proxy credential carrying its network policy. Runs can't see each other's processes or files. Spawning a container per run is not used, because it would give `jess` the Docker socket.
 - **Empty environment:** every run starts with an allowlisted environment (PATH, locale, its proxy settings, its placeholders), never inherited variables. Hermes's blocklist approach lets secrets with unknown names through.
 - The container restarts nightly to clear leftovers.
 
@@ -163,7 +164,7 @@ Granted per run, checked three times:
 - **Sound:** PyAV, which reads and cuts the recordings (§6.3, D114).
 - **Files you add** (§2.9, D152), read only in the confined process: **pypdf** (Python, BSD) for a PDF's text; **PDFium** through **pypdfium2** (C++, BSD and Apache) to draw the pages that have none, for the vision role, since no Python package draws a page; **openpyxl** (Python, MIT) for Excel, whose dates, numbers and shared texts are more than plain XML. Word, PowerPoint, HTML, CSV and saved emails are read with Python's standard library.
 - **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2).
-- **Sandbox isolation:** bubblewrap (or nsjail) inside the `sandbox` container (§1.6).
+- **Sandbox isolation:** bubblewrap inside the `sandbox` container (§1.6).
 - **Database access:** plain SQLAlchemy sessions with one transaction per request or job, and psycopg as the only driver. Two accounts: the owner, used only by migrations, and a restricted one for the app, so row-level security applies to it (§2.1). Migrations run as their own step before the app starts.
 - **Repository layout:** `jess/` (API and worker), `shared/` (settings and logging), `host/` (host tools), `web/` (the PWA), and one folder per later container. `secrets` never imports `jess`.
 - **Servers supported:** Ubuntu LTS and Debian stable, on Intel/AMD and ARM.
