@@ -1,6 +1,6 @@
 # People and companies
 
-Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062 and 0066). Part of the [backend](backend.md); in the API only: there is no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
+Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062 and 0067). Part of the [backend](backend.md); in the API only: there is no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
 
 ## One for each page
 
@@ -60,7 +60,7 @@ An item under another doesn't take its people from it.
 `naming.py`: "Marta" is Marta Silva while she is the only one whose name has it. A name nobody has, or several do, links nobody.
 
 - **[Sorting](captures.md):** the model gives the names said and whether the thing needs to reach them, and code finds who they are. The model isn't told whom you know. A name that is nobody's stays in the text. A task there already that is with someone keeps its people.
-- **[Runs](runs.md), a chat's included:** `people_find`, `items_create` with `people`, and `items_set_people`, which changes nothing when a name isn't surely someone and answers who it may be. In a chat alone, `people_propose_hours` asks with a card (`proposals.person_hours`), and your yes sets exactly those hours. `people_find` says when you last spoke, `people_history` gives the last contacts and how long they take to answer, and `people_keep_in_touch`, in a chat alone, sets the rhythm.
+- **[Runs](runs.md), a chat's included:** `people_find`, `items_create` with `people`, and `items_set_people`, which changes nothing when a name isn't surely someone and answers who it may be. In a chat or a [ritual's part](rituals.md#what-a-part-may-do) alone, `people_propose_hours` asks with a card (`proposals.person_hours`), and your yes sets exactly those hours. `people_find` says when you last spoke, `people_history` gives the last contacts and how long they take to answer, and `people_keep_in_touch`, given to the same two, sets the rhythm.
 
 ## API
 

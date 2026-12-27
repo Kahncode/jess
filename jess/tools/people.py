@@ -22,7 +22,7 @@ from jess.commands.proposals.people import PersonHoursWanted, propose_person_hou
 from jess.commands.scheduling.parts import NamedPerson
 from jess.outside.sources import Whose, declare
 from jess.tools.asking import Asked, asked
-from jess.tools.registry import CHAT_ONLY, Call, Result, tool
+from jess.tools.registry import CHATS, Call, Result, tool
 
 # The newest of them
 _CONTACTS_TOLD = 10
@@ -165,7 +165,7 @@ async def history(call: Call, wanted: HistoryWanted) -> Result:
     "Set how often the user wants to be in touch with a person, when they say so: a follow-up comes after that many days"
     " without an email or a meeting.",
     RhythmWanted,
-    given_to=CHAT_ONLY,
+    given_to=CHATS,
     answers=RhythmSet,
     commands=(SetRhythm,),
 )
@@ -203,7 +203,7 @@ async def set_people(call: Call, wanted: ItemPeopleWanted) -> Result:
     "Ask the user, with a card, to set when a person can be reached, in that person's own time zone and in place of the"
     " hours there are. Nothing changes until they tap yes.",
     PersonHoursWanted,
-    given_to=CHAT_ONLY,
+    given_to=CHATS,
     answers=Asked,
     commands=(RaiseApproval,),
 )

@@ -36,7 +36,7 @@ from jess.commands.runs.cards import (
 )
 from jess.commands.runs.failing import last_failure, next_try
 from jess.commands.runs.policy import Streak, failed_in_a_row
-from jess.commands.runs.registry import ROUTINES, Failing, RunResult
+from jess.commands.runs.registry import Failing, RunResult, routine_named
 from jess.commands.runs.routines import label
 from jess.db.models import Decision
 from jess.db.time_models import Run
@@ -87,19 +87,19 @@ async def _retry_line(session: AsyncSession, due_at: datetime | None) -> str:
 async def after_blocked(session: AsyncSession, run: Run, missing: list[str], due_at: datetime | None) -> None:
     """A failed preflight: one card, at once, while the same things are missing."""
     verb = "is" if len(missing) == 1 else "are"
-    title = f"I can't run {label(run.of_routine, capital=False)}: {', '.join(missing)} {verb} missing."
+    title = f"I can't run {await label(session, run.of_routine, capital=False)}: {', '.join(missing)} {verb} missing."
     await _flag(session, BLOCKED, run, "\n".join(missing), payload(title, await _retry_line(session, due_at)))
 
 
 async def _failure_card(session: AsyncSession, run: Run, failing: Failing, due_at: datetime | None) -> ChoosePayload:
     """The failure's card: in the routine's own words when it has some."""
-    routine = ROUTINES.get(run.of_routine)
+    routine = await routine_named(session, run.of_routine)
     if routine is not None and routine.failure_card is not None:
         return await routine.failure_card(session, failing)
     if failing.how == "lasting":
-        title = f"{label(run.of_routine)} has failed since {await day(session, failing.since)}."
+        title = f"{await label(session, run.of_routine)} has failed since {await day(session, failing.since)}."
         return payload(title, "I try again at each time it's due.")
-    return payload(f"{label(run.of_routine)} failed {failing.how}.", await _retry_line(session, due_at))
+    return payload(f"{await label(session, run.of_routine)} failed {failing.how}.", await _retry_line(session, due_at))
 
 
 def _same_incident(card: Decision | None, streak: Streak) -> bool:
@@ -133,7 +133,7 @@ async def _after_failure(session: AsyncSession, run: Run, due_at: datetime | Non
     await record_failure(
         session,
         actor=Actor.JESS,
-        summary=f"{label(run.of_routine)} failed",
+        summary=f"{await label(session, run.of_routine)} failed",
         failure=(run.output or "")[:_FAILURE_LENGTH],
     )
     key = matter_key(FAILED, run.of_routine, run.signature)
@@ -154,7 +154,9 @@ async def after_run(session: AsyncSession, run: Run, due_at: datetime | None) ->
         await _close(session, run.of_routine, (BLOCKED, NEEDS_YOU))
     elif result is RunResult.NEEDS_YOU:
         output = run.output or ""
-        await _flag(session, NEEDS_YOU, run, output, payload(f"{label(run.of_routine)} needs you.", output, DONE))
+        await _flag(
+            session, NEEDS_YOU, run, output, payload(f"{await label(session, run.of_routine)} needs you.", output, DONE)
+        )
 
 
 @job(name="runs.remind_failure")

@@ -70,6 +70,7 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 - **The core facts** (`core.py`) are in the stable part of a chat's turn, a background agent's, the sorting's and the splitting's prompts, and in their sources. What a text for someone else gives away of them is [a warning](effects.md#the-core-facts). They never hold a claim, and a fact of another kind named "Core facts" is refused. A write over the cap gives Jess the size, and it shortens them with the same tools. When the file can't be read, the run goes on without them.
 - **When the brain can't be searched**, the tool says so and code ends the chat's reply with a line that says it too. Without GBrain, `way: files` tells the model that only words were looked for.
 - **Before a long chat is shortened**, its facts are kept by the same rules ([chat](chat.md)).
+- **Parts marked for Jess:** on a page with any, a run writes in them and nowhere else ([rituals](rituals.md#on-a-page)).
 
 ## Files, commits and undo together
 

@@ -12,6 +12,7 @@ _BY_TRIGGER = {
     "wake": GivenTo.ROUTINE,
     "test_fire": GivenTo.ROUTINE,
     "background": GivenTo.BACKGROUND,
+    "ritual": GivenTo.RITUAL,
     "run": GivenTo.SUB_RUN,
 }
 

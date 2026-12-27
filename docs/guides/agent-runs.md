@@ -20,11 +20,34 @@ await queue_run(session, compare, new)
 - **One change set for a turn:** each command a run executes adds to it, and its sub-runs' too. A command whose `apart` is true, which asks you something, has its own.
 - **A new tool** is a function under `jess/tools/` with `@tool(name, description, arguments, answers=..., given_to=..., commands=...)`, or `command_tool(...)` when it is one command whose every field a model may set. Name every command it runs: the command layer refuses the others. `given_to` is every kind of run unless you narrow it. `waits=True` is for one that raises a card and answers with its `decision_id`: the loop ends there, and the model gets your answer as its result.
 - **A tool that raises a card** gives the card's id as its `Result`'s `decision_id` too. It is kept with the call (`tool_calls.decision_id`), and is how a chat finds the approvals it asked for.
-- **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules or the spending cap never goes there (D93): propose it as an approval (`jess/commands/proposals/`). Your own events change by an [effect](#effects) only. The brain's commands check the run themselves (`jess/commands/brain/in_runs.py`): keep a fact with `keep_fact`, never by choosing its confidence.
+- **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings, your scheduling rules, your rituals or the spending cap never goes there (D93): propose it as an approval (`jess/commands/proposals/`). Your own events change by an [effect](#effects) only. The brain's commands check the run themselves (`jess/commands/brain/in_runs.py`): keep a fact with `keep_fact`, never by choosing its confidence.
 - **What a run does outside Jess** is an [effect](#effects), never a call of a provider from a tool.
 - **What a tool answers** is a Pydantic model. The items, events and pages in it are found by their types and recorded in `run_sources` (`jess/tools/loaded.py`): an answer that names items in a field of a new name adds it to `_ITEM_FIELDS`, one that holds a page's text extends `LoadedPage` (`jess/commands/brain/loaded.py`), and [whose words it holds](#words-from-outside) is declared. A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
 - **The table of runs** (`tests/test_run_table.py`; [as built](../as-built/runs.md#the-table-of-runs)) says what each kind of run gets. A new trigger, agent job, tool, or command of a tool fails there until you write its row by hand.
 - **A table that only you may change** joins `YOURS` in `tests/test_run_grants.py`, which tries every command there is as a run and compares those tables before and after.
+
+## Parts of rituals
+
+A [ritual](../as-built/rituals.md) is a routine made of parts. A part built in is a query, never a prompt: the model only words what it gave, and the rows are shown without it.
+
+```python
+class Mails(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    days: int = 1
+
+
+async def to_answer(session: AsyncSession, settings: Mails, now: datetime) -> list[PartRow]:
+    return [PartRow(text=each.subject, untrusted=True, at=each.sent_at) for each in ...]
+
+
+register_part(PartKind("mail.to_answer", "Mail to answer", Mails, to_answer))  # its name is stored
+```
+
+- **Register it at import,** from a module `jess.commands` imports. It gets the run's session and its moment, reads, and never writes nor calls a model.
+- **Give no row when there is nothing to say.** Let an error through: the run shows that part as failed, and the others go on.
+- **`untrusted` is true** for a row with any word someone else may have written, such as a subject or an event's title. It has no default.
+- **A tool for a part of the user's own** is given to `GivenTo.RITUAL`: `CHATS` for one a chat has too, `CHAT_ONLY` for one that changes what runs by itself.
+- **A write on a page** goes through `write_page`, which refuses a run anything outside the parts marked for Jess.
 
 ## Words from outside
 

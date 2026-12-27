@@ -1,0 +1,208 @@
+"""Rituals (features §10, tech §3.13): routines made of your parts, what a run of one shows, and when it is next."""
+
+from collections.abc import AsyncIterator
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import pytest
+
+from jess.db.database import Database
+from jess.settings import JessSettings
+from jess.tools.executor import call_tool
+from tests.agent_run import agent_run
+from tests.conftest import write_headers
+from tests.fake_openrouter import calls
+from tests.outside_desk import unmarked_in
+from tests.ritual_desk import BROKEN, EMPTY, GREETING, MAIL, RitualDesk, built_in, own, ritual, ritual_desk
+from tests.test_chat_steering import WHICH
+
+
+@pytest.fixture
+async def desk(
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[RitualDesk]:
+    async with ritual_desk(settings, database, user_id, tmp_path, monkeypatch) as desk:
+        yield desk
+
+
+def states(run: dict[str, Any]) -> list[tuple[str, str]]:
+    return [(each["name"], each["state"]) for each in run["parts"]]
+
+
+async def test_a_ritual_shows_what_its_parts_gave_and_keeps_it(desk: RitualDesk) -> None:
+    words = "Tell me what waits since last week"
+    parts = [built_in(GREETING, says="Hello"), built_in(BROKEN), built_in(EMPTY), own("Waiting", words)]
+    made = await desk.add(*parts)
+    assert not made["is_on"]
+    assert await desk.wake(made) is None
+
+    # Your part's run was queued first
+    desk.chats.outside.answers = [
+        calls("final_result", text="Nothing waits"),
+        calls("final_result", lines=["A quiet day"]),
+    ]
+    run = await desk.run(made)
+
+    shown = [("A greeting", "shown"), ("Broken", "failed"), ("Empty", "nothing"), ("Waiting", "shown")]
+    assert states(run) == shown
+    assert (run["lines"], run["parts"][0]["rows"][0]["text"]) == (["A quiet day"], "Hello")
+    assert run["parts"][3]["text"] == "Nothing waits"
+    asked = "\n".join(call.content.decode() for call in desk.chats.outside.calls)
+    assert words in asked
+    # It goes on by itself from the first run that worked
+    assert (await desk.chats.read(f"/rituals/{made['id']}"))["is_on"]
+    assert await desk.wake(made) is not None
+
+    await desk.chats.write("DELETE", f"/rituals/{made['id']}")
+    assert await desk.wake(made) is None
+    assert await desk.chats.read(f"/rituals/runs/{run['run_id']}") == run
+
+
+@pytest.mark.parametrize("without", ["an answer", "money"])
+async def test_without_a_model_the_rows_are_there(desk: RitualDesk, without: str) -> None:
+    if without == "money":
+        await desk.chats.models.limit("0")
+    else:
+        desk.chats.outside.answer = 500
+    run = await desk.run(await desk.add(built_in(GREETING), own("Waiting", "What waits?")))
+
+    assert states(run) == [("A greeting", "shown"), ("Waiting", "failed")]
+    assert ([each["text"] for each in run["parts"][0]["rows"]], run["lines"]) == (["Good morning"], None)
+    assert run["parts"][1]["problem"]
+
+
+async def test_rows_of_someone_elses_words_are_marked_for_the_model(desk: RitualDesk) -> None:
+    desk.chats.outside.answers = [calls("final_result", orders=[]), calls("final_result", lines=["Mail waits"])]
+    run = await desk.run(await desk.add(built_in(MAIL)))
+
+    worded = desk.chats.outside.calls[-1]
+    assert run["lines"] == ["Mail waits"]
+    assert "An email about the move" in worded.content.decode()
+    assert "An email about the move" not in unmarked_in([worded])
+    assert "Two to answer" in unmarked_in([worded])
+
+
+async def test_a_part_that_asks_you_goes_on_from_your_answer(desk: RitualDesk, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("jess.commands.runs.questions.UNDO_FOR", timedelta(0))
+    desk.chats.outside.answers = [calls("ask_user", card=WHICH), calls("final_result", text="Friday it is")]
+    made = await desk.add(own("Plan the run", "When do I run?"))
+    assert states(await desk.run(made)) == [("Plan the run", "waiting")]
+
+    await desk.answer({"template": "choose", "option": "fri"})
+    await desk.work()
+
+    (run,) = await desk.shown(made)
+    assert (states(run), run["parts"][0]["text"]) == ([("Plan the run", "shown")], "Friday it is")
+
+
+async def test_undo_brings_back_a_part_with_its_words_and_its_place(desk: RitualDesk) -> None:
+    made = await desk.add(built_in(GREETING), own("Money", "What did I spend?\nBy week"), built_in(EMPTY))
+    first, _, last = made["parts"]
+    changed = await desk.change(made, parts=[{key: each[key] for key in ("id", "part")} for each in (last, first)])
+    assert [each["name"] for each in changed["value"]["parts"]] == ["Empty", "A greeting"]
+
+    await desk.undo(changed)
+
+    assert await desk.chats.read(f"/rituals/{made['id']}") == made
+
+
+@pytest.mark.parametrize(
+    ("parts", "error"),
+    [
+        ([{"part": {"type": "built_in", "kind": "tests.unknown"}}], "unknown_part"),
+        ([built_in(EMPTY, says="Hello")], "part_settings"),
+    ],
+)
+async def test_a_part_that_couldnt_run_is_refused(desk: RitualDesk, parts: list[dict[str, Any]], error: str) -> None:
+    answer = await desk.chats.api.post("/api/rituals", json=ritual(*parts), headers=write_headers())
+    assert answer.json()["error"] == error
+    assert await desk.chats.read("/rituals") == []
+
+
+FOLLOWS = {"kind": "follows_hours", "follows": "first_window"}
+
+
+async def test_changing_your_windows_moves_the_next_run_but_not_that_of_a_set_time(desk: RitualDesk) -> None:
+    def window(starts: str) -> dict[str, Any]:
+        week = [{"day": day, "starts": starts, "ends": "18:00:00"} for day in range(7)]
+        return {"name": "Work", "zone_mode": "follows_me", "work": True, "hours": {"weekly": week, "dates": []}}
+
+    async def times() -> tuple[str | None, str | None]:
+        follows_at, stays_at = await desk.wake(follows), await desk.wake(stays)
+        return follows_at and f"{follows_at:%H:%M}", stays_at and f"{stays_at:%H:%M}"
+
+    path = f"/windows/{(await desk.chats.write('POST', '/windows', window('09:00:00')))['value']['id']}"
+    follows, stays = await desk.add(built_in(EMPTY), schedule=FOLLOWS), await desk.add(built_in(EMPTY))
+    for each in (follows, stays):
+        await desk.run(each)
+    assert await times() == ("09:00", "08:00")
+
+    changed = await desk.chats.write("PUT", path, window("06:40:00"))
+    assert await times() == ("06:40", "08:00")
+    await desk.undo(changed)
+    assert await times() == ("09:00", "08:00")
+    # No window left: no day has a first one
+    await desk.chats.write("DELETE", path)
+    assert await times() == (None, "08:00")
+
+
+async def test_a_new_time_moves_the_next_run(desk: RitualDesk) -> None:
+    made = await desk.add(built_in(EMPTY))
+    await desk.run(made)
+
+    await desk.change(made, schedule={"kind": "at_time", "at": "05:15:00", "days": [2]})
+
+    moved = await desk.wake(made)
+    assert moved is not None
+    assert (moved.weekday(), f"{moved:%H:%M}") == (2, "05:15")
+
+
+YES = {"template": "approve", "approved": True}
+
+
+async def test_in_a_chat_jess_asks_to_change_a_ritual_and_your_yes_does_it(desk: RitualDesk) -> None:
+    made = await desk.add(built_in(GREETING))
+    words = " ".join(f"Look at bill number {number}." for number in range(30))
+    kept = [{"id": made["parts"][0]["id"], **built_in(GREETING)}]
+    wanted = ritual(*kept, own("Bills", words), schedule={"kind": "at_time", "at": "10:00:00", "days": [5]})
+    async with agent_run(desk.chats.work, desk.chats.models.secrets) as held:
+        asked = await call_tool(held, "rituals_propose", {"ritual_id": made["id"], "ritual": wanted})
+        assert asked.status == "done", asked.content
+    assert await desk.chats.read(f"/rituals/{made['id']}") == made
+
+    (card,) = await desk.rows("SELECT payload FROM decisions")
+    # What the part will do is all on the card
+    assert words in " ".join(each["value"] for each in card["payload"]["facts"])
+    await desk.answer(YES)
+
+    now = await desk.chats.read(f"/rituals/{made['id']}")
+    assert ([each["name"] for each in now["parts"]], now["schedule"]["at"]) == (["A greeting", "Bills"], "10:00:00")
+
+
+@pytest.mark.parametrize(
+    ("part", "error"),
+    [
+        ({"part": {"type": "built_in", "kind": "tests.unknown"}}, "unknown_part"),
+        (own("Check-in", "Ask me", "journal/None.md"), "page_not_found"),
+    ],
+)
+async def test_jess_is_told_of_a_ritual_that_couldnt_be_made_and_you_get_no_card(
+    desk: RitualDesk, part: dict[str, Any], error: str
+) -> None:
+    async with agent_run(desk.chats.work, desk.chats.models.secrets) as held:
+        asked = await call_tool(held, "rituals_propose", {"ritual_id": None, "ritual": ritual(part)})
+
+    assert (asked.status, asked.content["error"]) == ("refused", error)
+    assert await desk.rows("SELECT id FROM decisions") == []
+
+
+async def test_a_yes_to_a_ritual_that_changed_since_changes_nothing(desk: RitualDesk) -> None:
+    made = await desk.add(built_in(GREETING))
+    async with agent_run(desk.chats.work, desk.chats.models.secrets) as held:
+        await call_tool(held, "rituals_propose", {"ritual_id": made["id"], "ritual": ritual()})
+    changed = await desk.change(made, name="Evening")
+
+    assert (await desk.answer(YES, 409))["error"] == "changed_since_asked"
+    assert await desk.chats.read(f"/rituals/{made['id']}") == changed["value"]

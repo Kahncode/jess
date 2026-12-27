@@ -53,7 +53,7 @@ async def get_automations(session: Session) -> list[AutomationView]:
 @router.post("/routines/{name}/run-now", responses=_REFUSED)
 async def run_routine_now(session: Session, name: RoutineName) -> Written[None]:
     """Run it now; a routine never on is test-fired, and goes on once that run worked."""
-    registered(name)
+    await registered(session, name)
     return Written.of(await run_or_try(session, name))
 
 

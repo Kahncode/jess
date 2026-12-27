@@ -12,6 +12,7 @@ from datetime import date, datetime, time
 from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     ForeignKey,
@@ -22,6 +23,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
     Uuid,
+    false,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -126,6 +128,8 @@ class Window(Base):
     name: Mapped[str] = mapped_column(Text)
     zone_mode: Mapped[str] = mapped_column(Text)
     time_zone: Mapped[str | None] = mapped_column(Text)
+    # For work: when work ends, and the work week, are read from these (`jess.commands.rituals.hours`)
+    work: Mapped[bool] = mapped_column(Boolean, server_default=false())
     revision: Mapped[int] = _revision_column()
     created_at: Mapped[datetime] = created_at_column()
 

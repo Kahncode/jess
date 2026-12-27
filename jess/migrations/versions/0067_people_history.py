@@ -1,8 +1,8 @@
 """
 The people you write to: with no page until there is something to say, when you last spoke, and keeping in touch
 
-Revision ID: 0066
-Revises: 0065
+Revision ID: 0067
+Revises: 0066
 Create Date: 2026-12-26
 """
 
@@ -14,8 +14,8 @@ from sqlalchemy.dialects import postgresql
 
 from jess.migrations.user_data import protect_user_rows, record_changes, run_sql_script, user_fk, user_id_column
 
-revision: str = "0066"
-down_revision: str | None = "0065"
+revision: str = "0067"
+down_revision: str | None = "0066"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

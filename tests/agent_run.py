@@ -12,7 +12,7 @@ from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
 from jess.tools.grants import grants_for
 
-type Trigger = Literal["test_fire", "chat", "background", "run"]
+type Trigger = Literal["test_fire", "chat", "background", "run", "ritual"]
 
 
 @asynccontextmanager

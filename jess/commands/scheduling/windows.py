@@ -29,6 +29,8 @@ class NewWindow(BaseModel):
     zone_mode: ZoneMode = ZoneMode.FOLLOWS_ME
     # The zone of a fixed window, and only of one
     time_zone: TimeZone | None = None
+    # For work: your rituals that follow your hours take from it when work ends
+    work: bool = False
 
     @model_validator(mode="after")
     def _zone_given_when_fixed(self) -> Self:
@@ -42,6 +44,7 @@ class WindowView(BaseModel):
     name: str
     zone_mode: ZoneMode
     time_zone: str | None
+    work: bool
     hours: Hours
 
 
@@ -74,6 +77,7 @@ async def list_windows(session: AsyncSession) -> list[WindowView]:
             name=row.name,
             zone_mode=ZoneMode(row.zone_mode),
             time_zone=row.time_zone,
+            work=row.work,
             hours=hours[row.id],
         )
         for row in rows.scalars()
@@ -90,7 +94,7 @@ async def get_window(session: AsyncSession, window_id: UUID) -> Window:
 
 async def write_window(session: AsyncSession, new: NewWindow, window_id: UUID | None = None) -> WindowView:
     """Add a window, or write one over the window there is."""
-    values = new.model_dump(include={"name", "zone_mode", "time_zone"})
+    values = new.model_dump(include={"name", "zone_mode", "time_zone", "work"})
     try:
         if window_id is None:
             window_id = uuid.uuid7()

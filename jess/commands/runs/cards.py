@@ -56,9 +56,9 @@ class RoutineCard(DecisionKind):
             return RunRoutineNow(name=card.matter_key.split(":")[1])
         return None  # stop reminding me, or done: closing the card is all
 
-    async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:  # noqa: ARG002
+    async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:
         if isinstance(answer, ChooseAnswer) and answer.option == TRY_NOW:
-            return f"Trying {label(card.matter_key.split(':')[1], capital=False)} now"
+            return f"Trying {await label(session, card.matter_key.split(':')[1], capital=False)} now"
         return None
 
 
@@ -145,11 +145,11 @@ class CloseRoutineCards(Command[int]):
         rows = list((await session.execute(statement.with_for_update())).scalars())
         for row in rows:
             await close(session, row, DecisionState.DISMISSED, None)
-        return Done(f"{label(self.routine)} works again", len(rows))
+        return Done(f"{await label(session, self.routine)} works again", len(rows))
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
-        card = payload(f"{label(EXAMPLE.name)} failed twice.", "I'll try again at 14:00.")
+        card = payload(f"{await label(session, EXAMPLE.name)} failed twice.", "I'll try again at 14:00.")
         key = matter_key(FAILED, EXAMPLE.name, "0" * 16)
         await execute(session, RaiseDecision(kind=FAILED, matter_key=key, payload=card), actor=Actor.JESS)
         return cls(routine=EXAMPLE.name, kinds=(FAILED,))
