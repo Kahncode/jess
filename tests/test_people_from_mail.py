@@ -155,11 +155,14 @@ async def test_an_address_one_letter_from_a_known_one_waits_for_you(
     assert both.keys() == {MARTA, FAKE}
     fake, address = both[FAKE], both[FAKE]["addresses"][0]
     assert (address["claimed_by"] is None, fake["last_contact"]) == (False, None)
-    assert both[MARTA]["addresses"][0]["claimed_by"] is None
+    known = both[MARTA]["addresses"][0]
+    # Yours to confirm all the same: the app never says you did
+    assert (known["claimed_by"], known["by_mail"]) == (None, True)
     async with desk.session() as session:
         assert not await is_known(session, Whose(person_id=UUID(fake["id"])), Channel.EMAIL, FAKE)
 
     await write(desk, "POST", f"/addresses/{address['id']}/confirm")
+    assert (await write(desk, "POST", f"/addresses/{known['id']}/confirm"))["value"]["by_mail"] is False
 
     async with desk.session() as session:
         assert await is_known(session, Whose(person_id=UUID(fake["id"])), Channel.EMAIL, FAKE)
