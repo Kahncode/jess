@@ -24,6 +24,7 @@ jess/
 ├── README.md              for people: what Jess is
 ├── pyproject.toml         the app's package, its tools' settings, and the uv workspace
 ├── compose.dev.yaml       PostgreSQL 18 for development
+├── tare.yaml              how the tare dashboard groups the code into modules
 ├── deploy/                the production Compose file and PostgreSQL's first-start files, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Model benchmark workflow (by hand), the tare workflow (the code's daily measures, on GitHub Pages), the Release workflow, secret scan rules, Dependabot
